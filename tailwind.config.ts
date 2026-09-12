@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -12,8 +13,16 @@ const config: Config = {
         background: "var(--background)",
         foreground: "var(--foreground)",
         primary: {
-          DEFAULT: "#e11d48", // Rose Red - mang hơi hướng Nhật Bản hiện đại
+          DEFAULT: "#e11d48", // Rose Red
           hover: "#be123c",
+        },
+        brand: {
+          green: "#5B8267",
+          greenHover: "#4a6b54",
+          orange: "#E8A33D",
+          blue: "#2E90D9",
+          blueHover: "#257bbb",
+          teal: "#1DBBB4",
         },
         surface: {
           50: "#f8fafc",
