@@ -1,0 +1,88 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { ArrowRight, BookOpen, Headphones } from "lucide-react";
+import { VideoSection as VideoSectionType } from "@/types/discovery";
+import { VideoCard } from "@/components/video/video-card";
+import { cn } from "@/lib/utils";
+
+interface VideoSectionProps {
+  section: VideoSectionType;
+}
+
+export function VideoSection({ section }: VideoSectionProps) {
+  const getHeaderIcon = (iconType: VideoSectionType["iconType"]) => {
+    switch (iconType) {
+      case "beginner":
+        return (
+          <span className="w-5 h-5 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">
+            🔰
+          </span>
+        );
+      case "grammar":
+        return (
+          <div className="w-5 h-5 rounded-md bg-sky-100 text-sky-600 flex items-center justify-center">
+            <BookOpen className="w-3.5 h-3.5" />
+          </div>
+        );
+      case "media":
+        return (
+          <div className="w-5 h-5 rounded-md bg-amber-100 text-amber-600 flex items-center justify-center">
+            <Headphones className="w-3.5 h-3.5" />
+          </div>
+        );
+      case "playlist":
+        return null;
+      default:
+        return null;
+    }
+  };
+
+  const getLinkColor = (accent: VideoSectionType["accentColor"]) => {
+    switch (accent) {
+      case "green":
+        return "text-emerald-600 hover:text-emerald-700";
+      case "blue":
+        return "text-sky-600 hover:text-sky-700";
+      case "amber":
+        return "text-amber-600 hover:text-amber-700";
+      default:
+        return "text-slate-600 hover:text-slate-900";
+    }
+  };
+
+  return (
+    <section className="space-y-3.5">
+      {/* Section Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          {getHeaderIcon(section.iconType)}
+          <h2 className="text-xl font-extrabold tracking-tight text-[#2d3436]">
+            {section.title}
+          </h2>
+        </div>
+
+        {section.viewAllHref && (
+          <Link
+            href={section.viewAllHref}
+            className={cn(
+              "inline-flex items-center gap-1 text-xs font-bold transition-colors group",
+              getLinkColor(section.accentColor)
+            )}
+          >
+            <span>Xem tất cả</span>
+            <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+          </Link>
+        )}
+      </div>
+
+      {/* Video Grid (4 columns) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {section.videos.map((video) => (
+          <VideoCard key={video.id} video={video} />
+        ))}
+      </div>
+    </section>
+  );
+}
