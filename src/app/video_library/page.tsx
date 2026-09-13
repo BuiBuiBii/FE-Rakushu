@@ -1,0 +1,90 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { HeaderSearch } from "@/components/video/header-search";
+import { NavTabs } from "@/components/video/nav-tabs";
+import { StreakBanner } from "@/components/video/streak-banner";
+import { SrsReviewCard } from "@/components/video/srs-review-card";
+import { CategoryFilterBar } from "@/components/video/category-filter-bar";
+import { VideoSection } from "@/components/video/video-section";
+import {
+  CATEGORY_FILTERS,
+  DISCOVERY_SECTIONS,
+  DETAILED_STREAK_DATA,
+  RECENT_SAVED_ITEMS,
+} from "@/services/discovery-data";
+import { DiscoveryTab } from "@/types/discovery";
+
+export default function VideoDiscoveryPage() {
+  const [activeTab, setActiveTab] = useState<DiscoveryTab>("library");
+  const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+
+  // Filter sections and videos based on search query and category
+  const filteredSections = useMemo(() => {
+    return DISCOVERY_SECTIONS.map((section) => {
+      const filteredVideos = section.videos.filter((video) => {
+        const matchesQuery =
+          searchQuery.trim() === "" ||
+          video.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          video.tag.toLowerCase().includes(searchQuery.toLowerCase());
+
+        const matchesCategory =
+          activeCategory === "all" ||
+          video.tag.toLowerCase().includes(activeCategory.toLowerCase()) ||
+          (activeCategory === "beginner" && section.id === "beginner") ||
+          (activeCategory === "podcast" && video.tag === "Podcast");
+
+        return matchesQuery && matchesCategory;
+      });
+
+      return {
+        ...section,
+        videos: filteredVideos,
+      };
+    }).filter((section) => section.videos.length > 0);
+  }, [searchQuery, activeCategory]);
+
+  return (
+    <div className="space-y-6 pb-16">
+      {/* 1. Header Search & User Account Pill */}
+      <HeaderSearch onSearch={setSearchQuery} />
+
+      {/* 2. Page Title ("Học qua video") & Nav Tabs */}
+      <NavTabs activeTab={activeTab} onTabChange={setActiveTab} />
+
+      {/* 3. Streak Banner & SRS Review Card (Side-by-side) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7 xl:col-span-7 flex">
+          <StreakBanner data={DETAILED_STREAK_DATA} />
+        </div>
+        <div className="lg:col-span-5 xl:col-span-5 flex">
+          <SrsReviewCard items={RECENT_SAVED_ITEMS} reviewCount={3} />
+        </div>
+      </div>
+
+      {/* 4. Category Filter Chips */}
+      <CategoryFilterBar
+        categories={CATEGORY_FILTERS}
+        activeCategoryId={activeCategory}
+        onSelectCategory={setActiveCategory}
+      />
+
+      {/* 5. Discovery Sections (Nhập môn, Ngữ pháp & Đọc, Nghe & Media, Playlist) */}
+      <div className="space-y-10 pt-2">
+        {filteredSections.length > 0 ? (
+          filteredSections.map((section) => (
+            <VideoSection key={section.id} section={section} />
+          ))
+        ) : (
+          <div className="py-16 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
+            <p className="text-base font-semibold">Không tìm thấy video phù hợp</p>
+            <p className="text-xs text-slate-400 mt-1">
+              Thử tìm kiếm với từ khóa hoặc danh mục khác.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
