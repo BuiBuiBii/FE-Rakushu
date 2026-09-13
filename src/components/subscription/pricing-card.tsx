@@ -1,0 +1,102 @@
+"use client";
+
+import React from "react";
+import { Check, Sparkles } from "lucide-react";
+import { BillingCycle, PricingPlan } from "@/types/subscription";
+import { cn } from "@/lib/utils";
+
+interface PricingCardProps {
+  plan: PricingPlan;
+  billingCycle: BillingCycle;
+  onSelectPlan?: (planId: string) => void;
+}
+
+export function PricingCard({
+  plan,
+  billingCycle,
+  onSelectPlan,
+}: PricingCardProps) {
+  const currentPrice =
+    billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
+
+  return (
+    <div
+      className={cn(
+        "relative bg-white rounded-3xl p-7 md:p-8 flex flex-col justify-between transition-all duration-300 hover:shadow-xl",
+        plan.isPopular
+          ? "border-2 border-[#5B8267] shadow-xl ring-4 ring-[#5B8267]/10 z-20"
+          : "border border-slate-200/90 shadow-md z-10"
+      )}
+    >
+      {/* Most Popular Top Badge */}
+      {plan.isPopular && (
+        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#2e5039] text-white text-[10px] md:text-[11px] font-black uppercase tracking-wider shadow-md whitespace-nowrap">
+          <Sparkles className="w-3 h-3 text-amber-400" />
+          <span>PHỔ BIẾN NHẤT</span>
+        </div>
+      )}
+
+      <div>
+        {/* Plan Title & Optional Badge */}
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xl font-extrabold text-[#2d3436] tracking-tight">
+            {plan.name}
+          </h3>
+
+          {plan.badge && (
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+              {plan.badge}
+            </span>
+          )}
+        </div>
+
+        {/* Price Row */}
+        <div className="flex items-baseline gap-1 mt-4">
+          <span className="text-3xl md:text-4xl font-black tracking-tight text-[#2d3436]">
+            {currentPrice.toLocaleString("vi-VN")}
+          </span>
+          <span className="text-base font-bold text-[#2d3436] ml-0.5">
+            {plan.currency}
+          </span>
+          <span className="text-xs md:text-sm font-semibold text-slate-400 ml-1">
+            {plan.periodLabel}
+          </span>
+        </div>
+
+        {/* Plan Description */}
+        <p className="text-xs md:text-sm text-slate-500 font-normal leading-relaxed mt-3 min-h-[42px]">
+          {plan.description}
+        </p>
+
+        {/* Features List with Green Checkmarks */}
+        <div className="mt-6 pt-6 border-t border-slate-100 space-y-3.5">
+          {plan.features.map((feature, idx) => (
+            <div key={idx} className="flex items-start gap-3">
+              <div className="w-4 h-4 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+                <Check className="w-3 h-3 stroke-[3]" />
+              </div>
+              <span className="text-xs md:text-sm text-slate-600 leading-snug">
+                {feature}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* CTA Button */}
+      <div className="pt-8 mt-auto">
+        <button
+          onClick={() => onSelectPlan?.(plan.id)}
+          className={cn(
+            "w-full py-3.5 px-6 rounded-2xl font-extrabold text-sm transition-all duration-200 active:scale-[0.98]",
+            plan.ctaVariant === "solid"
+              ? "bg-[#385e45] hover:bg-[#2d4d38] text-white shadow-md shadow-[#385e45]/20"
+              : "bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 shadow-2xs"
+          )}
+        >
+          {plan.ctaLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
