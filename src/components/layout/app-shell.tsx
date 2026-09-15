@@ -7,11 +7,25 @@ import { Sidebar } from "@/components/sidebar/sidebar";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthPage = pathname === "/login" || pathname === "/register";
+  const isSrsPage = pathname.startsWith("/srs");
 
+  // No sidebar on Auth pages
   if (isAuthPage) {
     return <div className="min-h-screen w-full">{children}</div>;
   }
 
+  // No sidebar on Flashcard / SRS study pages (Immersive full-screen mode)
+  if (isSrsPage) {
+    return (
+      <div className="min-h-screen w-full bg-[#f8fafc]">
+        <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-8">
+          {children}
+        </main>
+      </div>
+    );
+  }
+
+  // Standard app layout with Sidebar
   return (
     <div className="flex min-h-screen">
       {/* Main App Sidebar */}
