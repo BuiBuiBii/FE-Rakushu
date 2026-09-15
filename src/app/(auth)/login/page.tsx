@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, Moon, Sun, Sparkles, BookOpen, Volume2, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -157,9 +158,9 @@ export default function LoginPage() {
 
             {/* Link Row: Forgot & Register */}
             <div className="flex items-center justify-between pt-1 pb-1">
-              <a href="#" className="text-xs font-semibold text-[#2E90D9] hover:underline">
+              <Link href="/forgot-password" className="text-xs font-semibold text-[#2E90D9] hover:underline">
                 Quên mật khẩu?
-              </a>
+              </Link>
               <Link href="/register" className="text-xs font-semibold text-[#5B8267] hover:underline">
                 Đăng ký
               </Link>
@@ -176,82 +177,8 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Right Column: Product Showcase */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-slate-50 to-slate-100/70 dark:from-slate-950 dark:to-slate-900 flex-col items-center justify-center p-12 relative overflow-hidden">
-        {/* Subtle decorative circles */}
-        <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 left-1/4 w-80 h-80 bg-[#E8A33D]/10 dark:bg-[#E8A33D]/15 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-md w-full relative z-10 space-y-8 text-center lg:text-left">
-          {/* Tagline Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-800 shadow-sm border border-slate-200/60 dark:border-slate-700/60 text-xs font-medium text-slate-700 dark:text-slate-300">
-            <Sparkles className="w-3.5 h-3.5 text-[#E8A33D]" />
-            <span>Nền tảng Thụ đắc Tiếng Nhật Thế hệ Mới</span>
-          </div>
-
-          {/* Heading */}
-          <div className="space-y-3">
-            <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-              Biến từng thước phim thành bài học chủ động
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Tương tác trực tiếp trên từng từ của phụ đề, ngắt cụm Bunsetsu thông minh, trợ lý AI giải thích sắc thái văn hóa và hệ thống ôn tập ngắt quãng SM-2.
-            </p>
-          </div>
-
-          {/* Feature Highlights Card */}
-          <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-3.5 text-left">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Volume2 className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  Luyện Shadowing & Tự động ngắt câu
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Phím tắt lặp câu, tua nhanh và chế độ dừng sau mỗi phân đoạn hội thoại.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#2E90D9]/15 text-[#2E90D9] flex items-center justify-center flex-shrink-0 mt-0.5">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  Tra từ tức thì kèm Furigana
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Chỉ cần click vào bất kỳ từ Kanji nào để tra nghĩa, từ gốc và nghe phát âm.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#E8A33D]/15 text-[#E8A33D] flex items-center justify-center flex-shrink-0 mt-0.5">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  Tạo Flashcard kèm Video Frame
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Lưu từ vựng trực tiếp vào bộ thẻ SRS kèm ngữ cảnh hình ảnh và đoạn audio 3s.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Testimonial / Japanese Kanji Motto */}
-          <div className="pt-2 text-center">
-            <p className="text-xs text-slate-500 dark:text-slate-400 italic">
-              「千里の道も一歩から」 — Đường đi vạn dặm cũng bắt đầu từ một bước chân.
-            </p>
-          </div>
-        </div>
-      </div>
+      {/* Right Column: Split-Screen Preview Mockup */}
+      <AuthPreviewPanel />
 
       {/* Floating Dark/Light Mode Switcher */}
       <button
