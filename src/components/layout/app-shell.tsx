@@ -30,14 +30,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const isWatchPage = pathname.startsWith("/watch");
+
   // Standard app layout with Sidebar
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden">
       {/* Main App Sidebar */}
       <Sidebar />
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-x-hidden">
+      <main
+        className={
+          isWatchPage
+            ? "flex-1 min-w-0 h-screen overflow-hidden p-0 bg-[#f8fafc]"
+            : "flex-1 min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-y-auto"
+        }
+      >
         {children}
       </main>
     </div>
