@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { HeaderSearch } from "@/components/video/header-search";
 import { NavTabs } from "@/components/video/nav-tabs";
+import { ImportVideoModal } from "@/components/video/import-video-modal";
 import { StreakBanner } from "@/components/video/streak-banner";
 import { SrsReviewCard } from "@/components/video/srs-review-card";
 import { CategoryFilterBar } from "@/components/video/category-filter-bar";
@@ -13,12 +14,15 @@ import {
   DETAILED_STREAK_DATA,
   RECENT_SAVED_ITEMS,
 } from "@/services/discovery-data";
+import { useRouter } from "next/navigation";
 import { DiscoveryTab } from "@/types/discovery";
 
 export default function VideoDiscoveryPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<DiscoveryTab>("library");
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
 
   // Filter sections and videos based on search query and category
   const filteredSections = useMemo(() => {
@@ -45,13 +49,26 @@ export default function VideoDiscoveryPage() {
     }).filter((section) => section.videos.length > 0);
   }, [searchQuery, activeCategory]);
 
+  const handleImportSubmit = (data: {
+    type: "url" | "upload";
+    value: string;
+    file?: File;
+  }) => {
+    // Seamlessly navigate to interactive video lesson player
+    router.push("/watch/demo");
+  };
+
   return (
     <div className="space-y-6 pb-16">
       {/* 1. Header Search & User Account Pill */}
       <HeaderSearch onSearch={setSearchQuery} />
 
-      {/* 2. Page Title ("Học qua video") & Nav Tabs */}
-      <NavTabs activeTab={activeTab} onTabChange={setActiveTab} />
+      {/* 2. Page Title ("Học qua video"), Nav Tabs & Import Video Button */}
+      <NavTabs
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onImportClick={() => setIsImportModalOpen(true)}
+      />
 
       {/* 3. Streak Banner & SRS Review Card (Side-by-side) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -85,6 +102,13 @@ export default function VideoDiscoveryPage() {
           </div>
         )}
       </div>
+
+      {/* 6. Import Video Modal with Blurry Backdrop */}
+      <ImportVideoModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSubmit={handleImportSubmit}
+      />
     </div>
   );
 }

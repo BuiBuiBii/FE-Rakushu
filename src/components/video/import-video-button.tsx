@@ -1,0 +1,37 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { Upload } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface ImportVideoButtonProps {
+  className?: string;
+  onClick?: () => void;
+}
+
+export function ImportVideoButton({
+  className,
+  onClick,
+}: ImportVideoButtonProps) {
+  const commonClasses = cn(
+    "inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-full bg-[#1c3f24] hover:bg-[#255230] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#1c3f24]/20 transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer",
+    className
+  );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={commonClasses}>
+        <Upload className="w-4 h-4 stroke-[2.5]" />
+        <span>Import video</span>
+      </button>
+    );
+  }
+
+  return (
+    <Link href="/upload" className={commonClasses}>
+      <Upload className="w-4 h-4 stroke-[2.5]" />
+      <span>Import video</span>
+    </Link>
+  );
+}
