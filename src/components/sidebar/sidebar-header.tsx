@@ -15,14 +15,12 @@ export function SidebarHeader({
   if (isCollapsed) {
     return (
       <div className="flex justify-center py-2">
-        <button
-          onClick={onToggleCollapse}
-          aria-label="Mở rộng thanh điều hướng"
-          className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
-          title="Mở rộng"
+        <div
+          className="w-10 h-10 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-lg font-bold shadow-md shadow-[#5B8267]/20 cursor-pointer"
+          title="Rakushu"
         >
-          <PanelLeftOpen className="w-5 h-5" />
-        </button>
+          楽
+        </div>
       </div>
     );
   }
