@@ -13,9 +13,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password");
   const isSrsPage = pathname.startsWith("/srs");
+  const isAdminPage = pathname.startsWith("/admin");
 
-  // No sidebar on Auth pages
-  if (isAuthPage) {
+  // No learner sidebar on Auth pages or Admin pages (Admin layout has its own dedicated sidebar)
+  if (isAuthPage || isAdminPage) {
     return <div className="min-h-screen w-full">{children}</div>;
   }
 
