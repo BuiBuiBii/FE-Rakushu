@@ -23,10 +23,12 @@ const MOCK_SIDEBAR_STREAK: SidebarStreakType = {
 };
 
 export function Sidebar() {
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(true);
 
   return (
     <aside
+      onMouseEnter={() => setIsCollapsed(false)}
+      onMouseLeave={() => setIsCollapsed(true)}
       className={cn(
         "h-screen sticky top-0 flex flex-col justify-between shrink-0 bg-[#0e161e] border-r border-slate-800/80 transition-all duration-300 z-40 select-none overflow-y-auto no-scrollbar",
         isCollapsed ? "w-20 px-2 py-4" : "w-[272px] p-3.5"
