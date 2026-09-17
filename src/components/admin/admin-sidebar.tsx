@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ArrowLeft,
   UserCheck,
+  CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,14 @@ export function AdminSidebar() {
       href: "/admin",
       icon: Users,
       isActive: pathname === "/admin" || pathname.startsWith("/admin/users") || pathname.startsWith("/admin/accounts"),
+    },
+    {
+      id: "subscriptions",
+      label: "Gói đăng ký & Bảng giá",
+      shortLabel: "Bảng giá",
+      href: "/admin/subscriptions",
+      icon: CreditCard,
+      isActive: pathname.startsWith("/admin/subscriptions"),
     },
   ];
 

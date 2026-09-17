@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, ShieldAlert, CheckCircle2, AlertTriangle, Ban } from "lucide-react";
 import { AdminUserAccount, AccountStatus } from "@/types/admin";
 import { cn } from "@/lib/utils";
@@ -18,9 +19,14 @@ export function AccountStatusModal({
   onClose,
   onConfirm,
 }: AccountStatusModalProps) {
+  const [mounted, setMounted] = useState<boolean>(false);
   const [selectedStatus, setSelectedStatus] = useState<AccountStatus>("active");
   const [reason, setReason] = useState<string>("");
   const [presetReason, setPresetReason] = useState<string>("");
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -30,7 +36,7 @@ export function AccountStatusModal({
     }
   }, [user, isOpen]);
 
-  if (!isOpen || !user) return null;
+  if (!isOpen || !user || !mounted) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,8 +90,8 @@ export function AccountStatusModal({
     "Yêu cầu tạm đóng tài khoản từ người dùng",
   ];
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] w-screen h-screen bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
       <div className="relative w-full max-w-lg bg-white dark:bg-[#121c27] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-scaleUp">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800/80">
@@ -226,7 +232,8 @@ export function AccountStatusModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
