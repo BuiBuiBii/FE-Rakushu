@@ -7,10 +7,10 @@ import {
   Users,
   PanelLeftClose,
   PanelLeftOpen,
-  ShieldCheck,
   ArrowLeft,
-  UserCheck,
   CreditCard,
+  BarChart3,
+  Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,10 @@ export function AdminSidebar() {
       shortLabel: "Tài khoản",
       href: "/admin",
       icon: Users,
-      isActive: pathname === "/admin" || pathname.startsWith("/admin/users") || pathname.startsWith("/admin/accounts"),
+      isActive:
+        pathname === "/admin" ||
+        pathname.startsWith("/admin/users") ||
+        pathname.startsWith("/admin/accounts"),
     },
     {
       id: "subscriptions",
@@ -36,65 +39,83 @@ export function AdminSidebar() {
       icon: CreditCard,
       isActive: pathname.startsWith("/admin/subscriptions"),
     },
+    {
+      id: "analytics",
+      label: "Chỉ số & Doanh thu",
+      shortLabel: "Doanh thu",
+      href: "/admin/analytics",
+      icon: BarChart3,
+      isActive: pathname.startsWith("/admin/analytics"),
+    },
+    {
+      id: "system",
+      label: "Sức khỏe hệ thống & Logs",
+      shortLabel: "Hệ thống",
+      href: "/admin/system",
+      icon: Activity,
+      isActive: pathname.startsWith("/admin/system"),
+    },
   ];
 
   return (
     <aside
       className={cn(
         "h-screen sticky top-0 flex flex-col justify-between shrink-0 bg-[#0e161e] border-r border-slate-800/80 transition-all duration-300 z-40 select-none overflow-y-auto no-scrollbar",
-        isCollapsed ? "w-20 px-2 py-4" : "w-[272px] p-3.5"
+        isCollapsed ? "w-20 px-3 py-5 items-center" : "w-[272px] p-4"
       )}
     >
-      <div className="flex flex-col space-y-5">
+      <div className="flex flex-col w-full">
         {/* Header (Logo + Admin Badge + Collapse Toggle) */}
-        <div className="flex items-center justify-between px-1 py-1">
-          {isCollapsed ? (
-            <div className="w-full flex flex-col items-center gap-2">
-              <div className="w-10 h-10 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-lg font-bold shadow-md shadow-[#5B8267]/20">
+        {isCollapsed ? (
+          <div className="flex flex-col items-center gap-3 w-full">
+            {/* Centered Logo */}
+            <div className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25">
+              楽
+            </div>
+            {/* Centered Expand Button */}
+            <button
+              onClick={() => setIsCollapsed(false)}
+              aria-label="Mở rộng thanh điều hướng"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors"
+              title="Mở rộng thanh điều hướng"
+            >
+              <PanelLeftOpen className="w-5 h-5" />
+            </button>
+            {/* Divider */}
+            <div className="w-8 h-[1px] bg-slate-800/80 my-1" />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between pb-3">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25 shrink-0">
                 楽
               </div>
-              <button
-                onClick={() => setIsCollapsed(false)}
-                aria-label="Mở rộng thanh điều hướng"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
-                title="Mở rộng"
-              >
-                <PanelLeftOpen className="w-5 h-5" />
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-lg font-bold shadow-md shadow-[#5B8267]/20">
-                  楽
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-base font-extrabold text-white tracking-tight leading-snug">
-                    Rakushu Admin
+              <div className="flex flex-col">
+                <span className="text-base font-extrabold text-white tracking-tight leading-snug">
+                  Rakushu Admin
+                </span>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                    Quản trị viên
                   </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      Quản trị viên
-                    </span>
-                  </div>
                 </div>
               </div>
+            </div>
 
-              <button
-                onClick={() => setIsCollapsed(true)}
-                aria-label="Thu gọn thanh điều hướng"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
-                title="Thu gọn"
-              >
-                <PanelLeftClose className="w-5 h-5" />
-              </button>
-            </>
-          )}
-        </div>
+            <button
+              onClick={() => setIsCollapsed(true)}
+              aria-label="Thu gọn thanh điều hướng"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
+              title="Thu gọn"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
-        {/* Section Label */}
+        {/* Section Label (Only in expanded mode) */}
         {!isCollapsed && (
-          <div className="px-2 pt-2">
+          <div className="px-1 pt-4 pb-2">
             <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
               Quản trị hệ thống
             </span>
@@ -102,27 +123,48 @@ export function AdminSidebar() {
         )}
 
         {/* Navigation List */}
-        <nav className="space-y-1.5">
+        <nav className={cn("w-full flex flex-col", isCollapsed ? "gap-2.5 items-center mt-2" : "gap-1.5")}>
           {navItems.map((item) => {
             const Icon = item.icon;
+
+            if (isCollapsed) {
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className={cn(
+                    "group relative flex items-center justify-center w-11 h-11 rounded-2xl transition-all duration-200 mx-auto",
+                    item.isActive
+                      ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/30 ring-2 ring-[#5B8267]/30"
+                      : "text-slate-400 hover:text-white hover:bg-slate-800/70"
+                  )}
+                  title={item.label}
+                >
+                  <Icon className="w-5 h-5 shrink-0" />
+
+                  {/* Tooltip on hover */}
+                  <div className="absolute left-full ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-xl border border-slate-700/80 opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
+                    {item.label}
+                  </div>
+                </Link>
+              );
+            }
+
             return (
               <Link
                 key={item.id}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all duration-200",
+                  "flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200",
                   item.isActive
-                    ? "bg-[#5B8267] text-white shadow-lg shadow-[#5B8267]/25 font-semibold"
+                    ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25"
                     : "text-slate-300 hover:text-white hover:bg-slate-800/60"
                 )}
-                title={isCollapsed ? item.label : undefined}
               >
                 <div className="shrink-0 flex items-center justify-center">
                   <Icon className="w-5 h-5" />
                 </div>
-                {!isCollapsed && (
-                  <span className="truncate">{item.label}</span>
-                )}
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
@@ -130,39 +172,49 @@ export function AdminSidebar() {
       </div>
 
       {/* Footer Area: Admin Info & Return to learner app */}
-      <div className="space-y-3 pt-4 border-t border-slate-800/80">
+      <div className={cn("w-full pt-4 border-t border-slate-800/80 flex flex-col", isCollapsed ? "items-center gap-3" : "gap-3")}>
         {/* Return to main app button */}
-        <Link
-          href="/video_library"
-          className={cn(
-            "flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors",
-            isCollapsed ? "justify-center" : ""
-          )}
-          title="Quay về giao diện người dùng"
-        >
-          <ArrowLeft className="w-4 h-4 shrink-0" />
-          {!isCollapsed && <span>Về giao diện học viên</span>}
-        </Link>
+        {isCollapsed ? (
+          <Link
+            href="/video_library"
+            className="group relative flex items-center justify-center w-11 h-11 rounded-2xl text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors mx-auto"
+            title="Về giao diện học viên"
+          >
+            <ArrowLeft className="w-5 h-5 shrink-0" />
+            <div className="absolute left-full ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-xl border border-slate-700/80 opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
+              Về giao diện học viên
+            </div>
+          </Link>
+        ) : (
+          <Link
+            href="/video_library"
+            className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>Về giao diện học viên</span>
+          </Link>
+        )}
 
         {/* Admin user preview */}
-        <div
-          className={cn(
-            "flex items-center gap-3 p-2.5 rounded-xl bg-slate-900/60 border border-slate-800",
-            isCollapsed ? "justify-center p-2" : ""
-          )}
-        >
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
+        {isCollapsed ? (
+          <div
+            className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-slate-800/80 mx-auto"
+            title="Admin Portal (admin@rakushu.io)"
+          >
             AD
           </div>
-          {!isCollapsed && (
+        ) : (
+          <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-900/60 border border-slate-800">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
+              AD
+            </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-white truncate">Admin Portal</p>
               <p className="text-[11px] text-slate-400 truncate">admin@rakushu.io</p>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </aside>
   );
 }
-
