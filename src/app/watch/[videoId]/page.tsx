@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MOCK_WATCH_VIDEO } from "@/services/watch-data";
@@ -30,6 +30,41 @@ export default function WatchVideoPage() {
     setActiveSubtitleId(subtitleId);
     setSelectedToken(null);
   };
+
+  // Keyboard shortcuts for immersive shadowing practice
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        setIsPlaying((prev) => !prev);
+      } else if (e.key === "l" || e.key === "L") {
+        e.preventDefault();
+        setIsCinematic((prev) => !prev);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const currentIndex = video.subtitles.findIndex(
+          (s) => s.id === activeSubtitleId
+        );
+        if (currentIndex < video.subtitles.length - 1) {
+          setActiveSubtitleId(video.subtitles[currentIndex + 1].id);
+        }
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const currentIndex = video.subtitles.findIndex(
+          (s) => s.id === activeSubtitleId
+        );
+        if (currentIndex > 0) {
+          setActiveSubtitleId(video.subtitles[currentIndex - 1].id);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [video.subtitles, activeSubtitleId]);
 
   return (
     <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 bg-[#f8fafc] text-[#0f172a] select-none">
@@ -74,6 +109,30 @@ export default function WatchVideoPage() {
             isCinematic={isCinematic}
             onSelectToken={(token) => setSelectedToken(token)}
           />
+
+          {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
+          <div
+            className={cn(
+              "hidden md:flex items-center justify-center gap-3 py-1 text-[11px] font-medium transition-colors select-none",
+              isCinematic ? "text-slate-400" : "text-slate-400"
+            )}
+          >
+            <span>Phím tắt:</span>
+            <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
+              Space
+            </span>
+            <span>Phát/Dừng</span>
+            <span>•</span>
+            <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
+              L
+            </span>
+            <span>Lights Out</span>
+            <span>•</span>
+            <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
+              ← / →
+            </span>
+            <span>Chuyển câu</span>
+          </div>
         </div>
 
         {/* Right Section: Contextual Learning Panel (Behind dark overlay in cinematic mode) */}
