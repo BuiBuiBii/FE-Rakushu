@@ -3,7 +3,7 @@ import React from "react";
 export interface NavItem {
   id: string;
   label: string;
-  subtitle: string;
+  subtitle?: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   badge?: {
