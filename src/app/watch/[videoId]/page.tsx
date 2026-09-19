@@ -10,7 +10,13 @@ import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { cn } from "@/lib/utils";
 
-export default function WatchVideoPage() {
+interface WatchPageProps {
+  params: {
+    videoId: string;
+  };
+}
+
+export default function WatchVideoPage({ params }: WatchPageProps) {
   const [isCinematic, setIsCinematic] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2"); // Default active: 05:34
