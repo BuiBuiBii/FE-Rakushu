@@ -26,9 +26,9 @@ export function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(true);
 
   return (
-    <>
+    <div className="relative shrink-0">
       {/* 1. Fixed spacer keeps layout flow constant so video/content width never changes */}
-      <div className="w-20 h-screen shrink-0" />
+      <div className="w-20 h-screen" />
 
       {/* 2. Floating Sidebar that expands over the page without pushing main content */}
       <aside
@@ -41,24 +41,24 @@ export function Sidebar() {
             : "w-[272px] p-3.5 shadow-2xl shadow-black/70"
         )}
       >
-      <div className="flex flex-col">
-        {/* 1. Header (Logo, Brand Name, Collapse Toggle) */}
-        <SidebarHeader
-          isCollapsed={isCollapsed}
-          onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
-        />
+        <div className="flex flex-col">
+          {/* 1. Header (Logo, Brand Name, Collapse Toggle) */}
+          <SidebarHeader
+            isCollapsed={isCollapsed}
+            onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
+          />
 
-        {/* 2. Streak Widget (Chuỗi học tập 7 ngày, T2-CN) */}
-        <SidebarStreak streak={MOCK_SIDEBAR_STREAK} isCollapsed={isCollapsed} />
+          {/* 2. Streak Widget (Chuỗi học tập 7 ngày, T2-CN) */}
+          <SidebarStreak streak={MOCK_SIDEBAR_STREAK} isCollapsed={isCollapsed} />
 
-        {/* 3. Navigation List (Trang chủ, Kho Video, Flashcards...) */}
-        <SidebarNav isCollapsed={isCollapsed} />
-      </div>
+          {/* 3. Navigation List (Trang chủ, Kho Video, Flashcards...) */}
+          <SidebarNav isCollapsed={isCollapsed} />
+        </div>
 
-      {/* 4. Bottom VIP Pro Upgrade Card */}
-      <SidebarVipCard isCollapsed={isCollapsed} />
-    </aside>
-    </>
+        {/* 4. Bottom VIP Pro Upgrade Card */}
+        <SidebarVipCard isCollapsed={isCollapsed} />
+      </aside>
+    </div>
   );
 }
 
