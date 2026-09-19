@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MOCK_WATCH_VIDEO } from "@/services/watch-data";
-import { WordToken } from "@/types/watch";
+import { WordToken, WatchTabType } from "@/types/watch";
 import { VideoPlayer } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
@@ -15,6 +15,7 @@ export default function WatchVideoPage() {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2"); // Default active: 05:34
   const [selectedToken, setSelectedToken] = useState<WordToken | null>(null);
+  const [activeTab, setActiveTab] = useState<WatchTabType>("transcript");
 
   const video = MOCK_WATCH_VIDEO;
 
@@ -107,7 +108,11 @@ export default function WatchVideoPage() {
           <SubtitleDisplay
             currentSubtitle={currentSubtitle}
             isCinematic={isCinematic}
-            onSelectToken={(token) => setSelectedToken(token)}
+            selectedTokenId={selectedToken?.id}
+            onSelectToken={(token) => {
+              setSelectedToken(token);
+              setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
+            }}
           />
 
           {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
@@ -141,6 +146,8 @@ export default function WatchVideoPage() {
           activeSubtitleId={activeSubtitleId}
           onSeekSubtitle={handleSeekSubtitle}
           selectedToken={selectedToken}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
         />
       </div>
 

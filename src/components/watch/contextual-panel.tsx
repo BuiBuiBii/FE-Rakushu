@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Send,
   Sparkles,
@@ -17,6 +17,8 @@ interface ContextualPanelProps {
   activeSubtitleId: string;
   onSeekSubtitle: (timeInSeconds: number, subtitleId: string) => void;
   selectedToken?: WordToken | null;
+  activeTab?: WatchTabType;
+  onTabChange?: (tab: WatchTabType) => void;
 }
 
 export function ContextualPanel({
@@ -24,9 +26,27 @@ export function ContextualPanel({
   activeSubtitleId,
   onSeekSubtitle,
   selectedToken,
+  activeTab: externalActiveTab,
+  onTabChange,
 }: ContextualPanelProps) {
-  const [activeTab, setActiveTab] = useState<WatchTabType>("transcript");
+  const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("transcript");
   const [aiInputValue, setAiInputValue] = useState<string>("");
+
+  const activeTab = externalActiveTab !== undefined ? externalActiveTab : internalActiveTab;
+  const handleTabChange = (tab: WatchTabType) => {
+    if (onTabChange) {
+      onTabChange(tab);
+    } else {
+      setInternalActiveTab(tab);
+    }
+  };
+
+  // Automatically switch to 'notes' (Giải thích & Ghi chú) when a word is clicked!
+  useEffect(() => {
+    if (selectedToken) {
+      handleTabChange("notes");
+    }
+  }, [selectedToken]);
 
   return (
     <aside
@@ -37,7 +57,7 @@ export function ContextualPanel({
       <div className="flex border-b border-gray-200 bg-gray-50 flex-shrink-0 select-none">
         <button
           type="button"
-          onClick={() => setActiveTab("notes")}
+          onClick={() => handleTabChange("notes")}
           className={cn(
             "flex-1 py-2.5 px-1 text-[11px] font-bold tracking-tight uppercase whitespace-nowrap text-center transition-all duration-150 border-b-2",
             activeTab === "notes"
@@ -50,7 +70,7 @@ export function ContextualPanel({
 
         <button
           type="button"
-          onClick={() => setActiveTab("ai")}
+          onClick={() => handleTabChange("ai")}
           className={cn(
             "flex-1 py-2.5 px-1 text-[11px] font-bold tracking-tight uppercase whitespace-nowrap text-center transition-all duration-150 border-b-2",
             activeTab === "ai"
@@ -63,7 +83,7 @@ export function ContextualPanel({
 
         <button
           type="button"
-          onClick={() => setActiveTab("transcript")}
+          onClick={() => handleTabChange("transcript")}
           className={cn(
             "flex-1 py-2.5 px-1 text-[11px] font-bold tracking-tight uppercase whitespace-nowrap text-center transition-all duration-150 border-b-2",
             activeTab === "transcript"

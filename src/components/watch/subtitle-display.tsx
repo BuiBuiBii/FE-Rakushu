@@ -7,12 +7,14 @@ import { cn } from "@/lib/utils";
 interface SubtitleDisplayProps {
   currentSubtitle: SubtitleItem;
   isCinematic: boolean;
+  selectedTokenId?: string;
   onSelectToken?: (token: WordToken) => void;
 }
 
 export function SubtitleDisplay({
   currentSubtitle,
   isCinematic,
+  selectedTokenId,
   onSelectToken,
 }: SubtitleDisplayProps) {
   return (
@@ -27,7 +29,9 @@ export function SubtitleDisplay({
         )}
       >
         {currentSubtitle.tokens.map((token, index) => {
-          const isFirstToken = index === 0;
+          const isSelected = selectedTokenId
+            ? token.id === selectedTokenId
+            : index === 0;
 
           return (
             <div
@@ -35,17 +39,17 @@ export function SubtitleDisplay({
               onClick={() => onSelectToken?.(token)}
               className={cn(
                 "flex flex-col items-center pb-1 cursor-pointer transition-all duration-150 hover:opacity-80 active:scale-95 group",
-                isFirstToken
+                isSelected
                   ? "border-b-2 border-emerald-400"
                   : "border-b-2 border-transparent hover:border-slate-400/50"
               )}
-              title={token.meaning ? `${token.meaning} (Nhấp để tra từ / hỏi AI)` : "Nhấp để tra từ / hỏi AI"}
+              title={token.meaning ? `${token.meaning} (Nhấp để xem giải thích & ghi chú)` : "Nhấp để xem giải thích & ghi chú"}
             >
               {/* Furigana reading */}
               <span
                 className={cn(
                   "text-[11px] font-medium mb-0.5 tracking-tight transition-colors",
-                  isFirstToken
+                  isSelected
                     ? "text-emerald-300 group-hover:text-emerald-200"
                     : "text-slate-300 group-hover:text-white"
                 )}
