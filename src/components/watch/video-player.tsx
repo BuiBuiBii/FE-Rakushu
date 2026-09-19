@@ -36,7 +36,7 @@ export function VideoPlayer({
   return (
     <div
       className={cn(
-        "relative w-full max-w-5xl max-h-[45vh] mx-auto aspect-video rounded-2xl overflow-hidden group bg-black transition-all duration-300 flex-shrink-0",
+        "relative w-full max-w-5xl max-h-[52vh] mt-2 mx-auto aspect-video rounded-2xl overflow-hidden group bg-black transition-all duration-300 flex-shrink-0",
         isCinematic
           ? "shadow-[0_20px_60px_rgba(0,0,0,0.8)] border border-gray-800"
           : "shadow-lg border border-gray-200"
