@@ -87,7 +87,7 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
                   ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/30"
                   : "text-slate-400 hover:text-white hover:bg-slate-800/80"
               )}
-              title={`${item.label} - ${item.subtitle}`}
+              title={item.label}
             >
               <Icon className="w-5 h-5" />
 
@@ -104,7 +104,7 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
             key={item.id}
             href={item.href}
             className={cn(
-              "flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all duration-200 group",
+              "flex items-center justify-between px-3.5 py-2.5 rounded-2xl transition-all duration-200 group",
               isActive
                 ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25"
                 : "text-slate-300 hover:text-white hover:bg-slate-800/60"
@@ -117,19 +117,9 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
                   isActive ? "text-white" : "text-slate-400 group-hover:text-white"
                 )}
               />
-              <div className="flex flex-col min-w-0">
-                <span className="text-sm font-bold tracking-tight truncate">
-                  {item.label}
-                </span>
-                <span
-                  className={cn(
-                    "text-[11px] font-medium truncate",
-                    isActive ? "text-emerald-100/90" : "text-slate-400"
-                  )}
-                >
-                  {item.subtitle}
-                </span>
-              </div>
+              <span className="text-sm font-semibold tracking-tight truncate">
+                {item.label}
+              </span>
             </div>
 
             {/* Badges */}
