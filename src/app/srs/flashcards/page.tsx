@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BrainCircuit } from "lucide-react";
 import { FlashcardProgress } from "@/components/srs/flashcard-progress";
 import { FlashcardCard } from "@/components/srs/flashcard-card";
 import { Sm2RatingBar } from "@/components/srs/sm2-rating-bar";
@@ -42,14 +42,22 @@ export default function SrsFlashcardsPage() {
 
   return (
     <div className="max-w-4xl mx-auto py-4 sm:py-6 space-y-5">
-      {/* Top Navigation Exit Link */}
+      {/* Top Navigation Links */}
       <div className="flex items-center justify-between px-1">
         <Link
           href="/video_library"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Thoát về Kho Video</span>
+        </Link>
+
+        <Link
+          href="/srs/quiz"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors"
+        >
+          <BrainCircuit className="w-3.5 h-3.5" />
+          <span>Luyện Trắc nghiệm Smart SRS (SM-2) →</span>
         </Link>
       </div>
 

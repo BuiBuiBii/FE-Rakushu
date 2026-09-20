@@ -9,6 +9,7 @@ import {
   BookOpen,
   BarChart2,
   Tv,
+  BrainCircuit,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,17 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     badge: {
       text: "12 CẦN ÔN",
       variant: "circle",
+    },
+  },
+  {
+    id: "quiz",
+    label: "Trắc nghiệm SRS",
+    subtitle: "Thuật toán SM-2",
+    href: "/srs/quiz",
+    icon: BrainCircuit,
+    badge: {
+      text: "SM-2",
+      variant: "pill",
     },
   },
   {
