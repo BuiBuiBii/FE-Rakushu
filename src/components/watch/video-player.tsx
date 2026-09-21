@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   Play,
   Pause,
@@ -33,6 +33,13 @@ export function VideoPlayer({
   isCinematic,
   onToggleCinematic,
 }: VideoPlayerProps) {
+  const [playbackSpeed, setPlaybackSpeed] = useState<string>("1.0x");
+
+  const SPEEDS = ["0.75x", "1.0x", "1.25x", "1.5x"];
+  const handleCycleSpeed = () => {
+    const nextIndex = (SPEEDS.indexOf(playbackSpeed) + 1) % SPEEDS.length;
+    setPlaybackSpeed(SPEEDS[nextIndex]);
+  };
   return (
     <div
       className={cn(
@@ -146,12 +153,14 @@ export function VideoPlayer({
 
             <div className="h-4 w-px bg-white/30 hidden sm:block" />
 
-            {/* Speed */}
+            {/* Playback Speed Controller */}
             <button
               type="button"
-              className="text-[11px] font-bold hover:text-white text-white/90 px-1 py-0.5 rounded hover:bg-white/10 transition-colors"
+              onClick={handleCycleSpeed}
+              className="text-[11px] font-bold hover:text-white text-white/90 px-1.5 py-0.5 rounded hover:bg-white/20 transition-colors"
+              title="Đổi tốc độ phát (0.75x, 1.0x, 1.25x, 1.5x)"
             >
-              1.0x
+              {playbackSpeed}
             </button>
 
             {/* Fullscreen icon */}
