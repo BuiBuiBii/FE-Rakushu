@@ -51,9 +51,6 @@ export function ImportVideoModal({
   const [category, setCategory] = useState(
     "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)"
   );
-  const [model, setModel] = useState(
-    "Coro Plus (Tối ưu Furigana & Nhận diện Nhật Ngữ)"
-  );
   const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
@@ -281,30 +278,6 @@ export function ImportVideoModal({
                 </option>
                 <option value="💼 Kinh doanh (Business Japanese)">
                   💼 Kinh doanh (Business Japanese)
-                </option>
-              </select>
-              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-
-          {/* 5. Transcribe Model */}
-          <div className="space-y-1.5">
-            <label className="flex items-center gap-1.5 text-xs font-bold text-[#1a3826]">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Transcribe Model</span>
-            </label>
-            <div className="relative">
-              <select
-                disabled={isCreating}
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="w-full appearance-none px-4 py-2.5 rounded-2xl bg-white border border-emerald-100 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#20b88e]/30 shadow-2xs pr-10 cursor-pointer disabled:opacity-60"
-              >
-                <option value="Coro Plus (Tối ưu Furigana & Nhận diện Nhật Ngữ)">
-                  Coro Plus (Tối ưu Furigana & Nhận diện Nhật Ngữ)
-                </option>
-                <option value="Whisper v3 + GiNZA NLP (Ngắt Bunsetsu tự động)">
-                  Whisper v3 + GiNZA NLP (Ngắt Bunsetsu tự động)
                 </option>
               </select>
               <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
