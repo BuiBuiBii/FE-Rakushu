@@ -98,3 +98,36 @@ export interface QuizSessionResult {
   }[];
 }
 
+export interface ImmersionSentenceToken {
+  kanji?: string;
+  ruby?: string; // Furigana reading
+  text?: string; // Plain kana or punctuation
+  isTargetWord?: boolean;
+}
+
+export type FlashcardReviewStatus = "learning" | "completed" | "pending";
+
+export interface ImmersionFlashcard {
+  id: string;
+  cardIndex: string; // e.g. "01"
+  romaji: string; // e.g. "Jikan no mondai"
+  word: string; // e.g. "時間の問題"
+  reading: string; // e.g. "じかんのもんだい"
+  meaning: string; // e.g. "Vấn đề thời gian"
+  status: FlashcardReviewStatus;
+  statusLabel?: string; // e.g. "ĐANG HỌC", "HOÀN THÀNH"
+  clipInterval: string; // e.g. "Clip 00:14 - 00:18"
+  timestamp: string; // e.g. "00:15"
+  loopStart: string; // e.g. "00:15.2"
+  loopEnd: string; // e.g. "00:18.4"
+  videoTitle: string; // e.g. "Jujutsu Kaisen · Tập 2 (00:15 / 23:40)"
+  videoThumbnail: string;
+  subtitleJp: string; // e.g. "soiu koto ni naru to, jikan no mondai dakede iito omouyo."
+  sentenceTokens: ImmersionSentenceToken[];
+  sentenceRomaji: string;
+  sentenceVi: string;
+  grammarPoint?: string; // e.g. "[〜になると]"
+  deckName?: string; // e.g. "Mẫu câu N3 - Hội thoại Anime"
+}
+
+

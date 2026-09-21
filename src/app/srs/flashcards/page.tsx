@@ -1,91 +1,167 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, BrainCircuit } from "lucide-react";
-import { FlashcardProgress } from "@/components/srs/flashcard-progress";
-import { FlashcardCard } from "@/components/srs/flashcard-card";
-import { Sm2RatingBar } from "@/components/srs/sm2-rating-bar";
-import { SrsCompleted } from "@/components/srs/srs-completed";
-import {
-  MOCK_FLASHCARDS_DECK,
-  SM2_RATING_OPTIONS,
-} from "@/services/srs-data";
-import { SM2Grade } from "@/types/srs";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { FlashcardTopbar } from "@/components/srs/flashcards/flashcard-topbar";
+import { FlashcardDeckSidebar } from "@/components/srs/flashcards/flashcard-deck-sidebar";
+import { ImmersionVideoStudio } from "@/components/srs/flashcards/immersion-video-studio";
+import { FlashcardKeyboardShortcuts } from "@/components/srs/flashcards/flashcard-keyboard-shortcuts";
+import { MOCK_IMMERSION_FLASHCARDS } from "@/services/srs-data";
+import { ImmersionFlashcard, SM2Grade } from "@/types/srs";
 
 export default function SrsFlashcardsPage() {
-  const [deck, setDeck] = useState(MOCK_FLASHCARDS_DECK);
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [reviewedCount, setReviewedCount] = useState<number>(0);
-  const [isFlipped, setIsFlipped] = useState<boolean>(false);
-  const [isCompleted, setIsCompleted] = useState<boolean>(false);
+  const [deck, setDeck] = useState<ImmersionFlashcard[]>(MOCK_IMMERSION_FLASHCARDS);
+  const [selectedCardId, setSelectedCardId] = useState<string>(
+    MOCK_IMMERSION_FLASHCARDS[0]?.id || ""
+  );
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
+  const [shortcutsEnabled, setShortcutsEnabled] = useState<boolean>(true);
 
-  const currentCard = deck[currentIndex];
+  // Filter cards by search query
+  const filteredCards = useMemo(() => {
+    if (!searchQuery.trim()) return deck;
+    const q = searchQuery.toLowerCase();
+    return deck.filter(
+      (c) =>
+        c.romaji.toLowerCase().includes(q) ||
+        c.word.toLowerCase().includes(q) ||
+        c.reading.toLowerCase().includes(q) ||
+        c.meaning.toLowerCase().includes(q)
+    );
+  }, [deck, searchQuery]);
 
-  const handleRate = (grade: SM2Grade) => {
-    setReviewedCount((prev) => prev + 1);
+  // Current active card
+  const currentIndex = useMemo(() => {
+    const idx = deck.findIndex((c) => c.id === selectedCardId);
+    return idx !== -1 ? idx : 0;
+  }, [deck, selectedCardId]);
 
-    if (currentIndex + 1 < deck.length) {
-      setCurrentIndex((prev) => prev + 1);
-      setIsFlipped(false);
-    } else {
-      setIsCompleted(true);
+  const currentCard = useMemo(() => {
+    return deck[currentIndex] || deck[0];
+  }, [deck, currentIndex]);
+
+  const completedCount = useMemo(() => {
+    return deck.filter((c) => c.status === "completed").length;
+  }, [deck]);
+
+  // Select card
+  const handleSelectCard = (card: ImmersionFlashcard) => {
+    setSelectedCardId(card.id);
+  };
+
+  // Next / Previous
+  const handlePrevious = useCallback(() => {
+    if (currentIndex > 0) {
+      setSelectedCardId(deck[currentIndex - 1].id);
     }
-  };
+  }, [currentIndex, deck]);
 
-  const handleRestart = () => {
-    setCurrentIndex(0);
-    setReviewedCount(0);
-    setIsFlipped(false);
-    setIsCompleted(false);
-  };
+  const handleNext = useCallback(() => {
+    if (currentIndex < deck.length - 1) {
+      setSelectedCardId(deck[currentIndex + 1].id);
+    }
+  }, [currentIndex, deck]);
+
+  // Rate with SM-2
+  const handleRate = useCallback(
+    (grade: SM2Grade) => {
+      // Mark card as completed in deck
+      setDeck((prev) =>
+        prev.map((item, idx) => {
+          if (idx === currentIndex) {
+            return {
+              ...item,
+              status: "completed",
+              statusLabel: "HOÀN THÀNH",
+            };
+          }
+          return item;
+        })
+      );
+
+      // Auto advance to next card if enabled
+      if (currentIndex < deck.length - 1) {
+        setSelectedCardId(deck[currentIndex + 1].id);
+      }
+    },
+    [currentIndex, deck.length]
+  );
+
+  // Global Keyboard Shortcuts
+  useEffect(() => {
+    if (!shortcutsEnabled) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if typing in input
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        handleRate("easy");
+      } else if (e.key === "1") {
+        e.preventDefault();
+        handleRate("again");
+      } else if (e.key === "2") {
+        e.preventDefault();
+        handleRate("good");
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        handlePrevious();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        handleNext();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [shortcutsEnabled, handleRate, handlePrevious, handleNext]);
 
   return (
-    <div className="max-w-4xl mx-auto py-4 sm:py-6 space-y-5">
-      {/* Top Navigation Links */}
-      <div className="flex items-center justify-between px-1">
-        <Link
-          href="/video_library"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Thoát về Kho Video</span>
-        </Link>
-
-        <Link
-          href="/srs/quiz"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors"
-        >
-          <BrainCircuit className="w-3.5 h-3.5" />
-          <span>Luyện Trắc nghiệm Smart SRS (SM-2) →</span>
-        </Link>
-      </div>
-
-      {/* 1. Top Progress Bar */}
-      <FlashcardProgress
-        currentIndex={currentIndex}
+    <div className="flex flex-col min-h-screen bg-slate-100/70 dark:bg-slate-950 font-sans">
+      {/* 1. Topbar */}
+      <FlashcardTopbar
+        deckTitle="Jujutsu Kaisen S01E02"
         totalCards={deck.length}
-        reviewedCount={reviewedCount}
+        completedCards={completedCount}
+        streakDays={14}
       />
 
-      {/* 2. Main Flashcard Section */}
-      {!isCompleted ? (
-        <>
-          <FlashcardCard
-            card={currentCard}
-            isFlipped={isFlipped}
-            onFlip={() => setIsFlipped((prev) => !prev)}
-          />
-
-          {/* 3. Bottom SM-2 Rating Controls */}
-          <Sm2RatingBar options={SM2_RATING_OPTIONS} onRate={handleRate} />
-        </>
-      ) : (
-        <SrsCompleted
-          totalReviewed={deck.length}
-          onRestart={handleRestart}
+      {/* 2. Main 2-Column Content Studio */}
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col lg:flex-row gap-5 items-stretch">
+        {/* Left Column: Cards Sidebar */}
+        <FlashcardDeckSidebar
+          cards={filteredCards}
+          selectedCardId={currentCard.id}
+          onSelectCard={handleSelectCard}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          autoPlayNext={autoPlayNext}
+          onToggleAutoPlay={() => setAutoPlayNext((prev) => !prev)}
+          shortcutsEnabled={shortcutsEnabled}
+          onToggleShortcuts={() => setShortcutsEnabled((prev) => !prev)}
+          completedCount={completedCount}
         />
-      )}
+
+        {/* Right Column: Immersion Studio */}
+        <ImmersionVideoStudio
+          card={currentCard}
+          currentIndex={currentIndex}
+          totalCards={deck.length}
+          completedCount={completedCount}
+          onPrevious={handlePrevious}
+          onNext={handleNext}
+          onRate={handleRate}
+        />
+      </main>
+
+      {/* 3. Sticky Bottom Shortcuts Bar */}
+      <FlashcardKeyboardShortcuts />
     </div>
   );
 }

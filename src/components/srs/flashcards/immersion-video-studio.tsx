@@ -1,0 +1,429 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Repeat,
+  Bookmark,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Check,
+} from "lucide-react";
+import { ImmersionFlashcard, SM2Grade } from "@/types/srs";
+
+interface ImmersionVideoStudioProps {
+  card: ImmersionFlashcard;
+  currentIndex: number;
+  totalCards: number;
+  completedCount: number;
+  onPrevious: () => void;
+  onNext: () => void;
+  onRate: (grade: SM2Grade) => void;
+}
+
+export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
+  card,
+  currentIndex,
+  totalCards,
+  completedCount,
+  onPrevious,
+  onNext,
+  onRate,
+}) => {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<"0.75x" | "1.0x">("0.75x");
+  const [isMuted, setIsMuted] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [showGrammarTip, setShowGrammarTip] = useState(false);
+  const [progressPercent, setProgressPercent] = useState(38);
+
+  // Play audio using Web Speech API
+  const speakJapanese = (text: string) => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "ja-JP";
+      utterance.rate = playbackSpeed === "0.75x" ? 0.8 : 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  // Reset states when card changes
+  useEffect(() => {
+    setIsPlaying(false);
+    setIsSaved(false);
+    setShowGrammarTip(false);
+    setProgressPercent(35);
+  }, [card.id]);
+
+  // Simulate playback loop
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (isPlaying) {
+      timer = setInterval(() => {
+        setProgressPercent((prev) => {
+          if (prev >= 90) return 15;
+          return prev + 4;
+        });
+      }, 300);
+    }
+    return () => clearInterval(timer);
+  }, [isPlaying]);
+
+  return (
+    <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-4 min-h-[820px]">
+      {/* 1. Word Header (Centered) */}
+      <div className="text-center space-y-1">
+        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+          {card.romaji}
+        </h1>
+        <div className="flex items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
+          <span className="font-bold text-slate-800 dark:text-slate-100">
+            {card.word}
+          </span>
+          <span className="text-slate-300 dark:text-slate-600">•</span>
+          <span>{card.meaning}</span>
+          <span className="text-slate-300 dark:text-slate-600">•</span>
+          <button
+            type="button"
+            onClick={() => speakJapanese(card.word)}
+            className="inline-flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 hover:underline font-semibold"
+          >
+            <Volume2 className="w-3.5 h-3.5" />
+            <span>Nghe từ</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Video Player Frame (Wide & Prominent) */}
+      <div className="w-full bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-md flex flex-col relative group">
+        {/* Top Video Header Overlay */}
+        <div className="px-4 py-2.5 bg-gradient-to-b from-black/80 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="font-semibold text-xs tracking-wide">
+              {card.videoTitle}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              className="p-1 rounded hover:bg-white/10 text-slate-300 transition-colors"
+              title="Lặp lại phân đoạn"
+            >
+              <Repeat className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setPlaybackSpeed((prev) => (prev === "0.75x" ? "1.0x" : "0.75x"))
+              }
+              className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white backdrop-blur-xs transition-colors"
+            >
+              {playbackSpeed}
+            </button>
+          </div>
+        </div>
+
+        {/* Video Canvas Scene */}
+        <div className="relative w-full aspect-video max-h-[520px] bg-black overflow-hidden flex items-center justify-center">
+          <img
+            src={card.videoThumbnail}
+            alt={card.word}
+            className="w-full h-full object-cover opacity-85 group-hover:scale-102 transition-transform duration-500"
+          />
+
+          {/* Vignette Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/40 pointer-events-none" />
+
+          {/* Center Play / Pause button */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsPlaying(!isPlaying);
+              if (!isPlaying) {
+                speakJapanese(card.sentenceRomaji);
+              }
+            }}
+            className="absolute z-10 w-14 h-14 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all"
+          >
+            {isPlaying ? (
+              <Pause className="w-6 h-6 fill-white" />
+            ) : (
+              <Play className="w-6 h-6 fill-white ml-1" />
+            )}
+          </button>
+
+          {/* Subtitle Overlay Bar */}
+          <div className="absolute bottom-3 left-4 right-4 z-10 text-center pointer-events-none">
+            <div className="inline-block px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm text-slate-100 tracking-wide shadow-xl max-w-xl">
+              <span>soiu koto ni naru to, </span>
+              <span className="text-emerald-400 font-bold underline underline-offset-2">
+                {card.romaji.toLowerCase()}
+              </span>
+              <span> dakede iito omouyo.</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Video Scrubber & Playback Controls Bar */}
+        <div className="px-4 py-2.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300 gap-4">
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsPlaying(!isPlaying)}
+              className="hover:text-white transition-colors"
+            >
+              {isPlaying ? (
+                <Pause className="w-4 h-4" />
+              ) : (
+                <Play className="w-4 h-4 fill-current" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setProgressPercent(15);
+                speakJapanese(card.sentenceRomaji);
+              }}
+              className="hover:text-white transition-colors flex items-center gap-1 text-[11px]"
+              title="Lặp lại 3s"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>3s</span>
+            </button>
+
+            <span className="font-mono text-[11px] text-slate-400">
+              {card.loopStart} / {card.loopEnd}
+            </span>
+          </div>
+
+          {/* Scrubber timeline */}
+          <div className="relative flex-1 h-1.5 bg-slate-800 rounded-full cursor-pointer overflow-hidden">
+            <div
+              className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full"
+              style={{ width: `${progressPercent}%` }}
+            />
+            {/* Loop range bracket markers */}
+            <div
+              className="absolute top-0 bottom-0 bg-emerald-400/30 border-x-2 border-emerald-400"
+              style={{ left: "15%", width: "40%" }}
+            />
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+              Loop: <span className="text-emerald-400">ON</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setIsMuted(!isMuted)}
+              className="hover:text-white transition-colors"
+            >
+              {isMuted ? (
+                <VolumeX className="w-4 h-4" />
+              ) : (
+                <Volume2 className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="hover:text-white transition-colors"
+              title="Toàn màn hình"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Context Sentence Card (Centered & Clean) */}
+      <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 bg-white dark:bg-slate-900/80 text-center space-y-2.5 shadow-2xs">
+        {/* Japanese Furigana Sentence */}
+        <div className="text-lg sm:text-xl font-medium text-slate-900 dark:text-slate-100 leading-relaxed flex items-center justify-center flex-wrap gap-x-1 gap-y-2">
+          {card.sentenceTokens.map((token, idx) => {
+            if (token.isTargetWord) {
+              return (
+                <span
+                  key={idx}
+                  className="inline-flex items-center px-2 py-0.5 rounded-md border border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold mx-0.5"
+                >
+                  {token.ruby ? (
+                    <ruby className="ruby-align">
+                      {token.kanji}
+                      <rt className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-300">
+                        {token.ruby}
+                      </rt>
+                    </ruby>
+                  ) : (
+                    token.text
+                  )}
+                </span>
+              );
+            }
+
+            if (token.ruby) {
+              return (
+                <ruby key={idx} className="ruby-align">
+                  {token.kanji}
+                  <rt className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                    {token.ruby}
+                  </rt>
+                </ruby>
+              );
+            }
+
+            return <span key={idx}>{token.text}</span>;
+          })}
+        </div>
+
+        {/* Romaji */}
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
+          soiu koto ni naru to,{" "}
+          <span className="underline decoration-[#5B8267] font-semibold text-slate-700 dark:text-slate-300">
+            {card.romaji.toLowerCase()}
+          </span>{" "}
+          dakede iito omouyo.
+        </p>
+
+        {/* Translation */}
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic">
+          <span className="font-bold text-slate-400 mr-1.5 not-italic">文</span>
+          "{card.sentenceVi}"
+        </p>
+
+        {/* 3 Action Buttons */}
+        <div className="pt-2 flex items-center justify-center flex-wrap gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => speakJapanese(card.sentenceRomaji)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
+          >
+            <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
+            <span>Phát âm mẫu</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsSaved(!isSaved)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+              isSaved
+                ? "bg-[#5B8267] text-white"
+                : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
+            }`}
+          >
+            <Bookmark
+              className={`w-3.5 h-3.5 ${
+                isSaved ? "fill-white" : "text-slate-400"
+              }`}
+            />
+            <span>{isSaved ? "Đã lưu sổ tay" : "Lưu vào sổ tay"}</span>
+          </button>
+
+          {card.grammarPoint && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowGrammarTip(!showGrammarTip)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Ngữ pháp {card.grammarPoint}</span>
+              </button>
+
+              {showGrammarTip && (
+                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
+                  <p className="font-bold text-emerald-400">
+                    Ngữ pháp: {card.grammarPoint}
+                  </p>
+                  <p className="text-slate-300 text-[11px]">
+                    Dùng để diễn tả một điều tất yếu xảy ra sau một điều kiện giả định ("hễ... thì...").
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 4. Session & SM-2 Bar */}
+      <div className="pt-2 flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+        {/* Left: Deck Topic */}
+        <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-xs">
+          <span className="text-slate-400 font-mono font-bold">#</span>
+          <span>Phiên học:</span>
+          <span className="font-bold text-slate-800 dark:text-slate-100">
+            {card.deckName || "Mẫu câu N3 - Hội thoại Anime"}
+          </span>
+        </div>
+
+        {/* Center: Stepper */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={currentIndex === 0}
+            onClick={onPrevious}
+            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <div className="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+            <span>{card.cardIndex}</span>
+            <span className="text-slate-400">/</span>
+            <span>{String(totalCards).padStart(2, "0")}</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 text-[10px] font-bold">
+              ✓ {completedCount}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            disabled={currentIndex === totalCards - 1}
+            onClick={onNext}
+            className="p-1.5 rounded-lg bg-[#5B8267] text-white hover:bg-[#4d6f57] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Right: SM-2 Action Buttons */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onRate("again")}
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+          >
+            Chưa nhớ (1)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onRate("good")}
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+          >
+            Khá ổn (2)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onRate("easy")}
+            className="px-4 py-2 rounded-xl text-xs font-bold border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+          >
+            Đã thuộc (Space)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
