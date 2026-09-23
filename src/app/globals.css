@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -17,12 +19,18 @@ body {
 /* Ruby Furigana styling */
 ruby {
   ruby-align: center;
+  ruby-position: over;
 }
 
 rt {
-  font-size: 0.65em;
+  font-size: 0.6em;
+  line-height: 1;
   color: #64748b;
   user-select: none;
+}
+
+.furigana-line {
+  line-height: 2.2 !important;
 }
 
 /* Custom smooth scrollbar */
