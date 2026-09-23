@@ -17,6 +17,7 @@ interface WatchPageProps {
 }
 
 export default function WatchVideoPage({ params }: WatchPageProps) {
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isCinematic, setIsCinematic] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2"); // Default active: 05:34
@@ -24,6 +25,14 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [activeTab, setActiveTab] = useState<WatchTabType>("transcript");
 
   const video = MOCK_WATCH_VIDEO;
+
+  // Gentle initial skeleton load transition
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Currently active subtitle item based on activeSubtitleId
   const currentSubtitle = useMemo(() => {
@@ -72,6 +81,62 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [video.subtitles, activeSubtitleId]);
+
+  if (isLoading) {
+    return (
+      <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 bg-[#f8fafc] text-[#0f172a] select-none">
+        {/* Top Row Skeleton */}
+        <div className="flex items-center gap-3 mb-2 py-1 flex-shrink-0 animate-pulse">
+          <div className="w-8 h-8 rounded-full bg-slate-200" />
+          <div className="h-4 w-72 sm:w-96 bg-slate-200 rounded" />
+        </div>
+
+        {/* 2-Column Split Layout Skeleton */}
+        <div className="flex-1 flex flex-col md:flex-row gap-4 min-h-0 relative">
+          {/* Left Column Skeleton */}
+          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden animate-pulse">
+            {/* 16:9 Video Box Skeleton */}
+            <div className="w-full max-w-5xl xl:max-w-6xl max-h-[58vh] mt-1.5 mx-auto aspect-video rounded-2xl bg-slate-200 shadow-sm relative overflow-hidden" />
+
+            {/* Subtitle Card Skeleton */}
+            <div className="flex-1 flex flex-col items-center mt-3 gap-2.5 w-full max-w-4xl mx-auto px-2">
+              <div className="w-80 sm:w-96 h-14 rounded-2xl bg-slate-200" />
+              <div className="w-64 h-4 rounded bg-slate-200 mt-1" />
+            </div>
+
+            {/* Hint Bar Skeleton */}
+            <div className="hidden md:flex items-center justify-center gap-3 py-1">
+              <div className="w-48 h-3.5 rounded bg-slate-200" />
+            </div>
+          </div>
+
+          {/* Right Column Skeleton */}
+          <aside className="w-full md:w-[360px] lg:w-[380px] flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm h-full animate-pulse">
+            {/* Tab Header Skeleton */}
+            <div className="flex border-b border-gray-200 bg-gray-50 h-10">
+              <div className="flex-1 border-r border-gray-200/60 bg-gray-100" />
+              <div className="flex-1 border-r border-gray-200/60" />
+              <div className="flex-1" />
+            </div>
+
+            {/* Subtitle Items Skeleton */}
+            <div className="p-3 space-y-3 flex-1 overflow-hidden">
+              {[1, 2, 3, 4, 5].map((item) => (
+                <div key={item} className="p-2.5 rounded-lg border border-slate-100 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <div className="w-12 h-3 bg-slate-200 rounded" />
+                    <div className="w-14 h-4 bg-slate-200 rounded" />
+                  </div>
+                  <div className="w-3/4 h-4 bg-slate-200 rounded" />
+                  <div className="w-1/2 h-3 bg-slate-200 rounded" />
+                </div>
+              ))}
+            </div>
+          </aside>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 bg-[#f8fafc] text-[#0f172a] select-none">
