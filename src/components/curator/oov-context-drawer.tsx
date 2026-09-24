@@ -1,0 +1,549 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import {
+  X,
+  Play,
+  RotateCcw,
+  Volume2,
+  Video,
+  Check,
+  Ban,
+  GitMerge,
+  Sparkles,
+  Tag,
+  AlertTriangle,
+  Info,
+} from "lucide-react";
+import {
+  OovCandidate,
+  JapanesePartOfSpeech,
+} from "@/types/curator";
+import { cn } from "@/lib/utils";
+
+interface OovContextDrawerProps {
+  isOpen: boolean;
+  candidate: OovCandidate | null;
+  onClose: () => void;
+  onSaveAndApprove: (updated: OovCandidate) => void;
+  onReject: (id: string, reason: string) => void;
+  onMerge: (id: string, targetToken: string) => void;
+}
+
+const POS_OPTIONS: { value: JapanesePartOfSpeech; label: string }[] = [
+  { value: "i_adjective", label: "Tính từ đuôi い (形容詞)" },
+  { value: "na_adjective", label: "Tính từ đuôi な (形容動詞)" },
+  { value: "noun", label: "Danh từ (名詞)" },
+  { value: "godan_verb", label: "Động từ ngũ đoạn - Nhóm 1 (五段動詞)" },
+  { value: "ichidan_verb", label: "Động từ nhất đoạn - Nhóm 2 (一段動詞)" },
+  { value: "suru_verb", label: "Động từ nhóm 3 (サ変動詞)" },
+  { value: "adverb", label: "Phó từ (副詞)" },
+  { value: "interjection", label: "Thán từ / Cảm thán (感動詞)" },
+  { value: "slang_phrase", label: "Cụm tiếng lóng (スラング・連語)" },
+  { value: "other", label: "Khác" },
+];
+
+const PRESET_TAGS = [
+  "Slang",
+  "Gen Z",
+  "Net-slang",
+  "Anime",
+  "Đời thường",
+  "Keigo (Kính ngữ)",
+  "Kansai-ben",
+  "Otaku",
+  "Gaming",
+];
+
+export function OovContextDrawer({
+  isOpen,
+  candidate,
+  onClose,
+  onSaveAndApprove,
+  onReject,
+  onMerge,
+}: OovContextDrawerProps) {
+  // Form State
+  const [dictionaryForm, setDictionaryForm] = useState("");
+  const [reading, setReading] = useState("");
+  const [romaji, setRomaji] = useState("");
+  const [partOfSpeech, setPartOfSpeech] = useState<JapanesePartOfSpeech>("slang_phrase");
+  const [vietnameseMeaning, setVietnameseMeaning] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [nuanceNotes, setNuanceNotes] = useState("");
+  const [newTagInput, setNewTagInput] = useState("");
+
+  // Reject / Merge modal states
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [isMerging, setIsMerging] = useState(false);
+  const [mergeTarget, setMergeTarget] = useState("");
+
+  // Audio preview simulation state
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+
+  // Sync state when candidate opens
+  useEffect(() => {
+    if (candidate) {
+      setDictionaryForm(candidate.dictionaryForm || candidate.token);
+      setReading(candidate.reading || "");
+      setRomaji(candidate.romaji || "");
+      setPartOfSpeech(candidate.partOfSpeech || "slang_phrase");
+      setVietnameseMeaning(candidate.vietnameseMeaning || "");
+      setTags(candidate.tags || []);
+      setNuanceNotes(candidate.nuanceNotes || "");
+      setIsRejecting(false);
+      setRejectionReason("");
+      setIsMerging(false);
+      setMergeTarget("");
+    }
+  }, [candidate]);
+
+  // Handle ESC key to close
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !candidate) return null;
+
+  // Simulate audio playback (3s clip)
+  const handlePlayAudio = () => {
+    setIsPlayingAudio(true);
+    setTimeout(() => {
+      setIsPlayingAudio(false);
+    }, 2500);
+  };
+
+  const handleToggleTag = (tag: string) => {
+    if (tags.includes(tag)) {
+      setTags(tags.filter((t) => t !== tag));
+    } else {
+      setTags([...tags, tag]);
+    }
+  };
+
+  const handleAddCustomTag = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && newTagInput.trim()) {
+      e.preventDefault();
+      if (!tags.includes(newTagInput.trim())) {
+        setTags([...tags, newTagInput.trim()]);
+      }
+      setNewTagInput("");
+    }
+  };
+
+  const handleSubmitApprove = () => {
+    onSaveAndApprove({
+      ...candidate,
+      dictionaryForm,
+      reading,
+      romaji,
+      partOfSpeech,
+      vietnameseMeaning,
+      tags,
+      nuanceNotes,
+      status: "approved",
+      curatedBy: "Trần Thị Bích",
+      curatedAt: "Vừa xong",
+    });
+  };
+
+  const handleSubmitReject = () => {
+    if (!rejectionReason.trim()) return;
+    onReject(candidate.id, rejectionReason.trim());
+  };
+
+  const handleSubmitMerge = () => {
+    if (!mergeTarget.trim()) return;
+    onMerge(candidate.id, mergeTarget.trim());
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="drawer-title"
+      className="fixed inset-0 z-40 flex justify-end"
+    >
+      {/* Backdrop */}
+      <div
+        onClick={onClose}
+        className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity duration-300 animate-in fade-in"
+      />
+
+      {/* Drawer Panel */}
+      <div className="relative w-full max-w-2xl bg-white dark:bg-[#111922] text-[#2D3436] dark:text-slate-100 shadow-2xl h-full flex flex-col z-50 overflow-hidden animate-in slide-in-from-right duration-300 border-l border-slate-200/80 dark:border-slate-800/80">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center font-japanese font-bold text-lg shrink-0">
+              {candidate.token.slice(0, 1)}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 id="drawer-title" className="font-japanese font-black text-xl text-slate-900 dark:text-white truncate">
+                  {candidate.token}
+                </h2>
+                <span className="text-xs text-slate-400 font-mono">({candidate.romaji})</span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Thẩm định ngữ cảnh &amp; Chuẩn hóa mục từ vựng mới
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={onClose}
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors shrink-0"
+            title="Đóng (Esc)"
+            aria-label="Đóng bảng thẩm định"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6 no-scrollbar">
+          {/* 1. KHU VỰC ĐỐI CHIẾU NGỮ CẢNH ĐA PHƯƠNG TIỆN (Multimodal Context Viewer) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Video className="w-3.5 h-3.5 text-[#5B8267]" />
+                Ngữ cảnh video phát hiện từ
+              </h3>
+              <span className="text-[11px] font-mono text-[#5B8267] dark:text-[#7da78c] font-bold">
+                Phân đoạn: {candidate.context.timestamp}
+              </span>
+            </div>
+
+            {/* Video Frame & Audio Player Card */}
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-900 text-white overflow-hidden shadow-sm">
+              {/* Fake Video Preview Canvas */}
+              <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between p-4 bg-gradient-to-t from-black/80 via-transparent to-black/30">
+                {/* Top Channel tag */}
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <span className="font-semibold truncate max-w-[280px]">
+                    {candidate.videoTitle}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-[10px] font-mono">
+                    {candidate.context.timestamp}
+                  </span>
+                </div>
+
+                {/* Subtitle Overlay (leading-loose, Noto Sans JP theo DESIGN.md) */}
+                <div className="text-center py-2">
+                  <p className="font-japanese text-sm sm:text-base font-medium leading-loose text-white drop-shadow-md">
+                    {candidate.context.sentenceJa.split(candidate.token).map((part, i, arr) => (
+                      <React.Fragment key={i}>
+                        {part}
+                        {i < arr.length - 1 && (
+                          <span className="underline decoration-[#5B8267] decoration-2 underline-offset-4 text-emerald-300 font-bold px-1">
+                            {candidate.token}
+                          </span>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </p>
+                  <p className="text-xs text-slate-300 mt-1 italic drop-shadow">
+                    &quot;{candidate.context.sentenceVi}&quot;
+                  </p>
+                </div>
+
+                {/* Bottom audio controller (Replay 1 lần theo DESIGN.md) */}
+                <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handlePlayAudio}
+                      disabled={isPlayingAudio}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-semibold shadow-sm transition-colors min-h-[36px]"
+                    >
+                      {isPlayingAudio ? (
+                        <>
+                          <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+                          <span>Đang phát 3s...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>Nghe phát âm</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      onClick={handlePlayAudio}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors min-h-[36px]"
+                      title="Phát lại 1 lần (Replay)"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Phát lại ↺</span>
+                    </button>
+                  </div>
+
+                  <span className="text-[11px] text-slate-400">
+                    AI Confidence: <strong>{Math.round(candidate.confidenceScore * 100)}%</strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. FORM CHUẨN HÓA HÌNH THÁI HỌC & TỪ ĐIỂN (Lexical Normalization Form) */}
+          <div className="space-y-4 pt-2">
+            <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+              Chuẩn hóa thông tin từ vựng
+            </h3>
+
+            {/* Dạng nguyên thể + Cách đọc */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Dạng nguyên thể (Lemma / Thể từ điển) *
+                </label>
+                <input
+                  type="text"
+                  value={dictionaryForm}
+                  onChange={(e) => setDictionaryForm(e.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                  placeholder="Ví dụ: チルい"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Cách đọc (Hiragana / Furigana) *
+                </label>
+                <input
+                  type="text"
+                  value={reading}
+                  onChange={(e) => setReading(e.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                  placeholder="Ví dụ: ちるい"
+                />
+              </div>
+            </div>
+
+            {/* Romaji + Từ loại (Part of Speech) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Phiên âm Romaji
+                </label>
+                <input
+                  type="text"
+                  value={romaji}
+                  onChange={(e) => setRomaji(e.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                  placeholder="Ví dụ: chirui"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Từ loại (Part of Speech) *
+                </label>
+                <select
+                  value={partOfSpeech}
+                  onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                >
+                  {POS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Nghĩa tiếng Việt chuẩn */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Nghĩa tiếng Việt chuẩn (Hiển thị khi học viên click từ) *
+              </label>
+              <textarea
+                rows={2}
+                value={vietnameseMeaning}
+                onChange={(e) => setVietnameseMeaning(e.target.value)}
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                placeholder="Nhập định nghĩa rõ ràng, súc tích và tự nhiên..."
+              />
+            </div>
+
+            {/* Thẻ phân loại (Tags) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
+                <span>Thẻ phân loại (Tags)</span>
+                <span className="text-[11px] text-slate-400 font-normal">Gõ Enter để thêm tag tùy chỉnh</span>
+              </label>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {PRESET_TAGS.map((pt) => {
+                  const isChecked = tags.includes(pt);
+                  return (
+                    <button
+                      key={pt}
+                      type="button"
+                      onClick={() => handleToggleTag(pt)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors",
+                        isChecked
+                          ? "bg-[#5B8267] text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
+                      )}
+                    >
+                      {pt}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="text"
+                value={newTagInput}
+                onChange={(e) => setNewTagInput(e.target.value)}
+                onKeyDown={handleAddCustomTag}
+                placeholder="Thêm tag khác (vd: TikTok, Manga)..."
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+              />
+            </div>
+
+            {/* Ghi chú sắc thái văn hóa (Nuance Notes) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-slate-400" />
+                Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
+              </label>
+              <textarea
+                rows={2}
+                value={nuanceNotes}
+                onChange={(e) => setNuanceNotes(e.target.value)}
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                placeholder="Ví dụ: Bắt nguồn từ tiếng Anh 'chill'. Dùng trong văn cảnh giao tiếp suồng sã, tránh dùng với cấp trên hoặc người lớn tuổi."
+              />
+            </div>
+          </div>
+
+          {/* Form phụ: Từ chối / Báo lỗi Whisper ASR */}
+          {isRejecting && (
+            <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/30 space-y-3 animate-in fade-in">
+              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 text-xs font-bold">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>Xác nhận từ chối từ mới (Lỗi nhận diện Whisper ASR)</span>
+              </div>
+              <textarea
+                rows={2}
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                className="w-full p-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                placeholder="Nhập lý do loại bỏ (vd: Tạp âm streamer la hét, Whisper ảo giác âm thanh kéo dài nguyên âm...)"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsRejecting(false)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmitReject}
+                  disabled={!rejectionReason.trim()}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  Xác nhận Loại bỏ
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Form phụ: Gộp vào từ có sẵn (Merge with Existing) */}
+          {isMerging && (
+            <div className="p-4 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/30 space-y-3 animate-in fade-in">
+              <div className="flex items-center gap-2 text-[#2E90D9] text-xs font-bold">
+                <GitMerge className="w-4 h-4 shrink-0" />
+                <span>Gộp biến thể này vào từ gốc đã tồn tại trong từ điển</span>
+              </div>
+              <input
+                type="text"
+                value={mergeTarget}
+                onChange={(e) => setMergeTarget(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-white dark:bg-slate-900 text-xs font-japanese text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2E90D9]/40"
+                placeholder="Nhập từ gốc đã có (vd: チルい)"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsMerging(false)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmitMerge}
+                  disabled={!mergeTarget.trim()}
+                  className="px-3 py-1.5 rounded-lg bg-[#2E90D9] hover:bg-[#1d7bc0] text-white text-xs font-bold disabled:opacity-50"
+                >
+                  Xác nhận Gộp từ
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="p-4 px-6 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {!isRejecting && (
+              <button
+                type="button"
+                onClick={() => setIsRejecting(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-xs font-semibold transition-colors min-h-[44px]"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                <span>Từ chối (Lỗi ASR)</span>
+              </button>
+            )}
+
+            {!isMerging && (
+              <button
+                type="button"
+                onClick={() => setIsMerging(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[#2E90D9] hover:bg-sky-50 dark:hover:bg-sky-950/50 text-xs font-semibold transition-colors min-h-[44px]"
+              >
+                <GitMerge className="w-3.5 h-3.5" />
+                <span>Gộp từ</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition-colors min-h-[44px]"
+            >
+              Hủy
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSubmitApprove}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px]"
+            >
+              <Check className="w-4 h-4" />
+              <span>Lưu &amp; Phê duyệt vào Từ điển</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
