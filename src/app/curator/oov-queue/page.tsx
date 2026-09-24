@@ -1,17 +1,19 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { RefreshCw, Sparkles, CheckCircle2, SlidersHorizontal, ListChecks } from "lucide-react";
+import { RefreshCw, Sparkles, CheckCircle2, ListChecks } from "lucide-react";
 import { OovKpiCards } from "@/components/curator/oov-kpi-cards";
 import { OovFilterBar } from "@/components/curator/oov-filter-bar";
 import { OovBulkActions } from "@/components/curator/oov-bulk-actions";
+import { OovQueueTable } from "@/components/curator/oov-queue-table";
 import { INITIAL_OOV_CANDIDATES, INITIAL_OOV_METRICS } from "@/services/curator-mock-data";
-import { OovCandidate, OovFilterState } from "@/types/curator";
+import { OovCandidate, OovFilterState, OovMetrics } from "@/types/curator";
 
 export default function OovQueuePage() {
   const [candidates, setCandidates] = useState<OovCandidate[]>(INITIAL_OOV_CANDIDATES);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
 
   // Filter state
   const [filterState, setFilterState] = useState<OovFilterState>({
@@ -33,6 +35,23 @@ export default function OovQueuePage() {
       in_review: candidates.filter((c) => c.status === "in_review").length,
       approved: candidates.filter((c) => c.status === "approved").length,
       rejected: candidates.filter((c) => c.status === "rejected").length,
+    };
+  }, [candidates]);
+
+  // Dynamic metrics updated as curator approves/rejects
+  const currentMetrics: OovMetrics = useMemo(() => {
+    const pendingCount = candidates.filter((c) => c.status === "pending").length;
+    const approvedCount = candidates.filter((c) => c.status === "approved").length;
+    const rejectedCount = candidates.filter((c) => c.status === "rejected").length;
+    const totalJudged = approvedCount + rejectedCount;
+    const precision =
+      totalJudged > 0 ? Math.round((approvedCount / totalJudged) * 1000) / 10 : 89.4;
+
+    return {
+      totalPending: pendingCount,
+      aiPrecisionRate: precision,
+      approvedThisWeek: INITIAL_OOV_METRICS.approvedThisWeek + (approvedCount - 1),
+      asrArtifactsFiltered: INITIAL_OOV_METRICS.asrArtifactsFiltered + (rejectedCount - 1),
     };
   }, [candidates]);
 
@@ -79,6 +98,21 @@ export default function OovQueuePage() {
     return result;
   }, [candidates, filterState]);
 
+  // Selection handlers
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filteredCandidates.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredCandidates.map((c) => c.id));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+    );
+  };
+
   // Bulk actions handlers
   const handleApproveSelected = () => {
     setCandidates((prev) =>
@@ -112,19 +146,35 @@ export default function OovQueuePage() {
     setSelectedIds([]);
   };
 
-  // Toggle selection for testing bulk actions in Part 2
-  const toggleSelectAll = () => {
-    if (selectedIds.length === filteredCandidates.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(filteredCandidates.map((c) => c.id));
-    }
+  // Quick single actions
+  const handleQuickApprove = (id: string) => {
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status: "approved", curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" }
+          : item
+      )
+    );
   };
 
-  const toggleSelectOne = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+  const handleQuickReject = (id: string) => {
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: "rejected",
+              rejectionReason: "Lỗi Whisper ASR (loại bỏ trực tiếp)",
+              curatedBy: "Trần Thị Bích",
+              curatedAt: "Vừa xong",
+            }
+          : item
+      )
     );
+  };
+
+  const handleInspect = (candidate: OovCandidate) => {
+    setInspectedCandidate(candidate);
   };
 
   const handleRefresh = () => {
@@ -171,8 +221,8 @@ export default function OovQueuePage() {
         </div>
       </div>
 
-      {/* Phần 1: KPI Stats Overview */}
-      <OovKpiCards metrics={INITIAL_OOV_METRICS} />
+      {/* Phần 1: KPI Stats Overview (Cập nhật động theo thao tác duyệt) */}
+      <OovKpiCards metrics={currentMetrics} />
 
       {/* Phần 2: Thanh công cụ tìm kiếm, Bộ lọc & Thao tác hàng loạt */}
       <div className="space-y-3">
@@ -191,88 +241,38 @@ export default function OovQueuePage() {
         />
       </div>
 
-      {/* Preview Phần 2 kết nối với Mock Data (Kiểm tra tương tác trước khi sang Phần 3) */}
-      <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-[#5B8267]" />
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-              Kết quả bộ lọc ({filteredCandidates.length} từ vựng phù hợp)
-            </h3>
+      {/* Phần 3: Bảng dữ liệu hàng đợi duyệt từ (OOV Queue Table) */}
+      <OovQueueTable
+        candidates={filteredCandidates}
+        selectedIds={selectedIds}
+        onToggleSelect={toggleSelectOne}
+        onToggleSelectAll={toggleSelectAll}
+        onInspect={handleInspect}
+        onQuickApprove={handleQuickApprove}
+        onQuickReject={handleQuickReject}
+        isLoading={isRefreshing}
+        onRetry={handleRefresh}
+      />
+
+      {/* Banner thông báo đã chọn từ để chuẩn bị mở Drawer ở Phần 4 */}
+      {inspectedCandidate && (
+        <div className="p-4 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/30 flex items-center justify-between gap-3 animate-in fade-in">
+          <div className="flex items-center gap-3">
+            <span className="font-japanese font-bold text-lg text-slate-900 dark:text-white">
+              {inspectedCandidate.token}
+            </span>
+            <span className="text-xs text-slate-600 dark:text-slate-300">
+              Đang chuẩn bị thẩm định ngữ cảnh từ video: <strong>{inspectedCandidate.videoTitle}</strong>
+            </span>
           </div>
           <button
-            onClick={toggleSelectAll}
-            className="text-xs font-semibold text-[#5B8267] hover:underline"
+            onClick={() => setInspectedCandidate(null)}
+            className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
           >
-            {selectedIds.length === filteredCandidates.length && filteredCandidates.length > 0
-              ? "Bỏ chọn tất cả"
-              : `Chọn tất cả (${filteredCandidates.length})`}
+            Đóng
           </button>
         </div>
-
-        {/* Quick interactive test chips for Part 2 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredCandidates.map((item) => {
-            const isSelected = selectedIds.includes(item.id);
-
-            return (
-              <div
-                key={item.id}
-                onClick={() => toggleSelectOne(item.id)}
-                className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                  isSelected
-                    ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
-                    : "border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-japanese font-bold text-base text-slate-900 dark:text-white">
-                        {item.token}
-                      </span>
-                      <span className="text-[11px] font-japanese text-slate-400">
-                        ({item.reading})
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-1">
-                      {item.vietnameseMeaning}
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    onChange={() => {}}
-                    className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] mt-1 shrink-0 cursor-pointer"
-                  />
-                </div>
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200/50 dark:border-slate-800 text-[10px]">
-                  <span className="text-slate-400 truncate max-w-[140px]">
-                    {item.videoTitle}
-                  </span>
-                  <span
-                    className={`font-bold px-1.5 py-0.5 rounded-full ${
-                      item.confidenceScore >= 0.85
-                        ? "bg-[#5B8267]/15 text-[#5B8267]"
-                        : item.confidenceScore >= 0.6
-                        ? "bg-amber-500/15 text-[#E8A33D]"
-                        : "bg-rose-500/15 text-rose-500"
-                    }`}
-                  >
-                    AI: {Math.round(item.confidenceScore * 100)}%
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {filteredCandidates.length === 0 && (
-          <div className="text-center py-8 text-xs text-slate-400">
-            Không tìm thấy từ vựng nào khớp với bộ lọc hiện tại.
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Thông báo tiến độ tiếp theo */}
       <div className="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700/80 bg-slate-50/50 dark:bg-[#0e161e]/40 text-center space-y-2">
@@ -280,7 +280,7 @@ export default function OovQueuePage() {
           <CheckCircle2 className="w-4 h-4" />
         </div>
         <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          [Phần 2 Đã Sẵn Sàng] Bạn có thể thử gõ tìm kiếm, đổi tab trạng thái, lọc độ tin cậy và tick chọn từ để trải nghiệm thanh Thao tác hàng loạt (Bulk Actions).
+          [Phần 3 Đã Hoàn Tất] Bảng hàng đợi chuẩn CJK typography, đầy đủ các cột thông tin, tương tác duyệt nhanh/từ chối trực tiếp và 3 trạng thái bất đồng bộ.
         </h4>
       </div>
     </div>
