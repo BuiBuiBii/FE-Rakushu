@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { RefreshCw, Sparkles, CheckCircle2, ListChecks } from "lucide-react";
+import { RefreshCw, Sparkles, CheckCircle2 } from "lucide-react";
 import { OovKpiCards } from "@/components/curator/oov-kpi-cards";
 import { OovFilterBar } from "@/components/curator/oov-filter-bar";
 import { OovBulkActions } from "@/components/curator/oov-bulk-actions";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
+import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
 import { INITIAL_OOV_CANDIDATES, INITIAL_OOV_METRICS } from "@/services/curator-mock-data";
 import { OovCandidate, OovFilterState, OovMetrics } from "@/types/curator";
 
@@ -14,6 +15,7 @@ export default function OovQueuePage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
+  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
   // Filter state
   const [filterState, setFilterState] = useState<OovFilterState>({
@@ -22,6 +24,13 @@ export default function OovQueuePage() {
     confidence: "all",
     sortBy: "date_desc",
   });
+
+  const showToast = (message: string) => {
+    setFeedbackToast(message);
+    setTimeout(() => {
+      setFeedbackToast(null);
+    }, 4000);
+  };
 
   const handleFilterChange = (newState: Partial<OovFilterState>) => {
     setFilterState((prev) => ({ ...prev, ...newState }));
@@ -115,6 +124,7 @@ export default function OovQueuePage() {
 
   // Bulk actions handlers
   const handleApproveSelected = () => {
+    const count = selectedIds.length;
     setCandidates((prev) =>
       prev.map((item) =>
         selectedIds.includes(item.id)
@@ -123,9 +133,11 @@ export default function OovQueuePage() {
       )
     );
     setSelectedIds([]);
+    showToast(`Đã phê duyệt nhanh ${count} mục từ mới vào cơ sở tri thức FTS5!`);
   };
 
   const handleRejectSelected = () => {
+    const count = selectedIds.length;
     setCandidates((prev) =>
       prev.map((item) =>
         selectedIds.includes(item.id)
@@ -140,6 +152,7 @@ export default function OovQueuePage() {
       )
     );
     setSelectedIds([]);
+    showToast(`Đã loại bỏ ${count} mục từ do lỗi nhận diện âm thanh ASR.`);
   };
 
   const handleClearSelection = () => {
@@ -148,6 +161,7 @@ export default function OovQueuePage() {
 
   // Quick single actions
   const handleQuickApprove = (id: string) => {
+    const target = candidates.find((c) => c.id === id);
     setCandidates((prev) =>
       prev.map((item) =>
         item.id === id
@@ -155,9 +169,11 @@ export default function OovQueuePage() {
           : item
       )
     );
+    showToast(`Đã duyệt mục từ 「${target?.token || ""}」 vào từ điển!`);
   };
 
   const handleQuickReject = (id: string) => {
+    const target = candidates.find((c) => c.id === id);
     setCandidates((prev) =>
       prev.map((item) =>
         item.id === id
@@ -171,21 +187,80 @@ export default function OovQueuePage() {
           : item
       )
     );
+    showToast(`Đã đánh dấu loại bỏ 「${target?.token || ""}」.`);
   };
 
   const handleInspect = (candidate: OovCandidate) => {
     setInspectedCandidate(candidate);
   };
 
+  // Drawer handlers
+  const handleDrawerSaveAndApprove = (updated: OovCandidate) => {
+    setCandidates((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item))
+    );
+    setInspectedCandidate(null);
+    showToast(`Đã chuẩn hóa và nạp thành công từ 「${updated.token}」 vào hệ thống!`);
+  };
+
+  const handleDrawerReject = (id: string, reason: string) => {
+    const target = candidates.find((c) => c.id === id);
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: "rejected",
+              rejectionReason: reason,
+              curatedBy: "Trần Thị Bích",
+              curatedAt: "Vừa xong",
+            }
+          : item
+      )
+    );
+    setInspectedCandidate(null);
+    showToast(`Đã từ chối từ 「${target?.token || ""}」 (Lý do: ${reason}).`);
+  };
+
+  const handleDrawerMerge = (id: string, targetToken: string) => {
+    const source = candidates.find((c) => c.id === id);
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: "approved",
+              nuanceNotes: `(Đã gộp vào từ gốc: ${targetToken}) - ${item.nuanceNotes || ""}`,
+              curatedBy: "Trần Thị Bích",
+              curatedAt: "Vừa xong",
+            }
+          : item
+      )
+    );
+    setInspectedCandidate(null);
+    showToast(`Đã gộp biến thể 「${source?.token || ""}」 vào mục từ gốc 「${targetToken}」.`);
+  };
+
   const handleRefresh = () => {
     setIsRefreshing(true);
     setTimeout(() => {
       setIsRefreshing(false);
+      showToast("Đã đồng bộ lại hàng đợi từ vựng mới nhất.");
     }, 600);
   };
 
   return (
     <div className="space-y-6">
+      {/* Toast Notification */}
+      {feedbackToast && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 animate-in fade-in slide-in-from-bottom-4">
+          <div className="w-5 h-5 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+          </div>
+          <span className="text-xs font-semibold">{feedbackToast}</span>
+        </div>
+      )}
+
       {/* Page Header (Japanese Typography & Clean Minimalism) */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
         <div>
@@ -254,35 +329,15 @@ export default function OovQueuePage() {
         onRetry={handleRefresh}
       />
 
-      {/* Banner thông báo đã chọn từ để chuẩn bị mở Drawer ở Phần 4 */}
-      {inspectedCandidate && (
-        <div className="p-4 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/30 flex items-center justify-between gap-3 animate-in fade-in">
-          <div className="flex items-center gap-3">
-            <span className="font-japanese font-bold text-lg text-slate-900 dark:text-white">
-              {inspectedCandidate.token}
-            </span>
-            <span className="text-xs text-slate-600 dark:text-slate-300">
-              Đang chuẩn bị thẩm định ngữ cảnh từ video: <strong>{inspectedCandidate.videoTitle}</strong>
-            </span>
-          </div>
-          <button
-            onClick={() => setInspectedCandidate(null)}
-            className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-          >
-            Đóng
-          </button>
-        </div>
-      )}
-
-      {/* Thông báo tiến độ tiếp theo */}
-      <div className="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700/80 bg-slate-50/50 dark:bg-[#0e161e]/40 text-center space-y-2">
-        <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#5B8267]/15 text-[#5B8267]">
-          <CheckCircle2 className="w-4 h-4" />
-        </div>
-        <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          [Phần 3 Đã Hoàn Tất] Bảng hàng đợi chuẩn CJK typography, đầy đủ các cột thông tin, tương tác duyệt nhanh/từ chối trực tiếp và 3 trạng thái bất đồng bộ.
-        </h4>
-      </div>
+      {/* Phần 4: Drawer Thẩm định ngữ cảnh & Chỉnh sửa hình thái từ vựng */}
+      <OovContextDrawer
+        isOpen={!!inspectedCandidate}
+        candidate={inspectedCandidate}
+        onClose={() => setInspectedCandidate(null)}
+        onSaveAndApprove={handleDrawerSaveAndApprove}
+        onReject={handleDrawerReject}
+        onMerge={handleDrawerMerge}
+      />
     </div>
   );
 }
