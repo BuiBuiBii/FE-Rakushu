@@ -65,3 +65,51 @@ export interface OovFilterState {
   confidence: "all" | OovConfidenceLevel;
   sortBy: "date_desc" | "confidence_desc" | "frequency_desc";
 }
+
+// ==========================================
+// Kho từ điển bổ sung & Tri thức hệ thống (Knowledge Base)
+// ==========================================
+export interface CustomDictionaryExample {
+  sentenceJa: string;
+  sentenceVi: string;
+  sourceTitle?: string;
+  timestamp?: string;
+}
+
+export interface CustomDictionaryEntry {
+  id: string;
+  token: string;              // Kanji / Katakana (ví dụ: チルい)
+  reading: string;            // Hiragana / Furigana (ví dụ: ちるい)
+  romaji: string;             // Phiên âm Latin (ví dụ: chirui)
+  partOfSpeech: JapanesePartOfSpeech;
+  vietnameseMeaning: string;  // Nghĩa tiếng Việt chuẩn
+  tags: string[];             // ["Slang", "Gen Z", "Anime", ...]
+  jlptEquivalent?: "N5" | "N4" | "N3" | "N2" | "N1" | "none";
+  lookupCount: number;        // Số lượt học viên đã tra cứu trên video
+  occurrences: number;        // Số lượng video có xuất hiện từ này
+  examples: CustomDictionaryExample[];
+  nuanceNotes?: string;       // Ghi chú ngữ cảnh / sắc thái
+  curatedBy: string;          // Curator thẩm định
+  curatedAt: string;          // Ngày phê duyệt
+  status: "active" | "archived";
+}
+
+export interface DictionaryMetrics {
+  totalEntries: number;           // Tổng số từ vựng trong kho
+  totalLearnerLookups: number;    // Lượt tra cứu tích lũy từ học viên
+  mostSearchedWord: {
+    token: string;
+    reading: string;
+    count: number;
+  };
+  fts5SyncStatus: "synced" | "syncing" | "pending";
+  fts5LatencyMs: number;          // Tốc độ tra cứu FTS5 (vd: 145ms)
+}
+
+export interface DictionaryFilterState {
+  searchQuery: string;
+  selectedTag: "all" | string;
+  partOfSpeech: "all" | JapanesePartOfSpeech;
+  sortBy: "lookups_desc" | "date_desc" | "alpha_asc";
+}
+

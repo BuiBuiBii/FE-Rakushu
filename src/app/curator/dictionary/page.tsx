@@ -1,0 +1,99 @@
+"use client";
+
+import React, { useState } from "react";
+import { RefreshCw, Plus, Sparkles, BookOpen, ListChecks } from "lucide-react";
+import { DictionaryKpiCards } from "@/components/curator/dictionary-kpi-cards";
+import { INITIAL_DICTIONARY_METRICS, INITIAL_DICTIONARY_ENTRIES } from "@/services/curator-dictionary-mock-data";
+
+export default function CuratorDictionaryPage() {
+  const [metrics, setMetrics] = useState(INITIAL_DICTIONARY_METRICS);
+  const [isReindexing, setIsReindexing] = useState(false);
+  const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setFeedbackToast(msg);
+    setTimeout(() => {
+      setFeedbackToast(null);
+    }, 4000);
+  };
+
+  const handleReindexFts5 = () => {
+    setIsReindexing(true);
+    setTimeout(() => {
+      setIsReindexing(false);
+      setMetrics((prev) => ({ ...prev, fts5LatencyMs: 138 }));
+      showToast("Chỉ mục SQLite FTS5 đã được tái tạo và tối ưu hóa thành công (138ms)!");
+    }, 800);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Toast Notification */}
+      {feedbackToast && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 animate-in fade-in slide-in-from-bottom-4">
+          <div className="w-5 h-5 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0">
+            ✓
+          </div>
+          <span className="text-xs font-semibold">{feedbackToast}</span>
+        </div>
+      )}
+
+      {/* Page Header (Japanese Typography & Clean Minimalism) */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#5B8267] dark:text-[#7da78c]">
+            <span className="font-japanese tracking-normal">「追加辞書ナレッジベース」</span>
+            <span className="text-slate-300 dark:text-slate-700">•</span>
+            <span>Flow 2 &amp; Flow 4 Integration</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
+            Kho từ điển bổ sung &amp; Tri thức hệ thống
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
+            Quản lý, tra cứu và chuẩn hóa các mục từ mới, tiếng lóng hiện đại đã được Curator phê duyệt, tự động đồng bộ vào SQLite FTS5 để học viên tra cứu tức thì (&lt; 200ms) trên video.
+          </p>
+        </div>
+
+        {/* Action Controls */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            onClick={handleReindexFts5}
+            disabled={isReindexing}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-all min-h-[44px] shadow-sm disabled:opacity-60"
+            title="Đồng bộ và tái tạo chỉ mục tìm kiếm toàn văn SQLite FTS5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isReindexing ? "animate-spin text-[#5B8267]" : ""}`} />
+            <span>{isReindexing ? "Đang Re-index FTS5..." : "Re-index FTS5"}</span>
+          </button>
+
+          <button
+            onClick={() => showToast("Chức năng Thêm từ thủ công sẽ được tích hợp ở Phần 4!")}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px]"
+            title="Chủ động nạp thêm từ lóng/từ mới vào hệ thống"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm từ mới</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Phần 1: KPI Stats Overview (Kho tri thức từ điển) */}
+      <DictionaryKpiCards metrics={metrics} />
+
+      {/* Khung báo hiệu các phần tiếp theo sẽ triển khai */}
+      <div className="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700/80 bg-slate-50/50 dark:bg-[#0e161e]/40 text-center space-y-3">
+        <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7da78c]">
+          <BookOpen className="w-5 h-5" />
+        </div>
+        <div>
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            [Phần 0 &amp; Phần 1 Đã Hoàn Thành]
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-lg mx-auto">
+            Khung dữ liệu tri thức, Header trang và 4 thẻ KPI thống kê từ điển đã sẵn sàng. Bạn có thể kiểm tra trực tiếp và phản hồi để tôi tiếp tục triển khai <strong>Phần 2 (Thanh tìm kiếm, Bộ lọc theo Tag &amp; Chế độ xem Thẻ ⊞ / Bảng ☰)</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
