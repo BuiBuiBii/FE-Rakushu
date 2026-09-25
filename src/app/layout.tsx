@@ -22,7 +22,7 @@ export default function RootLayout({
   return (
     <html lang="vi" className="light">
       <body
-        className={`${hanken.variable} antialiased bg-[#f8fafc] text-[#2d3436] min-h-screen selection:bg-primary-100 selection:text-primary-800`}
+        className={`${hanken.variable} font-sans antialiased bg-[#f8fafc] text-[#2d3436] min-h-screen selection:bg-primary-100 selection:text-primary-800`}
       >
         <AppShell>{children}</AppShell>
       </body>

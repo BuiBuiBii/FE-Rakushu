@@ -18,14 +18,13 @@ export function SubtitleDisplay({
   onSelectToken,
 }: SubtitleDisplayProps) {
   return (
-    <div className="flex-1 flex flex-col items-center mt-3 gap-2.5 w-full max-w-4xl mx-auto overflow-y-auto px-2 pb-3 select-none">
-      {/* Active Subtitle Furigana Card */}
+    <div className="flex-1 flex flex-col items-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none">
+      {/* Active Subtitle Furigana Pill (Clean Dark Glass, No Popover) */}
       <div
         className={cn(
-          "rounded-2xl px-6 py-3.5 inline-flex items-end gap-5 sm:gap-6 shadow-md transition-all duration-300 flex-wrap justify-center",
-          isCinematic
-            ? "bg-slate-900/95 border border-slate-700 shadow-2xl"
-            : "bg-slate-700/90 text-white border border-slate-600/50"
+          "rounded-2xl px-6 py-3.5 inline-flex items-end gap-4 sm:gap-6 shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300 flex-wrap justify-center",
+          "bg-slate-900/85 backdrop-blur-xl border border-slate-700/60",
+          isCinematic ? "shadow-2xl border-slate-600/70" : ""
         )}
       >
         {currentSubtitle.tokens.map((token, index) => {
@@ -34,34 +33,37 @@ export function SubtitleDisplay({
             : index === 0;
 
           return (
-            <div
+            <button
+              type="button"
               key={token.id}
               onClick={() => onSelectToken?.(token)}
-              className={cn(
-                "flex flex-col items-center pb-1 cursor-pointer transition-all duration-150 hover:opacity-80 active:scale-95 group",
-                isSelected
-                  ? "border-b-2 border-emerald-400"
-                  : "border-b-2 border-transparent hover:border-slate-400/50"
-              )}
-              title={token.meaning ? `${token.meaning} (Nhấp để xem giải thích & ghi chú)` : "Nhấp để xem giải thích & ghi chú"}
+              className="inline-flex flex-col items-center group cursor-pointer focus:outline-none transition-transform active:scale-95"
+              title={`Nhấp để tra cứu chi tiết "${token.kanji}" ở bảng bên phải`}
             >
-              {/* Furigana reading */}
+              {/* Furigana Reading (Aligned Baseline) */}
               <span
                 className={cn(
-                  "text-[11px] font-medium mb-0.5 tracking-tight transition-colors",
+                  "h-4 flex items-center justify-center font-japanese text-[11px] font-medium tracking-tight mb-0.5 transition-colors select-none",
                   isSelected
-                    ? "text-emerald-300 group-hover:text-emerald-200"
-                    : "text-slate-300 group-hover:text-white"
+                    ? "text-[#c7dccd] font-semibold"
+                    : "text-slate-300 group-hover:text-[#c7dccd]"
                 )}
               >
-                {token.furigana || " "}
+                {token.furigana || "\u00A0"}
               </span>
 
-              {/* Kanji / Japanese Word */}
-              <span className="text-lg sm:text-xl font-bold text-white tracking-wide">
+              {/* Kanji / Japanese Word Text - Gạch chân màu 🟢 Xanh matcha (#5B8267) */}
+              <span
+                className={cn(
+                  "font-japanese text-xl sm:text-2xl font-bold tracking-wide transition-all pb-1 border-b-2",
+                  isSelected
+                    ? "text-white border-[#5B8267]"
+                    : "text-white/95 border-transparent hover:border-[#5B8267]/50 group-hover:text-white"
+                )}
+              >
                 {token.kanji}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -69,8 +71,8 @@ export function SubtitleDisplay({
       {/* Vietnamese Translation Text */}
       <p
         className={cn(
-          "text-base sm:text-lg font-bold transition-colors duration-300 text-center max-w-2xl px-4 mt-0.5",
-          isCinematic ? "text-white" : "text-slate-900"
+          "text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-1 leading-snug",
+          isCinematic ? "text-slate-200" : "text-slate-700"
         )}
       >
         {currentSubtitle.vietnamese}
