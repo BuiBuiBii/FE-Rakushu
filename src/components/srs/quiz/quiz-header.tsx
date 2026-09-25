@@ -32,9 +32,25 @@ export function QuizHeader({
           <ArrowLeft className="w-4 h-4" />
           <span>Thoát Quiz</span>
         </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/srs"
+            onClick={onExit}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Đổi danh sách từ</span>
+          </Link>
+        </div>
 
         {/* Badge: SM-2 Retention Score */}
         <div className="flex items-center gap-2.5">
+          <Link
+            href="/srs/flashcards"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors"
+          >
+            <span>Chuyển sang Flashcard →</span>
+          </Link>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 border border-[#5B8267]/20">
             <BrainCircuit className="w-3.5 h-3.5" />
             <span>SM-2 Retention: <strong className="font-bold">{currentRetention}%</strong></span>

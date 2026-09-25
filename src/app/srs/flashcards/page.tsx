@@ -1,17 +1,41 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { FlashcardTopbar } from "@/components/srs/flashcards/flashcard-topbar";
 import { FlashcardDeckSidebar } from "@/components/srs/flashcards/flashcard-deck-sidebar";
 import { ImmersionVideoStudio } from "@/components/srs/flashcards/immersion-video-studio";
 import { FlashcardKeyboardShortcuts } from "@/components/srs/flashcards/flashcard-keyboard-shortcuts";
-import { MOCK_IMMERSION_FLASHCARDS } from "@/services/srs-data";
+import { MOCK_IMMERSION_FLASHCARDS, MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { ImmersionFlashcard, SM2Grade } from "@/types/srs";
 
-export default function SrsFlashcardsPage() {
-  const [deck, setDeck] = useState<ImmersionFlashcard[]>(MOCK_IMMERSION_FLASHCARDS);
+function SrsFlashcardsContent() {
+  const searchParams = useSearchParams();
+  const wordsParam = searchParams.get("words");
+
+  // Filter initial deck if specific words were selected from /srs
+  const initialDeck = useMemo(() => {
+    if (!wordsParam) return MOCK_IMMERSION_FLASHCARDS;
+    const selectedIds = wordsParam.split(",").map((s) => s.trim());
+    const matchedSavedWords = MOCK_SAVED_SRS_WORDS.filter((w) =>
+      selectedIds.includes(w.id)
+    );
+    const matchedFlashcardIds = matchedSavedWords
+      .map((w) => w.flashcardId)
+      .filter(Boolean);
+
+    const filtered = MOCK_IMMERSION_FLASHCARDS.filter(
+      (fc) =>
+        matchedFlashcardIds.includes(fc.id) ||
+        matchedSavedWords.some((sw) => sw.word === fc.word)
+    );
+
+    return filtered.length > 0 ? filtered : MOCK_IMMERSION_FLASHCARDS;
+  }, [wordsParam]);
+
+  const [deck, setDeck] = useState<ImmersionFlashcard[]>(initialDeck);
   const [selectedCardId, setSelectedCardId] = useState<string>(
-    MOCK_IMMERSION_FLASHCARDS[0]?.id || ""
+    initialDeck[0]?.id || MOCK_IMMERSION_FLASHCARDS[0]?.id || ""
   );
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
@@ -163,5 +187,19 @@ export default function SrsFlashcardsPage() {
       {/* 3. Sticky Bottom Shortcuts Bar */}
       <FlashcardKeyboardShortcuts />
     </div>
+  );
+}
+
+export default function SrsFlashcardsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+          <div className="w-8 h-8 rounded-full border-2 border-[#5B8267] border-t-transparent animate-spin" />
+        </div>
+      }
+    >
+      <SrsFlashcardsContent />
+    </Suspense>
   );
 }

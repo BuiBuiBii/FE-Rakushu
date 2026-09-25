@@ -61,11 +61,11 @@ export function SrsReviewCard({
       {/* Action Button & SM-2 Note */}
       <div className="pt-4 space-y-2">
         <Link
-          href="/srs/quiz"
+          href="/srs"
           className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#E8A33D] to-amber-500 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs md:text-sm flex items-center justify-center gap-2 shadow-md shadow-[#E8A33D]/25 transition-all group"
         >
           <Zap className="w-4 h-4 fill-slate-950 stroke-1" />
-          <span>Review Now (Ôn tập SRS Quiz ngay)</span>
+          <span>Review Now (Chọn từ &amp; Ôn tập SRS)</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
         </Link>
 
