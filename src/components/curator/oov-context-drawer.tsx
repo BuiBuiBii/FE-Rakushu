@@ -11,7 +11,6 @@ import {
   Ban,
   GitMerge,
   Sparkles,
-  Tag,
   AlertTriangle,
   Info,
 } from "lucide-react";
@@ -73,7 +72,7 @@ export function OovContextDrawer({
   const [nuanceNotes, setNuanceNotes] = useState("");
   const [newTagInput, setNewTagInput] = useState("");
 
-  // Reject / Merge modal states
+  // Reject / Merge sub-form states
   const [isRejecting, setIsRejecting] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
   const [isMerging, setIsMerging] = useState(false);
@@ -168,32 +167,32 @@ export function OovContextDrawer({
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="drawer-title"
-      className="fixed inset-0 z-40 flex justify-end"
+      aria-labelledby="modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
     >
-      {/* Backdrop */}
+      {/* Backdrop mờ nền toàn màn hình */}
       <div
         onClick={onClose}
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity duration-300 animate-in fade-in"
+        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity duration-200 animate-in fade-in"
       />
 
-      {/* Drawer Panel */}
-      <div className="relative w-full max-w-2xl bg-white dark:bg-[#111922] text-[#2D3436] dark:text-slate-100 shadow-2xl h-full flex flex-col z-50 overflow-hidden animate-in slide-in-from-right duration-300 border-l border-slate-200/80 dark:border-slate-800/80">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50">
+      {/* Modal Popup nằm ở CHÍNH GIỮA màn hình */}
+      <div className="relative w-full max-w-5xl bg-white dark:bg-[#111922] text-[#2D3436] dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800/80 flex flex-col max-h-[92vh] z-50 overflow-hidden animate-in zoom-in-95 duration-200">
+        {/* Header Modal */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 dark:bg-[#5B8267]/25 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center font-japanese font-bold text-lg shrink-0">
               {candidate.token.slice(0, 1)}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 id="drawer-title" className="font-japanese font-black text-xl text-slate-900 dark:text-white truncate">
+                <h2 id="modal-title" className="font-japanese font-black text-xl text-slate-900 dark:text-white truncate">
                   {candidate.token}
                 </h2>
                 <span className="text-xs text-slate-400 font-mono">({candidate.romaji})</span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Thẩm định ngữ cảnh &amp; Chuẩn hóa mục từ vựng mới
+                Thẩm định ngữ cảnh video &amp; Chuẩn hóa mục từ vựng mới
               </p>
             </div>
           </div>
@@ -202,33 +201,169 @@ export function OovContextDrawer({
             onClick={onClose}
             className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors shrink-0"
             title="Đóng (Esc)"
-            aria-label="Đóng bảng thẩm định"
+            aria-label="Đóng popup thẩm định"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6 no-scrollbar">
-          {/* 1. KHU VỰC ĐỐI CHIẾU NGỮ CẢNH ĐA PHƯƠNG TIỆN (Multimodal Context Viewer) */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+        {/* Body Modal: CHIA ĐÔI 2 CỘT (BÊN TRÁI: FORM CHUẨN HÓA / BÊN PHẢI: VIDEO & NGỮ CẢNH) */}
+        <div className="flex-1 overflow-y-auto no-scrollbar grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
+          {/* CỘT BÊN TRÁI: CHUẨN HÓA THÔNG TIN TỪ VỰNG */}
+          <div className="p-6 space-y-4 overflow-y-auto no-scrollbar">
+            <div className="flex items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
+              <Sparkles className="w-4 h-4 text-[#5B8267]" />
+              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Chuẩn hóa thông tin từ vựng
+              </h3>
+            </div>
+
+            {/* Dạng nguyên thể (Lemma) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Dạng nguyên thể (Lemma / Thể từ điển) *
+              </label>
+              <input
+                type="text"
+                value={dictionaryForm}
+                onChange={(e) => setDictionaryForm(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                placeholder="Ví dụ: チルい"
+              />
+            </div>
+
+            {/* Cách đọc (Hiragana / Furigana) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Cách đọc (Hiragana / Furigana) *
+              </label>
+              <input
+                type="text"
+                value={reading}
+                onChange={(e) => setReading(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                placeholder="Ví dụ: ちるい"
+              />
+            </div>
+
+            {/* Phiên âm Romaji */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Phiên âm Romaji
+              </label>
+              <input
+                type="text"
+                value={romaji}
+                onChange={(e) => setRomaji(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                placeholder="Ví dụ: chirui"
+              />
+            </div>
+
+            {/* Từ loại (Part of Speech) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Từ loại (Part of Speech) *
+              </label>
+              <select
+                value={partOfSpeech}
+                onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+              >
+                {POS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Nghĩa tiếng Việt chuẩn */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Nghĩa tiếng Việt chuẩn (Hiển thị khi học viên click từ) *
+              </label>
+              <textarea
+                rows={2}
+                value={vietnameseMeaning}
+                onChange={(e) => setVietnameseMeaning(e.target.value)}
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                placeholder="Thư thái, thoải mái, chill, không gian dễ chịu"
+              />
+            </div>
+
+            {/* Thẻ phân loại (Tags) */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Thẻ phân loại (Tags)
+                </label>
+                <span className="text-[11px] text-slate-400">Gõ Enter để thêm tag tùy chỉnh</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {PRESET_TAGS.map((pt) => {
+                  const isChecked = tags.includes(pt);
+                  return (
+                    <button
+                      key={pt}
+                      type="button"
+                      onClick={() => handleToggleTag(pt)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors",
+                        isChecked
+                          ? "bg-[#5B8267] text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                      )}
+                    >
+                      {pt}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="text"
+                value={newTagInput}
+                onChange={(e) => setNewTagInput(e.target.value)}
+                onKeyDown={handleAddCustomTag}
+                placeholder="Thêm tag khác (vd: TikTok, Manga)..."
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+              />
+            </div>
+
+            {/* Ghi chú sắc thái & Bối cảnh sử dụng */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-slate-400" />
+                Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
+              </label>
+              <textarea
+                rows={2}
+                value={nuanceNotes}
+                onChange={(e) => setNuanceNotes(e.target.value)}
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                placeholder="Bắt nguồn từ từ 'chill' trong tiếng Anh kết hợp đuôi tính từ 'い'. Phổ biến ở giới trẻ, dùng miêu tả không khí, tâm trạng thư giãn."
+              />
+            </div>
+          </div>
+
+          {/* CỘT BÊN PHẢI: VIDEO & NGỮ CẢNH PHÂN CẢNH */}
+          <div className="p-6 space-y-4 overflow-y-auto no-scrollbar bg-slate-50/40 dark:bg-slate-900/20">
+            <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Video className="w-3.5 h-3.5 text-[#5B8267]" />
                 Ngữ cảnh video phát hiện từ
               </h3>
               <span className="text-[11px] font-mono text-[#5B8267] dark:text-[#7da78c] font-bold">
-                Phân đoạn: {candidate.context.timestamp}
+                Mốc: {candidate.context.timestamp}
               </span>
             </div>
 
-            {/* Video Frame & Audio Player Card */}
-            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-900 text-white overflow-hidden shadow-sm">
-              {/* Fake Video Preview Canvas */}
-              <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between p-4 bg-gradient-to-t from-black/80 via-transparent to-black/30">
-                {/* Top Channel tag */}
+            {/* Khung phát Video & Audio Phân cảnh */}
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-950 text-white overflow-hidden shadow-lg">
+              <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between p-4 bg-gradient-to-t from-black/85 via-black/20 to-black/40">
+                {/* Top Video Source Tag */}
                 <div className="flex items-center justify-between text-xs text-slate-300">
-                  <span className="font-semibold truncate max-w-[280px]">
+                  <span className="font-semibold truncate max-w-[280px]" title={candidate.videoTitle}>
                     {candidate.videoTitle}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-[10px] font-mono">
@@ -236,9 +371,9 @@ export function OovContextDrawer({
                   </span>
                 </div>
 
-                {/* Subtitle Overlay (leading-loose, Noto Sans JP theo DESIGN.md) */}
-                <div className="text-center py-2">
-                  <p className="font-japanese text-sm sm:text-base font-medium leading-loose text-white drop-shadow-md">
+                {/* Subtitle Overlay (Noto Sans JP, leading-loose) */}
+                <div className="text-center py-3">
+                  <p className="font-japanese text-base sm:text-lg font-medium leading-loose text-white drop-shadow-md">
                     {candidate.context.sentenceJa.split(candidate.token).map((part, i, arr) => (
                       <React.Fragment key={i}>
                         {part}
@@ -255,10 +390,11 @@ export function OovContextDrawer({
                   </p>
                 </div>
 
-                {/* Bottom audio controller (Replay 1 lần theo DESIGN.md) */}
+                {/* Audio Controls */}
                 <div className="flex items-center justify-between pt-2 border-t border-white/10">
                   <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={handlePlayAudio}
                       disabled={isPlayingAudio}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-semibold shadow-sm transition-colors min-h-[36px]"
@@ -277,6 +413,7 @@ export function OovContextDrawer({
                     </button>
 
                     <button
+                      type="button"
                       onClick={handlePlayAudio}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors min-h-[36px]"
                       title="Phát lại 1 lần (Replay)"
@@ -287,248 +424,125 @@ export function OovContextDrawer({
                   </div>
 
                   <span className="text-[11px] text-slate-400">
-                    AI Confidence: <strong>{Math.round(candidate.confidenceScore * 100)}%</strong>
+                    AI Confidence: <strong className="text-white">{Math.round(candidate.confidenceScore * 100)}%</strong>
                   </span>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* 2. FORM CHUẨN HÓA HÌNH THÁI HỌC & TỪ ĐIỂN (Lexical Normalization Form) */}
-          <div className="space-y-4 pt-2">
-            <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
-              Chuẩn hóa thông tin từ vựng
-            </h3>
-
-            {/* Dạng nguyên thể + Cách đọc */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Dạng nguyên thể (Lemma / Thể từ điển) *
-                </label>
-                <input
-                  type="text"
-                  value={dictionaryForm}
-                  onChange={(e) => setDictionaryForm(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  placeholder="Ví dụ: チルい"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Cách đọc (Hiragana / Furigana) *
-                </label>
-                <input
-                  type="text"
-                  value={reading}
-                  onChange={(e) => setReading(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  placeholder="Ví dụ: ちるい"
-                />
-              </div>
-            </div>
-
-            {/* Romaji + Từ loại (Part of Speech) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Phiên âm Romaji
-                </label>
-                <input
-                  type="text"
-                  value={romaji}
-                  onChange={(e) => setRomaji(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  placeholder="Ví dụ: chirui"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Từ loại (Part of Speech) *
-                </label>
-                <select
-                  value={partOfSpeech}
-                  onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                >
-                  {POS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Nghĩa tiếng Việt chuẩn */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Nghĩa tiếng Việt chuẩn (Hiển thị khi học viên click từ) *
-              </label>
-              <textarea
-                rows={2}
-                value={vietnameseMeaning}
-                onChange={(e) => setVietnameseMeaning(e.target.value)}
-                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
-                placeholder="Nhập định nghĩa rõ ràng, súc tích và tự nhiên..."
-              />
-            </div>
-
-            {/* Thẻ phân loại (Tags) */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
-                <span>Thẻ phân loại (Tags)</span>
-                <span className="text-[11px] text-slate-400 font-normal">Gõ Enter để thêm tag tùy chỉnh</span>
-              </label>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {PRESET_TAGS.map((pt) => {
-                  const isChecked = tags.includes(pt);
-                  return (
+            {/* Các tùy chọn nghiệp vụ phụ (Từ chối lỗi ASR / Gộp từ) */}
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Tùy chọn xử lý khác:
+                </span>
+                <div className="flex items-center gap-2">
+                  {!isRejecting && (
                     <button
-                      key={pt}
                       type="button"
-                      onClick={() => handleToggleTag(pt)}
-                      className={cn(
-                        "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors",
-                        isChecked
-                          ? "bg-[#5B8267] text-white"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-                      )}
+                      onClick={() => setIsRejecting(true)}
+                      className="inline-flex items-center gap-1 text-xs text-rose-500 hover:underline font-medium"
                     >
-                      {pt}
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>Từ chối (Lỗi ASR)</span>
                     </button>
-                  );
-                })}
+                  )}
+                  {!isMerging && (
+                    <button
+                      type="button"
+                      onClick={() => setIsMerging(true)}
+                      className="inline-flex items-center gap-1 text-xs text-[#2E90D9] hover:underline font-medium ml-2"
+                    >
+                      <GitMerge className="w-3.5 h-3.5" />
+                      <span>Gộp từ</span>
+                    </button>
+                  )}
+                </div>
               </div>
-              <input
-                type="text"
-                value={newTagInput}
-                onChange={(e) => setNewTagInput(e.target.value)}
-                onKeyDown={handleAddCustomTag}
-                placeholder="Thêm tag khác (vd: TikTok, Manga)..."
-                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-              />
-            </div>
 
-            {/* Ghi chú sắc thái văn hóa (Nuance Notes) */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-slate-400" />
-                Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
-              </label>
-              <textarea
-                rows={2}
-                value={nuanceNotes}
-                onChange={(e) => setNuanceNotes(e.target.value)}
-                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
-                placeholder="Ví dụ: Bắt nguồn từ tiếng Anh 'chill'. Dùng trong văn cảnh giao tiếp suồng sã, tránh dùng với cấp trên hoặc người lớn tuổi."
-              />
+              {/* Form phụ: Từ chối / Báo lỗi Whisper ASR */}
+              {isRejecting && (
+                <div className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 space-y-2.5 animate-in fade-in">
+                  <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 text-xs font-bold">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>Xác nhận từ chối từ mới (Lỗi nhận diện Whisper ASR)</span>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={rejectionReason}
+                    onChange={(e) => setRejectionReason(e.target.value)}
+                    className="w-full p-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+                    placeholder="Nhập lý do loại bỏ (vd: Tạp âm la hét, Whisper ảo giác âm thanh...)"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsRejecting(false)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSubmitReject}
+                      disabled={!rejectionReason.trim()}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
+                    >
+                      Xác nhận Loại bỏ
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Form phụ: Gộp vào từ có sẵn (Merge with Existing) */}
+              {isMerging && (
+                <div className="p-3.5 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/30 space-y-2.5 animate-in fade-in">
+                  <div className="flex items-center gap-2 text-[#2E90D9] text-xs font-bold">
+                    <GitMerge className="w-4 h-4 shrink-0" />
+                    <span>Gộp biến thể này vào từ gốc đã tồn tại trong từ điển</span>
+                  </div>
+                  <input
+                    type="text"
+                    value={mergeTarget}
+                    onChange={(e) => setMergeTarget(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-white dark:bg-slate-900 text-xs font-japanese text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2E90D9]/40"
+                    placeholder="Nhập từ gốc đã có (vd: チルい)"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsMerging(false)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSubmitMerge}
+                      disabled={!mergeTarget.trim()}
+                      className="px-3 py-1.5 rounded-lg bg-[#2E90D9] hover:bg-[#1d7bc0] text-white text-xs font-bold disabled:opacity-50"
+                    >
+                      Xác nhận Gộp từ
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-
-          {/* Form phụ: Từ chối / Báo lỗi Whisper ASR */}
-          {isRejecting && (
-            <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/30 space-y-3 animate-in fade-in">
-              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 text-xs font-bold">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Xác nhận từ chối từ mới (Lỗi nhận diện Whisper ASR)</span>
-              </div>
-              <textarea
-                rows={2}
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                className="w-full p-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
-                placeholder="Nhập lý do loại bỏ (vd: Tạp âm streamer la hét, Whisper ảo giác âm thanh kéo dài nguyên âm...)"
-              />
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsRejecting(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmitReject}
-                  disabled={!rejectionReason.trim()}
-                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
-                >
-                  Xác nhận Loại bỏ
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Form phụ: Gộp vào từ có sẵn (Merge with Existing) */}
-          {isMerging && (
-            <div className="p-4 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/30 space-y-3 animate-in fade-in">
-              <div className="flex items-center gap-2 text-[#2E90D9] text-xs font-bold">
-                <GitMerge className="w-4 h-4 shrink-0" />
-                <span>Gộp biến thể này vào từ gốc đã tồn tại trong từ điển</span>
-              </div>
-              <input
-                type="text"
-                value={mergeTarget}
-                onChange={(e) => setMergeTarget(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-white dark:bg-slate-900 text-xs font-japanese text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2E90D9]/40"
-                placeholder="Nhập từ gốc đã có (vd: チルい)"
-              />
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsMerging(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmitMerge}
-                  disabled={!mergeTarget.trim()}
-                  className="px-3 py-1.5 rounded-lg bg-[#2E90D9] hover:bg-[#1d7bc0] text-white text-xs font-bold disabled:opacity-50"
-                >
-                  Xác nhận Gộp từ
-                </button>
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="p-4 px-6 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            {!isRejecting && (
-              <button
-                type="button"
-                onClick={() => setIsRejecting(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-xs font-semibold transition-colors min-h-[44px]"
-              >
-                <Ban className="w-3.5 h-3.5" />
-                <span>Từ chối (Lỗi ASR)</span>
-              </button>
-            )}
-
-            {!isMerging && (
-              <button
-                type="button"
-                onClick={() => setIsMerging(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[#2E90D9] hover:bg-sky-50 dark:hover:bg-sky-950/50 text-xs font-semibold transition-colors min-h-[44px]"
-              >
-                <GitMerge className="w-3.5 h-3.5" />
-                <span>Gộp từ</span>
-              </button>
-            )}
+        {/* Footer Modal: Ở DƯỚI GÓC PHẢI LÀ NÚT HỦY VÀ XÁC NHẬN */}
+        <div className="px-6 py-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60 flex items-center justify-between gap-4 shrink-0">
+          <div className="text-xs text-slate-400 hidden sm:block">
+            Nhấn <kbd className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 rounded text-[11px] font-mono">Esc</kbd> để đóng nhanh
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Cụm nút ở GÓC DƯỚI BÊN PHẢI theo đúng yêu cầu */}
+          <div className="flex items-center gap-3 ml-auto">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition-colors min-h-[44px]"
+              className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors min-h-[44px]"
             >
               Hủy
             </button>
@@ -536,10 +550,10 @@ export function OovContextDrawer({
             <button
               type="button"
               onClick={handleSubmitApprove}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px]"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px]"
             >
               <Check className="w-4 h-4" />
-              <span>Lưu &amp; Phê duyệt vào Từ điển</span>
+              <span>Xác nhận</span>
             </button>
           </div>
         </div>
