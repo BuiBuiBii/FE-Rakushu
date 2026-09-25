@@ -25,8 +25,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <div className="min-h-screen w-full bg-slate-100/70 dark:bg-slate-950">{children}</div>;
   }
 
-  // No sidebar on Flashcard / SRS study pages (Immersive full-screen mode)
-  if (isSrsPage) {
+  const isQuizPage = pathname.startsWith("/srs/quiz");
+  if (isQuizPage) {
     return (
       <div className="min-h-screen w-full bg-[#f8fafc]">
         <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-8">

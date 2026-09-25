@@ -130,4 +130,25 @@ export interface ImmersionFlashcard {
   deckName?: string; // e.g. "Mẫu câu N3 - Hội thoại Anime"
 }
 
+export type SrsDueStatus = "due_today" | "overdue" | "learning" | "solidified";
 
+export interface SavedSrsWord {
+  id: string;
+  word: string; // e.g. "時間の問題"
+  reading: string; // e.g. "じかんのもんだい"
+  romaji: string; // e.g. "Jikan no mondai"
+  meaning: string; // e.g. "Vấn đề thời gian"
+  videoId: string;
+  videoTitle: string; // e.g. "Jujutsu Kaisen · Tập 2"
+  timestamp: string; // e.g. "00:15"
+  videoThumbnail: string;
+  savedOrigin: "saved_phrase" | "ai_qa";
+  savedDate: string; // e.g. "2026-09-20"
+  sm2State: SM2ItemState;
+  isDue: boolean; // Calculated from SM-2 retention & nextReviewDate
+  dueStatus: SrsDueStatus;
+  dueText: string; // e.g. "Hôm nay (Due today)", "Quá hạn 1 ngày"
+  tags: string[]; // e.g. ["N3", "Anime", "Hội thoại"]
+  flashcardId?: string;
+  quizQuestionId?: string;
+}

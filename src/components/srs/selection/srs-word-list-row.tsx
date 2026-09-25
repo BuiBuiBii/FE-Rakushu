@@ -1,0 +1,149 @@
+"use client";
+
+import React from "react";
+import {
+  Volume2,
+  Video,
+  Sparkles,
+  Check,
+  Flame,
+  AlertTriangle,
+  Clock,
+  CheckCircle2,
+} from "lucide-react";
+import { SavedSrsWord } from "@/types/srs";
+
+interface SrsWordListRowProps {
+  word: SavedSrsWord;
+  isSelected: boolean;
+  onToggleSelect: (id: string) => void;
+  index: number;
+}
+
+export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
+  word,
+  isSelected,
+  onToggleSelect,
+  index,
+}) => {
+  const handleSpeak = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(word.word);
+      utterance.lang = "ja-JP";
+      utterance.rate = 0.85;
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  return (
+    <div
+      onClick={() => onToggleSelect(word.id)}
+      className={`group flex items-center justify-between gap-3 px-4 py-3 sm:py-3.5 rounded-xl border transition-all duration-200 cursor-pointer text-left select-none ${
+        isSelected
+          ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/15 shadow-2xs"
+          : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+      }`}
+    >
+      {/* Left: Checkbox + Number + Target Word */}
+      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+        {/* Checkbox */}
+        <div
+          className={`w-5 h-5 rounded-md flex items-center justify-center transition-colors shrink-0 ${
+            isSelected
+              ? "bg-[#5B8267] text-white"
+              : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 group-hover:border-[#5B8267]"
+          }`}
+        >
+          {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+        </div>
+
+        {/* Index */}
+        <span className="text-xs font-mono font-semibold text-slate-400 shrink-0 w-5 hidden sm:inline">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+
+        {/* Word info */}
+        <div className="min-w-0 space-y-0.5">
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
+              {word.word}
+            </h3>
+            <span className="text-xs text-slate-400 font-medium">
+              ({word.reading})
+            </span>
+            <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hidden md:inline">
+              {word.romaji}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
+            {word.meaning}
+          </p>
+        </div>
+      </div>
+
+      {/* Center/Right: Video Source Citation */}
+      <div className="hidden lg:flex items-center gap-2 max-w-xs shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="w-7 h-5 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700">
+          <img
+            src={word.videoThumbnail}
+            alt=""
+            className="w-full h-full object-cover"
+            onError={(e) => {
+              (e.target as HTMLElement).style.display = "none";
+            }}
+          />
+        </div>
+        <div className="truncate">
+          <span className="truncate font-medium">{word.videoTitle}</span>
+          <span className="font-mono text-[10px] text-slate-400 ml-1">
+            ({word.timestamp})
+          </span>
+        </div>
+      </div>
+
+      {/* Right: Due Status Badge + Origin Badge + Audio */}
+      <div className="flex items-center gap-2.5 shrink-0">
+        {/* Due Status Pill */}
+        {word.dueStatus === "overdue" && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+            <AlertTriangle className="w-3 h-3 text-rose-500" />
+            <span className="hidden sm:inline">{word.dueText}</span>
+            <span className="sm:hidden">Quá hạn</span>
+          </span>
+        )}
+        {word.dueStatus === "due_today" && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60">
+            <Flame className="w-3 h-3 fill-amber-500 text-amber-500" />
+            <span className="hidden sm:inline">{word.dueText}</span>
+            <span className="sm:hidden">Đến hạn</span>
+          </span>
+        )}
+        {word.dueStatus === "learning" && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+            <Clock className="w-3 h-3" />
+            <span>{word.dueText}</span>
+          </span>
+        )}
+        {word.dueStatus === "solidified" && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
+            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+            <span>{word.dueText}</span>
+          </span>
+        )}
+
+        {/* Audio pronounce button */}
+        <button
+          type="button"
+          onClick={handleSpeak}
+          className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          title="Nghe phát âm"
+        >
+          <Volume2 className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+};
+

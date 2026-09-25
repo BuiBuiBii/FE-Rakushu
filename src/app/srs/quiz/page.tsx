@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   MOCK_SMART_QUIZ_QUESTIONS,
   calculateSM2NextReview,
 } from "@/services/srs-quiz-data";
+import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
@@ -29,8 +31,35 @@ interface QuestionHistoryItem {
   newIntervalDays: number;
 }
 
-export default function SrsQuizPage() {
-  const [questions, setQuestions] = useState<SrsQuizQuestion[]>(MOCK_SMART_QUIZ_QUESTIONS);
+function SrsQuizContent() {
+  const searchParams = useSearchParams();
+  const wordsParam = searchParams.get("words");
+
+  const initialQuestions = useMemo(() => {
+    if (!wordsParam) return MOCK_SMART_QUIZ_QUESTIONS;
+    const selectedIds = wordsParam.split(",").map((s) => s.trim());
+    const matchedSavedWords = MOCK_SAVED_SRS_WORDS.filter((w) =>
+      selectedIds.includes(w.id)
+    );
+    const matchedQuizIds = matchedSavedWords
+      .map((w) => w.quizQuestionId)
+      .filter(Boolean);
+
+    const filtered = MOCK_SMART_QUIZ_QUESTIONS.filter(
+      (q) =>
+        matchedQuizIds.includes(q.id) ||
+        matchedSavedWords.some(
+          (sw) =>
+            sw.word === q.kanjiWord ||
+            sw.word === q.originContext.targetWord ||
+            q.question.includes(sw.word)
+        )
+    );
+
+    return filtered.length > 0 ? filtered : MOCK_SMART_QUIZ_QUESTIONS;
+  }, [wordsParam]);
+
+  const [questions, setQuestions] = useState<SrsQuizQuestion[]>(initialQuestions);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [isAnswered, setIsAnswered] = useState<boolean>(false);
@@ -190,6 +219,20 @@ export default function SrsQuizPage() {
         <QuizSummary result={sessionResult} onRestart={handleRestart} />
       )}
     </div>
+  );
+}
+
+export default function SrsQuizPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+          <div className="w-8 h-8 rounded-full border-2 border-[#5B8267] border-t-transparent animate-spin" />
+        </div>
+      }
+    >
+      <SrsQuizContent />
+    </Suspense>
   );
 }
 
