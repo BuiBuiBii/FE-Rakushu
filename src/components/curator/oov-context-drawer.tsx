@@ -207,146 +207,9 @@ export function OovContextDrawer({
           </button>
         </div>
 
-        {/* Body Modal: CHIA ĐÔI 2 CỘT (BÊN TRÁI: FORM CHUẨN HÓA / BÊN PHẢI: VIDEO & NGỮ CẢNH) */}
+        {/* Body Modal: CHIA ĐÔI 2 CỘT (BÊN TRÁI: VIDEO & NGỮ CẢNH / BÊN PHẢI: FORM CHUẨN HÓA) */}
         <div className="flex-1 overflow-y-auto no-scrollbar grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
-          {/* CỘT BÊN TRÁI: CHUẨN HÓA THÔNG TIN TỪ VỰNG */}
-          <div className="p-6 space-y-4 overflow-y-auto no-scrollbar">
-            <div className="flex items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
-              <Sparkles className="w-4 h-4 text-[#5B8267]" />
-              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Chuẩn hóa thông tin từ vựng
-              </h3>
-            </div>
-
-            {/* Dạng nguyên thể (Lemma) */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Dạng nguyên thể (Lemma / Thể từ điển) *
-              </label>
-              <input
-                type="text"
-                value={dictionaryForm}
-                onChange={(e) => setDictionaryForm(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                placeholder="Ví dụ: チルい"
-              />
-            </div>
-
-            {/* Cách đọc (Hiragana / Furigana) */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Cách đọc (Hiragana / Furigana) *
-              </label>
-              <input
-                type="text"
-                value={reading}
-                onChange={(e) => setReading(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                placeholder="Ví dụ: ちるい"
-              />
-            </div>
-
-            {/* Phiên âm Romaji */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Phiên âm Romaji
-              </label>
-              <input
-                type="text"
-                value={romaji}
-                onChange={(e) => setRomaji(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                placeholder="Ví dụ: chirui"
-              />
-            </div>
-
-            {/* Từ loại (Part of Speech) */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Từ loại (Part of Speech) *
-              </label>
-              <select
-                value={partOfSpeech}
-                onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
-                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-              >
-                {POS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Nghĩa tiếng Việt chuẩn */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Nghĩa tiếng Việt chuẩn (Hiển thị khi học viên click từ) *
-              </label>
-              <textarea
-                rows={2}
-                value={vietnameseMeaning}
-                onChange={(e) => setVietnameseMeaning(e.target.value)}
-                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
-                placeholder="Thư thái, thoải mái, chill, không gian dễ chịu"
-              />
-            </div>
-
-            {/* Thẻ phân loại (Tags) */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Thẻ phân loại (Tags)
-                </label>
-                <span className="text-[11px] text-slate-400">Gõ Enter để thêm tag tùy chỉnh</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {PRESET_TAGS.map((pt) => {
-                  const isChecked = tags.includes(pt);
-                  return (
-                    <button
-                      key={pt}
-                      type="button"
-                      onClick={() => handleToggleTag(pt)}
-                      className={cn(
-                        "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors",
-                        isChecked
-                          ? "bg-[#5B8267] text-white"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                      )}
-                    >
-                      {pt}
-                    </button>
-                  );
-                })}
-              </div>
-              <input
-                type="text"
-                value={newTagInput}
-                onChange={(e) => setNewTagInput(e.target.value)}
-                onKeyDown={handleAddCustomTag}
-                placeholder="Thêm tag khác (vd: TikTok, Manga)..."
-                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-              />
-            </div>
-
-            {/* Ghi chú sắc thái & Bối cảnh sử dụng */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-slate-400" />
-                Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
-              </label>
-              <textarea
-                rows={2}
-                value={nuanceNotes}
-                onChange={(e) => setNuanceNotes(e.target.value)}
-                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
-                placeholder="Bắt nguồn từ từ 'chill' trong tiếng Anh kết hợp đuôi tính từ 'い'. Phổ biến ở giới trẻ, dùng miêu tả không khí, tâm trạng thư giãn."
-              />
-            </div>
-          </div>
-
-          {/* CỘT BÊN PHẢI: VIDEO & NGỮ CẢNH PHÂN CẢNH */}
+          {/* CỘT BÊN TRÁI: VIDEO & NGỮ CẢNH PHÂN CẢNH (ĐÃ ĐỔI SANG BÊN TRÁI THEO YÊU CẦU) */}
           <div className="p-6 space-y-4 overflow-y-auto no-scrollbar bg-slate-50/40 dark:bg-slate-900/20">
             <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -529,6 +392,143 @@ export function OovContextDrawer({
               )}
             </div>
           </div>
+
+          {/* CỘT BÊN PHẢI: CHUẨN HÓA THÔNG TIN TỪ VỰNG (ĐÃ ĐỔI SANG BÊN PHẢI) */}
+          <div className="p-6 space-y-4 overflow-y-auto no-scrollbar">
+            <div className="flex items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
+              <Sparkles className="w-4 h-4 text-[#5B8267]" />
+              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Chuẩn hóa thông tin từ vựng
+              </h3>
+            </div>
+
+            {/* Dạng nguyên thể (Lemma) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Dạng nguyên thể (Lemma / Thể từ điển) *
+              </label>
+              <input
+                type="text"
+                value={dictionaryForm}
+                onChange={(e) => setDictionaryForm(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                placeholder="Ví dụ: チルい"
+              />
+            </div>
+
+            {/* Cách đọc (Hiragana / Furigana) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Cách đọc (Hiragana / Furigana) *
+              </label>
+              <input
+                type="text"
+                value={reading}
+                onChange={(e) => setReading(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                placeholder="Ví dụ: ちるい"
+              />
+            </div>
+
+            {/* Phiên âm Romaji */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Phiên âm Romaji
+              </label>
+              <input
+                type="text"
+                value={romaji}
+                onChange={(e) => setRomaji(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                placeholder="Ví dụ: chirui"
+              />
+            </div>
+
+            {/* Từ loại (Part of Speech) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Từ loại (Part of Speech) *
+              </label>
+              <select
+                value={partOfSpeech}
+                onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+              >
+                {POS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Nghĩa tiếng Việt chuẩn */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Nghĩa tiếng Việt chuẩn (Hiển thị khi học viên click từ) *
+              </label>
+              <textarea
+                rows={2}
+                value={vietnameseMeaning}
+                onChange={(e) => setVietnameseMeaning(e.target.value)}
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                placeholder="Thư thái, thoải mái, chill, không gian dễ chịu"
+              />
+            </div>
+
+            {/* Thẻ phân loại (Tags) */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Thẻ phân loại (Tags)
+                </label>
+                <span className="text-[11px] text-slate-400">Gõ Enter để thêm tag tùy chỉnh</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {PRESET_TAGS.map((pt) => {
+                  const isChecked = tags.includes(pt);
+                  return (
+                    <button
+                      key={pt}
+                      type="button"
+                      onClick={() => handleToggleTag(pt)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors",
+                        isChecked
+                          ? "bg-[#5B8267] text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                      )}
+                    >
+                      {pt}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="text"
+                value={newTagInput}
+                onChange={(e) => setNewTagInput(e.target.value)}
+                onKeyDown={handleAddCustomTag}
+                placeholder="Thêm tag khác (vd: TikTok, Manga)..."
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+              />
+            </div>
+
+            {/* Ghi chú sắc thái & Bối cảnh sử dụng */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-slate-400" />
+                Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
+              </label>
+              <textarea
+                rows={2}
+                value={nuanceNotes}
+                onChange={(e) => setNuanceNotes(e.target.value)}
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                placeholder="Bắt nguồn từ từ 'chill' trong tiếng Anh kết hợp đuôi tính từ 'い'. Phổ biến ở giới trẻ, dùng miêu tả không khí, tâm trạng thư giãn."
+              />
+            </div>
+          </div>
         </div>
 
         {/* Footer Modal: Ở DƯỚI GÓC PHẢI LÀ NÚT HỦY VÀ XÁC NHẬN */}
@@ -537,7 +537,7 @@ export function OovContextDrawer({
             Nhấn <kbd className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 rounded text-[11px] font-mono">Esc</kbd> để đóng nhanh
           </div>
 
-          {/* Cụm nút ở GÓC DƯỚI BÊN PHẢI theo đúng yêu cầu */}
+          {/* Cụm nút ở GÓC DƯỚI BÊN PHẢI */}
           <div className="flex items-center gap-3 ml-auto">
             <button
               type="button"
