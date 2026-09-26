@@ -10,6 +10,7 @@ import {
   BarChart2,
   Tv,
   BrainCircuit,
+  Sparkles,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -38,26 +39,29 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     },
   },
   {
-    id: "flashcards",
-    label: "Flashcards & Sách",
-    subtitle: "SRS & Ngữ pháp",
-    href: "/srs/flashcards",
-    icon: BookOpen,
+    id: "srs-hub",
+    label: "Ôn tập SRS (SM-2)",
+    subtitle: "Chọn từ & Thuật toán",
+    href: "/srs",
+    icon: BrainCircuit,
     badge: {
-      text: "12 CẦN ÔN",
+      text: "8 CẦN ÔN",
       variant: "circle",
     },
   },
   {
+    id: "flashcards",
+    label: "Flashcards Studio",
+    subtitle: "Video Immersion",
+    href: "/srs/flashcards",
+    icon: BookOpen,
+  },
+  {
     id: "quiz",
-    label: "Trắc nghiệm SRS",
-    subtitle: "Thuật toán SM-2",
+    label: "Trắc nghiệm Quiz",
+    subtitle: "Kiểm tra phản xạ",
     href: "/srs/quiz",
-    icon: BrainCircuit,
-    badge: {
-      text: "SM-2",
-      variant: "pill",
-    },
+    icon: Sparkles,
   },
   {
     id: "stats",
