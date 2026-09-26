@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
-import { Search, X, SlidersHorizontal, ArrowUpDown, LayoutGrid, Table2 } from "lucide-react";
+import React, { useState } from "react";
+import { Search, X, SlidersHorizontal, ArrowUpDown, LayoutGrid, Table2, ChevronDown } from "lucide-react";
 import { DictionaryFilterState, JapanesePartOfSpeech } from "@/types/curator";
 import { cn } from "@/lib/utils";
+import { DictionaryTopicModal } from "./dictionary-topic-modal";
 
 interface DictionaryFilterBarProps {
   filterState: DictionaryFilterState;
@@ -37,6 +38,7 @@ export function DictionaryFilterBar({
 }: DictionaryFilterBarProps) {
   // Available tags extracted dynamically
   const availableTags = ["all", ...Object.keys(tagCounts).filter((t) => t !== "all")];
+  const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-3.5 bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 transition-colors">
@@ -144,42 +146,61 @@ export function DictionaryFilterBar({
         </div>
       </div>
 
-      {/* Bottom row: Topic Tag Filter Pill Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-slate-100 dark:border-slate-800/80">
-        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 shrink-0 hidden sm:inline">
-          Chủ đề:
-        </span>
-        {availableTags.map((tag) => {
-          const isActive = filterState.selectedTag === tag;
-          const label = tag === "all" ? "Tất cả chủ đề" : tag;
-          const count = tagCounts[tag] || 0;
+      {/* Bottom row: Topic Table Modal Trigger & Active Tag indicator */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Button to open Topic Table Modal */}
+          <button
+            type="button"
+            onClick={() => setIsTopicModalOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/60 hover:bg-[#5B8267]/10 hover:border-[#5B8267]/40 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all duration-150 min-h-[38px] group shadow-sm"
+          >
+            <Table2 className="w-4 h-4 text-[#5B8267] group-hover:scale-110 transition-transform" />
+            <span>Bảng danh mục chủ đề</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#a3c4ad]">
+              {availableTags.length - 1} chủ đề
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] transition-colors" />
+          </button>
 
-          return (
-            <button
-              key={tag}
-              onClick={() => onFilterChange({ selectedTag: tag })}
-              className={cn(
-                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 min-h-[36px]",
-                isActive
-                  ? "bg-[#5B8267] text-white shadow-sm shadow-[#5B8267]/20"
-                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
-              )}
-            >
-              <span>{label}</span>
-              <span
-                className={cn(
-                  "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none",
-                  isActive
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                )}
-              >
-                {count}
+          {/* Active Tag filter indicator */}
+          {filterState.selectedTag !== "all" ? (
+            <div className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-xs text-[#5B8267] dark:text-[#a3c4ad] font-semibold animate-in fade-in">
+              <span className="text-slate-500 dark:text-slate-400">Đang lọc:</span>
+              <span className="px-2 py-0.5 rounded-lg bg-[#5B8267] text-white font-bold text-[11px] shadow-sm">
+                {filterState.selectedTag} ({tagCounts[filterState.selectedTag] || 0})
               </span>
-            </button>
-          );
-        })}
+              <button
+                type="button"
+                onClick={() => onFilterChange({ selectedTag: "all" })}
+                title="Bỏ lọc chủ đề (Hiển thị tất cả)"
+                className="p-1 rounded-lg hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#a3c4ad] transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <span className="text-xs text-slate-400 hidden sm:inline">
+              Chủ đề hiện tại: <strong className="text-slate-600 dark:text-slate-300 font-medium">Tất cả</strong>
+            </span>
+          )}
+        </div>
+
+        {/* Counter of matching results */}
+        <div className="text-xs text-slate-500 dark:text-slate-400">
+          Kết quả: <strong className="text-[#5B8267] dark:text-[#a3c4ad] font-bold">{totalResults}</strong> từ vựng
+        </div>
       </div>
+
+      {/* Topic Taxonomy Table Modal */}
+      <DictionaryTopicModal
+        isOpen={isTopicModalOpen}
+        onClose={() => setIsTopicModalOpen(false)}
+        selectedTag={filterState.selectedTag}
+        tagCounts={tagCounts}
+        onSelectTag={(tag) => onFilterChange({ selectedTag: tag })}
+        totalWords={tagCounts["all"] || totalResults}
+      />
     </div>
   );
 }
