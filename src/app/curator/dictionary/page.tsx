@@ -5,6 +5,7 @@ import { RefreshCw, Plus, Sparkles, BookOpen, CheckCircle2 } from "lucide-react"
 import { DictionaryKpiCards } from "@/components/curator/dictionary-kpi-cards";
 import { DictionaryFilterBar } from "@/components/curator/dictionary-filter-bar";
 import { DictionaryEntriesList } from "@/components/curator/dictionary-entries-list";
+import { DictionaryWordModal } from "@/components/curator/dictionary-word-modal";
 import { INITIAL_DICTIONARY_METRICS, INITIAL_DICTIONARY_ENTRIES } from "@/services/curator-dictionary-mock-data";
 import { CustomDictionaryEntry, DictionaryFilterState } from "@/types/curator";
 
@@ -13,6 +14,9 @@ export default function CuratorDictionaryPage() {
   const [metrics, setMetrics] = useState(INITIAL_DICTIONARY_METRICS);
   const [isReindexing, setIsReindexing] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  // Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CustomDictionaryEntry | null>(null);
 
   // Filter & view mode state
@@ -130,6 +134,39 @@ export default function CuratorDictionaryPage() {
     });
   };
 
+  // Open modal to add new word
+  const handleOpenAddModal = () => {
+    setEditingEntry(null);
+    setIsModalOpen(true);
+  };
+
+  // Open modal to edit existing word
+  const handleOpenEditModal = (entry: CustomDictionaryEntry) => {
+    setEditingEntry(entry);
+    setIsModalOpen(true);
+  };
+
+  // Save handler for modal
+  const handleSaveEntry = (savedEntry: CustomDictionaryEntry) => {
+    if (editingEntry) {
+      // Edit mode
+      setEntries((prev) =>
+        prev.map((item) => (item.id === savedEntry.id ? savedEntry : item))
+      );
+      showToast(`Đã cập nhật thành công mục từ 「${savedEntry.token}」!`);
+    } else {
+      // Create mode
+      setEntries((prev) => [savedEntry, ...prev]);
+      setMetrics((prev) => ({
+        ...prev,
+        totalEntries: prev.totalEntries + 1,
+      }));
+      showToast(`Đã thêm mới thành công mục từ 「${savedEntry.token}」 vào Kho từ điển!`);
+    }
+    setIsModalOpen(false);
+    setEditingEntry(null);
+  };
+
   return (
     <div className="space-y-6">
       {/* Toast Notification */}
@@ -171,7 +208,7 @@ export default function CuratorDictionaryPage() {
           </button>
 
           <button
-            onClick={() => showToast("Chức năng Thêm từ thủ công sẽ được tích hợp ở Phần 4!")}
+            onClick={handleOpenAddModal}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px]"
             title="Chủ động nạp thêm từ lóng/từ mới vào hệ thống"
           >
@@ -198,25 +235,23 @@ export default function CuratorDictionaryPage() {
       <DictionaryEntriesList
         entries={filteredEntries}
         viewMode={viewMode}
-        onEdit={(item) => {
-          setEditingEntry(item);
-          showToast(`Đang mở chỉnh sửa từ 「${item.token}」 (sẽ kích hoạt modal ở Phần 4)`);
-        }}
+        onEdit={handleOpenEditModal}
         onToggleArchive={handleToggleArchive}
         isLoading={isReindexing}
         onRetry={handleReindexFts5}
         onResetFilter={handleResetFilter}
       />
 
-      {/* Thông báo tiến độ tiếp theo */}
-      <div className="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700/80 bg-slate-50/50 dark:bg-[#0e161e]/40 text-center space-y-2">
-        <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#5B8267]/15 text-[#5B8267]">
-          <CheckCircle2 className="w-4 h-4" />
-        </div>
-        <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          [Phần 3 Đã Hoàn Tất] Danh sách từ điển hoàn chỉnh với cả 2 chế độ Dạng Thẻ ⊞ (mặc định) và Dạng Bảng ☰, câu ví dụ trích xuất từ video, số lượt tra cứu và đầy đủ 3 trạng thái Loading / Empty / Error.
-        </h4>
-      </div>
+      {/* Phần 4: Modal Thêm từ mới thủ công & Chỉnh sửa mục từ */}
+      <DictionaryWordModal
+        isOpen={isModalOpen}
+        initialData={editingEntry}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingEntry(null);
+        }}
+        onSave={handleSaveEntry}
+      />
     </div>
   );
 }
