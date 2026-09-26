@@ -1,4 +1,9 @@
-import { AdminSubscriptionTier, SubscriptionStats } from "@/types/admin-subscription";
+import {
+  AdminSubscriptionTier,
+  SubscriptionStats,
+  PackageDistributionItem,
+  TopSpendingUser,
+} from "@/types/admin-subscription";
 
 export const INITIAL_SUBSCRIPTION_TIERS: AdminSubscriptionTier[] = [
   {
@@ -26,11 +31,11 @@ export const INITIAL_SUBSCRIPTION_TIERS: AdminSubscriptionTier[] = [
       },
     ],
     features: [
-      { id: "f1", text: "Xem 3 video bài học tương tác dùng thử", isHighlighted: false },
-      { id: "f2", text: "Tra cứu từ điển JMDict ngoại tuyến", isHighlighted: false },
-      { id: "f3", text: "Hiển thị Furigana cơ bản", isHighlighted: false },
-      { id: "f4", text: "3 lượt hỏi trợ lý AI giải nghĩa mỗi ngày", isHighlighted: false },
-      { id: "f5", text: "Bộ nhớ Flashcard tối đa 20 từ", isHighlighted: false },
+      { id: "f1", text: "Xem video bài học tương tác dùng thử", isHighlighted: false, limit: "3 video / tháng" },
+      { id: "f2", text: "Hỏi trợ lý AI giải nghĩa ngữ cảnh", isHighlighted: false, limit: "3 câu hỏi / ngày" },
+      { id: "f3", text: "Bộ nhớ Flashcard SRS lưu trữ", isHighlighted: false, limit: "Tối đa 20 thẻ" },
+      { id: "f4", text: "Tra cứu từ điển JMDict ngoại tuyến (<200ms)", isHighlighted: false, limit: "Không giới hạn" },
+      { id: "f5", text: "Hiển thị Furigana cơ bản", isHighlighted: false, limit: "Có sẵn" },
     ],
     limits: {
       maxVideosPerMonth: 3,
@@ -65,11 +70,12 @@ export const INITIAL_SUBSCRIPTION_TIERS: AdminSubscriptionTier[] = [
       },
     ],
     features: [
-      { id: "f1", text: "Tối đa 20 video bài học mỗi tháng", isHighlighted: false },
-      { id: "f2", text: "Tra cứu từ điển JMDict ngoại tuyến (<200ms)", isHighlighted: false },
-      { id: "f3", text: "Hiển thị Furigana & ngắt cụm Bunsetsu thời gian thực", isHighlighted: true },
-      { id: "f4", text: "Ôn tập Flashcard cơ bản (tối đa 50 thẻ)", isHighlighted: false },
-      { id: "f5", text: "Hỗ trợ cộng đồng & giải đáp qua email", isHighlighted: false },
+      { id: "f1", text: "Xem video bài học tương tác chất lượng cao", isHighlighted: false, limit: "20 video / tháng" },
+      { id: "f2", text: "Hỏi trợ lý AI giải nghĩa ngữ cảnh", isHighlighted: false, limit: "15 câu hỏi / ngày" },
+      { id: "f3", text: "Ôn tập Flashcard SRS thông minh (SM-2)", isHighlighted: false, limit: "Tối đa 50 thẻ" },
+      { id: "f4", text: "Hiển thị Furigana & ngắt cụm Bunsetsu thời gian thực", isHighlighted: true, limit: "Có sẵn" },
+      { id: "f5", text: "Tra cứu từ điển JMDict ngoại tuyến (<200ms)", isHighlighted: false, limit: "Không giới hạn" },
+      { id: "f6", text: "Hỗ trợ cộng đồng & giải đáp qua email", isHighlighted: false, limit: "Tiêu chuẩn" },
     ],
     limits: {
       maxVideosPerMonth: 20,
@@ -104,11 +110,11 @@ export const INITIAL_SUBSCRIPTION_TIERS: AdminSubscriptionTier[] = [
       },
     ],
     features: [
-      { id: "f1", text: "Xem video tương tác không giới hạn (Anime, Tin tức, Vlog)", isHighlighted: true },
-      { id: "f2", text: "Trợ lý AI 24/7 giải thích ngữ cảnh theo từng giây", isHighlighted: true },
-      { id: "f3", text: "Bộ lọc từ vựng & ngữ pháp theo cấp độ JLPT (N5 - N1)", isHighlighted: false },
-      { id: "f4", text: "Không giới hạn Flashcard SRS + Đồng bộ Anki 1-chạm", isHighlighted: true },
-      { id: "f5", text: "Ưu tiên hỗ trợ cộng đồng Discord & phản hồi nhanh", isHighlighted: false },
+      { id: "f1", text: "Xem video tương tác không giới hạn (Anime, Tin tức, Vlog)", isHighlighted: true, limit: "Không giới hạn / tháng" },
+      { id: "f2", text: "Trợ lý AI 24/7 giải thích ngữ cảnh theo từng giây", isHighlighted: true, limit: "Không giới hạn / ngày" },
+      { id: "f3", text: "Bộ nhớ Flashcard SRS + Đồng bộ Anki 1-chạm", isHighlighted: true, limit: "Không giới hạn" },
+      { id: "f4", text: "Bộ lọc từ vựng & ngữ pháp theo cấp độ JLPT (N5 - N1)", isHighlighted: false, limit: "Có sẵn" },
+      { id: "f5", text: "Ưu tiên hỗ trợ cộng đồng Discord & phản hồi nhanh", isHighlighted: false, limit: "Ưu tiên 24/7" },
     ],
     limits: {
       maxVideosPerMonth: "unlimited",
@@ -143,11 +149,12 @@ export const INITIAL_SUBSCRIPTION_TIERS: AdminSubscriptionTier[] = [
       },
     ],
     features: [
-      { id: "f1", text: "Toàn bộ tính năng trong gói Immersion Pro", isHighlighted: true },
-      { id: "f2", text: "AI Voice Coach phân tích và sửa ngữ điệu (Pitch Accent)", isHighlighted: true },
-      { id: "f3", text: "Thi thử JLPT không giới hạn với chấm điểm tự động", isHighlighted: true },
-      { id: "f4", text: "Tài khoản nhóm & bảng điều khiển tiến độ đa người dùng", isHighlighted: false },
-      { id: "f5", text: "Tư vấn trực tiếp 1-1 với Sensei người Nhật", isHighlighted: false },
+      { id: "f1", text: "Xem video tương tác không giới hạn (Anime, Tin tức, Vlog)", isHighlighted: true, limit: "Không giới hạn / tháng" },
+      { id: "f2", text: "Trợ lý AI 24/7 & AI Voice Coach phân tích ngữ điệu", isHighlighted: true, limit: "Không giới hạn / ngày" },
+      { id: "f3", text: "Bộ nhớ Flashcard SRS & Đồng bộ hóa không giới hạn", isHighlighted: true, limit: "Không giới hạn" },
+      { id: "f4", text: "Thi thử JLPT không giới hạn với chấm điểm tự động", isHighlighted: true, limit: "Không giới hạn" },
+      { id: "f5", text: "Tài khoản nhóm & bảng điều khiển tiến độ đa người dùng", isHighlighted: false, limit: "Tối đa 5 tài khoản" },
+      { id: "f6", text: "Tư vấn trực tiếp 1-1 với Sensei người Nhật", isHighlighted: false, limit: "2 buổi / tháng" },
     ],
     limits: {
       maxVideosPerMonth: "unlimited",
@@ -177,4 +184,91 @@ export function calculateSubscriptionStats(tiers: AdminSubscriptionTier[]): Subs
     availableCyclesCount: enabledCycles.size,
   };
 }
+
+export const MOCK_PACKAGE_DISTRIBUTION: PackageDistributionItem[] = [
+  {
+    tierId: "starters",
+    name: "Gói Immersion Pro",
+    count: 654,
+    percentage: 52,
+    color: "#5B8267", // Matcha Green (Brand core)
+  },
+  {
+    tierId: "basic",
+    name: "Gói Cơ Bản",
+    count: 352,
+    percentage: 28,
+    color: "#2E90D9", // Sky Blue
+  },
+  {
+    tierId: "enterprise",
+    name: "Gói Chuyên Sâu",
+    count: 151,
+    percentage: 12,
+    color: "#E8A33D", // Honey Amber
+  },
+  {
+    tierId: "free",
+    name: "Gói Miễn Phí",
+    count: 101,
+    percentage: 8,
+    color: "#94A3B8", // Slate neutral
+  },
+];
+
+export const MOCK_TOP_SPENDING_USERS: TopSpendingUser[] = [
+  {
+    id: "usr_01",
+    name: "Phạm Hải Đăng",
+    email: "haidang.pham@gmail.com",
+    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80",
+    tierName: "Gói Chuyên Sâu",
+    tierBadge: "VIP 2 năm",
+    billingDuration: "2 năm",
+    totalSpent: 16380000,
+    formattedTotalSpent: "16.380.000 ₫",
+    ordersCount: 2,
+    lastPurchaseDate: "17/09/2026",
+  },
+  {
+    id: "usr_02",
+    name: "Trần Thị Minh Trang",
+    email: "trang.tran@outlook.com",
+    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80",
+    tierName: "Gói Immersion Pro",
+    tierBadge: "Gia hạn năm",
+    billingDuration: "1 năm",
+    totalSpent: 4404000,
+    formattedTotalSpent: "4.404.000 ₫",
+    ordersCount: 1,
+    lastPurchaseDate: "18/09/2026",
+  },
+  {
+    id: "usr_03",
+    name: "Đặng Quang Huy",
+    email: "huy.dang@fpt.edu.vn",
+    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80",
+    tierName: "Gói Cơ Bản Standard",
+    tierBadge: "Hàng năm",
+    billingDuration: "12 tháng",
+    totalSpent: 1704000,
+    formattedTotalSpent: "1.704.000 ₫",
+    ordersCount: 1,
+    lastPurchaseDate: "16/09/2026",
+  },
+  {
+    id: "usr_04",
+    name: "Vũ Phương Anh",
+    email: "phuonganh.vu@yahoo.com",
+    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80",
+    tierName: "Gói Immersion Pro",
+    tierBadge: "Hàng tháng",
+    billingDuration: "3 tháng",
+    totalSpent: 1470000,
+    formattedTotalSpent: "1.470.000 ₫",
+    ordersCount: 3,
+    lastPurchaseDate: "16/09/2026",
+  },
+];
+
 

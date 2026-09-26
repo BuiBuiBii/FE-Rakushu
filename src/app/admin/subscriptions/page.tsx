@@ -6,15 +6,18 @@ import {
   Plus,
   Search,
   CheckCircle2,
-  Filter,
 } from "lucide-react";
 import { AdminSubscriptionTier } from "@/types/admin-subscription";
 import {
   INITIAL_SUBSCRIPTION_TIERS,
   calculateSubscriptionStats,
+  MOCK_PACKAGE_DISTRIBUTION,
+  MOCK_TOP_SPENDING_USERS,
 } from "@/services/admin-subscription-data";
 import { SubscriptionStatsOverview } from "@/components/admin/subscription/subscription-stats-overview";
 import { SubscriptionTierCards } from "@/components/admin/subscription/subscription-tier-cards";
+import { PackageDistributionChart } from "@/components/admin/subscription/package-distribution-chart";
+import { TopSpendersCard } from "@/components/admin/subscription/top-spenders-card";
 import { TierEditModal } from "@/components/admin/subscription/tier-edit-modal";
 import { cn } from "@/lib/utils";
 
@@ -141,59 +144,71 @@ export default function AdminSubscriptionsPage() {
       {/* Stats Overview */}
       <SubscriptionStatsOverview stats={stats} />
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#151f2b] p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Tìm theo tên gói hoặc quyền lợi..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 rounded-xl text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] transition-all"
-          />
+      {/* Main Grid: Left = Packages (7 cols on XL), Right = Circle Graph & Top Spenders (5 cols on XL) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Search & Filter + Tier Cards */}
+        <div className="xl:col-span-7 2xl:col-span-8 space-y-4 min-w-0">
+          {/* Filter and Search Bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#151f2b] p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            {/* Search */}
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Tìm theo tên gói hoặc quyền lợi..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-[#111923] border border-slate-200 dark:border-slate-700/80 rounded-xl text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] transition-all"
+              />
+            </div>
+
+            {/* Status tabs */}
+            <div className="flex items-center bg-slate-100 dark:bg-[#111923] p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 shrink-0">
+              {(
+                [
+                  { label: "Tất cả", value: "all" },
+                  { label: "Đang mở", value: "active" },
+                  { label: "Đã ẩn", value: "inactive" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.value}
+                  onClick={() => setStatusFilter(tab.value)}
+                  className={cn(
+                    "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap",
+                    statusFilter === tab.value
+                      ? "bg-white dark:bg-[#1e2a3b] text-[#5B8267] dark:text-emerald-400 font-bold shadow-sm"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Tier Cards List */}
+          {filteredTiers.length === 0 ? (
+            <div className="text-center py-16 bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800">
+              <p className="font-bold text-slate-700 dark:text-slate-300">Không tìm thấy gói đăng ký nào</p>
+              <p className="text-xs text-slate-400 mt-1">Thử thay đổi từ khóa hoặc bộ lọc trạng thái</p>
+            </div>
+          ) : (
+            <SubscriptionTierCards
+              tiers={filteredTiers}
+              onEditTier={handleOpenEditModal}
+              onDuplicateTier={handleDuplicateTier}
+              onToggleActiveTier={handleToggleActiveTier}
+            />
+          )}
         </div>
 
-        {/* Status tabs */}
-        <div className="flex items-center bg-slate-100 dark:bg-[#111923] p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 shrink-0">
-          {(
-            [
-              { label: "Tất cả", value: "all" },
-              { label: "Đang mở", value: "active" },
-              { label: "Đã ẩn", value: "inactive" },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.value}
-              onClick={() => setStatusFilter(tab.value)}
-              className={cn(
-                "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap",
-                statusFilter === tab.value
-                  ? "bg-white dark:bg-[#1e2a3b] text-[#5B8267] dark:text-emerald-400 font-bold shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Right Column: Circle Graph (Package Distribution) & Top Spenders */}
+        <div className="xl:col-span-5 2xl:col-span-4 space-y-5">
+          <PackageDistributionChart distribution={MOCK_PACKAGE_DISTRIBUTION} />
+          <TopSpendersCard users={MOCK_TOP_SPENDING_USERS} />
         </div>
       </div>
-
-      {/* Tier Cards Grid */}
-      {filteredTiers.length === 0 ? (
-        <div className="text-center py-16 bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800">
-          <p className="font-bold text-slate-700 dark:text-slate-300">Không tìm thấy gói đăng ký nào</p>
-          <p className="text-xs text-slate-400 mt-1">Thử thay đổi từ khóa hoặc bộ lọc trạng thái</p>
-        </div>
-      ) : (
-        <SubscriptionTierCards
-          tiers={filteredTiers}
-          onEditTier={handleOpenEditModal}
-          onDuplicateTier={handleDuplicateTier}
-          onToggleActiveTier={handleToggleActiveTier}
-        />
-      )}
 
       {/* Edit / Create Tier Modal */}
       <TierEditModal
@@ -205,4 +220,3 @@ export default function AdminSubscriptionsPage() {
     </div>
   );
 }
-
