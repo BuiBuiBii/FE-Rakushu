@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { RefreshCw, Plus, Sparkles, BookOpen, CheckCircle2, Eye, Flame, Video } from "lucide-react";
+import { RefreshCw, Plus, Sparkles, BookOpen, CheckCircle2 } from "lucide-react";
 import { DictionaryKpiCards } from "@/components/curator/dictionary-kpi-cards";
 import { DictionaryFilterBar } from "@/components/curator/dictionary-filter-bar";
+import { DictionaryEntriesList } from "@/components/curator/dictionary-entries-list";
 import { INITIAL_DICTIONARY_METRICS, INITIAL_DICTIONARY_ENTRIES } from "@/services/curator-dictionary-mock-data";
 import { CustomDictionaryEntry, DictionaryFilterState } from "@/types/curator";
 
@@ -12,6 +13,7 @@ export default function CuratorDictionaryPage() {
   const [metrics, setMetrics] = useState(INITIAL_DICTIONARY_METRICS);
   const [isReindexing, setIsReindexing] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+  const [editingEntry, setEditingEntry] = useState<CustomDictionaryEntry | null>(null);
 
   // Filter & view mode state
   const [viewMode, setViewMode] = useState<"card" | "table">("card");
@@ -99,6 +101,35 @@ export default function CuratorDictionaryPage() {
     }, 800);
   };
 
+  const handleToggleArchive = (id: string) => {
+    const target = entries.find((e) => e.id === id);
+    if (!target) return;
+    const isNowArchived = target.status === "active";
+
+    setEntries((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status: isNowArchived ? "archived" : "active" }
+          : item
+      )
+    );
+
+    showToast(
+      isNowArchived
+        ? `Đã lưu trữ mục từ 「${target.token}」 (ẩn khỏi kết quả tra cứu của học viên).`
+        : `Đã khôi phục hoạt động cho mục từ 「${target.token}」.`
+    );
+  };
+
+  const handleResetFilter = () => {
+    setFilterState({
+      searchQuery: "",
+      selectedTag: "all",
+      partOfSpeech: "all",
+      sortBy: "lookups_desc",
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Toast Notification */}
@@ -163,79 +194,19 @@ export default function CuratorDictionaryPage() {
         totalResults={filteredEntries.length}
       />
 
-      {/* Interactive Preview Grid for Part 2 */}
-      <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#5B8267]" />
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-              Kết quả tra cứu ({filteredEntries.length} mục từ phù hợp)
-            </h3>
-          </div>
-          <span className="text-xs text-slate-400">
-            Sắp xếp theo: <strong>{filterState.sortBy === "lookups_desc" ? "Lượt tra nhiều nhất" : filterState.sortBy === "date_desc" ? "Mới nạp" : "A - Z"}</strong>
-          </span>
-        </div>
-
-        {/* Quick interactive test chips for Part 2 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {filteredEntries.map((item) => (
-            <div
-              key={item.id}
-              className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/50 bg-slate-50/50 dark:bg-slate-900/40 transition-all flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-japanese font-black text-xl text-slate-900 dark:text-white">
-                        {item.token}
-                      </span>
-                      <span className="font-japanese text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        【{item.reading}】
-                      </span>
-                    </div>
-                    <span className="text-[11px] text-slate-400 font-mono block">
-                      {item.romaji}
-                    </span>
-                  </div>
-
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/25 shrink-0">
-                    <Flame className="w-3 h-3 text-amber-500 fill-amber-500" />
-                    {item.lookupCount} lượt tra
-                  </span>
-                </div>
-
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-2 line-clamp-2">
-                  {item.vietnameseMeaning}
-                </p>
-
-                <div className="flex items-center gap-1.5 flex-wrap mt-2.5">
-                  {item.tags.map((t) => (
-                    <span
-                      key={t}
-                      className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700"
-                    >
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-200/50 dark:border-slate-800 text-[11px] text-slate-400">
-                <span>Duyệt bởi: {item.curatedBy}</span>
-                <span>{item.curatedAt}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {filteredEntries.length === 0 && (
-          <div className="text-center py-8 text-xs text-slate-400">
-            Không tìm thấy mục từ nào khớp với bộ lọc tra cứu.
-          </div>
-        )}
-      </div>
+      {/* Phần 3: Danh sách từ điển hoàn chỉnh (Thẻ & Bảng) */}
+      <DictionaryEntriesList
+        entries={filteredEntries}
+        viewMode={viewMode}
+        onEdit={(item) => {
+          setEditingEntry(item);
+          showToast(`Đang mở chỉnh sửa từ 「${item.token}」 (sẽ kích hoạt modal ở Phần 4)`);
+        }}
+        onToggleArchive={handleToggleArchive}
+        isLoading={isReindexing}
+        onRetry={handleReindexFts5}
+        onResetFilter={handleResetFilter}
+      />
 
       {/* Thông báo tiến độ tiếp theo */}
       <div className="p-6 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700/80 bg-slate-50/50 dark:bg-[#0e161e]/40 text-center space-y-2">
@@ -243,7 +214,7 @@ export default function CuratorDictionaryPage() {
           <CheckCircle2 className="w-4 h-4" />
         </div>
         <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          [Phần 2 Đã Sẵn Sàng] Bạn có thể thử gõ tìm kiếm từ vựng, bấm chuyển các tab chủ đề (Slang, Anime, Otaku...), thay đổi bộ lọc từ loại và thứ tự sắp xếp để kiểm tra khả năng tra cứu tức thì.
+          [Phần 3 Đã Hoàn Tất] Danh sách từ điển hoàn chỉnh với cả 2 chế độ Dạng Thẻ ⊞ (mặc định) và Dạng Bảng ☰, câu ví dụ trích xuất từ video, số lượt tra cứu và đầy đủ 3 trạng thái Loading / Empty / Error.
         </h4>
       </div>
     </div>
