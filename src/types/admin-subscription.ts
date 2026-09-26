@@ -14,6 +14,7 @@ export interface TierFeatureItem {
   text: string;
   isEnabled?: boolean; // Green tick: if true, show in feature description; if false, hidden
   isHighlighted?: boolean;
+  limit?: string; // e.g. "20 / tháng", "15 / ngày", "50 thẻ", "Vô hạn", etc.
 }
 
 export interface TierUsageLimits {
@@ -43,4 +44,27 @@ export interface SubscriptionStats {
   popularTierName: string;
   availableCyclesCount: number;
 }
+
+export interface PackageDistributionItem {
+  tierId: string;
+  name: string;
+  count: number;
+  percentage: number;
+  color: string;
+}
+
+export interface TopSpendingUser {
+  id: string;
+  name: string;
+  email: string;
+  avatar?: string;
+  tierName: string;
+  tierBadge?: string;
+  billingDuration: string;
+  totalSpent: number;
+  formattedTotalSpent: string;
+  ordersCount: number;
+  lastPurchaseDate: string;
+}
+
 

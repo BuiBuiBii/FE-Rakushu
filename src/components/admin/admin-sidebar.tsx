@@ -21,15 +21,14 @@ export function AdminSidebar() {
   // Navigation items strictly limited to the user's requested features
   const navItems = [
     {
-      id: "account-status",
-      label: "Quản lý trạng thái tài khoản",
-      shortLabel: "Tài khoản",
+      id: "analytics",
+      label: "Chỉ số & Doanh thu",
+      shortLabel: "Doanh thu",
       href: "/admin",
-      icon: Users,
+      icon: BarChart3,
       isActive:
         pathname === "/admin" ||
-        pathname.startsWith("/admin/users") ||
-        pathname.startsWith("/admin/accounts"),
+        pathname.startsWith("/admin/analytics"),
     },
     {
       id: "subscriptions",
@@ -40,12 +39,14 @@ export function AdminSidebar() {
       isActive: pathname.startsWith("/admin/subscriptions"),
     },
     {
-      id: "analytics",
-      label: "Chỉ số & Doanh thu",
-      shortLabel: "Doanh thu",
-      href: "/admin/analytics",
-      icon: BarChart3,
-      isActive: pathname.startsWith("/admin/analytics"),
+      id: "account-status",
+      label: "Quản lý trạng thái tài khoản",
+      shortLabel: "Tài khoản",
+      href: "/admin/users",
+      icon: Users,
+      isActive:
+        pathname.startsWith("/admin/users") ||
+        pathname.startsWith("/admin/accounts"),
     },
     {
       id: "system",
