@@ -65,3 +65,110 @@ export interface OovFilterState {
   confidence: "all" | OovConfidenceLevel;
   sortBy: "date_desc" | "confidence_desc" | "frequency_desc";
 }
+
+// ==========================================
+// Kho từ điển bổ sung & Tri thức hệ thống (Knowledge Base)
+// ==========================================
+export interface CustomDictionaryExample {
+  sentenceJa: string;
+  sentenceVi: string;
+  sourceTitle?: string;
+  timestamp?: string;
+}
+
+export interface CustomDictionaryEntry {
+  id: string;
+  token: string;              // Kanji / Katakana (ví dụ: チルい)
+  reading: string;            // Hiragana / Furigana (ví dụ: ちるい)
+  romaji: string;             // Phiên âm Latin (ví dụ: chirui)
+  partOfSpeech: JapanesePartOfSpeech;
+  vietnameseMeaning: string;  // Nghĩa tiếng Việt chuẩn
+  tags: string[];             // ["Slang", "Gen Z", "Anime", ...]
+  jlptEquivalent?: "N5" | "N4" | "N3" | "N2" | "N1" | "none";
+  lookupCount: number;        // Số lượt học viên đã tra cứu trên video
+  occurrences: number;        // Số lượng video có xuất hiện từ này
+  examples: CustomDictionaryExample[];
+  nuanceNotes?: string;       // Ghi chú ngữ cảnh / sắc thái
+  curatedBy: string;          // Curator thẩm định
+  curatedAt: string;          // Ngày phê duyệt
+  status: "active" | "archived";
+}
+
+export interface DictionaryMetrics {
+  totalEntries: number;           // Tổng số từ vựng trong kho
+  totalLearnerLookups: number;    // Lượt tra cứu tích lũy từ học viên
+  mostSearchedWord: {
+    token: string;
+    reading: string;
+    count: number;
+  };
+  fts5SyncStatus: "synced" | "syncing" | "pending";
+  fts5LatencyMs: number;          // Tốc độ tra cứu FTS5 (vd: 145ms)
+}
+
+export interface DictionaryFilterState {
+  searchQuery: string;
+  selectedTag: "all" | string;
+  partOfSpeech: "all" | JapanesePartOfSpeech;
+  sortBy: "lookups_desc" | "date_desc" | "alpha_asc";
+}
+
+// ==========================================
+// 3. LEARNER SUBTITLE REPORTS & MODERATION
+// ==========================================
+
+export type SubtitleReportCategory =
+  | "wrong_spelling"         // Sai chính tả / Kanji
+  | "mistranslation"         // Dịch sai nghĩa / Sắc thái
+  | "timing_mismatch"        // Lệch thời gian phát âm / Video
+  | "grammar_error"          // Lỗi ngữ pháp / Kính ngữ
+  | "inappropriate_context"  // Không phù hợp bối cảnh / Quá thô tục
+  | "other";                 // Khác
+
+export type SubtitleReportStatus = "pending" | "accepted" | "rejected" | "in_review";
+
+export type SubtitleReportPriority = "urgent" | "high" | "medium" | "low";
+
+export interface SubtitleReport {
+  id: string;
+  videoId: string;
+  videoTitle: string;
+  videoThumbnail: string;
+  videoDurationFormatted: string;
+  videoTimestamp: number;          // Vị trí giây trong video (vd: 84.5)
+  timestampFormatted: string;      // Vd: "01:24"
+  targetToken: string;             // Từ vựng hoặc cụm từ bị báo lỗi (vd: "草生える")
+  originalSubtitleJp: string;      // Phụ đề tiếng Nhật hiện tại
+  originalSubtitleVn: string;      // Phụ đề tiếng Việt hiện tại
+  suggestedCorrectionJp?: string;  // Đề xuất sửa đổi phụ đề tiếng Nhật (tùy chọn)
+  suggestedCorrectionVn: string;   // Đề xuất sửa đổi phụ đề tiếng Việt
+  reportedReason: string;          // Lời giải thích / Phản ánh của học viên
+  reportCategory: SubtitleReportCategory;
+  priority: SubtitleReportPriority;
+  status: SubtitleReportStatus;
+  reporterName: string;
+  reporterLevel: string;           // Vd: "N2", "N1", "JLPT N3", "Học viên Premium"
+  reporterAvatar?: string;
+  upvotesCount: number;            // Số học viên khác cùng đồng tình / bấm +1
+  createdAt: string;               // ISO Date string
+  reviewedAt?: string;             // ISO Date string
+  curatorNotes?: string;           // Ghi chú của Curator khi xử lý
+}
+
+export interface ReportMetrics {
+  pendingCount: number;
+  acceptedCount: number;
+  rejectedCount: number;
+  urgentCount: number;
+  avgResolutionTimeHours: number;
+  acceptanceRatePercent: number;
+}
+
+export interface ReportFilterState {
+  searchQuery: string;
+  category: "all" | SubtitleReportCategory;
+  status: "all" | SubtitleReportStatus;
+  priority: "all" | SubtitleReportPriority;
+  sortBy: "upvotes_desc" | "date_desc" | "priority_desc" | "date_asc";
+}
+
