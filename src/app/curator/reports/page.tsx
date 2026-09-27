@@ -1,16 +1,36 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { RefreshCw, Download, MessageSquareWarning, Sparkles } from "lucide-react";
 import { ReportKpiCards } from "@/components/curator/report-kpi-cards";
+import { ReportFilterBar } from "@/components/curator/report-filter-bar";
 import { MOCK_SUBTITLE_REPORTS, INITIAL_REPORT_METRICS } from "@/services/curator-reports-mock-data";
-import { SubtitleReport, ReportMetrics } from "@/types/curator";
+import { SubtitleReport, ReportMetrics, ReportFilterState } from "@/types/curator";
+
+const PRIORITY_WEIGHT = {
+  urgent: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+};
 
 export default function CuratorReportsPage() {
   const [reports, setReports] = useState<SubtitleReport[]>(MOCK_SUBTITLE_REPORTS);
   const [metrics, setMetrics] = useState<ReportMetrics>(INITIAL_REPORT_METRICS);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  // Filter state
+  const [filterState, setFilterState] = useState<ReportFilterState>({
+    searchQuery: "",
+    category: "all",
+    status: "all",
+    priority: "all",
+    sortBy: "upvotes_desc",
+  });
+
+  // View mode: Thẻ (card) vs Bảng (table)
+  const [viewMode, setViewMode] = useState<"card" | "table">("card");
 
   const showToast = (msg: string) => {
     setFeedbackToast(msg);
@@ -32,6 +52,92 @@ export default function CuratorReportsPage() {
   const handleExportCsv = () => {
     showToast("Đang chuẩn bị tệp CSV báo cáo phụ đề để tải về máy...");
   };
+
+  const handleFilterChange = (newState: Partial<ReportFilterState>) => {
+    setFilterState((prev) => ({ ...prev, ...newState }));
+  };
+
+  // Status counts for status tabs
+  const statusCounts = useMemo(() => {
+    return {
+      all: reports.length,
+      pending: reports.filter((r) => r.status === "pending").length,
+      accepted: reports.filter((r) => r.status === "accepted").length,
+      rejected: reports.filter((r) => r.status === "rejected").length,
+    };
+  }, [reports]);
+
+  // Category counts
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: reports.length };
+    reports.forEach((item) => {
+      counts[item.reportCategory] = (counts[item.reportCategory] || 0) + 1;
+    });
+    return counts;
+  }, [reports]);
+
+  // Filter & sort logic
+  const filteredReports = useMemo(() => {
+    let result = reports.filter((item) => {
+      // 1. Search Query
+      if (filterState.searchQuery.trim()) {
+        const q = filterState.searchQuery.toLowerCase();
+        const matchesToken = item.targetToken.toLowerCase().includes(q);
+        const matchesVideo = item.videoTitle.toLowerCase().includes(q);
+        const matchesReason = item.reportedReason.toLowerCase().includes(q);
+        const matchesReporter = item.reporterName.toLowerCase().includes(q);
+        const matchesOrigVn = item.originalSubtitleVn.toLowerCase().includes(q);
+        const matchesSuggVn = item.suggestedCorrectionVn.toLowerCase().includes(q);
+
+        if (
+          !matchesToken &&
+          !matchesVideo &&
+          !matchesReason &&
+          !matchesReporter &&
+          !matchesOrigVn &&
+          !matchesSuggVn
+        ) {
+          return false;
+        }
+      }
+
+      // 2. Status Filter
+      if (filterState.status !== "all" && item.status !== filterState.status) {
+        return false;
+      }
+
+      // 3. Priority Filter
+      if (filterState.priority !== "all" && item.priority !== filterState.priority) {
+        return false;
+      }
+
+      // 4. Category Filter
+      if (filterState.category !== "all" && item.reportCategory !== filterState.category) {
+        return false;
+      }
+
+      return true;
+    });
+
+    // 5. Sorting
+    result.sort((a, b) => {
+      if (filterState.sortBy === "upvotes_desc") {
+        return b.upvotesCount - a.upvotesCount;
+      }
+      if (filterState.sortBy === "date_desc") {
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
+      if (filterState.sortBy === "priority_desc") {
+        return PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority];
+      }
+      if (filterState.sortBy === "date_asc") {
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      }
+      return 0;
+    });
+
+    return result;
+  }, [reports, filterState]);
 
   return (
     <div className="space-y-6">
@@ -87,20 +193,31 @@ export default function CuratorReportsPage() {
       {/* Part 1: KPI Statistics Cards */}
       <ReportKpiCards metrics={metrics} />
 
-      {/* Placeholder info box for upcoming Parts 2, 3, 4 */}
+      {/* Part 2: Multidimensional Filter Bar & Search */}
+      <ReportFilterBar
+        filterState={filterState}
+        onFilterChange={handleFilterChange}
+        statusCounts={statusCounts}
+        categoryCounts={categoryCounts}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        totalResults={filteredReports.length}
+      />
+
+      {/* Placeholder info box for upcoming Parts 3 & 4 */}
       <div className="bg-white dark:bg-[#131c24] border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center">
         <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto mb-3">
           <MessageSquareWarning className="w-6 h-6" />
         </div>
         <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-          Phần 0 &amp; 1 đã hoàn thành thành công
+          Phần 2: Bộ lọc đa chiều &amp; Tìm kiếm đã hoạt động
         </h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-lg mx-auto">
-          Đã định nghĩa cấu trúc dữ liệu `SubtitleReport`, nạp {reports.length} báo cáo mẫu thực tế và dựng 4 Thẻ KPI thống kê tiến độ thẩm định phụ đề.
+          Hiện có <strong>{filteredReports.length}</strong> / {reports.length} báo cáo phù hợp với tiêu chí lọc ({filterState.status !== "all" ? `trạng thái: ${filterState.status}` : "tất cả trạng thái"}, {filterState.priority !== "all" ? `ưu tiên: ${filterState.priority}` : "mọi ưu tiên"}, {filterState.category !== "all" ? `loại lỗi: ${filterState.category}` : "mọi loại lỗi"}).
         </p>
         <div className="mt-4 flex items-center justify-center gap-2 text-xs font-semibold text-[#5B8267]">
           <Sparkles className="w-4 h-4" />
-          <span>Sẵn sàng tiếp tục Phần 2: Bộ lọc đa chiều &amp; Tìm kiếm</span>
+          <span>Sẵn sàng tiếp tục Phần 3: Danh sách báo cáo Dạng Thẻ &amp; Dạng Bảng</span>
         </div>
       </div>
     </div>
