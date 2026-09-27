@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { RefreshCw, Download, MessageSquareWarning, Sparkles } from "lucide-react";
+import { RefreshCw, Download, Sparkles } from "lucide-react";
 import { ReportKpiCards } from "@/components/curator/report-kpi-cards";
 import { ReportFilterBar } from "@/components/curator/report-filter-bar";
+import { ReportList } from "@/components/curator/report-list";
 import { MOCK_SUBTITLE_REPORTS, INITIAL_REPORT_METRICS } from "@/services/curator-reports-mock-data";
 import { SubtitleReport, ReportMetrics, ReportFilterState } from "@/types/curator";
 
@@ -14,6 +15,14 @@ const PRIORITY_WEIGHT = {
   low: 1,
 };
 
+const DEFAULT_FILTER_STATE: ReportFilterState = {
+  searchQuery: "",
+  category: "all",
+  status: "all",
+  priority: "all",
+  sortBy: "upvotes_desc",
+};
+
 export default function CuratorReportsPage() {
   const [reports, setReports] = useState<SubtitleReport[]>(MOCK_SUBTITLE_REPORTS);
   const [metrics, setMetrics] = useState<ReportMetrics>(INITIAL_REPORT_METRICS);
@@ -21,16 +30,13 @@ export default function CuratorReportsPage() {
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
   // Filter state
-  const [filterState, setFilterState] = useState<ReportFilterState>({
-    searchQuery: "",
-    category: "all",
-    status: "all",
-    priority: "all",
-    sortBy: "upvotes_desc",
-  });
+  const [filterState, setFilterState] = useState<ReportFilterState>(DEFAULT_FILTER_STATE);
 
   // View mode: Thẻ (card) vs Bảng (table)
   const [viewMode, setViewMode] = useState<"card" | "table">("card");
+
+  // Selected report for inspection modal (Part 4)
+  const [inspectedReport, setInspectedReport] = useState<SubtitleReport | null>(null);
 
   const showToast = (msg: string) => {
     setFeedbackToast(msg);
@@ -55,6 +61,16 @@ export default function CuratorReportsPage() {
 
   const handleFilterChange = (newState: Partial<ReportFilterState>) => {
     setFilterState((prev) => ({ ...prev, ...newState }));
+  };
+
+  const handleResetFilter = () => {
+    setFilterState(DEFAULT_FILTER_STATE);
+    showToast("Đã đặt lại toàn bộ bộ lọc về mặc định.");
+  };
+
+  const handleInspectReport = (report: SubtitleReport) => {
+    setInspectedReport(report);
+    showToast(`Đang mở giao diện thẩm định cho từ 「${report.targetToken}」 tại ${report.timestampFormatted}`);
   };
 
   // Status counts for status tabs
@@ -204,22 +220,13 @@ export default function CuratorReportsPage() {
         totalResults={filteredReports.length}
       />
 
-      {/* Placeholder info box for upcoming Parts 3 & 4 */}
-      <div className="bg-white dark:bg-[#131c24] border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center">
-        <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto mb-3">
-          <MessageSquareWarning className="w-6 h-6" />
-        </div>
-        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-          Phần 2: Bộ lọc đa chiều &amp; Tìm kiếm đã hoạt động
-        </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-lg mx-auto">
-          Hiện có <strong>{filteredReports.length}</strong> / {reports.length} báo cáo phù hợp với tiêu chí lọc ({filterState.status !== "all" ? `trạng thái: ${filterState.status}` : "tất cả trạng thái"}, {filterState.priority !== "all" ? `ưu tiên: ${filterState.priority}` : "mọi ưu tiên"}, {filterState.category !== "all" ? `loại lỗi: ${filterState.category}` : "mọi loại lỗi"}).
-        </p>
-        <div className="mt-4 flex items-center justify-center gap-2 text-xs font-semibold text-[#5B8267]">
-          <Sparkles className="w-4 h-4" />
-          <span>Sẵn sàng tiếp tục Phần 3: Danh sách báo cáo Dạng Thẻ &amp; Dạng Bảng</span>
-        </div>
-      </div>
+      {/* Part 3: Dual-mode Reports List (Card View & Table View) */}
+      <ReportList
+        reports={filteredReports}
+        viewMode={viewMode}
+        onInspectReport={handleInspectReport}
+        onResetFilter={handleResetFilter}
+      />
     </div>
   );
 }
