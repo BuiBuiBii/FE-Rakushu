@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search, X, SlidersHorizontal, ArrowUpDown, LayoutGrid, Table2, ChevronDown, RotateCcw } from "lucide-react";
+import { Search, X, SlidersHorizontal, ArrowUpDown, LayoutGrid, Table2, ChevronDown } from "lucide-react";
 import { DictionaryFilterState, JapanesePartOfSpeech } from "@/types/curator";
 import { cn } from "@/lib/utils";
 import { DictionaryTopicModal } from "./dictionary-topic-modal";
@@ -165,23 +165,18 @@ export function DictionaryFilterBar({
 
           {/* Active Tag filter indicator */}
           {filterState.selectedTag !== "all" ? (
-            <div className="flex items-center gap-2 animate-in fade-in">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-xs text-[#5B8267] dark:text-[#a3c4ad] font-semibold">
-                <span className="text-slate-500 dark:text-slate-400">Đang lọc:</span>
-                <span className="px-2 py-0.5 rounded-lg bg-[#5B8267] text-white font-bold text-[11px] shadow-sm">
-                  {filterState.selectedTag} ({tagCounts[filterState.selectedTag] || 0})
-                </span>
-              </div>
-
-              {/* Explicit Clear Filter / View All Button */}
+            <div className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-xs text-[#5B8267] dark:text-[#a3c4ad] font-semibold animate-in fade-in">
+              <span className="text-slate-500 dark:text-slate-400">Đang lọc:</span>
+              <span className="px-2 py-0.5 rounded-lg bg-[#5B8267] text-white font-bold text-[11px] shadow-sm">
+                {filterState.selectedTag} ({tagCounts[filterState.selectedTag] || 0})
+              </span>
               <button
                 type="button"
                 onClick={() => onFilterChange({ selectedTag: "all" })}
-                title="Bỏ lọc chủ đề để xem tất cả từ vựng"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-semibold shadow-sm transition-all"
+                title="Bỏ lọc chủ đề (Hiển thị tất cả)"
+                className="p-1 rounded-lg hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#a3c4ad] transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Xem tất cả (Bỏ lọc)</span>
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           ) : (

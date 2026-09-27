@@ -113,3 +113,62 @@ export interface DictionaryFilterState {
   sortBy: "lookups_desc" | "date_desc" | "alpha_asc";
 }
 
+// ==========================================
+// 3. LEARNER SUBTITLE REPORTS & MODERATION
+// ==========================================
+
+export type SubtitleReportCategory =
+  | "wrong_spelling"         // Sai chính tả / Kanji
+  | "mistranslation"         // Dịch sai nghĩa / Sắc thái
+  | "timing_mismatch"        // Lệch thời gian phát âm / Video
+  | "grammar_error"          // Lỗi ngữ pháp / Kính ngữ
+  | "inappropriate_context"  // Không phù hợp bối cảnh / Quá thô tục
+  | "other";                 // Khác
+
+export type SubtitleReportStatus = "pending" | "accepted" | "rejected" | "in_review";
+
+export type SubtitleReportPriority = "urgent" | "high" | "medium" | "low";
+
+export interface SubtitleReport {
+  id: string;
+  videoId: string;
+  videoTitle: string;
+  videoThumbnail: string;
+  videoDurationFormatted: string;
+  videoTimestamp: number;          // Vị trí giây trong video (vd: 84.5)
+  timestampFormatted: string;      // Vd: "01:24"
+  targetToken: string;             // Từ vựng hoặc cụm từ bị báo lỗi (vd: "草生える")
+  originalSubtitleJp: string;      // Phụ đề tiếng Nhật hiện tại
+  originalSubtitleVn: string;      // Phụ đề tiếng Việt hiện tại
+  suggestedCorrectionJp?: string;  // Đề xuất sửa đổi phụ đề tiếng Nhật (tùy chọn)
+  suggestedCorrectionVn: string;   // Đề xuất sửa đổi phụ đề tiếng Việt
+  reportedReason: string;          // Lời giải thích / Phản ánh của học viên
+  reportCategory: SubtitleReportCategory;
+  priority: SubtitleReportPriority;
+  status: SubtitleReportStatus;
+  reporterName: string;
+  reporterLevel: string;           // Vd: "N2", "N1", "JLPT N3", "Học viên Premium"
+  reporterAvatar?: string;
+  upvotesCount: number;            // Số học viên khác cùng đồng tình / bấm +1
+  createdAt: string;               // ISO Date string
+  reviewedAt?: string;             // ISO Date string
+  curatorNotes?: string;           // Ghi chú của Curator khi xử lý
+}
+
+export interface ReportMetrics {
+  pendingCount: number;
+  acceptedCount: number;
+  rejectedCount: number;
+  urgentCount: number;
+  avgResolutionTimeHours: number;
+  acceptanceRatePercent: number;
+}
+
+export interface ReportFilterState {
+  searchQuery: string;
+  category: "all" | SubtitleReportCategory;
+  status: "all" | SubtitleReportStatus;
+  priority: "all" | SubtitleReportPriority;
+  sortBy: "upvotes_desc" | "date_desc" | "priority_desc" | "date_asc";
+}
+
