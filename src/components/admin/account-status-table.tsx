@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Search, UserCheck, Shield, BookOpen, Clock, MoreVertical, Edit2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Search, UserCheck, Shield, BookOpen, Clock, MoreVertical, Edit2, Eye } from "lucide-react";
 import { AdminUserAccount, AccountFilterState, AccountStatus, UserRole } from "@/types/admin";
 import { AccountStatusBadge } from "./account-status-badge";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,8 @@ export function AccountStatusTable({
   onFilterChange,
   onSelectUserForStatusChange,
 }: AccountStatusTableProps) {
+  const router = useRouter();
+
   // Filter accounts
   const filteredAccounts = accounts.filter((acc) => {
     // Search match
@@ -182,16 +185,17 @@ export function AccountStatusTable({
                 filteredAccounts.map((acc) => (
                   <tr
                     key={acc.id}
-                    className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
+                    onClick={() => router.push(`/admin/users/${acc.id}`)}
+                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
                   >
                     {/* User info */}
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold flex items-center justify-center text-sm uppercase shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold flex items-center justify-center text-sm uppercase shrink-0 group-hover:ring-2 group-hover:ring-[#5B8267]/40 transition-all">
                           {acc.name.charAt(0)}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 dark:text-white truncate">
+                          <p className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
                             {acc.name}
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
@@ -236,13 +240,29 @@ export function AccountStatusTable({
 
                     {/* Actions */}
                     <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => onSelectUserForStatusChange(acc)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-[#5B8267] hover:text-white text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-sm"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Đổi trạng thái</span>
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/admin/users/${acc.id}`);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-all shadow-xs"
+                          title="Xem thông tin chi tiết học viên"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
+                          <span>Chi tiết</span>
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectUserForStatusChange(acc);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/20 dark:text-emerald-400 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-xs"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Đổi trạng thái</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
