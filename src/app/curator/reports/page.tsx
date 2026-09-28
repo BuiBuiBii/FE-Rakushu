@@ -241,10 +241,10 @@ export default function CuratorReportsPage() {
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#5B8267]/25 dark:border-[#5B8267]/35 bg-[#5B8267]/10 dark:bg-[#5B8267]/15 text-[#5B8267] dark:text-[#a3c4ad] text-xs font-semibold hover:bg-[#5B8267] hover:text-white dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-sm group"
           >
             <RefreshCw
-              className={`w-4 h-4 text-[#5B8267] ${isRefreshing ? "animate-spin" : ""}`}
+              className={`w-4 h-4 ${isRefreshing ? "animate-spin" : "group-hover:rotate-180 transition-transform duration-300"}`}
             />
             <span>{isRefreshing ? "Đang đồng bộ..." : "Làm mới"}</span>
           </button>
