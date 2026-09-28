@@ -31,3 +31,45 @@ export interface AccountFilterState {
   role: "all" | UserRole;
 }
 
+export interface UserLearningStats {
+  videosWatched: number;
+  totalHoursWatched: number;
+  cardsMastered: number;
+  srsAccuracyRate: number;
+  currentStreakDays: number;
+  aiQueriesUsedToday: number;
+  aiQueriesLimit: number | "unlimited";
+  monthlyVideosUsed: number;
+  monthlyVideosLimit: number | "unlimited";
+  srsCardsCount: number;
+  srsCardsLimit: number | "unlimited";
+}
+
+export interface UserActivityLog {
+  id: string;
+  type: "watch" | "ai_query" | "srs_review" | "login" | "status_change";
+  title: string;
+  description: string;
+  timestamp: string;
+}
+
+export interface UserBillingRecord {
+  id: string;
+  planName: string;
+  amount: number;
+  formattedAmount: string;
+  billingCycle: string;
+  status: "completed" | "pending" | "refunded";
+  date: string;
+}
+
+export interface AdminUserAccountDetail extends AdminUserAccount {
+  phone?: string;
+  learningStats: UserLearningStats;
+  recentActivities: UserActivityLog[];
+  billingHistory: UserBillingRecord[];
+  deviceInfo?: string;
+  lastLoginIp?: string;
+}
+
+
