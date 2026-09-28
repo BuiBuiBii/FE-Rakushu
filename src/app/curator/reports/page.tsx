@@ -5,6 +5,7 @@ import { RefreshCw, Download, Sparkles } from "lucide-react";
 import { ReportKpiCards } from "@/components/curator/report-kpi-cards";
 import { ReportFilterBar } from "@/components/curator/report-filter-bar";
 import { ReportList } from "@/components/curator/report-list";
+import { ReportInspectionModal } from "@/components/curator/report-inspection-modal";
 import { MOCK_SUBTITLE_REPORTS, INITIAL_REPORT_METRICS } from "@/services/curator-reports-mock-data";
 import { SubtitleReport, ReportMetrics, ReportFilterState } from "@/types/curator";
 
@@ -70,7 +71,51 @@ export default function CuratorReportsPage() {
 
   const handleInspectReport = (report: SubtitleReport) => {
     setInspectedReport(report);
-    showToast(`Đang mở giao diện thẩm định cho từ 「${report.targetToken}」 tại ${report.timestampFormatted}`);
+  };
+
+  // Handle Accept & Update Subtitle (Part 4)
+  const handleAcceptReport = (updatedReport: SubtitleReport, addToCustomDict: boolean) => {
+    setReports((prev) =>
+      prev.map((r) => (r.id === updatedReport.id ? updatedReport : r))
+    );
+
+    setMetrics((prev) => ({
+      ...prev,
+      pendingCount: Math.max(0, prev.pendingCount - 1),
+      acceptedCount: prev.acceptedCount + 1,
+    }));
+
+    setInspectedReport(null);
+    showToast(
+      `Đã cập nhật phụ đề chuẩn cho từ 「${updatedReport.targetToken}」! ${
+        addToCustomDict ? "Đồng thời đã nạp vào Kho từ điển." : ""
+      }`
+    );
+  };
+
+  // Handle Reject Report (Part 4)
+  const handleRejectReport = (reportId: string, reason: string) => {
+    setReports((prev) =>
+      prev.map((r) =>
+        r.id === reportId
+          ? {
+              ...r,
+              status: "rejected",
+              curatorNotes: reason,
+              reviewedAt: new Date().toISOString(),
+            }
+          : r
+      )
+    );
+
+    setMetrics((prev) => ({
+      ...prev,
+      pendingCount: Math.max(0, prev.pendingCount - 1),
+      rejectedCount: prev.rejectedCount + 1,
+    }));
+
+    setInspectedReport(null);
+    showToast("Đã từ chối phản ánh báo cáo. Lý do đã được lưu trữ vào hệ thống.");
   };
 
   // Status counts for status tabs
@@ -187,19 +232,19 @@ export default function CuratorReportsPage() {
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:border-[#2E90D9]/50 hover:bg-[#2E90D9]/5 hover:text-[#2E90D9] dark:hover:text-[#2E90D9] transition-colors shadow-sm group"
           >
-            <Download className="w-4 h-4 text-slate-500" />
+            <Download className="w-4 h-4 text-slate-400 group-hover:text-[#2E90D9] transition-colors" />
             <span>Xuất CSV</span>
           </button>
 
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#5B8267]/25 dark:border-[#5B8267]/35 bg-[#5B8267]/10 dark:bg-[#5B8267]/15 text-[#5B8267] dark:text-[#a3c4ad] text-xs font-semibold hover:bg-[#5B8267] hover:text-white dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-sm group"
           >
             <RefreshCw
-              className={`w-4 h-4 text-[#5B8267] ${isRefreshing ? "animate-spin" : ""}`}
+              className={`w-4 h-4 ${isRefreshing ? "animate-spin" : "group-hover:rotate-180 transition-transform duration-300"}`}
             />
             <span>{isRefreshing ? "Đang đồng bộ..." : "Làm mới"}</span>
           </button>
@@ -226,6 +271,15 @@ export default function CuratorReportsPage() {
         viewMode={viewMode}
         onInspectReport={handleInspectReport}
         onResetFilter={handleResetFilter}
+      />
+
+      {/* Part 4: Subtitle Inspection & Normalization Modal */}
+      <ReportInspectionModal
+        isOpen={!!inspectedReport}
+        report={inspectedReport}
+        onClose={() => setInspectedReport(null)}
+        onAcceptReport={handleAcceptReport}
+        onRejectReport={handleRejectReport}
       />
     </div>
   );
