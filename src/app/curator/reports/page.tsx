@@ -232,9 +232,9 @@ export default function CuratorReportsPage() {
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:border-[#2E90D9]/50 hover:bg-[#2E90D9]/5 hover:text-[#2E90D9] dark:hover:text-[#2E90D9] transition-colors shadow-sm group"
           >
-            <Download className="w-4 h-4 text-slate-500" />
+            <Download className="w-4 h-4 text-slate-400 group-hover:text-[#2E90D9] transition-colors" />
             <span>Xuất CSV</span>
           </button>
 
