@@ -147,7 +147,7 @@ export interface SubtitleReport {
   priority: SubtitleReportPriority;
   status: SubtitleReportStatus;
   reporterName: string;
-  reporterLevel: string;           // Vd: "N2", "N1", "JLPT N3", "Học viên Premium"
+  reporterLevel?: string;          // Vd: "Học viên"
   reporterAvatar?: string;
   upvotesCount: number;            // Số học viên khác cùng đồng tình / bấm +1
   createdAt: string;               // ISO Date string
