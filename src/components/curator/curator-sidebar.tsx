@@ -8,7 +8,6 @@ import {
   BookOpen,
   MessageSquareQuote,
   PanelLeftClose,
-  PanelLeftOpen,
   ArrowLeft,
   ShieldCheck,
 } from "lucide-react";
@@ -76,30 +75,26 @@ export function CuratorSidebar() {
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         className={cn(
-          "fixed top-0 left-0 h-screen flex flex-col justify-between bg-[#0e161e] border-r border-slate-800/80 transition-all duration-300 z-50 overflow-y-auto no-scrollbar",
+          "fixed top-0 left-0 h-screen flex flex-col justify-between bg-white dark:bg-[#0e161e] border-r border-slate-200/90 dark:border-slate-800/80 transition-all duration-300 z-50 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
           isExpanded
-            ? "w-[272px] p-4 shadow-2xl shadow-black/80 ring-1 ring-slate-800/90 translate-x-0"
-            : "w-20 px-3 py-5 items-center shadow-none -translate-x-full md:translate-x-0"
+            ? "w-[272px] p-4 shadow-xl shadow-slate-300/40 dark:shadow-2xl dark:shadow-black/80 ring-1 ring-slate-200/80 dark:ring-slate-800/90 translate-x-0"
+            : "w-20 px-3 pt-5 pb-6 items-center shadow-none -translate-x-full md:translate-x-0"
         )}
       >
         <div className="flex flex-col w-full">
           {/* Header: Logo + Role Badge + Collapse/Pin Toggle */}
           {!isExpanded ? (
-            <div className="flex flex-col items-center gap-3 w-full">
-              {/* Centered Logo */}
-              <div className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25">
-                楽
-              </div>
-              {/* Centered Expand Button */}
+            <div className="flex flex-col items-center w-full mb-3">
+              {/* Centered Logo: Bấm trực tiếp để ghim / mở rộng */}
               <button
+                type="button"
                 onClick={() => setIsPinned(true)}
-                aria-label="Mở rộng và ghim thanh điều hướng"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors"
-                title="Mở rộng & Ghim thanh điều hướng"
+                className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                title="Bấm để mở rộng & ghim thanh điều hướng"
+                aria-label="Mở rộng thanh điều hướng"
               >
-                <PanelLeftOpen className="w-5 h-5" />
+                楽
               </button>
-              <div className="w-8 h-[1px] bg-slate-800/80 my-1" />
             </div>
           ) : (
             <div className="flex items-center justify-between pb-3">
@@ -108,11 +103,11 @@ export function CuratorSidebar() {
                   楽
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-base font-extrabold text-white tracking-tight leading-snug">
+                  <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug">
                     Rakushu Curator
                   </span>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/20 text-[#7da78c] border border-[#5B8267]/30">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 dark:bg-[#5B8267]/20 text-[#3d654a] dark:text-[#7da78c] border border-[#5B8267]/25 dark:border-[#5B8267]/30">
                       <ShieldCheck className="w-2.5 h-2.5" />
                       Chuyên viên ngôn ngữ
                     </span>
@@ -126,7 +121,7 @@ export function CuratorSidebar() {
                   setIsHovered(false);
                 }}
                 aria-label="Thu gọn thanh điều hướng"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors"
                 title="Thu gọn"
               >
                 <PanelLeftClose className="w-4 h-4" />
@@ -137,7 +132,7 @@ export function CuratorSidebar() {
           {/* Section Label (Chỉ hiện khi mở rộng) */}
           {isExpanded && (
             <div className="px-1 pt-4 pb-2">
-              <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+              <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase">
                 Kiểm định ngôn ngữ (Flow 4)
               </span>
             </div>
@@ -147,7 +142,7 @@ export function CuratorSidebar() {
           <nav
             className={cn(
               "w-full flex flex-col",
-              !isExpanded ? "gap-2.5 items-center mt-2" : "gap-1.5"
+              !isExpanded ? "gap-2.5 items-center mt-1" : "gap-1.5"
             )}
           >
             {navItems.map((item) => {
@@ -162,21 +157,16 @@ export function CuratorSidebar() {
                       "group relative flex items-center justify-center w-11 h-11 rounded-2xl transition-all duration-200 mx-auto",
                       item.isActive
                         ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/30 ring-2 ring-[#5B8267]/30"
-                        : "text-slate-400 hover:text-white hover:bg-slate-800/70"
+                        : "text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/70"
                     )}
                     title={item.label}
                   >
                     <Icon className="w-5 h-5 shrink-0" />
                     {item.badge && (
-                      <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#E8A33D] text-[9px] font-bold text-slate-900 flex items-center justify-center ring-2 ring-[#0e161e]">
+                      <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#E8A33D] text-[9px] font-bold text-slate-900 flex items-center justify-center ring-2 ring-white dark:ring-[#0e161e]">
                         {item.badge}
                       </span>
                     )}
-
-                    {/* Tooltip on hover for collapsed view */}
-                    <div className="absolute left-full ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-xl border border-slate-700/80 opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
-                      {item.label}
-                    </div>
                   </Link>
                 );
               }
@@ -189,7 +179,7 @@ export function CuratorSidebar() {
                     "flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200",
                     item.isActive
                       ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25"
-                      : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
                   )}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -202,7 +192,7 @@ export function CuratorSidebar() {
                         "px-2 py-0.5 rounded-full text-[10px] font-bold",
                         item.isActive
                           ? "bg-white/20 text-white"
-                          : "bg-amber-500/15 text-[#E8A33D] border border-amber-500/25"
+                          : "bg-amber-500/10 text-amber-700 border border-amber-500/25 dark:bg-amber-500/15 dark:text-[#E8A33D] dark:border-amber-500/25"
                       )}
                     >
                       {item.badge}
@@ -217,26 +207,23 @@ export function CuratorSidebar() {
         {/* Footer Area: Curator Info & Return to learner app */}
         <div
           className={cn(
-            "w-full pt-4 border-t border-slate-800/80 flex flex-col",
-            !isExpanded ? "items-center gap-3" : "gap-3"
+            "w-full pt-4 border-t border-slate-200 dark:border-slate-800/80 flex flex-col",
+            !isExpanded ? "items-center gap-3 pb-1" : "gap-3"
           )}
         >
           {/* Return to main app button */}
           {!isExpanded ? (
             <Link
               href="/video_library"
-              className="group relative flex items-center justify-center w-11 h-11 rounded-2xl text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors mx-auto"
+              className="group relative flex items-center justify-center w-11 h-11 rounded-2xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/70 transition-colors mx-auto"
               title="Về giao diện học viên"
             >
               <ArrowLeft className="w-5 h-5 shrink-0" />
-              <div className="absolute left-full ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-xl border border-slate-700/80 opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
-                Về giao diện học viên
-              </div>
             </Link>
           ) : (
             <Link
               href="/video_library"
-              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/60 transition-colors"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>Về giao diện học viên</span>
@@ -246,19 +233,19 @@ export function CuratorSidebar() {
           {/* Curator user preview */}
           {!isExpanded ? (
             <div
-              className="w-10 h-10 rounded-full bg-[#5B8267]/25 text-[#7da78c] font-bold text-xs flex items-center justify-center shadow-md ring-2 ring-slate-800/80 mx-auto"
+              className="w-10 h-10 rounded-full bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] font-bold text-xs flex items-center justify-center shadow-sm ring-2 ring-slate-200 dark:ring-slate-800/80 mx-auto"
               title="Trần Thị Bích (bich.tran@example.com)"
             >
               TB
             </div>
           ) : (
-            <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-              <div className="w-9 h-9 rounded-full bg-[#5B8267]/25 text-[#7da78c] font-bold text-xs flex items-center justify-center shrink-0 border border-[#5B8267]/30">
+            <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+              <div className="w-9 h-9 rounded-full bg-[#5B8267]/15 text-[#3d654a] dark:bg-[#5B8267]/25 dark:text-[#7da78c] font-bold text-xs flex items-center justify-center shrink-0 border border-[#5B8267]/25 dark:border-[#5B8267]/30">
                 TB
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-white truncate">Trần Thị Bích</p>
-                <p className="text-[11px] text-slate-400 truncate">JLPT N1 Specialist</p>
+                <p className="text-xs font-bold text-slate-800 dark:text-white truncate">Trần Thị Bích</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">JLPT N1 Specialist</p>
               </div>
             </div>
           )}
