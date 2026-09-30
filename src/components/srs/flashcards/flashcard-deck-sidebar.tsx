@@ -9,6 +9,7 @@ import {
   Layers,
   X,
   CheckCircle2,
+  Film,
 } from "lucide-react";
 import { ImmersionFlashcard } from "@/types/srs";
 
@@ -84,6 +85,7 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
           cards.map((card) => {
             const isActive = card.id === selectedCardId;
             const isCompleted = card.status === "completed";
+            const clipsCount = card.videoClips?.length || 1;
 
             if (isActive) {
               return (
@@ -109,7 +111,15 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                   </p>
 
                   <div className="mt-2.5 pt-2 border-t border-[#5B8267]/20 flex items-center justify-between text-[11px] text-slate-500">
-                    <span>{card.clipInterval}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span>{card.clipInterval}</span>
+                      {clipsCount > 1 && (
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center gap-0.5">
+                          <Film className="w-2.5 h-2.5" />
+                          {clipsCount} clips
+                        </span>
+                      )}
+                    </div>
                     <span className="inline-flex items-center gap-1 font-medium text-[#5B8267] dark:text-emerald-400">
                       <Check className="w-3 h-3 stroke-[2.5]" />
                       <span>Đã chọn</span>
@@ -149,7 +159,15 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
 
                   <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                     <span className="truncate pr-2">{card.meaning}</span>
-                    <span className="shrink-0">{card.timestamp}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {clipsCount > 1 && (
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center gap-0.5">
+                          <Film className="w-2.5 h-2.5" />
+                          {clipsCount}
+                        </span>
+                      )}
+                      <span>{card.timestamp}</span>
+                    </div>
                   </div>
                 </div>
               );
@@ -178,7 +196,15 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
 
                 <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                   <span className="truncate pr-2">{card.meaning}</span>
-                  <span className="shrink-0">{card.timestamp}</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {clipsCount > 1 && (
+                      <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center gap-0.5">
+                        <Film className="w-2.5 h-2.5" />
+                        {clipsCount}
+                      </span>
+                    )}
+                    <span>{card.timestamp}</span>
+                  </div>
                 </div>
               </div>
             );

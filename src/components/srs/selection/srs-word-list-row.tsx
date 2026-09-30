@@ -96,8 +96,15 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
           />
         </div>
         <div className="truncate">
-          <span className="truncate font-medium">{word.videoTitle}</span>
-          <span className="font-mono text-[10px] text-slate-400 ml-1">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate font-medium">{word.videoTitle}</span>
+            {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
+              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                +{ (word.videoCount || word.videoClips?.length || 1) - 1 } clip
+              </span>
+            )}
+          </div>
+          <span className="font-mono text-[10px] text-slate-400">
             ({word.timestamp})
           </span>
         </div>
