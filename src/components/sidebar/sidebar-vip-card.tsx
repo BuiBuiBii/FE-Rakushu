@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Crown } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface SidebarVipCardProps {
   isCollapsed: boolean;
@@ -10,64 +11,78 @@ interface SidebarVipCardProps {
 }
 
 export function SidebarVipCard({ isCollapsed, onUpgrade }: SidebarVipCardProps) {
-  if (isCollapsed) {
-    return (
-      <div className="flex justify-center pt-4 pb-2 mt-auto">
-        <Link
-          href="/subscription"
-          onClick={onUpgrade}
-          aria-label="Nâng cấp VIP"
-          className="w-12 h-12 rounded-full bg-[#E8A33D] hover:bg-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-[#E8A33D]/30 hover:scale-105 active:scale-95 transition-all duration-200"
-          title="Rakushu VIP - Nâng cấp ngay"
-        >
-          <Crown className="w-5 h-5 fill-slate-950 stroke-[2.5]" />
-        </Link>
-      </div>
-    );
-  }
-
   return (
-    <div className="mt-auto pt-4">
-      <div className="p-4 rounded-2xl bg-[#15202b] border border-slate-800/90 shadow-lg relative overflow-hidden">
+    <div className="mt-auto pt-3">
+      <div
+        className={cn(
+          "rounded-2xl transition-all duration-300 ease-out relative overflow-hidden",
+          !isCollapsed
+            ? "p-3.5 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 dark:bg-[#15202b] dark:border-slate-800/90 shadow-sm"
+            : "p-0 bg-transparent border-transparent"
+        )}
+      >
         {/* Subtle background glow */}
-        <div className="absolute top-0 right-0 w-24 h-24 bg-[#E8A33D]/5 rounded-full blur-2xl pointer-events-none" />
+        {!isCollapsed && (
+          <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
+        )}
 
         {/* Top: Crown Icon, Title, PRO Badge */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-[#E8A33D] flex items-center justify-center text-slate-950 shadow-md shadow-[#E8A33D]/30 shrink-0">
-            <Crown className="w-5 h-5 fill-slate-950 stroke-[2.5]" />
-          </div>
+        <div className="flex items-center min-w-0">
+          <Link
+            href="/subscription"
+            onClick={onUpgrade}
+            aria-label="Nâng cấp VIP"
+            className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 flex items-center justify-center text-slate-950 shadow-md shadow-amber-500/25 hover:scale-105 active:scale-95 transition-transform shrink-0 cursor-pointer"
+            title={isCollapsed ? "Rakushu VIP - Nâng cấp ngay" : undefined}
+          >
+            <Crown className="w-5 h-5 fill-slate-950 stroke-[2.2]" />
+          </Link>
 
-          <div className="flex flex-col min-w-0">
+          {/* Title & PRO badge (mở rộng mượt mà, không rớt dòng) */}
+          <div
+            className={cn(
+              "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
+              !isCollapsed
+                ? "opacity-100 max-w-[170px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
+                : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+            )}
+          >
             <div className="flex items-center gap-1.5">
-              <span className="text-sm font-extrabold text-white">
+              <span className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
                 Rakushu VIP
               </span>
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#E8A33D]/20 text-[#E8A33D] border border-[#E8A33D]/40 uppercase leading-none">
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-700 dark:text-[#E8A33D] border border-amber-500/30 uppercase leading-none shrink-0">
                 PRO
               </span>
             </div>
-            <span className="text-[11px] font-medium text-slate-400">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
               Học không giới hạn
             </span>
           </div>
         </div>
 
-        {/* Description */}
-        <p className="text-[11px] text-slate-300 leading-relaxed mt-3">
-          Mở khóa phụ đề song ngữ, AI phân tích ngữ pháp và flashcards không giới
-          hạn.
-        </p>
-
-        {/* Upgrade CTA Button */}
-        <Link
-          href="/subscription"
-          onClick={onUpgrade}
-          className="w-full mt-3.5 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#E8A33D] to-amber-500 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#E8A33D]/20 active:scale-[0.98] transition-all"
+        {/* Body & Upgrade CTA Button - Trượt mở êm ru khi mở rộng */}
+        <div
+          className={cn(
+            "overflow-hidden transition-all duration-300 ease-out",
+            !isCollapsed
+              ? "max-h-36 opacity-100 mt-2.5 delay-100"
+              : "max-h-0 opacity-0 mt-0 pointer-events-none"
+          )}
         >
-          <span>Nâng cấp ngay</span>
-          <Crown className="w-3.5 h-3.5 fill-slate-950" />
-        </Link>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            Mở khóa phụ đề song ngữ, AI ngữ pháp và flashcards không giới hạn.
+          </p>
+
+          <Link
+            href="/subscription"
+            onClick={onUpgrade}
+            className="w-full mt-3 py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-amber-500/25 active:scale-[0.98] transition-all"
+          >
+            <span>Nâng cấp ngay</span>
+            <Crown className="w-3.5 h-3.5 fill-white" />
+          </Link>
+        </div>
       </div>
     </div>
   );

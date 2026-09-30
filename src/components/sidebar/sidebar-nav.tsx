@@ -83,7 +83,7 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-col gap-1.5 py-3">
+    <nav className="w-full flex flex-col gap-1 py-1">
       {SIDEBAR_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         // Active if exact match or on video_library
@@ -92,85 +92,77 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
             ? pathname === "/" || pathname === ""
             : pathname.startsWith(item.href);
 
-        if (isCollapsed) {
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              className={cn(
-                "group relative flex items-center justify-center w-12 h-12 mx-auto rounded-2xl transition-all duration-200",
-                isActive
-                  ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/30"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/80"
-              )}
-              title={item.label}
-            >
-              <Icon className="w-5 h-5" />
-
-              {/* Tooltip on hover for collapsed view */}
-              <div className="absolute left-full ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl border border-slate-700 opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
-                {item.label}
-              </div>
-            </Link>
-          );
-        }
-
         return (
           <Link
             key={item.id}
             href={item.href}
             className={cn(
-              "flex items-center justify-between px-3.5 py-2.5 rounded-2xl transition-all duration-200 group",
+              "group relative flex items-center h-11 rounded-2xl transition-colors duration-200 overflow-hidden",
               isActive
                 ? "bg-[#5B8267] text-white shadow-md shadow-[#5B8267]/25"
-                : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
             )}
+            title={isCollapsed ? item.label : undefined}
           >
-            <div className="flex items-center gap-3.5 min-w-0">
+            {/* Fixed Icon container (luôn cố định vị trí, không nhảy khi mở/đóng) */}
+            <div className="w-11 h-11 flex items-center justify-center shrink-0 relative">
               <Icon
                 className={cn(
                   "w-5 h-5 shrink-0 transition-colors",
-                  isActive ? "text-white" : "text-slate-400 group-hover:text-white"
+                  isActive
+                    ? "text-white"
+                    : "text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white"
                 )}
               />
-              <span className="text-sm font-semibold tracking-tight truncate">
-                {item.label}
-              </span>
+
+              {/* Chấm badge nhỏ khi đang thu gọn */}
+              {item.badge && isCollapsed && (
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-[#0e161e]" />
+              )}
             </div>
 
-            {/* Badges */}
-            {item.badge && (
-              <div className="shrink-0 ml-2">
-                {item.badge.variant === "pill" ? (
-                  <span
-                    className={cn(
-                      "px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider uppercase",
-                      isActive
-                        ? "bg-white/20 text-white backdrop-blur-sm"
-                        : "bg-slate-800 text-slate-300 border border-slate-700"
-                    )}
-                  >
-                    {item.badge.text}
-                  </span>
-                ) : (
-                  <div
-                    className={cn(
-                      "w-9 h-9 rounded-full flex flex-col items-center justify-center text-center p-0.5 transition-colors",
-                      isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-[#182834] text-slate-300 border border-slate-700"
-                    )}
-                  >
-                    <span className="text-[8px] font-black uppercase leading-tight">
-                      12 CẦN
+            {/* Chữ và Badge mở rộng (whitespace-nowrap khóa cứng dòng ngang) */}
+            <div
+              className={cn(
+                "flex items-center justify-between flex-1 min-w-0 pr-3 whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
+                !isCollapsed
+                  ? "opacity-100 max-w-[185px] translate-x-0 ml-1 pointer-events-auto delay-75"
+                  : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+              )}
+            >
+              <span className="text-sm font-semibold truncate select-none">
+                {item.label}
+              </span>
+
+              {/* Badges khi mở rộng */}
+              {item.badge && (
+                <div className="shrink-0 ml-2">
+                  {item.badge.variant === "pill" ? (
+                    <span
+                      className={cn(
+                        "px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider uppercase",
+                        isActive
+                          ? "bg-white/20 text-white backdrop-blur-sm"
+                          : "bg-amber-500/10 text-amber-700 border border-amber-500/25 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                      )}
+                    >
+                      {item.badge.text}
                     </span>
-                    <span className="text-[7px] font-bold text-slate-400 leading-tight">
-                      ÔN
+                  ) : (
+                    <span
+                      className={cn(
+                        "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase",
+                        isActive
+                          ? "bg-white/20 text-white"
+                          : "bg-sky-500/10 text-sky-700 border border-sky-500/20 dark:bg-[#182834] dark:text-sky-300 dark:border-slate-700"
+                      )}
+                    >
+                      {item.badge.text}
                     </span>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
+            </div>
           </Link>
         );
       })}

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface SidebarHeaderProps {
   isCollapsed: boolean;
@@ -12,45 +12,35 @@ export function SidebarHeader({
   isCollapsed,
   onToggleCollapse,
 }: SidebarHeaderProps) {
-  if (isCollapsed) {
-    return (
-      <div className="flex justify-center py-2">
-        <div
-          className="w-10 h-10 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-lg font-bold shadow-md shadow-[#5B8267]/20 cursor-pointer"
-          title="Rakushu"
-        >
-          楽
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex items-center justify-between px-1 py-1">
-      {/* Brand logo & title */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-lg font-bold shadow-md shadow-[#5B8267]/20">
-          楽
-        </div>
-        <div className="flex flex-col">
-          <span className="text-base font-extrabold text-white tracking-tight leading-snug">
-            Rakushu
-          </span>
-          <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
-            JAPANESE VIDEO
-          </span>
-        </div>
-      </div>
-
-      {/* Collapse Toggle Button */}
+    <div className="flex items-center w-full h-11 mb-2">
+      {/* Centered Logo: Cố định vị trí, bấm để toggle mở/đóng */}
       <button
+        type="button"
         onClick={onToggleCollapse}
-        aria-label="Thu gọn thanh điều hướng"
-        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
-        title="Thu gọn"
+        className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25 hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+        title={isCollapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+        aria-label="Thanh điều hướng"
       >
-        <PanelLeftClose className="w-5 h-5" />
+        楽
       </button>
+
+      {/* Brand Title & Subtitle (Trượt mở mượt mà, không rớt dòng) */}
+      <div
+        className={cn(
+          "flex flex-col whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
+          !isCollapsed
+            ? "opacity-100 max-w-[170px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
+            : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+        )}
+      >
+        <span className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug truncate">
+          Rakushu
+        </span>
+        <span className="text-[10px] font-bold tracking-widest text-slate-400 dark:text-slate-500 uppercase truncate">
+          JAPANESE VIDEO
+        </span>
+      </div>
     </div>
   );
 }

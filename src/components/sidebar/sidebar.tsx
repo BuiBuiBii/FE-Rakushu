@@ -23,29 +23,46 @@ const MOCK_SIDEBAR_STREAK: SidebarStreakType = {
 };
 
 export function Sidebar() {
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(true);
+  const [isHovered, setIsHovered] = useState<boolean>(false);
+  const [isPinned, setIsPinned] = useState<boolean>(false);
+
+  // Khi hover hoặc khi người dùng chủ động ghim (pin) mở
+  const isExpanded = isPinned || isHovered;
+  const isCollapsed = !isExpanded;
 
   return (
-    <div className="relative shrink-0">
-      {/* 1. Fixed spacer keeps layout flow constant so video/content width never changes */}
-      <div className="w-20 h-screen" />
+    <div className="relative shrink-0 select-none">
+      {/* 1. Fixed Spacer giữ chiều rộng cố định vĩnh viễn (80px) trong luồng document
+             -> Đảm bảo nội dung trang (video, cards) KHÔNG BAO GIỜ bị co giãn hoặc giật layout khi mở/đóng sidebar */}
+      <div className="w-20 h-screen hidden md:block" />
 
-      {/* 2. Floating Sidebar that expands over the page without pushing main content */}
+      {/* Backdrop mờ nhẹ khi mở rộng trên mobile */}
+      {isExpanded && (
+        <div
+          onClick={() => {
+            setIsPinned(false);
+            setIsHovered(false);
+          }}
+          className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-40 md:hidden animate-in fade-in duration-200"
+        />
+      )}
+
+      {/* 2. Floating Sidebar: Nền sáng Light mode, mở rộng dạng Overlay nổi lên trên trang, chuẩn 60fps */}
       <aside
-        onMouseEnter={() => setIsCollapsed(false)}
-        onMouseLeave={() => setIsCollapsed(true)}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
         className={cn(
-          "fixed top-0 left-0 h-screen flex flex-col justify-between bg-[#0e161e] border-r border-slate-800/80 transition-all duration-300 z-50 select-none overflow-y-auto no-scrollbar",
-          isCollapsed
-            ? "w-20 px-2 py-4 shadow-none"
-            : "w-[272px] p-3.5 shadow-2xl shadow-black/70"
+          "fixed top-0 left-0 h-screen flex flex-col justify-between bg-white dark:bg-[#0e161e] border-r border-slate-200/90 dark:border-slate-800/80 transition-[width,box-shadow] duration-300 ease-out z-50 overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden p-3.5",
+          isExpanded
+            ? "w-[272px] shadow-xl shadow-slate-300/40 dark:shadow-2xl dark:shadow-black/80 ring-1 ring-slate-200/80 dark:ring-slate-800/90 translate-x-0"
+            : "w-20 shadow-none -translate-x-full md:translate-x-0"
         )}
       >
-        <div className="flex flex-col">
-          {/* 1. Header (Logo, Brand Name, Collapse Toggle) */}
+        <div className="flex flex-col w-full">
+          {/* 1. Header (Logo, Brand Name, Toggle) */}
           <SidebarHeader
             isCollapsed={isCollapsed}
-            onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
+            onToggleCollapse={() => setIsPinned((prev) => !prev)}
           />
 
           {/* 2. Streak Widget (Chuỗi học tập 7 ngày, T2-CN) */}

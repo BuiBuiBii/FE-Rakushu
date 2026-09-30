@@ -314,7 +314,7 @@ export function ReportInspectionModal({
                       {report.reporterName}
                     </span>
                     <span className="ml-1.5 text-[10px] font-semibold text-slate-400">
-                      ({report.reporterLevel})
+                      (Học viên)
                     </span>
                   </div>
                 </div>

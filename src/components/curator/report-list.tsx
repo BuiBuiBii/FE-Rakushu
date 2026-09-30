@@ -356,7 +356,7 @@ export function ReportList({
                       {report.reporterName}
                     </span>
                     <span className="block text-[10px] text-slate-400 font-medium truncate">
-                      {report.reporterLevel}
+                      Học viên
                     </span>
                   </div>
                 </div>
@@ -477,9 +477,10 @@ export function ReportList({
                         {report.reporterName}
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[10px] text-slate-400">
-                          {report.reporterLevel}
+                        <span className="text-[10px] text-slate-400 font-medium">
+                          Học viên
                         </span>
+                        <span className="text-slate-300 dark:text-slate-700">•</span>
                         <span className="text-[10px] font-bold text-[#E8A33D] flex items-center gap-0.5">
                           <ThumbsUp className="w-2.5 h-2.5" /> +{report.upvotesCount}
                         </span>
