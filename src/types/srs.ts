@@ -107,6 +107,25 @@ export interface ImmersionSentenceToken {
 
 export type FlashcardReviewStatus = "learning" | "completed" | "pending";
 
+export interface VideoContextClip {
+  id: string;
+  videoTitle: string; // e.g. "Jujutsu Kaisen · Tập 2 (00:15 / 23:40)"
+  seriesTitle?: string; // e.g. "Jujutsu Kaisen"
+  episode?: string; // e.g. "Tập 2"
+  videoThumbnail: string;
+  sourceType?: "anime" | "news" | "drama" | "vlog";
+  characterSpeaker?: string; // e.g. "Gojo Satoru"
+  clipInterval: string; // e.g. "Clip 00:14 - 00:18"
+  timestamp: string; // e.g. "00:15"
+  loopStart: string; // e.g. "00:15.2"
+  loopEnd: string; // e.g. "00:18.4"
+  subtitleJp: string; // Full Japanese sentence
+  sentenceTokens: ImmersionSentenceToken[];
+  sentenceRomaji: string;
+  sentenceVi: string;
+  grammarPoint?: string;
+}
+
 export interface ImmersionFlashcard {
   id: string;
   cardIndex: string; // e.g. "01"
@@ -128,6 +147,7 @@ export interface ImmersionFlashcard {
   sentenceVi: string;
   grammarPoint?: string; // e.g. "[〜になると]"
   deckName?: string; // e.g. "Mẫu câu N3 - Hội thoại Anime"
+  videoClips?: VideoContextClip[]; // Collection of authentic videos featuring this word
 }
 
 export type SrsDueStatus = "due_today" | "overdue" | "learning" | "solidified";
@@ -142,6 +162,8 @@ export interface SavedSrsWord {
   videoTitle: string; // e.g. "Jujutsu Kaisen · Tập 2"
   timestamp: string; // e.g. "00:15"
   videoThumbnail: string;
+  videoCount?: number; // Total video appearances in immersion library
+  videoClips?: VideoContextClip[]; // Collection of video clips
   savedOrigin: "saved_phrase" | "ai_qa";
   savedDate: string; // e.g. "2026-09-20"
   sm2State: SM2ItemState;

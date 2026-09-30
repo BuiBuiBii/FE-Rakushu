@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Play,
   Pause,
@@ -14,8 +14,12 @@ import {
   ChevronRight,
   Maximize2,
   Check,
+  Film,
+  Sparkles,
+  Clapperboard,
+  Tv,
 } from "lucide-react";
-import { ImmersionFlashcard, SM2Grade } from "@/types/srs";
+import { ImmersionFlashcard, SM2Grade, VideoContextClip } from "@/types/srs";
 
 interface ImmersionVideoStudioProps {
   card: ImmersionFlashcard;
@@ -42,6 +46,39 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const [isSaved, setIsSaved] = useState(false);
   const [showGrammarTip, setShowGrammarTip] = useState(false);
   const [progressPercent, setProgressPercent] = useState(38);
+  const [selectedClipIndex, setSelectedClipIndex] = useState(0);
+
+  // Normalize clips collection from card
+  const clips: VideoContextClip[] = useMemo(() => {
+    if (card.videoClips && card.videoClips.length > 0) {
+      return card.videoClips;
+    }
+    // Fallback if no collection defined
+    return [
+      {
+        id: `${card.id}-default`,
+        videoTitle: card.videoTitle,
+        seriesTitle: card.videoTitle.split("·")[0]?.trim() || "Anime",
+        episode: card.videoTitle.split("·")[1]?.trim() || "",
+        videoThumbnail: card.videoThumbnail,
+        sourceType: "anime",
+        clipInterval: card.clipInterval,
+        timestamp: card.timestamp,
+        loopStart: card.loopStart,
+        loopEnd: card.loopEnd,
+        subtitleJp: card.subtitleJp,
+        sentenceTokens: card.sentenceTokens,
+        sentenceRomaji: card.sentenceRomaji,
+        sentenceVi: card.sentenceVi,
+        grammarPoint: card.grammarPoint,
+      },
+    ];
+  }, [card]);
+
+  // Current active clip
+  const activeClip = useMemo(() => {
+    return clips[selectedClipIndex] || clips[0];
+  }, [clips, selectedClipIndex]);
 
   // Play audio using Web Speech API
   const speakJapanese = (text: string) => {
@@ -60,7 +97,27 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     setIsSaved(false);
     setShowGrammarTip(false);
     setProgressPercent(35);
+    setSelectedClipIndex(0);
   }, [card.id]);
+
+  // Switch clip handler
+  const handleSelectClip = (index: number) => {
+    setSelectedClipIndex(index);
+    setIsPlaying(false);
+    setProgressPercent(25);
+  };
+
+  const handlePrevClip = () => {
+    if (selectedClipIndex > 0) {
+      handleSelectClip(selectedClipIndex - 1);
+    }
+  };
+
+  const handleNextClip = () => {
+    if (selectedClipIndex < clips.length - 1) {
+      handleSelectClip(selectedClipIndex + 1);
+    }
+  };
 
   // Simulate playback loop
   useEffect(() => {
@@ -77,7 +134,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [isPlaying]);
 
   return (
-    <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-4 min-h-[820px]">
+    <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col justify-between space-y-4 min-h-[750px]">
       {/* 1. Word Header (Centered) */}
       <div className="text-center space-y-1">
         <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
@@ -101,15 +158,133 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 2. Video Player Frame (Wide & Prominent) */}
+      {/* 2. Multi-Video Collection Strip (Authentic Context Clips) */}
+      <div className="bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 sm:p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Film className="w-3.5 h-3.5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                  Bộ sưu tập video ngữ cảnh
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                  {clips.length} video
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block truncate">
+                Xem nhiều nhân vật trong anime và phim tài liệu sử dụng từ "{card.word}"
+              </p>
+            </div>
+          </div>
+
+          {/* Stepper for clips */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400 mr-1">
+              Clip {selectedClipIndex + 1}/{clips.length}
+            </span>
+            <button
+              type="button"
+              disabled={selectedClipIndex === 0}
+              onClick={handlePrevClip}
+              title="Clip ngữ cảnh trước"
+              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={selectedClipIndex === clips.length - 1}
+              onClick={handleNextClip}
+              title="Clip ngữ cảnh tiếp theo"
+              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Video Clips Cards List (Scrollable horizontally) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {clips.map((clip, idx) => {
+            const isSelected = idx === selectedClipIndex;
+            return (
+              <button
+                key={clip.id || idx}
+                type="button"
+                onClick={() => handleSelectClip(idx)}
+                className={`relative group rounded-xl p-2 text-left transition-all duration-200 flex flex-col justify-between ${
+                  isSelected
+                    ? "border-2 border-[#5B8267] bg-white dark:bg-slate-900 shadow-sm ring-2 ring-[#5B8267]/20"
+                    : "border border-slate-200 dark:border-slate-700/80 bg-white/70 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
+                }`}
+              >
+                {/* Thumbnail Preview */}
+                <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-slate-950 mb-1.5 border border-slate-200/60 dark:border-slate-800">
+                  <img
+                    src={clip.videoThumbnail}
+                    alt={clip.videoTitle}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition-colors" />
+
+                  {/* Timestamp badge */}
+                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-black/75 text-white backdrop-blur-xs">
+                    {clip.timestamp}
+                  </span>
+
+                  {/* Active Playing Indicator */}
+                  {isSelected && (
+                    <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#5B8267] text-white text-[9px] font-bold flex items-center gap-1 shadow-xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                      <span>Đang chọn</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Clip Meta */}
+                <div className="space-y-0.5 min-w-0 w-full">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      Cảnh {idx + 1}
+                    </span>
+                    {clip.characterSpeaker && (
+                      <span className="text-[9px] font-medium text-[#5B8267] dark:text-emerald-400 truncate max-w-[80px]">
+                        {clip.characterSpeaker}
+                      </span>
+                    )}
+                  </div>
+
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                    {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
+                  </h4>
+
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate font-mono">
+                    {clip.clipInterval}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. Video Player Frame (Wide & Prominent) */}
       <div className="w-full bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-md flex flex-col relative group">
         {/* Top Video Header Overlay */}
-        <div className="px-4 py-2.5 bg-gradient-to-b from-black/80 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-semibold text-xs tracking-wide">
-              {card.videoTitle}
+        <div className="px-4 py-2.5 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="font-semibold text-xs tracking-wide truncate">
+              {activeClip.videoTitle}
             </span>
+            {activeClip.characterSpeaker && (
+              <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] bg-white/15 text-slate-200 font-medium shrink-0">
+                Nhân vật: {activeClip.characterSpeaker}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -133,9 +308,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
 
         {/* Video Canvas Scene */}
-        <div className="relative w-full aspect-video max-h-[520px] bg-black overflow-hidden flex items-center justify-center">
+        <div className="relative w-full aspect-video max-h-[440px] bg-black overflow-hidden flex items-center justify-center">
           <img
-            src={card.videoThumbnail}
+            src={activeClip.videoThumbnail}
             alt={card.word}
             className="w-full h-full object-cover opacity-85 group-hover:scale-102 transition-transform duration-500"
           />
@@ -149,7 +324,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             onClick={() => {
               setIsPlaying(!isPlaying);
               if (!isPlaying) {
-                speakJapanese(card.sentenceRomaji);
+                speakJapanese(activeClip.sentenceRomaji);
               }
             }}
             className="absolute z-10 w-14 h-14 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all"
@@ -161,14 +336,22 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             )}
           </button>
 
-          {/* Subtitle Overlay Bar */}
+          {/* Subtitle Overlay Bar (Dynamic tokens for active clip) */}
           <div className="absolute bottom-3 left-4 right-4 z-10 text-center pointer-events-none">
             <div className="inline-block px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm text-slate-100 tracking-wide shadow-xl max-w-xl">
-              <span>soiu koto ni naru to, </span>
-              <span className="text-emerald-400 font-bold underline underline-offset-2">
-                {card.romaji.toLowerCase()}
-              </span>
-              <span> dakede iito omouyo.</span>
+              {activeClip.sentenceTokens.map((token, idx) => {
+                if (token.isTargetWord) {
+                  return (
+                    <span
+                      key={idx}
+                      className="text-emerald-400 font-bold underline underline-offset-2 mx-0.5"
+                    >
+                      {token.ruby || token.kanji || token.text}
+                    </span>
+                  );
+                }
+                return <span key={idx}>{token.kanji || token.text}</span>;
+              })}
             </div>
           </div>
         </div>
@@ -192,7 +375,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               type="button"
               onClick={() => {
                 setProgressPercent(15);
-                speakJapanese(card.sentenceRomaji);
+                speakJapanese(activeClip.sentenceRomaji);
               }}
               className="hover:text-white transition-colors flex items-center gap-1 text-[11px]"
               title="Lặp lại 3s"
@@ -202,7 +385,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             </button>
 
             <span className="font-mono text-[11px] text-slate-400">
-              {card.loopStart} / {card.loopEnd}
+              {activeClip.loopStart} / {activeClip.loopEnd}
             </span>
           </div>
 
@@ -247,11 +430,11 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 3. Context Sentence Card (Centered & Clean) */}
+      {/* 4. Context Sentence Card (Dynamic according to active clip) */}
       <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 bg-white dark:bg-slate-900/80 text-center space-y-2.5 shadow-2xs">
         {/* Japanese Furigana Sentence */}
         <div className="text-lg sm:text-xl font-medium text-slate-900 dark:text-slate-100 leading-relaxed flex items-center justify-center flex-wrap gap-x-1 gap-y-2">
-          {card.sentenceTokens.map((token, idx) => {
+          {activeClip.sentenceTokens.map((token, idx) => {
             if (token.isTargetWord) {
               return (
                 <span
@@ -289,28 +472,24 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
         {/* Romaji */}
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
-          soiu koto ni naru to,{" "}
-          <span className="underline decoration-[#5B8267] font-semibold text-slate-700 dark:text-slate-300">
-            {card.romaji.toLowerCase()}
-          </span>{" "}
-          dakede iito omouyo.
+          {activeClip.sentenceRomaji}
         </p>
 
         {/* Translation */}
         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic">
           <span className="font-bold text-slate-400 mr-1.5 not-italic">文</span>
-          "{card.sentenceVi}"
+          "{activeClip.sentenceVi}"
         </p>
 
-        {/* 3 Action Buttons */}
+        {/* Action Buttons */}
         <div className="pt-2 flex items-center justify-center flex-wrap gap-2 text-xs">
           <button
             type="button"
-            onClick={() => speakJapanese(card.sentenceRomaji)}
+            onClick={() => speakJapanese(activeClip.sentenceRomaji)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
           >
             <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>Phát âm mẫu</span>
+            <span>Phát âm mẫu câu này</span>
           </button>
 
           <button
@@ -330,7 +509,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             <span>{isSaved ? "Đã lưu sổ tay" : "Lưu vào sổ tay"}</span>
           </button>
 
-          {card.grammarPoint && (
+          {activeClip.grammarPoint && (
             <div className="relative">
               <button
                 type="button"
@@ -338,16 +517,16 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
               >
                 <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Ngữ pháp {card.grammarPoint}</span>
+                <span>Ngữ pháp {activeClip.grammarPoint}</span>
               </button>
 
               {showGrammarTip && (
                 <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
                   <p className="font-bold text-emerald-400">
-                    Ngữ pháp: {card.grammarPoint}
+                    Ngữ pháp: {activeClip.grammarPoint}
                   </p>
                   <p className="text-slate-300 text-[11px]">
-                    Dùng để diễn tả một điều tất yếu xảy ra sau một điều kiện giả định ("hễ... thì...").
+                    Điểm ngữ pháp xuất hiện trong câu thoại này để bạn đối chiếu ngữ cảnh tự nhiên.
                   </p>
                 </div>
               )}
@@ -356,7 +535,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 4. Session & SM-2 Bar */}
+      {/* 5. Session & SM-2 Bar */}
       <div className="pt-2 flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
         {/* Left: Deck Topic */}
         <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-xs">
