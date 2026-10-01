@@ -13,8 +13,16 @@ import {
 import {
   CustomDictionaryEntry,
   JapanesePartOfSpeech,
+  KnowledgeType,
 } from "@/types/curator";
 import { cn } from "@/lib/utils";
+
+const KNOWLEDGE_TYPE_OPTIONS: { value: KnowledgeType; label: string }[] = [
+  { value: "vocabulary", label: "Từ vựng thông dụng (一般語彙)" },
+  { value: "slang", label: "Tiếng lóng & Slang (スラング)" },
+  { value: "grammar_pattern", label: "Mẫu ngữ pháp (文法パターン)" },
+  { value: "idiom", label: "Thành ngữ & Quán dụng ngữ (慣用句)" },
+];
 
 interface DictionaryWordModalProps {
   isOpen: boolean;
@@ -60,7 +68,9 @@ export function DictionaryWordModal({
   const [reading, setReading] = useState("");
   const [romaji, setRomaji] = useState("");
   const [partOfSpeech, setPartOfSpeech] = useState<JapanesePartOfSpeech>("slang_phrase");
+  const [knowledgeType, setKnowledgeType] = useState<KnowledgeType>("slang");
   const [vietnameseMeaning, setVietnameseMeaning] = useState("");
+  const [additionalMeanings, setAdditionalMeanings] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>(["Slang"]);
   const [newTagInput, setNewTagInput] = useState("");
   const [nuanceNotes, setNuanceNotes] = useState("");
@@ -76,7 +86,9 @@ export function DictionaryWordModal({
       setReading(initialData.reading);
       setRomaji(initialData.romaji);
       setPartOfSpeech(initialData.partOfSpeech);
+      setKnowledgeType(initialData.knowledgeType || "slang");
       setVietnameseMeaning(initialData.vietnameseMeaning);
+      setAdditionalMeanings(initialData.additionalMeanings || []);
       setTags(initialData.tags || []);
       setNuanceNotes(initialData.nuanceNotes || "");
       if (initialData.examples && initialData.examples.length > 0) {
@@ -94,7 +106,9 @@ export function DictionaryWordModal({
       setReading("");
       setRomaji("");
       setPartOfSpeech("slang_phrase");
+      setKnowledgeType("slang");
       setVietnameseMeaning("");
+      setAdditionalMeanings([]);
       setTags(["Slang"]);
       setNuanceNotes("");
       setExampleJa("");
@@ -123,6 +137,20 @@ export function DictionaryWordModal({
     } else {
       setTags([...tags, tag]);
     }
+  };
+
+  const handleAddMeaning = () => {
+    setAdditionalMeanings([...additionalMeanings, ""]);
+  };
+
+  const handleUpdateMeaning = (index: number, val: string) => {
+    const next = [...additionalMeanings];
+    next[index] = val;
+    setAdditionalMeanings(next);
+  };
+
+  const handleRemoveMeaning = (index: number) => {
+    setAdditionalMeanings(additionalMeanings.filter((_, i) => i !== index));
   };
 
   const handleAddCustomTag = (e: React.KeyboardEvent) => {
@@ -158,7 +186,9 @@ export function DictionaryWordModal({
       reading: reading.trim(),
       romaji: romaji.trim() || token.trim().toLowerCase(),
       partOfSpeech,
+      knowledgeType,
       vietnameseMeaning: vietnameseMeaning.trim(),
+      additionalMeanings: additionalMeanings.filter((m) => m.trim().length > 0),
       tags: tags.length > 0 ? tags : ["Slang"],
       jlptEquivalent: initialData?.jlptEquivalent || "none",
       lookupCount: initialData?.lookupCount || 0,
@@ -315,29 +345,57 @@ export function DictionaryWordModal({
                 </h3>
               </div>
 
-              {/* Từ loại (POS) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Từ loại (Part of Speech) *
-                </label>
-                <select
-                  value={partOfSpeech}
-                  onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                >
-                  {POS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+              {/* Loại tri thức & Từ loại (POS) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Loại tri thức (Knowledge Type) *
+                  </label>
+                  <select
+                    value={knowledgeType}
+                    onChange={(e) => setKnowledgeType(e.target.value as KnowledgeType)}
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                  >
+                    {KNOWLEDGE_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Từ loại (Part of Speech) *
+                  </label>
+                  <select
+                    value={partOfSpeech}
+                    onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                  >
+                    {POS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              {/* Nghĩa tiếng Việt chuẩn */}
+              {/* Nghĩa tiếng Việt chuẩn (Nghĩa chính) */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Nghĩa tiếng Việt chuẩn (Hiển thị khi học viên click từ) *
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Định nghĩa tiếng Việt chính (Primary Meaning) *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddMeaning}
+                    className="text-xs font-semibold text-[#5B8267] hover:text-[#476852] hover:underline"
+                  >
+                    + Thêm nghĩa khác
+                  </button>
+                </div>
                 <textarea
                   rows={2}
                   required
@@ -347,6 +405,37 @@ export function DictionaryWordModal({
                   placeholder="Nhập nghĩa ngắn gọn, chuẩn xác và dễ hiểu nhất cho học viên..."
                 />
               </div>
+
+              {/* Các định nghĩa bổ sung (bảng knowledge_meanings 1-N) */}
+              {additionalMeanings.length > 0 && (
+                <div className="space-y-2 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                    Định nghĩa bổ sung (Đa nghĩa 1-N):
+                  </span>
+                  {additionalMeanings.map((meaning, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold text-slate-400 w-5 shrink-0">
+                        #{idx + 2}
+                      </span>
+                      <input
+                        type="text"
+                        value={meaning}
+                        onChange={(e) => handleUpdateMeaning(idx, e.target.value)}
+                        placeholder={`Nghĩa thứ ${idx + 2}...`}
+                        className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMeaning(idx)}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                        title="Xóa nghĩa này"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Thẻ phân loại (Tags) */}
               <div>
