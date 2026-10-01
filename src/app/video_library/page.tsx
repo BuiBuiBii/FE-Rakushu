@@ -53,6 +53,8 @@ export default function VideoDiscoveryPage() {
     type: "url" | "upload";
     value: string;
     file?: File;
+    category?: string;
+    description?: string;
   }) => {
     // Seamlessly navigate to interactive video lesson player
     router.push("/watch/demo");

@@ -12,6 +12,7 @@ import {
   Sparkles,
   ChevronDown,
   CheckCircle2,
+  FileText,
 } from "lucide-react";
 import { VideoFileDropzone } from "@/components/video/video-file-dropzone";
 import { VideoCreationLoader } from "@/components/video/video-creation-loader";
@@ -20,7 +21,13 @@ import { cn } from "@/lib/utils";
 interface ImportVideoModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit?: (data: { type: "url" | "upload"; value: string; file?: File }) => void;
+  onSubmit?: (data: {
+    type: "url" | "upload";
+    value: string;
+    file?: File;
+    category?: string;
+    description?: string;
+  }) => void;
 }
 
 function extractYouTubeId(urlStr: string): string | null {
@@ -51,6 +58,7 @@ export function ImportVideoModal({
   const [category, setCategory] = useState(
     "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)"
   );
+  const [description, setDescription] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
@@ -95,14 +103,17 @@ export function ImportVideoModal({
   const handleLoadingComplete = () => {
     setIsCreating(false);
     if (activeTab === "url") {
-      onSubmit?.({ type: "url", value: url });
+      onSubmit?.({ type: "url", value: url, category, description });
     } else if (selectedFile) {
       onSubmit?.({
         type: "upload",
         value: selectedFile.name,
         file: selectedFile,
+        category,
+        description,
       });
     }
+    setDescription("");
     onClose();
   };
 
@@ -282,6 +293,25 @@ export function ImportVideoModal({
               </select>
               <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
+          </div>
+
+          {/* 5. Mô tả video */}
+          <div className="space-y-1.5">
+            <label className="flex items-center justify-between text-xs font-bold text-[#1a3826]">
+              <span className="flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Mô tả video</span>
+              </span>
+              <span className="text-[10px] font-normal text-slate-400">Tùy chọn</span>
+            </label>
+            <textarea
+              rows={2}
+              disabled={isCreating}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Nhập mô tả tóm tắt, lưu ý ngữ pháp hoặc từ khóa chính..."
+              className="w-full px-4 py-2.5 rounded-2xl bg-white border border-emerald-100 text-xs sm:text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#20b88e]/30 shadow-2xs transition-all disabled:opacity-60 resize-none leading-relaxed"
+            />
           </div>
 
           {/* Bottom Action Button: Tạo video */}

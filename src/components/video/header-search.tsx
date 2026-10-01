@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Search, Bell } from "lucide-react";
 
 interface HeaderSearchProps {
@@ -41,7 +42,11 @@ export function HeaderSearch({ onSearch }: HeaderSearchProps) {
           <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
         </button>
 
-        <div className="flex items-center gap-3 pl-3 py-1.5 pr-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 shadow-sm cursor-pointer transition-all">
+        <Link
+          href="/profile"
+          className="flex items-center gap-3 pl-3 py-1.5 pr-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 shadow-sm cursor-pointer transition-all hover:border-[#5B8267]/50 active:scale-98"
+          title="Trang cá nhân & thống kê"
+        >
           <div className="text-right leading-tight">
             <p className="text-xs font-bold text-slate-800">User Account</p>
             <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
@@ -51,7 +56,7 @@ export function HeaderSearch({ onSearch }: HeaderSearchProps) {
           <div className="w-8 h-8 rounded-full bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-800 text-xs font-bold overflow-hidden">
             <span className="text-sm">👤</span>
           </div>
-        </div>
+        </Link>
       </div>
     </header>
   );
