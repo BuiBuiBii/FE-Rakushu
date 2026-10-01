@@ -25,6 +25,7 @@ export default function CuratorDictionaryPage() {
     searchQuery: "",
     selectedTag: "all",
     partOfSpeech: "all",
+    knowledgeType: "all",
     sortBy: "lookups_desc",
   });
 
@@ -60,8 +61,9 @@ export default function CuratorDictionaryPage() {
         const matchesReading = item.reading.toLowerCase().includes(q);
         const matchesRomaji = item.romaji.toLowerCase().includes(q);
         const matchesMeaning = item.vietnameseMeaning.toLowerCase().includes(q);
+        const matchesAdditional = item.additionalMeanings?.some((m) => m.toLowerCase().includes(q));
         const matchesTags = item.tags.some((t) => t.toLowerCase().includes(q));
-        if (!matchesToken && !matchesReading && !matchesRomaji && !matchesMeaning && !matchesTags) {
+        if (!matchesToken && !matchesReading && !matchesRomaji && !matchesMeaning && !matchesAdditional && !matchesTags) {
           return false;
         }
       }
@@ -74,6 +76,14 @@ export default function CuratorDictionaryPage() {
       // 3. POS Filter
       if (filterState.partOfSpeech !== "all" && item.partOfSpeech !== filterState.partOfSpeech) {
         return false;
+      }
+
+      // 4. Knowledge Type Filter (Mẫu ngữ pháp / Từ vựng / Slang)
+      if (filterState.knowledgeType && filterState.knowledgeType !== "all") {
+        const itemType = item.knowledgeType || "slang";
+        if (itemType !== filterState.knowledgeType) {
+          return false;
+        }
       }
 
       return true;
