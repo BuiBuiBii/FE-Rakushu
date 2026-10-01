@@ -7,7 +7,6 @@ import {
   Home,
   Layers,
   BookOpen,
-  BarChart2,
   Tv,
   BrainCircuit,
   Sparkles,
@@ -62,13 +61,6 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     subtitle: "Kiểm tra phản xạ",
     href: "/srs/quiz",
     icon: Sparkles,
-  },
-  {
-    id: "stats",
-    label: "Tiến độ & Thống kê",
-    subtitle: "Báo cáo học tập",
-    href: "/profile",
-    icon: BarChart2,
   },
   {
     id: "practice_video",
