@@ -126,6 +126,37 @@ export function OovQueueTable({
     );
   };
 
+  const renderDetectionBadge = (method?: string) => {
+    if (method === "MANUAL_INPUT") {
+      return (
+        <span
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#a3c4ad] border border-[#5B8267]/30"
+          title="Nguồn: Nhập thủ công từ Curator"
+        >
+          Thủ công
+        </span>
+      );
+    }
+    if (method === "GINZA_NLP") {
+      return (
+        <span
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/25"
+          title="Nguồn bóc tách: GiNZA NLP"
+        >
+          GiNZA NLP
+        </span>
+      );
+    }
+    return (
+      <span
+        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25"
+        title="Nguồn bóc tách: Whisper ASR"
+      >
+        Whisper ASR
+      </span>
+    );
+  };
+
   // 1. Error State (Theo DESIGN.md)
   if (error) {
     return (
@@ -347,9 +378,12 @@ export function OovQueueTable({
                       </div>
                     </div>
 
-                    {/* Top right badges: Confidence & Status */}
+                    {/* Top right badges: Confidence, Detection & Status */}
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      {renderConfidenceBadge(item.confidenceScore)}
+                      <div className="flex items-center gap-1">
+                        {renderDetectionBadge(item.detectionMethod)}
+                        {renderConfidenceBadge(item.confidenceScore)}
+                      </div>
                       {renderStatusBadge(item.status)}
                     </div>
                   </div>
@@ -583,7 +617,10 @@ export function OovQueueTable({
                       </td>
 
                       <td className="px-4 py-3.5 align-middle text-center">
-                        {renderConfidenceBadge(item.confidenceScore)}
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          {renderConfidenceBadge(item.confidenceScore)}
+                          {renderDetectionBadge(item.detectionMethod)}
+                        </div>
                       </td>
 
                       <td className="px-4 py-3.5 align-middle text-center">

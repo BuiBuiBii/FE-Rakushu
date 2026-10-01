@@ -33,6 +33,7 @@ export const INITIAL_OOV_CANDIDATES: OovCandidate[] = [
     jlptEquivalent: "none",
     tags: ["Slang", "Gen Z", "Vlog", "Đời thường"],
     nuanceNotes: "Bắt nguồn từ từ 'chill' trong tiếng Anh kết hợp đuôi tính từ 'い'. Phổ biến ở giới trẻ, dùng miêu tả không khí, tâm trạng thư giãn.",
+    detectionMethod: "ASR_WHISPER",
   },
   {
     id: "oov_002",
@@ -59,6 +60,7 @@ export const INITIAL_OOV_CANDIDATES: OovCandidate[] = [
     jlptEquivalent: "none",
     tags: ["Slang", "Youth", "Cảm xúc", "Anime"],
     nuanceNotes: "Bắt nguồn từ 'emotional'. Dùng khi có cảm xúc nghẹn ngào, hoài niệm trước một phong cảnh hoặc giai điệu đẹp.",
+    detectionMethod: "GINZA_NLP",
   },
   {
     id: "oov_003",
