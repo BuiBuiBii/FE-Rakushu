@@ -27,6 +27,7 @@ interface OovContextDrawerProps {
   onSaveAndApprove: (updated: OovCandidate) => void;
   onReject: (id: string, reason: string) => void;
   onMerge: (id: string, targetToken: string) => void;
+  onRejectAndCreateManual?: (candidate: OovCandidate, reason: string) => void;
 }
 
 const POS_OPTIONS: { value: JapanesePartOfSpeech; label: string }[] = [
@@ -61,6 +62,7 @@ export function OovContextDrawer({
   onSaveAndApprove,
   onReject,
   onMerge,
+  onRejectAndCreateManual,
 }: OovContextDrawerProps) {
   // Form State
   const [dictionaryForm, setDictionaryForm] = useState("");
@@ -337,22 +339,35 @@ export function OovContextDrawer({
                     className="w-full p-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
                     placeholder="Nhập lý do loại bỏ (vd: Tạp âm la hét, Whisper ảo giác âm thanh...)"
                   />
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsRejecting(false)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSubmitReject}
-                      disabled={!rejectionReason.trim()}
-                      className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
-                    >
-                      Xác nhận Loại bỏ
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {onRejectAndCreateManual && (
+                      <button
+                        type="button"
+                        onClick={() => onRejectAndCreateManual(candidate, rejectionReason || "AI nhận diện sai từ gốc")}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#a3c4ad] text-xs font-bold transition-colors"
+                        title="Loại bỏ ứng viên AI này và mở form tự tạo từ vựng chuẩn xác"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Tự nhập thủ công thay thế</span>
+                      </button>
+                    )}
+                    <div className="flex items-center gap-2 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => setIsRejecting(false)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSubmitReject}
+                        disabled={!rejectionReason.trim()}
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50"
+                      >
+                        Xác nhận Loại bỏ
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
