@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Search, X, SlidersHorizontal, ArrowUpDown, LayoutGrid, Table2, ChevronDown } from "lucide-react";
-import { DictionaryFilterState, JapanesePartOfSpeech } from "@/types/curator";
+import { DictionaryFilterState, JapanesePartOfSpeech, KnowledgeType } from "@/types/curator";
 import { cn } from "@/lib/utils";
 import { DictionaryTopicModal } from "./dictionary-topic-modal";
 
@@ -14,6 +14,14 @@ interface DictionaryFilterBarProps {
   onViewModeChange: (mode: "card" | "table") => void;
   totalResults: number;
 }
+
+const KNOWLEDGE_FILTER_OPTIONS: { value: "all" | KnowledgeType; label: string }[] = [
+  { value: "all", label: "Mọi loại tri thức" },
+  { value: "vocabulary", label: "Từ vựng thông dụng" },
+  { value: "slang", label: "Tiếng lóng & Slang" },
+  { value: "grammar_pattern", label: "Mẫu ngữ pháp (Grammar)" },
+  { value: "idiom", label: "Thành ngữ & Quán dụng ngữ" },
+];
 
 const POS_FILTER_OPTIONS: { value: "all" | JapanesePartOfSpeech; label: string }[] = [
   { value: "all", label: "Mọi từ loại" },
@@ -67,6 +75,29 @@ export function DictionaryFilterBar({
 
         {/* Dropdowns & View Switcher */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {/* Knowledge Type Filter (Mẫu ngữ pháp / Từ vựng / Slang) */}
+          <div className="relative flex items-center">
+            <select
+              value={filterState.knowledgeType || "all"}
+              onChange={(e) =>
+                onFilterChange({
+                  knowledgeType: e.target.value as "all" | KnowledgeType,
+                })
+              }
+              aria-label="Lọc theo loại tri thức"
+              className="h-11 pl-3.5 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] appearance-none cursor-pointer transition-colors"
+            >
+              {KNOWLEDGE_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <div className="absolute right-3 pointer-events-none text-slate-400 text-[10px]">
+              ▼
+            </div>
+          </div>
+
           {/* POS Filter */}
           <div className="relative flex items-center">
             <SlidersHorizontal className="absolute left-3 w-3.5 h-3.5 text-slate-400 pointer-events-none" />

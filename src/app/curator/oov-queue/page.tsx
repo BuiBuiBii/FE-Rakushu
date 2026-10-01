@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { RefreshCw, Sparkles, CheckCircle2 } from "lucide-react";
+import { RefreshCw, Sparkles, CheckCircle2, Plus } from "lucide-react";
 import { OovKpiCards } from "@/components/curator/oov-kpi-cards";
 import { OovFilterBar } from "@/components/curator/oov-filter-bar";
 import { OovBulkActions } from "@/components/curator/oov-bulk-actions";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
 import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
+import { OovManualModal } from "@/components/curator/oov-manual-modal";
 import { INITIAL_OOV_CANDIDATES, INITIAL_OOV_METRICS } from "@/services/curator-mock-data";
 import { OovCandidate, OovFilterState, OovMetrics } from "@/types/curator";
 
@@ -16,6 +17,15 @@ export default function OovQueuePage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  // Manual word creation modal state (Flow 4)
+  const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+  const [manualPrefill, setManualPrefill] = useState<{
+    token?: string;
+    sentenceJa?: string;
+    sentenceVi?: string;
+    videoTitle?: string;
+  }>({});
 
   // Filter state
   const [filterState, setFilterState] = useState<OovFilterState>({
@@ -241,6 +251,31 @@ export default function OovQueuePage() {
     showToast(`Đã gộp biến thể 「${source?.token || ""}」 vào mục từ gốc 「${targetToken}」.`);
   };
 
+  const handleOpenManualModal = (prefill?: {
+    token?: string;
+    sentenceJa?: string;
+    sentenceVi?: string;
+    videoTitle?: string;
+  }) => {
+    setManualPrefill(prefill || {});
+    setIsManualModalOpen(true);
+  };
+
+  const handleSaveManualCandidate = (newCandidate: OovCandidate) => {
+    setCandidates((prev) => [newCandidate, ...prev]);
+    showToast(`Đã nạp thành công từ mới「${newCandidate.token}」vào tri thức hệ thống!`);
+  };
+
+  const handleRejectAndCreateManual = (candidate: OovCandidate, reason: string) => {
+    handleDrawerReject(candidate.id, reason);
+    handleOpenManualModal({
+      token: candidate.token,
+      sentenceJa: candidate.context.sentenceJa,
+      sentenceVi: candidate.context.sentenceVi,
+      videoTitle: candidate.videoTitle,
+    });
+  };
+
   const handleRefresh = () => {
     setIsRefreshing(true);
     setTimeout(() => {
@@ -280,6 +315,16 @@ export default function OovQueuePage() {
         {/* Action Controls */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
+            type="button"
+            onClick={() => handleOpenManualModal()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px]"
+            title="Thêm thủ công từ mới phát hiện trong video"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm từ thủ công</span>
+          </button>
+
+          <button
             onClick={handleRefresh}
             disabled={isRefreshing}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-all min-h-[44px] shadow-sm disabled:opacity-60"
@@ -288,11 +333,6 @@ export default function OovQueuePage() {
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
             <span>{isRefreshing ? "Đang đồng bộ..." : "Đồng bộ hàng đợi"}</span>
           </button>
-
-          <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 text-[#5B8267] dark:text-[#a3c4ad] text-xs font-semibold min-h-[44px]">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Auto-Detect Active</span>
-          </div>
         </div>
       </div>
 
@@ -337,6 +377,18 @@ export default function OovQueuePage() {
         onSaveAndApprove={handleDrawerSaveAndApprove}
         onReject={handleDrawerReject}
         onMerge={handleDrawerMerge}
+        onRejectAndCreateManual={handleRejectAndCreateManual}
+      />
+
+      {/* Phần 5: Modal thêm từ vựng thủ công (Flow 4 Manual Fallback) */}
+      <OovManualModal
+        isOpen={isManualModalOpen}
+        initialToken={manualPrefill.token}
+        initialContextJa={manualPrefill.sentenceJa}
+        initialContextVi={manualPrefill.sentenceVi}
+        initialVideoTitle={manualPrefill.videoTitle}
+        onClose={() => setIsManualModalOpen(false)}
+        onSubmit={handleSaveManualCandidate}
       />
     </div>
   );

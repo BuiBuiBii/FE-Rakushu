@@ -66,6 +66,7 @@ export function ReportInspectionModal({
 
   // Submitting state
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [timeOffset, setTimeOffset] = useState<number>(0);
 
   // Populate state when report opens
   useEffect(() => {
@@ -82,6 +83,7 @@ export function ReportInspectionModal({
       setRejectionReason("");
       setIsPlaying(false);
       setPlayProgress(0);
+      setTimeOffset(0);
     }
   }, [report]);
 
@@ -131,6 +133,8 @@ export function ReportInspectionModal({
       curatorNotes: curatorNotes,
       status: "accepted",
       reviewedAt: new Date().toISOString(),
+      adjustedTimestamp: Math.max(0, report.videoTimestamp + timeOffset),
+      syncStatus: "synchronized",
     };
 
     setTimeout(() => {
@@ -255,9 +259,39 @@ export function ReportInspectionModal({
                   <span>Phát lại mốc lỗi</span>
                 </button>
 
-                <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs text-slate-500">
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs text-slate-500">
                   <Volume2 className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="font-mono text-[11px]">Audio Sync: ±0.0s</span>
+                  <span className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    Sync: {timeOffset >= 0 ? `+${timeOffset.toFixed(1)}s` : `${timeOffset.toFixed(1)}s`}
+                  </span>
+                  <div className="flex items-center gap-0.5 ml-1">
+                    <button
+                      type="button"
+                      onClick={() => setTimeOffset((prev) => Math.round((prev - 0.2) * 10) / 10)}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:text-rose-500"
+                      title="Lùi thời gian phát âm -0.2s"
+                    >
+                      -0.2
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTimeOffset((prev) => Math.round((prev + 0.2) * 10) / 10)}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:text-[#5B8267]"
+                      title="Tiến thời gian phát âm +0.2s"
+                    >
+                      +0.2
+                    </button>
+                    {timeOffset !== 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTimeOffset(0)}
+                        className="text-[10px] text-slate-400 hover:text-slate-600 px-1"
+                        title="Đặt lại độ lệch 0s"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

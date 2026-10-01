@@ -219,18 +219,37 @@ export function DictionaryEntriesList({
                     </div>
                   </div>
 
-                  {/* Vietnamese Meaning */}
-                  <div>
+                  {/* Vietnamese Meaning & Additional Meanings */}
+                  <div className="space-y-1">
                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-snug line-clamp-2">
-                      {item.vietnameseMeaning}
+                      {item.additionalMeanings && item.additionalMeanings.length > 0 ? `1. ${item.vietnameseMeaning}` : item.vietnameseMeaning}
                     </p>
+                    {item.additionalMeanings && item.additionalMeanings.length > 0 && (
+                      <div className="space-y-0.5 pl-2 border-l-2 border-[#5B8267]/30 text-xs text-slate-600 dark:text-slate-300">
+                        {item.additionalMeanings.map((m, idx) => (
+                          <p key={idx} className="line-clamp-1">
+                            {idx + 2}. {m}
+                          </p>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Tags and Metadata Row */}
                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {posInfo.short}
-                    </span>
+                    {item.knowledgeType === "grammar_pattern" ? (
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8A33D]/15 text-[#E8A33D] border border-[#E8A33D]/30">
+                        Mẫu ngữ pháp
+                      </span>
+                    ) : item.knowledgeType === "idiom" ? (
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25">
+                        Thành ngữ
+                      </span>
+                    ) : (
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        {posInfo.short}
+                      </span>
+                    )}
                     {item.tags.map((t) => (
                       <span
                         key={t}
@@ -390,11 +409,24 @@ export function DictionaryEntriesList({
                       <td className="px-5 py-3.5 align-middle">
                         <div className="flex flex-col gap-1 max-w-xs">
                           <span className="font-medium text-slate-800 dark:text-slate-200 line-clamp-2">
-                            {item.vietnameseMeaning}
+                            {item.additionalMeanings && item.additionalMeanings.length > 0
+                              ? `1. ${item.vietnameseMeaning} (${item.additionalMeanings.length + 1} nghĩa)`
+                              : item.vietnameseMeaning}
                           </span>
-                          <span className="inline-block self-start px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                            {posInfo.short}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {item.knowledgeType === "grammar_pattern" ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E8A33D]/15 text-[#E8A33D] border border-[#E8A33D]/30">
+                                Ngữ pháp
+                              </span>
+                            ) : item.knowledgeType === "idiom" ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25">
+                                Thành ngữ
+                              </span>
+                            ) : null}
+                            <span className="inline-block self-start px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {posInfo.short}
+                            </span>
+                          </div>
                         </div>
                       </td>
 

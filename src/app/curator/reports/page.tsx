@@ -87,8 +87,8 @@ export default function CuratorReportsPage() {
 
     setInspectedReport(null);
     showToast(
-      `Đã cập nhật phụ đề chuẩn cho từ 「${updatedReport.targetToken}」! ${
-        addToCustomDict ? "Đồng thời đã nạp vào Kho từ điển." : ""
+      `Đã cập nhật phụ đề chuẩn cho từ 「${updatedReport.targetToken}」(Đã đồng bộ vào cơ sở dữ liệu subtitle_items)! ${
+        addToCustomDict ? "Đồng thời nạp vào Kho từ điển." : ""
       }`
     );
   };
