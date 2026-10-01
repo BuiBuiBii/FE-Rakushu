@@ -50,6 +50,9 @@ export interface OovCandidate {
   curatedBy?: string;         // Tên Curator đã duyệt
   curatedAt?: string;
   rejectionReason?: string;
+
+  // Metadata theo bảng learning_units & Flow 4
+  detectionMethod?: "ASR_WHISPER" | "GINZA_NLP" | "HYBRID" | "MANUAL_INPUT";
 }
 
 export interface OovMetrics {
@@ -69,6 +72,8 @@ export interface OovFilterState {
 // ==========================================
 // Kho từ điển bổ sung & Tri thức hệ thống (Knowledge Base)
 // ==========================================
+export type KnowledgeType = "vocabulary" | "slang" | "grammar_pattern" | "idiom";
+
 export interface CustomDictionaryExample {
   sentenceJa: string;
   sentenceVi: string;
@@ -82,7 +87,9 @@ export interface CustomDictionaryEntry {
   reading: string;            // Hiragana / Furigana (ví dụ: ちるい)
   romaji: string;             // Phiên âm Latin (ví dụ: chirui)
   partOfSpeech: JapanesePartOfSpeech;
+  knowledgeType?: KnowledgeType; // vocabulary, slang, grammar_pattern, idiom (bảng linguistic_knowledges)
   vietnameseMeaning: string;  // Nghĩa tiếng Việt chuẩn
+  additionalMeanings?: string[]; // Hỗ trợ 1 từ có nhiều nghĩa (bảng knowledge_meanings 1-N)
   tags: string[];             // ["Slang", "Gen Z", "Anime", ...]
   jlptEquivalent?: "N5" | "N4" | "N3" | "N2" | "N1" | "none";
   lookupCount: number;        // Số lượt học viên đã tra cứu trên video
@@ -110,6 +117,7 @@ export interface DictionaryFilterState {
   searchQuery: string;
   selectedTag: "all" | string;
   partOfSpeech: "all" | JapanesePartOfSpeech;
+  knowledgeType?: "all" | KnowledgeType;
   sortBy: "lookups_desc" | "date_desc" | "alpha_asc";
 }
 
