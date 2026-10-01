@@ -161,6 +161,9 @@ export interface SubtitleReport {
   createdAt: string;               // ISO Date string
   reviewedAt?: string;             // ISO Date string
   curatorNotes?: string;           // Ghi chú của Curator khi xử lý
+  // Subtitle items sync metadata (ERD table subtitle_items)
+  adjustedTimestamp?: number;
+  syncStatus?: "synchronized" | "pending_sync";
 }
 
 export interface ReportMetrics {
