@@ -56,8 +56,8 @@ export default function VideoDiscoveryPage() {
     category?: string;
     description?: string;
   }) => {
-    // Seamlessly navigate to interactive video lesson player
-    router.push("/watch/demo");
+    // Navigate to imported videos management to monitor Whisper AI processing
+    router.push("/my-videos");
   };
 
   return (

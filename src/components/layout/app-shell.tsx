@@ -24,7 +24,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname === "/" ||
     pathname.startsWith("/video_library") ||
     pathname.startsWith("/subscription") ||
-    pathname.startsWith("/profile");
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/my-videos");
 
   if (isPageWithSidebar) {
     return (
