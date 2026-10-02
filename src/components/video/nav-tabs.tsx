@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Bookmark, Compass, Video } from "lucide-react";
+import Link from "next/link";
+import { Bookmark, Compass, Video, ListVideo } from "lucide-react";
 import { ImportVideoButton } from "@/components/video/import-video-button";
 import { DiscoveryTab } from "@/types/discovery";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,7 @@ export function NavTabs({
         Học qua video
       </h1>
 
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className="flex items-center gap-2.5 flex-wrap">
         <div className="inline-flex items-center gap-1.5 p-1 rounded-full bg-slate-100/90 border border-slate-200 shadow-inner">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -51,6 +52,17 @@ export function NavTabs({
             );
           })}
         </div>
+
+        {/* Link to My Imported Videos */}
+        <Link
+          href="/my-videos"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 border border-slate-200/90 dark:border-slate-700 shadow-2xs hover:border-[#5B8267]/40 transition-all active:scale-98"
+          title="Xem danh sách video đã nhập và trạng thái xử lý AI"
+        >
+          <ListVideo className="w-3.5 h-3.5 text-[#5B8267]" />
+          <span>Video đã nhập</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#2E90D9]" title="Có video đang xử lý" />
+        </Link>
 
         {/* Import Video Button */}
         <ImportVideoButton onClick={onImportClick} />
