@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { Activity, RefreshCcw } from "lucide-react";
 import {
-  MOCK_SERVER_RESOURCES,
   MOCK_SERVICES_HEALTH,
   INITIAL_SYSTEM_ERROR_LOGS,
 } from "@/services/admin-analytics-data";
@@ -42,7 +41,7 @@ export default function AdminSystemPage() {
             </h1>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Giám sát tài nguyên phần cứng thời gian thực, độ khả dụng của microservices và quản lý sự cố lỗi phát sinh.
+            Giám sát độ khả dụng của các dịch vụ lõi (microservices) và quản lý sự cố lỗi phát sinh.
           </p>
         </div>
 
@@ -60,9 +59,8 @@ export default function AdminSystemPage() {
         </div>
       </div>
 
-      {/* 1. Server Hardware Resources & Microservices Health */}
+      {/* 1. Microservices Health */}
       <ServerHealthMonitors
-        resources={MOCK_SERVER_RESOURCES}
         services={MOCK_SERVICES_HEALTH}
       />
 
