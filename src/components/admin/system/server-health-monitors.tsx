@@ -1,25 +1,18 @@
 import React from "react";
 import {
-  Cpu,
-  HardDrive,
   Activity,
-  Server,
-  Network,
-  Clock,
   CheckCircle2,
   AlertTriangle,
   XCircle,
 } from "lucide-react";
-import { ServerResourceMetrics, ServiceHealthStatus } from "@/types/admin-analytics";
+import { ServiceHealthStatus } from "@/types/admin-analytics";
 import { cn } from "@/lib/utils";
 
 interface ServerHealthMonitorsProps {
-  resources: ServerResourceMetrics;
   services: ServiceHealthStatus[];
 }
 
 export function ServerHealthMonitors({
-  resources,
   services,
 }: ServerHealthMonitorsProps) {
   const getStatusBadge = (status: ServiceHealthStatus["status"]) => {
@@ -51,118 +44,6 @@ export function ServerHealthMonitors({
 
   return (
     <div className="space-y-6">
-      {/* Top 4 Hardware Resource Gauges */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* CPU */}
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f2b] shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-              <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
-                <Cpu className="w-4 h-4" />
-              </div>
-              <span className="text-xs font-bold uppercase tracking-wider">CPU Load</span>
-            </div>
-            <span className="text-lg font-bold font-mono text-slate-900 dark:text-white">
-              {resources.cpuUsagePercent}%
-            </span>
-          </div>
-          <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#5B8267] rounded-full transition-all duration-500"
-              style={{ width: `${resources.cpuUsagePercent}%` }}
-            />
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>8 Cores / 16 Threads</span>
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium">Tải ổn định</span>
-          </div>
-        </div>
-
-        {/* RAM Memory */}
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f2b] shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-              <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
-                <Server className="w-4 h-4" />
-              </div>
-              <span className="text-xs font-bold uppercase tracking-wider">Bộ nhớ RAM</span>
-            </div>
-            <span className="text-lg font-bold font-mono text-slate-900 dark:text-white">
-              {resources.memoryUsagePercent}%
-            </span>
-          </div>
-          <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#5B8267] rounded-full transition-all duration-500"
-              style={{ width: `${resources.memoryUsagePercent}%` }}
-            />
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>{resources.memoryUsedGb} GB / {resources.memoryTotalGb} GB</span>
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium">Khả dụng: 12.2 GB</span>
-          </div>
-        </div>
-
-        {/* Storage */}
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f2b] shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-              <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
-                <HardDrive className="w-4 h-4" />
-              </div>
-              <span className="text-xs font-bold uppercase tracking-wider">Ổ cứng NVMe</span>
-            </div>
-            <span className="text-lg font-bold font-mono text-slate-900 dark:text-white">
-              {resources.diskUsagePercent}%
-            </span>
-          </div>
-          <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#5B8267] rounded-full transition-all duration-500"
-              style={{ width: `${resources.diskUsagePercent}%` }}
-            />
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>{resources.diskUsedGb} GB / {resources.diskTotalGb} GB</span>
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium">Dung lượng an toàn</span>
-          </div>
-        </div>
-
-        {/* Network & Uptime */}
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f2b] shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-              <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
-                <Network className="w-4 h-4" />
-              </div>
-              <span className="text-xs font-bold uppercase tracking-wider">Băng thông & Uptime</span>
-            </div>
-            <span className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded">
-              {resources.uptimeDays} ngày online
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-            <div>
-              <span className="text-slate-400 block text-[10px]">Tải vào (In)</span>
-              <span className="font-bold text-slate-800 dark:text-white font-mono">
-                {resources.networkInMbps} Mbps
-              </span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[10px]">Tải ra (Out)</span>
-              <span className="font-bold text-slate-800 dark:text-white font-mono">
-                {resources.networkOutMbps} Mbps
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-            <span>Kết nối đồng thời</span>
-            <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
-              {resources.activeConnections.toLocaleString()} sockets
-            </span>
-          </div>
-        </div>
-      </div>
 
       {/* Services Health Status Table */}
       <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f2b] shadow-sm space-y-4">
