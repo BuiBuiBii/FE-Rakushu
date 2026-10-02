@@ -300,7 +300,9 @@ export function TierEditModal({
                 {tier ? `Chỉnh sửa: ${tier.name}` : "Tạo gói đăng ký mới"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Làm theo 3 bước: Tên & Loại gói → Tính năng & Hạn mức → Thiết lập giá
+                {tier
+                  ? "Cập nhật thông tin gói, quyền lợi học viên và bảng giá dịch vụ"
+                  : "Làm theo 3 bước: Tên & Loại gói → Tính năng & Hạn mức → Thiết lập giá"}
               </p>
             </div>
           </div>
@@ -312,61 +314,114 @@ export function TierEditModal({
           </button>
         </div>
 
-        {/* Wizard Step Progress Bar */}
-        <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#151f2b]/60 shrink-0">
-          <div className="grid grid-cols-3 gap-2">
-            {steps.map((s) => {
-              const isCurrent = currentStep === s.number;
-              const isDone = currentStep > s.number;
+        {/* Navigation Bar: Section Tabs (Edit mode) vs 3-Step Wizard (Create mode) */}
+        {tier ? (
+          /* EDIT MODE: Direct Section Tabs without step numbers */
+          <div className="px-6 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f2b]/70 shrink-0">
+            <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setCurrentStep(1)}
+                className={cn(
+                  "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all",
+                  currentStep === 1
+                    ? "bg-white dark:bg-[#16212e] text-[#5B8267] dark:text-emerald-400 shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                )}
+              >
+                <Tag className="w-3.5 h-3.5" />
+                <span>Thông tin gói</span>
+              </button>
 
-              return (
-                <button
-                  key={s.number}
-                  type="button"
-                  onClick={() => {
-                    if (s.number === 1) setCurrentStep(1);
-                    if (s.number === 2 && name.trim()) setCurrentStep(2);
-                    if (s.number === 3 && name.trim()) setCurrentStep(3);
-                  }}
-                  className={cn(
-                    "flex items-center gap-2.5 p-2 rounded-xl text-left transition-all",
-                    isCurrent
-                      ? "bg-white dark:bg-[#1a2636] border border-[#5B8267]/40 shadow-sm"
-                      : isDone
-                      ? "bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-600 dark:text-slate-400"
-                      : "text-slate-400 dark:text-slate-500"
-                  )}
-                >
-                  <div
+              <button
+                type="button"
+                onClick={() => setCurrentStep(2)}
+                className={cn(
+                  "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all",
+                  currentStep === 2
+                    ? "bg-white dark:bg-[#16212e] text-[#5B8267] dark:text-emerald-400 shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                )}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Tính năng & Hạn mức</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-300 font-bold">
+                  {features.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCurrentStep(3)}
+                className={cn(
+                  "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all",
+                  currentStep === 3
+                    ? "bg-white dark:bg-[#16212e] text-[#5B8267] dark:text-emerald-400 shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                )}
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Bảng giá & Chu kỳ</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* CREATE MODE: 3-Step Wizard with Step Numbers */
+          <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#151f2b]/60 shrink-0">
+            <div className="grid grid-cols-3 gap-2">
+              {steps.map((s) => {
+                const isCurrent = currentStep === s.number;
+                const isDone = currentStep > s.number;
+
+                return (
+                  <button
+                    key={s.number}
+                    type="button"
+                    onClick={() => {
+                      if (s.number === 1) setCurrentStep(1);
+                      if (s.number === 2 && name.trim()) setCurrentStep(2);
+                      if (s.number === 3 && name.trim()) setCurrentStep(3);
+                    }}
                     className={cn(
-                      "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors",
+                      "flex items-center gap-2.5 p-2 rounded-xl text-left transition-all",
                       isCurrent
-                        ? "bg-[#5B8267] text-white"
+                        ? "bg-white dark:bg-[#1a2636] border border-[#5B8267]/40 shadow-sm"
                         : isDone
-                        ? "bg-emerald-100 text-[#5B8267] dark:bg-emerald-900/50 dark:text-emerald-300"
-                        : "bg-slate-200 dark:bg-slate-800 text-slate-500"
+                        ? "bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-600 dark:text-slate-400"
+                        : "text-slate-400 dark:text-slate-500"
                     )}
                   >
-                    {isDone ? <Check className="w-3.5 h-3.5" /> : s.number}
-                  </div>
-                  <div className="min-w-0 hidden sm:block">
-                    <p
+                    <div
                       className={cn(
-                        "text-xs font-bold truncate",
+                        "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors",
                         isCurrent
-                          ? "text-[#5B8267] dark:text-emerald-400"
-                          : "text-slate-700 dark:text-slate-300"
+                          ? "bg-[#5B8267] text-white"
+                          : isDone
+                          ? "bg-emerald-100 text-[#5B8267] dark:bg-emerald-900/50 dark:text-emerald-300"
+                          : "bg-slate-200 dark:bg-slate-800 text-slate-500"
                       )}
                     >
-                      {s.label}
-                    </p>
-                    <p className="text-[10px] text-slate-400 truncate">{s.sublabel}</p>
-                  </div>
-                </button>
-              );
-            })}
+                      {isDone ? <Check className="w-3.5 h-3.5" /> : s.number}
+                    </div>
+                    <div className="min-w-0 hidden sm:block">
+                      <p
+                        className={cn(
+                          "text-xs font-bold truncate",
+                          isCurrent
+                            ? "text-[#5B8267] dark:text-emerald-400"
+                            : "text-slate-700 dark:text-slate-300"
+                        )}
+                      >
+                        {s.label}
+                      </p>
+                      <p className="text-[10px] text-slate-400 truncate">{s.sublabel}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Form Body - Step Content */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -376,7 +431,7 @@ export function TierEditModal({
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
                 <Tag className="w-4 h-4 text-[#5B8267]" />
                 <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Bước 1: Tên gói & Loại gói dịch vụ
+                  {tier ? "Thông tin gói & Loại gói dịch vụ" : "Bước 1: Tên gói & Loại gói dịch vụ"}
                 </h4>
               </div>
 
@@ -505,7 +560,7 @@ export function TierEditModal({
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
                 <Layers className="w-4 h-4 text-[#5B8267]" />
                 <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Bước 2: Thêm tính năng & Thiết lập hạn mức (Limits)
+                  {tier ? "Tính năng & Thiết lập hạn mức (Limits)" : "Bước 2: Thêm tính năng & Thiết lập hạn mức (Limits)"}
                 </h4>
               </div>
 
@@ -689,7 +744,7 @@ export function TierEditModal({
               <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
                 <Calendar className="w-4 h-4 text-[#5B8267]" />
                 <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Bước 3: Thiết lập bảng giá & Chu kỳ thanh toán
+                  {tier ? "Thiết lập bảng giá & Chu kỳ thanh toán" : "Bước 3: Thiết lập bảng giá & Chu kỳ thanh toán"}
                 </h4>
               </div>
 
@@ -813,60 +868,74 @@ export function TierEditModal({
             </div>
           )}
 
-          {/* Footer Action Buttons with 3-Step Navigation */}
+          {/* Footer Action Buttons */}
           <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-            {currentStep === 1 ? (
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                Hủy
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setCurrentStep((prev) => (prev - 1) as WizardStep)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Quay lại
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Hủy
+            </button>
 
-            <div className="flex items-center gap-3">
-              {currentStep === 1 && (
-                <button
-                  type="button"
-                  onClick={handleNextFromStep1}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
-                >
-                  <span>Tiếp tục: Tính năng & Hạn mức</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              )}
-
-              {currentStep === 2 && (
-                <button
-                  type="button"
-                  onClick={handleNextFromStep2}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
-                >
-                  <span>Tiếp tục: Thiết lập giá</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              )}
-
-              {currentStep === 3 && (
+            {tier ? (
+              /* EDIT MODE: Direct Save Changes button without wizard step constraints */
+              <div className="flex items-center gap-3">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 text-sm font-bold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-md shadow-[#5B8267]/25 active:scale-98 transition-all"
                 >
-                  <Check className="w-4 h-4" />
-                  <span>{tier ? "Lưu thay đổi" : "Tạo gói mới"}</span>
+                  <Check className="w-4 h-4 stroke-[2.5]" />
+                  <span>Lưu thay đổi</span>
                 </button>
-              )}
-            </div>
+              </div>
+            ) : (
+              /* CREATE MODE: Guided 3-Step Wizard Navigation */
+              <div className="flex items-center gap-3">
+                {currentStep > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep((prev) => (prev - 1) as WizardStep)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    Quay lại
+                  </button>
+                )}
+
+                {currentStep === 1 && (
+                  <button
+                    type="button"
+                    onClick={handleNextFromStep1}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
+                  >
+                    <span>Tiếp tục: Tính năng & Hạn mức</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+
+                {currentStep === 2 && (
+                  <button
+                    type="button"
+                    onClick={handleNextFromStep2}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
+                  >
+                    <span>Tiếp tục: Thiết lập giá</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+
+                {currentStep === 3 && (
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>Tạo gói mới</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </form>
       </div>
