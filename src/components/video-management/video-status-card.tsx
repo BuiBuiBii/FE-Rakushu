@@ -144,7 +144,7 @@ export function VideoStatusCard({
             <div className="mt-3 space-y-1.5 p-3 rounded-2xl bg-sky-50/70 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/30">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  {video.processingStage || "Đang trích xuất audio & chạy Whisper AI..."}
+                  {video.processingStage || "Tiến độ tải lên"}
                 </span>
                 <span className="font-bold font-mono text-[#2E90D9]">
                   {video.processingProgress || 45}%

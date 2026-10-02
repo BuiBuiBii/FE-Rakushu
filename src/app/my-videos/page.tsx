@@ -15,7 +15,6 @@ import {
   AlertTriangle,
   RotateCw,
 } from "lucide-react";
-import { VideoManagementStats } from "@/components/video-management/video-management-stats";
 import { VideoStatusCard } from "@/components/video-management/video-status-card";
 import { ImportVideoModal } from "@/components/video/import-video-modal";
 import {
@@ -92,7 +91,7 @@ export default function MyVideosPage() {
               ...v,
               status: "processing",
               processingProgress: 15,
-              processingStage: "Đang khởi động lại Whisper AI...",
+              processingStage: "Tiến độ tải lên",
               cancelReason: undefined,
             }
           : v
@@ -131,7 +130,7 @@ export default function MyVideosPage() {
       description: data.description,
       status: "processing",
       processingProgress: 20,
-      processingStage: "Đang tải dữ liệu & Whisper AI phân tích âm thanh...",
+      processingStage: "Tiến độ tải lên",
       importedAt: "Vừa xong",
     };
 
@@ -156,7 +155,7 @@ export default function MyVideosPage() {
             Danh sách Video đã nhập
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Theo dõi tiến trình Whisper AI nhận diện phụ đề, tách Furigana và phân tích từ vựng cho video cá nhân.
+            Theo dõi tiến trình tải lên, nhận diện phụ đề và phân tích từ vựng cho video cá nhân.
           </p>
         </div>
 
@@ -171,14 +170,7 @@ export default function MyVideosPage() {
         </button>
       </div>
 
-      {/* 2. Overview Stats Cards (With Clickable Status Filters) */}
-      <VideoManagementStats
-        stats={stats}
-        activeStatus={statusFilter}
-        onStatusSelect={(status) => setStatusFilter(status)}
-      />
-
-      {/* 3. Search Bar & Filter Controls */}
+      {/* 2. Search Bar & Filter Controls */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Search input */}
@@ -249,7 +241,7 @@ export default function MyVideosPage() {
             }`}
           >
             <Loader2 className="w-3 h-3 animate-spin" />
-            <span>Đang tải lên ({stats.uploadingPercentage}%)</span>
+            <span>Đang tải lên ({stats.processing})</span>
           </button>
           <button
             type="button"

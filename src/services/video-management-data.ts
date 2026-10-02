@@ -28,7 +28,7 @@ export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
     description: "Học từ vựng đồ ăn, giá cả và cách gọi món tự nhiên với người bán hàng bản địa.",
     status: "processing",
     processingProgress: 68,
-    processingStage: "Whisper AI nhận diện phụ đề song ngữ (Đã xong 68%)",
+    processingStage: "Tiến độ tải lên",
     importedAt: "2 phút trước",
     vocabularyCount: 19,
     grammarPointsCount: 4,
@@ -45,7 +45,7 @@ export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
     description: "Từ vựng chuyên ngành kinh tế, IT và các kính ngữ thường dùng trong phỏng vấn công ty Nhật.",
     status: "processing",
     processingProgress: 35,
-    processingStage: "Đang trích xuất audio & phân tích ngữ pháp GiNZA...",
+    processingStage: "Tiến độ tải lên",
     importedAt: "5 phút trước",
   },
   {
@@ -91,7 +91,7 @@ export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
     category: "📺 Phim & Anime (Đời sống & Hoạt hình)",
     description: "Video âm thanh tạp âm ngoài trời quá lớn, người dùng đã chủ động dừng xử lý.",
     status: "canceled",
-    cancelReason: "Người dùng đã hủy tiến trình xử lý Whisper AI.",
+    cancelReason: "Người dùng đã hủy tiến trình tải lên video.",
     importedAt: "5 ngày trước",
   },
   {
