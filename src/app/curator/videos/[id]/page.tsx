@@ -98,22 +98,73 @@ export default function CuratorStudioPage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [duration, setDuration] = useState(135);
 
+  // Cue list & timestamp editing states
+  const [cues, setCues] = useState<CuratorSubtitleCue[]>([]);
+  const [initialCuesSnapshot, setInitialCuesSnapshot] = useState<CuratorSubtitleCue[]>([]);
+  const [selectedCueId, setSelectedCueId] = useState<string | null>(null);
+  const [isSaved, setIsSaved] = useState(false);
+  const [notification, setNotification] = useState<string | null>(null);
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const timelineBarRef = useRef<HTMLDivElement>(null);
 
-  // Giả lập nạp dữ liệu chi tiết video và audio assets
+  // Helper định dạng giây sang mm:ss.s
+  const formatSeconds = (sec: number) => {
+    if (isNaN(sec) || sec < 0) return "00:00.0";
+    const mins = Math.floor(sec / 60);
+    const secs = Math.floor(sec % 60);
+    const ms = Math.floor((sec % 1) * 10);
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${ms}`;
+  };
+
+  // Giả lập nạp dữ liệu video và subtitle cues
   useEffect(() => {
     const timer = setTimeout(() => {
       const data = mockStudioVideos[videoId] || mockStudioVideos["v1"];
       setVideoMeta(data);
       setDuration(data.durationSeconds);
+      const cloned = JSON.parse(JSON.stringify(data.initialCues)) as CuratorSubtitleCue[];
+      setCues(cloned);
+      setInitialCuesSnapshot(JSON.parse(JSON.stringify(cloned)));
+      if (cloned.length > 0) setSelectedCueId(cloned[0].id);
       setLoading(false);
-    }, 450);
+    }, 400);
 
     return () => clearTimeout(timer);
   }, [videoId]);
 
-  // Vẽ biểu đồ sóng âm (Waveform Canvas mô phỏng biên độ 16kHz)
+  // Kiểm tra chồng lấn thời gian (Timestamp overlap detection)
+  const cuesWithOverlapStatus = cues.map((cue, index) => {
+    let hasOverlap = false;
+    let overlapMessage = "";
+
+    // Kiểm tra với câu trước
+    if (index > 0) {
+      const prevCue = cues[index - 1];
+      if (cue.startTime < prevCue.endTime) {
+        hasOverlap = true;
+        overlapMessage = `Trùng lấn với câu #${prevCue.cueIndex} (${formatSeconds(prevCue.endTime - cue.startTime)}s)`;
+      }
+    }
+
+    // Kiểm tra tính hợp lệ nội tại (startTime >= endTime)
+    if (cue.startTime >= cue.endTime) {
+      hasOverlap = true;
+      overlapMessage = "Mốc bắt đầu phải nhỏ hơn mốc kết thúc";
+    }
+
+    return {
+      ...cue,
+      hasTimingIssue: hasOverlap || cue.hasTimingIssue,
+      overlapMessage,
+    };
+  });
+
+  const totalTimingIssues = cuesWithOverlapStatus.filter((c) => c.hasTimingIssue).length;
+  const isDirty = JSON.stringify(cues) !== JSON.stringify(initialCuesSnapshot);
+
+  // Vẽ biểu đồ sóng âm (Waveform Canvas mô phỏng 16kHz)
   useEffect(() => {
     if (loading || !canvasRef.current) return;
     const canvas = canvasRef.current;
@@ -124,17 +175,16 @@ export default function CuratorStudioPage() {
     const height = canvas.height;
     ctx.clearRect(0, 0, width, height);
 
-    // Vẽ nền trục thời gian
-    ctx.fillStyle = "#1e293b";
+    // Nền waveform dark
+    ctx.fillStyle = "#0f172a";
     ctx.fillRect(0, 0, width, height);
 
-    // Vẽ các vạch sóng âm đối xứng (Matcha #5B8267)
+    // Vẽ các dải sóng âm đối xứng (Matcha green #5B8267)
     const barCount = 140;
     const barWidth = width / barCount;
     const centerY = height / 2;
 
     for (let i = 0; i < barCount; i++) {
-      // Giả lập biên độ sin kết hợp nhiễu ngẫu nhiên
       const seed = Math.sin(i * 0.18) * 0.4 + Math.cos(i * 0.35) * 0.3 + 0.3;
       const amplitude = Math.max(0.12, Math.min(0.95, seed)) * (height * 0.42);
 
@@ -142,20 +192,45 @@ export default function CuratorStudioPage() {
       const progress = (i / barCount) * duration;
       const isPast = progress <= currentTime;
 
-      ctx.fillStyle = isPast ? "#5B8267" : "#475569";
+      ctx.fillStyle = isPast ? "#5B8267" : "#334155";
       ctx.fillRect(x + 1, centerY - amplitude, barWidth - 1.5, amplitude * 2);
     }
 
-    // Vẽ đường kim chỉ thời gian hiện tại (Playhead)
+    // Vẽ vùng highlight các câu cue lên sóng âm
+    cuesWithOverlapStatus.forEach((cue) => {
+      if (duration <= 0) return;
+      const startX = (cue.startTime / duration) * width;
+      const endX = (cue.endTime / duration) * width;
+      const cueWidth = Math.max(2, endX - startX);
+
+      ctx.fillStyle = cue.hasTimingIssue
+        ? "rgba(239, 68, 68, 0.25)"
+        : cue.id === selectedCueId
+        ? "rgba(91, 130, 103, 0.35)"
+        : "rgba(91, 130, 103, 0.15)";
+      ctx.fillRect(startX, 0, cueWidth, height);
+
+      // Viền mốc bắt đầu / kết thúc
+      ctx.strokeStyle = cue.hasTimingIssue
+        ? "#ef4444"
+        : cue.id === selectedCueId
+        ? "#5B8267"
+        : "rgba(91, 130, 103, 0.6)";
+      ctx.lineWidth = cue.id === selectedCueId ? 1.5 : 1;
+      ctx.strokeRect(startX, 0, cueWidth, height);
+    });
+
+    // Vẽ kim Playhead màu đỏ
     const playheadX = duration > 0 ? (currentTime / duration) * width : 0;
-    ctx.strokeStyle = "#e11d48";
+    ctx.strokeStyle = "#f43f5e";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(playheadX, 0);
     ctx.lineTo(playheadX, height);
     ctx.stroke();
-  }, [loading, currentTime, duration]);
+  }, [loading, currentTime, duration, cuesWithOverlapStatus, selectedCueId]);
 
+  // Điều khiển Video
   const handleTimeUpdate = () => {
     if (videoRef.current) {
       setCurrentTime(videoRef.current.currentTime);
@@ -179,11 +254,97 @@ export default function CuratorStudioPage() {
     }
   };
 
-  const formatSeconds = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const secs = Math.floor(sec % 60);
-    const ms = Math.floor((sec % 1) * 10);
-    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${ms}`;
+  const seekToTime = (timeInSeconds: number) => {
+    const clamped = Math.max(0, Math.min(duration, timeInSeconds));
+    if (videoRef.current) {
+      videoRef.current.currentTime = clamped;
+      setCurrentTime(clamped);
+    }
+  };
+
+  // Tương tác nhấp / kéo trên Waveform
+  const handleWaveformClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas || duration <= 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    const targetSec = ratio * duration;
+    seekToTime(targetSec);
+
+    // Tự động chọn cue tương ứng nếu click trúng
+    const found = cues.find((c) => targetSec >= c.startTime && targetSec <= c.endTime);
+    if (found) setSelectedCueId(found.id);
+  };
+
+  // Cập nhật timestamp của 1 cue
+  const updateCueTimestamp = (id: string, field: "startTime" | "endTime", deltaOrValue: number, isAbsolute = false) => {
+    setCues((prev) =>
+      prev.map((c) => {
+        if (c.id !== id) return c;
+        let newVal = isAbsolute ? deltaOrValue : Number((c[field] + deltaOrValue).toFixed(2));
+        newVal = Math.max(0, Math.min(duration, newVal));
+
+        const updated = {
+          ...c,
+          [field]: newVal,
+          isEdited: true,
+        };
+        updated.duration = Number((updated.endTime - updated.startTime).toFixed(2));
+        return updated;
+      })
+    );
+    setIsSaved(false);
+  };
+
+  // Đặt lại (Undo/Reset) về trạng thái ban đầu
+  const handleResetCues = () => {
+    setCues(JSON.parse(JSON.stringify(initialCuesSnapshot)));
+    setIsSaved(false);
+    setNotification("Đã hoàn tác toàn bộ thay đổi mốc thời gian về ban đầu.");
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  // Lưu thay đổi
+  const handleSave = () => {
+    setInitialCuesSnapshot(JSON.parse(JSON.stringify(cues)));
+    setIsSaved(true);
+    setNotification("Đã lưu thành công các mốc thời gian phụ đề!");
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  // Thêm một câu phụ đề mới
+  const handleAddCue = () => {
+    const lastCue = cues[cues.length - 1];
+    const newStart = lastCue ? Number((lastCue.endTime + 0.3).toFixed(2)) : Number(currentTime.toFixed(2));
+    const newEnd = Number((newStart + 3.0).toFixed(2));
+
+    const newCue: CuratorSubtitleCue = {
+      id: `cue-${Date.now()}`,
+      cueIndex: cues.length + 1,
+      startTime: newStart,
+      endTime: newEnd,
+      duration: 3.0,
+      textJa: "新しい字幕テキストを入力してください。",
+      textVi: "Nhập nội dung phụ đề tiếng Việt...",
+      bunsetsuList: [],
+      confidenceScore: 1.0,
+      isEdited: true,
+    };
+
+    setCues([...cues, newCue]);
+    setSelectedCueId(newCue.id);
+    setIsSaved(false);
+  };
+
+  // Xóa câu phụ đề
+  const handleDeleteCue = (id: string) => {
+    const filtered = cues.filter((c) => c.id !== id).map((c, idx) => ({ ...c, cueIndex: idx + 1 }));
+    setCues(filtered);
+    if (selectedCueId === id) {
+      setSelectedCueId(filtered[0]?.id || null);
+    }
+    setIsSaved(false);
   };
 
   return (
@@ -207,25 +368,63 @@ export default function CuratorStudioPage() {
               )}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Kênh: {videoMeta?.channelName || "---"} • Thời lượng: {videoMeta?.durationFormatted || "--:--"}
+              Kênh: {videoMeta?.channelName || "---"} • Thời lượng: {videoMeta?.durationFormatted || "--:--"} • {cues.length} câu phụ đề
             </p>
           </div>
         </div>
 
+        {/* Action Header Buttons */}
         <div className="flex items-center gap-2">
-          <button className="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300">
-            Lưu thay đổi
+          {isDirty && (
+            <button
+              onClick={handleResetCues}
+              className="px-3 py-1.5 text-xs font-medium rounded-md border border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+              title="Khôi phục mốc thời gian ban đầu"
+            >
+              Hoàn tác (Reset)
+            </button>
+          )}
+          <button
+            onClick={handleSave}
+            disabled={!isDirty}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
+              isDirty
+                ? "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] hover:bg-[#5B8267]/20 font-semibold"
+                : "border-slate-300 dark:border-slate-700 text-slate-400 cursor-not-allowed"
+            }`}
+          >
+            {isSaved ? "Đã lưu ✓" : "Lưu mốc thời gian"}
           </button>
-          <button className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors">
+          <button className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors">
             Phê duyệt video
           </button>
         </div>
       </div>
 
+      {/* Notification Toast */}
+      {notification && (
+        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-700 rounded-lg text-xs font-medium text-emerald-800 dark:text-emerald-200 flex items-center justify-between">
+          <span>{notification}</span>
+          <button onClick={() => setNotification(null)} className="text-emerald-600 hover:underline">
+            Đóng
+          </button>
+        </div>
+      )}
+
+      {/* Warning Alert if there are overlap issues */}
+      {totalTimingIssues > 0 && (
+        <div className="p-3 bg-amber-50 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-700 rounded-lg text-xs font-medium text-amber-800 dark:text-amber-200 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span>⚠️ Phát hiện <strong>{totalTimingIssues} câu phụ đề</strong> bị lệch hoặc chồng lấn thời gian. Vui lòng căn chỉnh lại mốc Start/End time.</span>
+          </div>
+        </div>
+      )}
+
       {/* Main Studio 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Video Player & Audio Waveform Timeline */}
         <div className="lg:col-span-7 space-y-4">
+          {/* HTML5 Video Player */}
           <div className="bg-black rounded-lg overflow-hidden shadow border border-slate-800">
             {loading ? (
               <div className="w-full aspect-video bg-slate-900 animate-pulse flex items-center justify-center text-slate-500 text-xs">
@@ -250,52 +449,110 @@ export default function CuratorStudioPage() {
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-ping" />
-                Dạng sóng âm Audio (16kHz WAV ASR Whisper)
+                Dạng sóng âm Audio (16kHz WAV ASR Whisper) & Trục thời gian
               </span>
               <div className="text-xs font-mono font-semibold text-[#5B8267]">
                 {formatSeconds(currentTime)} / {formatSeconds(duration)}
               </div>
             </div>
 
+            {/* Canvas Waveform */}
             {loading ? (
               <div className="w-full h-24 bg-slate-200 dark:bg-slate-800 rounded animate-pulse" />
             ) : (
-              <canvas
-                ref={canvasRef}
-                width={700}
-                height={96}
-                className="w-full h-24 rounded bg-slate-950 cursor-pointer shadow-inner"
-              />
+              <div className="space-y-1.5">
+                <canvas
+                  ref={canvasRef}
+                  width={720}
+                  height={96}
+                  onClick={handleWaveformClick}
+                  className="w-full h-24 rounded bg-slate-950 cursor-pointer shadow-inner border border-slate-800"
+                  title="Click để nhảy mốc phát hoặc chọn câu phụ đề"
+                />
+
+                {/* Dải Timeline Mini Cues hiển thị các đoạn thoại bên dưới sóng âm */}
+                <div
+                  ref={timelineBarRef}
+                  className="w-full h-5 bg-slate-200 dark:bg-slate-950 rounded relative overflow-hidden text-[10px] select-none"
+                >
+                  {duration > 0 &&
+                    cuesWithOverlapStatus.map((cue) => {
+                      const leftPct = (cue.startTime / duration) * 100;
+                      const widthPct = Math.max(1, ((cue.endTime - cue.startTime) / duration) * 100);
+                      const isSelected = cue.id === selectedCueId;
+
+                      return (
+                        <div
+                          key={cue.id}
+                          onClick={() => {
+                            setSelectedCueId(cue.id);
+                            seekToTime(cue.startTime);
+                          }}
+                          style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                          className={`absolute top-0 bottom-0 cursor-pointer border-r border-black/20 flex items-center justify-center font-mono font-bold truncate px-0.5 transition-all ${
+                            cue.hasTimingIssue
+                              ? "bg-rose-500/80 text-white"
+                              : isSelected
+                              ? "bg-[#5B8267] text-white z-10 ring-1 ring-white"
+                              : "bg-[#5B8267]/30 hover:bg-[#5B8267]/50 text-slate-700 dark:text-slate-200"
+                          }`}
+                          title={`#${cue.cueIndex}: [${formatSeconds(cue.startTime)} - ${formatSeconds(cue.endTime)}]`}
+                        >
+                          #{cue.cueIndex}
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
             )}
 
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-2">
                 <button
                   onClick={togglePlay}
-                  className="px-3 py-1 text-xs font-medium rounded bg-[#5B8267]/15 hover:bg-[#5B8267]/25 text-[#5B8267] border border-[#5B8267]/40"
+                  className="px-3 py-1 text-xs font-medium rounded bg-[#5B8267]/15 hover:bg-[#5B8267]/25 text-[#5B8267] border border-[#5B8267]/40 transition-colors"
                 >
                   {isPlaying ? "Tạm dừng (Space)" : "Phát video (Space)"}
                 </button>
+                <button
+                  onClick={() => seekToTime(currentTime - 2)}
+                  className="px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  -2s
+                </button>
+                <button
+                  onClick={() => seekToTime(currentTime + 2)}
+                  className="px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  +2s
+                </button>
               </div>
               <span className="text-[11px] text-slate-500">
-                Nhấp chuột lên thanh sóng âm để nhảy thời gian
+                Click lên thanh sóng âm hoặc dải câu # để tua nhanh
               </span>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Subtitle Cue List */}
+        {/* Right Column: Subtitle Cue Timestamp Editor */}
         <div className="lg:col-span-5 flex flex-col space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-              Danh sách câu phụ đề ({videoMeta?.initialCues.length || 0})
+            <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+              <span>Trình biên tập Timestamp phụ đề</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-400">
+                {cues.length}
+              </span>
             </h2>
-            <span className="text-xs text-slate-500">
-              Nhật - Việt song ngữ
-            </span>
+            <button
+              onClick={handleAddCue}
+              className="text-xs px-2.5 py-1 rounded border border-[#5B8267] text-[#5B8267] hover:bg-[#5B8267]/10 font-medium transition-colors"
+            >
+              + Thêm câu phụ đề
+            </button>
           </div>
 
-          <div className="flex-1 max-h-[620px] overflow-y-auto space-y-3 pr-1">
+          {/* Danh sách thẻ Subtitle Cue */}
+          <div className="flex-1 max-h-[640px] overflow-y-auto space-y-3 pr-1">
             {loading ? (
               <div className="space-y-3">
                 {[1, 2, 3].map((i) => (
@@ -309,28 +566,174 @@ export default function CuratorStudioPage() {
                   </div>
                 ))}
               </div>
-            ) : (
-              videoMeta?.initialCues.map((cue) => (
-                <div
-                  key={cue.id}
-                  className="p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm hover:border-[#5B8267]/50 transition-colors space-y-2"
+            ) : cuesWithOverlapStatus.length === 0 ? (
+              <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 space-y-2">
+                <p className="text-sm text-slate-500">Chưa có câu phụ đề nào.</p>
+                <button
+                  onClick={handleAddCue}
+                  className="text-xs text-[#5B8267] hover:underline font-semibold"
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-medium text-slate-500 dark:text-slate-400">
-                      #{cue.cueIndex} [{formatSeconds(cue.startTime)} - {formatSeconds(cue.endTime)}]
-                    </span>
-                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-mono">
-                      ASR {Math.round((cue.confidenceScore || 0) * 100)}%
-                    </span>
+                  Nhấn vào đây để thêm câu đầu tiên
+                </button>
+              </div>
+            ) : (
+              cuesWithOverlapStatus.map((cue) => {
+                const isSelected = cue.id === selectedCueId;
+
+                return (
+                  <div
+                    key={cue.id}
+                    onClick={() => setSelectedCueId(cue.id)}
+                    className={`p-3.5 bg-white dark:bg-slate-900 rounded-lg border transition-all space-y-2.5 ${
+                      cue.hasTimingIssue
+                        ? "border-rose-400 dark:border-rose-700 bg-rose-50/20"
+                        : isSelected
+                        ? "border-[#5B8267] ring-1 ring-[#5B8267]/30 shadow-md"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                    }`}
+                  >
+                    {/* Header câu cue */}
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                          #{cue.cueIndex}
+                        </span>
+                        {cue.hasTimingIssue && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                            {cue.overlapMessage || "⚠️ Lệch mốc"}
+                          </span>
+                        )}
+                        {cue.isEdited && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                            Đã sửa
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            seekToTime(cue.startTime);
+                            if (videoRef.current) videoRef.current.play();
+                          }}
+                          className="px-2 py-0.5 text-[11px] rounded bg-slate-100 dark:bg-slate-800 hover:bg-[#5B8267]/20 hover:text-[#5B8267] text-slate-600 dark:text-slate-300 font-medium"
+                          title="Phát từ mốc bắt đầu của câu này"
+                        >
+                          ▶ Nghe lại
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteCue(cue.id);
+                          }}
+                          className="text-slate-400 hover:text-rose-600 text-xs px-1"
+                          title="Xóa câu phụ đề này"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Bộ chỉnh thời gian trực tiếp (Timestamp Controls) */}
+                    <div className="grid grid-cols-2 gap-3 p-2 bg-slate-50 dark:bg-slate-950/60 rounded border border-slate-200 dark:border-slate-800/80 text-xs">
+                      {/* Start Time Editor */}
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>Bắt đầu (Start)</span>
+                          <span className="font-mono font-semibold text-[#5B8267]">
+                            {formatSeconds(cue.startTime)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateCueTimestamp(cue.id, "startTime", -0.1);
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 text-[10px]"
+                            title="Lùi 0.1s"
+                          >
+                            -0.1s
+                          </button>
+                          <input
+                            type="number"
+                            step="0.1"
+                            value={cue.startTime}
+                            onChange={(e) => {
+                              updateCueTimestamp(cue.id, "startTime", parseFloat(e.target.value) || 0, true);
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full text-center font-mono py-0.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-xs focus:ring-1 focus:ring-[#5B8267] outline-none"
+                          />
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateCueTimestamp(cue.id, "startTime", 0.1);
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 text-[10px]"
+                            title="Tiến 0.1s"
+                          >
+                            +0.1s
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* End Time Editor */}
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>Kết thúc (End)</span>
+                          <span className="font-mono font-semibold text-[#5B8267]">
+                            {formatSeconds(cue.endTime)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateCueTimestamp(cue.id, "endTime", -0.1);
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 text-[10px]"
+                            title="Lùi 0.1s"
+                          >
+                            -0.1s
+                          </button>
+                          <input
+                            type="number"
+                            step="0.1"
+                            value={cue.endTime}
+                            onChange={(e) => {
+                              updateCueTimestamp(cue.id, "endTime", parseFloat(e.target.value) || 0, true);
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full text-center font-mono py-0.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-xs focus:ring-1 focus:ring-[#5B8267] outline-none"
+                          />
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateCueTimestamp(cue.id, "endTime", 0.1);
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 text-[10px]"
+                            title="Tiến 0.1s"
+                          >
+                            +0.1s
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Nội dung câu Nhật - Việt */}
+                    <div className="space-y-1 pt-1">
+                      <p className="text-sm font-medium text-slate-800 dark:text-slate-100 font-japanese leading-relaxed">
+                        {cue.textJa}
+                      </p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {cue.textVi}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-sm font-medium text-slate-800 dark:text-slate-100 font-japanese leading-relaxed">
-                    {cue.textJa}
-                  </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {cue.textVi}
-                  </p>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
