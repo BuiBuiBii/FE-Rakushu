@@ -183,3 +183,158 @@ export interface ReportFilterState {
   sortBy: "upvotes_desc" | "date_desc" | "priority_desc" | "date_asc";
 }
 
+// ==========================================
+// 4. LEARNER VIDEO & SUBTITLE STUDIO (Root 1)
+// ==========================================
+
+export type UniversalPartOfSpeech =
+  | "NOUN"   // Danh từ (Noun)
+  | "VERB"   // Động từ (Verb)
+  | "ADJ"    // Tính từ (Adjective)
+  | "ADV"    // Phó từ (Adverb)
+  | "PRON"   // Đại từ (Pronoun)
+  | "PROPN"  // Danh từ riêng (Proper Noun)
+  | "ADP"    // Giới từ / Trợ từ tiếp ngữ (Adposition / Postposition)
+  | "AUX"    // Trợ động từ (Auxiliary Verb)
+  | "CCONJ"  // Liên từ đẳng lập (Coordinating Conjunction)
+  | "SCONJ"  // Liên từ phụ thuộc (Subordinating Conjunction)
+  | "PART"   // Tiểu từ / Trợ từ (Particle)
+  | "PUNCT"  // Dấu câu (Punctuation)
+  | "SYM"    // Ký hiệu (Symbol)
+  | "NUM"    // Số từ (Numeral)
+  | "INTJ"   // Thán từ (Interjection)
+  | "DET"    // Chỉ từ (Determiner)
+  | "X";     // Chưa phân loại (Other)
+
+export type DependencyRelationType =
+  | "root"    // Gốc vị ngữ của câu (Vị ngữ chính)
+  | "nsubj"   // Chủ ngữ danh từ (Nominal Subject)
+  | "obj"     // Tân ngữ trực tiếp (Direct Object)
+  | "iobj"    // Tân ngữ gián tiếp (Indirect Object)
+  | "obl"     // Bổ ngữ trạng ngữ / Nơi chốn / Đối tượng hướng tới (Oblique)
+  | "advmod"  // Trạng từ bổ nghĩa (Adverbial Modifier)
+  | "amod"    // Tính từ bổ nghĩa danh từ (Adjectival Modifier)
+  | "acl"     // Mệnh đề định ngữ bổ nghĩa cho danh từ (Adnominal Clause)
+  | "compound"// Từ ghép (Compound word)
+  | "case"    // Trợ từ cách (Case-marking particle, e.g. は, が, を, に)
+  | "aux"     // Trợ động từ phụ thuộc (Auxiliary)
+  | "mark"    // Dấu hiệu liên từ phụ thuộc (Marker)
+  | "cc"      // Liên từ nối (Coordinating conjunction)
+  | "conj"    // Thành phần liên hợp (Conjunct)
+  | "punct"   // Dấu câu (Punctuation)
+  | "other";  // Quan hệ khác
+
+export interface CuratorToken {
+  id: string;
+  surface: string;            // Mặt chữ hiển thị (vd: 私, 猫, 好き)
+  lemma: string;              // Từ nguyên thể từ điển (vd: 私, 猫, 好きだ)
+  reading: string;            // Cách đọc Katakana/Hiragana (vd: わたし, ねこ, すき)
+  furigana?: string;          // Chuỗi Furigana hiển thị trên chữ Hán
+  romaji?: string;            // Phiên âm Latin (vd: watashi, neko, suki)
+  japanesePos: JapanesePartOfSpeech;  // Từ loại tiếng Nhật truyền thống (名詞, 動詞...)
+  universalPos: UniversalPartOfSpeech; // Chuẩn quốc tế UPOS (NOUN, VERB, ADJ...)
+  conjunctionCategory?: string; // Nhóm liên từ nếu có (接続詞)
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1";
+  vietnameseMeaning?: string; // Nghĩa tiếng Việt ngắn gọn
+  isOov?: boolean;            // Cờ đánh dấu từ mới ngoài từ điển chuẩn
+  tokenIndex: number;         // Thứ tự từ trong Bunsetsu
+}
+
+export interface CuratorBunsetsu {
+  id: string;
+  index: number;              // Thứ tự cụm trong câu (0, 1, 2...)
+  surfaceText: string;        // Toàn bộ cụm (vd: 私は, 猫が, 好きです)
+  tokens: CuratorToken[];     // Danh sách từ tố bóc tách
+  dependencyHeadIndex: number;// Chỉ số cụm cha mà cụm này phụ thuộc vào (-1 nếu là ROOT)
+  dependencyRelation: DependencyRelationType; // Quan hệ cú pháp (nsubj, obj, root...)
+  isRoot?: boolean;           // true nếu là gốc của câu
+}
+
+export interface CuratorSubtitleCue {
+  id: string;
+  cueIndex: number;
+  startTime: number;          // Mốc bắt đầu (giây, vd: 12.350)
+  endTime: number;            // Mốc kết thúc (giây, vd: 15.820)
+  duration: number;           // endTime - startTime
+  textJa: string;             // Câu tiếng Nhật hoàn chỉnh
+  textVi: string;             // Bản dịch tiếng Việt chuẩn
+  bunsetsuList: CuratorBunsetsu[]; // Danh sách các cụm Bunsetsu
+  hasTimingIssue?: boolean;   // Cờ cảnh báo lệch sóng âm hoặc chồng lấn
+  confidenceScore?: number;   // Độ tin cậy Whisper ASR (0.00 -> 1.00)
+  isEdited?: boolean;         // Đã được Curator chỉnh sửa thủ công
+}
+
+export interface VideoKeyframe {
+  timestamp: number;
+  imageUrl: string;
+  label?: string;
+}
+
+export interface VideoMediaAssets {
+  videoSourceUrl: string;     // URL video gốc MP4/WebM
+  audioTrackUrl: string;      // URL audio sạch tách riêng 16kHz WAV mono cho Whisper
+  waveformPeaks: number[];    // Mảng dữ liệu biên độ sóng âm (0.0 -> 1.0)
+  waveformDuration: number;   // Tổng thời lượng audio (giây)
+  keyframes: VideoKeyframe[]; // Ảnh chụp keyframe tại các mốc giây
+  fileSizeBytes?: number;
+  audioChannels?: number;     // 1 (mono)
+  sampleRateHz?: number;      // 16000
+}
+
+export type LearnerVideoStatus =
+  | "pending"       // Chờ duyệt / Vừa tải lên
+  | "processing"    // AI Whisper & GiNZA đang phân tích
+  | "in_review"     // Curator đang kiểm định
+  | "approved"      // Đã duyệt & Phát hành cho học viên
+  | "rejected";     // Từ chối (Lỗi bản quyền, chất lượng kém)
+
+export interface LearnerVideo {
+  id: string;
+  title: string;
+  description?: string;
+  thumbnailUrl: string;
+  durationSeconds: number;
+  durationFormatted: string;  // Vd: "03:45"
+  status: LearnerVideoStatus;
+
+  // Thể loại & Trình độ
+  categoryId: string;         // Khóa ngoại ContentCategory (vd: "anime", "news", "vlog")
+  categoryName: string;
+  proficiencyLevel: "N5" | "N4" | "N3" | "N2" | "N1";
+
+  // Người đăng (Learner)
+  uploaderId: string;
+  uploaderName: string;
+  uploaderAvatar?: string;
+  createdAt: string;
+  updatedAt: string;
+
+  // Thống kê & Kiểm định
+  totalCues: number;
+  totalTokens: number;
+  cuesNeedingReview: number;  // Số câu có cảnh báo lệch nhịp hoặc OOV
+  curatedBy?: string;
+  curatedAt?: string;
+
+  // Dữ liệu chi tiết đa phương tiện & phụ đề
+  mediaAssets?: VideoMediaAssets;
+  cues?: CuratorSubtitleCue[];
+}
+
+export interface LearnerVideoMetrics {
+  totalVideos: number;
+  pendingReview: number;
+  timingIssuesCount: number;
+  approvedCount: number;
+  avgCuratingTimeMinutes: number;
+}
+
+export interface LearnerVideoFilterState {
+  searchQuery: string;
+  status: "all" | LearnerVideoStatus;
+  categoryId: "all" | string;
+  proficiencyLevel: "all" | "N5" | "N4" | "N3" | "N2" | "N1";
+  sortBy: "date_desc" | "duration_desc" | "issues_desc" | "date_asc";
+}
+
+
