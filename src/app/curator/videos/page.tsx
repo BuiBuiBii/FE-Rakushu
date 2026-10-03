@@ -1,5 +1,8 @@
+"use client";
+
 // src/app/curator/videos/page.tsx
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 
 // Simple mock data for KPI cards – replace with real API later
 const kpis = [
@@ -157,7 +160,14 @@ export default function CuratorVideosPage() {
                   <td className="px-4 py-2">
                     <img src={video.thumbnailUrl} alt="thumb" className="w-20 h-auto rounded" />
                   </td>
-                  <td className="px-4 py-2 font-medium text-slate-800 dark:text-white">{video.title}</td>
+                  <td className="px-4 py-2 font-medium text-slate-800 dark:text-white">
+                    <Link
+                      href={`/curator/videos/${video.id}`}
+                      className="hover:text-[#5B8267] transition-colors hover:underline"
+                    >
+                      {video.title}
+                    </Link>
+                  </td>
                   <td className="px-4 py-2">{video.category}</td>
                   <td className="px-4 py-2">{video.proficiency}</td>
                   <td className="px-4 py-2">{video.duration}</td>
