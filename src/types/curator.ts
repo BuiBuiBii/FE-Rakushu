@@ -338,3 +338,94 @@ export interface LearnerVideoFilterState {
 }
 
 
+
+/**
+ * Represents a content category such as anime, news, vlog, or business.
+ */
+export interface ContentCategory {
+  id: string;
+  /** Short code identifier, e.g. "anime", "news" */
+  code: string;
+  nameJa: string;
+  nameVi: string;
+  description?: string;
+  /** Hex or CSS color for badge */
+  badgeColor: string;
+  /** Icon name or URL */
+  icon: string;
+  activePoliciesCount: number;
+  totalVideosCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Supported ASR model identifiers. */
+export type AsrModelType = "whisper-large-v3" | "whisper-medium" | "faster-whisper-japanese";
+
+/** Configuration for an ASR model. */
+export interface AsrModelConfig {
+  modelType: AsrModelType;
+  temperature: number;
+  initialPrompt: string;
+  noSpeechThreshold: number;
+  language: "ja";
+}
+
+/** Tokenizer engine options. */
+export type TokenizerEngine = "ginza-electra" | "sudachi-py";
+/** Tokenizer split mode options. */
+export type SplitMode = "A" | "B" | "C";
+/** Configuration for the NLP tokenizer. */
+export interface NlpTokenizerConfig {
+  engine: TokenizerEngine;
+  splitMode: SplitMode;
+  includeFurigana: boolean;
+  enableRomaji: boolean;
+}
+
+/** Processing policy linking a category with ASR/NLP settings. */
+export interface ProcessingPolicy {
+  id: string;
+  name: string;
+  categoryId: string;
+  asrConfig: AsrModelConfig;
+  nlpConfig: NlpTokenizerConfig;
+  slangSensitivity: "low" | "medium" | "high";
+  targetProficiency: "all" | "N5" | "N4" | "N3" | "N2" | "N1";
+  isDefault: boolean;
+  status: "active" | "draft" | "archived";
+}
+
+
+/** Mapping between a policy and a knowledge type. */
+export interface PolicyKnowledgeMapping {
+  id: string;
+  policyId: string;
+  knowledgeType: KnowledgeType;
+  priorityOrder: number;
+  isEnabled: boolean;
+}
+
+/** Summary statistics for dashboard KPI cards – category level. */
+export interface CategoryMetrics {
+  totalVideos: number;
+  activePolicies: number;
+  pendingVideos: number;
+}
+
+/** Summary statistics for dashboard KPI cards – policy level. */
+export interface PolicyMetrics {
+  totalVideos: number;
+  pendingApproval: number;
+  approvedVideos: number;
+}
+
+/** Filter state for categories & policies page. */
+export interface CategoryFilterState {
+  /** Text entered in the search box. */
+  searchQuery: string;
+  /** Category status filter. */
+  status: "all" | "active" | "draft" | "archived";
+  /** Optional filter for policy status. */
+  policyStatus?: "all" | "active" | "draft" | "archived";
+}
