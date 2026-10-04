@@ -474,7 +474,8 @@ function CategoriesContent() {
     setIsDrawerOpen(true);
   };
 
-  const handleDrawerSave = (updated: ProcessingPolicy) => {
+  const handleDrawerSave = (updated: ProcessingPolicy, _mappings: import("@/types/curator").PolicyKnowledgeMapping[]) => {
+    // _mappings can be persisted to a backend later; for now we only update the policy in state
     setPolicies((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     setIsDrawerOpen(false);
     setEditingPolicy(null);
