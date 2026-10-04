@@ -142,12 +142,6 @@ export const ProfileTimeFilterPopup: React.FC<ProfileTimeFilterPopupProps> = ({
         }`}
         title="Lọc thời gian học theo tháng, năm hoặc toàn bộ thời gian"
       >
-        {/* Live session active dot */}
-        <span className="relative flex h-2 w-2">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-        </span>
-
         <Calendar className="w-3.5 h-3.5 text-[#5B8267]" />
 
         <span className="truncate max-w-[170px] sm:max-w-none">{getDisplayLabel()}</span>
@@ -177,34 +171,6 @@ export const ProfileTimeFilterPopup: React.FC<ProfileTimeFilterPopupProps> = ({
             >
               <X className="w-3.5 h-3.5" />
             </button>
-          </div>
-
-          {/* Active Session Live Banner */}
-          <div className="mx-4 mt-3 p-3 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/20 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="relative flex h-2.5 w-2.5 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    Phiên học hôm nay
-                  </span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#5B8267] text-white font-extrabold uppercase">
-                    Active
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
-                  Đã tích lũy {activeSessionMinutes} phút immersion trong phiên hiện tại
-                </p>
-              </div>
-            </div>
-            <div className="text-right shrink-0">
-              <span className="text-xs font-black text-[#5B8267] dark:text-emerald-400 font-mono">
-                +{activeSessionMinutes}m
-              </span>
-            </div>
           </div>
 
           {/* Scope Segmented Control */}

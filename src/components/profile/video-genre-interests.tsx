@@ -1,16 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   TrendingUp,
   Clock,
   Tv,
-  Sparkles,
   BarChart3,
-  Calendar,
-  CheckCircle2,
-  Flame,
-  Award,
+  ArrowRight,
+  PieChart,
+  Sparkles,
 } from "lucide-react";
 import { GenreWatchStat, TimeFilterOption } from "@/types/profile";
 import { ProfileTimeFilterPopup } from "./profile-time-filter-popup";
@@ -38,14 +37,13 @@ export const GenreWatchStatistics: React.FC<GenreWatchStatisticsProps> = ({
 }) => {
   const [selectedGenreId, setSelectedGenreId] = useState<string | null>(null);
 
-  // Compute total videos
   const totalVideos = stats.reduce((acc, curr) => acc + curr.videoCount, 0);
   const displayHours = filteredHours ?? totalImmersionHours;
 
   return (
-    <section className="space-y-4">
+    <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
       {/* 1. Section Header & Overall Summary Badges */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
             <TrendingUp className="w-3.5 h-3.5" />
@@ -55,13 +53,12 @@ export const GenreWatchStatistics: React.FC<GenreWatchStatisticsProps> = ({
             Phân bổ thời gian Immersion theo thể loại
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
-            Thống kê chi tiết số lượng video đã xem và thời gian học thực tế {periodLabel ? `cho ${periodLabel}` : "dựa trên thời lượng video"}.
+            Tỷ trọng thời gian học thực tế theo từng thể loại yêu thích.
           </p>
         </div>
 
-        {/* Overview KPI Badges + Time Filter */}
+        {/* Overview Badges + Filter */}
         <div className="flex items-center flex-wrap gap-2 text-xs font-semibold shrink-0">
-          {/* Time Filter Popup Button */}
           {currentFilter && onFilterChange && (
             <ProfileTimeFilterPopup
               currentFilter={currentFilter}
@@ -73,13 +70,13 @@ export const GenreWatchStatistics: React.FC<GenreWatchStatisticsProps> = ({
             />
           )}
 
-          <div className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-2xs flex items-center gap-1.5">
+          <div className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
             <span>
               Tổng: <strong className="text-slate-900 dark:text-white">{displayHours} giờ</strong>
             </span>
           </div>
-          <div className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-2xs flex items-center gap-1.5">
+          <div className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
             <Tv className="w-3.5 h-3.5 text-[#2E90D9]" />
             <span>
               Tổng: <strong className="text-slate-900 dark:text-white">{totalVideos} video</strong>
@@ -89,19 +86,19 @@ export const GenreWatchStatistics: React.FC<GenreWatchStatisticsProps> = ({
       </div>
 
       {/* 2. Interactive Segmented Progress Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+      <div className="space-y-3 pt-1">
         <div className="flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200">
             <BarChart3 className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>Tỷ trọng thời lượng học theo thể loại</span>
+            <span>Tỷ trọng thời lượng học ({periodLabel || "Tháng này"})</span>
           </div>
           <span className="text-[11px] font-medium text-slate-400">
-            Dựa trên {displayHours} giờ học thực tế {periodLabel ? `(${periodLabel})` : ""}
+            {displayHours} giờ học thực tế
           </span>
         </div>
 
         {/* Segmented Timeline Bar */}
-        <div className="w-full h-3.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex shadow-inner">
+        <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex shadow-inner">
           {stats.map((genre) => {
             const colorClass =
               genre.accentColor === "matcha"
@@ -131,8 +128,8 @@ export const GenreWatchStatistics: React.FC<GenreWatchStatisticsProps> = ({
           })}
         </div>
 
-        {/* Segment Legend with Time & Percentage */}
-        <div className="flex items-center flex-wrap gap-x-5 gap-y-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800/80">
+        {/* Concise Genre Summary Pills */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2">
           {stats.map((genre) => {
             const dotClass =
               genre.accentColor === "matcha"
@@ -148,153 +145,52 @@ export const GenreWatchStatistics: React.FC<GenreWatchStatisticsProps> = ({
             const isHighlighted = selectedGenreId === genre.id;
 
             return (
-              <button
+              <div
                 key={genre.id}
-                type="button"
                 onMouseEnter={() => setSelectedGenreId(genre.id)}
                 onMouseLeave={() => setSelectedGenreId(null)}
-                onClick={() =>
-                  setSelectedGenreId((prev) => (prev === genre.id ? null : genre.id))
-                }
-                className={`flex items-center gap-2 font-medium transition-all text-left ${
+                className={`p-3 rounded-xl border transition-all text-left space-y-1 ${
                   isHighlighted
-                    ? "scale-105 font-bold text-slate-900 dark:text-white"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                    ? "bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 shadow-xs"
+                    : "bg-slate-50/50 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800"
                 }`}
               >
-                <span className={`w-2.5 h-2.5 rounded-full ${dotClass} shrink-0`} />
-                <span>{genre.name}</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100 font-mono">
-                  {genre.percentage}%
-                </span>
-                <span className="text-[11px] text-slate-400 hidden sm:inline">
-                  ({genre.timeFormatted})
-                </span>
-              </button>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 truncate">
+                    <span className={`w-2 h-2 rounded-full ${dotClass} shrink-0`} />
+                    <span className="truncate">{genre.name.split("&")[0].trim()}</span>
+                  </span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white text-[11px]">
+                    {genre.percentage}%
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>{genre.timeFormatted}</span>
+                  <span>{genre.videoCount} video</span>
+                </div>
+              </div>
             );
           })}
         </div>
       </div>
 
-      {/* 3. Detailed Information Cards for Each Genre Watched */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
-        {stats.map((genre) => {
-          const isHighlighted = selectedGenreId === genre.id;
+      {/* 3. PROMINENT NAVIGATION BUTTON to the dedicated screen */}
+      <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Xem biểu đồ tròn chi tiết và danh sách tất cả video đã học theo thể loại trên màn hình riêng biệt.
+        </p>
 
-          const borderAccent =
-            genre.accentColor === "matcha"
-              ? "border-[#5B8267]"
-              : genre.accentColor === "sky"
-              ? "border-[#2E90D9]"
-              : genre.accentColor === "amber"
-              ? "border-[#E8A33D]"
-              : genre.accentColor === "gray"
-              ? "border-[#4A6B82]"
-              : "border-[#DC2626]";
-
-          const bgBadge =
-            genre.accentColor === "matcha"
-              ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400"
-              : genre.accentColor === "sky"
-              ? "bg-[#2E90D9]/10 text-[#2E90D9] dark:text-sky-400"
-              : genre.accentColor === "amber"
-              ? "bg-[#E8A33D]/10 text-[#E8A33D] dark:text-amber-400"
-              : genre.accentColor === "gray"
-              ? "bg-[#4A6B82]/10 text-[#4A6B82] dark:text-slate-300"
-              : "bg-red-500/10 text-red-600 dark:text-red-400";
-
-          const progressBg =
-            genre.accentColor === "matcha"
-              ? "bg-[#5B8267]"
-              : genre.accentColor === "sky"
-              ? "bg-[#2E90D9]"
-              : genre.accentColor === "amber"
-              ? "bg-[#E8A33D]"
-              : genre.accentColor === "gray"
-              ? "bg-[#4A6B82]"
-              : "bg-[#DC2626]";
-
-          return (
-            <div
-              key={genre.id}
-              onMouseEnter={() => setSelectedGenreId(genre.id)}
-              onMouseLeave={() => setSelectedGenreId(null)}
-              className={`rounded-2xl p-4 bg-white dark:bg-slate-900 border transition-all duration-200 shadow-xs flex flex-col justify-between space-y-3.5 ${
-                isHighlighted
-                  ? `border-2 ${borderAccent} shadow-md -translate-y-0.5`
-                  : "border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
-              }`}
-            >
-              {/* Card Header: Genre & Japanese Subtitle */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-bold font-japanese uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                    {genre.japaneseName}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${bgBadge}`}>
-                    {genre.percentage}%
-                  </span>
-                </div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                  {genre.name}
-                </h3>
-              </div>
-
-              {/* Time Spent (Prominent Metric) */}
-              <div className="space-y-1 pt-0.5">
-                <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-slate-400" />
-                  <span>Thời gian học đã xem:</span>
-                </div>
-                <div className="text-lg font-black text-slate-900 dark:text-white tracking-tight">
-                  {genre.timeFormatted}
-                </div>
-
-                {/* Progress bar showing proportion */}
-                <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mt-1.5">
-                  <div
-                    className={`h-full rounded-full ${progressBg}`}
-                    style={{ width: `${(genre.percentage / 38.1) * 100}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Detailed Breakdown: Videos Count & Averages */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
-                {/* Videos Watched */}
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                    <Tv className="w-3 h-3 text-slate-400" />
-                    <span>Số video:</span>
-                  </span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {genre.videoCount} video
-                  </span>
-                </div>
-
-                {/* Average Duration per video */}
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Thời lượng TB:</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 font-mono text-[11px]">
-                    {genre.averageDuration}
-                  </span>
-                </div>
-              </div>
-
-              {/* Card Footer: Last Watched */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
-                <span>Xem gần nhất:</span>
-                <span className="font-medium text-slate-600 dark:text-slate-300">
-                  {genre.lastWatchedText}
-                </span>
-              </div>
-            </div>
-          );
-        })}
+        <Link
+          href="/profile/stats"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-xs hover:shadow-md transition-all shrink-0 group"
+        >
+          <PieChart className="w-4 h-4 text-emerald-100" />
+          <span>Xem chi tiết & danh sách video theo thể loại</span>
+          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+        </Link>
       </div>
     </section>
   );
 };
 
-// Also export as VideoGenreInterests for backwards compatibility
 export const VideoGenreInterests = GenreWatchStatistics;

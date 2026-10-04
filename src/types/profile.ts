@@ -88,3 +88,49 @@ export interface RecentlyWatchedVideo {
   lastWatched?: string;
   videoHref?: string;
 }
+
+export interface GenreWatchedVideo {
+  id: string;
+  genreId: string;
+  title: string;
+  japaneseTitle?: string;
+  thumbnail: string;
+  duration: string;
+  channelName?: string;
+  jlptLevel?: string;
+  tags?: {
+    label: string;
+    variant: "vlog" | "culture" | "news" | "anime" | "default";
+  }[];
+  progressPercent?: number;
+  isCompleted?: boolean;
+  lastWatched?: string;
+  videoHref?: string;
+}
+
+export interface SavedVideo {
+  id: string;
+  title: string;
+  japaneseTitle?: string;
+  thumbnail: string;
+  duration: string;
+  channelName?: string;
+  jlptLevel?: string;
+  genre: string;
+  savedDate: string;
+  seriesId?: string;
+  videoHref?: string;
+}
+
+export interface LearnerSeries {
+  id: string;
+  title: string;
+  description: string;
+  coverThumbnail: string;
+  tags: string[];
+  createdAt: string;
+  videoIds: string[];
+  accentColor?: "matcha" | "sky" | "amber";
+}
+
+

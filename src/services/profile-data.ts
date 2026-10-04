@@ -5,6 +5,9 @@ import {
   RecentlyWatchedVideo,
   TimeFilterOption,
   CategoryWithCuratedVideos,
+  GenreWatchedVideo,
+  SavedVideo,
+  LearnerSeries,
 } from "@/types/profile";
 
 export const MOCK_USER_PROFILE: UserProfile = {
@@ -586,6 +589,503 @@ export const MOCK_RECENT_VIDEOS: RecentlyWatchedVideo[] = [
     videoHref: "/watch/demo",
   },
 ];
+
+export const MOCK_SAVED_VIDEOS: SavedVideo[] = [
+  {
+    id: "saved-1",
+    title: "Jujutsu Kaisen · Shibuya Incident: Phân tích khẩu ngữ chiến đấu & đời thường",
+    japaneseTitle: "呪術廻戦 · 渋谷事変のセリフ解説",
+    thumbnail:
+      "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80",
+    duration: "18:24",
+    channelName: "MAPPA Anime Channel",
+    jlptLevel: "N3",
+    genre: "anime",
+    savedDate: "Hôm nay, 09:15",
+    seriesId: "series-1",
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-2",
+    title: "Frieren: Pháp Sư Tiễn Táng · Từ ngữ tao nhã & triết lý thời gian",
+    japaneseTitle: "葬送のフリーレン · 時間の哲学と美しい日本語",
+    thumbnail:
+      "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=800&auto=format&fit=crop&q=80",
+    duration: "23:40",
+    channelName: "TOHO Animation",
+    jlptLevel: "N2",
+    genre: "anime",
+    savedDate: "Hôm qua",
+    seriesId: "series-1",
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-3",
+    title: "Spy x Family: Giao tiếp gia đình vui nhộn & tiếng lóng đáng yêu",
+    japaneseTitle: "SPY×FAMILY · アーニャの可愛い日常会話",
+    thumbnail:
+      "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=800&auto=format&fit=crop&q=80",
+    duration: "14:15",
+    channelName: "Crunchyroll JP",
+    jlptLevel: "N4",
+    genre: "anime",
+    savedDate: "2 ngày trước",
+    seriesId: "series-1",
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-4",
+    title: "Một ngày mưa tại Nakameguro: Đi dạo cafe & gọi đồ uống bằng tiếng Nhật",
+    japaneseTitle: "中目黒の雨の日Vlog · カフェ巡りと日常会話",
+    thumbnail:
+      "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=800&auto=format&fit=crop&q=80",
+    duration: "15:30",
+    channelName: "Tokyo Cafe Walk",
+    jlptLevel: "N4",
+    genre: "vlog",
+    savedDate: "3 ngày trước",
+    seriesId: "series-2",
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-5",
+    title: "Dạo quanh khu phố cổ Shimokitazawa: Săn đồ vintage & cách hỏi giá tự nhiên",
+    japaneseTitle: "下北沢古着屋巡り · 値段を聞くナチュラルな表現",
+    thumbnail:
+      "https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=800&auto=format&fit=crop&q=80",
+    duration: "12:45",
+    channelName: "Yuka's Daily Life",
+    jlptLevel: "N4",
+    genre: "vlog",
+    savedDate: "4 ngày trước",
+    seriesId: "series-2",
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-6",
+    title: "Khám phá siêu thị Nhật Bản lúc 20h: Săn giảm giá Bento & từ vựng các món ăn",
+    japaneseTitle: "夜8時の日本のスーパーマーケット · 半額シールと食材単語",
+    thumbnail:
+      "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80",
+    duration: "10:20",
+    channelName: "Ken in Tokyo",
+    jlptLevel: "N5",
+    genre: "vlog",
+    savedDate: "5 ngày trước",
+    seriesId: "series-2",
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-7",
+    title: "Nghệ thuật Trà Đạo Urasenke: Tinh thần Wabi-Sabi & các quy tắc lễ nghi",
+    japaneseTitle: "裏千家の茶道美術 · わびさびの精神とおもてなし",
+    thumbnail:
+      "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=800&auto=format&fit=crop&q=80",
+    duration: "22:15",
+    channelName: "Kyoto Cultural Heritage",
+    jlptLevel: "N2",
+    genre: "culture",
+    savedDate: "6 ngày trước",
+    seriesId: undefined, // Chưa ghép vào series nào
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-8",
+    title: "Bản tin NHK News 7: Xu hướng kinh tế & thị trường lao động Nhật Bản 2026",
+    japaneseTitle: "NHKニュース7 · 2026年日本経済と雇用動向の最新分析",
+    thumbnail:
+      "https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=800&auto=format&fit=crop&q=80",
+    duration: "09:30",
+    channelName: "NHK World-Japan",
+    jlptLevel: "N2",
+    genre: "news",
+    savedDate: "1 tuần trước",
+    seriesId: undefined, // Chưa ghép vào series nào
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-9",
+    title: "YOASOBI - 'Idol': Phân tích ngữ nghĩa ca từ & biện pháp tu từ ẩn dụ",
+    japaneseTitle: "YOASOBI『アイドル』の歌詞解釈と高度な比喩表現",
+    thumbnail:
+      "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80",
+    duration: "08:40",
+    channelName: "J-Lyric Studio",
+    jlptLevel: "N3",
+    genre: "music",
+    savedDate: "1 tuần trước",
+    seriesId: "series-2",
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-10",
+    title: "Đi tàu điện ngầm Yamanote Line: Biển báo & âm thanh phát thanh ga Tokyo",
+    japaneseTitle: "山手線の旅 · 駅アナウンスと乗り換え表現",
+    thumbnail:
+      "https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=800&auto=format&fit=crop&q=80",
+    duration: "11:20",
+    channelName: "Japan Transit Walk",
+    jlptLevel: "N4",
+    genre: "vlog",
+    savedDate: "1 tuần trước",
+    seriesId: "series-2",
+    videoHref: "/watch/demo",
+  },
+];
+
+export const MOCK_LEARNER_SERIES: LearnerSeries[] = [
+  {
+    id: "series-1",
+    title: "Hội thoại Anime & Tiếng lóng đời thường",
+    description:
+      "Tuyển tập các đoạn đối thoại biểu cảm tự nhiên từ Jujutsu Kaisen, Frieren, Spy x Family để luyện shadow và bắt chước ngữ điệu nhân vật.",
+    coverThumbnail:
+      "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80",
+    tags: ["#Anime", "#HoiThoai", "#JLPT_N3"],
+    createdAt: "2 tuần trước",
+    videoIds: ["saved-1", "saved-2", "saved-3"],
+    accentColor: "matcha",
+  },
+  {
+    id: "series-2",
+    title: "Vlog đời sống Tokyo & Giao tiếp thực tế",
+    description:
+      "Tình huống thực tế khi đi quán cà phê, săn đồ vintage, đi siêu thị ban đêm tại Tokyo giúp tự tin giao tiếp khi sang Nhật.",
+    coverThumbnail:
+      "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=800&auto=format&fit=crop&q=80",
+    tags: ["#TokyoLife", "#CafeVlog", "#N4_N5"],
+    createdAt: "3 ngày trước",
+    videoIds: ["saved-4", "saved-5", "saved-6", "saved-7", "saved-8", "saved-9", "saved-10"],
+    accentColor: "sky",
+  },
+];
+
+export function getSeriesById(id: string): LearnerSeries | undefined {
+  return MOCK_LEARNER_SERIES.find((s) => s.id === id);
+}
+
+export function getVideosForSeries(seriesId: string): SavedVideo[] {
+  const series = getSeriesById(seriesId);
+  if (!series) return [];
+  return MOCK_SAVED_VIDEOS.filter((v) => series.videoIds.includes(v.id));
+}
+
+export const MOCK_GENRE_WATCHED_VIDEOS: Record<string, GenreWatchedVideo[]> = {
+  anime: [
+    {
+      id: "anime-w1",
+      genreId: "anime",
+      title: "Jujutsu Kaisen · Shibuya Incident: Phân tích khẩu ngữ chiến đấu & đời thường",
+      japaneseTitle: "呪術廻戦 · 渋谷事変のセリフ解説",
+      thumbnail:
+        "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80",
+      duration: "18:24",
+      channelName: "MAPPA Anime Channel",
+      jlptLevel: "N3",
+      tags: [
+        { label: "Anime", variant: "anime" },
+        { label: "N3", variant: "default" },
+      ],
+      progressPercent: 85,
+      isCompleted: false,
+      lastWatched: "Hôm nay, 09:15",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "anime-w2",
+      genreId: "anime",
+      title: "Frieren: Pháp Sư Tiễn Táng · Từ ngữ tao nhã & triết lý thời gian",
+      japaneseTitle: "葬送のフリーレン · 時間の哲学と美しい日本語",
+      thumbnail:
+        "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=800&auto=format&fit=crop&q=80",
+      duration: "23:40",
+      channelName: "TOHO Animation",
+      jlptLevel: "N2",
+      tags: [
+        { label: "Anime", variant: "anime" },
+        { label: "N2", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "Hôm qua, 21:30",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "anime-w3",
+      genreId: "anime",
+      title: "Spy x Family: Giao tiếp gia đình vui nhộn & tiếng lóng đáng yêu của Anya",
+      japaneseTitle: "SPY×FAMILY · アーニャの可愛い日常会話",
+      thumbnail:
+        "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=800&auto=format&fit=crop&q=80",
+      duration: "14:15",
+      channelName: "Crunchyroll JP",
+      jlptLevel: "N4",
+      tags: [
+        { label: "Anime", variant: "anime" },
+        { label: "N4", variant: "default" },
+      ],
+      progressPercent: 60,
+      isCompleted: false,
+      lastWatched: "2 ngày trước",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "anime-w4",
+      genreId: "anime",
+      title: "Chainsaw Man · Hội thoại tốc độ cao & khẩu ngữ giới trẻ hiện đại",
+      japaneseTitle: "チェンソーマン · スピード感ある現代の若者言葉",
+      thumbnail:
+        "https://images.unsplash.com/photo-1563089145-599997674d42?w=800&auto=format&fit=crop&q=80",
+      duration: "21:10",
+      channelName: "MAPPA Official",
+      jlptLevel: "N3",
+      tags: [
+        { label: "Anime", variant: "anime" },
+        { label: "N3", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "4 ngày trước",
+      videoHref: "/watch/demo",
+    },
+  ],
+  vlog: [
+    {
+      id: "vlog-w1",
+      genreId: "vlog",
+      title: "Một ngày mưa tại Nakameguro: Đi dạo cafe & gọi đồ uống bằng tiếng Nhật",
+      japaneseTitle: "中目黒の雨の日Vlog · カフェ巡りと日常会話",
+      thumbnail:
+        "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=800&auto=format&fit=crop&q=80",
+      duration: "15:30",
+      channelName: "Tokyo Cafe Walk",
+      jlptLevel: "N4",
+      tags: [
+        { label: "Vlog", variant: "vlog" },
+        { label: "N4", variant: "default" },
+      ],
+      progressPercent: 70,
+      isCompleted: false,
+      lastWatched: "Hôm nay, 08:30",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "vlog-w2",
+      genreId: "vlog",
+      title: "Dạo quanh khu phố cổ Shimokitazawa: Săn đồ vintage & cách hỏi giá tự nhiên",
+      japaneseTitle: "下北沢古着屋巡り · 値段を聞くナチュラルな表現",
+      thumbnail:
+        "https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=800&auto=format&fit=crop&q=80",
+      duration: "12:45",
+      channelName: "Yuka's Daily Life",
+      jlptLevel: "N4",
+      tags: [
+        { label: "Vlog", variant: "vlog" },
+        { label: "N4", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "Hôm qua",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "vlog-w3",
+      genreId: "vlog",
+      title: "Khám phá siêu thị Nhật Bản lúc 20h: Săn giảm giá Bento & từ vựng các món ăn",
+      japaneseTitle: "夜8時の日本のスーパーマーケット · 半額シールと食材単語",
+      thumbnail:
+        "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80",
+      duration: "10:20",
+      channelName: "Ken in Tokyo",
+      jlptLevel: "N5",
+      tags: [
+        { label: "Vlog", variant: "vlog" },
+        { label: "N5", variant: "default" },
+      ],
+      progressPercent: 90,
+      isCompleted: false,
+      lastWatched: "3 ngày trước",
+      videoHref: "/watch/demo",
+    },
+  ],
+  culture: [
+    {
+      id: "culture-w1",
+      genreId: "culture",
+      title: "Nghệ thuật Trà Đạo Urasenke: Tinh thần Wabi-Sabi & các quy tắc lễ nghi",
+      japaneseTitle: "裏千家の茶道美術 · わびさびの精神とおもてなし",
+      thumbnail:
+        "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=800&auto=format&fit=crop&q=80",
+      duration: "22:15",
+      channelName: "Kyoto Cultural Heritage",
+      jlptLevel: "N2",
+      tags: [
+        { label: "Văn hóa", variant: "culture" },
+        { label: "N2", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "Hôm qua",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "culture-w2",
+      genreId: "culture",
+      title: "Lịch sử chùa Vàng Kinkaku-ji: Khám phá kiến trúc Muromachi & từ ngữ lịch sử",
+      japaneseTitle: "金閣寺の歴史と室町時代の建築美学",
+      thumbnail:
+        "https://images.unsplash.com/photo-1528164344705-475426879c0d?w=800&auto=format&fit=crop&q=80",
+      duration: "16:50",
+      channelName: "Japan Travel Guide",
+      jlptLevel: "N3",
+      tags: [
+        { label: "Văn hóa", variant: "culture" },
+        { label: "N3", variant: "default" },
+      ],
+      progressPercent: 45,
+      isCompleted: false,
+      lastWatched: "3 ngày trước",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "culture-w3",
+      genreId: "culture",
+      title: "Nghệ nhân rèn kiếm Samurai Katana: Từ vựng thủ công truyền thống Shokunin",
+      japaneseTitle: "日本刀の刀匠たち · 職人精神と玉鋼の鍛造",
+      thumbnail:
+        "https://images.unsplash.com/photo-1528164344705-475426879c0d?w=800&auto=format&fit=crop&q=80",
+      duration: "19:10",
+      channelName: "Nippon Craft Channel",
+      jlptLevel: "N2",
+      tags: [
+        { label: "Văn hóa", variant: "culture" },
+        { label: "N2", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "5 ngày trước",
+      videoHref: "/watch/demo",
+    },
+  ],
+  news: [
+    {
+      id: "news-w1",
+      genreId: "news",
+      title: "Bản tin NHK News 7: Xu hướng kinh tế & thị trường lao động Nhật Bản 2026",
+      japaneseTitle: "NHKニュース7 · 2026年日本経済と雇用動向の最新分析",
+      thumbnail:
+        "https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=800&auto=format&fit=crop&q=80",
+      duration: "09:30",
+      channelName: "NHK World-Japan",
+      jlptLevel: "N2",
+      tags: [
+        { label: "Tin tức", variant: "news" },
+        { label: "N2", variant: "default" },
+      ],
+      progressPercent: 80,
+      isCompleted: false,
+      lastWatched: "3 ngày trước",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "news-w2",
+      genreId: "news",
+      title: "Thời sự công nghệ: Trí tuệ nhân tạo AI và sự chuyển đổi số tại các tập đoàn Nhật",
+      japaneseTitle: "AI革命と日本企業のデジタルトランスフォーメーション",
+      thumbnail:
+        "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&auto=format&fit=crop&q=80",
+      duration: "11:45",
+      channelName: "Nikkei News Cast",
+      jlptLevel: "N1",
+      tags: [
+        { label: "Tin tức", variant: "news" },
+        { label: "N1", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "4 ngày trước",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "news-w3",
+      genreId: "news",
+      title: "Dự báo thời tiết & Mùa hoa anh đào nở sớm: Luyện nghe tin tức khí hậu",
+      japaneseTitle: "桜の開花予想と気象情報の聞き取りトレーニング",
+      thumbnail:
+        "https://images.unsplash.com/photo-1522383225653-ed111181a951?w=800&auto=format&fit=crop&q=80",
+      duration: "06:15",
+      channelName: "Weathernews JP",
+      jlptLevel: "N3",
+      tags: [
+        { label: "Tin tức", variant: "news" },
+        { label: "N3", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "6 ngày trước",
+      videoHref: "/watch/demo",
+    },
+  ],
+  music: [
+    {
+      id: "music-w1",
+      genreId: "music",
+      title: "YOASOBI - 'Idol': Phân tích ngữ nghĩa ca từ & biện pháp tu từ ẩn dụ",
+      japaneseTitle: "YOASOBI『アイドル』の歌詞解釈と高度な比喩表現",
+      thumbnail:
+        "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80",
+      duration: "08:40",
+      channelName: "J-Lyric Studio",
+      jlptLevel: "N3",
+      tags: [
+        { label: "Âm nhạc", variant: "default" },
+        { label: "N3", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "5 ngày trước",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "music-w2",
+      genreId: "music",
+      title: "Kenshi Yonezu - 'Lemon': Ý nghĩa sâu lắng & từ vựng biểu cảm nỗi nhớ",
+      japaneseTitle: "米津玄師『Lemon』· 追悼の言葉と切ない日本語表現",
+      thumbnail:
+        "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&auto=format&fit=crop&q=80",
+      duration: "07:15",
+      channelName: "Music & Japanese",
+      jlptLevel: "N2",
+      tags: [
+        { label: "Âm nhạc", variant: "default" },
+        { label: "N2", variant: "default" },
+      ],
+      progressPercent: 100,
+      isCompleted: true,
+      lastWatched: "1 tuần trước",
+      videoHref: "/watch/demo",
+    },
+    {
+      id: "music-w3",
+      genreId: "music",
+      title: "King Gnu - 'Specialz': Cách ngắt nhịp và ngữ điệu hiện đại trong bài hát anime",
+      japaneseTitle: "King Gnu『SPECIALZ』の現代的なリズムと語感",
+      thumbnail:
+        "https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=800&auto=format&fit=crop&q=80",
+      duration: "06:50",
+      channelName: "Vocal Nihongo",
+      jlptLevel: "N3",
+      tags: [
+        { label: "Âm nhạc", variant: "default" },
+        { label: "N3", variant: "default" },
+      ],
+      progressPercent: 50,
+      isCompleted: false,
+      lastWatched: "2 tuần trước",
+      videoHref: "/watch/demo",
+    },
+  ],
+};
 
 export const CURATED_CATEGORY_DATA: CategoryWithCuratedVideos[] = [
   {

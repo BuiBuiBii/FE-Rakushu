@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Flame, Shield, Edit3, Award, Sparkles, Heart } from "lucide-react";
+import { Flame, Shield, Edit3, Award, Sparkles, Heart, PieChart } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 
 interface ProfileHeaderProps {
@@ -21,9 +21,9 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
       <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
+      <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-6">
         {/* Left: Avatar + Details */}
-        <div className="flex flex-col sm:flex-row items-center sm:items-center gap-5 sm:gap-6 text-center sm:text-left">
+        <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-6 text-center sm:text-left">
           {/* Avatar with Level Badge */}
           <div className="relative shrink-0">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800">
@@ -84,7 +84,17 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         </div>
 
         {/* Right: Actions */}
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="shrink-0 flex items-center justify-center sm:justify-end sm:self-center flex-wrap gap-2">
+          {/* Xem chi tiết & thể loại - Xanh trời (#2E90D9) accent, styled like Chỉnh sửa hồ sơ button */}
+          <Link
+            href="/profile/stats"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white dark:bg-slate-800/90 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs border border-[#2E90D9]/40 hover:border-[#2E90D9] shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-98"
+            title="Xem biểu đồ tròn và danh sách video đã học theo thể loại"
+          >
+            <PieChart className="w-3.5 h-3.5 text-[#2E90D9]" />
+            <span>Xem chi tiết & thể loại</span>
+          </Link>
+
           {/* Tùy chỉnh sở thích - Cam mật ong (#E8A33D) accent */}
           <Link
             href="/profile/interests"
@@ -109,3 +119,4 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     </div>
   );
 };
+
