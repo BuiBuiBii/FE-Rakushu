@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import type { CategoryMetrics, CategoryFilterState, ContentCategory, ProcessingPolicy } from "@/types/curator";
+import { PolicyConfigDrawer } from "@/components/curator/policy-config-drawer";
 
 /** Simple KPI card */
 const KpiCard: React.FC<{ title: string; value: string | number; subtitle?: string }> = ({ title, value, subtitle }) => (
@@ -464,9 +465,24 @@ function CategoriesContent() {
   // Policy state & handlers
   const [policies, setPolicies] = useState<ProcessingPolicy[]>(mockPolicies);
 
+  // Policy drawer state
+  const [editingPolicy, setEditingPolicy] = useState<ProcessingPolicy | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
   const handleEditPolicy = (policy: ProcessingPolicy) => {
-    // Sẽ kết nối sâu với Drawer ở Commit 12
-    alert(`Mở cấu hình chuyên sâu cho chính sách: ${policy.name}`);
+    setEditingPolicy(policy);
+    setIsDrawerOpen(true);
+  };
+
+  const handleDrawerSave = (updated: ProcessingPolicy) => {
+    setPolicies((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    setIsDrawerOpen(false);
+    setEditingPolicy(null);
+  };
+
+  const handleDrawerClose = () => {
+    setIsDrawerOpen(false);
+    setEditingPolicy(null);
   };
 
   const handleDuplicatePolicy = (policy: ProcessingPolicy) => {
@@ -640,9 +656,19 @@ function CategoriesContent() {
         />
       )}
 
-      {/* Modal */}
+      {/* Category modal */}
       {isModalOpen && (
         <CategoryModal isOpen={isModalOpen} onClose={closeModal} onSubmit={handleModalSubmit} initialData={editingCategory} />
+      )}
+
+      {/* Policy config drawer */}
+      {isDrawerOpen && (
+        <PolicyConfigDrawer
+          policy={editingPolicy}
+          categories={categories}
+          onClose={handleDrawerClose}
+          onSave={handleDrawerSave}
+        />
       )}
     </div>
   );
