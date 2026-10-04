@@ -2,14 +2,10 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import type { CategoryMetrics, CategoryFilterState } from "@/types/curator";
+import type { CategoryMetrics, CategoryFilterState, ContentCategory } from "@/types/curator";
 
-/** Simple placeholder for a KPI card */
-const KpiCard: React.FC<{ title: string; value: string | number; subtitle?: string }> = ({
-  title,
-  value,
-  subtitle,
-}) => (
+/** Simple KPI card */
+const KpiCard: React.FC<{ title: string; value: string | number; subtitle?: string }> = ({ title, value, subtitle }) => (
   <div className="rounded-lg bg-white dark:bg-[#151f28] p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col items-start transition-all hover:border-[#5B8267]/40">
     <span className="text-xs text-slate-500 dark:text-slate-400 mb-1">{title}</span>
     <span className="text-2xl font-bold font-mono text-[#5B8267] dark:text-[#7ba989]">{value}</span>
@@ -17,7 +13,7 @@ const KpiCard: React.FC<{ title: string; value: string | number; subtitle?: stri
   </div>
 );
 
-/** Skeleton block for loading state */
+/** Skeleton for KPI loading */
 const SkeletonKpi: React.FC = () => (
   <div className="rounded-lg bg-white dark:bg-[#151f28] p-4 border border-slate-200 dark:border-slate-800 animate-pulse space-y-2">
     <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-1/2" />
@@ -25,6 +21,163 @@ const SkeletonKpi: React.FC = () => (
   </div>
 );
 
+type CategoryItem = ContentCategory & { status: "active" | "draft" };
+
+/** Category Grid */
+const CategoriesGrid: React.FC<{
+  categories: CategoryItem[];
+  onEdit: (cat: CategoryItem) => void;
+  onDelete: (id: string) => void;
+}> = ({ categories, onEdit, onDelete }) => {
+  if (categories.length === 0) {
+    return (
+      <div className="col-span-full text-center text-slate-500 dark:text-slate-400 py-8">
+        Không có thể loại nào phù hợp với bộ lọc.
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {categories.map((cat) => (
+        <div
+          key={cat.id}
+          className="bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-lg p-4 shadow hover:shadow-lg transition"
+        >
+          <div className="flex items-center space-x-3 mb-2">
+            <span className="text-2xl" role="img" aria-label="icon">
+              {cat.icon}
+            </span>
+            <div>
+              <h3 className="font-medium text-gray-800 dark:text-gray-200">{cat.nameJa}</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">{cat.nameVi}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="px-2 py-0.5 text-xs rounded" style={{ backgroundColor: cat.badgeColor, color: "white" }}>
+              {cat.code}
+            </span>
+            <span className="text-xs text-gray-600 dark:text-gray-300">{cat.description}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-400 mb-3">
+            <div>Videos: {cat.totalVideosCount}</div>
+            <div>Policies: {cat.activePoliciesCount}</div>
+          </div>
+          <div className="flex justify-between items-center">
+            <button
+              onClick={() => onEdit(cat)}
+              className="text-[#5B8267] hover:underline text-sm"
+            >
+              Chỉnh sửa
+            </button>
+            <button
+              onClick={() => onDelete(cat.id)}
+              className="text-red-600 hover:underline text-sm"
+            >
+              Xóa
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** Category Modal */
+const CategoryModal: React.FC<{
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: Omit<CategoryItem, "id" | "createdAt" | "updatedAt">) => void;
+  initialData: CategoryItem | null;
+}> = ({ isOpen, onClose, onSubmit, initialData }) => {
+  const [code, setCode] = useState(initialData?.code || "");
+  const [nameJa, setNameJa] = useState(initialData?.nameJa || "");
+  const [nameVi, setNameVi] = useState(initialData?.nameVi || "");
+  const [description, setDescription] = useState(initialData?.description || "");
+  const [badgeColor, setBadgeColor] = useState(initialData?.badgeColor || "#5B8267");
+  const [icon, setIcon] = useState(initialData?.icon || "");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code || !nameJa || !nameVi) {
+      alert("Mã, tên JA và tên VI là bắt buộc.");
+      return;
+    }
+    onSubmit({
+      code,
+      nameJa,
+      nameVi,
+      description,
+      badgeColor,
+      icon,
+      activePoliciesCount: initialData?.activePoliciesCount ?? 0,
+      totalVideosCount: initialData?.totalVideosCount ?? 0,
+      status: initialData?.status ?? "active",
+    });
+  };
+
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 backdrop-blur-sm z-50">
+      <div className="bg-white dark:bg-[#151f28] rounded-lg w-full max-w-md p-6 shadow-xl">
+        <h2 className="text-lg font-medium mb-4">
+          {initialData ? "Chỉnh sửa Thể loại" : "Thêm Thể loại mới"}
+        </h2>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <input
+            type="text"
+            placeholder="Mã (slug)"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className="w-full rounded border p-2 text-sm dark:bg-gray-800"
+          />
+          <input
+            type="text"
+            placeholder="Tên Nhật (JA)"
+            value={nameJa}
+            onChange={(e) => setNameJa(e.target.value)}
+            className="w-full rounded border p-2 text-sm dark:bg-gray-800"
+          />
+          <input
+            type="text"
+            placeholder="Tên Việt (VI)"
+            value={nameVi}
+            onChange={(e) => setNameVi(e.target.value)}
+            className="w-full rounded border p-2 text-sm dark:bg-gray-800"
+          />
+          <textarea
+            placeholder="Mô tả"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full rounded border p-2 text-sm dark:bg-gray-800"
+          />
+          <input
+            type="color"
+            value={badgeColor}
+            onChange={(e) => setBadgeColor(e.target.value)}
+            className="w-12 h-8 p-0 border-none"
+          />
+          <input
+            type="text"
+            placeholder="Icon (emoji)"
+            value={icon}
+            onChange={(e) => setIcon(e.target.value)}
+            className="w-full rounded border p-2 text-sm dark:bg-gray-800"
+          />
+          <div className="flex justify-end space-x-2 mt-4">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm bg-gray-200 dark:bg-gray-700 rounded">
+              Hủy
+            </button>
+            <button type="submit" className="px-4 py-2 text-sm bg-[#5B8267] text-white rounded">
+              Lưu
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+/** Main content component */
 function CategoriesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -35,33 +188,152 @@ function CategoriesContent() {
     tabParam === "policies" ? "policies" : "categories"
   );
 
-  // Sync active tab to URL query param
+  // Sync tab to URL
   useEffect(() => {
-    const currentTab = searchParams?.get("tab");
-    if (currentTab !== activeTab) {
-      const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
-      params.set("tab", activeTab);
-      router.replace(`${pathname}?${params.toString()}`);
-    }
-  }, [activeTab, pathname, router, searchParams]);
+    const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
+    params.set("tab", activeTab);
+    router.replace(`${pathname}?${params.toString()}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
-  // Loading simulation
+  // Loading simulation for metrics
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState<CategoryMetrics | null>(null);
+
+  // Filter state
   const [filter, setFilter] = useState<CategoryFilterState>({
     searchQuery: "",
     status: "all",
   });
 
+  // Category data (mock)
+  type CategoryItem = ContentCategory & { status: "active" | "draft" };
+  const [categories, setCategories] = useState<CategoryItem[]>([
+    {
+      id: "c1",
+      code: "anime",
+      nameJa: "アニメ",
+      nameVi: "Anime",
+      description: "Anime series and movies",
+      badgeColor: "#ff8c00",
+      icon: "🎬",
+      activePoliciesCount: 2,
+      totalVideosCount: 30,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: "active",
+    },
+    {
+      id: "c2",
+      code: "news",
+      nameJa: "ニュース",
+      nameVi: "Tin tức",
+      description: "NHK News and other broadcasts",
+      badgeColor: "#1e90ff",
+      icon: "📺",
+      activePoliciesCount: 1,
+      totalVideosCount: 22,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: "active",
+    },
+    {
+      id: "c3",
+      code: "vlog",
+      nameJa: "ビデオブログ",
+      nameVi: "Vlog",
+      description: "Daily vlog style videos",
+      badgeColor: "#32cd32",
+      icon: "📹",
+      activePoliciesCount: 0,
+      totalVideosCount: 15,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: "draft",
+    },
+    {
+      id: "c4",
+      code: "business",
+      nameJa: "ビジネス",
+      nameVi: "Kinh doanh",
+      description: "Keigo business communication",
+      badgeColor: "#8a2be2",
+      icon: "💼",
+      activePoliciesCount: 3,
+      totalVideosCount: 45,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: "active",
+    },
+    {
+      id: "c5",
+      code: "culture",
+      nameJa: "文化",
+      nameVi: "Văn hoá",
+      description: "Cultural documentaries and talks",
+      badgeColor: "#ff1493",
+      icon: "🏯",
+      activePoliciesCount: 1,
+      totalVideosCount: 10,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: "draft",
+    },
+  ]);
+
+  // Modal handling
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
+
+  const openAddModal = () => {
+    setEditingCategory(null);
+    setIsModalOpen(true);
+  };
+  const openEditModal = (cat: CategoryItem) => {
+    setEditingCategory(cat);
+    setIsModalOpen(true);
+  };
+  const closeModal = () => setIsModalOpen(false);
+
+  const handleModalSubmit = (data: Omit<CategoryItem, "id" | "createdAt" | "updatedAt">) => {
+    if (editingCategory) {
+      setCategories((prev) =>
+        prev.map((c) =>
+          c.id === editingCategory.id ? { ...c, ...data, updatedAt: new Date().toISOString() } : c
+        )
+      );
+    } else {
+      const newCat: CategoryItem = {
+        id: `c${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        ...data,
+        status: "active",
+      };
+      setCategories((prev) => [...prev, newCat]);
+    }
+    closeModal();
+  };
+
+  const handleDelete = (id: string) => {
+    setCategories((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  // Filter categories
+  const filteredCategories = categories.filter((c) => {
+    const q = filter.searchQuery.toLowerCase();
+    const matchesQuery =
+      c.code.includes(q) || c.nameJa.includes(q) || c.nameVi.toLowerCase().includes(q);
+    const matchesStatus = filter.status === "all" || c.status === filter.status;
+    return matchesQuery && matchesStatus;
+  });
+
+  // Simulate metrics fetch
   useEffect(() => {
     const timer = setTimeout(() => {
-      setMetrics({
-        totalVideos: 142,
-        activePolicies: 5,
-        pendingVideos: 0,
-      });
+      setMetrics({ totalVideos: 142, activePolicies: 5, pendingVideos: 0 });
       setLoading(false);
-    }, 400);
+    }, 500);
     return () => clearTimeout(timer);
   }, []);
 
@@ -80,13 +352,13 @@ function CategoriesContent() {
       {/* Header */}
       <div>
         <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <span>Quản lý Thể loại & Chính sách AI</span>
+          Quản lý Thể loại &amp; Chính sách AI
           <span className="text-xs px-2 py-0.5 rounded font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
             Pipeline Hub
           </span>
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          Định hình danh mục nội dung và thiết lập thông số mô hình Whisper & GiNZA cho từng thể loại
+          Định hình danh mục nội dung và thiết lập thông số mô hình Whisper &amp; GiNZA cho từng thể loại
         </p>
       </div>
 
@@ -101,9 +373,7 @@ function CategoriesContent() {
           onClick={() => setActiveTab("categories")}
         >
           Thể loại nội dung (Categories)
-          {activeTab === "categories" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-          )}
+          {activeTab === "categories" && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />}
         </button>
         <button
           className={`pb-3 text-sm font-medium transition-colors relative ${
@@ -114,22 +384,20 @@ function CategoriesContent() {
           onClick={() => setActiveTab("policies")}
         >
           Chính sách xử lý AI (Processing Policies)
-          {activeTab === "policies" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-          )}
+          {activeTab === "policies" && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />}
         </button>
       </div>
 
       {/* Summary KPI cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {loading || !metrics ? (
           Array.from({ length: 4 }).map((_, i) => <SkeletonKpi key={i} />)
         ) : (
           <>
-            <KpiCard title="Tổng thể loại khả dụng" value={8} subtitle="Anime, News, Vlog, v.v." />
-            <KpiCard title="Chính sách AI đang chạy" value={metrics.activePolicies} subtitle="Áp dụng Whisper & GiNZA" />
-            <KpiCard title="Model ASR mặc định" value="Whisper v3" subtitle="large-v3 japanese" />
-            <KpiCard title="Video đã liên kết" value={metrics.totalVideos} subtitle="Đã gắn policy xử lý" />
+            <KpiCard title="Tổng thể loại khả dụng" value={8} subtitle="Anime, News, Vlog, …" />
+            <KpiCard title="Chính sách AI đang chạy" value={metrics.activePolicies} subtitle="Áp dụng Whisper &amp; GiNZA" />
+            <KpiCard title="Model ASR mặc định" value="whisper-large-v3" subtitle="Japanese" />
+            <KpiCard title="Video đã liên kết" value={metrics.totalVideos} subtitle="đã gắn policy xử lý" />
           </>
         )}
       </div>
@@ -154,34 +422,35 @@ function CategoriesContent() {
             <option value="draft">Bản nháp (Draft)</option>
           </select>
         </div>
-        <button className="bg-[#5B8267] hover:bg-[#4a6b54] text-white rounded-md px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-colors">
+        <button
+          className="bg-[#5B8267] hover:bg-[#4a6b54] text-white rounded-md px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-colors"
+          onClick={activeTab === "categories" ? openAddModal : undefined}
+        >
           {actionLabel}
         </button>
       </div>
 
-      {/* Content placeholder ready for Commit 10 and 11 */}
-      <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-12 text-center text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-[#151f28]/40">
-        <p className="text-sm font-medium">
-          {activeTab === "categories"
-            ? "Khu vực hiển thị danh sách Thể loại (Content Categories Grid) — Sẽ hoàn thiện ở Commit 10"
-            : "Khu vực hiển thị danh sách Chính sách AI (Policy DataTable) — Sẽ hoàn thiện ở Commit 11"}
-        </p>
-        <p className="text-xs text-slate-400 mt-1">Đang chờ nạp component chuyên dụng</p>
-      </div>
+      {/* Content area */}
+      {activeTab === "categories" ? (
+        <CategoriesGrid categories={filteredCategories} onEdit={openEditModal} onDelete={handleDelete} />
+      ) : (
+        <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-12 text-center text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-[#151f28]/40">
+          <p className="text-sm font-medium">Khu vực hiển thị danh sách Chính sách AI (Policy DataTable) — Sẽ hoàn thiện ở Commit 11</p>
+          <p className="text-xs text-slate-400 mt-1">Đang chờ nạp component chuyên dụng</p>
+        </div>
+      )}
+
+      {/* Modal */}
+      {isModalOpen && (
+        <CategoryModal isOpen={isModalOpen} onClose={closeModal} onSubmit={handleModalSubmit} initialData={editingCategory} />
+      )}
     </div>
   );
 }
 
 export default function CategoriesPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="p-6 space-y-4 animate-pulse">
-          <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-1/4" />
-          <div className="h-20 bg-slate-200 dark:bg-slate-800 rounded" />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="p-6 space-y-4 animate-pulse"><div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-1/4" /> <div className="h-20 bg-slate-200 dark:bg-slate-800 rounded" /></div>}>
       <CategoriesContent />
     </Suspense>
   );
