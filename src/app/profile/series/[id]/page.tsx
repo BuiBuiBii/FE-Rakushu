@@ -9,6 +9,7 @@ import {
   Plus,
   Trash2,
   ChevronRight,
+  ChevronLeft,
   ListVideo,
   Clock,
   Tv,
@@ -37,6 +38,15 @@ export default function SeriesDetailPage() {
   const [savedVideos, setSavedVideos] = useState<SavedVideo[]>(MOCK_SAVED_VIDEOS);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Pagination state: 5 videos per page with Prev & Next
+  const [currentPage, setCurrentPage] = useState(1);
+  const VIDEOS_PER_PAGE = 5;
+
+  // Reset to page 1 if series changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [seriesId]);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
@@ -53,6 +63,14 @@ export default function SeriesDetailPage() {
   const availableToAddVideos = currentSeries
     ? savedVideos.filter((v) => !currentSeries.videoIds.includes(v.id))
     : [];
+
+  // Pagination calculation: 5 videos per page
+  const totalPages = Math.ceil(seriesVideos.length / VIDEOS_PER_PAGE) || 1;
+  const safePage = Math.min(Math.max(currentPage, 1), totalPages);
+  const paginatedVideos = seriesVideos.slice(
+    (safePage - 1) * VIDEOS_PER_PAGE,
+    safePage * VIDEOS_PER_PAGE
+  );
 
   // Calculate total duration in mm:ss format
   const calculateTotalDuration = () => {
@@ -208,7 +226,7 @@ export default function SeriesDetailPage() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
               <div className="absolute bottom-2 left-2 flex items-center gap-1 text-[11px] font-mono text-white/90">
                 <ListVideo className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{seriesVideos.length} tập</span>
+                <span>{seriesVideos.length} video</span>
               </div>
             </div>
 
@@ -268,141 +286,131 @@ export default function SeriesDetailPage() {
         </div>
       </div>
 
-      {/* 3. Full List of Videos in Series */}
+      {/* 3. Full List of Videos in Series with 5-Videos-Per-Page Pagination */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="space-y-0.5">
             <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
               <ListVideo className="w-4 h-4 text-[#5B8267]" />
-              <span>Danh sách đầy đủ các tập ({seriesVideos.length})</span>
+              <span>Danh sách video trong Series ({seriesVideos.length})</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Hệ thống sẽ tự động phát liên tục theo thứ tự các tập từ trên xuống dưới
+              Mỗi trang hiển thị tối đa 5 video theo thứ tự học tập
             </p>
           </div>
 
           <span className="text-xs font-semibold text-slate-400">
-            Tổng cộng: {calculateTotalDuration()}
+            Tổng thời lượng: {calculateTotalDuration()}
           </span>
         </div>
 
-        {/* Video Items */}
-        {seriesVideos.length > 0 ? (
+        {/* Paginated Video Items */}
+        {paginatedVideos.length > 0 ? (
           <div className="space-y-3">
-            {seriesVideos.map((video, idx) => (
-              <div
-                key={video.id}
-                className="group flex flex-col md:flex-row md:items-center justify-between p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs hover:shadow-md transition-all gap-4"
-              >
-                {/* Left: Episode Badge + Thumbnail + Details */}
-                <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
-                  {/* Big Episode Badge */}
-                  <div className="w-10 h-10 rounded-2xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 shadow-xs flex flex-col items-center justify-center shrink-0">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase leading-none">
-                      TẬP
-                    </span>
-                    <span className="text-sm font-black text-slate-900 dark:text-white leading-none mt-0.5">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                  </div>
+            {paginatedVideos.map((video, idx) => {
+              const globalIndex = (safePage - 1) * VIDEOS_PER_PAGE + idx;
 
-                  {/* Thumbnail with overlay */}
-                  <div className="relative w-36 sm:w-44 aspect-video rounded-xl overflow-hidden shrink-0 bg-slate-950 border border-slate-200/60 dark:border-slate-800">
-                    <img
-                      src={video.thumbnail}
-                      alt={video.title}
-                      className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors" />
+              return (
+                <div
+                  key={video.id}
+                  className="group flex flex-col md:flex-row md:items-center justify-between p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs hover:shadow-md transition-all gap-4"
+                >
+                  {/* Left: Episode Badge + Thumbnail + Details */}
+                  <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
+                    {/* Episode Number Badge (1, 2, 3...) */}
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 shadow-xs flex items-center justify-center shrink-0 font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100">
+                      {globalIndex + 1}
+                    </div>
 
-                    <Link
-                      href={video.videoHref || "/watch/demo"}
-                      className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <div className="w-10 h-10 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-lg">
-                        <Play className="w-4 h-4 fill-white ml-0.5" />
-                      </div>
-                    </Link>
+                    {/* Thumbnail with overlay */}
+                    <div className="relative w-36 sm:w-44 aspect-video rounded-xl overflow-hidden shrink-0 bg-slate-950 border border-slate-200/60 dark:border-slate-800">
+                      <img
+                        src={video.thumbnail}
+                        alt={video.title}
+                        className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors" />
 
-                    {video.jlptLevel && (
-                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267] text-white shadow-xs">
-                        {video.jlptLevel}
+                      <Link
+                        href={video.videoHref || "/watch/demo"}
+                        className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <div className="w-10 h-10 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-lg">
+                          <Play className="w-4 h-4 fill-white ml-0.5" />
+                        </div>
+                      </Link>
+
+                      {video.jlptLevel && (
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267] text-white shadow-xs">
+                          {video.jlptLevel}
+                        </span>
+                      )}
+
+                      <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-black/80 text-white backdrop-blur-xs">
+                        {video.duration}
                       </span>
-                    )}
+                    </div>
 
-                    <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-black/80 text-white backdrop-blur-xs">
-                      {video.duration}
-                    </span>
-                  </div>
+                    {/* Video Details */}
+                    <div className="space-y-1 min-w-0 flex-1 pr-2">
+                      <Link
+                        href={video.videoHref || "/watch/demo"}
+                        className="text-sm sm:text-base font-bold text-slate-900 dark:text-white hover:text-[#5B8267] transition-colors leading-snug block"
+                      >
+                        {video.title}
+                      </Link>
 
-                  {/* Video Details (Generous full text) */}
-                  <div className="space-y-1 min-w-0 flex-1 pr-2">
-                    <Link
-                      href={video.videoHref || "/watch/demo"}
-                      className="text-sm sm:text-base font-bold text-slate-900 dark:text-white hover:text-[#5B8267] transition-colors leading-snug block"
-                    >
-                      {video.title}
-                    </Link>
+                      {video.japaneseTitle && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 font-japanese">
+                          {video.japaneseTitle}
+                        </p>
+                      )}
 
-                    {video.japaneseTitle && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-japanese">
-                        {video.japaneseTitle}
-                      </p>
-                    )}
-
-                    <div className="flex items-center gap-3 text-xs text-slate-400 pt-0.5">
-                      <span>{video.channelName}</span>
-                      <span>•</span>
-                      <span>Đã lưu {video.savedDate}</span>
+                      <div className="flex items-center gap-3 text-xs text-slate-400 pt-0.5">
+                        <span>{video.channelName}</span>
+                        <span>•</span>
+                        <span>Đã lưu {video.savedDate}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Right: Actions */}
-                <div className="flex items-center justify-between md:justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
-                  {/* Re-order Up/Down */}
-                  <div className="flex items-center gap-1">
+                  {/* Right: Actions */}
+                  <div className="flex items-center justify-between md:justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
+                    {/* Re-order Up/Down */}
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={globalIndex === 0}
+                        onClick={() => handleMoveVideo(globalIndex, "up")}
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-slate-600 dark:text-slate-300"
+                        title="Chuyển lên tập trước"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={globalIndex === seriesVideos.length - 1}
+                        onClick={() => handleMoveVideo(globalIndex, "down")}
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-slate-600 dark:text-slate-300"
+                        title="Chuyển xuống tập sau"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Remove from series */}
                     <button
                       type="button"
-                      disabled={idx === 0}
-                      onClick={() => handleMoveVideo(idx, "up")}
-                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-slate-600 dark:text-slate-300"
-                      title="Chuyển lên tập trước"
+                      onClick={() => handleRemoveVideoFromSeries(video.id)}
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-400 hover:text-rose-500 transition-colors"
+                      title="Gỡ khỏi series này"
                     >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === seriesVideos.length - 1}
-                      onClick={() => handleMoveVideo(idx, "down")}
-                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-slate-600 dark:text-slate-300"
-                      title="Chuyển xuống tập sau"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
-
-                  {/* Remove from series */}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveVideoFromSeries(video.id)}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-400 hover:text-rose-500 transition-colors"
-                    title="Gỡ khỏi series này"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-
-                  {/* Học ngay Button */}
-                  <Link
-                    href={video.videoHref || "/watch/demo"}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-xs hover:shadow-md transition-all active:scale-98"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-white" />
-                    <span>Học ngay</span>
-                  </Link>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="py-12 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-2">
@@ -410,68 +418,67 @@ export default function SeriesDetailPage() {
             <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
               Series này hiện chưa có video nào
             </p>
-            <p className="text-[11px] text-slate-400">
-              Hãy thêm các video từ bộ sưu tập đã lưu của bạn bên dưới
-            </p>
+          </div>
+        )}
+
+        {/* PAGINATION CONTROLS: Prev & Next buttons, 5 videos per page */}
+        {totalPages > 1 && (
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            {/* Range Summary */}
+            <span className="text-slate-500 dark:text-slate-400 font-medium">
+              Hiển thị {(safePage - 1) * VIDEOS_PER_PAGE + 1} -{" "}
+              {Math.min(safePage * VIDEOS_PER_PAGE, seriesVideos.length)} trong tổng số{" "}
+              <strong className="text-slate-800 dark:text-slate-200 font-bold">
+                {seriesVideos.length}
+              </strong>{" "}
+              video (Trang {safePage}/{totalPages})
+            </span>
+
+            {/* Prev / Page Numbers / Next Buttons */}
+            <div className="flex items-center gap-1.5">
+              {/* Prev Button */}
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 dark:text-slate-300 font-bold transition-all shadow-2xs"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Trang trước</span>
+              </button>
+
+              {/* Page Number Buttons */}
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <button
+                    key={page}
+                    type="button"
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-8 h-8 rounded-xl text-xs font-bold transition-all ${
+                      page === safePage
+                        ? "bg-[#5B8267] text-white shadow-xs scale-105"
+                        : "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+              </div>
+
+              {/* Next Button */}
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 dark:text-slate-300 font-bold transition-all shadow-2xs"
+              >
+                <span>Trang sau</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         )}
       </div>
-
-      {/* 4. Section: Add More Videos from Saved Collection to This Series */}
-      {availableToAddVideos.length > 0 && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div className="space-y-0.5">
-              <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                <BookmarkCheck className="w-4 h-4 text-[#2E90D9]" />
-                <span>Thêm video đã lưu khác vào series này ({availableToAddVideos.length})</span>
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Nhấp nút bên cạnh để đưa thêm video vào series này ngay lập tức
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {availableToAddVideos.map((video) => (
-              <div
-                key={video.id}
-                className="p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:bg-white dark:hover:bg-slate-800 transition-all flex flex-col justify-between space-y-2.5"
-              >
-                <div className="flex items-start gap-2.5">
-                  <img
-                    src={video.thumbnail}
-                    alt=""
-                    className="w-20 aspect-video rounded-lg object-cover shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2">
-                      {video.title}
-                    </h4>
-                    <p className="text-[10px] text-slate-400 mt-0.5">
-                      {video.duration} · {video.channelName}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-400">
-                    {video.jlptLevel ? `Cấp độ ${video.jlptLevel}` : ""}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleAddVideoToSeries(video.id)}
-                    className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Ghép vào Series</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Transient Toast Notification */}
       {toastMessage && (
@@ -483,3 +490,4 @@ export default function SeriesDetailPage() {
     </div>
   );
 }
+

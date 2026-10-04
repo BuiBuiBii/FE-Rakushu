@@ -714,7 +714,21 @@ export const MOCK_SAVED_VIDEOS: SavedVideo[] = [
     jlptLevel: "N3",
     genre: "music",
     savedDate: "1 tuần trước",
-    seriesId: undefined, // Chưa ghép vào series nào
+    seriesId: "series-2",
+    videoHref: "/watch/demo",
+  },
+  {
+    id: "saved-10",
+    title: "Đi tàu điện ngầm Yamanote Line: Biển báo & âm thanh phát thanh ga Tokyo",
+    japaneseTitle: "山手線の旅 · 駅アナウンスと乗り換え表現",
+    thumbnail:
+      "https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=800&auto=format&fit=crop&q=80",
+    duration: "11:20",
+    channelName: "Japan Transit Walk",
+    jlptLevel: "N4",
+    genre: "vlog",
+    savedDate: "1 tuần trước",
+    seriesId: "series-2",
     videoHref: "/watch/demo",
   },
 ];
@@ -741,7 +755,7 @@ export const MOCK_LEARNER_SERIES: LearnerSeries[] = [
       "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=800&auto=format&fit=crop&q=80",
     tags: ["#TokyoLife", "#CafeVlog", "#N4_N5"],
     createdAt: "3 ngày trước",
-    videoIds: ["saved-4", "saved-5", "saved-6"],
+    videoIds: ["saved-4", "saved-5", "saved-6", "saved-7", "saved-8", "saved-9", "saved-10"],
     accentColor: "sky",
   },
 ];
