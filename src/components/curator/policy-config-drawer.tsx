@@ -88,6 +88,118 @@ const Toggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void }> = (
   </label>
 );
 
+// ─── Simulation Engine ────────────────────────────────────────────────────────
+
+interface SimToken {
+  surface: string;       // original text
+  furigana?: string;     // reading if kanji present
+  romaji?: string;       // romaji reading
+  kbTag?: string;        // matched KB label
+  kbColor?: string;      // badge color for the KB
+}
+
+interface SimResult {
+  confidence: number;     // 0–1
+  noiseFiltered: boolean;
+  tokens: SimToken[];
+  kbMatchCount: number;
+}
+
+/** Tiny deterministic mock tokenizer + KB tagger */
+function runSimulation(
+  text: string,
+  opts: {
+    modelType: AsrModelType;
+    temperature: number;
+    noSpeechThreshold: number;
+    splitMode: "A" | "B" | "C";
+    includeFurigana: boolean;
+    enableRomaji: boolean;
+    mappings: PolicyKnowledgeMapping[];
+  }
+): SimResult {
+  // Confidence: higher quality model → higher base confidence, lower temp = less variance
+  const modelBonus: Record<AsrModelType, number> = {
+    "whisper-large-v3": 0.93,
+    "whisper-medium": 0.86,
+    "faster-whisper-japanese": 0.80,
+  };
+  const confidence = Math.min(0.99, modelBonus[opts.modelType] - opts.temperature * 0.08);
+  const noiseFiltered = opts.noSpeechThreshold > 0.05;
+
+  // Known token dictionary (surface → furigana, romaji, kbType)
+  const TOKEN_DICT: Record<string, { furigana?: string; romaji?: string; kbType?: string; kbColor?: string }> = {
+    "マジで":    { romaji: "majide",     kbType: "Slang",     kbColor: "#e74c3c" },
+    "エモい":    { romaji: "emoi",       kbType: "Slang",     kbColor: "#e74c3c" },
+    "草":        { furigana: "くさ",     romaji: "kusa",      kbType: "Slang",     kbColor: "#e74c3c" },
+    "ｗ":         {                       romaji: "w",         kbType: "Slang",     kbColor: "#e74c3c" },
+    "このアニメ": { furigana: "このアニメ", romaji: "kono anime", kbType: "Idiom",   kbColor: "#9b59b6" },
+    "生えるｗ":  {                        romaji: "haeru w",   kbType: "Slang",     kbColor: "#e74c3c" },
+    "弊社":      { furigana: "へいしゃ",  romaji: "heisha",   kbType: "Keigo",     kbColor: "#2980b9" },
+    "誠に":      { furigana: "まことに",  romaji: "makotoni", kbType: "Keigo",     kbColor: "#2980b9" },
+    "ありがとうございます": { romaji: "arigatou gozaimasu", kbType: "Keigo", kbColor: "#2980b9" },
+    "ご出席":    { furigana: "ごしゅっせき", romaji: "go-shusseki", kbType: "Keigo", kbColor: "#2980b9" },
+    "いただき":  { furigana: "いただき",  romaji: "itadaki",  kbType: "Grammar",   kbColor: "#5B8267" },
+    "新製品":    { furigana: "しんせいひん", romaji: "shinseihin", kbType: "Vocab", kbColor: "#7f8c8d" },
+    "発表会":    { furigana: "はっぴょうかい", romaji: "happyoukai", kbType: "Vocab", kbColor: "#7f8c8d" },
+  };
+
+  // Check which KB types are enabled
+  const enabledKbTypes = new Set(
+    opts.mappings
+      .filter((m) => m.isEnabled)
+      .map((m) => m.knowledgeType)
+  );
+  const kbTypeAllowed = (type?: string) => {
+    if (!type) return false;
+    if (type === "Slang" && enabledKbTypes.has("slang")) return true;
+    if (type === "Keigo" && enabledKbTypes.has("vocabulary")) return true;
+    if (type === "Vocab" && enabledKbTypes.has("vocabulary")) return true;
+    if (type === "Idiom" && enabledKbTypes.has("idiom")) return true;
+    if (type === "Grammar" && enabledKbTypes.has("grammar_pattern")) return true;
+    return false;
+  };
+
+  // Tokenise: try to greedily match known multi-char tokens, else split chars
+  const tokens: SimToken[] = [];
+  let remaining = text;
+  while (remaining.length > 0) {
+    let matched = false;
+    // Try longest match first (descending surface length)
+    const candidates = Object.keys(TOKEN_DICT).sort((a, b) => b.length - a.length);
+    for (const surface of candidates) {
+      if (remaining.startsWith(surface)) {
+        const info = TOKEN_DICT[surface];
+        tokens.push({
+          surface,
+          furigana: opts.includeFurigana ? info.furigana : undefined,
+          romaji: opts.enableRomaji ? info.romaji : undefined,
+          kbTag: kbTypeAllowed(info.kbType) ? info.kbType : undefined,
+          kbColor: kbTypeAllowed(info.kbType) ? info.kbColor : undefined,
+        });
+        remaining = remaining.slice(surface.length);
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      // Split mode A = each char, B = 2-char chunks, C = 3-char chunks
+      const chunkSize = opts.splitMode === "A" ? 1 : opts.splitMode === "B" ? 2 : 3;
+      const chunk = remaining.slice(0, chunkSize);
+      tokens.push({ surface: chunk });
+      remaining = remaining.slice(chunkSize);
+    }
+  }
+
+  const kbMatchCount = tokens.filter((t) => t.kbTag).length;
+  return { confidence, noiseFiltered, tokens, kbMatchCount };
+}
+
+const SAMPLE_SENTENCES = [
+  "このアニメ、マジでエモくて草が生えるｗ",
+  "弊社の新製品発表会にご出席いただき、誠にありがとうございます。",
+];
+
 export const PolicyConfigDrawer: React.FC<PolicyConfigDrawerProps> = ({
   policy,
   categories,
@@ -142,7 +254,16 @@ export const PolicyConfigDrawer: React.FC<PolicyConfigDrawerProps> = ({
     setMappings((prev) => prev.map((m) => (m.id === id ? { ...m, priorityOrder: order } : m)));
   };
 
+  // ── Simulation sandbox state ──────────────────────────────────────
+  const [simText, setSimText] = useState("");
+  const [simResult, setSimResult] = useState<SimResult | null>(null);
+  const [simOpen, setSimOpen] = useState(false);
+
   const handleSave = () => {
+    if (!name.trim()) {
+      alert("Tên chính sách không được để trống.");
+      return;
+    }
     const updated: ProcessingPolicy = {
       ...policy,
       name,
@@ -154,6 +275,11 @@ export const PolicyConfigDrawer: React.FC<PolicyConfigDrawerProps> = ({
     };
     onSave(updated, mappings);
     onClose();
+  };
+
+  const handleSimulate = () => {
+    if (!simText.trim()) return;
+    setSimResult(runSimulation(simText, { modelType, temperature, noSpeechThreshold, splitMode, includeFurigana, enableRomaji, mappings }));
   };
 
   return (
@@ -395,6 +521,111 @@ export const PolicyConfigDrawer: React.FC<PolicyConfigDrawerProps> = ({
                 );
               })}
             </div>
+          </div>
+
+          {/* Section 5: AI Policy Simulation Sandbox */}
+          <div className={SECTION}>
+            <button
+              type="button"
+              onClick={() => { setSimOpen((o) => !o); setSimResult(null); }}
+              className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-widest text-[#5B8267] mb-1"
+            >
+              <span>🧪 Mô phỏng Pipeline AI</span>
+              <span className="text-slate-400 font-normal normal-case tracking-normal text-[11px]">
+                {simOpen ? "▲ Thu gọn" : "▼ Mở sandbox"}
+              </span>
+            </button>
+
+            {simOpen && (
+              <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-3 bg-slate-50 dark:bg-slate-900/40 space-y-3">
+                {/* Sample sentence shortcuts */}
+                <div className="flex flex-wrap gap-1.5">
+                  {SAMPLE_SENTENCES.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => { setSimText(s); setSimResult(null); }}
+                      className="px-2 py-0.5 text-[10px] rounded border border-slate-300 dark:border-slate-600 hover:border-[#5B8267] text-slate-500 dark:text-slate-400 transition-colors truncate max-w-[180px]"
+                      title={s}
+                    >
+                      {s.slice(0, 18)}…
+                    </button>
+                  ))}
+                </div>
+
+                {/* Input */}
+                <textarea
+                  rows={2}
+                  placeholder="Nhập câu tiếng Nhật để mô phỏng..."
+                  value={simText}
+                  onChange={(e) => { setSimText(e.target.value); setSimResult(null); }}
+                  className={`${SELECT} resize-none text-xs`}
+                />
+
+                <button
+                  type="button"
+                  onClick={handleSimulate}
+                  disabled={!simText.trim()}
+                  className="w-full py-1.5 text-xs font-semibold rounded bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Mô phỏng phân tích AI ▶
+                </button>
+
+                {/* Results */}
+                {simResult && (
+                  <div className="space-y-3 text-xs">
+                    {/* ASR row */}
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="text-slate-500 dark:text-slate-400 flex-shrink-0">🎙 ASR:</span>
+                      <span className="font-mono text-[#5B8267] font-semibold">
+                        {(simResult.confidence * 100).toFixed(1)}% confidence
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${simResult.noiseFiltered ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400" : "bg-slate-200 dark:bg-slate-700 text-slate-500"}`}>
+                        {simResult.noiseFiltered ? "Noise filtered ✓" : "No noise filter"}
+                      </span>
+                    </div>
+
+                    {/* Tokens */}
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400 mb-1.5">🔬 Tokens ({simResult.tokens.length}):</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {simResult.tokens.map((tok, i) => (
+                          <span key={i} className="inline-flex flex-col items-center">
+                            {tok.furigana && (
+                              <span className="text-[9px] text-slate-400 leading-none mb-0.5">{tok.furigana}</span>
+                            )}
+                            <span
+                              className={`px-1.5 py-0.5 rounded font-medium leading-tight ${
+                                tok.kbTag
+                                  ? "text-white"
+                                  : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                              }`}
+                              style={tok.kbTag ? { backgroundColor: tok.kbColor } : undefined}
+                              title={tok.kbTag ? `KB: ${tok.kbTag}` : undefined}
+                            >
+                              {tok.surface}
+                            </span>
+                            {tok.romaji && (
+                              <span className="text-[9px] text-slate-400 leading-none mt-0.5 italic">{tok.romaji}</span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* KB summary */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-slate-500 dark:text-slate-400">📚 KB matches:</span>
+                      {simResult.kbMatchCount > 0 ? (
+                        <span className="font-semibold text-[#5B8267]">{simResult.kbMatchCount} token(s) tagged</span>
+                      ) : (
+                        <span className="text-slate-400 italic">Không có kết quả – thử bật thêm kho từ điển</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

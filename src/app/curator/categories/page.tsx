@@ -5,6 +5,26 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import type { CategoryMetrics, CategoryFilterState, ContentCategory, ProcessingPolicy } from "@/types/curator";
 import { PolicyConfigDrawer } from "@/components/curator/policy-config-drawer";
 
+/** Floating toast notification */
+const Toast: React.FC<{ message: string; onDone: () => void }> = ({ message, onDone }) => {
+  useEffect(() => {
+    const t = setTimeout(onDone, 2800);
+    return () => clearTimeout(t);
+  }, [onDone]);
+  return (
+    <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg bg-[#5B8267] text-white text-sm font-medium animate-fade-in-up">
+      <span>✓</span> {message}
+      <style>{`
+        @keyframes fade-in-up {
+          from { opacity: 0; transform: translateY(12px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up { animation: fade-in-up 0.2s ease-out; }
+      `}</style>
+    </div>
+  );
+};
+
 /** Simple KPI card */
 const KpiCard: React.FC<{ title: string; value: string | number; subtitle?: string }> = ({ title, value, subtitle }) => (
   <div className="rounded-lg bg-white dark:bg-[#151f28] p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col items-start transition-all hover:border-[#5B8267]/40">
@@ -334,6 +354,10 @@ function CategoriesContent() {
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState<CategoryMetrics | null>(null);
 
+  // Toast
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => setToastMsg(msg);
+
   // Filter state
   const [filter, setFilter] = useState<CategoryFilterState>({
     searchQuery: "",
@@ -436,6 +460,7 @@ function CategoriesContent() {
           c.id === editingCategory.id ? { ...c, ...data, updatedAt: new Date().toISOString() } : c
         )
       );
+      showToast(`Đã cập nhật thể loại "${data.nameVi}"`);
     } else {
       const newCat: CategoryItem = {
         id: `c${Date.now()}`,
@@ -445,12 +470,15 @@ function CategoriesContent() {
         status: "active",
       };
       setCategories((prev) => [...prev, newCat]);
+      showToast(`Đã thêm thể loại "${data.nameVi}"`);
     }
     closeModal();
   };
 
   const handleDelete = (id: string) => {
+    const cat = categories.find((c) => c.id === id);
     setCategories((prev) => prev.filter((c) => c.id !== id));
+    if (cat) showToast(`Đã xóa thể loại "${cat.nameVi}"`);
   };
 
   // Filter categories
@@ -479,6 +507,7 @@ function CategoriesContent() {
     setPolicies((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     setIsDrawerOpen(false);
     setEditingPolicy(null);
+    showToast(`Đã lưu cấu hình chính sách "${updated.name}"`);
   };
 
   const handleDrawerClose = () => {
@@ -495,10 +524,13 @@ function CategoriesContent() {
       status: "draft",
     };
     setPolicies((prev) => [...prev, cloned]);
+    showToast(`Đã nhân bản chính sách "${policy.name}"`);
   };
 
   const handleDeletePolicy = (id: string) => {
+    const pol = policies.find((p) => p.id === id);
     setPolicies((prev) => prev.filter((p) => p.id !== id));
+    if (pol) showToast(`Đã xóa chính sách "${pol.name}"`);
   };
 
   // Filter policies
@@ -671,6 +703,9 @@ function CategoriesContent() {
           onSave={handleDrawerSave}
         />
       )}
+
+      {/* Toast notification */}
+      {toastMsg && <Toast message={toastMsg} onDone={() => setToastMsg(null)} />}
     </div>
   );
 }
