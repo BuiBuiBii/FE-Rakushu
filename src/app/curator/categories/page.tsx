@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import type { CategoryMetrics, CategoryFilterState, ContentCategory } from "@/types/curator";
+import type { CategoryMetrics, CategoryFilterState, ContentCategory, ProcessingPolicy } from "@/types/curator";
 
 /** Simple KPI card */
 const KpiCard: React.FC<{ title: string; value: string | number; subtitle?: string }> = ({ title, value, subtitle }) => (
@@ -22,6 +22,54 @@ const SkeletonKpi: React.FC = () => (
 );
 
 type CategoryItem = ContentCategory & { status: "active" | "draft" };
+
+// Mock policies data
+const mockPolicies: ProcessingPolicy[] = [
+  {
+    id: "p1",
+    name: "Anime Slang Whisper Pipeline",
+    categoryId: "c1",
+    asrConfig: { modelType: "whisper-large-v3", temperature: 0.2, initialPrompt: "", noSpeechThreshold: 0.1, language: "ja" },
+    nlpConfig: { engine: "ginza-electra", splitMode: "C", includeFurigana: true, enableRomaji: false },
+    slangSensitivity: "high",
+    targetProficiency: "all",
+    isDefault: true,
+    status: "active",
+  },
+  {
+    id: "p2",
+    name: "NHK Formal Keigo Policy",
+    categoryId: "c2",
+    asrConfig: { modelType: "whisper-medium", temperature: 0.1, initialPrompt: "", noSpeechThreshold: 0.05, language: "ja" },
+    nlpConfig: { engine: "sudachi-py", splitMode: "B", includeFurigana: false, enableRomaji: true },
+    slangSensitivity: "low",
+    targetProficiency: "N2",
+    isDefault: false,
+    status: "active",
+  },
+  {
+    id: "p3",
+    name: "Casual Vlog Pipeline",
+    categoryId: "c3",
+    asrConfig: { modelType: "faster-whisper-japanese", temperature: 0.3, initialPrompt: "", noSpeechThreshold: 0.2, language: "ja" },
+    nlpConfig: { engine: "ginza-electra", splitMode: "A", includeFurigana: false, enableRomaji: true },
+    slangSensitivity: "medium",
+    targetProficiency: "N5",
+    isDefault: false,
+    status: "draft",
+  },
+  {
+    id: "p4",
+    name: "Business Conversation Engine",
+    categoryId: "c4",
+    asrConfig: { modelType: "whisper-large-v3", temperature: 0.15, initialPrompt: "", noSpeechThreshold: 0.08, language: "ja" },
+    nlpConfig: { engine: "sudachi-py", splitMode: "C", includeFurigana: true, enableRomaji: false },
+    slangSensitivity: "low",
+    targetProficiency: "N1",
+    isDefault: false,
+    status: "active",
+  },
+];
 
 /** Category Grid */
 const CategoriesGrid: React.FC<{
@@ -177,6 +225,91 @@ const CategoryModal: React.FC<{
   );
 };
 
+// Policies Table Component
+const PoliciesTable: React.FC<{
+  policies: ProcessingPolicy[];
+  categories: ContentCategory[];
+  onEdit: (policy: ProcessingPolicy) => void;
+  onDuplicate: (policy: ProcessingPolicy) => void;
+  onDelete: (id: string) => void;
+}> = ({ policies, categories, onEdit, onDuplicate, onDelete }) => {
+  if (policies.length === 0) {
+    return (
+      <div className="col-span-full text-center text-slate-500 dark:text-slate-400 py-8">
+        Không có chính sách nào phù hợp với bộ lọc.
+      </div>
+    );
+  }
+  return (
+    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+      <table className="min-w-full bg-white dark:bg-[#151f28] text-sm">
+        <thead className="bg-slate-100 dark:bg-[#0e161e]">
+          <tr>
+            <th className="p-2 text-left font-medium">Tên chính sách</th>
+            <th className="p-2 text-left font-medium">Thể loại áp dụng</th>
+            <th className="p-2 text-left font-medium">ASR Engine</th>
+            <th className="p-2 text-left font-medium">Tokenizer</th>
+            <th className="p-2 text-left font-medium">Slang Sensitivity</th>
+            <th className="p-2 text-left font-medium">JLPT Target</th>
+            <th className="p-2 text-left font-medium">Trạng thái</th>
+            <th className="p-2 text-center font-medium">Hành động</th>
+          </tr>
+        </thead>
+        <tbody>
+          {policies.map((p) => {
+            const cat = categories.find((c) => c.id === p.categoryId);
+            return (
+              <tr key={p.id} className="border-t border-slate-200 dark:border-slate-700">
+                <td className="p-2 flex items-center gap-2">
+                  {p.name}
+                  {p.isDefault && (
+                    <span className="px-1.5 py-0.5 text-xs bg-[#5B8267]/15 text-[#5B8267] rounded border border-[#5B8267]/30">
+                      Default
+                    </span>
+                  )}
+                </td>
+                <td className="p-2">
+                  {cat ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded" style={{ backgroundColor: cat.badgeColor, color: "white" }}>
+                      {cat.code}
+                    </span>
+                  ) : (
+                    "-"
+                  )}
+                </td>
+                <td className="p-2">
+                  <div>{p.asrConfig.modelType}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Temp: {p.asrConfig.temperature}</div>
+                </td>
+                <td className="p-2">
+                  <div>{p.nlpConfig.engine} ({p.nlpConfig.splitMode})</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    {p.nlpConfig.includeFurigana ? "Furigana" : ""} {p.nlpConfig.enableRomaji ? "Romaji" : ""}
+                  </div>
+                </td>
+                <td className="p-2">
+                  <span className="px-2 py-0.5 text-xs rounded" style={{ backgroundColor: "#5B8267", color: "white" }}>{p.slangSensitivity}</span>
+                </td>
+                <td className="p-2">
+                  <span className="px-2 py-0.5 text-xs rounded" style={{ backgroundColor: "#8a2be2", color: "white" }}>{p.targetProficiency}</span>
+                </td>
+                <td className="p-2">
+                  <span className={`px-2 py-0.5 text-xs rounded ${p.status === "active" ? "bg-green-600" : p.status === "draft" ? "bg-yellow-600" : "bg-gray-600"}`} style={{ color: "white" }}>{p.status}</span>
+                </td>
+                <td className="p-2 text-center">
+                  <button onClick={() => onEdit(p)} className="text-[#5B8267] hover:underline text-sm mr-2">Cấu hình</button>
+                  <button onClick={() => onDuplicate(p)} className="text-[#5B8267] hover:underline text-sm mr-2">Nhân bản</button>
+                  <button onClick={() => onDelete(p.id)} className="text-red-600 hover:underline text-sm">Xóa</button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 /** Main content component */
 function CategoriesContent() {
   const router = useRouter();
@@ -328,14 +461,48 @@ function CategoriesContent() {
     return matchesQuery && matchesStatus;
   });
 
+  // Policy state & handlers
+  const [policies, setPolicies] = useState<ProcessingPolicy[]>(mockPolicies);
+
+  const handleEditPolicy = (policy: ProcessingPolicy) => {
+    // Sẽ kết nối sâu với Drawer ở Commit 12
+    alert(`Mở cấu hình chuyên sâu cho chính sách: ${policy.name}`);
+  };
+
+  const handleDuplicatePolicy = (policy: ProcessingPolicy) => {
+    const cloned: ProcessingPolicy = {
+      ...policy,
+      id: `p${Date.now()}`,
+      name: `${policy.name} (Bản sao)`,
+      isDefault: false,
+      status: "draft",
+    };
+    setPolicies((prev) => [...prev, cloned]);
+  };
+
+  const handleDeletePolicy = (id: string) => {
+    setPolicies((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  // Filter policies
+  const filteredPolicies = policies.filter((p) => {
+    const q = filter.searchQuery.toLowerCase();
+    const matchesQuery =
+      p.name.toLowerCase().includes(q) ||
+      p.asrConfig.modelType.toLowerCase().includes(q) ||
+      p.nlpConfig.engine.toLowerCase().includes(q);
+    const matchesStatus = filter.status === "all" || p.status === filter.status;
+    return matchesQuery && matchesStatus;
+  });
+
   // Simulate metrics fetch
   useEffect(() => {
     const timer = setTimeout(() => {
-      setMetrics({ totalVideos: 142, activePolicies: 5, pendingVideos: 0 });
+      setMetrics({ totalVideos: 142, activePolicies: policies.filter(p => p.status === "active").length, pendingVideos: 0 });
       setLoading(false);
     }, 500);
     return () => clearTimeout(timer);
-  }, []);
+  }, [policies]);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFilter({ ...filter, searchQuery: e.target.value });
@@ -346,6 +513,36 @@ function CategoriesContent() {
   };
 
   const actionLabel = activeTab === "categories" ? "+ Thêm thể loại mới" : "+ Tạo chính sách AI";
+
+  const handleMainAction = () => {
+    if (activeTab === "categories") {
+      openAddModal();
+    } else {
+      const newPolicy: ProcessingPolicy = {
+        id: `p${Date.now()}`,
+        name: `Chính sách AI #${policies.length + 1}`,
+        categoryId: categories[0]?.id || "c1",
+        asrConfig: {
+          modelType: "whisper-large-v3",
+          temperature: 0.2,
+          initialPrompt: "",
+          noSpeechThreshold: 0.1,
+          language: "ja",
+        },
+        nlpConfig: {
+          engine: "ginza-electra",
+          splitMode: "C",
+          includeFurigana: true,
+          enableRomaji: false,
+        },
+        slangSensitivity: "medium",
+        targetProficiency: "all",
+        isDefault: false,
+        status: "draft",
+      };
+      setPolicies((prev) => [...prev, newPolicy]);
+    }
+  };
 
   return (
     <div className="p-6 space-y-6 bg-slate-50 dark:bg-[#0e161e] min-h-screen text-slate-800 dark:text-slate-100">
@@ -407,7 +604,7 @@ function CategoriesContent() {
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
-            placeholder={activeTab === "categories" ? "Tìm theo mã, tên thể loại..." : "Tìm theo tên chính sách..."}
+            placeholder={activeTab === "categories" ? "Tìm theo mã, tên thể loại..." : "Tìm theo tên chính sách, engine..."}
             value={filter.searchQuery}
             onChange={handleSearchChange}
             className="rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs focus:ring-1 focus:ring-[#5B8267] outline-none"
@@ -424,7 +621,7 @@ function CategoriesContent() {
         </div>
         <button
           className="bg-[#5B8267] hover:bg-[#4a6b54] text-white rounded-md px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-colors"
-          onClick={activeTab === "categories" ? openAddModal : undefined}
+          onClick={handleMainAction}
         >
           {actionLabel}
         </button>
@@ -434,10 +631,13 @@ function CategoriesContent() {
       {activeTab === "categories" ? (
         <CategoriesGrid categories={filteredCategories} onEdit={openEditModal} onDelete={handleDelete} />
       ) : (
-        <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-12 text-center text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-[#151f28]/40">
-          <p className="text-sm font-medium">Khu vực hiển thị danh sách Chính sách AI (Policy DataTable) — Sẽ hoàn thiện ở Commit 11</p>
-          <p className="text-xs text-slate-400 mt-1">Đang chờ nạp component chuyên dụng</p>
-        </div>
+        <PoliciesTable
+          policies={filteredPolicies}
+          categories={categories}
+          onEdit={handleEditPolicy}
+          onDuplicate={handleDuplicatePolicy}
+          onDelete={handleDeletePolicy}
+        />
       )}
 
       {/* Modal */}
