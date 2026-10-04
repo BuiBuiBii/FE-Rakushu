@@ -1,54 +1,21 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { ProfileHeader } from "@/components/profile/profile-header";
-import { GenreWatchStatistics } from "@/components/profile/video-genre-interests";
+import { SavedVideosAndSeries } from "@/components/profile/saved-videos-and-series";
 import { RecentlyWatchedVideos } from "@/components/profile/recently-watched-videos";
 import { EditProfileModal } from "@/components/profile/edit-profile-modal";
 import {
   MOCK_USER_PROFILE,
   MOCK_RECENT_VIDEOS,
-  DEFAULT_TIME_FILTER,
-  getFilteredGenreStats,
 } from "@/services/profile-data";
-import { UserProfile, TimeFilterOption } from "@/types/profile";
+import { UserProfile } from "@/types/profile";
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile>(MOCK_USER_PROFILE);
   const [recentVideos] = useState(MOCK_RECENT_VIDEOS);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // Time Filter State - defaults to current month (Tháng 10, 2026)
-  const [timeFilter, setTimeFilter] = useState<TimeFilterOption>(DEFAULT_TIME_FILTER);
-
-  // Load persisted filter from active session if present
-  useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem("rakushu_profile_time_filter");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.scope) {
-          setTimeFilter(parsed);
-        }
-      }
-    } catch {
-      // Ignore sessionStorage errors
-    }
-  }, []);
-
-  // Update time filter handler with session storage persistence
-  const handleTimeFilterChange = (newFilter: TimeFilterOption) => {
-    setTimeFilter(newFilter);
-    try {
-      sessionStorage.setItem("rakushu_profile_time_filter", JSON.stringify(newFilter));
-    } catch {
-      // Ignore sessionStorage errors
-    }
-  };
-
-  // Compute filtered stats dynamically
-  const filteredData = getFilteredGenreStats(timeFilter);
 
   // Show transient toast notification
   const triggerToast = (msg: string) => {
@@ -75,17 +42,9 @@ export default function ProfilePage() {
         onOpenEditModal={() => setIsEditModalOpen(true)}
       />
 
-      {/* 2. Detailed Genre Watch Statistics Section with Time Filter Popup */}
-      <GenreWatchStatistics
-        stats={filteredData.stats}
-        totalImmersionHours={profile.totalImmersionHours}
-        currentFilter={timeFilter}
-        onFilterChange={handleTimeFilterChange}
-        periodLabel={filteredData.periodLabel}
-        filteredHours={filteredData.totalHours}
-        allTimeHours={profile.totalImmersionHours}
-        activeSessionMinutes={filteredData.activeSessionMinutes}
-      />
+      {/* 2. Saved Videos & Custom Learning Series */}
+      <SavedVideosAndSeries onToast={triggerToast} />
+
 
       {/* 3. Recently Watched Videos Section */}
       <RecentlyWatchedVideos
