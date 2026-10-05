@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, Suspense, useCallback } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { OovTabContent } from "@/components/curator/oov-tab-content";
 
 // ─── KPI types ────────────────────────────────────────────────────────────────
 interface KnowledgeKpis {
@@ -61,18 +62,6 @@ const TAB_CONFIG: { id: KnowledgeTab; label: string }[] = [
 
 // ─── Placeholder content for each tab ────────────────────────────────────────
 
-const OovTabPlaceholder: React.FC = () => (
-  <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] p-8 flex flex-col items-center gap-3 text-center">
-    <span className="text-3xl">📥</span>
-    <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-      Hàng đợi từ mới OOV — sắp ra mắt (Commit 16)
-    </p>
-    <p className="text-xs text-slate-400">
-      Bảng duyệt từ ngoài-từ-điển (Out-of-Vocabulary), badge khẩn cấp, quick-approve sẽ được tích hợp ở bước tiếp theo.
-    </p>
-  </div>
-);
-
 const DictionaryTabPlaceholder: React.FC = () => (
   <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] p-8 flex flex-col items-center gap-3 text-center">
     <span className="text-3xl">📖</span>
@@ -111,6 +100,13 @@ function KnowledgeContent() {
       ? tabParam
       : "oov"
   );
+
+  // Deep-link: candidateId in URL auto-opens the drawer inside OovTabContent
+  const candidateId = searchParams?.get("candidateId") ?? undefined;
+
+  // Live OOV pending count (updated by OovTabContent via callback)
+  const [liveOovPending, setLiveOovPending] = useState<number | null>(null);
+  const handleOovPendingChange = useCallback((n: number) => setLiveOovPending(n), []);
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
@@ -190,9 +186,13 @@ function KnowledgeContent() {
           <>
             <KpiCard
               title="Từ mới OOV chờ duyệt"
-              value={kpis.oovPending}
-              subtitle={`${kpis.oovUrgent} từ khẩn cấp cần xử lý ngay`}
-              accent={kpis.oovUrgent > 0}
+              value={liveOovPending ?? kpis.oovPending}
+              subtitle={
+                (liveOovPending ?? kpis.oovPending) === 0
+                  ? "Tất cả đã được thẩm định"
+                  : `${Math.min(kpis.oovUrgent, liveOovPending ?? kpis.oovUrgent)} từ khẩn cấp cần xử lý ngay`
+              }
+              accent={(liveOovPending ?? kpis.oovPending) > 0}
             />
             <KpiCard
               title="Tổng mục từ điển khả dụng"
@@ -220,7 +220,12 @@ function KnowledgeContent() {
           <SkeletonBlock rows={4} />
         ) : (
           <>
-            {activeTab === "oov"        && <OovTabPlaceholder />}
+            {activeTab === "oov" && (
+              <OovTabContent
+                initialCandidateId={candidateId}
+                onPendingCountChange={handleOovPendingChange}
+              />
+            )}
             {activeTab === "dictionary" && <DictionaryTabPlaceholder />}
             {activeTab === "reports"    && <ReportsTabPlaceholder />}
           </>
