@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense, useCallback } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { OovTabContent } from "@/components/curator/oov-tab-content";
 import { DictionaryTabContent } from "@/components/curator/dictionary-tab-content";
+import { ReportsTabContent } from "@/components/curator/reports-tab-content";
 
 // ─── KPI types ────────────────────────────────────────────────────────────────
 interface KnowledgeKpis {
@@ -61,20 +62,6 @@ const TAB_CONFIG: { id: KnowledgeTab; label: string }[] = [
   { id: "reports",    label: "Báo cáo phụ đề học viên" },
 ];
 
-// ─── Placeholder content for each tab ────────────────────────────────────────
-
-const ReportsTabPlaceholder: React.FC = () => (
-  <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] p-8 flex flex-col items-center gap-3 text-center">
-    <span className="text-3xl">🗂️</span>
-    <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-      Báo cáo phụ đề học viên — sắp ra mắt (Commit 18)
-    </p>
-    <p className="text-xs text-slate-400">
-      Danh sách báo cáo lỗi phụ đề từ học viên, phân loại theo mức độ và video sẽ được tích hợp ở bước tiếp theo.
-    </p>
-  </div>
-);
-
 // ─── Main content (needs useSearchParams → must be inside Suspense) ───────────
 
 function KnowledgeContent() {
@@ -90,8 +77,9 @@ function KnowledgeContent() {
       : "oov"
   );
 
-  // Deep-link: candidateId in URL auto-opens the drawer inside OovTabContent
+  // Deep-link: candidateId or reportId in URL auto-opens the corresponding drawer
   const candidateId = searchParams?.get("candidateId") ?? undefined;
+  const reportId = searchParams?.get("reportId") ?? undefined;
 
   // Live OOV pending count (updated by OovTabContent via callback)
   const [liveOovPending, setLiveOovPending] = useState<number | null>(null);
@@ -100,6 +88,10 @@ function KnowledgeContent() {
   // Live Dictionary total count (updated by DictionaryTabContent via callback)
   const [liveDictionaryTotal, setLiveDictionaryTotal] = useState<number | null>(null);
   const handleDictionaryTotalChange = useCallback((n: number) => setLiveDictionaryTotal(n), []);
+
+  // Live Reports pending count (updated by ReportsTabContent via callback)
+  const [liveReportsPending, setLiveReportsPending] = useState<number | null>(null);
+  const handleReportsPendingChange = useCallback((n: number) => setLiveReportsPending(n), []);
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
@@ -194,9 +186,9 @@ function KnowledgeContent() {
             />
             <KpiCard
               title="Báo cáo phụ đề cần xử lý"
-              value={kpis.reportsPending}
+              value={liveReportsPending ?? kpis.reportsPending}
               subtitle="Báo cáo từ học viên chờ phản hồi"
-              accent={kpis.reportsPending > 10}
+              accent={(liveReportsPending ?? kpis.reportsPending) > 0}
             />
             <KpiCard
               title="Trạng thái đồng bộ FTS5"
@@ -224,7 +216,12 @@ function KnowledgeContent() {
                 onTotalEntriesChange={handleDictionaryTotalChange}
               />
             )}
-            {activeTab === "reports" && <ReportsTabPlaceholder />}
+            {activeTab === "reports" && (
+              <ReportsTabContent
+                initialReportId={reportId}
+                onPendingCountChange={handleReportsPendingChange}
+              />
+            )}
           </>
         )}
       </div>
