@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense, useCallback } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { OovTabContent } from "@/components/curator/oov-tab-content";
+import { DictionaryTabContent } from "@/components/curator/dictionary-tab-content";
 
 // ─── KPI types ────────────────────────────────────────────────────────────────
 interface KnowledgeKpis {
@@ -62,18 +63,6 @@ const TAB_CONFIG: { id: KnowledgeTab; label: string }[] = [
 
 // ─── Placeholder content for each tab ────────────────────────────────────────
 
-const DictionaryTabPlaceholder: React.FC = () => (
-  <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] p-8 flex flex-col items-center gap-3 text-center">
-    <span className="text-3xl">📖</span>
-    <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-      Kho từ điển tuỳ chỉnh — sắp ra mắt (Commit 17)
-    </p>
-    <p className="text-xs text-slate-400">
-      Tra cứu, thêm, sửa, xóa mục từ vựng & slang với Furigana và JLPT tag sẽ được tích hợp ở bước tiếp theo.
-    </p>
-  </div>
-);
-
 const ReportsTabPlaceholder: React.FC = () => (
   <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] p-8 flex flex-col items-center gap-3 text-center">
     <span className="text-3xl">🗂️</span>
@@ -107,6 +96,10 @@ function KnowledgeContent() {
   // Live OOV pending count (updated by OovTabContent via callback)
   const [liveOovPending, setLiveOovPending] = useState<number | null>(null);
   const handleOovPendingChange = useCallback((n: number) => setLiveOovPending(n), []);
+
+  // Live Dictionary total count (updated by DictionaryTabContent via callback)
+  const [liveDictionaryTotal, setLiveDictionaryTotal] = useState<number | null>(null);
+  const handleDictionaryTotalChange = useCallback((n: number) => setLiveDictionaryTotal(n), []);
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
@@ -196,7 +189,7 @@ function KnowledgeContent() {
             />
             <KpiCard
               title="Tổng mục từ điển khả dụng"
-              value={kpis.dictionaryTotal.toLocaleString()}
+              value={(liveDictionaryTotal ?? kpis.dictionaryTotal).toLocaleString()}
               subtitle="Từ vựng & slang đang hoạt động"
             />
             <KpiCard
@@ -226,8 +219,12 @@ function KnowledgeContent() {
                 onPendingCountChange={handleOovPendingChange}
               />
             )}
-            {activeTab === "dictionary" && <DictionaryTabPlaceholder />}
-            {activeTab === "reports"    && <ReportsTabPlaceholder />}
+            {activeTab === "dictionary" && (
+              <DictionaryTabContent
+                onTotalEntriesChange={handleDictionaryTotalChange}
+              />
+            )}
+            {activeTab === "reports" && <ReportsTabPlaceholder />}
           </>
         )}
       </div>
