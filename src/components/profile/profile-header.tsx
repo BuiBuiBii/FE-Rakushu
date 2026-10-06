@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Flame, Shield, Edit3, Award, Sparkles, Heart, PieChart } from "lucide-react";
+import { Flame, Edit3, Heart, PieChart } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 
 interface ProfileHeaderProps {
@@ -60,24 +60,22 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               {profile.bio}
             </p>
 
-            {/* Badges row with the 3 Core Brand Colors */}
-            <div className="flex items-center justify-center sm:justify-start flex-wrap gap-2.5 pt-1 text-xs">
-              {/* Streak Badge - Cam mật ong (#E8A33D) */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8A33D]/12 dark:bg-[#E8A33D]/15 text-[#9A5C05] dark:text-[#E8A33D] border border-[#E8A33D]/30 font-semibold shadow-2xs backdrop-blur-xs">
-                <Flame className="w-3.5 h-3.5 text-[#E8A33D] fill-[#E8A33D]" />
-                <span>Streak: {profile.streakDays} ngày</span>
+            {/* Streak Progress Bar - Chỉ hiển thị ngày streak */}
+            <div className="w-full max-w-xs space-y-1.5 pt-1.5">
+              <div className="flex items-center justify-between text-xs font-bold text-[#9A5C05] dark:text-[#E8A33D]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="w-4 h-4 text-[#E8A33D] fill-[#E8A33D]" />
+                  <span>Chuỗi ngày học (Streak)</span>
+                </span>
+                <span className="font-extrabold text-xs sm:text-sm">{profile.streakDays} ngày</span>
               </div>
-
-              {/* Rank Badge - Xanh matcha (#5B8267) */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#5B8267]/12 dark:bg-[#5B8267]/15 text-[#3D5B46] dark:text-emerald-300 border border-[#5B8267]/30 font-semibold shadow-2xs backdrop-blur-xs">
-                <Shield className="w-3.5 h-3.5 text-[#5B8267] fill-[#5B8267]/20" />
-                <span>{profile.rankBadge}</span>
-              </div>
-
-              {/* Total Hours Badge - Xanh trời (#2E90D9) */}
-              <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2E90D9]/12 dark:bg-[#2E90D9]/15 text-[#1b5e91] dark:text-[#2E90D9] border border-[#2E90D9]/30 font-semibold shadow-2xs backdrop-blur-xs">
-                <Sparkles className="w-3.5 h-3.5 text-[#2E90D9]" />
-                <span>{profile.totalImmersionHours} giờ Immersion</span>
+              <div className="w-full h-2 rounded-full bg-[#E8A33D]/20 dark:bg-[#E8A33D]/30 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#E8A33D] to-[#F59E0B] transition-all duration-500 shadow-xs"
+                  style={{
+                    width: `${Math.min(100, Math.max(15, (profile.streakDays / 30) * 100))}%`,
+                  }}
+                />
               </div>
             </div>
           </div>
