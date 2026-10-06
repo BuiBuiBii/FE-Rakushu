@@ -3,12 +3,15 @@ export type TagTheme = "green" | "blue" | "amber" | "red" | "cyan";
 export interface VideoItem {
   id: string;
   title: string;
-  videoCount: number;
   duration?: string;
-  listeners: string;
-  tag: string;
+  tag: string; // Tên danh mục (content_categories.name)
   tagTheme: TagTheme;
   thumbnail: string;
+  seriesName?: string; // Tên series nếu thuộc series (series.name)
+  sourceType?: string; // Nguồn video (videos.source_type: youtube, upload, ...)
+  description?: string; // Mô tả video (videos.description)
+  videoCount?: number; // Deprecated: giữ lại để tương thích ngược nếu cần
+  listeners?: string; // Deprecated: không có trong database schema
 }
 
 export interface VideoSection {

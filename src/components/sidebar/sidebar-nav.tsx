@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Home,
   Layers,
+  ListVideo,
   BookOpen,
   Tv,
   BrainCircuit,
@@ -36,6 +37,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
       text: "50+ VIDEO",
       variant: "pill",
     },
+  },
+  {
+    id: "my-videos",
+    label: "Video đã nhập",
+    subtitle: "Quản lý & xử lý AI",
+    href: "/my-videos",
+    icon: ListVideo,
   },
   {
     id: "srs-hub",
