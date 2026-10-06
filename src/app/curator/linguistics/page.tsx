@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { LinguisticsMetrics } from "@/types/curator";
+import { LinguisticsProficiencyTab } from "@/components/curator/linguistics-proficiency-tab";
 
 // ─── KPI Primitives ───────────────────────────────────────────────────────────
 
@@ -311,13 +312,7 @@ function LinguisticsContent() {
           <SkeletonBlock rows={5} />
         ) : (
           <>
-            {activeTab === "proficiency" && (
-              <TabPlaceholder
-                title="Bảng Quản lý Cấp độ Năng lực JLPT (N5 - N1) & CEFR"
-                desc="Cung cấp định nghĩa số lượng từ vựng mục tiêu, số lượng Kanji, cấu trúc ngữ pháp và tiêu chuẩn tốc độ âm thanh (WPM) cho từng cấp độ học viên."
-                commitRef="Commit 24 (Linguistics Proficiency Management)"
-              />
-            )}
+            {activeTab === "proficiency" && <LinguisticsProficiencyTab />}
             {activeTab === "pos" && (
               <TabPlaceholder
                 title="Từ điển Tham chiếu Từ loại Nhật - UPOS Universal Dependencies"
