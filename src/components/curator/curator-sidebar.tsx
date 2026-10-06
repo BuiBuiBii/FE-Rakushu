@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Film,
+  Tag,
   Sliders,
   BookOpen,
   Languages,
@@ -35,10 +36,10 @@ export function CuratorSidebar() {
     },
     {
       id: "categories",
-      label: "Thể loại & Chính sách AI",
-      shortLabel: "Chính sách",
+      label: "Thể loại nội dung",
+      shortLabel: "Thể loại",
       href: "/curator/categories",
-      icon: Sliders,
+      icon: Tag,
       isActive: pathname.startsWith("/curator/categories"),
     },
     {
