@@ -429,3 +429,119 @@ export interface CategoryFilterState {
   /** Optional filter for policy status. */
   policyStatus?: "all" | "active" | "draft" | "archived";
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ─── LINGUISTICS & MASTER DATA TYPES (Flow 4 - Stage 4) ──────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export type JlptLevel = "N5" | "N4" | "N3" | "N2" | "N1";
+export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+
+/** Standard language proficiency benchmark record (JLPT & CEFR mapping). */
+export interface ProficiencyLevelRecord {
+  id: string;
+  jlptLevel: JlptLevel;
+  cefrEquivalent: CefrLevel;
+  title: string;
+  descriptionVi: string;
+  descriptionJa: string;
+  targetVocabCount: number;
+  targetKanjiCount: number;
+  grammarPointsCount: number;
+  recommendedAudioSpeedWpm: number;
+  status: "active" | "draft" | "deprecated";
+  canDoStatements: string[];
+}
+
+/** Universal Dependencies POS tags standard. */
+export type UniversalPosTag =
+  | "NOUN"
+  | "PROPN"
+  | "VERB"
+  | "ADJ"
+  | "ADV"
+  | "PRON"
+  | "DET"
+  | "ADP"
+  | "AUX"
+  | "CCONJ"
+  | "SCONJ"
+  | "NUM"
+  | "PART"
+  | "INTJ"
+  | "PUNCT"
+  | "SYM"
+  | "X";
+
+/** Japanese morphological Part-of-Speech tag (UniDic / GiNZA to UPOS). */
+export interface JapanesePosRecord {
+  id: string;
+  tagJa: string;
+  subCategoryJa?: string;
+  romaji: string;
+  vietnameseName: string;
+  description: string;
+  uposEquivalent: UniversalPosTag;
+  ginzaSudachiCode: string;
+  exampleTokens: string[];
+  status: "active" | "review";
+}
+
+/** Discourse relation classification for Japanese conjunctions (接続詞). */
+export type ConjunctionDiscourseType =
+  | "junsetsu"     // 順接 (Nguyên nhân - Kết quả)
+  | "gyakusetsu"   // 逆接 (Tương phản - Đối lập)
+  | "heiretsu"     // 並列 (Liệt kê đồng đẳng)
+  | "ruika"        // 累加 (Bổ sung - Gia tăng)
+  | "sentaku"      // 選択 (Lựa chọn)
+  | "setsumei"     // 説明 (Giải thích - Bổ nghĩa)
+  | "tenkan";      // 転換 (Chuyển ý - Đổi đề tài)
+
+/** Japanese conjunction entry with pedagogical nuance. */
+export interface JapaneseConjunctionRecord {
+  id: string;
+  token: string;
+  reading: string;
+  romaji: string;
+  discourseType: ConjunctionDiscourseType;
+  jlptLevel: JlptLevel;
+  vietnameseMeaning: string;
+  usageNuance: string;
+  exampleSentenceJa: string;
+  exampleSentenceVi: string;
+  frequencyRank: number;
+  status: "active" | "draft";
+}
+
+/** Dependency syntax grammar relation record (Universal Dependencies v2). */
+export interface DependencyRelationRecord {
+  id: string;
+  depRel: string;
+  nameVi: string;
+  nameJa: string;
+  category: "core_argument" | "non_core_dependent" | "nominal_dependent" | "clause_dependent" | "other";
+  descriptionVi: string;
+  exampleJa: string;
+  headToken: string;
+  dependentToken: string;
+  direction: "left_to_right" | "right_to_left";
+  status: "standard" | "extended";
+}
+
+/** Unified filter state across linguistics master data tables. */
+export interface LinguisticsFilterState {
+  searchQuery: string;
+  levelFilter: "all" | JlptLevel;
+  typeFilter: string;
+  status: "all" | "active" | "draft" | "review";
+}
+
+/** KPI summary metrics for linguistic standards hub. */
+export interface LinguisticsMetrics {
+  totalProficiencyLevels: number;
+  totalPosTags: number;
+  totalConjunctions: number;
+  totalDependencyRelations: number;
+  standardizedCoverageRate: number;
+}
+
