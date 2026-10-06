@@ -550,7 +550,7 @@ const CategoriesGrid: React.FC<{
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
       {categories.map((cat) => (
         <div
           key={cat.id}
@@ -1052,7 +1052,7 @@ function CategoriesContent() {
   };
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 bg-slate-50 dark:bg-[#0e161e] min-h-screen text-slate-800 dark:text-slate-100">
+    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
       {/* ── Toast Feedback (z-60) ── */}
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-60 flex items-center gap-2 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">

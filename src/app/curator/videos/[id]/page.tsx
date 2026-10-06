@@ -847,7 +847,7 @@ export default function CuratorStudioWorkspacePage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 p-4 sm:p-6 bg-slate-50 dark:bg-[#0e161e] min-h-screen text-slate-800 dark:text-slate-100 animate-pulse">
+      <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 animate-pulse">
         <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4" />
         <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -891,7 +891,7 @@ export default function CuratorStudioWorkspacePage() {
   }
 
   return (
-    <div className="space-y-5 p-4 sm:p-6 bg-slate-50 dark:bg-[#0e161e] min-h-screen text-slate-800 dark:text-slate-100">
+    <div className="w-full space-y-5 text-slate-800 dark:text-slate-100">
       {/* ── Toast Feedback (z-60) ── */}
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-60 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">

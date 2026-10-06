@@ -297,7 +297,7 @@ export default function CuratorVideosPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 bg-slate-50 dark:bg-[#0e161e] min-h-screen text-slate-800 dark:text-slate-100">
+    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
       {/* Toast Feedback */}
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
@@ -704,7 +704,7 @@ export default function CuratorVideosPage() {
             </div>
           ) : (
             /* ── Grid View ── */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
               {filteredVideos.map((video) => {
                 const isSelected = selectedIds.includes(video.id);
                 const jlptStyle = JLPT_BADGES[video.proficiency];
