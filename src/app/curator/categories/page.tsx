@@ -571,15 +571,15 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
                             {policy.name}
                           </span>
                           {policy.isDefault && (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8267] text-white shadow-2xs">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8267] text-white shadow-2xs whitespace-nowrap">
                               Mặc định
                             </span>
                           )}
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 whitespace-nowrap">
                             JLPT: {policy.targetProficiency}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase whitespace-nowrap ${
                               policy.status === "active"
                                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                 : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
@@ -623,7 +623,7 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
                           <button
                             type="button"
                             onClick={() => onSetDefaultPolicy(category.id, policy.id)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors border border-[#5B8267]/30"
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors border border-[#5B8267]/30 whitespace-nowrap"
                             title="Đặt làm chính sách mặc định"
                           >
                             Đặt mặc định
@@ -944,17 +944,17 @@ const CategoriesTable: React.FC<{
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-[#151f28] shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full text-xs text-left">
+        <table className="w-full text-xs text-left min-w-[980px]">
           <thead className="bg-slate-50 dark:bg-[#121920] border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
             <tr>
-              <th className="px-4 py-3.5 w-12 text-center">#</th>
-              <th className="px-4 py-3.5">Thể loại &amp; Biểu tượng</th>
-              <th className="px-4 py-3.5 w-28">Mã Slug</th>
-              <th className="px-4 py-3.5">Mô tả đặc trưng</th>
-              <th className="px-4 py-3.5 w-28 text-center">Video nạp</th>
-              <th className="px-4 py-3.5 w-32 text-center">Chính sách AI</th>
-              <th className="px-4 py-3.5 w-28 text-center">Trạng thái</th>
-              <th className="px-4 py-3.5 w-36 text-center">Hành động</th>
+              <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">#</th>
+              <th className="px-4 py-3.5 whitespace-nowrap">Thể loại &amp; Biểu tượng</th>
+              <th className="px-4 py-3.5 whitespace-nowrap">Mã Slug</th>
+              <th className="px-4 py-3.5 min-w-[200px]">Mô tả đặc trưng</th>
+              <th className="px-4 py-3.5 text-center whitespace-nowrap">Video nạp</th>
+              <th className="px-4 py-3.5 text-center whitespace-nowrap">Chính sách AI</th>
+              <th className="px-4 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
+              <th className="px-4 py-3.5 text-center whitespace-nowrap">Hành động</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -964,12 +964,12 @@ const CategoriesTable: React.FC<{
                 className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors group"
               >
                 {/* Index */}
-                <td className="px-4 py-3 text-center text-slate-400 font-mono text-[11px]">
+                <td className="px-4 py-3 text-center text-slate-400 font-mono text-[11px] whitespace-nowrap">
                   {index + 1}
                 </td>
 
                 {/* Name & Icon */}
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 whitespace-nowrap">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border shadow-2xs"
@@ -992,9 +992,9 @@ const CategoriesTable: React.FC<{
                 </td>
 
                 {/* Slug */}
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 whitespace-nowrap">
                   <span
-                    className="inline-block px-2.5 py-1 rounded-md text-[11px] font-mono font-bold text-white shadow-xs"
+                    className="inline-block px-2.5 py-1 rounded-md text-[11px] font-mono font-bold text-white shadow-xs whitespace-nowrap"
                     style={{ backgroundColor: cat.badgeColor }}
                   >
                     #{cat.code}
@@ -1009,25 +1009,25 @@ const CategoriesTable: React.FC<{
                 </td>
 
                 {/* Video Count */}
-                <td className="px-4 py-3 text-center">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono font-bold">
-                    <Film className="w-3.5 h-3.5 text-[#5B8267]" />
+                <td className="px-4 py-3 text-center whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono font-bold whitespace-nowrap">
+                    <Film className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
                     <span>{cat.totalVideosCount}</span>
                   </div>
                 </td>
 
                 {/* AI Policies Count */}
-                <td className="px-4 py-3 text-center">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 font-mono font-bold text-[11px] border border-purple-500/20">
-                    <Cpu className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <td className="px-4 py-3 text-center whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 font-mono font-bold text-[11px] border border-purple-500/20 whitespace-nowrap">
+                    <Cpu className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>{cat.policies?.length || 0} chính sách</span>
                   </span>
                 </td>
 
                 {/* Status */}
-                <td className="px-4 py-3 text-center">
+                <td className="px-4 py-3 text-center whitespace-nowrap">
                   <span
-                    className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide uppercase ${
+                    className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide uppercase whitespace-nowrap ${
                       cat.status === "active"
                         ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
                         : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
@@ -1038,16 +1038,16 @@ const CategoriesTable: React.FC<{
                 </td>
 
                 {/* Actions: View Detail, Edit, Delete */}
-                <td className="px-4 py-3 text-center">
-                  <div className="inline-flex items-center gap-1">
+                <td className="px-4 py-3 text-center whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1 whitespace-nowrap">
                     {/* View Detail Button */}
                     <button
                       type="button"
                       onClick={() => onViewDetail(cat)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors min-h-[36px]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors min-h-[36px] whitespace-nowrap"
                       title="Xem chi tiết & quản lý chính sách"
                     >
-                      <Eye className="w-3.5 h-3.5" />
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
                       <span>Chi tiết</span>
                     </button>
 
@@ -1055,7 +1055,7 @@ const CategoriesTable: React.FC<{
                     <button
                       type="button"
                       onClick={() => onEdit(cat)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
                       title="Chỉnh sửa thể loại"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
@@ -1065,7 +1065,7 @@ const CategoriesTable: React.FC<{
                     <button
                       type="button"
                       onClick={() => onDelete(cat.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors shrink-0"
                       title="Xóa thể loại này"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
