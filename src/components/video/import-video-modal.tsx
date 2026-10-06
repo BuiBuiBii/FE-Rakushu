@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { VideoFileDropzone } from "@/components/video/video-file-dropzone";
 import { VideoCreationLoader } from "@/components/video/video-creation-loader";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { cn } from "@/lib/utils";
 
 interface ImportVideoModalProps {
@@ -304,13 +305,13 @@ export function ImportVideoModal({
               </span>
               <span className="text-[10px] font-normal text-slate-400">Tùy chọn</span>
             </label>
-            <textarea
-              rows={2}
-              disabled={isCreating}
+            <RichTextEditor
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={setDescription}
               placeholder="Nhập mô tả tóm tắt, lưu ý ngữ pháp hoặc từ khóa chính..."
-              className="w-full px-4 py-2.5 rounded-2xl bg-white border border-emerald-100 text-xs sm:text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#20b88e]/30 shadow-2xs transition-all disabled:opacity-60 resize-none leading-relaxed"
+              disabled={isCreating}
+              minHeight="95px"
+              compact
             />
           </div>
 

@@ -24,6 +24,7 @@ import {
   saveCategoriesToStorage,
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 
 const COLOR_PRESETS = [
   { name: "Matcha", hex: "#5B8267" },
@@ -270,15 +271,14 @@ export default function NewCategoryPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Mô tả chi tiết thể loại
             </label>
-            <textarea
-              rows={2}
-              placeholder="Mô tả phạm vi nội dung, đặc trưng thoại và nhóm đối tượng người học tiếp cận..."
+            <RichTextEditor
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+              onChange={setDescription}
+              placeholder="Mô tả phạm vi nội dung, đặc trưng thoại và nhóm đối tượng người học tiếp cận..."
+              minHeight="110px"
             />
           </div>
 

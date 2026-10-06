@@ -3,6 +3,7 @@
 import React from "react";
 import { Check, Sparkles } from "lucide-react";
 import { BillingCycle, PricingPlan } from "@/types/subscription";
+import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { cn } from "@/lib/utils";
 
 interface PricingCardProps {
@@ -64,9 +65,12 @@ export function PricingCard({
         </div>
 
         {/* Plan Description */}
-        <p className="text-xs md:text-sm text-slate-500 font-normal leading-relaxed mt-3 min-h-[42px]">
-          {plan.description}
-        </p>
+        <div className="mt-3 min-h-[42px]">
+          <RichTextViewer
+            content={plan.description}
+            className="text-xs md:text-sm text-slate-500 font-normal leading-relaxed"
+          />
+        </div>
 
         {/* Features List with Green Checkmarks */}
         <div className="mt-6 pt-6 border-t border-slate-100 space-y-3.5">

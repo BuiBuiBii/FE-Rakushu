@@ -36,6 +36,8 @@ import {
   saveCategoriesToStorage,
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 
 // ─── Color & Icon Presets ────────────────────────────────────────────────────
 
@@ -290,7 +292,10 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
               Mô tả chi tiết thể loại
             </h4>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-              {category.description || "Chưa có mô tả chi tiết cho thể loại này."}
+              <RichTextViewer
+                content={category.description}
+                emptyText="Chưa có mô tả chi tiết cho thể loại này."
+              />
             </div>
           </div>
 
@@ -826,14 +831,15 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Mô tả chi tiết thể loại
             </label>
-            <textarea
-              rows={3}
+            <RichTextEditor
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] resize-none"
+              onChange={setDescription}
+              placeholder="Nhập mô tả chi tiết cho thể loại..."
+              minHeight="110px"
+              compact
             />
           </div>
 
@@ -998,7 +1004,7 @@ const CategoriesTable: React.FC<{
                 {/* Description */}
                 <td className="px-4 py-3">
                   <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 max-w-md">
-                    {cat.description || "—"}
+                    {(cat.description ? cat.description.replace(/<[^>]*>/g, " ").trim() : "") || "—"}
                   </p>
                 </td>
 
@@ -1276,7 +1282,7 @@ function CategoriesContent() {
         c.code.includes(q) ||
         c.nameJa.toLowerCase().includes(q) ||
         c.nameVi.toLowerCase().includes(q) ||
-        (c.description || "").toLowerCase().includes(q);
+        (c.description ? c.description.replace(/<[^>]*>/g, " ") : "").toLowerCase().includes(q);
       const matchesStatus = statusFilter === "all" || c.status === statusFilter;
       return matchesQuery && matchesStatus;
     });
