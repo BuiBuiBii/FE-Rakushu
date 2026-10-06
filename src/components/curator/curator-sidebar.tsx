@@ -4,9 +4,10 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Layers,
+  Film,
+  Sliders,
   BookOpen,
-  MessageSquareQuote,
+  Languages,
   ArrowLeft,
   ShieldCheck,
 } from "lucide-react";
@@ -23,32 +24,44 @@ export function CuratorSidebar() {
 
   const navItems = [
     {
-      id: "oov-queue",
-      label: "Duyệt từ mới & Slang",
-      shortLabel: "Duyệt từ",
-      href: "/curator/oov-queue",
-      icon: Layers,
-      badge: "18",
+      id: "videos",
+      label: "Video & Subtitle Studio",
+      shortLabel: "Video",
+      href: "/curator/videos",
+      icon: Film,
+      isActive:
+        pathname.startsWith("/curator/videos") ||
+        pathname.startsWith("/curator/studio"),
+    },
+    {
+      id: "categories",
+      label: "Thể loại & Chính sách AI",
+      shortLabel: "Chính sách",
+      href: "/curator/categories",
+      icon: Sliders,
+      isActive: pathname.startsWith("/curator/categories"),
+    },
+    {
+      id: "knowledge",
+      label: "Kho Tri thức & Phản hồi",
+      shortLabel: "Tri thức",
+      href: "/curator/knowledge",
+      icon: BookOpen,
+      badge: "28",
       isActive:
         pathname === "/curator" ||
-        pathname === "/curator/oov-queue" ||
-        pathname.startsWith("/curator/oov-queue"),
+        pathname.startsWith("/curator/knowledge") ||
+        pathname.startsWith("/curator/oov-queue") ||
+        pathname.startsWith("/curator/dictionary") ||
+        pathname.startsWith("/curator/reports"),
     },
     {
-      id: "dictionary",
-      label: "Kho từ điển bổ sung",
-      shortLabel: "Từ điển",
-      href: "/curator/dictionary",
-      icon: BookOpen,
-      isActive: pathname.startsWith("/curator/dictionary"),
-    },
-    {
-      id: "reports",
-      label: "Báo cáo từ học viên",
-      shortLabel: "Báo cáo",
-      href: "/curator/reports",
-      icon: MessageSquareQuote,
-      isActive: pathname.startsWith("/curator/reports"),
+      id: "linguistics",
+      label: "Tiêu chuẩn Ngôn ngữ",
+      shortLabel: "Ngôn ngữ",
+      href: "/curator/linguistics",
+      icon: Languages,
+      isActive: pathname.startsWith("/curator/linguistics"),
     },
   ];
 
