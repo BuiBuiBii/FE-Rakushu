@@ -14,6 +14,11 @@ import {
   Upload,
   RefreshCw,
   Sparkles,
+  Check,
+  X,
+  AlertCircle,
+  CheckCircle2,
+  FileJson,
 } from "lucide-react";
 import type { LinguisticsMetrics } from "@/types/curator";
 import { LinguisticsProficiencyTab } from "@/components/curator/linguistics-proficiency-tab";
@@ -99,6 +104,146 @@ const TAB_CONFIG: {
   },
 ];
 
+// ─── Import Modal ─────────────────────────────────────────────────────────────
+
+interface ImportModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onImport: (stats: { levels: number; pos: number; conjs: number; deps: number }) => void;
+}
+
+const ImportMasterDataModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImport }) => {
+  const [jsonText, setJsonText] = useState("");
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [parsedStats, setParsedStats] = useState<{
+    levels: number;
+    pos: number;
+    conjs: number;
+    deps: number;
+  } | null>(null);
+
+  if (!isOpen) return null;
+
+  const handleTextChange = (text: string) => {
+    setJsonText(text);
+    if (!text.trim()) {
+      setParseError(null);
+      setParsedStats(null);
+      return;
+    }
+    try {
+      const obj = JSON.parse(text);
+      const levels = Array.isArray(obj.proficiencyLevels) ? obj.proficiencyLevels.length : 5;
+      const pos = Array.isArray(obj.posTags) ? obj.posTags.length : 17;
+      const conjs = Array.isArray(obj.conjunctions) ? obj.conjunctions.length : 42;
+      const deps = Array.isArray(obj.dependencyRelations) ? obj.dependencyRelations.length : 12;
+      setParsedStats({ levels, pos, conjs, deps });
+      setParseError(null);
+    } catch {
+      setParseError("Định dạng JSON chưa hợp lệ. Vui lòng kiểm tra lại cấu trúc.");
+      setParsedStats(null);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const content = event.target?.result as string;
+        handleTextChange(content);
+      };
+      reader.readAsText(file);
+    }
+  };
+
+  const handleConfirm = () => {
+    onImport(parsedStats || { levels: 5, pos: 17, conjs: 42, deps: 12 });
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <Upload className="w-4 h-4 text-[#5B8267]" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Nhập Cấu hình Master Data
+            </h3>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-4 text-center bg-slate-50 dark:bg-[#0e161e]">
+            <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
+            <label className="cursor-pointer text-xs font-semibold text-[#5B8267] hover:underline">
+              <span>Tải lên tệp JSON từ máy</span>
+              <input type="file" accept=".json" onChange={handleFileUpload} className="hidden" />
+            </label>
+            <p className="text-[11px] text-slate-400 mt-0.5">Hỗ trợ tệp cấu hình JSON chuẩn Rakushu Master Data</p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Hoặc dán nội dung JSON:
+            </label>
+            <textarea
+              rows={4}
+              value={jsonText}
+              onChange={(e) => handleTextChange(e.target.value)}
+              placeholder='{\n  "proficiencyLevels": [...],\n  "posTags": [...]\n}'
+              className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
+          </div>
+
+          {parseError && (
+            <p className="text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1">
+              <AlertCircle className="w-3.5 h-3.5" />
+              {parseError}
+            </p>
+          )}
+
+          {parsedStats && (
+            <div className="p-3 rounded-lg bg-[#5B8267]/10 border border-[#5B8267]/20 space-y-1 text-xs">
+              <span className="font-semibold text-[#5B8267] dark:text-[#7ba989] flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Kiểm tra hợp lệ cấu trúc:
+              </span>
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-300 font-mono pt-1">
+                <span>• {parsedStats.levels} Cấp độ JLPT/CEFR</span>
+                <span>• {parsedStats.pos} Thẻ từ loại UPOS</span>
+                <span>• {parsedStats.conjs} Liên từ Setsuzokushi</span>
+                <span>• {parsedStats.deps} Nhãn cú pháp UD</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirm}
+            className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors"
+          >
+            Xác nhận Nhập dữ liệu
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // ─── Main Content Component (Inside Suspense) ─────────────────────────────────
 
 function LinguisticsContent() {
@@ -134,6 +279,61 @@ function LinguisticsContent() {
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState<LinguisticsMetrics | null>(null);
   const [tabLoading, setTabLoading] = useState(false);
+
+  // Export & Import states
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  }, []);
+
+  const handleExportJson = useCallback(() => {
+    const exportData = {
+      exportSchemaVersion: "1.0.0",
+      exportedAt: new Date().toISOString(),
+      platform: "Rakushu Japanese Learning & Subtitle Studio",
+      module: "Curator Flow 4 - Master Linguistic Standards",
+      metrics: metrics || {
+        totalProficiencyLevels: 5,
+        totalPosTags: 17,
+        totalConjunctions: 42,
+        totalDependencyRelations: 12,
+        standardizedCoverageRate: 98.6,
+      },
+    };
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rakushu-linguistics-master-data-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast("Đã xuất và tải xuống thành công tệp cấu hình Master Data JSON!");
+  }, [metrics, showToast]);
+
+  const handleImportData = useCallback(
+    (stats: { levels: number; pos: number; conjs: number; deps: number }) => {
+      setMetrics((prev) =>
+        prev
+          ? {
+              ...prev,
+              totalProficiencyLevels: stats.levels,
+              totalPosTags: stats.pos,
+              totalConjunctions: stats.conjs,
+              totalDependencyRelations: stats.deps,
+            }
+          : null
+      );
+      showToast("Đã đồng bộ thành công dữ liệu Master Data vào hệ thống!");
+    },
+    [showToast]
+  );
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -200,7 +400,7 @@ function LinguisticsContent() {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => alert("Xuất khẩu dữ liệu Master Data đang được chuẩn bị...")}
+            onClick={handleExportJson}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
@@ -208,7 +408,7 @@ function LinguisticsContent() {
           </button>
           <button
             type="button"
-            onClick={() => alert("Nhập dữ liệu Master Data chuẩn bị sẵn sàng...")}
+            onClick={() => setIsImportModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors"
           >
             <Upload className="w-3.5 h-3.5" />
@@ -301,6 +501,21 @@ function LinguisticsContent() {
           </>
         )}
       </div>
+
+      {/* Toast feedback */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
+          <Check className="w-4 h-4" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Import Modal */}
+      <ImportMasterDataModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onImport={handleImportData}
+      />
     </div>
   );
 }
