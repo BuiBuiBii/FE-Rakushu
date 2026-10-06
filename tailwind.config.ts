@@ -75,7 +75,17 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-hanken)", "sans-serif"],
+        sans: [
+          "var(--font-hanken)",
+          "system-ui",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "'Segoe UI'",
+          "Roboto",
+          "'Helvetica Neue'",
+          "Arial",
+          "sans-serif",
+        ],
         japanese: ["'Noto Sans JP'", "sans-serif"],
       },
       borderRadius: {
