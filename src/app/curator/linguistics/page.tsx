@@ -19,6 +19,7 @@ import type { LinguisticsMetrics } from "@/types/curator";
 import { LinguisticsProficiencyTab } from "@/components/curator/linguistics-proficiency-tab";
 import { LinguisticsPosTab } from "@/components/curator/linguistics-pos-tab";
 import { LinguisticsConjunctionsTab } from "@/components/curator/linguistics-conjunctions-tab";
+import { LinguisticsDependenciesTab } from "@/components/curator/linguistics-dependencies-tab";
 
 // ─── KPI Primitives ───────────────────────────────────────────────────────────
 
@@ -97,27 +98,6 @@ const TAB_CONFIG: {
     badge: "12 nhãn",
   },
 ];
-
-// ─── Placeholder bodies (Replaced in Commits 24-27) ──────────────────────────
-
-const TabPlaceholder: React.FC<{
-  title: string;
-  desc: string;
-  commitRef: string;
-}> = ({ title, desc, commitRef }) => (
-  <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-12 text-center bg-white dark:bg-[#151f28]/60 space-y-3">
-    <div className="w-12 h-12 rounded-full bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto">
-      <Sparkles className="w-6 h-6 animate-pulse" />
-    </div>
-    <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200">{title}</h3>
-    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">{desc}</p>
-    <div className="pt-2">
-      <span className="text-[10px] font-mono px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
-        Khung giao diện hoàn thiện trong {commitRef}
-      </span>
-    </div>
-  </div>
-);
 
 // ─── Main Content Component (Inside Suspense) ─────────────────────────────────
 
@@ -317,13 +297,7 @@ function LinguisticsContent() {
             {activeTab === "proficiency" && <LinguisticsProficiencyTab />}
             {activeTab === "pos" && <LinguisticsPosTab />}
             {activeTab === "conjunctions" && <LinguisticsConjunctionsTab />}
-            {activeTab === "dependencies" && (
-              <TabPlaceholder
-                title="Danh mục Quan hệ Phụ thuộc Cú pháp UD & Sơ đồ Cây"
-                desc="Danh mục nhãn quan hệ ngữ pháp (nsubj, obj, obl, case, mark...) và sơ đồ trực quan hóa cú pháp cây liên kết các Bunsetsu."
-                commitRef="Commit 27 (Linguistics Dependency Relations & Tree Diagram)"
-              />
-            )}
+            {activeTab === "dependencies" && <LinguisticsDependenciesTab />}
           </>
         )}
       </div>
