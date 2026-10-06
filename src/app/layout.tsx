@@ -4,7 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import "./globals.css";
 
 const hanken = Hanken_Grotesk({
-  subsets: ["latin"],
+  subsets: ["latin", "vietnamese"],
   variable: "--font-hanken",
   display: "swap",
 });
