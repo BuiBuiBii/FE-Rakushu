@@ -26,11 +26,14 @@ interface OovTabContentProps {
   initialCandidateId?: string;
   /** Called whenever the pending-review count changes so the parent can update KPI cards. */
   onPendingCountChange?: (count: number) => void;
+  /** Called when candidates are approved/promoted to dictionary to sync dictionary count across tabs. */
+  onPromoteToDictionary?: (count: number) => void;
 }
 
 export const OovTabContent: React.FC<OovTabContentProps> = ({
   initialCandidateId,
   onPendingCountChange,
+  onPromoteToDictionary,
 }) => {
   const [candidates, setCandidates] = useState<OovCandidate[]>(INITIAL_OOV_CANDIDATES);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -139,6 +142,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
       )
     );
     setSelectedIds([]);
+    onPromoteToDictionary?.(count);
     showToast(`Đã phê duyệt nhanh ${count} mục từ mới vào cơ sở tri thức FTS5!`);
   };
 
@@ -165,6 +169,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
         item.id === id ? { ...item, status: "approved", curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" } : item
       )
     );
+    onPromoteToDictionary?.(1);
     showToast(`Đã duyệt mục từ 「${target?.token || ""}」 vào từ điển!`);
   };
 
@@ -186,6 +191,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   const handleDrawerSaveAndApprove = (updated: OovCandidate) => {
     setCandidates((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     setInspectedCandidate(null);
+    onPromoteToDictionary?.(1);
     showToast(`Đã chuẩn hóa và nạp thành công từ 「${updated.token}」 vào hệ thống!`);
   };
 
@@ -223,6 +229,9 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
 
   const handleSaveManualCandidate = (newCandidate: OovCandidate) => {
     setCandidates((prev) => [newCandidate, ...prev]);
+    if (newCandidate.status === "approved") {
+      onPromoteToDictionary?.(1);
+    }
     showToast(`Đã nạp thành công từ mới「${newCandidate.token}」vào tri thức hệ thống!`);
   };
 

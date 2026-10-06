@@ -26,11 +26,13 @@ const DEFAULT_FILTER_STATE: ReportFilterState = {
 interface ReportsTabContentProps {
   initialReportId?: string;
   onPendingCountChange?: (count: number) => void;
+  onPromoteToDictionary?: (count: number) => void;
 }
 
 export const ReportsTabContent: React.FC<ReportsTabContentProps> = ({
   initialReportId,
   onPendingCountChange,
+  onPromoteToDictionary,
 }) => {
   const [reports, setReports] = useState<SubtitleReport[]>(MOCK_SUBTITLE_REPORTS);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -101,6 +103,9 @@ export const ReportsTabContent: React.FC<ReportsTabContentProps> = ({
       prev.map((r) => (r.id === updatedReport.id ? updatedReport : r))
     );
     setInspectedReport(null);
+    if (addToCustomDict) {
+      onPromoteToDictionary?.(1);
+    }
     showToast(
       `Đã cập nhật phụ đề chuẩn cho từ 「${updatedReport.targetToken}」! ${
         addToCustomDict ? "Đồng thời nạp vào Kho từ điển." : ""

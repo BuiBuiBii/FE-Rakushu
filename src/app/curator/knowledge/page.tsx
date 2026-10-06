@@ -93,17 +93,22 @@ function KnowledgeContent() {
   const [liveReportsPending, setLiveReportsPending] = useState<number | null>(null);
   const handleReportsPendingChange = useCallback((n: number) => setLiveReportsPending(n), []);
 
+  // ── KPI state & loading simulation ───────────────────────────────
+  const [loading, setLoading] = useState(true);
+  const [kpis, setKpis] = useState<KnowledgeKpis | null>(null);
+  const [tabLoading, setTabLoading] = useState(false);
+
+  // Cross-tab sync: promote OOV candidate or Report to Dictionary
+  const handlePromoteToDictionary = useCallback((count = 1) => {
+    setLiveDictionaryTotal((prev) => (prev ?? (kpis?.dictionaryTotal ?? 15240)) + count);
+  }, [kpis?.dictionaryTotal]);
+
   useEffect(() => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
     params.set("tab", activeTab);
     router.replace(`${pathname}?${params.toString()}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
-
-  // ── KPI loading simulation ────────────────────────────────────────
-  const [loading, setLoading] = useState(true);
-  const [kpis, setKpis] = useState<KnowledgeKpis | null>(null);
-  const [tabLoading, setTabLoading] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -145,22 +150,46 @@ function KnowledgeContent() {
 
       {/* ── Tab switcher ── */}
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-6 overflow-x-auto">
-        {TAB_CONFIG.map((tab) => (
-          <button
-            key={tab.id}
-            className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 ${
-              activeTab === tab.id
-                ? "text-[#5B8267] font-semibold"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            }`}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-            {activeTab === tab.id && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-            )}
-          </button>
-        ))}
+        {TAB_CONFIG.map((tab) => {
+          const badgeCount =
+            tab.id === "oov"
+              ? (liveOovPending ?? kpis?.oovPending ?? 28)
+              : tab.id === "dictionary"
+              ? (liveDictionaryTotal ?? kpis?.dictionaryTotal ?? 15240)
+              : (liveReportsPending ?? kpis?.reportsPending ?? 14);
+
+          return (
+            <button
+              key={tab.id}
+              className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${
+                activeTab === tab.id
+                  ? "text-[#5B8267] font-semibold"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              <span>{tab.label}</span>
+              {tab.id === "oov" && badgeCount > 0 && (
+                <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                  {badgeCount}
+                </span>
+              )}
+              {tab.id === "dictionary" && (
+                <span className="px-1.5 py-0.5 text-[11px] font-mono font-medium rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                  {(badgeCount / 1000).toFixed(1)}k
+                </span>
+              )}
+              {tab.id === "reports" && badgeCount > 0 && (
+                <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                  {badgeCount}
+                </span>
+              )}
+              {activeTab === tab.id && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* ── KPI cards ── */}
@@ -209,6 +238,7 @@ function KnowledgeContent() {
               <OovTabContent
                 initialCandidateId={candidateId}
                 onPendingCountChange={handleOovPendingChange}
+                onPromoteToDictionary={handlePromoteToDictionary}
               />
             )}
             {activeTab === "dictionary" && (
@@ -220,6 +250,7 @@ function KnowledgeContent() {
               <ReportsTabContent
                 initialReportId={reportId}
                 onPendingCountChange={handleReportsPendingChange}
+                onPromoteToDictionary={handlePromoteToDictionary}
               />
             )}
           </>
