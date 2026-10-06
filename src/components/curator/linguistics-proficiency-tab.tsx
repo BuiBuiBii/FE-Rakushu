@@ -416,7 +416,7 @@ export const LinguisticsProficiencyTab: React.FC = () => {
                   Chuẩn hóa quốc tế
                 </span>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-4xl">
                 {activeLevel.descriptionVi}
               </p>
               <p

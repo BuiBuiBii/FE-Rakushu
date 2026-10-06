@@ -155,7 +155,7 @@ function KnowledgeContent() {
   }, [activeTab]);
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 bg-slate-50 dark:bg-[#0e161e] min-h-screen text-slate-800 dark:text-slate-100">
+    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
 
       {/* ── Breadcrumb Navigation ── */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1">
@@ -314,7 +314,7 @@ export default function KnowledgePage() {
   return (
     <Suspense
       fallback={
-        <div className="p-6 space-y-4 animate-pulse bg-slate-50 dark:bg-[#0e161e] min-h-screen">
+        <div className="w-full space-y-4 animate-pulse">
           <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-1/3" />
           <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
           <div className="flex gap-6 border-b border-slate-200 dark:border-slate-800 pb-3">
