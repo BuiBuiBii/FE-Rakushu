@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Sparkles,
   Info,
+  Trash2,
 } from "lucide-react";
 import { CustomDictionaryEntry, JapanesePartOfSpeech } from "@/types/curator";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ interface DictionaryEntriesListProps {
   viewMode: "card" | "table";
   onEdit: (entry: CustomDictionaryEntry) => void;
   onToggleArchive: (id: string) => void;
+  onDelete?: (id: string) => void;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -45,6 +47,7 @@ export function DictionaryEntriesList({
   viewMode,
   onEdit,
   onToggleArchive,
+  onDelete,
   isLoading = false,
   error = null,
   onRetry,
@@ -331,6 +334,16 @@ export function DictionaryEntriesList({
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Sửa từ</span>
                     </button>
+
+                    {onDelete && (
+                      <button
+                        onClick={() => onDelete(item.id)}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                        title="Xóa mục từ này khỏi từ điển"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -488,6 +501,16 @@ export function DictionaryEntriesList({
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
+
+                          {onDelete && (
+                            <button
+                              onClick={() => onDelete(item.id)}
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                              title="Xóa mục từ này"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

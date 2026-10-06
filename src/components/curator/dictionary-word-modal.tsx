@@ -9,6 +9,7 @@ import {
   Tag,
   Info,
   Quote,
+  Trash2,
 } from "lucide-react";
 import {
   CustomDictionaryEntry,
@@ -29,6 +30,7 @@ interface DictionaryWordModalProps {
   initialData: CustomDictionaryEntry | null;
   onClose: () => void;
   onSave: (entry: CustomDictionaryEntry) => void;
+  onDelete?: (id: string) => void;
 }
 
 const POS_OPTIONS: { value: JapanesePartOfSpeech; label: string }[] = [
@@ -62,6 +64,7 @@ export function DictionaryWordModal({
   initialData,
   onClose,
   onSave,
+  onDelete,
 }: DictionaryWordModalProps) {
   // Form fields
   const [token, setToken] = useState("");
@@ -494,8 +497,26 @@ export function DictionaryWordModal({
 
           {/* Footer Modal: Góc dưới bên phải là 2 nút Hủy và Xác nhận */}
           <div className="px-6 py-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60 flex items-center justify-between gap-4 shrink-0">
-            <div className="text-xs text-slate-400 hidden sm:block">
-              Đồng bộ tức thì vào SQLite FTS5 sau khi lưu
+            <div>
+              {isEditing && onDelete ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm(`Bạn có chắc muốn xóa vĩnh viễn mục từ 「${initialData?.token}」 khỏi từ điển?`)) {
+                      onDelete(initialData!.id);
+                      onClose();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Xóa từ này</span>
+                </button>
+              ) : (
+                <div className="text-xs text-slate-400 hidden sm:block">
+                  Đồng bộ tức thì vào SQLite FTS5 sau khi lưu
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-3 ml-auto">
