@@ -31,7 +31,8 @@ export default function VideoDiscoveryPage() {
         const matchesQuery =
           searchQuery.trim() === "" ||
           video.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          video.tag.toLowerCase().includes(searchQuery.toLowerCase());
+          video.tag.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          Boolean(video.seriesName && video.seriesName.toLowerCase().includes(searchQuery.toLowerCase()));
 
         const matchesCategory =
           activeCategory === "all" ||
