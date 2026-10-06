@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { LinguisticsMetrics } from "@/types/curator";
 import { LinguisticsProficiencyTab } from "@/components/curator/linguistics-proficiency-tab";
+import { LinguisticsPosTab } from "@/components/curator/linguistics-pos-tab";
 
 // ─── KPI Primitives ───────────────────────────────────────────────────────────
 
@@ -313,13 +314,7 @@ function LinguisticsContent() {
         ) : (
           <>
             {activeTab === "proficiency" && <LinguisticsProficiencyTab />}
-            {activeTab === "pos" && (
-              <TabPlaceholder
-                title="Từ điển Tham chiếu Từ loại Nhật - UPOS Universal Dependencies"
-                desc="Ánh xạ các phân loại từ tính tiếng Nhật từ UniDic và GiNZA sang Universal POS tiêu chuẩn quốc tế (NOUN, VERB, AUX, ADJ, ADP...)."
-                commitRef="Commit 25 (Linguistics POS & UPOS Reference Catalog)"
-              />
-            )}
+            {activeTab === "pos" && <LinguisticsPosTab />}
             {activeTab === "conjunctions" && (
               <TabPlaceholder
                 title="Danh mục Quản lý Liên từ Tiếng Nhật Setsuzokushi"
