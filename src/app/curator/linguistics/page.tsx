@@ -18,6 +18,7 @@ import {
 import type { LinguisticsMetrics } from "@/types/curator";
 import { LinguisticsProficiencyTab } from "@/components/curator/linguistics-proficiency-tab";
 import { LinguisticsPosTab } from "@/components/curator/linguistics-pos-tab";
+import { LinguisticsConjunctionsTab } from "@/components/curator/linguistics-conjunctions-tab";
 
 // ─── KPI Primitives ───────────────────────────────────────────────────────────
 
@@ -315,13 +316,7 @@ function LinguisticsContent() {
           <>
             {activeTab === "proficiency" && <LinguisticsProficiencyTab />}
             {activeTab === "pos" && <LinguisticsPosTab />}
-            {activeTab === "conjunctions" && (
-              <TabPlaceholder
-                title="Danh mục Quản lý Liên từ Tiếng Nhật Setsuzokushi"
-                desc="Quản lý tập hợp liên từ tiếng Nhật theo 7 quan hệ diễn ngôn (順接, 逆接, 並列, 累加, 選択, 説明, 転換) kèm cấp độ JLPT và sắc thái biểu đạt."
-                commitRef="Commit 26 (Linguistics Conjunctions Manager)"
-              />
-            )}
+            {activeTab === "conjunctions" && <LinguisticsConjunctionsTab />}
             {activeTab === "dependencies" && (
               <TabPlaceholder
                 title="Danh mục Quan hệ Phụ thuộc Cú pháp UD & Sơ đồ Cây"
