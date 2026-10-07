@@ -26,7 +26,7 @@ export function CuratorSidebar() {
   const navItems = [
     {
       id: "videos",
-      label: "Video & Subtitle Studio",
+      label: "Video & Phụ đề",
       shortLabel: "Video",
       href: "/curator/videos",
       icon: Film,

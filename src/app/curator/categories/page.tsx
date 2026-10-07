@@ -2047,7 +2047,7 @@ function CategoriesContent() {
             <KpiCard
               title="Thể loại đang hoạt động"
               value={`${kpiData.activeCount} Hoạt động`}
-              subtitle="Đang mở cho học viên & studio"
+              subtitle="Đang mở cho học viên & kiểm duyệt video"
               accent={kpiData.activeCount > 0}
             />
             <KpiCard
