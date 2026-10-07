@@ -27,6 +27,9 @@ import {
   Copy,
   FileText,
   BookOpen,
+  Languages,
+  Palette,
+  Save,
 } from "lucide-react";
 import type {
   AsrModelType,
@@ -51,10 +54,14 @@ const COLOR_PRESETS = [
   { name: "Sakura", hex: "#E86A92" },
   { name: "Kikyou (Violet)", hex: "#7C3AED" },
   { name: "Akane (Crimson)", hex: "#E11D48" },
+  { name: "Moegi (Emerald)", hex: "#10B981" },
+  { name: "Asagi (Teal)", hex: "#0D9488" },
   { name: "Sumiiro (Slate)", hex: "#475569" },
 ];
 
-const ICON_PRESETS = ["🎬", "📺", "📹", "💼", "🏯", "🌸", "🎮", "📚", "🎙️", "🍜", "📻", "🍵"];
+const ICON_PRESETS = [
+  "🎬", "📺", "📹", "💼", "🏯", "🌸", "🎮", "📚", "🎙️", "🍜", "📻", "🍵", "⛩️", "🍱", "🎌", "✈️", "☕", "🔬"
+];
 
 // ─── Master KPI Card ─────────────────────────────────────────────────────────
 
@@ -901,7 +908,7 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
   );
 };
 
-// ─── Category Edit Modal (Only for editing existing category info) ────────────
+// ─── Category Edit Modal (Spacious Layout with Comprehensive Controls) ───────
 
 interface CategoryEditModalProps {
   isOpen: boolean;
@@ -925,6 +932,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   const [status, setStatus] = useState<"active" | "draft">("active");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Synchronize state when category changes
   useEffect(() => {
     if (category) {
       setCode(category.code);
@@ -938,182 +946,485 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
     }
   }, [category]);
 
+  // Close on Escape key press
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !category) return null;
+
+  const handleCodeChange = (val: string) => {
+    // Transform spaces to hyphens and lowercase
+    const formatted = val.toLowerCase().replace(/\s+/g, "-");
+    setCode(formatted);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !nameJa.trim() || !nameVi.trim()) {
-      setErrorMsg("Vui lòng điền đầy đủ Mã slug, Tên tiếng Nhật và Tên tiếng Việt.");
+      setErrorMsg("Vui lòng điền đầy đủ Mã định danh (Slug), Tên tiếng Nhật và Tên tiếng Việt.");
+      return;
+    }
+    const cleanCode = code.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9_-]/g, "");
+    if (!cleanCode) {
+      setErrorMsg("Mã định danh Slug không hợp lệ. Vui lòng chỉ sử dụng chữ cái, số và dấu gạch nối.");
       return;
     }
     onSubmit({
-      code: code.trim().toLowerCase(),
+      code: cleanCode,
       nameJa: nameJa.trim(),
       nameVi: nameVi.trim(),
       description: description.trim(),
       badgeColor,
-      icon,
+      icon: icon.trim() || "🎬",
       status,
     });
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#121920]">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Chỉnh sửa thể loại nội dung
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Cập nhật thông tin định danh và hiển thị cho 「{category.nameJa}」
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+    >
+      {/* Click outside backdrop to close */}
+      <div className="absolute inset-0" onClick={onClose} />
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
-          {errorMsg && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Mã định danh (Slug) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white font-mono focus:outline-none focus:border-[#5B8267]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Trạng thái
-              </label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as "active" | "draft")}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+      {/* Modal Window: Spacious max-w-4xl / xl:max-w-5xl layout matching Detail Modal */}
+      <div className="relative w-full max-w-4xl xl:max-w-5xl bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden z-10 animate-in zoom-in-95 duration-200">
+        
+        {/* Top Header */}
+        <div className="relative p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#10171e]/90 shrink-0">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div
+                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-3xl shrink-0 border shadow-xs transition-transform hover:scale-105"
+                style={{
+                  backgroundColor: `${badgeColor}18`,
+                  borderColor: `${badgeColor}40`,
+                }}
               >
-                <option value="active">Hoạt động (Active)</option>
-                <option value="draft">Bản nháp (Draft)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Tên tiếng Nhật (JA) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={nameJa}
-                onChange={(e) => setNameJa(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white font-japanese focus:outline-none focus:border-[#5B8267]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Tên tiếng Việt (VI) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={nameVi}
-                onChange={(e) => setNameVi(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              Mô tả chi tiết thể loại
-            </label>
-            <RichTextEditor
-              value={description}
-              onChange={setDescription}
-              placeholder="Nhập mô tả chi tiết cho thể loại..."
-              minHeight="110px"
-              compact
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Màu sắc nhận diện
-              </label>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {COLOR_PRESETS.map((p) => (
-                  <button
-                    key={p.hex}
-                    type="button"
-                    onClick={() => setBadgeColor(p.hex)}
-                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform ${
-                      badgeColor === p.hex ? "scale-110 ring-2 ring-offset-2 ring-slate-400" : "hover:scale-105"
-                    }`}
-                    style={{ backgroundColor: p.hex }}
-                    title={p.name}
+                {icon}
+              </div>
+              <div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                    <Edit3 className="w-5 h-5 text-[#5B8267]" />
+                    Chỉnh sửa thông tin thể loại
+                  </h3>
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold text-white shadow-2xs"
+                    style={{ backgroundColor: badgeColor }}
                   >
-                    {badgeColor === p.hex && <Check className="w-3 h-3 text-white stroke-[3]" />}
-                  </button>
-                ))}
+                    #{code || category.code}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase whitespace-nowrap ${
+                      status === "active"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        status === "active" ? "bg-emerald-500" : "bg-amber-500"
+                      }`}
+                    />
+                    <span>{status === "active" ? "Đang hoạt động" : "Bản nháp"}</span>
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
+                  <span>
+                    Chỉnh sửa thể loại: <strong className="font-japanese text-slate-800 dark:text-slate-200">{category.nameJa}</strong> ({category.nameVi})
+                  </span>
+                  <span>•</span>
+                  <span>Mã hệ thống: <code className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300">{category.id}</code></span>
+                </p>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Biểu tượng (Emoji)
-              </label>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {ICON_PRESETS.map((ic) => (
-                  <button
-                    key={ic}
-                    type="button"
-                    onClick={() => setIcon(ic)}
-                    className={`w-7 h-7 rounded-lg text-sm flex items-center justify-center transition-all ${
-                      icon === ic
-                        ? "bg-[#5B8267]/20 border border-[#5B8267] scale-110"
-                        : "bg-slate-100 dark:bg-slate-800 border border-transparent hover:bg-slate-200 dark:hover:bg-slate-700"
-                    }`}
-                  >
-                    {ic}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-h-[44px]"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Đóng (Esc)"
             >
-              Hủy
+              <X className="w-5 h-5" />
             </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors min-h-[44px]"
-            >
-              Lưu thay đổi
-            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Form Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto flex flex-col">
+          <div className="p-5 sm:p-6 space-y-6 flex-1">
+            {errorMsg && (
+              <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center gap-2.5 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* 2-Column Responsive Layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              
+              {/* Left Column (lg:col-span-7): Identity, Status, Description */}
+              <div className="lg:col-span-7 space-y-5">
+                
+                {/* 1. Identity & Localization Card */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/70 dark:bg-[#0e161e] border border-slate-200/90 dark:border-slate-800 space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-800/80 pb-2.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <Languages className="w-4 h-4 text-[#5B8267]" />
+                      Thông tin định danh &amp; Ngôn ngữ
+                    </span>
+                    <span className="text-[11px] text-slate-400">* Bắt buộc</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Tên tiếng Nhật (JA) <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={nameJa}
+                        onChange={(e) => setNameJa(e.target.value)}
+                        placeholder="ví dụ: 日常系アニメ"
+                        className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white font-japanese focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
+                      />
+                      <span className="text-[10px] text-slate-400 mt-1 block">
+                        Hiển thị font tiếng Nhật (Kanji/Kana)
+                      </span>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Tên tiếng Việt (VI) <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={nameVi}
+                        onChange={(e) => setNameVi(e.target.value)}
+                        placeholder="ví dụ: Anime Đời Thường &amp; Slice of Life"
+                        className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
+                      />
+                      <span className="text-[10px] text-slate-400 mt-1 block">
+                        Tên bản địa hóa cho học viên Việt Nam
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Mã định danh Slug (URL) <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono text-xs">
+                          #
+                        </span>
+                        <input
+                          type="text"
+                          value={code}
+                          onChange={(e) => handleCodeChange(e.target.value)}
+                          placeholder="anime, news, vlog..."
+                          className="w-full pl-7 pr-3.5 py-2 text-xs font-mono font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
+                        />
+                      </div>
+                      <span className="text-[10px] text-slate-400 mt-1 block font-mono truncate">
+                        Định tuyến: /video_library?category={code || "slug"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Trạng thái phát hành
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setStatus("active")}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                            status === "active"
+                              ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 shadow-2xs"
+                              : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                          <span>Hoạt động</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStatus("draft")}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                            status === "draft"
+                              ? "bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-300 shadow-2xs"
+                              : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-amber-500" />
+                          <span>Bản nháp</span>
+                        </button>
+                      </div>
+                      <span className="text-[10px] text-slate-400 mt-1 block">
+                        {status === "active" ? "✓ Hiển thị công khai trong Thư viện Video" : "⚠️ Tạm ẩn khỏi bộ lọc học viên"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Rich Text Description Card */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/70 dark:bg-[#0e161e] border border-slate-200/90 dark:border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-800/80 pb-2.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-[#5B8267]" />
+                      Mô tả chi tiết &amp; Bối cảnh học tập
+                    </span>
+                    <span className="text-[11px] text-slate-400">Định dạng Rich Text đầy đủ</span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Mô tả này được hiển thị trong thẻ xem chi tiết thể loại và trợ giúp học viên hiểu rõ phong cách hội thoại, vốn từ vựng tiêu biểu và mục tiêu ngôn ngữ.
+                  </p>
+
+                  <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-2xs">
+                    <RichTextEditor
+                      value={description}
+                      onChange={setDescription}
+                      placeholder="Nhập mô tả chuyên sâu về thể loại, bối cảnh đàm thoại thực tế, trình độ JLPT phù hợp, đặc trưng từ lóng và hướng dẫn luyện nghe..."
+                      minHeight="170px"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column (lg:col-span-5): Live Preview, Visual Branding, System Specs */}
+              <div className="lg:col-span-5 space-y-5">
+                
+                {/* 1. Live Visual Preview Card */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 space-y-3.5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-[#E8A33D]" />
+                      Xem trước giao diện thực tế
+                    </span>
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                      Trực quan
+                    </span>
+                  </div>
+
+                  {/* Render Mockup Card */}
+                  <div className="p-4 rounded-2xl border transition-all bg-slate-50/70 dark:bg-[#0e161e] border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs transition-all"
+                        style={{
+                          backgroundColor: `${badgeColor}18`,
+                          borderColor: `${badgeColor}40`,
+                        }}
+                      >
+                        {icon}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="text-sm font-black font-japanese text-slate-900 dark:text-white truncate">
+                            {nameJa || "Tên tiếng Nhật"}
+                          </h4>
+                          <span
+                            className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-2xs"
+                            style={{ backgroundColor: badgeColor }}
+                          >
+                            #{code || "slug"}
+                          </span>
+                        </div>
+                        <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                          {nameVi || "Tên tiếng Việt"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
+                      <span className="text-slate-500">
+                        {category.totalVideosCount} video bài học
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          status === "active"
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                        }`}
+                      >
+                        {status === "active" ? "Hoạt động" : "Bản nháp"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Visual Branding (Color & Icon Pickers) */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/70 dark:bg-[#0e161e] border border-slate-200/90 dark:border-slate-800 space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-800/80 pb-2.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <Palette className="w-4 h-4 text-[#5B8267]" />
+                      Nhận diện thương hiệu
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-500 uppercase">{badgeColor}</span>
+                  </div>
+
+                  {/* Color Palette Presets & Custom Picker */}
+                  <div className="space-y-2">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                      Màu chủ đề (Theme Color)
+                    </label>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {COLOR_PRESETS.map((p) => (
+                        <button
+                          key={p.hex}
+                          type="button"
+                          onClick={() => setBadgeColor(p.hex)}
+                          className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+                            badgeColor.toLowerCase() === p.hex.toLowerCase()
+                              ? "scale-115 ring-2 ring-offset-2 ring-slate-400 dark:ring-slate-500 shadow-xs"
+                              : "hover:scale-105"
+                          }`}
+                          style={{ backgroundColor: p.hex }}
+                          title={`${p.name} (${p.hex})`}
+                        >
+                          {badgeColor.toLowerCase() === p.hex.toLowerCase() && (
+                            <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Direct Hex Input & Native Color Picker */}
+                    <div className="flex items-center gap-2 pt-1.5">
+                      <div className="relative flex-1">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-mono">
+                          HEX
+                        </span>
+                        <input
+                          type="text"
+                          value={badgeColor}
+                          onChange={(e) => setBadgeColor(e.target.value)}
+                          placeholder="#5B8267"
+                          className="w-full pl-10 pr-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white uppercase focus:outline-none focus:border-[#5B8267]"
+                        />
+                      </div>
+                      <label
+                        className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer overflow-hidden relative shrink-0 shadow-2xs hover:scale-105 transition-transform"
+                        style={{ backgroundColor: badgeColor }}
+                        title="Chọn màu tự do"
+                      >
+                        <input
+                          type="color"
+                          value={badgeColor.startsWith("#") && badgeColor.length === 7 ? badgeColor : "#5B8267"}
+                          onChange={(e) => setBadgeColor(e.target.value)}
+                          className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Icon Presets & Custom Icon */}
+                  <div className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/80">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        Biểu tượng (Icon / Emoji)
+                      </label>
+                      <span className="text-base">{icon}</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {ICON_PRESETS.map((ic) => (
+                        <button
+                          key={ic}
+                          type="button"
+                          onClick={() => setIcon(ic)}
+                          className={`w-8 h-8 rounded-xl text-base flex items-center justify-center transition-all cursor-pointer ${
+                            icon === ic
+                              ? "bg-[#5B8267]/20 border border-[#5B8267] scale-110 shadow-2xs"
+                              : "bg-white dark:bg-[#121920] border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:scale-105"
+                          }`}
+                        >
+                          {ic}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Custom Emoji Input */}
+                    <div className="pt-1">
+                      <input
+                        type="text"
+                        value={icon}
+                        onChange={(e) => setIcon(e.target.value)}
+                        placeholder="Nhập hoặc dán emoji khác..."
+                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. System Metadata & Specs */}
+                <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-[#0e161e] border border-slate-200/90 dark:border-slate-800 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-semibold text-[11px] border-b border-slate-200/60 dark:border-slate-800 pb-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Thông số hệ thống &amp; Pipeline</span>
+                  </div>
+                  <div className="space-y-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center justify-between">
+                      <span>Mã ID hệ thống:</span>
+                      <code className="font-mono text-slate-700 dark:text-slate-300 font-bold">{category.id}</code>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Video bài học liên kết:</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">{category.totalVideosCount} video</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Chính sách AI gán riêng:</span>
+                      <span className="font-semibold text-purple-600 dark:text-purple-400">
+                        {category.policies?.length || 0} pipeline (Quản lý tại Xem chi tiết)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Ngày khởi tạo:</span>
+                      <span>{new Date(category.createdAt).toLocaleDateString("vi-VN")}</span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          {/* Modal Sticky Footer */}
+          <div className="p-4 sm:px-6 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#10171e]/90 flex items-center justify-between flex-wrap gap-3 shrink-0">
+            <div className="text-xs text-slate-400 flex items-center gap-1.5">
+              <span>* Nhấn <strong>Lưu thay đổi</strong> để cập nhật thông tin thể loại trên toàn bộ nền tảng.</span>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors min-h-[44px] cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-all hover:scale-102 active:scale-98 min-h-[44px] cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>Lưu thay đổi thể loại</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>
