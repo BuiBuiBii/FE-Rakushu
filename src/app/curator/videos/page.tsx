@@ -677,6 +677,7 @@ export default function CuratorVideosPage() {
                     <th className="py-3 px-3 min-w-[160px]">Thông tin cơ bản</th>
                     <th className="py-3 px-3 min-w-[140px]">Người đăng</th>
                     <th className="py-3 px-3 min-w-[110px]">Trạng thái</th>
+                    <th className="py-3 px-3 w-32 text-center">Xem video</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -844,6 +845,18 @@ export default function CuratorVideosPage() {
                               Từ chối
                             </span>
                           )}
+                        </td>
+
+                        {/* Xem video Button */}
+                        <td className="py-3.5 px-3 text-center align-middle">
+                          <Link
+                            href={`/curator/videos/${video.id}`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-2xs transition-all active:scale-98 min-h-[36px]"
+                            title="Xem và kiểm định video này"
+                          >
+                            <Play className="w-3 h-3 fill-current" />
+                            <span>Xem video</span>
+                          </Link>
                         </td>
                       </tr>
                     );
