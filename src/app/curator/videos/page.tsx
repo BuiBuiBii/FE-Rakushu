@@ -42,6 +42,7 @@ export interface LearnerVideo {
   syncLatencyMs: number;
   uploaderName: string;
   uploaderRole: string;
+  uploaderAvatar?: string;
   submittedAt: string;
   subtitleCount: number; // Số câu phụ đề
   vocabularyCount: number; // Số từ vựng bóc tách
@@ -69,6 +70,7 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     syncLatencyMs: 14,
     uploaderName: "Nguyễn Văn Tuấn",
     uploaderRole: "Học viên N5",
+    uploaderAvatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80",
     submittedAt: "10 phút trước",
     subtitleCount: 28,
     vocabularyCount: 46,
@@ -94,6 +96,7 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     syncLatencyMs: 8,
     uploaderName: "Trần Bảo Long",
     uploaderRole: "Giáo viên tiếng Nhật",
+    uploaderAvatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=120&auto=format&fit=crop&q=80",
     submittedAt: "1 giờ trước",
     subtitleCount: 36,
     vocabularyCount: 78,
@@ -119,6 +122,7 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     syncLatencyMs: 32,
     uploaderName: "Lê Minh Thư",
     uploaderRole: "Học viên Premium",
+    uploaderAvatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120&auto=format&fit=crop&q=80",
     submittedAt: "3 giờ trước",
     subtitleCount: 44,
     vocabularyCount: 62,
@@ -144,6 +148,7 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     syncLatencyMs: 19,
     uploaderName: "Hoàng Anh Đức",
     uploaderRole: "Cộng tác viên",
+    uploaderAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80",
     submittedAt: "Hôm qua",
     subtitleCount: 52,
     vocabularyCount: 85,
@@ -169,6 +174,7 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     syncLatencyMs: 25,
     uploaderName: "Phạm Hải Đăng",
     uploaderRole: "Giáo viên Doanh nghiệp",
+    uploaderAvatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&auto=format&fit=crop&q=80",
     submittedAt: "2 ngày trước",
     subtitleCount: 88,
     vocabularyCount: 142,
@@ -194,6 +200,7 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     syncLatencyMs: 11,
     uploaderName: "Vũ Phương Linh",
     uploaderRole: "Học viên N5",
+    uploaderAvatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&auto=format&fit=crop&q=80",
     submittedAt: "3 ngày trước",
     subtitleCount: 31,
     vocabularyCount: 54,
@@ -477,7 +484,7 @@ export default function CuratorVideosPage() {
           {/* ── Master KPI Cards ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
-              title="Tổng video nạp"
+              title="Tổng video đã tải lên"
               value={`${kpiData.total} Videos`}
               subtitle="Video từ học viên & cộng tác viên"
             />
@@ -668,7 +675,7 @@ export default function CuratorVideosPage() {
                     <th className="py-3 px-4 min-w-[260px]">Video &amp; Nội dung chính</th>
                     <th className="py-3 px-3 min-w-[120px]">Thể loại &amp; JLPT</th>
                     <th className="py-3 px-3 min-w-[160px]">Thông tin cơ bản</th>
-                    <th className="py-3 px-3 min-w-[130px]">Người nạp</th>
+                    <th className="py-3 px-3 min-w-[140px]">Người đăng</th>
                     <th className="py-3 px-3 min-w-[110px]">Trạng thái</th>
                     <th className="py-3 px-4 text-right min-w-[200px]">Thao tác</th>
                   </tr>
@@ -791,16 +798,30 @@ export default function CuratorVideosPage() {
 
                         {/* Uploader & Time */}
                         <td className="py-3.5 px-3 align-middle">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300 text-xs">
-                              <span className="w-4.5 h-4.5 rounded-full bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] font-mono font-bold text-[9px] flex items-center justify-center shrink-0">
+                          <div className="flex items-center gap-2.5">
+                            <div className="relative w-7 h-7 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-[#5B8267]/15 shadow-2xs">
+                              {video.uploaderAvatar ? (
+                                <img
+                                  src={video.uploaderAvatar}
+                                  alt={video.uploaderName}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    (e.target as HTMLElement).style.display = "none";
+                                  }}
+                                />
+                              ) : null}
+                              <span className="absolute inset-0 flex items-center justify-center font-bold text-[10px] text-[#5B8267] dark:text-[#7ba989] font-mono">
                                 {getInitials(video.uploaderName)}
                               </span>
-                              <span className="truncate max-w-[120px]">{video.uploaderName}</span>
                             </div>
-                            <span className="text-[10px] text-slate-400 block font-mono">
-                              {video.submittedAt}
-                            </span>
+                            <div className="min-w-0">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate max-w-[120px] block leading-tight">
+                                {video.uploaderName}
+                              </span>
+                              <span className="text-[10px] text-slate-400 block font-mono mt-0.5">
+                                {video.submittedAt}
+                              </span>
+                            </div>
                           </div>
                         </td>
 
@@ -1059,10 +1080,22 @@ export default function CuratorVideosPage() {
 
                       {/* Uploader & Status row (Fixed height h-6) */}
                       <div className="h-6 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-5 h-5 rounded-full bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
-                            {getInitials(video.uploaderName)}
-                          </span>
+                        <div className="flex items-center gap-2">
+                          <div className="relative w-5 h-5 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-[#5B8267]/15 shadow-2xs">
+                            {video.uploaderAvatar ? (
+                              <img
+                                src={video.uploaderAvatar}
+                                alt={video.uploaderName}
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = "none";
+                                }}
+                              />
+                            ) : null}
+                            <span className="absolute inset-0 flex items-center justify-center font-bold text-[9px] text-[#5B8267] dark:text-[#7ba989] font-mono">
+                              {getInitials(video.uploaderName)}
+                            </span>
+                          </div>
                           <span className="text-slate-600 dark:text-slate-300 font-medium text-[11px] truncate max-w-[120px]">
                             {video.uploaderName}
                           </span>
