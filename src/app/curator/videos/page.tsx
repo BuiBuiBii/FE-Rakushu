@@ -661,7 +661,7 @@ export default function CuratorVideosPage() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    <th className="py-3 px-3 w-10 text-center">
+                    <th className="py-3.5 pl-6 pr-3 w-14 text-center">
                       <input
                         type="checkbox"
                         checked={
@@ -669,7 +669,7 @@ export default function CuratorVideosPage() {
                           selectedIds.length === filteredVideos.length
                         }
                         onChange={toggleSelectAll}
-                        className="rounded border-slate-300 dark:border-slate-600 text-[#5B8267] focus:ring-[#5B8267]"
+                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
                       />
                     </th>
                     <th className="py-3 px-4 min-w-[260px]">Video &amp; Nội dung chính</th>
@@ -695,12 +695,12 @@ export default function CuratorVideosPage() {
                             : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
                         }`}
                       >
-                        <td className="py-3.5 px-3 text-center align-middle">
+                        <td className="py-3.5 pl-6 pr-3 text-center align-middle">
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleSelect(video.id)}
-                            className="rounded border-slate-300 dark:border-slate-600 text-[#5B8267] focus:ring-[#5B8267]"
+                            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
                           />
                         </td>
 
