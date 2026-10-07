@@ -19,6 +19,12 @@ import {
   ArrowLeft,
   ShieldCheck,
   Check,
+  FileVideo,
+  FileAudio,
+  HardDrive,
+  Layers,
+  Activity,
+  Tv,
 } from "lucide-react";
 import {
   IngestionRequest,
@@ -47,6 +53,8 @@ export default function CuratorRequestDetailPage() {
   }, [requestId]);
 
   const [request] = useState<IngestionRequest>(initialRequest);
+  const [selectedVideoIndex, setSelectedVideoIndex] = useState<number>(0);
+  const activeVideo = request.videos[selectedVideoIndex] || request.videos[0];
 
   // Compute total duration of all videos in this request
   const totalDurationSeconds = useMemo(() => {
@@ -282,6 +290,210 @@ export default function CuratorRequestDetailPage() {
                 >
                   {isVideoCountWithinLimit ? "✓ Đúng giới hạn gói" : "⚠️ Vượt số lượng"}
                 </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── SECTION 2: Multi-Video Playlist & Player Preview (1-N Video Relation) ── */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-teal-500/10 dark:bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <Film className="w-4 h-4" />
+            </div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+              Kiểm Tra Media &amp; Video Đính Kèm ({request.videos.length} Video)
+            </h2>
+          </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Đang xem: <strong className="text-slate-800 dark:text-slate-200">Tập {activeVideo.videoOrder} / {request.videos.length}</strong>
+          </span>
+        </div>
+
+        {/* 2-Column Grid: Playlist Selector (if > 1) & Player + Specs */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left Column: Playlist Switcher (if multi-video) or Video Overview */}
+          <div className={`${request.videos.length > 1 ? "lg:col-span-5" : "lg:col-span-4"} space-y-3`}>
+            <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                  Playlist trong Yêu Cầu
+                </span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
+                  {request.videos.length} video
+                </span>
+              </div>
+
+              <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+                {request.videos.map((vid, idx) => {
+                  const isSelected = idx === selectedVideoIndex;
+                  return (
+                    <button
+                      key={vid.id}
+                      onClick={() => setSelectedVideoIndex(idx)}
+                      className={`w-full text-left p-3 rounded-lg border transition-all flex items-start gap-3 min-h-[44px] ${
+                        isSelected
+                          ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
+                          : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]"
+                      }`}
+                    >
+                      {/* Thumbnail badge */}
+                      <div className="relative w-16 h-11 rounded-md overflow-hidden bg-black shrink-0">
+                        <img
+                          src={vid.thumbnailUrl}
+                          alt={vid.title}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-0.5 right-0.5 text-[9px] font-mono bg-black/80 text-white px-1 rounded">
+                          {vid.durationFormatted}
+                        </span>
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
+                              isSelected
+                                ? "bg-[#5B8267] text-white"
+                                : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            Tập {vid.videoOrder}
+                          </span>
+                          {vid.jlptTarget && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                              {vid.jlptTarget}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 mt-1">
+                          {vid.title}
+                        </p>
+                        {vid.japaneseTitle && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-japanese line-clamp-1">
+                            {vid.japaneseTitle}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Video metadata snippet card */}
+            <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-2">
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                Mô tả &amp; Mục đích học tập
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {activeVideo.description || "Học viên chưa cung cấp mô tả chi tiết."}
+              </p>
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>Thể loại: <strong className="text-slate-800 dark:text-slate-200">{activeVideo.category}</strong></span>
+                <span>Dung lượng: <strong className="text-slate-800 dark:text-slate-200">{activeVideo.fileSizeFormatted}</strong></span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: HTML5 Video Player Preview + Technical Specs Inspector */}
+          <div className={`${request.videos.length > 1 ? "lg:col-span-7" : "lg:col-span-8"} space-y-3`}>
+            {/* Player Container */}
+            <div className="p-3 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
+              <div className="relative aspect-video rounded-lg overflow-hidden bg-black flex items-center justify-center group">
+                <video
+                  key={activeVideo.id}
+                  src={activeVideo.videoUrl}
+                  poster={activeVideo.thumbnailUrl}
+                  controls
+                  className="w-full h-full object-contain"
+                  preload="metadata"
+                />
+              </div>
+
+              {/* Title & Japanese subtitle preview */}
+              <div className="px-1 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                    {activeVideo.title}
+                  </h3>
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    {activeVideo.durationFormatted}
+                  </span>
+                </div>
+                {activeVideo.japaneseTitle && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-japanese">
+                    Tiêu đề gốc tiếng Nhật:{" "}
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {activeVideo.japaneseTitle}
+                    </span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Technical Media Specs Grid (ASR & Whisper Readiness) */}
+            <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-6 h-6 rounded bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                    <Activity className="w-3.5 h-3.5" />
+                  </div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Thông số Kỹ thuật &amp; Tiêu chuẩn Whisper ASR
+                  </h3>
+                </div>
+                <span className="text-[11px] font-semibold text-[#5B8267] dark:text-[#7ba989]">
+                  ✓ Sẵn sàng bóc tách âm thanh
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80">
+                  <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                    <FileVideo className="w-3 h-3" />
+                    Độ phân giải
+                  </p>
+                  <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                    {activeVideo.resolution}
+                  </p>
+                  <p className="text-[10px] text-slate-400">{activeVideo.fps} FPS</p>
+                </div>
+
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80">
+                  <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                    <Layers className="w-3 h-3" />
+                    Codec Video
+                  </p>
+                  <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                    {activeVideo.codec}
+                  </p>
+                  <p className="text-[10px] text-[#5B8267] dark:text-[#7ba989]">Tương thích Web</p>
+                </div>
+
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80">
+                  <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                    <FileAudio className="w-3 h-3" />
+                    Định dạng Audio
+                  </p>
+                  <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                    16kHz Mono WAV
+                  </p>
+                  <p className="text-[10px] text-slate-400">{activeVideo.audioSampleRate}</p>
+                </div>
+
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80">
+                  <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                    <HardDrive className="w-3 h-3" />
+                    Dung lượng
+                  </p>
+                  <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                    {activeVideo.fileSizeFormatted}
+                  </p>
+                  <p className="text-[10px] text-slate-400">Đã nén tối ưu</p>
+                </div>
               </div>
             </div>
           </div>
