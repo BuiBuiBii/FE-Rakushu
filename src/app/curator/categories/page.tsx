@@ -112,6 +112,7 @@ interface CategoryDetailModalProps {
   category: CategoryWithPolicies | null;
   onClose: () => void;
   onEdit: (cat: CategoryWithPolicies) => void;
+  onDelete?: (cat: CategoryWithPolicies) => void;
   onAddPolicy: (categoryId: string, policy: Omit<ProcessingPolicy, "id" | "categoryId">) => void;
   onDeletePolicy: (categoryId: string, policyId: string) => void;
   onSetDefaultPolicy: (categoryId: string, policyId: string) => void;
@@ -121,6 +122,7 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
   category,
   onClose,
   onEdit,
+  onDelete,
   onAddPolicy,
   onDeletePolicy,
   onSetDefaultPolicy,
@@ -883,6 +885,17 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5">
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(category)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 border border-red-500/20 transition-colors min-h-[40px] cursor-pointer"
+                title="Xóa thể loại này"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Xóa thể loại</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -1432,6 +1445,140 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   );
 };
 
+// ─── Category Delete Modal (Custom Japanese Minimalist Confirmation) ─────────
+
+interface CategoryDeleteModalProps {
+  isOpen: boolean;
+  category: CategoryWithPolicies | null;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
+  isOpen,
+  category,
+  onClose,
+  onConfirm,
+}) => {
+  // Close on Escape key press
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !category) return null;
+
+  const videoCount = category.totalVideosCount ?? 0;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-category-modal-title"
+      className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+    >
+      {/* Click outside backdrop to close */}
+      <div className="absolute inset-0" onClick={onClose} />
+
+      {/* Modal Window */}
+      <div className="relative w-full max-w-md bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
+        {/* Top Header with Danger Icon */}
+        <div className="flex items-start gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-red-500/10 dark:bg-red-500/15 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+            <Trash2 className="w-6 h-6" />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <h3
+              id="delete-category-modal-title"
+              className="text-base sm:text-lg font-bold text-slate-900 dark:text-white"
+            >
+              Xác nhận xóa thể loại
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+              Bạn có chắc chắn muốn gỡ bỏ thể loại này khỏi hệ thống? Hành động này không thể hoàn tác.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            title="Đóng (Esc)"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Category Preview Card */}
+        <div className="mt-5 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3">
+          <div
+            className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs"
+            style={{
+              backgroundColor: `${category.badgeColor || "#5B8267"}15`,
+              borderColor: `${category.badgeColor || "#5B8267"}30`,
+            }}
+          >
+            {category.icon || "🎬"}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="font-japanese font-bold text-sm text-slate-900 dark:text-white">
+                {category.nameJa}
+              </span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
+                {category.nameVi}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-0.5 flex-wrap">
+              <span>#{category.code}</span>
+              <span>•</span>
+              <span>{videoCount} video</span>
+              <span>•</span>
+              <span>{category.policies?.length || 0} chính sách AI</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Contextual Warning */}
+        {videoCount > 0 && (
+          <div className="mt-3.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <span className="leading-relaxed">
+              Thể loại này hiện đang có <strong>{videoCount} video</strong> đã phân loại. Các video sẽ chuyển về trạng thái chưa phân loại danh mục.
+            </span>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors min-h-[44px] cursor-pointer"
+          >
+            Hủy bỏ
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-sm transition-all hover:scale-102 active:scale-98 min-h-[44px] cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Xác nhận xóa</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // ─── Categories Table Component ───────────────────────────────────────────────
 
 const CategoriesTable: React.FC<{
@@ -1633,6 +1780,9 @@ function CategoriesContent() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryWithPolicies | null>(null);
 
+  // Delete Confirmation Modal state
+  const [deleteCategory, setDeleteCategory] = useState<CategoryWithPolicies | null>(null);
+
   // Load categories from storage on mount & handle redirected "created=1"
   useEffect(() => {
     const loaded = loadCategoriesFromStorage();
@@ -1787,12 +1937,25 @@ function CategoriesContent() {
   const handleDeleteCategory = (id: string) => {
     const cat = categories.find((c) => c.id === id);
     if (!cat) return;
-    if (confirm(`Bạn có chắc chắn muốn xóa thể loại 「${cat.nameVi}」?`)) {
-      const updated = categories.filter((c) => c.id !== id);
-      setCategories(updated);
-      saveCategoriesToStorage(updated);
-      showToast(`Đã gỡ bỏ thể loại 「${cat.nameVi}」`);
+    setDeleteCategory(cat);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteCategory) return;
+    const catId = deleteCategory.id;
+    const catName = deleteCategory.nameVi;
+    const updated = categories.filter((c) => c.id !== catId);
+    setCategories(updated);
+    saveCategoriesToStorage(updated);
+    if (detailCategory && detailCategory.id === catId) {
+      setDetailCategory(null);
     }
+    setDeleteCategory(null);
+    showToast(`✓ Đã gỡ bỏ thể loại 「${catName}」 thành công`);
+  };
+
+  const handleCloseDelete = () => {
+    setDeleteCategory(null);
   };
 
   // Filtered Categories
@@ -1956,6 +2119,7 @@ function CategoriesContent() {
          category={detailCategory}
          onClose={handleCloseDetail}
          onEdit={openEditModal}
+         onDelete={(cat) => setDeleteCategory(cat)}
          onAddPolicy={handleAddPolicyToCategory}
          onDeletePolicy={handleDeletePolicyFromCategory}
          onSetDefaultPolicy={handleSetDefaultPolicy}
@@ -1967,6 +2131,14 @@ function CategoriesContent() {
          onClose={closeEditModal}
          onSubmit={handleEditSubmit}
          category={editingCategory}
+       />
+
+       {/* ── Category Delete Confirmation Modal (z-[70]) ── */}
+       <CategoryDeleteModal
+         isOpen={!!deleteCategory}
+         category={deleteCategory}
+         onClose={handleCloseDelete}
+         onConfirm={handleConfirmDelete}
        />
      </>
    );
