@@ -180,7 +180,7 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
             <span>Bộ sưu tập học tập cá nhân</span>
           </div>
           <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-            Video đã lưu & Ghép Series học tập
+            Video đã đăng & Ghép Series học tập
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
             Lưu lại video yêu thích và tự do gom nhóm thành các series theo chủ đề để học theo lộ trình riêng.
@@ -194,24 +194,22 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab("series")}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                activeTab === "series"
+              className={`px-3 py-1.5 rounded-lg transition-all ${activeTab === "series"
                   ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
+                }`}
             >
               Series của tôi ({seriesList.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("saved")}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                activeTab === "saved"
+              className={`px-3 py-1.5 rounded-lg transition-all ${activeTab === "saved"
                   ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-              }`}
+                }`}
             >
-              Video đã lưu ({savedVideos.length})
+              Video đã đăng ({savedVideos.length})
             </button>
           </div>
 
@@ -240,15 +238,15 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
                 series.accentColor === "sky"
                   ? "border-[#2E90D9]/30 hover:border-[#2E90D9] bg-[#2E90D9]/5"
                   : series.accentColor === "amber"
-                  ? "border-[#E8A33D]/30 hover:border-[#E8A33D] bg-[#E8A33D]/5"
-                  : "border-[#5B8267]/30 hover:border-[#5B8267] bg-[#5B8267]/5";
+                    ? "border-[#E8A33D]/30 hover:border-[#E8A33D] bg-[#E8A33D]/5"
+                    : "border-[#5B8267]/30 hover:border-[#5B8267] bg-[#5B8267]/5";
 
               const badgeColor =
                 series.accentColor === "sky"
                   ? "bg-[#2E90D9]/15 text-[#2E90D9]"
                   : series.accentColor === "amber"
-                  ? "bg-[#E8A33D]/15 text-[#E8A33D]"
-                  : "bg-[#5B8267]/15 text-[#5B8267]";
+                    ? "bg-[#E8A33D]/15 text-[#E8A33D]"
+                    : "bg-[#5B8267]/15 text-[#5B8267]";
 
               return (
                 <div
@@ -369,33 +367,30 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
             <button
               type="button"
               onClick={() => setSavedFilter("all")}
-              className={`px-3 py-1 rounded-lg transition-all ${
-                savedFilter === "all"
+              className={`px-3 py-1 rounded-lg transition-all ${savedFilter === "all"
                   ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs font-bold"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-              }`}
+                }`}
             >
               Tất cả ({savedVideos.length})
             </button>
             <button
               type="button"
               onClick={() => setSavedFilter("unassigned")}
-              className={`px-3 py-1 rounded-lg transition-all ${
-                savedFilter === "unassigned"
+              className={`px-3 py-1 rounded-lg transition-all ${savedFilter === "unassigned"
                   ? "bg-[#E8A33D] text-white shadow-xs font-bold"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-              }`}
+                }`}
             >
               Chưa ghép series ({savedVideos.filter((v) => !v.seriesId).length})
             </button>
             <button
               type="button"
               onClick={() => setSavedFilter("assigned")}
-              className={`px-3 py-1 rounded-lg transition-all ${
-                savedFilter === "assigned"
+              className={`px-3 py-1 rounded-lg transition-all ${savedFilter === "assigned"
                   ? "bg-[#5B8267] text-white shadow-xs font-bold"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-              }`}
+                }`}
             >
               Đã ghép vào series ({savedVideos.filter((v) => !!v.seriesId).length})
             </button>
@@ -483,11 +478,10 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
                       <button
                         type="button"
                         onClick={() => setAssigningVideo(video)}
-                        className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg border transition-all ${
-                          currentSeries
+                        className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg border transition-all ${currentSeries
                             ? "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
                             : "bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white border-[#5B8267]/30"
-                        }`}
+                          }`}
                       >
                         <Plus className="w-3 h-3" />
                         <span>{currentSeries ? "Đổi Series" : "Ghép vào Series"}</span>
@@ -590,27 +584,24 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
                     <button
                       type="button"
                       onClick={() => setNewSeriesColor("matcha")}
-                      className={`w-7 h-7 rounded-full bg-[#5B8267] flex items-center justify-center text-white transition-all ${
-                        newSeriesColor === "matcha" ? "ring-2 ring-offset-2 ring-[#5B8267]" : ""
-                      }`}
+                      className={`w-7 h-7 rounded-full bg-[#5B8267] flex items-center justify-center text-white transition-all ${newSeriesColor === "matcha" ? "ring-2 ring-offset-2 ring-[#5B8267]" : ""
+                        }`}
                     >
                       {newSeriesColor === "matcha" && <Check className="w-3.5 h-3.5" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => setNewSeriesColor("sky")}
-                      className={`w-7 h-7 rounded-full bg-[#2E90D9] flex items-center justify-center text-white transition-all ${
-                        newSeriesColor === "sky" ? "ring-2 ring-offset-2 ring-[#2E90D9]" : ""
-                      }`}
+                      className={`w-7 h-7 rounded-full bg-[#2E90D9] flex items-center justify-center text-white transition-all ${newSeriesColor === "sky" ? "ring-2 ring-offset-2 ring-[#2E90D9]" : ""
+                        }`}
                     >
                       {newSeriesColor === "sky" && <Check className="w-3.5 h-3.5" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => setNewSeriesColor("amber")}
-                      className={`w-7 h-7 rounded-full bg-[#E8A33D] flex items-center justify-center text-white transition-all ${
-                        newSeriesColor === "amber" ? "ring-2 ring-offset-2 ring-[#E8A33D]" : ""
-                      }`}
+                      className={`w-7 h-7 rounded-full bg-[#E8A33D] flex items-center justify-center text-white transition-all ${newSeriesColor === "amber" ? "ring-2 ring-offset-2 ring-[#E8A33D]" : ""
+                        }`}
                     >
                       {newSeriesColor === "amber" && <Check className="w-3.5 h-3.5" />}
                     </button>
@@ -641,18 +632,16 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
                               : [...prev, video.id]
                           );
                         }}
-                        className={`flex items-center gap-2.5 p-2 rounded-lg cursor-pointer transition-all ${
-                          isSelected
+                        className={`flex items-center gap-2.5 p-2 rounded-lg cursor-pointer transition-all ${isSelected
                             ? "bg-white dark:bg-slate-700 border border-[#5B8267]/40 shadow-xs"
                             : "hover:bg-slate-100 dark:hover:bg-slate-700/50"
-                        }`}
+                          }`}
                       >
                         <div
-                          className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-colors ${
-                            isSelected
+                          className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-colors ${isSelected
                               ? "bg-[#5B8267] border-[#5B8267] text-white"
                               : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
-                          }`}
+                            }`}
                         >
                           {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                         </div>
@@ -735,11 +724,10 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
                       key={series.id}
                       type="button"
                       onClick={() => handleAssignVideoToSeries(assigningVideo.id, series.id)}
-                      className={`w-full flex items-center justify-between p-3 rounded-xl border text-left transition-all ${
-                        isCurrent
+                      className={`w-full flex items-center justify-between p-3 rounded-xl border text-left transition-all ${isCurrent
                           ? "border-[#5B8267] bg-[#5B8267]/10"
                           : "border-slate-200 dark:border-slate-700 hover:border-slate-300 bg-white dark:bg-slate-800"
-                      }`}
+                        }`}
                     >
                       <div className="space-y-0.5 min-w-0 pr-2">
                         <div className="font-bold text-slate-900 dark:text-white line-clamp-1">

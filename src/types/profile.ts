@@ -13,7 +13,8 @@ export interface UserProfile {
   name: string;
   avatar: string;
   bio: string;
-  jlptTarget: JLPTLevel;
+  currentLevel: JLPTLevel; // Khóa ngoại current_level_id liên kết tới proficiency_levels
+  jlptTarget?: JLPTLevel; // Tùy chọn để tương thích ngược
   streakDays: number;
   rankBadge: string; // e.g. "Hạng Vàng"
   totalImmersionHours: number; // e.g. 124
