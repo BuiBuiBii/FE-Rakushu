@@ -677,7 +677,6 @@ export default function CuratorVideosPage() {
                     <th className="py-3 px-3 min-w-[160px]">Thông tin cơ bản</th>
                     <th className="py-3 px-3 min-w-[140px]">Người đăng</th>
                     <th className="py-3 px-3 min-w-[110px]">Trạng thái</th>
-                    <th className="py-3 px-4 text-right min-w-[200px]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -845,126 +844,6 @@ export default function CuratorVideosPage() {
                               Từ chối
                             </span>
                           )}
-                        </td>
-
-                        {/* Standardized Actions: Fuller Buttons with Dropdown */}
-                        <td className="py-3.5 px-4 text-right align-middle">
-                          <div className="relative inline-flex items-center justify-end gap-2 video-action-dropdown">
-                            {/* Primary Button: Mở Video (Đầy đặn, h-9, px-4) */}
-                            <Link
-                              href={`/curator/videos/${video.id}`}
-                              className="h-9 px-4 inline-flex items-center gap-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-all active:scale-98 shrink-0"
-                              title="Mở video để kiểm định & phát thử"
-                            >
-                              <Play className="w-3.5 h-3.5 fill-current" />
-                              <span>Mở Video</span>
-                            </Link>
-
-                            {/* Dropdown Menu Trigger (Đầy đặn w-9 h-9) */}
-                            <button
-                              type="button"
-                              onClick={() => setActiveDropdownId(isDropdownOpen ? null : video.id)}
-                              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors shadow-2xs shrink-0 ${
-                                isDropdownOpen
-                                  ? "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267]"
-                                  : "border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 bg-white dark:bg-slate-850"
-                              }`}
-                              title="Tùy chọn thao tác"
-                            >
-                              <MoreVertical className="w-4 h-4" />
-                            </button>
-
-                            {/* Dropdown Menu Content */}
-                            {isDropdownOpen && (
-                              <div className="absolute right-0 top-full mt-1.5 w-50 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 z-40 text-xs text-left animate-in fade-in duration-150 divide-y divide-slate-100 dark:divide-slate-800">
-                                <div className="py-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setPreviewVideo(video);
-                                      setActiveDropdownId(null);
-                                    }}
-                                    className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                                  >
-                                    <Eye className="w-4 h-4 text-[#2E90D9]" />
-                                    <span>Xem trước video</span>
-                                  </button>
-                                </div>
-
-                                <div className="py-1">
-                                  {video.status === "pending" && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          handleQuickApprove(video.id, video.title);
-                                          setActiveDropdownId(null);
-                                        }}
-                                        className="w-full px-3 py-2 text-left flex items-center gap-2 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors font-medium"
-                                      >
-                                        <Check className="w-4 h-4" />
-                                        <span>Phê duyệt xuất bản</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          handleQuickReject(video.id, video.title);
-                                          setActiveDropdownId(null);
-                                        }}
-                                        className="w-full px-3 py-2 text-left flex items-center gap-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50/50 dark:hover:bg-rose-950/20 transition-colors"
-                                      >
-                                        <X className="w-4 h-4" />
-                                        <span>Từ chối video</span>
-                                      </button>
-                                    </>
-                                  )}
-
-                                  {video.status === "approved" && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        handleSetPending(video.id, video.title);
-                                        setActiveDropdownId(null);
-                                      }}
-                                      className="w-full px-3 py-2 text-left flex items-center gap-2 text-amber-600 dark:text-amber-400 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors"
-                                    >
-                                      <RotateCcw className="w-4 h-4" />
-                                      <span>Chuyển về chờ duyệt</span>
-                                    </button>
-                                  )}
-
-                                  {video.status === "rejected" && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        handleQuickApprove(video.id, video.title);
-                                        setActiveDropdownId(null);
-                                      }}
-                                      className="w-full px-3 py-2 text-left flex items-center gap-2 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors font-medium"
-                                    >
-                                      <Check className="w-4 h-4" />
-                                      <span>Xét duyệt lại</span>
-                                    </button>
-                                  )}
-                                </div>
-
-                                <div className="py-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      navigator.clipboard?.writeText(video.id);
-                                      showToast(`Đã sao chép mã video: ${video.id}`);
-                                      setActiveDropdownId(null);
-                                    }}
-                                    className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                                  >
-                                    <Copy className="w-4 h-4" />
-                                    <span>Sao chép ID: {video.id}</span>
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
                         </td>
                       </tr>
                     );
