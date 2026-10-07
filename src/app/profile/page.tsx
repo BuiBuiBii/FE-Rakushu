@@ -37,13 +37,14 @@ export default function ProfilePage() {
     triggerToast("Hồ sơ học viên đã được cập nhật thành công!");
   };
 
-  // Update target level handler
-  const handleUpdateTargetLevel = (newTarget: JLPTLevel) => {
+  // Update current level handler
+  const handleUpdateCurrentLevel = (newLevel: JLPTLevel) => {
     setProfile((prev) => ({
       ...prev,
-      jlptTarget: newTarget,
+      currentLevel: newLevel,
+      jlptTarget: newLevel,
     }));
-    triggerToast(`Đã cập nhật mục tiêu trình độ: JLPT ${newTarget}!`);
+    triggerToast(`Đã cập nhật trình độ hiện tại: JLPT ${newLevel}!`);
   };
 
   return (
@@ -63,14 +64,11 @@ export default function ProfilePage() {
       {/* Tab Contents */}
       {activeTab === "profile" && (
         <>
-          {/* Analytics & Learning Session: Bar Chart (N5 -> N1) */}
+          {/* Analytics & Learning Session: Bar Chart (N5 -> N1) & Interests */}
           <AnalyticsLearningSession
             profile={profile}
-            onUpdateTargetLevel={handleUpdateTargetLevel}
+            onUpdateCurrentLevel={handleUpdateCurrentLevel}
           />
-
-          {/* Saved Videos & Custom Learning Series */}
-          <SavedVideosAndSeries onToast={triggerToast} />
 
           {/* Recently Watched Videos Section */}
           <RecentlyWatchedVideos

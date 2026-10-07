@@ -119,7 +119,9 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const [activeTab, setActiveTab] = useState<"general" | "interests">("general");
   const [name, setName] = useState(profile.name);
   const [bio, setBio] = useState(profile.bio);
-  const [jlptTarget, setJlptTarget] = useState<JLPTLevel>(profile.jlptTarget);
+  const [currentLevel, setCurrentLevel] = useState<JLPTLevel>(
+    profile.currentLevel || profile.jlptTarget || "N2"
+  );
   const [avatar, setAvatar] = useState(profile.avatar);
   const [interests, setInterests] = useState<string[]>(
     profile.interests || ["anime", "vlog", "culture", "news", "music"]
@@ -146,7 +148,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     onSave({
       name,
       bio,
-      jlptTarget,
+      currentLevel,
+      jlptTarget: currentLevel,
       avatar,
       interests,
     });
@@ -266,19 +269,19 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                   />
                 </div>
 
-                {/* Target JLPT Level */}
+                {/* Current JLPT Level */}
                 <div className="space-y-1.5">
                   <label className="font-bold text-slate-700 dark:text-slate-300">
-                    Mục tiêu JLPT
+                    Trình độ hiện tại (JLPT)
                   </label>
                   <div className="grid grid-cols-5 gap-2">
                     {JLPT_LEVELS.map((lvl) => (
                       <button
                         key={lvl}
                         type="button"
-                        onClick={() => setJlptTarget(lvl)}
+                        onClick={() => setCurrentLevel(lvl)}
                         className={`py-2 rounded-xl text-xs font-bold border transition-all ${
-                          jlptTarget === lvl
+                          currentLevel === lvl
                             ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
                             : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                         }`}
