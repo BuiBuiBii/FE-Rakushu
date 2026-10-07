@@ -16,6 +16,7 @@ export const MOCK_USER_PROFILE: UserProfile = {
     "https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80",
   bio: "Mục tiêu: Đạt JLPT N2 vào tháng 12. Mỗi ngày một chút nỗ lực, đường xa đến đâu cũng sẽ tới. 🌸",
   jlptTarget: "N2",
+  currentLevel: "N2",
   streakDays: 14,
   rankBadge: "Hạng Vàng",
   totalImmersionHours: 124,

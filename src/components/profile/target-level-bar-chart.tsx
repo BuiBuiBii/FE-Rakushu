@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { JLPTLevel } from "@/types/profile";
-import { Target, CheckCircle2, TrendingUp, Sparkles, ChevronRight } from "lucide-react";
+import { CheckCircle2, TrendingUp, Sparkles, ChevronRight } from "lucide-react";
 
 interface LevelMilestone {
   level: JLPTLevel;
@@ -12,11 +12,13 @@ interface LevelMilestone {
   kanjiCount: number;
   vocabCount: number;
   requiredHours: number;
-  status: "completed" | "current" | "target" | "upcoming";
+  status: "completed" | "current" | "upcoming";
   completionPercent: number;
 }
 
 interface TargetLevelBarChartProps {
+  currentLevel?: JLPTLevel;
+  onSelectCurrentLevel?: (level: JLPTLevel) => void;
   currentTargetLevel?: JLPTLevel;
   onSelectTargetLevel?: (level: JLPTLevel) => void;
 }
@@ -52,7 +54,7 @@ const DEFAULT_MILESTONES: LevelMilestone[] = [
     kanjiCount: 650,
     vocabCount: 3750,
     requiredHours: 450,
-    status: "current",
+    status: "completed",
     completionPercent: 82,
   },
   {
@@ -63,7 +65,7 @@ const DEFAULT_MILESTONES: LevelMilestone[] = [
     kanjiCount: 1000,
     vocabCount: 6000,
     requiredHours: 600,
-    status: "target",
+    status: "current",
     completionPercent: 54,
   },
   {
@@ -80,22 +82,33 @@ const DEFAULT_MILESTONES: LevelMilestone[] = [
 ];
 
 export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
-  currentTargetLevel = "N2",
+  currentLevel = "N2",
+  currentTargetLevel,
+  onSelectCurrentLevel,
   onSelectTargetLevel,
 }) => {
-  const [activeHoverLevel, setActiveHoverLevel] = useState<JLPTLevel | null>(currentTargetLevel);
+  const activeCurrentLevel = currentLevel || currentTargetLevel || "N2";
+  const [activeHoverLevel, setActiveHoverLevel] = useState<JLPTLevel | null>(activeCurrentLevel);
 
-  // Mark status dynamically based on currentTargetLevel
+  const handleSelectLevel = (lvl: JLPTLevel) => {
+    if (onSelectCurrentLevel) {
+      onSelectCurrentLevel(lvl);
+    } else if (onSelectTargetLevel) {
+      onSelectTargetLevel(lvl);
+    }
+  };
+
+  // Mark status dynamically based on activeCurrentLevel
   const milestones = DEFAULT_MILESTONES.map((item) => {
     let status: LevelMilestone["status"] = "upcoming";
     const levelOrder: JLPTLevel[] = ["N5", "N4", "N3", "N2", "N1"];
-    const targetIdx = levelOrder.indexOf(currentTargetLevel);
+    const currentIdx = levelOrder.indexOf(activeCurrentLevel);
     const itemIdx = levelOrder.indexOf(item.level);
 
-    if (item.level === currentTargetLevel) {
-      status = "target";
-    } else if (itemIdx < targetIdx) {
-      status = itemIdx <= 1 ? "completed" : "current";
+    if (item.level === activeCurrentLevel) {
+      status = "current";
+    } else if (itemIdx < currentIdx) {
+      status = "completed";
     } else {
       status = "upcoming";
     }
@@ -107,12 +120,12 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
   });
 
   const selectedData =
-    milestones.find((m) => m.level === (activeHoverLevel || currentTargetLevel)) ||
-    milestones.find((m) => m.level === currentTargetLevel)!;
+    milestones.find((m) => m.level === (activeHoverLevel || activeCurrentLevel)) ||
+    milestones.find((m) => m.level === activeCurrentLevel)!;
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md">
-      {/* 1. Header Section of Bar Chart */}
+      {/* 1. Header Section of Bar Chart: Current Level (N5 -> N1) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
@@ -120,14 +133,14 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
               <TrendingUp className="w-4 h-4" />
             </div>
             <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
-              Target Level (N5 → N1)
+              Trình độ hiện tại (N5 → N1)
             </h3>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E8A33D]/15 text-[#E8A33D] border border-[#E8A33D]/30">
-              <Target className="w-3 h-3" /> Mục tiêu: {currentTargetLevel}
+              <Sparkles className="w-3 h-3" /> Hiện tại: {activeCurrentLevel}
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 pl-10.5">
-            Mục tiêu trình độ năng lực tiếng Nhật JLPT theo lộ trình bậc thang
+            Đánh giá trình độ tiếng Nhật JLPT hiện tại theo lộ trình bậc thang
           </p>
         </div>
 
@@ -145,11 +158,11 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                   "repeating-linear-gradient(45deg, #E8A33D, #E8A33D 2px, transparent 2px, transparent 6px)",
               }}
             />
-            <span className="text-[#E8A33D] font-bold">Mục tiêu ({currentTargetLevel})</span>
+            <span className="text-[#E8A33D] font-bold">Hiện tại ({activeCurrentLevel})</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-3 h-3 rounded border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800" />
-            <span>Mục tiêu sau</span>
+            <span>Mục tiêu tiếp theo</span>
           </div>
         </div>
       </div>
@@ -178,24 +191,23 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
 
             {/* Bars: N5 -> N4 -> N3 -> N2 -> N1 */}
             {milestones.map((m) => {
-              const isTarget = m.level === currentTargetLevel;
+              const isCurrent = m.level === activeCurrentLevel;
               const isHovered = activeHoverLevel === m.level;
               const isCompleted = m.status === "completed";
-              const isCurrent = m.status === "current";
 
               return (
                 <div
                   key={m.level}
                   className="flex-1 flex flex-col items-center h-full justify-end relative group cursor-pointer"
                   onMouseEnter={() => setActiveHoverLevel(m.level)}
-                  onClick={() => onSelectTargetLevel?.(m.level)}
+                  onClick={() => handleSelectLevel(m.level)}
                 >
-                  {/* Floating Target Badge above Bar (Matching sketch "+x" / pointer flag) */}
-                  {isTarget && (
+                  {/* Floating Current Level Badge above Bar (Matching sketch pointer flag) */}
+                  {isCurrent && (
                     <div className="absolute -top-7 md:-top-8 flex flex-col items-center animate-bounce duration-1000 z-20">
                       <div className="bg-[#E8A33D] text-slate-950 font-black text-[10px] md:text-xs px-2.5 py-0.5 rounded-full shadow-md whitespace-nowrap flex items-center gap-1 border border-amber-200">
-                        <Target className="w-3 h-3" />
-                        <span>Mục tiêu</span>
+                        <Sparkles className="w-3 h-3" />
+                        <span>Hiện tại</span>
                       </div>
                       <div className="w-2 h-2 bg-[#E8A33D] rotate-45 -mt-1" />
                     </div>
@@ -204,7 +216,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                   {/* Top Progress Percentage Tag */}
                   <div
                     className={`text-[10px] md:text-xs font-bold mb-1.5 transition-all ${
-                      isTarget
+                      isCurrent
                         ? "text-[#E8A33D] font-black scale-110"
                         : isCompleted
                         ? "text-[#5B8267]"
@@ -220,17 +232,15 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                     className={`w-full max-w-[56px] rounded-t-xl transition-all duration-300 relative overflow-hidden flex flex-col justify-end ${
                       isHovered ? "ring-4 ring-amber-400/30 scale-102 -translate-y-1" : ""
                     } ${
-                      isTarget
+                      isCurrent
                         ? "border-2 border-[#E8A33D] shadow-lg shadow-amber-500/20"
                         : isCompleted
                         ? "bg-[#5B8267] border border-[#4d7057] shadow-sm"
-                        : isCurrent
-                        ? "bg-slate-200 dark:bg-slate-700 border border-slate-300 dark:border-slate-600"
                         : "border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-100/60 dark:bg-slate-800/40"
                     }`}
                   >
-                    {/* If this is the Target Bar: Bold Hatched / Diagonal Stripe pattern matching the sketch layout */}
-                    {isTarget && (
+                    {/* If this is the Current Level Bar: Bold Hatched / Diagonal Stripe pattern matching the sketch layout */}
+                    {isCurrent && (
                       <div
                         className="absolute inset-0 w-full h-full"
                         style={{
@@ -238,14 +248,6 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                           backgroundImage:
                             "repeating-linear-gradient(45deg, #E8A33D, #E8A33D 4px, transparent 4px, transparent 12px)",
                         }}
-                      />
-                    )}
-
-                    {/* Progress fill inside current learning bar if not target */}
-                    {isCurrent && (
-                      <div
-                        className="w-full bg-[#5B8267]/70 rounded-t-lg transition-all"
-                        style={{ height: `${m.completionPercent}%` }}
                       />
                     )}
 
@@ -261,7 +263,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                   <div className="mt-3 flex flex-col items-center">
                     <span
                       className={`text-xs md:text-sm font-black tracking-wide transition-colors ${
-                        isTarget
+                        isCurrent
                           ? "text-[#E8A33D] underline underline-offset-4 decoration-2"
                           : isHovered
                           ? "text-slate-900 dark:text-white"
@@ -292,14 +294,14 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                   {selectedData.label}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {selectedData.level === currentTargetLevel ? "Mục tiêu trọng tâm" : "Cấp độ lộ trình"}
+                  {selectedData.level === activeCurrentLevel ? "Trình độ hiện tại" : "Cấp độ lộ trình"}
                 </p>
               </div>
             </div>
 
-            {selectedData.level === currentTargetLevel && (
+            {selectedData.level === activeCurrentLevel && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-[#E8A33D] dark:bg-amber-950/70">
-                Đang nhắm tới
+                Đang ở cấp độ này
               </span>
             )}
           </div>
@@ -318,7 +320,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
             </div>
 
             <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60">
-              <span className="text-[10px] text-slate-400 block font-medium">Từ vựng (Vocabulary)</span>
+              <span className="text-[10px] text-slate-400 block font-medium">Từ vựng</span>
               <span className="text-sm font-black text-slate-800 dark:text-white">
                 ~{selectedData.vocabCount.toLocaleString()} từ
               </span>
@@ -340,14 +342,14 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
           </div>
 
           {/* Action indicator */}
-          {selectedData.level !== currentTargetLevel && (
+          {selectedData.level !== activeCurrentLevel && (
             <button
               type="button"
-              onClick={() => onSelectTargetLevel?.(selectedData.level)}
+              onClick={() => handleSelectLevel(selectedData.level)}
               className="w-full mt-2 py-2 px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/30 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-[#E8A33D] transition-all flex items-center justify-center gap-1.5 shadow-sm"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#E8A33D]" />
-              <span>Đặt {selectedData.level} làm mục tiêu</span>
+              <span>Chọn {selectedData.level} làm trình độ hiện tại</span>
               <ChevronRight className="w-3 h-3 ml-auto opacity-60" />
             </button>
           )}
