@@ -24,6 +24,7 @@ import {
   CycleType,
 } from "@/types/admin-subscription";
 import { cn } from "@/lib/utils";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 
 interface TierEditModalProps {
   isOpen: boolean;
@@ -490,14 +491,14 @@ export function TierEditModal({
               {/* Short Description */}
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
-                  Mô tả ngắn gọn về gói
+                  Mô tả chi tiết về gói
                 </label>
-                <textarea
-                  rows={2}
-                  placeholder="Mô tả mục tiêu người học, giá trị cốt lõi của gói..."
+                <RichTextEditor
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#16212e] text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                  onChange={setDescription}
+                  placeholder="Mô tả mục tiêu người học, giá trị cốt lõi của gói..."
+                  minHeight="95px"
+                  compact
                 />
               </div>
 

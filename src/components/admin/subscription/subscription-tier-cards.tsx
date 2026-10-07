@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AdminSubscriptionTier, TierFeatureItem } from "@/types/admin-subscription";
+import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { cn } from "@/lib/utils";
 
 interface SubscriptionTierCardsProps {
@@ -148,9 +149,9 @@ export function SubscriptionTierCards({
                       )}
                     </div>
 
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-1 max-w-2xl">
-                      {tier.description}
-                    </p>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
+                      <RichTextViewer content={tier.description} compact emptyText="Chưa có mô tả gói cước." />
+                    </div>
                   </div>
                 </div>
 

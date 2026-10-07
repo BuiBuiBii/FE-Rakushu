@@ -293,7 +293,7 @@ function LinguisticsContent() {
     const exportData = {
       exportSchemaVersion: "1.0.0",
       exportedAt: new Date().toISOString(),
-      platform: "Rakushu Japanese Learning & Subtitle Studio",
+      platform: "Rakushu Japanese Learning & Video Curator",
       module: "Curator Flow 4 - Master Linguistic Standards",
       metrics: metrics || {
         totalProficiencyLevels: 5,

@@ -17,6 +17,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { ImportedVideo } from "@/types/video-management";
+import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 
 interface VideoStatusCardProps {
   video: ImportedVideo;
@@ -134,9 +135,9 @@ export function VideoStatusCard({
 
           {/* User Description */}
           {video.description && (
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 line-clamp-2 leading-relaxed bg-slate-50 dark:bg-slate-800/50 p-2 rounded-xl border border-slate-100 dark:border-slate-800">
-              💬 {video.description}
-            </p>
+            <div className="mt-2 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
+              <RichTextViewer content={video.description} compact />
+            </div>
           )}
 
           {/* Processing Progress Bar */}

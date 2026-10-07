@@ -28,6 +28,7 @@ import {
   MOCK_USER_PROFILE,
 } from "@/services/profile-data";
 import { CategoryWithCuratedVideos } from "@/types/profile";
+import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   anime: Tv,
@@ -287,9 +288,9 @@ export default function ProfileInterestsPage() {
                     </div>
 
                     {/* Description */}
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
-                      {category.description}
-                    </p>
+                    <div className="leading-relaxed">
+                      <RichTextViewer content={category.description} compact />
+                    </div>
 
                     {/* Learning Focus Card */}
                     <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-750 space-y-1">
