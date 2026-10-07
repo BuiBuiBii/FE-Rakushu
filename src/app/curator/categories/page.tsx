@@ -203,7 +203,7 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
       {/* Click outside backdrop to close */}
       <div className="absolute inset-0" onClick={onClose} />
@@ -992,7 +992,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
       {/* Click outside backdrop to close */}
       <div className="absolute inset-0" onClick={onClose} />
@@ -1818,7 +1818,8 @@ function CategoriesContent() {
   };
 
   return (
-    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
+    <>
+      <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
       {/* ── Toast Feedback (z-60) ── */}
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-60 flex items-center gap-2 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
@@ -1948,27 +1949,28 @@ function CategoriesContent() {
           />
         </>
       )}
-
-      {/* ── Category Detail Modal With Policies (z-50) ── */}
-      <CategoryDetailModal
-        category={detailCategory}
-        onClose={handleCloseDetail}
-        onEdit={openEditModal}
-        onAddPolicy={handleAddPolicyToCategory}
-        onDeletePolicy={handleDeletePolicyFromCategory}
-        onSetDefaultPolicy={handleSetDefaultPolicy}
-      />
-
-      {/* ── Category Edit Modal (z-50) ── */}
-      <CategoryEditModal
-        isOpen={isEditModalOpen}
-        onClose={closeEditModal}
-        onSubmit={handleEditSubmit}
-        category={editingCategory}
-      />
     </div>
-  );
-}
+ 
+       {/* ── Category Detail Modal With Policies (z-[70]) ── */}
+       <CategoryDetailModal
+         category={detailCategory}
+         onClose={handleCloseDetail}
+         onEdit={openEditModal}
+         onAddPolicy={handleAddPolicyToCategory}
+         onDeletePolicy={handleDeletePolicyFromCategory}
+         onSetDefaultPolicy={handleSetDefaultPolicy}
+       />
+ 
+       {/* ── Category Edit Modal (z-[70]) ── */}
+       <CategoryEditModal
+         isOpen={isEditModalOpen}
+         onClose={closeEditModal}
+         onSubmit={handleEditSubmit}
+         category={editingCategory}
+       />
+     </>
+   );
+ }
 
 // ─── Export Default Page with Suspense ────────────────────────────────────────
 
