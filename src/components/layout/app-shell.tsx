@@ -7,7 +7,23 @@ import { Sidebar } from "@/components/sidebar/sidebar";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  // 1. Trang xem Video: Cần Sidebar + Khung Full màn hình tràn viền, tắt scroll ngoài
+  // 1. Phân hệ Quản trị viên (Admin) và Kiểm định ngôn ngữ (Curator):
+  // Sử dụng Layout & Sidebar riêng biệt trong src/app/admin và src/app/curator
+  if (pathname.startsWith("/admin") || pathname.startsWith("/curator")) {
+    return <div className="min-h-screen w-full">{children}</div>;
+  }
+
+  // 2. Các trang Xác thực (Auth): Giao diện sạch không có Sidebar
+  const isAuthPage =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/forgot-password");
+
+  if (isAuthPage) {
+    return <div className="min-h-screen w-full">{children}</div>;
+  }
+
+  // 3. Trang xem Video: Cần Sidebar + Khung Full màn hình tràn viền, tắt scroll ngoài
   if (pathname.startsWith("/watch")) {
     return (
       <div className="flex h-screen overflow-hidden">
@@ -19,45 +35,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // 2. Danh sách các trang học viên CÓ Sidebar + Khung kích thước tiêu chuẩn (max-w-7xl)
-  const isPageWithSidebar =
-    pathname === "/" ||
-    pathname.startsWith("/video_library") ||
-    pathname.startsWith("/subscription") ||
-    pathname.startsWith("/profile") ||
-    pathname.startsWith("/my-videos");
-
-  if (isPageWithSidebar) {
+  // 4. Flashcards Studio: Cần Sidebar + Khung tràn viền cho 2-column immersion studio
+  if (pathname.startsWith("/srs/flashcards")) {
     return (
       <div className="flex h-screen overflow-hidden">
         <Sidebar />
-        <main className="flex-1 min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-y-auto">
+        <main className="flex-1 min-w-0 h-screen overflow-y-auto p-0 bg-slate-100/70 dark:bg-slate-950">
           {children}
         </main>
       </div>
     );
   }
 
-  // 3. Khung riêng cho các trang học tập SRS (Flashcards & Quiz)
-  if (pathname.startsWith("/srs/flashcards")) {
-    return (
-      <div className="min-h-screen w-full bg-slate-100/70 dark:bg-slate-950">
+  // 5. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại (Trang chủ, Kho video, Quản lý video, SRS Hub, Quiz, Profile, Subscription...):
+  // Luôn có Sidebar + Khung cuộn tiêu chuẩn max-w-7xl
+  return (
+    <div className="flex h-screen overflow-hidden">
+      <Sidebar />
+      <main className="flex-1 min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-y-auto">
         {children}
-      </div>
-    );
-  }
-
-  if (pathname.startsWith("/srs")) {
-    return (
-      <div className="min-h-screen w-full bg-[#f8fafc]">
-        <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-8">
-          {children}
-        </main>
-      </div>
-    );
-  }
-
-  // 4. MẶC ĐỊNH cho tất cả các trang còn lại (Auth, Admin, Curator và các trang MỚI sau này):
-  // Hiển thị giao diện sạch, không bị dính Sidebar, kích thước tự do theo từng trang
-  return <div className="min-h-screen w-full">{children}</div>;
+      </main>
+    </div>
+  );
 }

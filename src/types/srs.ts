@@ -61,6 +61,30 @@ export interface SM2ItemState {
   nextReviewDate?: string;
 }
 
+export interface QuizPastMistakeHistory {
+  hasPastMistake: boolean;
+  lastAttemptDate: string; // e.g. "20/09/2026"
+  previousWrongOptionText?: string;
+  historyNote: string; // "Hồi xưa bạn cũng từng chọn nhầm câu này nè..."
+  successOvercomeNote?: string; // "Lần này bạn đã vượt qua bẫy câu này thành công!"
+}
+
+export interface QuizItemFlashcard {
+  id?: string;
+  word: string;
+  reading: string;
+  romaji: string;
+  meaning: string;
+  partOfSpeech?: string;
+  jlptLevel?: string;
+  tags?: string[];
+  exampleSentenceJp?: string;
+  exampleSentenceVi?: string;
+  videoTitle?: string;
+  timestamp?: string;
+  videoThumbnail?: string;
+}
+
 export interface SrsQuizQuestion {
   id: string;
   title: string;
@@ -78,7 +102,9 @@ export interface SrsQuizQuestion {
     nativeProTip: string;
     usageExampleJp: string;
     usageExampleVi: string;
+    pastMistakeHistory?: QuizPastMistakeHistory;
   };
+  itemFlashcard?: QuizItemFlashcard;
   sm2State: SM2ItemState;
 }
 
