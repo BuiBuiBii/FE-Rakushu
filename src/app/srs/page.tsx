@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,15 +20,14 @@ import {
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { SavedSrsWord } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
-import { SrsModeSelectionStep } from "@/components/srs/selection/srs-mode-selection-step";
 
 type FilterTab = "due" | "all" | "weak" | "recent";
 
 export default function SrsSelectionPage() {
+  const router = useRouter();
   const [words, setWords] = useState<SavedSrsWord[]>(MOCK_SAVED_SRS_WORDS);
   const [activeTab, setActiveTab] = useState<FilterTab>("due");
   const [searchQuery, setSearchQuery] = useState("");
-  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
 
   // Pre-select due words by default so user can launch with 1 click
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>(() => {
@@ -74,11 +74,6 @@ export default function SrsSelectionPage() {
     return result;
   }, [words, activeTab, searchQuery]);
 
-  // Selected word objects
-  const selectedWords = useMemo(() => {
-    return words.filter((w) => selectedWordIds.includes(w.id));
-  }, [words, selectedWordIds]);
-
   // Toggle single selection
   const handleToggleSelect = (id: string) => {
     setSelectedWordIds((prev) =>
@@ -103,18 +98,16 @@ export default function SrsSelectionPage() {
     setSelectedWordIds([]);
   };
 
-  // Proceed to Step 2
-  const handleProceedToStep2 = () => {
+  // Directly start Quiz with selected words
+  const handleStartQuiz = () => {
     if (selectedWordIds.length === 0) return;
-    setCurrentStep(2);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    const query = selectedWordIds.join(",");
+    router.push(`/srs/quiz?words=${query}`);
   };
 
   return (
-    <div className="min-h-screen pb-16 pt-4 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto space-y-6">
-      {/* 1. Header Navigation & Step Indicator */}
+    <div className="space-y-6 pb-20 pt-2 animate-in fade-in duration-300">
+      {/* 1. Header Navigation & Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -139,40 +132,24 @@ export default function SrsSelectionPage() {
           </p>
         </div>
 
-        {/* Step Progress Pills */}
+        {/* Direct Start Quiz Action Button in Header */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setCurrentStep(1)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              currentStep === 1
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
-            }`}
-          >
-            <span>1. Chọn từ vựng ({selectedWordIds.length})</span>
-          </button>
-          <span className="text-slate-300 dark:text-slate-700">→</span>
-          <button
-            type="button"
             disabled={selectedWordIds.length === 0}
-            onClick={() => setCurrentStep(2)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all disabled:opacity-40 disabled:pointer-events-none ${
-              currentStep === 2
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
-            }`}
+            onClick={handleStartQuiz}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer"
           >
-            <span>2. Chọn hình thức học</span>
+            <span>Bắt đầu làm bài Quiz ({selectedWordIds.length})</span>
+            <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* 2. Step 1: Word List View & Selection */}
-      {currentStep === 1 && (
-        <div className="space-y-6 animate-fadeIn">
-          {/* Overview Stats Banner */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      {/* 2. Word List View & Selection */}
+      <div className="space-y-6">
+        {/* Overview Stats Banner */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             {/* Stat 1: Retention Rate */}
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-1.5">
               <div className="flex items-center justify-between text-xs text-slate-500">
@@ -338,10 +315,10 @@ export default function SrsSelectionPage() {
                 <button
                   type="button"
                   disabled={selectedWordIds.length === 0}
-                  onClick={handleProceedToStep2}
+                  onClick={handleStartQuiz}
                   className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl font-bold text-xs text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-sm disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer"
                 >
-                  <span>Tiếp tục: Chọn hình thức học</span>
+                  <span>Bắt đầu làm Quiz</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -391,7 +368,7 @@ export default function SrsSelectionPage() {
                         : "Tích chọn các từ muốn học ở danh sách trên"}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Nhấn tiếp tục để chọn học qua Flashcard lặp video hay Quiz trắc nghiệm SM-2.
+                      Hệ thống sẽ chuyển trực tiếp vào bài trắc nghiệm thông minh kết hợp phân tích phản hồi AI và thẻ flashcard.
                     </p>
                   </div>
                 </div>
@@ -399,25 +376,16 @@ export default function SrsSelectionPage() {
                 <button
                   type="button"
                   disabled={selectedWordIds.length === 0}
-                  onClick={handleProceedToStep2}
+                  onClick={handleStartQuiz}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer"
                 >
-                  <span>Tiếp tục: Chọn hình thức học</span>
+                  <span>Bắt đầu làm bài Quiz</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
           )}
         </div>
-      )}
-
-      {/* 3. Step 2: Mode Selection (Flashcard vs Quiz) */}
-      {currentStep === 2 && (
-        <SrsModeSelectionStep
-          selectedWords={selectedWords}
-          onBackToWordSelection={() => setCurrentStep(1)}
-        />
-      )}
     </div>
   );
 }

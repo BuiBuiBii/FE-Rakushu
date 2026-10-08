@@ -1,83 +1,55 @@
 "use client";
 
-import React, { useState, useMemo, Suspense } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   MOCK_SMART_QUIZ_QUESTIONS,
   calculateSM2NextReview,
 } from "@/services/srs-quiz-data";
-import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
-import { AdaptiveFeedbackPanel } from "@/components/srs/quiz/adaptive-feedback-panel";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
-
-interface FeedbackState {
-  isCorrect: boolean;
-  previousRetention: number;
-  newRetention: number;
-  newIntervalDays: number;
-}
-
-interface QuestionHistoryItem {
-  question: SrsQuizQuestion;
-  userSelectedId: string;
-  isCorrect: boolean;
-  previousRetention: number;
-  newRetention: number;
-  newIntervalDays: number;
-}
+import { ArrowRight, Sparkles } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 function SrsQuizContent() {
   const searchParams = useSearchParams();
   const wordsParam = searchParams.get("words");
 
-  const initialQuestions = useMemo(() => {
+  // State: Questions in current session
+  const [questions, setQuestions] = useState<SrsQuizQuestion[]>(() => {
     if (!wordsParam) return MOCK_SMART_QUIZ_QUESTIONS;
-    const selectedIds = wordsParam.split(",").map((s) => s.trim());
-    const matchedSavedWords = MOCK_SAVED_SRS_WORDS.filter((w) =>
-      selectedIds.includes(w.id)
+    const requestedIds = wordsParam.split(",");
+    const filtered = MOCK_SMART_QUIZ_QUESTIONS.filter((q: SrsQuizQuestion) =>
+      requestedIds.includes(q.id)
     );
-    const matchedQuizIds = matchedSavedWords
-      .map((w) => w.quizQuestionId)
-      .filter(Boolean);
-
-    const filtered = MOCK_SMART_QUIZ_QUESTIONS.filter(
-      (q) =>
-        matchedQuizIds.includes(q.id) ||
-        matchedSavedWords.some(
-          (sw) =>
-            sw.word === q.kanjiWord ||
-            sw.word === q.originContext.targetWord ||
-            q.question.includes(sw.word)
-        )
-    );
-
     return filtered.length > 0 ? filtered : MOCK_SMART_QUIZ_QUESTIONS;
-  }, [wordsParam]);
+  });
 
-  const [questions, setQuestions] = useState<SrsQuizQuestion[]>(initialQuestions);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
-  const [isAnswered, setIsAnswered] = useState<boolean>(false);
-  const [feedbackState, setFeedbackState] = useState<FeedbackState | null>(null);
-  const [history, setHistory] = useState<QuestionHistoryItem[]>([]);
+  const [history, setHistory] = useState<QuizSessionResult["updatedQuestions"]>([]);
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
 
   const currentQuestion = questions[currentIndex];
   const isLastQuestion = currentIndex === questions.length - 1;
 
-  // Handle option selection & SM-2 calculation
+  // Handle Option Click during test taking (select without revealing answer)
   const handleSelectOption = (optionId: string) => {
-    if (isAnswered) return;
+    setSelectedOptionId(optionId);
+  };
 
-    const isCorrect = optionId === currentQuestion.correctOptionId;
+  // Confirm Answer and Move to Next Question
+  const handleConfirmAndNext = () => {
+    if (!selectedOptionId || !currentQuestion) return;
+
+    const isCorrect = selectedOptionId === currentQuestion.correctOptionId;
     const previousRetention = currentQuestion.sm2State.retentionScore;
 
-    // Quality: 5 for correct, 1 for wrong
+    // SM-2 calculation: 5 for correct, 1 for wrong
     const sm2Result = calculateSM2NextReview(currentQuestion.sm2State, isCorrect ? 5 : 1);
 
     const updatedSm2 = {
@@ -88,66 +60,61 @@ function SrsQuizContent() {
       lastReviewedDate: new Date().toISOString().split("T")[0],
     };
 
-    // Update current question in state
     const updatedQuestion: SrsQuizQuestion = {
       ...currentQuestion,
       sm2State: updatedSm2,
     };
 
+    // Update in questions state
     setQuestions((prev) =>
       prev.map((q, idx) => (idx === currentIndex ? updatedQuestion : q))
     );
 
-    setSelectedOptionId(optionId);
-    setIsAnswered(true);
-    setFeedbackState({
+    // Save to session history for Summary review
+    const newHistoryItem = {
+      question: updatedQuestion,
+      userSelectedId: selectedOptionId,
       isCorrect,
       previousRetention,
       newRetention: sm2Result.retentionScore,
       newIntervalDays: sm2Result.intervalDays,
-    });
+    };
 
-    // Record into session history
-    setHistory((prev) => [
-      ...prev,
-      {
-        question: updatedQuestion,
-        userSelectedId: optionId,
-        isCorrect,
-        previousRetention,
-        newRetention: sm2Result.retentionScore,
-        newIntervalDays: sm2Result.intervalDays,
-      },
-    ]);
-  };
+    setHistory((prev) => [...prev, newHistoryItem]);
 
-  // Next Question or Complete
-  const handleNextQuestion = () => {
+    // Advance or Finish
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex((prev) => prev + 1);
       setSelectedOptionId(null);
-      setIsAnswered(false);
-      setFeedbackState(null);
     } else {
       setIsCompleted(true);
     }
   };
 
+  // Keyboard shortcut: Press Enter to advance when option selected
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && selectedOptionId && !isCompleted) {
+        handleConfirmAndNext();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedOptionId, isCompleted, currentIndex]);
+
   // Restart Quiz
   const handleRestart = () => {
     setCurrentIndex(0);
     setSelectedOptionId(null);
-    setIsAnswered(false);
-    setFeedbackState(null);
     setHistory([]);
     setIsCompleted(false);
     setQuestions(MOCK_SMART_QUIZ_QUESTIONS);
   };
 
-  // Calculate final results
+  // Calculate final results for Summary
   const correctCount = history.filter((h) => h.isCorrect).length;
   const accuracyRate = Math.round((correctCount / questions.length) * 100) || 0;
-  const xpEarned = correctCount * 25 + 20; // 25 XP per correct + 20 session bonus
+  const xpEarned = correctCount * 25 + 20;
   const solidifiedCount = history.filter((h) => h.newRetention >= 90).length;
 
   const sessionResult: QuizSessionResult = {
@@ -160,9 +127,9 @@ function SrsQuizContent() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto py-5 sm:py-8 px-4 sm:px-6 space-y-6">
-      {/* 1. Header with Progress and SM-2 Retention Health */}
-      {!isCompleted && (
+    <div className="max-w-7xl mx-auto space-y-6 pb-20 pt-2 animate-in fade-in duration-300">
+      {/* 1. Top Header Navigation (Only during active quiz) */}
+      {!isCompleted && currentQuestion && (
         <QuizHeader
           currentIndex={currentIndex}
           totalQuestions={questions.length}
@@ -170,52 +137,92 @@ function SrsQuizContent() {
         />
       )}
 
-      {/* 2. Main Quiz Experience or Completed Summary */}
-      {!isCompleted ? (
-        <div className="space-y-5 animate-fadeIn">
-          {/* Origin Card (Shows Video Clip Context or AI Q&A Source) */}
-          <QuizOriginCard
-            originType={currentQuestion.originType}
-            context={currentQuestion.originContext}
-          />
-
-          {/* Embedded Video Clip (Placed in the middle with exact timestamp & highlighted word) */}
-          <div id="quiz-embedded-video" className="scroll-mt-6">
-            <EmbeddedVideoClip
-              key={currentQuestion.id}
+      {/* 2. Main Quiz Taking Experience: 2-Column Side-by-Side */}
+      {!isCompleted && currentQuestion ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* CỘT TRÁI (Left Column): Ngữ cảnh video & player clip */}
+          <div className="lg:col-span-7 xl:col-span-7 space-y-4">
+            <QuizOriginCard
+              originType={currentQuestion.originType}
               context={currentQuestion.originContext}
-              targetWord={currentQuestion.kanjiWord}
             />
+
+            <div id="quiz-embedded-video" className="scroll-mt-6">
+              <EmbeddedVideoClip
+                key={currentQuestion.id}
+                context={currentQuestion.originContext}
+                targetWord={currentQuestion.kanjiWord}
+              />
+            </div>
           </div>
 
-          {/* Question Card */}
-          <QuizQuestionCard
-            question={currentQuestion}
-            selectedOptionId={selectedOptionId}
-            isAnswered={isAnswered}
-            onSelectOption={handleSelectOption}
-          />
+          {/* CỘT PHẢI (Right Column): Câu hỏi, 4 lựa chọn & Nút tiếp theo */}
+          <div className="lg:col-span-5 xl:col-span-5 space-y-4">
+            {/* Question Progress Tracker Pills */}
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Tiến độ câu hỏi:
+                </span>
+                <span className="text-xs font-black text-[#5B8267] dark:text-emerald-400">
+                  {currentIndex + 1} / {questions.length}
+                </span>
+              </div>
 
-          {/* Adaptive Feedback Panel (Appears after answering) */}
-          {isAnswered && feedbackState && (
-            <AdaptiveFeedbackPanel
+              <div className="flex items-center gap-1.5">
+                {questions.map((_, qIdx) => (
+                  <div
+                    key={qIdx}
+                    className={cn(
+                      "w-6 h-6 rounded-lg text-[11px] font-black flex items-center justify-center transition-all",
+                      qIdx === currentIndex
+                        ? "bg-[#5B8267] text-white shadow-xs"
+                        : qIdx < history.length
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                        : "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                    )}
+                  >
+                    {qIdx + 1}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Question Card */}
+            <QuizQuestionCard
               question={currentQuestion}
-              isCorrect={feedbackState.isCorrect}
-              previousRetention={feedbackState.previousRetention}
-              newRetention={feedbackState.newRetention}
-              newIntervalDays={feedbackState.newIntervalDays}
-              onNextQuestion={handleNextQuestion}
-              onReplayVideo={() => {
-                const el = document.getElementById("quiz-embedded-video");
-                if (el) {
-                  el.scrollIntoView({ behavior: "smooth", block: "center" });
-                }
-              }}
-              isLastQuestion={isLastQuestion}
+              selectedOptionId={selectedOptionId}
+              isAnswered={false}
+              onSelectOption={handleSelectOption}
             />
-          )}
+
+            {/* Action Bar: Next Question / Submit */}
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs flex items-center justify-between gap-3">
+              <div className="text-xs text-slate-500">
+                {selectedOptionId ? (
+                  <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
+                    Đã chọn đáp án
+                  </span>
+                ) : (
+                  <span>Chọn 1 đáp án để tiếp tục</span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={!selectedOptionId}
+                onClick={handleConfirmAndNext}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer"
+              >
+                <span>{isLastQuestion ? "Hoàn thành & Xem kết quả" : "Câu tiếp theo"}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       ) : (
+        /* 3. Quiz Summary with 2-Column Interactive Review */
         <QuizSummary result={sessionResult} onRestart={handleRestart} />
       )}
     </div>
@@ -235,4 +242,3 @@ export default function SrsQuizPage() {
     </Suspense>
   );
 }
-
