@@ -25,10 +25,19 @@ import {
   Layers,
   Activity,
   Tv,
+  Zap,
+  X,
+  ExternalLink,
+  Cpu,
+  Sliders,
+  MessageSquare,
+  HelpCircle,
 } from "lucide-react";
 import {
   IngestionRequest,
+  IngestionRequestStatus,
   mockIngestionRequests,
+  mockProcessingPolicies,
 } from "@/types/curator-requests";
 
 // Helper for user initials avatar fallback
@@ -55,6 +64,47 @@ export default function CuratorRequestDetailPage() {
   const [request] = useState<IngestionRequest>(initialRequest);
   const [selectedVideoIndex, setSelectedVideoIndex] = useState<number>(0);
   const activeVideo = request.videos[selectedVideoIndex] || request.videos[0];
+
+  // Dynamic interactive states
+  const [requestStatus, setRequestStatus] = useState<IngestionRequestStatus>(initialRequest.status);
+  const [selectedPolicyId, setSelectedPolicyId] = useState<string>(initialRequest.selectedPolicyId);
+  const [checklist, setChecklist] = useState(initialRequest.copyright.checklist);
+  const [curatorNotes, setCuratorNotes] = useState<string>(initialRequest.curatorNotes || "");
+  const [rejectionReason, setRejectionReason] = useState<string>(initialRequest.rejectionReason || "");
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState<boolean>(false);
+  const [rejectReasonInput, setRejectReasonInput] = useState<string>("");
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 4000);
+  };
+
+  const toggleChecklistItem = (key: keyof typeof checklist) => {
+    setChecklist((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const allChecklistPassed = Object.values(checklist).every(Boolean);
+
+  // Trigger AI Engine (Whisper + GiNZA) -> Step 4
+  const handleTriggerEngine = () => {
+    setRequestStatus("engine_processing");
+    showToast(
+      `⚡ Đã kích hoạt AI Engine bóc tách tự động cho yêu cầu 「${request.requestNumber}」! Đang gửi sang pipeline xử lý.`
+    );
+  };
+
+  // Confirm Rejection
+  const handleConfirmRejection = () => {
+    if (!rejectReasonInput.trim()) {
+      alert("Vui lòng nhập lý do từ chối yêu cầu.");
+      return;
+    }
+    setRequestStatus("rejected");
+    setRejectionReason(rejectReasonInput.trim());
+    setIsRejectModalOpen(false);
+    showToast(`Đã từ chối yêu cầu 「${request.requestNumber}」. Đã bảo lưu hạn mức cho người học.`);
+  };
 
   // Compute total duration of all videos in this request
   const totalDurationSeconds = useMemo(() => {
@@ -135,25 +185,25 @@ export default function CuratorRequestDetailPage() {
 
         {/* Status Pill in Header */}
         <div className="flex items-center gap-2">
-          {request.status === "pending_review" && (
+          {requestStatus === "pending_review" && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30">
               <Clock className="w-4 h-4" />
               Chờ thẩm định bản quyền
             </span>
           )}
-          {request.status === "engine_processing" && (
+          {requestStatus === "engine_processing" && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse">
               <Sparkles className="w-4 h-4" />
               Đang chạy AI Engine
             </span>
           )}
-          {request.status === "rejected" && (
+          {requestStatus === "rejected" && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30">
               <XCircle className="w-4 h-4" />
               Đã từ chối yêu cầu
             </span>
           )}
-          {request.status === "completed" && (
+          {requestStatus === "completed" && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
               <CheckCircle2 className="w-4 h-4" />
               Hoàn tất bóc tách
@@ -499,6 +549,399 @@ export default function CuratorRequestDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* ── Status Feedback Banner (if Processing or Rejected) ── */}
+      {requestStatus === "engine_processing" && (
+        <div className="p-4 rounded-xl border border-sky-400/40 bg-sky-500/10 dark:bg-sky-500/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5 animate-spin" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-sky-900 dark:text-sky-200">
+                AI Engine đang bóc tách tự động (Flow 1: Digestion • Bước 4)
+              </p>
+              <p className="text-xs text-sky-700 dark:text-sky-300 mt-0.5">
+                Whisper Large-v3 đang trích xuất Subtitle Cues và GiNZA spaCy đang bóc tách Furigana/OOV.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/curator/videos"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 transition-colors shrink-0"
+          >
+            <span>Đến Kho Video &amp; Studio</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
+      {requestStatus === "rejected" && (
+        <div className="p-4 rounded-xl border border-rose-400/40 bg-rose-500/10 dark:bg-rose-500/15 flex flex-col sm:flex-row sm:items-start justify-between gap-3 animate-in fade-in">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+              <XCircle className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-rose-900 dark:text-rose-200">
+                Yêu cầu đã bị từ chối tiếp nhận
+              </p>
+              <p className="text-xs text-rose-700 dark:text-rose-300 mt-1 leading-relaxed">
+                Lý do: <strong>{rejectionReason || "Không đạt chuẩn bản quyền hoặc chính sách cộng đồng."}</strong>
+              </p>
+              <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-1">
+                * Hạn mức tài khoản của học viên đã được hoàn trả nguyên vẹn.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── SECTION 3: Copyright Clearance Checklist & AI Policy Configuration ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Card 3A: Copyright Clearance Inspection (Bản quyền sở hữu trí tuệ) */}
+        <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3.5">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Thẩm Định Bản Quyền Sở Hữu Trí Tuệ (Copyright)
+              </h2>
+            </div>
+            <span
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                allChecklistPassed
+                  ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-400/30"
+              }`}
+            >
+              {allChecklistPassed ? "✓ Đạt chuẩn Fair Use" : "⚠️ Cần kiểm tra"}
+            </span>
+          </div>
+
+          {/* Origin & Declaration Overview */}
+          <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Nền tảng / Phương thức:</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {request.copyright.sourcePlatform}
+              </span>
+            </div>
+            {request.copyright.originalAuthorOrChannel && (
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Tác giả / Kênh gốc:</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate max-w-[220px]">
+                  {request.copyright.originalAuthorOrChannel}
+                </span>
+              </div>
+            )}
+            {request.copyright.originalSourceUrl && (
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Đường dẫn nguồn gốc:</span>
+                <a
+                  href={request.copyright.originalSourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#5B8267] dark:text-[#7ba989] hover:underline flex items-center gap-1 font-mono text-[11px]"
+                >
+                  <span>Mở liên kết gốc</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            )}
+          </div>
+
+          {/* Interactive Checklist */}
+          <div className="space-y-2 pt-1">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Checklist thẩm định theo Tiêu chuẩn Fair Use Giáo dục:
+            </p>
+
+            <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-[#0e161e] cursor-pointer transition-colors text-xs">
+              <input
+                type="checkbox"
+                checked={checklist.personalStudyUse}
+                onChange={() => toggleChecklistItem("personalStudyUse")}
+                className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+              />
+              <span className="text-slate-700 dark:text-slate-300">
+                Phục vụ mục đích học tập cá nhân &amp; nghiên cứu ngôn ngữ phi thương mại
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-[#0e161e] cursor-pointer transition-colors text-xs">
+              <input
+                type="checkbox"
+                checked={checklist.nonCommercialDistribution}
+                onChange={() => toggleChecklistItem("nonCommercialDistribution")}
+                className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+              />
+              <span className="text-slate-700 dark:text-slate-300">
+                Cam kết không tái phân phối video nhằm mục đích thương mại hoặc kiếm tiền
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-[#0e161e] cursor-pointer transition-colors text-xs">
+              <input
+                type="checkbox"
+                checked={checklist.noHarmfulContent}
+                onChange={() => toggleChecklistItem("noHarmfulContent")}
+                className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+              />
+              <span className="text-slate-700 dark:text-slate-300">
+                Không chứa nội dung đồi trụy, thù địch hoặc vi phạm thuần phong mỹ tục
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-[#0e161e] cursor-pointer transition-colors text-xs">
+              <input
+                type="checkbox"
+                checked={checklist.fairUseCompliance}
+                onChange={() => toggleChecklistItem("fairUseCompliance")}
+                className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+              />
+              <span className="text-slate-700 dark:text-slate-300">
+                Tuân thủ trích dẫn hợp lý (Fair Use) và có dẫn chiếu nguồn gốc rõ ràng
+              </span>
+            </label>
+          </div>
+
+          {/* Curator Note Area */}
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
+            <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <MessageSquare className="w-3.5 h-3.5" />
+              Ghi chú nội bộ của Curator:
+            </span>
+            <input
+              type="text"
+              placeholder="Nhập lưu ý bản quyền hoặc chất lượng thu âm..."
+              value={curatorNotes}
+              onChange={(e) => setCuratorNotes(e.target.value)}
+              className="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-lg focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-200"
+            />
+          </div>
+        </div>
+
+        {/* Card 3B: AI Processing Policy Selector (Bảng processing_policies) */}
+        <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3.5">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <Cpu className="w-4 h-4" />
+              </div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Chính Sách Bóc Tách AI (Processing Policy)
+              </h2>
+            </div>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+              Flow 1 • Step 3 Policy
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Chọn cấu hình AI Engine tối ưu theo thể loại ngữ cảnh video:
+            </p>
+
+            <div className="space-y-2">
+              {mockProcessingPolicies.map((pol) => {
+                const isChosen = pol.id === selectedPolicyId;
+                return (
+                  <button
+                    key={pol.id}
+                    onClick={() => setSelectedPolicyId(pol.id)}
+                    className={`w-full text-left p-3 rounded-xl border transition-all min-h-[44px] ${
+                      isChosen
+                        ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
+                        : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#0e161e]/60 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${
+                            isChosen
+                              ? "border-[#5B8267] bg-[#5B8267]"
+                              : "border-slate-400"
+                          }`}
+                        >
+                          {isChosen && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                        </div>
+                        <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
+                          {pol.name}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">
+                        {pol.code}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 pl-5.5">
+                      {pol.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Selected policy breakdown box */}
+            {(() => {
+              const currentPol =
+                mockProcessingPolicies.find((p) => p.id === selectedPolicyId) ||
+                mockProcessingPolicies[0];
+              return (
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5 mt-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400">Mô hình Nhận dạng ASR:</span>
+                    <strong className="text-slate-700 dark:text-slate-300 font-mono">
+                      {currentPol.asrEngine}
+                    </strong>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400">Bộ tách từ &amp; Furigana NLP:</span>
+                    <strong className="text-slate-700 dark:text-slate-300 font-mono">
+                      {currentPol.nlpEngine}
+                    </strong>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400">Độ nhạy phát hiện OOV:</span>
+                    <span className="font-semibold text-amber-600 dark:text-amber-400 uppercase text-[10px]">
+                      {currentPol.oovSensitivity}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      </div>
+
+      {/* ── SECTION 4: Final Action Bar (Kích hoạt AI Engine / Từ chối) ── */}
+      <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+            <span>Hành Động Kiểm Định &amp; Điều Phối Pipeline</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-normal">
+              Flow 1 • Step 3
+            </span>
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Xác nhận yêu cầu gồm <strong>{request.videos.length} video</strong> (~{totalDurationMinutes} phút). Hạn mức tài khoản người học sẽ được trừ tự động.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Rejection Button */}
+          <button
+            onClick={() => setIsRejectModalOpen(true)}
+            disabled={requestStatus === "engine_processing"}
+            className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 active:scale-[0.98] transition-all min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Từ chối Yêu Cầu
+          </button>
+
+          {/* Trigger Engine Button (Flow 1: Digestion -> Step 4) */}
+          <button
+            onClick={handleTriggerEngine}
+            disabled={requestStatus === "engine_processing"}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-md min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <Zap className="w-4 h-4 fill-white" />
+            <span>
+              {requestStatus === "engine_processing"
+                ? "Đang chạy AI Engine..."
+                : "⚡ Xác nhận & Kích hoạt AI Engine"}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* ── Rejection Reason Modal ── */}
+      {isRejectModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full p-5 space-y-4 animate-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+                <XCircle className="w-5 h-5" />
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                  Từ Chối Yêu Cầu Nạp Video
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsRejectModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Vui lòng cung cấp lý do từ chối để gửi thông báo đến học viên. Hạn mức thời lượng ({totalDurationMinutes} phút) sẽ được hoàn trả nguyên vẹn vào gói tài khoản của họ.
+            </p>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Lý do từ chối cụ thể:
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Ví dụ: Video vi phạm bản quyền đài truyền hình Nhật Bản, chất lượng âm thanh quá nhiều tạp âm..."
+                value={rejectReasonInput}
+                onChange={(e) => setRejectReasonInput(e.target.value)}
+                className="w-full text-xs p-3 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl focus:outline-none focus:border-rose-500 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            {/* Quick reason suggestions */}
+            <div className="space-y-1">
+              <span className="text-[11px] text-slate-400">Gợi ý lý do nhanh:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Vi phạm bản quyền truyền hình thương mại",
+                  "Âm thanh có quá nhiều tạp âm BGM đè tiếng nói",
+                  "Video không chứa giọng nói tiếng Nhật",
+                ].map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setRejectReasonInput(reason)}
+                    className="text-[10px] px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors text-left"
+                  >
+                    + {reason}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsRejectModalOpen(false)}
+                className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-h-[44px]"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRejection}
+                className="px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.98] transition-all min-h-[44px]"
+              >
+                Xác nhận từ chối
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Toast Feedback Notification ── */}
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-60 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
+          <Check className="w-4 h-4 shrink-0" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
     </div>
   );
 }
