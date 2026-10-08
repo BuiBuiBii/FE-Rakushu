@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -12,8 +12,10 @@ import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+type HistoryItem = QuizSessionResult["updatedQuestions"][number];
 
 function SrsQuizContent() {
   const searchParams = useSearchParams();
@@ -31,91 +33,149 @@ function SrsQuizContent() {
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
-  const [history, setHistory] = useState<QuizSessionResult["updatedQuestions"]>([]);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [historyMap, setHistoryMap] = useState<Record<string, HistoryItem>>({});
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
 
   const currentQuestion = questions[currentIndex];
+
+  // Number of answered questions
+  const answeredCount = Object.keys(historyMap).length;
+  const isAllAnswered = answeredCount === questions.length;
   const isLastQuestion = currentIndex === questions.length - 1;
 
-  // Handle Option Click during test taking (select without revealing answer)
+  // Handle Option Click during test taking
   const handleSelectOption = (optionId: string) => {
     setSelectedOptionId(optionId);
+    setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
   };
 
-  // Confirm Answer and Move to Next Question
+  // Freely navigate to ANY question (answered, current, or unanswered)
+  const handleNavigateToQuestion = (targetIndex: number) => {
+    if (targetIndex < 0 || targetIndex >= questions.length || targetIndex === currentIndex) return;
+
+    setCurrentIndex(targetIndex);
+    const targetQ = questions[targetIndex];
+    const savedOption =
+      answers[targetIndex] ||
+      (targetQ ? historyMap[targetQ.id]?.userSelectedId : null) ||
+      null;
+    setSelectedOptionId(savedOption);
+  };
+
+  // Move to Next Question (always clickable whether answered or skipped)
   const handleConfirmAndNext = () => {
-    if (!selectedOptionId || !currentQuestion) return;
+    if (!currentQuestion) return;
 
-    const isCorrect = selectedOptionId === currentQuestion.correctOptionId;
-    const previousRetention = currentQuestion.sm2State.retentionScore;
+    let nextHistoryMap = { ...historyMap };
 
-    // SM-2 calculation: 5 for correct, 1 for wrong
-    const sm2Result = calculateSM2NextReview(currentQuestion.sm2State, isCorrect ? 5 : 1);
+    // If an answer is selected, calculate SM-2 and record history
+    if (selectedOptionId) {
+      const isCorrect = selectedOptionId === currentQuestion.correctOptionId;
+      const previousRetention = currentQuestion.sm2State.retentionScore;
 
-    const updatedSm2 = {
-      repetitions: sm2Result.repetition,
-      easeFactor: sm2Result.easeFactor,
-      intervalDays: sm2Result.intervalDays,
-      retentionScore: sm2Result.retentionScore,
-      lastReviewedDate: new Date().toISOString().split("T")[0],
-    };
+      // SM-2 calculation: 5 for correct, 1 for wrong
+      const sm2Result = calculateSM2NextReview(currentQuestion.sm2State, isCorrect ? 5 : 1);
 
-    const updatedQuestion: SrsQuizQuestion = {
-      ...currentQuestion,
-      sm2State: updatedSm2,
-    };
+      const updatedSm2 = {
+        repetitions: sm2Result.repetition,
+        easeFactor: sm2Result.easeFactor,
+        intervalDays: sm2Result.intervalDays,
+        retentionScore: sm2Result.retentionScore,
+        lastReviewedDate: new Date().toISOString().split("T")[0],
+      };
 
-    // Update in questions state
-    setQuestions((prev) =>
-      prev.map((q, idx) => (idx === currentIndex ? updatedQuestion : q))
-    );
+      const updatedQuestion: SrsQuizQuestion = {
+        ...currentQuestion,
+        sm2State: updatedSm2,
+      };
 
-    // Save to session history for Summary review
-    const newHistoryItem = {
-      question: updatedQuestion,
-      userSelectedId: selectedOptionId,
-      isCorrect,
-      previousRetention,
-      newRetention: sm2Result.retentionScore,
-      newIntervalDays: sm2Result.intervalDays,
-    };
+      // Update in questions state
+      setQuestions((prev) =>
+        prev.map((q, idx) => (idx === currentIndex ? updatedQuestion : q))
+      );
 
-    setHistory((prev) => [...prev, newHistoryItem]);
+      const newHistoryItem: HistoryItem = {
+        question: updatedQuestion,
+        userSelectedId: selectedOptionId,
+        isCorrect,
+        previousRetention,
+        newRetention: sm2Result.retentionScore,
+        newIntervalDays: sm2Result.intervalDays,
+      };
 
-    // Advance or Finish
-    if (currentIndex + 1 < questions.length) {
-      setCurrentIndex((prev) => prev + 1);
-      setSelectedOptionId(null);
-    } else {
+      nextHistoryMap = {
+        ...nextHistoryMap,
+        [currentQuestion.id]: newHistoryItem,
+      };
+      setHistoryMap(nextHistoryMap);
+    }
+
+    const nextAnsweredCount = Object.keys(nextHistoryMap).length;
+
+    // If all questions are answered and on last question, finish
+    if (nextAnsweredCount === questions.length && isLastQuestion) {
       setIsCompleted(true);
+      return;
+    }
+
+    // Advance to next question index if within bounds
+    if (currentIndex + 1 < questions.length) {
+      const nextIndex = currentIndex + 1;
+      setCurrentIndex(nextIndex);
+      const nextQ = questions[nextIndex];
+      const nextSavedOption =
+        answers[nextIndex] ||
+        (nextQ ? nextHistoryMap[nextQ.id]?.userSelectedId : null) ||
+        null;
+      setSelectedOptionId(nextSavedOption);
+    } else {
+      // If at end of questions, jump to the first unanswered question if any remain
+      const firstUnansweredIdx = questions.findIndex((q) => !nextHistoryMap[q.id]);
+      if (firstUnansweredIdx !== -1) {
+        setCurrentIndex(firstUnansweredIdx);
+        const nextQ = questions[firstUnansweredIdx];
+        const nextSavedOption =
+          answers[firstUnansweredIdx] ||
+          (nextQ ? nextHistoryMap[nextQ.id]?.userSelectedId : null) ||
+          null;
+        setSelectedOptionId(nextSavedOption);
+      } else {
+        setIsCompleted(true);
+      }
     }
   };
 
-  // Keyboard shortcut: Press Enter to advance when option selected
+  // Keyboard shortcut: Press Enter to advance (always active)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && selectedOptionId && !isCompleted) {
+      if (e.key === "Enter" && !isCompleted) {
         handleConfirmAndNext();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedOptionId, isCompleted, currentIndex]);
+  }, [selectedOptionId, isCompleted, currentIndex, historyMap, answers, isLastQuestion]);
 
   // Restart Quiz
   const handleRestart = () => {
     setCurrentIndex(0);
     setSelectedOptionId(null);
-    setHistory([]);
+    setAnswers({});
+    setHistoryMap({});
     setIsCompleted(false);
     setQuestions(MOCK_SMART_QUIZ_QUESTIONS);
   };
 
   // Calculate final results for Summary
-  const correctCount = history.filter((h) => h.isCorrect).length;
+  const historyList = questions
+    .map((q) => historyMap[q.id])
+    .filter((item): item is HistoryItem => Boolean(item));
+
+  const correctCount = historyList.filter((h) => h.isCorrect).length;
   const accuracyRate = Math.round((correctCount / questions.length) * 100) || 0;
   const xpEarned = correctCount * 25 + 20;
-  const solidifiedCount = history.filter((h) => h.newRetention >= 90).length;
+  const solidifiedCount = historyList.filter((h) => h.newRetention >= 90).length;
 
   const sessionResult: QuizSessionResult = {
     totalQuestions: questions.length,
@@ -123,8 +183,10 @@ function SrsQuizContent() {
     accuracyRate,
     xpEarned,
     solidifiedCount,
-    updatedQuestions: history,
+    updatedQuestions: historyList,
   };
+
+  const progressPercent = Math.round((answeredCount / questions.length) * 100);
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-20 pt-2 animate-in fade-in duration-300">
@@ -133,91 +195,153 @@ function SrsQuizContent() {
         <QuizHeader
           currentIndex={currentIndex}
           totalQuestions={questions.length}
-          currentRetention={currentQuestion.sm2State.retentionScore}
         />
       )}
 
-      {/* 2. Main Quiz Taking Experience: 2-Column Side-by-Side */}
+      {/* 2. Main Quiz Taking Experience */}
       {!isCompleted && currentQuestion ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* CỘT TRÁI (Left Column): Ngữ cảnh video & player clip */}
-          <div className="lg:col-span-7 xl:col-span-7 space-y-4">
-            <QuizOriginCard
-              originType={currentQuestion.originType}
-              context={currentQuestion.originContext}
-            />
-
-            <div id="quiz-embedded-video" className="scroll-mt-6">
-              <EmbeddedVideoClip
-                key={currentQuestion.id}
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* CỘT TRÁI (Left Column - 8 cols): Ngữ cảnh video, clip và Chỗ làm quiz */}
+            <div className="lg:col-span-8 xl:col-span-8 space-y-5">
+              {/* Origin & Dialogue */}
+              <QuizOriginCard
+                originType={currentQuestion.originType}
                 context={currentQuestion.originContext}
-                targetWord={currentQuestion.kanjiWord}
               />
+
+              {/* Embedded Video Clip */}
+              <div id="quiz-embedded-video" className="scroll-mt-6">
+                <EmbeddedVideoClip
+                  key={currentQuestion.id}
+                  context={currentQuestion.originContext}
+                  targetWord={currentQuestion.kanjiWord}
+                />
+              </div>
+
+              {/* Quiz Question Card */}
+              <QuizQuestionCard
+                question={currentQuestion}
+                selectedOptionId={selectedOptionId}
+                isAnswered={false}
+                onSelectOption={handleSelectOption}
+              />
+
+              {/* Action Bar: Next Question / Submit (Always Clickable) */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs flex items-center justify-between gap-3">
+                <div className="text-xs text-slate-500">
+                  {selectedOptionId ? (
+                    <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
+                      Đã chọn đáp án (Nhấn Enter để tiếp tục)
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 dark:text-slate-500">
+                      Chưa chọn đáp án (có thể bấm để bỏ qua câu)
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleConfirmAndNext}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <span>
+                    {isLastQuestion && isAllAnswered
+                      ? "Hoàn thành & Xem kết quả"
+                      : "Câu tiếp theo"}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* CỘT PHẢI (Right Column - 4 cols, sticky): TIẾN ĐỘ CÂU HỎI */}
+            <div className="lg:col-span-4 xl:col-span-4 lg:sticky lg:top-4 space-y-4">
+              {/* Question Progress Tracker Card */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Tiến độ câu hỏi
+                    </h3>
+                    <div className="text-lg font-black text-slate-800 dark:text-slate-100 mt-0.5">
+                      Câu {currentIndex + 1}{" "}
+                      <span className="text-xs font-semibold text-slate-400">
+                        / {questions.length} câu
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
+                      {progressPercent}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Progress bar */}
+                <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#5B8267] rounded-full transition-all duration-300"
+                    style={{ width: `${Math.max(5, progressPercent)}%` }}
+                  />
+                </div>
+
+                {/* Numbered Question Pills */}
+                <div className="flex items-center gap-2 pt-1">
+                  {questions.map((q, qIdx) => {
+                    const isCurrent = qIdx === currentIndex;
+                    const isAnswered = !!historyMap[q.id];
+
+                    return (
+                      <button
+                        key={qIdx}
+                        type="button"
+                        onClick={() => handleNavigateToQuestion(qIdx)}
+                        title={
+                          isCurrent
+                            ? `Câu ${qIdx + 1} (Đang làm)`
+                            : isAnswered
+                            ? `Chuyển sang câu ${qIdx + 1} (Đã làm)`
+                            : `Chuyển sang câu ${qIdx + 1} (Chưa làm)`
+                        }
+                        className={cn(
+                          "flex-1 h-9 rounded-xl text-xs font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95",
+                          isCurrent
+                            ? "bg-[#5B8267] text-white shadow-sm ring-2 ring-[#5B8267]/30 scale-105"
+                            : isAnswered
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                            : "bg-slate-50 text-slate-600 border border-slate-200/70 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300"
+                        )}
+                      >
+                        {qIdx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* CỘT PHẢI (Right Column): Câu hỏi, 4 lựa chọn & Nút tiếp theo */}
-          <div className="lg:col-span-5 xl:col-span-5 space-y-4">
-            {/* Question Progress Tracker Pills */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tiến độ câu hỏi:
-                </span>
-                <span className="text-xs font-black text-[#5B8267] dark:text-emerald-400">
-                  {currentIndex + 1} / {questions.length}
-                </span>
-              </div>
+          {/* Phím tắt nhanh nằm ngang ở cuối giao diện quiz */}
+          <div className="pt-2 pb-2 flex items-center justify-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap select-none">
+            <span className="font-medium text-slate-400 dark:text-slate-500">Phím tắt:</span>
 
-              <div className="flex items-center gap-1.5">
-                {questions.map((_, qIdx) => (
-                  <div
-                    key={qIdx}
-                    className={cn(
-                      "w-6 h-6 rounded-lg text-[11px] font-black flex items-center justify-center transition-all",
-                      qIdx === currentIndex
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : qIdx < history.length
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                        : "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-                    )}
-                  >
-                    {qIdx + 1}
-                  </div>
-                ))}
-              </div>
+            <div className="flex items-center gap-1.5">
+              <kbd className="px-2 py-0.5 text-[11px] font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                1 ~ 4
+              </kbd>
+              <span>Chọn đáp án</span>
             </div>
 
-            {/* Question Card */}
-            <QuizQuestionCard
-              question={currentQuestion}
-              selectedOptionId={selectedOptionId}
-              isAnswered={false}
-              onSelectOption={handleSelectOption}
-            />
+            <span className="text-slate-300 dark:text-slate-600">•</span>
 
-            {/* Action Bar: Next Question / Submit */}
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs flex items-center justify-between gap-3">
-              <div className="text-xs text-slate-500">
-                {selectedOptionId ? (
-                  <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
-                    Đã chọn đáp án
-                  </span>
-                ) : (
-                  <span>Chọn 1 đáp án để tiếp tục</span>
-                )}
-              </div>
-
-              <button
-                type="button"
-                disabled={!selectedOptionId}
-                onClick={handleConfirmAndNext}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer"
-              >
-                <span>{isLastQuestion ? "Hoàn thành & Xem kết quả" : "Câu tiếp theo"}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+            <div className="flex items-center gap-1.5">
+              <kbd className="px-2 py-0.5 text-[11px] font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                Enter
+              </kbd>
+              <span>Chuyển câu</span>
             </div>
           </div>
         </div>
