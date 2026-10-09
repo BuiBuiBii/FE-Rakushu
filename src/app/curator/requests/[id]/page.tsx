@@ -381,9 +381,8 @@ export default function CuratorRequestDetailPage() {
                   const isSelected = idx === selectedVideoIndex;
                   return (
                     <Link
-                        key={vid.id}
-                        href={/curator/videos/}
-                      onClick={() => alert('Vui l�ng chuy?n th? n�y th�nh <Link href=/curator/videos/' + vid.id + '>')}
+                      key={vid.id}
+                      href={`/curator/videos/${vid.id}`}
                       className={`w-full text-left p-3 rounded-lg border transition-all flex items-start gap-3 min-h-[44px] ${
                         isSelected
                           ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
@@ -428,7 +427,7 @@ export default function CuratorRequestDetailPage() {
                           </p>
                         )}
                       </div>
-                    </button>
+                    </Link>
                   );
                 })}
               </div>
