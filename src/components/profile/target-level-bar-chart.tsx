@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { JLPTLevel } from "@/types/profile";
 import { CheckCircle2, TrendingUp, Sparkles, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ interface TargetLevelBarChartProps {
   onSelectCurrentLevel?: (level: JLPTLevel) => void;
   currentTargetLevel?: JLPTLevel;
   onSelectTargetLevel?: (level: JLPTLevel) => void;
+  isEditing?: boolean;
 }
 
 export interface LevelColorConfig {
@@ -135,17 +136,29 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
   currentTargetLevel,
   onSelectCurrentLevel,
   onSelectTargetLevel,
+  isEditing = false,
 }) => {
   const activeCurrentLevel = currentLevel || currentTargetLevel || "N2";
   const [activeHoverLevel, setActiveHoverLevel] = useState<JLPTLevel | null>(
     activeCurrentLevel
   );
+  const [isChartLoaded, setIsChartLoaded] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsChartLoaded(true);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleSelectLevel = (lvl: JLPTLevel) => {
-    if (onSelectCurrentLevel) {
-      onSelectCurrentLevel(lvl);
-    } else if (onSelectTargetLevel) {
-      onSelectTargetLevel(lvl);
+    setActiveHoverLevel(lvl);
+    if (isEditing) {
+      if (onSelectCurrentLevel) {
+        onSelectCurrentLevel(lvl);
+      } else if (onSelectTargetLevel) {
+        onSelectTargetLevel(lvl);
+      }
     }
   };
 
@@ -182,7 +195,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
       {/* 1. Header Section of Bar Chart: Current Level (N5 -> N1) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <div
               className="w-8 h-8 rounded-xl flex items-center justify-center font-bold shadow-sm"
               style={{
@@ -205,9 +218,16 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
             >
               <Sparkles className="w-3 h-3" /> Hiện tại: {activeCurrentLevel}
             </span>
+            {isEditing && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                Chế độ chỉnh sửa: Bấm chọn cột để đổi cấp độ
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 pl-10.5">
-            Đánh giá trình độ tiếng Nhật JLPT hiện tại theo bảng màu chuẩn cấp độ
+            {isEditing
+              ? "Bấm vào bất kỳ cột nào trên biểu đồ để thay đổi trình độ JLPT hiện tại của bạn"
+              : "Đánh giá trình độ tiếng Nhật JLPT hiện tại theo bảng màu chuẩn cấp độ"}
           </p>
         </div>
 
@@ -264,7 +284,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
             </div>
 
             {/* Bars: N5 -> N4 -> N3 -> N2 -> N1 (Sử dụng trực tiếp màu trình độ, KHÔNG lấy màu xám ở dưới) */}
-            {milestones.map((m) => {
+            {milestones.map((m, index) => {
               const isCurrent = m.level === activeCurrentLevel;
               const isHovered = activeHoverLevel === m.level;
               const isCompleted = m.status === "completed";
@@ -317,7 +337,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                   {/* The Physical Bar: Tô trọn vẹn màu theo trình độ (Hồng, Vàng, Xanh lá, Xanh dương, Tím) */}
                   <div
                     style={{
-                      height: `${m.heightPercent}%`,
+                      height: isChartLoaded ? `${m.heightPercent}%` : "0%",
                       backgroundColor:
                         isCompleted || isCurrent
                           ? levelCfg.hex
@@ -326,9 +346,11 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                       boxShadow: isCurrent
                         ? `0 10px 25px -5px ${levelCfg.hex}70`
                         : undefined,
+                      transition: "height 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s ease, box-shadow 0.25s ease",
+                      transitionDelay: `${index * 110}ms`,
                     }}
                     className={cn(
-                      "w-full max-w-[56px] rounded-t-xl transition-all duration-300 relative overflow-hidden flex flex-col justify-end",
+                      "w-full max-w-[56px] rounded-t-xl relative overflow-hidden flex flex-col justify-end",
                       isHovered && "ring-4 scale-102 -translate-y-1",
                       isCurrent && "border-2",
                       isCompleted && "border shadow-sm",
@@ -473,14 +495,15 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
             </div>
           </div>
 
-          {/* Action indicator */}
-          {selectedData.level !== activeCurrentLevel && (
+          {/* Action indicator - only active when isEditing */}
+          {isEditing && selectedData.level !== activeCurrentLevel && (
             <button
               type="button"
               onClick={() => handleSelectLevel(selectedData.level)}
-              className="w-full mt-2 py-2 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 transition-all flex items-center justify-center gap-1.5 shadow-sm hover:shadow"
+              className="w-full mt-2 py-2 px-3 rounded-xl border-2 text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-sm hover:shadow active:scale-98 cursor-pointer"
               style={{
                 borderColor: selectedLevelConfig.hex,
+                backgroundColor: selectedLevelConfig.lightHex,
               }}
             >
               <Sparkles
@@ -488,10 +511,10 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                 style={{ color: selectedLevelConfig.darkHex }}
               />
               <span style={{ color: selectedLevelConfig.darkHex }}>
-                Chọn {selectedData.level} làm trình độ hiện tại
+                Đặt {selectedData.level} làm trình độ hiện tại
               </span>
               <ChevronRight
-                className="w-3 h-3 ml-auto opacity-60"
+                className="w-3 h-3 ml-auto opacity-70"
                 style={{ color: selectedLevelConfig.darkHex }}
               />
             </button>

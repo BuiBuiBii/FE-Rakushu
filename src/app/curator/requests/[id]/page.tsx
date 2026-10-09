@@ -273,11 +273,10 @@ export default function CuratorRequestDetailPage() {
               </h2>
             </div>
             <span
-              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                isQuotaSufficient
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${isQuotaSufficient
                   ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
                   : "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-400/30"
-              }`}
+                }`}
             >
               {isQuotaSufficient ? "✓ Đủ hạn mức xử lý" : "⚠️ Vượt hạn mức"}
             </span>
@@ -332,11 +331,10 @@ export default function CuratorRequestDetailPage() {
                   Tối đa {request.learner.maxVideosPerRequest} videos
                 </p>
                 <p
-                  className={`text-[10px] mt-0.5 font-medium ${
-                    isVideoCountWithinLimit
+                  className={`text-[10px] mt-0.5 font-medium ${isVideoCountWithinLimit
                       ? "text-[#5B8267] dark:text-[#7ba989]"
                       : "text-rose-600"
-                  }`}
+                    }`}
                 >
                   {isVideoCountWithinLimit ? "✓ Đúng giới hạn gói" : "⚠️ Vượt số lượng"}
                 </p>
@@ -381,14 +379,13 @@ export default function CuratorRequestDetailPage() {
                   const isSelected = idx === selectedVideoIndex;
                   return (
                     <Link
-                        key={vid.id}
-                        href={/curator/videos/}
+                      key={vid.id}
+                      href={/curator/videos /}
                       onClick={() => alert('Vui l�ng chuy?n th? n�y th�nh <Link href=/curator/videos/' + vid.id + '>')}
-                      className={`w-full text-left p-3 rounded-lg border transition-all flex items-start gap-3 min-h-[44px] ${
-                        isSelected
+                      className={`w-full text-left p-3 rounded-lg border transition-all flex items-start gap-3 min-h-[44px] ${isSelected
                           ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
                           : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]"
-                      }`}
+                        }`}
                     >
                       {/* Thumbnail badge */}
                       <div className="relative w-16 h-11 rounded-md overflow-hidden bg-black shrink-0">
@@ -405,11 +402,10 @@ export default function CuratorRequestDetailPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span
-                            className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                              isSelected
+                            className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${isSelected
                                 ? "bg-[#5B8267] text-white"
                                 : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
-                            }`}
+                              }`}
                           >
                             Tập {vid.videoOrder}
                           </span>
@@ -612,11 +608,10 @@ export default function CuratorRequestDetailPage() {
               </h2>
             </div>
             <span
-              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                allChecklistPassed
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${allChecklistPassed
                   ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
                   : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-400/30"
-              }`}
+                }`}
             >
               {allChecklistPassed ? "✓ Đạt chuẩn Fair Use" : "⚠️ Cần kiểm tra"}
             </span>
@@ -753,20 +748,18 @@ export default function CuratorRequestDetailPage() {
                   <button
                     key={pol.id}
                     onClick={() => setSelectedPolicyId(pol.id)}
-                    className={`w-full text-left p-3 rounded-xl border transition-all min-h-[44px] ${
-                      isChosen
+                    className={`w-full text-left p-3 rounded-xl border transition-all min-h-[44px] ${isChosen
                         ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
                         : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#0e161e]/60 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div
-                          className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${
-                            isChosen
+                          className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${isChosen
                               ? "border-[#5B8267] bg-[#5B8267]"
                               : "border-slate-400"
-                          }`}
+                            }`}
                         >
                           {isChosen && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                         </div>

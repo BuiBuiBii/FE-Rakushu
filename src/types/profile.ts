@@ -134,4 +134,23 @@ export interface LearnerSeries {
   accentColor?: "matcha" | "sky" | "amber";
 }
 
+export interface DailySessionActivity {
+  id: string;
+  name: string;
+  category: "video" | "srs" | "shadowing" | "grammar";
+  minutes: number;
+  percentage: number;
+  color: string;
+  details: string;
+}
+
+export interface DailySessionData {
+  date: string;
+  totalMinutes: number;
+  targetMinutes: number;
+  completedSessions: number;
+  wordsLearned: number;
+  activities: DailySessionActivity[];
+}
+
 
