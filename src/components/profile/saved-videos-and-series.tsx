@@ -26,10 +26,12 @@ import { MOCK_SAVED_VIDEOS, MOCK_LEARNER_SERIES } from "@/services/profile-data"
 
 interface SavedVideosAndSeriesProps {
   onToast?: (message: string) => void;
+  isEditing?: boolean;
 }
 
 export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
   onToast,
+  isEditing = false,
 }) => {
   const [activeTab, setActiveTab] = useState<"series" | "saved">("series");
   const [seriesList, setSeriesList] = useState<LearnerSeries[]>(MOCK_LEARNER_SERIES);
@@ -212,23 +214,19 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
               Video đã đăng ({savedVideos.length})
             </button>
           </div>
-
-          {/* "+ Tạo Series mới" Button */}
-          <button
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-xs hover:shadow-md transition-all active:scale-98"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Tạo Series mới</span>
-          </button>
         </div>
       </div>
 
       {/* 2. TAB 1: SERIES CỦA TÔI */}
       {activeTab === "series" && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            className={`grid grid-cols-1 ${
+              isEditing || seriesList.length > 2
+                ? "md:grid-cols-2 lg:grid-cols-3"
+                : "md:grid-cols-2"
+            } gap-4`}
+          >
             {seriesList.map((series) => {
               const videosInSeries = savedVideos.filter((v) =>
                 series.videoIds.includes(v.id)
@@ -337,24 +335,26 @@ export const SavedVideosAndSeries: React.FC<SavedVideosAndSeriesProps> = ({
               );
             })}
 
-            {/* "+ Tạo thêm Series" Card */}
-            <button
-              type="button"
-              onClick={() => setIsCreateModalOpen(true)}
-              className="rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-[#5B8267] dark:hover:border-emerald-500 p-6 flex flex-col items-center justify-center text-center space-y-3 transition-all duration-200 group bg-slate-50/50 dark:bg-slate-800/20 hover:bg-slate-50"
-            >
-              <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/10 group-hover:bg-[#5B8267] text-[#5B8267] group-hover:text-white flex items-center justify-center transition-colors">
-                <FolderPlus className="w-6 h-6" />
-              </div>
-              <div className="space-y-0.5">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#5B8267] transition-colors">
-                  Tạo thêm Series mới
-                </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[200px]">
-                  Ghép các video bạn đã lưu thành playlist học tập riêng biệt
-                </p>
-              </div>
-            </button>
+            {/* "+ Tạo thêm Series" Card: Only show when editing profile */}
+            {isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(true)}
+                className="rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-[#5B8267] dark:hover:border-emerald-500 p-6 flex flex-col items-center justify-center text-center space-y-3 transition-all duration-200 group bg-slate-50/50 dark:bg-slate-800/20 hover:bg-slate-50"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/10 group-hover:bg-[#5B8267] text-[#5B8267] group-hover:text-white flex items-center justify-center transition-colors">
+                  <FolderPlus className="w-6 h-6" />
+                </div>
+                <div className="space-y-0.5">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#5B8267] transition-colors">
+                    Tạo thêm Series mới
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[200px]">
+                    Ghép các video bạn đã lưu thành playlist học tập riêng biệt
+                  </p>
+                </div>
+              </button>
+            )}
           </div>
         </div>
       )}

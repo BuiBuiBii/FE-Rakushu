@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Edit3, Sparkles, TrendingUp, Tv, Clock, Check, ChevronRight } from "lucide-react";
+import { Edit3, Sparkles, Check } from "lucide-react";
 import { GenreWatchStat } from "@/types/profile";
 import { MOCK_GENRE_WATCH_STATS, MOCK_VIDEO_GENRES } from "@/services/profile-data";
 import { cn } from "@/lib/utils";
@@ -134,26 +134,16 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
               ? "border-[#2E90D9] hover:border-[#2E90D9]"
               : "border-[#E8A33D] hover:border-[#E8A33D]";
 
-          const barColor =
-            cat.accentColor === "matcha"
-              ? "bg-[#5B8267]"
-              : cat.accentColor === "sky"
-              ? "bg-[#2E90D9]"
-              : "bg-[#E8A33D]";
-
           return (
             <div
               key={cat.id}
               onClick={() => setSelectedRank(index)}
               className="flex flex-col cursor-pointer group"
             >
-              {/* Slot Tag: #1, #2, #3 matching sketch layout without priority labels */}
-              <div className="flex items-center justify-between mb-1.5 px-1">
+              {/* Slot Tag: #1, #2, #3 */}
+              <div className="flex items-center mb-1.5 px-1">
                 <span className="text-xs font-black px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   #{index + 1}
-                </span>
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                  {cat.percentage}%
                 </span>
               </div>
 
@@ -179,7 +169,7 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
                   </div>
 
                   {/* Topic Chips */}
-                  <div className="flex flex-wrap gap-1.5 mb-3">
+                  <div className="flex flex-wrap gap-1.5">
                     {cat.topics.map((t) => (
                       <span
                         key={t}
@@ -190,26 +180,6 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
                     ))}
                   </div>
                 </div>
-
-                {/* Metrics Row: Hours & Videos */}
-                <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
-                  <div className="flex items-center gap-1 font-semibold">
-                    <Clock className="w-3 h-3 text-slate-400" />
-                    <span>{cat.timeFormatted}</span>
-                  </div>
-                  <div className="flex items-center gap-1 font-semibold">
-                    <Tv className="w-3 h-3 text-slate-400" />
-                    <span>{cat.videoCount} video</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Progress bar directly beneath the box matching the sketch */}
-              <div className="mt-2 w-full h-2 rounded-full bg-slate-200/80 dark:bg-slate-700/70 overflow-hidden shadow-inner">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-                  style={{ width: `${cat.percentage}%` }}
-                />
               </div>
             </div>
           );
