@@ -4,15 +4,22 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Edit3, Sparkles, TrendingUp, Tv, Clock, Check, ChevronRight } from "lucide-react";
 import { GenreWatchStat } from "@/types/profile";
-import { MOCK_GENRE_WATCH_STATS } from "@/services/profile-data";
+import { MOCK_GENRE_WATCH_STATS, MOCK_VIDEO_GENRES } from "@/services/profile-data";
+import { cn } from "@/lib/utils";
 
 interface ContentCategoryInterestsProps {
   stats?: GenreWatchStat[];
+  isEditing?: boolean;
+  selectedInterestIds?: string[];
+  onToggleInterest?: (interestId: string) => void;
   onOpenEditModal?: () => void;
 }
 
 export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> = ({
   stats = MOCK_GENRE_WATCH_STATS,
+  isEditing = false,
+  selectedInterestIds = ["anime", "vlog", "culture", "news", "music"],
+  onToggleInterest,
   onOpenEditModal,
 }) => {
   const [selectedRank, setSelectedRank] = useState<number>(0);
@@ -31,42 +38,93 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
-                Sở thích nội dung
+                {isEditing ? "Chỉnh sửa sở thích nội dung" : "Sở thích nội dung"}
               </h3>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                Sở thích đã chọn
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                {isEditing
+                  ? `Đã chọn ${selectedInterestIds.length} thể loại`
+                  : "Sở thích đã chọn"}
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Các thể loại nội dung học tập theo sở thích cá nhân của bạn
+              {isEditing
+                ? "Nhấp vào các thẻ bên dưới để chọn hoặc bỏ chọn thể loại bạn yêu thích"
+                : "Các thể loại nội dung học tập theo sở thích cá nhân của bạn"}
             </p>
           </div>
         </div>
 
         {/* Edit Button matching sketch "[edit]" */}
-        {onOpenEditModal ? (
-          <button
-            type="button"
-            onClick={onOpenEditModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:border-[#E8A33D] text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#E8A33D] transition-all shadow-xs group"
-          >
-            <Edit3 className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#E8A33D] transition-colors" />
-            <span>Chỉnh sửa</span>
-          </button>
-        ) : (
+        {!isEditing && (
           <Link
             href="/profile/interests"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 hover:border-[#E8A33D] text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#E8A33D] transition-all shadow-xs group"
           >
             <Edit3 className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#E8A33D] transition-colors" />
-            <span>Chỉnh sửa</span>
+            <span>Xem chi tiết</span>
           </Link>
         )}
       </div>
 
-      {/* 2. Top 3 Categories: #1, #2, #3 matching sketch layout */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-        {topCategories.map((cat, index) => {
+      {/* When isEditing: Render direct interactive genre cards */}
+      {isEditing ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+          {MOCK_VIDEO_GENRES.map((genre) => {
+            const isSelected = selectedInterestIds.includes(genre.id);
+            return (
+              <div
+                key={genre.id}
+                onClick={() => onToggleInterest?.(genre.id)}
+                className={cn(
+                  "p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between group select-none active:scale-98",
+                  isSelected
+                    ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 ring-2 ring-[#5B8267]/30 shadow-xs"
+                    : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
+                )}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-slate-900 dark:text-white group-hover:text-[#5B8267] transition-colors">
+                      {genre.name}
+                    </span>
+                    <div
+                      className={cn(
+                        "w-5 h-5 rounded-full flex items-center justify-center transition-all",
+                        isSelected
+                          ? "bg-[#5B8267] text-white shadow-2xs"
+                          : "border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                      )}
+                    >
+                      {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] font-medium text-slate-400 font-japanese">
+                    {genre.japaneseName}
+                  </p>
+
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                    {genre.description}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1 mt-3 pt-2.5 border-t border-slate-200/60 dark:border-slate-700/60">
+                  {genre.tags.slice(0, 2).map((t) => (
+                    <span
+                      key={t}
+                      className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-500 border border-slate-200/80 dark:border-slate-700/80"
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {topCategories.map((cat, index) => {
           const isSelected = selectedRank === index;
 
           const accentBorder =
@@ -156,7 +214,8 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

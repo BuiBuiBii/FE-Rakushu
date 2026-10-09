@@ -8,6 +8,7 @@ import {
   GenreWatchedVideo,
   SavedVideo,
   LearnerSeries,
+  DailySessionData,
 } from "@/types/profile";
 
 export const MOCK_USER_PROFILE: UserProfile = {
@@ -23,6 +24,50 @@ export const MOCK_USER_PROFILE: UserProfile = {
   email: "minhhanh.nihon@rakushu.app",
   joinedDate: "Tháng 03, 2026",
   interests: ["anime", "vlog", "culture", "news", "music"],
+};
+
+export const AVATAR_OPTIONS: string[] = [
+  "https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80",
+  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80",
+  "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&auto=format&fit=crop&q=80",
+  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&auto=format&fit=crop&q=80",
+];
+
+export const MOCK_DAILY_SESSION: DailySessionData = {
+  date: "Hôm nay, 09/10/2026",
+  totalMinutes: 60,
+  targetMinutes: 60,
+  completedSessions: 3,
+  wordsLearned: 18,
+  activities: [
+    {
+      id: "video",
+      name: "Video Immersion",
+      category: "video",
+      minutes: 10,
+      percentage: 16.7,
+      color: "#2E90D9", // Sky Blue
+      details: "Xem 2 video đời sống bản ngữ có furigana (10 phút)",
+    },
+    {
+      id: "srs",
+      name: "Ôn tập SRS Từ vựng",
+      category: "srs",
+      minutes: 25,
+      percentage: 41.6,
+      color: "#5B8267", // Matcha Green
+      details: "Ôn 18 từ vựng N2 và ngữ cảnh hội thoại",
+    },
+    {
+      id: "shadowing",
+      name: "Luyện nghe & Shadowing",
+      category: "shadowing",
+      minutes: 25,
+      percentage: 41.7,
+      color: "#E8A33D", // Honey Amber
+      details: "Luyện nhại giọng theo phát âm người bản xứ",
+    },
+  ],
 };
 
 export const MOCK_GENRE_WATCH_STATS: GenreWatchStat[] = [
