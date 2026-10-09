@@ -32,6 +32,8 @@ import {
   Sliders,
   MessageSquare,
   Play,
+  MonitorPlay,
+  ListVideo,
 } from "lucide-react";
 import {
   IngestionRequest,
@@ -403,61 +405,78 @@ export default function CuratorRequestDetailPage() {
         </div>
       )}
 
-      {/* ── SECTION 2 & 3: SPLIT VIEW LAYOUT ── */}
-      {/* Cột Trái: Video Player & Specs | Cột Phải: Wizard Thẩm Định Theo Bước */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* ══════════════════════════════════════════════════════════════════════
-            CỘT TRÁI (7 Cột): TRÌNH PHÁT VIDEO & THANH CHỌN TẬP & THÔNG SỐ
-            ══════════════════════════════════════════════════════════════════════ */}
-        <div className="xl:col-span-7 space-y-4">
-          {/* Thanh Chọn Tập (Episode Selector Bar) */}
-          <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-2.5">
-            <div className="flex items-center justify-between">
+      {/* ── SECTION 2: THANH CHỌN TẬP TOÀN KHUNG (FULL-WIDTH EPISODE SELECTOR BAR) ── */}
+      <div className="w-full p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800/80 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center shrink-0">
+              <ListVideo className="w-4 h-4" />
+            </div>
+            <div>
               <div className="flex items-center gap-2">
-                <Film className="w-4 h-4 text-[#5B8267]" />
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Thanh Chọn Tập ({request.videos.length} Video)
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                  Thanh Chọn Tập ({request.videos.length} Video trong Yêu cầu)
+                </h2>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                  Playlist
                 </span>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Đang xem: <strong className="text-[#5B8267] dark:text-[#7ba989]">Tập {activeVideo.videoOrder} / {request.videos.length}</strong>
-              </span>
-            </div>
-
-            {/* Episode Tabs / Pills Bar (Thanh ngang chọn tập) */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-thin">
-              {request.videos.map((vid, idx) => {
-                const isSelected = idx === selectedVideoIndex;
-                return (
-                  <button
-                    key={vid.id}
-                    type="button"
-                    onClick={() => setSelectedVideoIndex(idx)}
-                    className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-all cursor-pointer min-h-[44px] ${
-                      isSelected
-                        ? "border-[#5B8267] bg-[#5B8267]/15 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] ring-1 ring-[#5B8267] font-semibold shadow-sm"
-                        : "border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#0e161e] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
-                    }`}
-                  >
-                    <div
-                      className={`w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold ${
-                        isSelected
-                          ? "bg-[#5B8267] text-white"
-                          : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
-                      }`}
-                    >
-                      {vid.videoOrder}
-                    </div>
-                    <div className="text-left max-w-[170px] truncate">
-                      <p className="truncate text-xs">{vid.title}</p>
-                      <p className="text-[10px] opacity-75 font-mono">{vid.durationFormatted}</p>
-                    </div>
-                  </button>
-                );
-              })}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Chọn từng tập để xem trước video, đối soát thông số âm thanh và bóc tách AI
+              </p>
             </div>
           </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Đang chọn: <strong className="text-[#5B8267] dark:text-[#7ba989]">Tập {activeVideo.videoOrder} / {request.videos.length}</strong>
+            </span>
+          </div>
+        </div>
 
+        {/* Episode Tabs / Pills Bar (Khung ngang chọn tập) */}
+        <div className="flex items-center gap-2.5 overflow-x-auto pb-1 pt-0.5 scrollbar-thin">
+          {request.videos.map((vid, idx) => {
+            const isSelected = idx === selectedVideoIndex;
+            return (
+              <button
+                key={vid.id}
+                type="button"
+                onClick={() => setSelectedVideoIndex(idx)}
+                className={`shrink-0 flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-xs transition-all cursor-pointer min-h-[46px] ${
+                  isSelected
+                    ? "border-[#5B8267] bg-[#5B8267]/15 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] ring-2 ring-[#5B8267]/40 font-semibold shadow-sm"
+                    : "border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#0e161e] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
+                }`}
+              >
+                <div
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                    isSelected
+                      ? "bg-[#5B8267] text-white shadow-sm"
+                      : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  {vid.videoOrder}
+                </div>
+                <div className="text-left max-w-[220px] truncate">
+                  <p className="truncate text-xs font-medium">{vid.title}</p>
+                  <div className="flex items-center gap-2 text-[10px] opacity-75 font-mono">
+                    <span>{vid.durationFormatted}</span>
+                    <span>•</span>
+                    <span>{vid.fileSizeFormatted}</span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── SECTION 3: HÀNG NGANG CHỨA VIDEO (TRÁI) & CÁC BƯỚC THẨM ĐỊNH (PHẢI) ── */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+        {/* ══════════════════════════════════════════════════════════════════════
+            CỘT TRÁI (7 Cột): TRÌNH PHÁT VIDEO & THÔNG SỐ KỸ THUẬT
+            ══════════════════════════════════════════════════════════════════════ */}
+        <div className="xl:col-span-7 flex flex-col space-y-4">
           {/* Player Container */}
           <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
             <div className="relative aspect-video rounded-lg overflow-hidden bg-black flex items-center justify-center group">
@@ -471,23 +490,24 @@ export default function CuratorRequestDetailPage() {
               />
             </div>
 
-            {/* Title & Japanese subtitle preview */}
+            {/* Title & Japanese subtitle preview & Action button */}
             <div className="px-1 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate">
                   {activeVideo.title}
                 </h3>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                     {activeVideo.durationFormatted}
                   </span>
+                  {/* Nút Mở video (làm màu lên, icon MonitorPlay) */}
                   <Link
                     href={`/curator/videos/${selectedVideoIndex === 0 ? "v1" : selectedVideoIndex === 1 ? "v2" : "v3"}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-sm hover:shadow ring-1 ring-[#5B8267]/30 transition-all active:scale-95"
                     title="Mở video này trong Studio Kiểm định Phụ đề"
                   >
-                    <span>Mở Studio</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <MonitorPlay className="w-3.5 h-3.5" />
+                    <span>Mở video</span>
                   </Link>
                 </div>
               </div>
@@ -580,8 +600,8 @@ export default function CuratorRequestDetailPage() {
         {/* ══════════════════════════════════════════════════════════════════════
             CỘT PHẢI (5 Cột): QUY TRÌNH THẨM ĐỊNH TỪNG BƯỚC (STEP-BY-STEP WIZARD)
             ══════════════════════════════════════════════════════════════════════ */}
-        <div className="xl:col-span-5 space-y-4">
-          <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-4">
+        <div className="xl:col-span-5 flex flex-col">
+          <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col flex-1 space-y-4">
             {/* Stepper Navigation Indicator */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
               <div className="flex items-center gap-1.5 w-full">
@@ -868,7 +888,7 @@ export default function CuratorRequestDetailPage() {
 
             {/* ── BƯỚC 3: TỔNG KẾT & KÍCH HOẠT ENGINE (ACTION) ── */}
             {reviewStep === 3 && (
-              <div className="space-y-3.5 animate-in fade-in duration-200">
+              <div className="space-y-4 animate-in fade-in duration-200 flex flex-col flex-1">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
                     <Zap className="w-4 h-4" />
@@ -878,7 +898,7 @@ export default function CuratorRequestDetailPage() {
                       Bước 3: Xác Nhận &amp; Kích Hoạt Pipeline
                     </h2>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Kiểm tra tóm tắt quyết định trước khi bóc tách
+                      Kiểm tra tóm tắt quyết định và lộ trình bóc tách trước khi kích hoạt
                     </p>
                   </div>
                 </div>
@@ -887,12 +907,23 @@ export default function CuratorRequestDetailPage() {
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-2">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
                     <span className="text-slate-500">Chính sách AI đã chọn:</span>
-                    <strong className="text-[#5B8267] dark:text-[#7ba989]">{selectedPolicy.name}</strong>
+                    <div className="text-right">
+                      <strong className="text-[#5B8267] dark:text-[#7ba989]">{selectedPolicy.name}</strong>
+                      <span className="ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                        {selectedPolicy.code}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
+                    <span className="text-slate-500">Mô hình ASR / NLP:</span>
+                    <strong className="font-mono text-slate-700 dark:text-slate-300 text-[11px]">
+                      {selectedPolicy.asrEngine} • {selectedPolicy.nlpEngine}
+                    </strong>
                   </div>
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
                     <span className="text-slate-500">Tình trạng bản quyền:</span>
                     <strong className={allChecklistPassed ? "text-[#5B8267]" : "text-amber-600"}>
-                      {allChecklistPassed ? "✓ Đạt chuẩn Fair Use" : "⚠️ Cần kiểm tra"}
+                      {allChecklistPassed ? "✓ Đạt chuẩn Fair Use (4/4 tiêu chí)" : "⚠️ Cần rà soát"}
                     </strong>
                   </div>
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
@@ -909,14 +940,90 @@ export default function CuratorRequestDetailPage() {
                   </div>
                 </div>
 
-                {/* Final Action Buttons */}
-                <div className="space-y-2 pt-1">
+                {/* AI Pipeline Execution Flow Preview */}
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-2.5">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+                    Tiến trình bóc tách tự động sau khi kích hoạt:
+                  </p>
+                  <div className="space-y-2.5 text-[11px]">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-5 h-5 rounded-full bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                        1
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
+                          Trích xuất âm thanh &amp; Lọc tạp âm (VAD)
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Chuẩn hóa âm thanh 16kHz Mono WAV theo tiêu chuẩn Whisper ASR
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-5 h-5 rounded-full bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                        2
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
+                          Bóc tách phụ đề tiếng Nhật (Whisper Large-v3)
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Sinh subtitle cues tự động kèm timestamps chính xác từng mili-giây
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-5 h-5 rounded-full bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                        3
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
+                          Phân tích ngữ pháp &amp; Furigana (GiNZA NLP)
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Tách từ Sudachi, gắn nhãn Furigana, phát hiện từ lóng OOV &amp; cấp độ JLPT
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-5 h-5 rounded-full bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                        4
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
+                          Bàn giao sang Studio Kiểm định Phụ đề
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Chuyển trạng thái yêu cầu sang Sẵn sàng cho Curator rà soát và xuất bản
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Pre-launch Assurance & SLA note */}
+                <div className="p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-500 dark:text-slate-400">Thời gian xử lý dự kiến:</span>
+                    <strong className="text-[#5B8267] dark:text-[#7ba989] font-mono">
+                      ~{Math.max(1, Math.ceil(totalDurationMinutes * 0.4))} - {Math.ceil(totalDurationMinutes * 0.6)} phút
+                    </strong>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-500 dark:text-slate-400">Cam kết bảo lưu hạn mức:</span>
+                    <span className="text-slate-700 dark:text-slate-300 font-medium">Tự động hoàn trả nếu phát sinh lỗi bóc tách</span>
+                  </div>
+                </div>
+
+                {/* Final Action Buttons - Pushed to bottom with mt-auto */}
+                <div className="space-y-2 pt-2 mt-auto">
                   {/* Trigger Engine Button */}
                   <button
                     type="button"
                     onClick={handleTriggerEngine}
                     disabled={requestStatus === "engine_processing"}
-                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-md min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-md min-h-[46px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <Zap className="w-4 h-4 fill-white" />
                     <span>
@@ -930,7 +1037,7 @@ export default function CuratorRequestDetailPage() {
                     <button
                       type="button"
                       onClick={() => setReviewStep(2)}
-                      className="flex-1 flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[40px]"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                       <span>Xem lại bước 2</span>
@@ -940,7 +1047,7 @@ export default function CuratorRequestDetailPage() {
                       type="button"
                       onClick={() => setIsRejectModalOpen(true)}
                       disabled={requestStatus === "engine_processing"}
-                      className="flex-1 flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors text-xs font-medium cursor-pointer disabled:opacity-50"
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors text-xs font-medium cursor-pointer disabled:opacity-50 min-h-[40px]"
                     >
                       <span>Từ chối yêu cầu</span>
                     </button>
