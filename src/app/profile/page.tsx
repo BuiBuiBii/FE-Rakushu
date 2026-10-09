@@ -8,6 +8,7 @@ import { RecentlyWatchedVideos } from "@/components/profile/recently-watched-vid
 import { TargetLevelBarChart } from "@/components/profile/target-level-bar-chart";
 import { DailyLearningSession } from "@/components/profile/daily-learning-session";
 import { ContentCategoryInterests } from "@/components/profile/content-category-interests";
+import { ProfilePrivacyTab } from "@/components/profile/profile-privacy-tab";
 import {
   ProfileSectionSelector,
   ProfileSectionId,
@@ -230,14 +231,7 @@ export default function ProfilePage() {
       )}
 
       {activeTab === "privacy" && (
-        <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-3">
-          <h3 className="text-base font-bold text-slate-800 dark:text-white">
-            Bảo mật &amp; Quyền riêng tư (Privacy)
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Cập nhật mật khẩu, email xác thực và cấu hình hiển thị hồ sơ cá nhân.
-          </p>
-        </div>
+        <ProfilePrivacyTab profile={profile} onToast={triggerToast} />
       )}
 
       {/* Transient Toast Notification */}

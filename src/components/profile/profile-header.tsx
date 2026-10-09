@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { Flame, Edit3, Heart, Check, X, Camera } from "lucide-react";
+import { Flame, Edit3, Check, X, Camera } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 
 interface ProfileHeaderProps {
@@ -43,35 +42,50 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
       <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-6">
         {/* Left: Avatar + Details */}
-        <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-6 text-center sm:text-left flex-1 min-w-0">
-          {/* Avatar with Level Badge */}
-          <div className="relative shrink-0 group">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800 relative">
-              <img
-                src={isEditing ? draftAvatar : profile.avatar}
-                alt={profile.name}
-                className="w-full h-full object-cover"
-              />
-              {isEditing && (
-                <button
-                  type="button"
-                  onClick={onAvatarChange}
-                  className="absolute inset-0 bg-black/45 hover:bg-black/60 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer"
-                  title="Bấm để đổi ảnh đại diện mẫu"
-                >
-                  <Camera className="w-5 h-5" />
-                  <span className="text-[10px] font-extrabold tracking-wide">Đổi ảnh</span>
-                </button>
-              )}
+        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6 text-center sm:text-left flex-1 min-w-0">
+          {/* Avatar Column with Level Badge & Edit Button under Avatar */}
+          <div className="flex flex-col items-center gap-2.5 shrink-0">
+            <div className="relative group">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800 relative">
+                <img
+                  src={isEditing ? draftAvatar : profile.avatar}
+                  alt={profile.name}
+                  className="w-full h-full object-cover"
+                />
+                {isEditing && (
+                  <button
+                    type="button"
+                    onClick={onAvatarChange}
+                    className="absolute inset-0 bg-black/45 hover:bg-black/60 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer"
+                    title="Bấm để đổi ảnh đại diện mẫu"
+                  >
+                    <Camera className="w-5 h-5" />
+                    <span className="text-[10px] font-extrabold tracking-wide">Đổi ảnh</span>
+                  </button>
+                )}
+              </div>
+
+              {/* JLPT Current Level badge - Cam mật ong (#E8A33D) */}
+              <div
+                className="absolute -bottom-1 -right-1 px-2.5 py-0.5 rounded-full bg-[#E8A33D] text-white border-2 border-white dark:border-slate-800 font-black text-xs shadow-xs flex items-center gap-1"
+                title={`Trình độ hiện tại: ${profile.currentLevel}`}
+              >
+                <span>{profile.currentLevel}</span>
+              </div>
             </div>
 
-            {/* JLPT Current Level badge - Cam mật ong (#E8A33D) */}
-            <div
-              className="absolute -bottom-1 -right-1 px-2.5 py-0.5 rounded-full bg-[#E8A33D] text-white border-2 border-white dark:border-slate-800 font-black text-xs shadow-xs flex items-center gap-1"
-              title={`Trình độ hiện tại: ${profile.currentLevel}`}
-            >
-              <span>{profile.currentLevel}</span>
-            </div>
+            {/* Nút Chỉnh sửa hồ sơ đặt ngay dưới Avatar (Đề xuất 2) */}
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={onStartEdit || onOpenEditModal}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[11px] border border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-95 cursor-pointer"
+                title="Chỉnh sửa hồ sơ trực tiếp"
+              >
+                <Edit3 className="w-3 h-3 text-[#5B8267]" />
+                <span>Chỉnh sửa hồ sơ</span>
+              </button>
+            )}
           </div>
 
           {/* User Info */}
@@ -133,54 +147,30 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           </div>
         </div>
 
-        {/* Right: Actions */}
-        <div className="shrink-0 flex items-center justify-center sm:justify-end sm:self-center flex-wrap gap-2.5">
-          {isEditing ? (
-            <>
-              {/* Nút Hủy bỏ chỉnh sửa */}
-              <button
-                type="button"
-                onClick={onCancelEdit}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs transition-all active:scale-98 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-                <span>Hủy</span>
-              </button>
+        {/* Right: Actions (chỉ hiển thị khi đang ở chế độ chỉnh sửa) */}
+        {isEditing && (
+          <div className="shrink-0 flex items-center justify-center sm:justify-end sm:self-center flex-wrap gap-2.5">
+            {/* Nút Hủy bỏ chỉnh sửa */}
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs transition-all active:scale-98 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span>Hủy</span>
+            </button>
 
-              {/* Nút Lưu thay đổi */}
-              <button
-                type="button"
-                onClick={onSaveEdit}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4d7057] text-white font-extrabold text-xs shadow-md shadow-[#5B8267]/25 hover:shadow-lg transition-all active:scale-98 cursor-pointer"
-              >
-                <Check className="w-4 h-4 stroke-[3]" />
-                <span>Lưu thay đổi</span>
-              </button>
-            </>
-          ) : (
-            <>
-              {/* Tùy chỉnh sở thích - Cam mật ong (#E8A33D) accent */}
-              <Link
-                href="/profile/interests"
-                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/90 hover:bg-white dark:bg-slate-800/90 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs border border-[#E8A33D]/40 hover:border-[#E8A33D] shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-98"
-                title="Mở trang tùy chỉnh sở thích nội dung và xem video mẫu"
-              >
-                <Heart className="w-3.5 h-3.5 text-[#E8A33D] fill-[#E8A33D]/20" />
-                <span>Tùy chỉnh sở thích</span>
-              </Link>
-
-              {/* Chỉnh sửa hồ sơ - Xanh matcha (#5B8267) accent */}
-              <button
-                type="button"
-                onClick={onStartEdit || onOpenEditModal}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/90 hover:bg-white dark:bg-slate-800/90 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs border border-[#5B8267]/40 hover:border-[#5B8267] shadow-2xs hover:shadow-xs transition-all duration-200 active:scale-98 cursor-pointer"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Chỉnh sửa hồ sơ</span>
-              </button>
-            </>
-          )}
-        </div>
+            {/* Nút Lưu thay đổi */}
+            <button
+              type="button"
+              onClick={onSaveEdit}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4d7057] text-white font-extrabold text-xs shadow-md shadow-[#5B8267]/25 hover:shadow-lg transition-all active:scale-98 cursor-pointer"
+            >
+              <Check className="w-4 h-4 stroke-[3]" />
+              <span>Lưu thay đổi</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
