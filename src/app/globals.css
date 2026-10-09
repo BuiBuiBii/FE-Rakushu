@@ -85,6 +85,32 @@ rt {
   animation: scaleUp 0.2s ease-out forwards;
 }
 
+/* Horizontal smooth marquee (Right to Left) */
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 25s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation-play-state: paused;
+  }
+}
+
 /* Rakushu Rich Text Typography & TipTap Styling */
 .rakushu-rich-text {
   line-height: 1.65;
