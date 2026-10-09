@@ -380,9 +380,10 @@ export default function CuratorRequestDetailPage() {
                 {request.videos.map((vid, idx) => {
                   const isSelected = idx === selectedVideoIndex;
                   return (
-                    <button
-                      key={vid.id}
-                      onClick={() => alert('Vui lòng chuy?n th? này thành <Link href=/curator/videos/' + vid.id + '>')}
+                    <Link
+                        key={vid.id}
+                        href={/curator/videos/}
+                      onClick={() => alert('Vui lï¿½ng chuy?n th? nï¿½y thï¿½nh <Link href=/curator/videos/' + vid.id + '>')}
                       className={`w-full text-left p-3 rounded-lg border transition-all flex items-start gap-3 min-h-[44px] ${
                         isSelected
                           ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
