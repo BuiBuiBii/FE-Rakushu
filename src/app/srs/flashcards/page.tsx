@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { FlashcardTopbar } from "@/components/srs/flashcards/flashcard-topbar";
 import { FlashcardDeckSidebar } from "@/components/srs/flashcards/flashcard-deck-sidebar";
 import { ImmersionVideoStudio } from "@/components/srs/flashcards/immersion-video-studio";
 import { FlashcardKeyboardShortcuts } from "@/components/srs/flashcards/flashcard-keyboard-shortcuts";
@@ -148,15 +147,7 @@ function SrsFlashcardsContent() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-100/70 dark:bg-slate-950 font-sans">
-      {/* 1. Topbar */}
-      <FlashcardTopbar
-        deckTitle="Jujutsu Kaisen S01E02"
-        totalCards={deck.length}
-        completedCards={completedCount}
-        streakDays={14}
-      />
-
-      {/* 2. Main 2-Column Content Studio */}
+      {/* 1. Main 2-Column Content Studio */}
       <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col lg:flex-row gap-5 items-stretch">
         {/* Left Column: Cards Sidebar */}
         <FlashcardDeckSidebar

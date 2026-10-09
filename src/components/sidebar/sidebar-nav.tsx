@@ -10,7 +10,6 @@ import {
   BookOpen,
   Tv,
   BrainCircuit,
-  Sparkles,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -64,13 +63,6 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     icon: BookOpen,
   },
   {
-    id: "quiz",
-    label: "Trắc nghiệm Quiz",
-    subtitle: "Kiểm tra phản xạ",
-    href: "/srs/quiz",
-    icon: Sparkles,
-  },
-  {
     id: "practice_video",
     label: "Luyện xem Video",
     subtitle: "Phụ đề tương tác",
@@ -86,11 +78,20 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
     <nav className="w-full flex flex-col gap-1 py-1">
       {SIDEBAR_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
-        // Active if exact match or on video_library
-        const isActive =
-          item.href === "/"
-            ? pathname === "/" || pathname === ""
-            : pathname.startsWith(item.href);
+        // Active state with precise routing for sub-features
+        const isActive = (() => {
+          if (item.href === "/") {
+            return pathname === "/" || pathname === "";
+          }
+          if (item.href === "/srs") {
+            // Only active for /srs and /srs/quiz (direct review flow), NOT /srs/flashcards
+            return pathname === "/srs" || pathname.startsWith("/srs/quiz");
+          }
+          if (item.href === "/srs/flashcards") {
+            return pathname === "/srs/flashcards" || pathname.startsWith("/srs/flashcards/");
+          }
+          return pathname === item.href || pathname.startsWith(item.href + "/");
+        })();
 
         return (
           <Link
@@ -126,7 +127,7 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
               className={cn(
                 "flex items-center justify-between flex-1 min-w-0 pr-3 whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
                 !isCollapsed
-                  ? "opacity-100 max-w-[185px] translate-x-0 ml-1 pointer-events-auto delay-75"
+                  ? "opacity-100 max-w-[210px] translate-x-0 ml-1 pointer-events-auto delay-75"
                   : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
               )}
             >
