@@ -156,7 +156,7 @@ export default function CuratorRequestDetailPage() {
       </nav>
 
       {/* ── Top Header with Action Bar & Badges ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800/80 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <Link
@@ -246,7 +246,7 @@ export default function CuratorRequestDetailPage() {
       )}
 
       {/* ── SECTION 2: HÀNG NGANG CHỨA VIDEO (TRÁI) & CÁC BƯỚC THẨM ĐỊNH (PHẢI) ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch !mt-4">
         {/* ══════════════════════════════════════════════════════════════════════
             CỘT TRÁI (7 Cột): TRÌNH PHÁT VIDEO & NỘI DUNG YÊU CẦU
             ══════════════════════════════════════════════════════════════════════ */}
