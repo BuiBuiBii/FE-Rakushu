@@ -9,6 +9,7 @@ import { TargetLevelBarChart } from "@/components/profile/target-level-bar-chart
 import { DailyLearningSession } from "@/components/profile/daily-learning-session";
 import { ContentCategoryInterests } from "@/components/profile/content-category-interests";
 import { ProfilePrivacyTab } from "@/components/profile/profile-privacy-tab";
+import { ProfileRequestTab } from "@/components/profile/profile-request-tab";
 import {
   ProfileSectionSelector,
   ProfileSectionId,
@@ -33,6 +34,11 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [draftProfile, setDraftProfile] = useState<UserProfile>(MOCK_USER_PROFILE);
 
+  // Trạng thái mật khẩu tài khoản
+  const [currentPassword, setCurrentPassword] = useState("Rakushu@2026#");
+  const [draftPassword, setDraftPassword] = useState("");
+  const [draftConfirmPassword, setDraftConfirmPassword] = useState("");
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Hiển thị thông báo toast
@@ -46,6 +52,8 @@ export default function ProfilePage() {
   // Bắt đầu chỉnh sửa trực tiếp tại trang
   const handleStartEdit = () => {
     setDraftProfile({ ...profile });
+    setDraftPassword("");
+    setDraftConfirmPassword("");
     setIsEditing(true);
     // Nếu đang xem mục chỉ đọc như Daily hoặc Videos thì chuyển sang All hoặc Level để thấy các mục có thể sửa
     if (activeSection === "daily" || activeSection === "videos") {
@@ -57,15 +65,28 @@ export default function ProfilePage() {
   // Hủy bỏ thay đổi và quay lại trạng thái tĩnh
   const handleCancelEdit = () => {
     setDraftProfile({ ...profile });
+    setDraftPassword("");
+    setDraftConfirmPassword("");
     setIsEditing(false);
     triggerToast("Đã hủy bỏ các thay đổi.");
   };
 
   // Lưu các thay đổi trực tiếp trên trang
   const handleSaveEdit = () => {
+    if (draftPassword && draftPassword !== draftConfirmPassword) {
+      triggerToast("Mật khẩu xác nhận không khớp! Vui lòng kiểm tra lại.");
+      return;
+    }
+    if (draftPassword && draftPassword === draftConfirmPassword) {
+      setCurrentPassword(draftPassword);
+      setDraftPassword("");
+      setDraftConfirmPassword("");
+      triggerToast("Đã đổi mật khẩu mới và cập nhật hồ sơ thành công!");
+    } else {
+      triggerToast("Hồ sơ học viên đã được lưu và cập nhật thành công!");
+    }
     setProfile({ ...draftProfile });
     setIsEditing(false);
-    triggerToast("Hồ sơ học viên đã được lưu và cập nhật thành công!");
   };
 
   // Đổi avatar trực tiếp bằng cách luân chuyển qua các avatar mẫu có sẵn
@@ -198,7 +219,7 @@ export default function ProfilePage() {
       {activeTab === "video" && (
         <>
           {/* Saved Videos & Custom Learning Series */}
-          <SavedVideosAndSeries onToast={triggerToast} />
+          <SavedVideosAndSeries onToast={triggerToast} isEditing={isEditing} />
 
           {/* Recently Watched Videos Section */}
           <RecentlyWatchedVideos
@@ -209,14 +230,7 @@ export default function ProfilePage() {
       )}
 
       {activeTab === "request" && (
-        <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-3">
-          <h3 className="text-base font-bold text-slate-800 dark:text-white">
-            Khu vực Yêu cầu &amp; Đề xuất (Request)
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Quản lý các yêu cầu bài học, đề xuất video và mục tiêu lộ trình tiếng Nhật cá nhân.
-          </p>
-        </div>
+        <ProfileRequestTab onToast={triggerToast} />
       )}
 
       {activeTab === "issue" && (
@@ -231,7 +245,16 @@ export default function ProfilePage() {
       )}
 
       {activeTab === "privacy" && (
-        <ProfilePrivacyTab profile={profile} onToast={triggerToast} />
+        <ProfilePrivacyTab
+          profile={profile}
+          isEditing={isEditing}
+          currentPassword={currentPassword}
+          draftPassword={draftPassword}
+          draftConfirmPassword={draftConfirmPassword}
+          onDraftPasswordChange={setDraftPassword}
+          onDraftConfirmPasswordChange={setDraftConfirmPassword}
+          onToast={triggerToast}
+        />
       )}
 
       {/* Transient Toast Notification */}
