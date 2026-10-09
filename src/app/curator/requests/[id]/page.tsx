@@ -53,11 +53,16 @@ export default function CuratorRequestDetailPage() {
   const params = useParams();
   const requestId = params?.id as string;
 
-  // Find request from mock data
+  // Find request from mock data (case-insensitive & supports both id & requestNumber)
   const initialRequest = useMemo(() => {
+    if (!requestId) return mockIngestionRequests[0];
+    const q = requestId.toLowerCase().replace(/[^a-z0-9]/g, '');
     return (
-      mockIngestionRequests.find((r) => r.id === requestId) ||
-      mockIngestionRequests[0]
+      mockIngestionRequests.find((r) => {
+        const rId = r.id.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const rNum = r.requestNumber.toLowerCase().replace(/[^a-z0-9]/g, '');
+        return rId === q || rNum === q || r.id === requestId || r.requestNumber === requestId;
+      }) || mockIngestionRequests[0]
     );
   }, [requestId]);
 
@@ -380,10 +385,11 @@ export default function CuratorRequestDetailPage() {
                 {request.videos.map((vid, idx) => {
                   const isSelected = idx === selectedVideoIndex;
                   return (
-                    <Link
+                    <button
                       key={vid.id}
-                      href={`/curator/videos/${vid.id}`}
-                      className={`w-full text-left p-3 rounded-lg border transition-all flex items-start gap-3 min-h-[44px] ${
+                      type="button"
+                      onClick={() => setSelectedVideoIndex(idx)}
+                      className={`w-full text-left p-3 rounded-lg border transition-all flex items-start gap-3 min-h-[44px] cursor-pointer ${
                         isSelected
                           ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
                           : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]"
@@ -427,7 +433,7 @@ export default function CuratorRequestDetailPage() {
                           </p>
                         )}
                       </div>
-                    </Link>
+                    </button>
                   );
                 })}
               </div>
@@ -469,9 +475,19 @@ export default function CuratorRequestDetailPage() {
                   <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                     {activeVideo.title}
                   </h3>
-                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    {activeVideo.durationFormatted}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {activeVideo.durationFormatted}
+                    </span>
+                    <Link
+                      href={`/curator/videos/${selectedVideoIndex === 0 ? 'v1' : selectedVideoIndex === 1 ? 'v2' : 'v3'}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#7ba989] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
+                      title="Mở video này trong Studio Kiểm định Phụ đề"
+                    >
+                      <span>Mở Studio</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
                 </div>
                 {activeVideo.japaneseTitle && (
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-japanese">
