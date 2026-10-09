@@ -270,13 +270,13 @@ export default function CuratorRequestDetailPage() {
       )}
 
       {/* ── SECTION 2: HÀNG NGANG CHỨA VIDEO (TRÁI) & CÁC BƯỚC THẨM ĐỊNH (PHẢI) ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* ══════════════════════════════════════════════════════════════════════
             CỘT TRÁI (7 Cột): TRÌNH PHÁT VIDEO & NỘI DUNG YÊU CẦU
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="xl:col-span-7 flex flex-col">
           {/* Player Container */}
-          <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3 flex flex-col flex-1 justify-between">
+          <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
             <div className="relative aspect-video rounded-lg overflow-hidden bg-black flex items-center justify-center group">
               <video
                 key={activeVideo.id}
