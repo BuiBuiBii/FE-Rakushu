@@ -1188,6 +1188,7 @@ export default function CuratorStudioWorkspacePage() {
         aria-label="Breadcrumb"
         className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap"
       >
+          <Link href="/curator/requests" className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors mr-2 px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded text-xs font-medium"><ArrowLeft className="w-3.5 h-3.5"/> Quay l?i H? so Request</Link>
         <Link
           href="/curator/videos"
           className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
