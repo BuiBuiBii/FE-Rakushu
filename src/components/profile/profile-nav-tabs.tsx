@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import { User, Send, Tv, AlertCircle, ShieldCheck } from "lucide-react";
+import { User, Send, Tv, ShieldCheck } from "lucide-react";
 
-export type ProfileTabId = "profile" | "request" | "video" | "issue" | "privacy";
+export type ProfileTabId = "profile" | "request" | "video" | "privacy";
 
 interface TabItem {
   id: ProfileTabId;
@@ -16,7 +16,6 @@ const TABS: TabItem[] = [
   { id: "profile", label: "Profile", badge: "Hồ sơ", icon: User },
   { id: "request", label: "Request", badge: "Yêu cầu", icon: Send },
   { id: "video", label: "Video", badge: "Kho video", icon: Tv },
-  { id: "issue", label: "Issue", badge: "Góp ý", icon: AlertCircle },
   { id: "privacy", label: "Privacy", badge: "Bảo mật", icon: ShieldCheck },
 ];
 
@@ -28,7 +27,7 @@ interface ProfileNavTabsProps {
 export function ProfileNavTabs({ activeTab, onTabChange }: ProfileNavTabsProps) {
   return (
     <div className="w-full border-b border-slate-200 dark:border-slate-800">
-      <div className="grid grid-cols-5 w-full">
+      <div className="grid grid-cols-4 w-full">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

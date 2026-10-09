@@ -11,10 +11,6 @@ import { ContentCategoryInterests } from "@/components/profile/content-category-
 import { ProfilePrivacyTab } from "@/components/profile/profile-privacy-tab";
 import { ProfileRequestTab } from "@/components/profile/profile-request-tab";
 import {
-  ProfileSectionSelector,
-  ProfileSectionId,
-} from "@/components/profile/profile-section-selector";
-import {
   MOCK_USER_PROFILE,
   MOCK_RECENT_VIDEOS,
   AVATAR_OPTIONS,
@@ -25,10 +21,6 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile>(MOCK_USER_PROFILE);
   const [recentVideos] = useState(MOCK_RECENT_VIDEOS);
   const [activeTab, setActiveTab] = useState<ProfileTabId>("profile");
-  
-  // Trạng thái chọn mục thông tin muốn xem (Bấm tên mục để xem riêng)
-  // Mặc định hiển thị Trình độ JLPT để trang gọn gàng, không bị quá tải thông tin
-  const [activeSection, setActiveSection] = useState<ProfileSectionId>("level");
 
   // Trạng thái chỉnh sửa trực tiếp trên trang (mặc định: tĩnh hoàn toàn)
   const [isEditing, setIsEditing] = useState(false);
@@ -55,10 +47,6 @@ export default function ProfilePage() {
     setDraftPassword("");
     setDraftConfirmPassword("");
     setIsEditing(true);
-    // Nếu đang xem mục chỉ đọc như Daily hoặc Videos thì chuyển sang All hoặc Level để thấy các mục có thể sửa
-    if (activeSection === "daily" || activeSection === "videos") {
-      setActiveSection("all");
-    }
     triggerToast("Đang ở chế độ chỉnh sửa hồ sơ trực tiếp!");
   };
 
@@ -176,43 +164,28 @@ export default function ProfilePage() {
       {/* 3. Tab Contents */}
       {activeTab === "profile" && (
         <div className="space-y-6">
-          {/* Thanh chọn mục thông tin: Bấm vào tên thông tin để hiển thị riêng mục đó */}
-          <ProfileSectionSelector
-            activeSection={activeSection}
-            onSectionChange={setActiveSection}
+          {/* Mục 1: Trình độ hiện tại JLPT (N5 → N1) */}
+          <TargetLevelBarChart
+            currentLevel={isEditing ? draftProfile.currentLevel : profile.currentLevel}
             isEditing={isEditing}
+            onSelectCurrentLevel={handleUpdateCurrentLevel}
           />
 
-          {/* Mục 1: Trình độ hiện tại JLPT (N5 → N1) - Có Animation dâng cột */}
-          {(activeSection === "all" || activeSection === "level") && (
-            <TargetLevelBarChart
-              currentLevel={isEditing ? draftProfile.currentLevel : profile.currentLevel}
-              isEditing={isEditing}
-              onSelectCurrentLevel={handleUpdateCurrentLevel}
-            />
-          )}
-
-          {/* Mục 2: Phiên học hôm nay (Daily Session) - Có Animation xoay và nở vòng tròn Pie Chart */}
-          {(activeSection === "all" || activeSection === "daily") && (
-            <DailyLearningSession />
-          )}
+          {/* Mục 2: Phiên học hôm nay (Daily Session) */}
+          <DailyLearningSession />
 
           {/* Mục 3: Sở thích nội dung (#1, #2, #3 hoặc chỉnh sửa thể loại) */}
-          {(activeSection === "all" || activeSection === "interests") && (
-            <ContentCategoryInterests
-              isEditing={isEditing}
-              selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
-              onToggleInterest={handleToggleInterest}
-            />
-          )}
+          <ContentCategoryInterests
+            isEditing={isEditing}
+            selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
+            onToggleInterest={handleToggleInterest}
+          />
 
           {/* Mục 4: Video đã xem gần đây (Recently Watched) */}
-          {(activeSection === "all" || activeSection === "videos") && (
-            <RecentlyWatchedVideos
-              videos={recentVideos}
-              totalImmersionHours={profile.totalImmersionHours}
-            />
-          )}
+          <RecentlyWatchedVideos
+            videos={recentVideos}
+            totalImmersionHours={profile.totalImmersionHours}
+          />
         </div>
       )}
 
@@ -231,17 +204,6 @@ export default function ProfilePage() {
 
       {activeTab === "request" && (
         <ProfileRequestTab onToast={triggerToast} />
-      )}
-
-      {activeTab === "issue" && (
-        <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-3">
-          <h3 className="text-base font-bold text-slate-800 dark:text-white">
-            Trung tâm Báo cáo Sự cố &amp; Hỗ trợ (Issue)
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Gửi phản hồi lỗi phát âm, phụ đề hoặc nhận trợ giúp từ đội ngũ hỗ trợ Rakushu.
-          </p>
-        </div>
       )}
 
       {activeTab === "privacy" && (

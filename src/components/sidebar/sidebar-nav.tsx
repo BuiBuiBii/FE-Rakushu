@@ -9,6 +9,7 @@ import {
   BookOpen,
   Tv,
   BrainCircuit,
+  AlertCircle,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     subtitle: "Phụ đề tương tác",
     href: "/watch/demo",
     icon: Tv,
+  },
+  {
+    id: "issues",
+    label: "Báo cáo sự cố",
+    subtitle: "Góp ý & Hỗ trợ",
+    href: "/issues",
+    icon: AlertCircle,
   },
 ];
 
