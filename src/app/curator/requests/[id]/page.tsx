@@ -129,7 +129,7 @@ export default function CuratorRequestDetailPage() {
     request.videos.length <= request.learner.maxVideosPerRequest;
 
   return (
-    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-16">
+    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-16 [scrollbar-gutter:stable]">
       {/* ── Breadcrumb Navigation ── */}
       <nav
         aria-label="Breadcrumb"
@@ -270,13 +270,13 @@ export default function CuratorRequestDetailPage() {
       )}
 
       {/* ── SECTION 2: HÀNG NGANG CHỨA VIDEO (TRÁI) & CÁC BƯỚC THẨM ĐỊNH (PHẢI) ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         {/* ══════════════════════════════════════════════════════════════════════
             CỘT TRÁI (7 Cột): TRÌNH PHÁT VIDEO & NỘI DUNG YÊU CẦU
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="xl:col-span-7 flex flex-col">
           {/* Player Container */}
-          <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
+          <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3 flex flex-col flex-1">
             <div className="relative aspect-video rounded-lg overflow-hidden bg-black flex items-center justify-center group">
               <video
                 key={activeVideo.id}
