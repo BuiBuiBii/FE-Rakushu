@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CuratorLayout } from "@/components/layout/curator-layout";
 import { ChevronDown, ChevronRight, FileVideo, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 
 // Mock Data for Requests (1 Request -> N Videos)
@@ -38,7 +37,7 @@ export default function RequestListPage() {
   };
 
   return (
-    <CuratorLayout>
+    <div className="w-full mx-auto p-4 md:p-8">
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Quản lý Yêu cầu (Requests)</h1>
@@ -139,6 +138,6 @@ export default function RequestListPage() {
           </table>
         </div>
       </div>
-    </CuratorLayout>
+    </div>
   );
 }
