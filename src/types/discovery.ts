@@ -61,3 +61,22 @@ export interface SavedVocabularyItem {
 }
 
 export type DiscoveryTab = "library" | "explore" | "shorts";
+
+export interface HeroSubtitleToken {
+  surface: string;
+  reading?: string;
+  isHighlighted?: boolean;
+}
+
+export interface HeroVideoData {
+  id: string;
+  title: string;
+  japaneseTitle?: string;
+  description: string;
+  tag: string;
+  duration: string;
+  thumbnail: string;
+  subtitles: HeroSubtitleToken[];
+  subtitleTranslation: string;
+  currentTimestamp: string;
+}

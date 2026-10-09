@@ -3,6 +3,8 @@ import {
   DetailedStreakData,
   SavedVocabularyItem,
   VideoSection,
+  HeroVideoData,
+  VideoItem,
 } from "@/types/discovery";
 
 export const DETAILED_STREAK_DATA: DetailedStreakData = {
@@ -64,6 +66,55 @@ export const RECENT_SAVED_ITEMS: SavedVocabularyItem[] = [
     reading: "てんき",
     meaning: "Weather; fair weather",
     timestamp: "00:02",
+  },
+  {
+    id: "item-4",
+    word: "木漏れ日",
+    reading: "こもれび",
+    meaning: "Sunlight filtering through trees",
+    timestamp: "01:45",
+  },
+  {
+    id: "item-5",
+    word: "懐かしい",
+    reading: "なつかしい",
+    meaning: "Nostalgic; reminiscent",
+    timestamp: "02:18",
+  },
+  {
+    id: "item-6",
+    word: "頑張る",
+    reading: "がんばる",
+    meaning: "To persevere; do one's best",
+    timestamp: "03:40",
+  },
+  {
+    id: "item-7",
+    word: "お疲れ様",
+    reading: "おつかれさま",
+    meaning: "Thank you for your hard work",
+    timestamp: "04:12",
+  },
+  {
+    id: "item-8",
+    word: "いただきます",
+    reading: "いただきます",
+    meaning: "Bon appetit",
+    timestamp: "05:01",
+  },
+  {
+    id: "item-9",
+    word: "大丈夫",
+    reading: "だいじょうぶ",
+    meaning: "All right / OK",
+    timestamp: "02:55",
+  },
+  {
+    id: "item-10",
+    word: "乾杯",
+    reading: "かんぱい",
+    meaning: "Cheers",
+    timestamp: "01:20",
   },
 ];
 
@@ -251,6 +302,59 @@ export const DISCOVERY_SECTIONS: VideoSection[] = [
         thumbnail: "https://images.unsplash.com/photo-1557804506-669a67965ba0?q=80&w=600&auto=format&fit=crop",
       },
     ],
+  },
+];
+
+export const HERO_VIDEO_DATA: HeroVideoData = {
+  id: "japan-subway-culture",
+  title: "Vì sao người Nhật chuộng tàu điện ngầm hơn xe hơi cá nhân?",
+  japaneseTitle: "なぜ日本人は車より地下鉄を好むのか？",
+  description:
+    "Phân tích nét văn hóa đi lại đặc trưng tại Tokyo cùng các mẫu câu hội thoại thực tế khi đi tàu, hỏi đường và giao tiếp đời sống.",
+  tag: "Văn hóa & Đời sống",
+  duration: "14:20",
+  currentTimestamp: "04:18",
+  thumbnail: "https://images.unsplash.com/photo-1508739773434-c26b3d09e071?q=80&w=900&auto=format&fit=crop",
+  subtitles: [
+    { surface: "東京", reading: "とうきょう" },
+    { surface: "の", reading: "" },
+    { surface: "地下鉄", reading: "ちかてつ", isHighlighted: true },
+    { surface: "は", reading: "" },
+    { surface: "時間通り", reading: "じかんどおり", isHighlighted: true },
+    { surface: "に", reading: "" },
+    { surface: "運行", reading: "うんこう", isHighlighted: true },
+    { surface: "します", reading: "" },
+  ],
+  subtitleTranslation: "Tàu điện ngầm ở Tokyo luôn vận hành đúng giờ một cách chuẩn xác.",
+};
+
+export const HERO_RECOMMENDED_VIDEOS: VideoItem[] = [
+  {
+    id: "everyday-tokyo-life",
+    title: "Cuộc sống một ngày của nhân viên văn phòng tại Shibuya",
+    duration: "12:35",
+    tag: "Đời sống",
+    tagTheme: "green",
+    seriesName: "Tokyo Daily Life",
+    thumbnail: "https://images.unsplash.com/photo-1514565131-fce0801e5785?q=80&w=600&auto=format&fit=crop",
+  },
+  {
+    id: "business-it-interview",
+    title: "Phỏng vấn xin việc tại công ty IT Nhật: Các câu hỏi phổ biến",
+    duration: "15:50",
+    tag: "Công nghệ",
+    tagTheme: "blue",
+    seriesName: "IT Career Japan",
+    thumbnail: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=600&auto=format&fit=crop",
+  },
+  {
+    id: "izakaya-shadowing",
+    title: "Luyện Shadowing: 30 câu nói tự nhiên nhất tại quán ăn Nhật",
+    duration: "10:15",
+    tag: "Hội thoại",
+    tagTheme: "amber",
+    seriesName: "Giao Tiếp Bản Xứ",
+    thumbnail: "https://images.unsplash.com/photo-1554502078-ef0fc409efce?q=80&w=600&auto=format&fit=crop",
   },
 ];
 
