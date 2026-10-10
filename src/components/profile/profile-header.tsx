@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Flame, Edit3, Check, X, Camera } from "lucide-react";
+import { Flame, Edit3, Check, X, Camera, Crown } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +18,7 @@ interface ProfileHeaderProps {
   onSaveEdit?: () => void;
   onCancelEdit?: () => void;
   onOpenEditModal?: () => void;
+  onSelectSubscriptionTab?: () => void;
 }
 
 const WEEK_DAYS = [
@@ -43,6 +44,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onSaveEdit,
   onCancelEdit,
   onOpenEditModal,
+  onSelectSubscriptionTab,
 }) => {
   // Trạng thái điểm danh tuần: T2 -> T6 đã điểm danh, T7 & CN chưa
   const [checkedDays] = useState<{ [key: string]: boolean }>({
@@ -61,6 +63,32 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       <div className="absolute -top-14 -right-14 w-52 h-52 bg-[#5B8267]/15 dark:bg-[#5B8267]/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
       <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
+
+      {/* Góc trên cùng bên phải: Badge Subscription mà người dùng đã mua */}
+      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
+        <button
+          type="button"
+          onClick={onSelectSubscriptionTab}
+          title="Xem chi tiết gói đăng ký Immersion Pro"
+          className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-[#5B8267]/35 dark:border-[#5B8267]/40 shadow-xs hover:shadow-md hover:border-[#5B8267] transition-all duration-200 cursor-pointer active:scale-95"
+        >
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#5B8267] opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#5B8267]" />
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <Crown className="w-3.5 h-3.5 text-[#E8A33D] shrink-0" />
+            <span className="text-xs font-black text-[#2D3436] dark:text-neutral-100 group-hover:text-[#5B8267] transition-colors">
+              {profile.subscriptionPlan || "Immersion Pro"}
+            </span>
+          </div>
+
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 dark:bg-[#5B8267]/20">
+            PRO
+          </span>
+        </button>
+      </div>
 
       <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
         {/* Cột trái: Avatar + Level badge + Nút chỉnh sửa dưới avatar */}
@@ -154,7 +182,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
             {/* Actions khi edit */}
             {isEditing && (
-              <div className="shrink-0 flex items-center justify-center sm:justify-end gap-2 pt-1">
+              <div className="shrink-0 flex items-center justify-center sm:justify-end gap-2 pt-1 sm:mr-44">
                 <button
                   type="button"
                   onClick={onCancelEdit}

@@ -8,6 +8,7 @@ import { RecentlyWatchedVideos } from "@/components/profile/recently-watched-vid
 import { TargetLevelBarChart } from "@/components/profile/target-level-bar-chart";
 import { ContentCategoryInterests } from "@/components/profile/content-category-interests";
 import { ProfilePrivacyTab } from "@/components/profile/profile-privacy-tab";
+import { ProfileSubscriptionTab } from "@/components/profile/profile-subscription-tab";
 import {
   MOCK_USER_PROFILE,
   MOCK_RECENT_VIDEOS,
@@ -151,6 +152,7 @@ export default function ProfilePage() {
         onStartEdit={handleStartEdit}
         onSaveEdit={handleSaveEdit}
         onCancelEdit={handleCancelEdit}
+        onSelectSubscriptionTab={() => setActiveTab("subscription")}
       />
 
       {/* 2. Profile Navigation Tabs: Profile | Request | Video | Issue | Privacy */}
@@ -195,6 +197,14 @@ export default function ProfilePage() {
             totalImmersionHours={profile.totalImmersionHours}
           />
         </>
+      )}
+
+      {activeTab === "subscription" && (
+        <ProfileSubscriptionTab
+          onToast={triggerToast}
+          streakDays={profile.streakDays}
+          targetLevel={`JLPT ${profile.jlptTarget}`}
+        />
       )}
 
       {activeTab === "privacy" && (
