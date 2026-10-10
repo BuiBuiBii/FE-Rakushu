@@ -161,7 +161,7 @@ export default function MyVideosPage() {
           category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
           description: data.description,
           status: "pending_review",
-          processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền (Flow 1)",
+          processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền",
           importedAt: "Vừa xong",
         };
       });
@@ -184,7 +184,7 @@ export default function MyVideosPage() {
         category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
         description: data.description,
         status: "pending_review",
-        processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền (Flow 1)",
+        processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền",
         importedAt: "Vừa xong",
       };
 

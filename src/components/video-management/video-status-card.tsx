@@ -162,7 +162,7 @@ export function VideoStatusCard({
               <div className="flex items-center justify-between text-amber-800 dark:text-amber-200 font-bold">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-[#E8A33D]" />
-                  <span>Curator đang thẩm định bản quyền & nội dung (Flow 1)</span>
+                  <span>Curator đang thẩm định bản quyền & nội dung</span>
                 </span>
                 <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
                   Thường mất 5 - 15 phút

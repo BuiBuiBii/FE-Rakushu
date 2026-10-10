@@ -196,12 +196,12 @@ export function ImportVideoModal({
             />
           </div>
 
-          {/* Thông báo quy trình kiểm duyệt (Flow 1: Digestion) */}
+          {/* Thông báo quy trình kiểm duyệt */}
           <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-950 flex items-start gap-2.5">
             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
               <span className="font-bold text-emerald-900 block">
-                Quy trình kiểm duyệt (Flow 1: Digestion)
+                Quy trình kiểm duyệt
               </span>
               <p className="text-[11px] text-emerald-800/90 leading-relaxed">
                 Video sau khi gửi sẽ ở trạng thái <strong className="text-amber-800">Đang kiểm tra</strong>. Curator sẽ kiểm định bản quyền phi thương mại &amp; chất lượng âm thanh trước khi duyệt để bóc tách từ vựng.
