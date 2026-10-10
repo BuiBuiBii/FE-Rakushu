@@ -78,7 +78,7 @@ const DEFAULT_MILESTONES: LevelMilestone[] = [
     level: "N5",
     label: "Sơ cấp 1",
     subLabel: "Nhập môn Hiragana/Katakana & giao tiếp cơ bản",
-    heightPercent: 28,
+    heightPercent: 24,
     kanjiCount: 103,
     vocabCount: 800,
     requiredHours: 150,
@@ -89,7 +89,7 @@ const DEFAULT_MILESTONES: LevelMilestone[] = [
     level: "N4",
     label: "Sơ cấp 2",
     subLabel: "Hội thoại hàng ngày & cấu trúc ngữ pháp thông dụng",
-    heightPercent: 46,
+    heightPercent: 38,
     kanjiCount: 284,
     vocabCount: 1500,
     requiredHours: 300,
@@ -100,7 +100,7 @@ const DEFAULT_MILESTONES: LevelMilestone[] = [
     level: "N3",
     label: "Trung cấp 1",
     subLabel: "Hiểu tin tức, video ngắn & đàm thoại tự nhiên",
-    heightPercent: 64,
+    heightPercent: 54,
     kanjiCount: 650,
     vocabCount: 3750,
     requiredHours: 450,
@@ -111,7 +111,7 @@ const DEFAULT_MILESTONES: LevelMilestone[] = [
     level: "N2",
     label: "Trung cấp 2",
     subLabel: "Xem anime, thời sự không phụ đề & làm việc tại Nhật",
-    heightPercent: 82,
+    heightPercent: 72,
     kanjiCount: 1000,
     vocabCount: 6000,
     requiredHours: 600,
@@ -265,10 +265,10 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
         {/* The 5 Ascending Bars Layout */}
         <div className="lg:col-span-8 flex flex-col justify-end pt-8 pb-2">
-          {/* Chart Canvas Area */}
-          <div className="relative h-64 md:h-72 w-full flex items-end justify-between gap-3 md:gap-5 px-3 md:px-6 border-b-2 border-slate-300 dark:border-slate-700">
-            {/* Background Grid Lines */}
-            <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-20 dark:opacity-10 px-2 pb-2">
+          {/* Chart Canvas & Axes Area */}
+          <div className="relative pt-12 pb-0">
+            {/* Background Grid Lines aligned with bar canvas */}
+            <div className="absolute inset-x-3 md:inset-x-6 top-12 bottom-0 flex flex-col justify-between pointer-events-none opacity-20 dark:opacity-10 pb-0">
               <div className="border-b border-dashed border-slate-400 w-full flex justify-end text-[10px] text-slate-400 font-mono pr-1">
                 100% (N1)
               </div>
@@ -283,106 +283,125 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
               </div>
             </div>
 
-            {/* Bars: N5 -> N4 -> N3 -> N2 -> N1 (Sử dụng trực tiếp màu trình độ, KHÔNG lấy màu xám ở dưới) */}
-            {milestones.map((m, index) => {
-              const isCurrent = m.level === activeCurrentLevel;
-              const isHovered = activeHoverLevel === m.level;
-              const isCompleted = m.status === "completed";
-              const levelCfg = LEVEL_COLORS[m.level];
+            {/* Bars Canvas: sitting directly on the horizontal axis line */}
+            <div className="relative h-56 md:h-64 w-full flex items-end justify-between gap-3 md:gap-5 px-3 md:px-6 border-b-2 border-slate-300 dark:border-slate-700">
+              {milestones.map((m, index) => {
+                const isCurrent = m.level === activeCurrentLevel;
+                const isHovered = activeHoverLevel === m.level;
+                const isCompleted = m.status === "completed";
+                const levelCfg = LEVEL_COLORS[m.level];
 
-              return (
-                <div
-                  key={m.level}
-                  className="flex-1 flex flex-col items-center h-full justify-end relative group cursor-pointer"
-                  onMouseEnter={() => setActiveHoverLevel(m.level)}
-                  onClick={() => handleSelectLevel(m.level)}
-                >
-                  {/* Floating Current Level Badge above Bar */}
-                  {isCurrent && (
-                    <div className="absolute -top-7 md:-top-8 flex flex-col items-center animate-bounce duration-1000 z-20">
-                      <div
-                        className="text-white font-black text-[10px] md:text-xs px-2.5 py-0.5 rounded-full shadow-md whitespace-nowrap flex items-center gap-1 border"
-                        style={{
-                          backgroundColor: levelCfg.hex,
-                          borderColor: levelCfg.darkHex,
-                          color: m.level === "N4" ? "#1e293b" : "#ffffff",
-                        }}
-                      >
-                        <Sparkles className="w-3 h-3" />
-                        <span>Hiện tại</span>
-                      </div>
-                      <div
-                        className="w-2 h-2 rotate-45 -mt-1"
-                        style={{ backgroundColor: levelCfg.hex }}
-                      />
-                    </div>
-                  )}
-
-                  {/* Top Progress Percentage Tag */}
+                return (
                   <div
-                    className={cn(
-                      "text-[10px] md:text-xs font-bold mb-1.5 transition-all",
-                      isCurrent ? "font-black scale-110" : ""
-                    )}
-                    style={{
-                      color:
-                        isCurrent || isCompleted
-                          ? levelCfg.darkHex
-                          : levelCfg.hex,
-                    }}
+                    key={m.level}
+                    className="flex-1 flex flex-col items-center justify-end h-full relative group cursor-pointer"
+                    onMouseEnter={() => setActiveHoverLevel(m.level)}
+                    onClick={() => handleSelectLevel(m.level)}
                   >
-                    {m.completionPercent}%
-                  </div>
+                    {/* The Physical Bar: Tô trọn vẹn màu theo trình độ (Hồng, Vàng, Xanh lá, Xanh dương, Tím) */}
+                    <div
+                      style={{
+                        height: isChartLoaded ? `${m.heightPercent}%` : "0%",
+                        backgroundColor:
+                          isCompleted || isCurrent
+                            ? levelCfg.hex
+                            : levelCfg.lightHex,
+                        borderColor: levelCfg.darkHex,
+                        boxShadow: isCurrent
+                          ? `0 10px 25px -5px ${levelCfg.hex}70`
+                          : undefined,
+                        transition:
+                          "height 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s ease, box-shadow 0.25s ease",
+                        transitionDelay: `${index * 110}ms`,
+                      }}
+                      className={cn(
+                        "w-full max-w-[56px] rounded-t-xl relative flex flex-col justify-end",
+                        isHovered && "ring-4 scale-102 -translate-y-1",
+                        isCurrent && "border-2",
+                        isCompleted && "border shadow-sm",
+                        !isCompleted && !isCurrent && "border-2 border-dashed"
+                      )}
+                    >
+                      {/* Floating Badge & Percentage Tag: anchored right above the bar */}
+                      <div className="absolute bottom-[calc(100%+6px)] inset-x-0 flex flex-col items-center pointer-events-none">
+                        {isCurrent && (
+                          <div className="mb-1 flex flex-col items-center animate-bounce duration-1000 z-20">
+                            <div
+                              className="text-white font-black text-[10px] md:text-xs px-2.5 py-0.5 rounded-full shadow-md whitespace-nowrap flex items-center gap-1 border"
+                              style={{
+                                backgroundColor: levelCfg.hex,
+                                borderColor: levelCfg.darkHex,
+                                color: m.level === "N4" ? "#1e293b" : "#ffffff",
+                              }}
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              <span>Hiện tại</span>
+                            </div>
+                            <div
+                              className="w-2 h-2 rotate-45 -mt-1"
+                              style={{ backgroundColor: levelCfg.hex }}
+                            />
+                          </div>
+                        )}
 
-                  {/* The Physical Bar: Tô trọn vẹn màu theo trình độ (Hồng, Vàng, Xanh lá, Xanh dương, Tím) */}
-                  <div
-                    style={{
-                      height: isChartLoaded ? `${m.heightPercent}%` : "0%",
-                      backgroundColor:
-                        isCompleted || isCurrent
-                          ? levelCfg.hex
-                          : levelCfg.lightHex,
-                      borderColor: levelCfg.darkHex,
-                      boxShadow: isCurrent
-                        ? `0 10px 25px -5px ${levelCfg.hex}70`
-                        : undefined,
-                      transition: "height 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s ease, box-shadow 0.25s ease",
-                      transitionDelay: `${index * 110}ms`,
-                    }}
-                    className={cn(
-                      "w-full max-w-[56px] rounded-t-xl relative overflow-hidden flex flex-col justify-end",
-                      isHovered && "ring-4 scale-102 -translate-y-1",
-                      isCurrent && "border-2",
-                      isCompleted && "border shadow-sm",
-                      !isCompleted && !isCurrent && "border-2 border-dashed"
-                    )}
-                  >
-                    {/* Pattern sọc chéo màu sáng cho cột trình độ hiện tại */}
-                    {isCurrent && (
-                      <div
-                        className="absolute inset-0 w-full h-full"
-                        style={{
-                          backgroundImage:
-                            "repeating-linear-gradient(45deg, rgba(255,255,255,0.28), rgba(255,255,255,0.28) 4px, transparent 4px, transparent 11px)",
-                        }}
-                      />
-                    )}
-
-                    {/* Checkmark hoàn thành cho các cấp độ đã đạt */}
-                    {isCompleted && (
-                      <div className="absolute top-2 inset-x-0 flex justify-center opacity-90">
-                        <CheckCircle2
+                        <span
                           className={cn(
-                            "w-3.5 h-3.5",
-                            m.level === "N4" ? "text-slate-900" : "text-white"
+                            "text-[10px] md:text-xs font-bold whitespace-nowrap transition-all",
+                            isCurrent ? "font-black scale-110" : ""
                           )}
-                        />
+                          style={{
+                            color:
+                              isCurrent || isCompleted
+                                ? levelCfg.darkHex
+                                : levelCfg.hex,
+                          }}
+                        >
+                          {m.completionPercent}%
+                        </span>
                       </div>
-                    )}
-                  </div>
 
-                  {/* Level Label below Axis */}
-                  <div className="mt-3 flex flex-col items-center">
+                      {/* Pattern sọc chéo màu sáng cho cột trình độ hiện tại */}
+                      {isCurrent && (
+                        <div
+                          className="absolute inset-0 w-full h-full rounded-t-[10px] overflow-hidden pointer-events-none"
+                          style={{
+                            backgroundImage:
+                              "repeating-linear-gradient(45deg, rgba(255,255,255,0.28), rgba(255,255,255,0.28) 4px, transparent 4px, transparent 11px)",
+                          }}
+                        />
+                      )}
+
+                      {/* Checkmark hoàn thành cho các cấp độ đã đạt */}
+                      {isCompleted && (
+                        <div className="absolute top-2 inset-x-0 flex justify-center opacity-90 pointer-events-none">
+                          <CheckCircle2
+                            className={cn(
+                              "w-3.5 h-3.5",
+                              m.level === "N4" ? "text-slate-900" : "text-white"
+                            )}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* X-Axis Labels row below the chart baseline */}
+            <div className="w-full flex items-start justify-between gap-3 md:gap-5 px-3 md:px-6 pt-3">
+              {milestones.map((m) => {
+                const isCurrent = m.level === activeCurrentLevel;
+                const isHovered = activeHoverLevel === m.level;
+                const levelCfg = LEVEL_COLORS[m.level];
+
+                return (
+                  <div
+                    key={m.level}
+                    className="flex-1 flex flex-col items-center cursor-pointer group"
+                    onMouseEnter={() => setActiveHoverLevel(m.level)}
+                    onClick={() => handleSelectLevel(m.level)}
+                  >
                     <span
                       className={cn(
                         "text-xs md:text-sm font-black tracking-wide transition-colors",
@@ -404,9 +423,9 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                       {m.label}
                     </span>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
 
