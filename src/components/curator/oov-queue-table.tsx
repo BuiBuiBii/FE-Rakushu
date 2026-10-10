@@ -18,12 +18,12 @@ import { cn } from "@/lib/utils";
 
 interface OovQueueTableProps {
   candidates: OovCandidate[];
-  selectedIds: string[];
-  onToggleSelect: (id: string) => void;
-  onToggleSelectAll: () => void;
+  selectedIds?: string[];
+  onToggleSelect?: (id: string) => void;
+  onToggleSelectAll?: () => void;
   onInspect: (candidate: OovCandidate) => void;
-  onQuickApprove: (id: string) => void;
-  onQuickReject: (id: string) => void;
+  onQuickApprove?: (id: string) => void;
+  onQuickReject?: (id: string) => void;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -44,23 +44,13 @@ const POS_LABELS: Record<JapanesePartOfSpeech, { label: string; short: string }>
 
 export function OovQueueTable({
   candidates,
-  selectedIds,
-  onToggleSelect,
-  onToggleSelectAll,
   onInspect,
-  onQuickApprove,
-  onQuickReject,
   isLoading = false,
   error = null,
   onRetry,
 }: OovQueueTableProps) {
   // View mode switcher: "card" (Thẻ) là mặc định theo yêu cầu của bạn, "table" (Bảng) để so sánh
   const [viewMode, setViewMode] = useState<"card" | "table">("card");
-
-  const allSelected =
-    candidates.length > 0 && selectedIds.length === candidates.length;
-  const someSelected =
-    selectedIds.length > 0 && selectedIds.length < candidates.length;
 
   // Helper render status badge
   const renderStatusBadge = (status: OovCandidate["status"]) => {
@@ -274,25 +264,7 @@ export function OovQueueTable({
     <div className="space-y-4">
       {/* Top Toolbar: Selection helper & View Mode Switcher (Thẻ vs Bảng) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              aria-label="Chọn tất cả từ vựng"
-              checked={allSelected}
-              ref={(input) => {
-                if (input) input.indeterminate = someSelected;
-              }}
-              onChange={onToggleSelectAll}
-              className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-            />
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Chọn tất cả
-            </span>
-          </label>
-
-          <span className="text-slate-300 dark:text-slate-700">•</span>
-
+        <div className="flex items-center gap-2">
           <span className="text-xs text-slate-500 dark:text-slate-400">
             Hiển thị <strong>{candidates.length}</strong> ứng viên từ vựng
           </span>
@@ -334,7 +306,6 @@ export function OovQueueTable({
       {viewMode === "card" && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {candidates.map((item) => {
-            const isSelected = selectedIds.includes(item.id);
             const posInfo = POS_LABELS[item.partOfSpeech] || {
               label: "Khác",
               short: "Khác",
@@ -344,40 +315,25 @@ export function OovQueueTable({
               <div
                 key={item.id}
                 onClick={() => onInspect(item)}
-                className={cn(
-                  "flex flex-col justify-between bg-white dark:bg-[#131c24] border rounded-2xl p-5 transition-all duration-200 relative group cursor-pointer hover:shadow-md",
-                  isSelected
-                    ? "border-[#5B8267] ring-2 ring-[#5B8267]/30 bg-[#5B8267]/[0.02]"
-                    : "border-slate-200/80 dark:border-slate-800/80 hover:border-[#5B8267]/40 dark:hover:shadow-black/20"
-                )}
+                className="flex flex-col justify-between bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 hover:border-[#5B8267]/40 rounded-2xl p-5 transition-all duration-200 relative group cursor-pointer hover:shadow-md dark:hover:shadow-black/20"
               >
-                {/* Top Section: Checkbox + Token Kanji + Badges */}
+                {/* Top Section: Token Kanji + Badges */}
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <input
-                        type="checkbox"
-                        aria-label={`Chọn từ ${item.token}`}
-                        checked={isSelected}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={() => onToggleSelect(item.id)}
-                        className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer mt-1.5 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-baseline gap-2">
-                          <h3 className="font-japanese font-black text-2xl text-slate-900 dark:text-white tracking-normal leading-tight group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
-                            {item.token}
-                          </h3>
-                          {item.reading && item.reading !== item.token && (
-                            <span className="font-japanese text-xs font-semibold text-slate-500 dark:text-slate-400">
-                              【{item.reading}】
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-slate-400 font-mono block mt-0.5">
-                          {item.romaji}
-                        </span>
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <h3 className="font-japanese font-black text-2xl text-slate-900 dark:text-white tracking-normal leading-tight group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
+                          {item.token}
+                        </h3>
+                        {item.reading && item.reading !== item.token && (
+                          <span className="font-japanese text-xs font-semibold text-slate-500 dark:text-slate-400">
+                            【{item.reading}】
+                          </span>
+                        )}
                       </div>
+                      <span className="text-[11px] text-slate-400 font-mono block mt-0.5">
+                        {item.romaji}
+                      </span>
                     </div>
 
                     {/* Top right badges: Confidence, Detection & Status */}
@@ -468,19 +424,7 @@ export function OovQueueTable({
           <table className="w-full min-w-[1150px] text-left border-separate border-spacing-y-3">
             <thead>
               <tr className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider select-none">
-                <th scope="col" className="w-12 px-4 pb-2 pt-1 font-bold whitespace-nowrap">
-                  <input
-                    type="checkbox"
-                    aria-label="Chọn tất cả từ vựng"
-                    checked={allSelected}
-                    ref={(input) => {
-                      if (input) input.indeterminate = someSelected;
-                    }}
-                    onChange={onToggleSelectAll}
-                    className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-                  />
-                </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold min-w-[170px] whitespace-nowrap">
+                <th scope="col" className="px-5 pb-2 pt-1 font-bold min-w-[180px] whitespace-nowrap">
                   Ứng viên từ mới (Token)
                 </th>
                 <th scope="col" className="px-4 pb-2 pt-1 font-bold min-w-[280px] whitespace-nowrap">
@@ -506,7 +450,6 @@ export function OovQueueTable({
 
             <tbody className="text-xs">
               {candidates.map((item) => {
-                const isSelected = selectedIds.includes(item.id);
                 const posInfo = POS_LABELS[item.partOfSpeech] || {
                   label: "Khác",
                   short: "Khác",
@@ -516,27 +459,10 @@ export function OovQueueTable({
                   <tr
                     key={item.id}
                     onClick={() => onInspect(item)}
-                    className={cn(
-                      "group transition-all duration-150 hover:shadow-md cursor-pointer",
-                      isSelected && "ring-2 ring-[#5B8267]/50 rounded-2xl"
-                    )}
+                    className="group transition-all duration-150 hover:shadow-md cursor-pointer"
                   >
-                    {/* Checkbox cell */}
-                    <td
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-12 px-4 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-l border-slate-200/90 dark:border-slate-800/90 rounded-l-2xl shadow-sm transition-colors"
-                    >
-                      <input
-                        type="checkbox"
-                        aria-label={`Chọn từ ${item.token}`}
-                        checked={isSelected}
-                        onChange={() => onToggleSelect(item.id)}
-                        className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-                      />
-                    </td>
-
-                    {/* Token & Reading cell */}
-                    <td className="px-4 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                    {/* Token & Reading cell (Ô đầu tiên bo tròn góc trái) */}
+                    <td className="px-5 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-l border-slate-200/90 dark:border-slate-800/90 rounded-l-2xl shadow-sm transition-colors">
                       <div className="flex flex-col whitespace-nowrap">
                         <div className="flex items-baseline gap-2">
                           <span className="font-japanese font-extrabold text-base text-slate-900 dark:text-white leading-snug group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">

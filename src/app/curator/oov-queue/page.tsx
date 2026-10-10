@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { OovKpiCards } from "@/components/curator/oov-kpi-cards";
 import { OovFilterBar } from "@/components/curator/oov-filter-bar";
-import { OovBulkActions } from "@/components/curator/oov-bulk-actions";
+import { OovCurationStudio } from "@/components/curator/oov-curation-studio";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
 import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
 import { OovManualModal } from "@/components/curator/oov-manual-modal";
@@ -404,9 +404,27 @@ export default function OovQueuePage() {
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════════
-          CHẾ ĐỘ 2: DUYỆT TỪ BÊN TRONG 1 THỂ LOẠI HOẶC XEM TẤT CẢ (TẦNG TRONG)
+          CHẾ ĐỘ 2A: STUDIO DUYỆT TỪ THEO THỂ LOẠI (DEDICATED 2-COLUMN STUDIO - KHÔNG POPUP)
           ══════════════════════════════════════════════════════════════════════════ */}
-      {(selectedCategoryCode !== null || viewMode === "all_words") && (
+      {selectedCategoryCode !== null && activeCategory && (
+        <OovCurationStudio
+          category={activeCategory}
+          candidates={currentCategoryCandidates}
+          onBackToCategories={() => {
+            setSelectedCategoryCode(null);
+            setViewMode("by_category");
+          }}
+          onUpdateCandidate={handleDrawerSaveAndApprove}
+          onRejectCandidate={handleDrawerReject}
+          onMergeCandidate={handleDrawerMerge}
+          onOpenManualModal={() => handleOpenManualModal()}
+        />
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════════════════
+          CHẾ ĐỘ 2B: XEM TOÀN BỘ TỪ VỰNG DẠNG BẢNG PHẲNG (KHI CHỌN "XEM TẤT CẢ")
+          ══════════════════════════════════════════════════════════════════════════ */}
+      {viewMode === "all_words" && selectedCategoryCode === null && (
         <div className="space-y-6 animate-in fade-in duration-200">
           {/* Navigation Bar: Quay lại Thể loại + Bộ chuyển thể loại nhanh */}
           <div className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -417,7 +435,6 @@ export default function OovQueuePage() {
                 onClick={() => {
                   setSelectedCategoryCode(null);
                   setViewMode("by_category");
-                  setSelectedIds([]);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
               >
@@ -427,44 +444,18 @@ export default function OovQueuePage() {
 
               <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
 
-              {/* Active Category Title Pill */}
-              {selectedCategoryCode && activeCategory ? (
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shadow-sm"
-                    style={{
-                      backgroundColor: `${activeCategory.badgeColor}22` || "#5B826722",
-                    }}
-                  >
-                    {activeCategory.icon || "🏷️"}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-sm text-slate-900 dark:text-white">
-                      {activeCategory.nameVi}
-                    </span>
-                    <span className="text-xs font-japanese text-slate-400 font-medium">
-                      ({activeCategory.nameJa})
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25">
-                    {currentCategoryCandidates.length} từ
-                  </span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <Table2 className="w-4 h-4 text-[#5B8267]" />
-                  <span>Đang xem toàn bộ từ vựng ({candidates.length} từ)</span>
-                </div>
-              )}
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                <Table2 className="w-4 h-4 text-[#5B8267]" />
+                <span>Đang xem toàn bộ từ vựng ({candidates.length} từ)</span>
+              </div>
             </div>
 
             {/* Quick Category Switcher Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">
-                Đổi thể loại:
+                Xem theo thể loại:
               </span>
               {INITIAL_CATEGORIES_DATA.map((cat) => {
-                const isCurrent = selectedCategoryCode === cat.code;
                 const count = candidates.filter((c) => (c.categoryCode || "vlog") === cat.code).length;
 
                 return (
@@ -474,17 +465,12 @@ export default function OovQueuePage() {
                     onClick={() => {
                       setSelectedCategoryCode(cat.code);
                       setViewMode("by_category");
-                      setSelectedIds([]);
                     }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                      isCurrent
-                        ? "bg-[#5B8267] text-white shadow-sm font-semibold"
-                        : "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                    }`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
                   >
                     <span>{cat.icon}</span>
                     <span>{cat.nameVi.split(" ")[0]}</span>
-                    <span className={`text-[10px] px-1 rounded-full ${isCurrent ? "bg-white/20" : "bg-black/10 dark:bg-white/10"}`}>
+                    <span className="text-[10px] px-1 rounded-full bg-black/10 dark:bg-white/10">
                       {count}
                     </span>
                   </button>
@@ -493,51 +479,31 @@ export default function OovQueuePage() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedCategoryCode(null);
-                  setViewMode("all_words");
-                  setSelectedIds([]);
-                }}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                  viewMode === "all_words"
-                    ? "bg-[#5B8267] text-white shadow-sm font-semibold"
-                    : "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                }`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap bg-[#5B8267] text-white shadow-sm cursor-default"
               >
                 <span>Tất cả</span>
-                <span className="text-[10px] px-1 rounded-full bg-black/10 dark:bg-white/10">
+                <span className="text-[10px] px-1 rounded-full bg-white/20">
                   {candidates.length}
                 </span>
               </button>
             </div>
           </div>
 
-          {/* Phần 1: KPI Stats Overview (Cập nhật riêng cho thể loại hiện tại) */}
+          {/* KPI Stats Overview */}
           <OovKpiCards metrics={currentMetrics} />
 
-          {/* Phần 2: Thanh công cụ tìm kiếm, Bộ lọc & Thao tác hàng loạt */}
+          {/* Thanh công cụ tìm kiếm & Bộ lọc */}
           <div className="space-y-3">
             <OovFilterBar
               filterState={filterState}
               onFilterChange={handleFilterChange}
               statusCounts={statusCounts}
             />
-
-            {/* Bulk Action Bar (Hiển thị khi có dòng được chọn) */}
-            <OovBulkActions
-              selectedCount={selectedIds.length}
-              onApproveSelected={handleApproveSelected}
-              onRejectSelected={handleRejectSelected}
-              onClearSelection={handleClearSelection}
-            />
           </div>
 
-          {/* Phần 3: Bảng dữ liệu hàng đợi duyệt từ (OOV Queue Table) */}
+          {/* Bảng dữ liệu hàng đợi duyệt từ (Dạng thẻ cách nhau thoáng đãng, không có checkbox) */}
           <OovQueueTable
             candidates={filteredCandidates}
-            selectedIds={selectedIds}
-            onToggleSelect={toggleSelectOne}
-            onToggleSelectAll={toggleSelectAll}
             onInspect={handleInspect}
             onQuickApprove={handleQuickApprove}
             onQuickReject={handleQuickReject}
