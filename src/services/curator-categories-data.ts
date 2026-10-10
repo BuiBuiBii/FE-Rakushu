@@ -251,6 +251,45 @@ export const INITIAL_CATEGORIES_DATA: CategoryWithPolicies[] = [
       },
     ],
   },
+  {
+    id: "c6",
+    code: "gaming",
+    nameJa: "ゲーム・ネット俗語",
+    nameVi: "Gaming & Internet Slang",
+    description:
+      "Video livestream game, bình luận giải đấu eSports và meme thịnh hành. Chứa mật độ cao tiếng lóng internet, từ viết tắt và khẩu ngữ mạng xã hội.",
+    badgeColor: "#0D9488",
+    icon: "🎮",
+    activePoliciesCount: 1,
+    totalVideosCount: 16,
+    createdAt: "2024-03-01T10:00:00.000Z",
+    updatedAt: "2024-03-20T10:00:00.000Z",
+    status: "active",
+    policies: [
+      {
+        id: "p6_1",
+        name: "Gaming & Net-slang Whisper Pipeline",
+        categoryId: "c6",
+        asrConfig: {
+          modelType: "whisper-large-v3",
+          temperature: 0.25,
+          initialPrompt: "ゲーム実況、ネットスラング、配信、草生える、バズる",
+          noSpeechThreshold: 0.15,
+          language: "ja",
+        },
+        nlpConfig: {
+          engine: "ginza-electra",
+          splitMode: "C",
+          includeFurigana: true,
+          enableRomaji: false,
+        },
+        slangSensitivity: "high",
+        targetProficiency: "all",
+        isDefault: true,
+        status: "active",
+      },
+    ],
+  },
 ];
 
 const STORAGE_KEY = "rakushu_curator_categories_v2";

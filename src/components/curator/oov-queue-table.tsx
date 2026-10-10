@@ -67,25 +67,25 @@ export function OovQueueTable({
     switch (status) {
       case "pending":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-[#E8A33D] border border-[#E8A33D]/25">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-[#E8A33D] border border-[#E8A33D]/25 whitespace-nowrap">
             Chờ thẩm định
           </span>
         );
       case "in_review":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#2E90D9]/10 text-[#2E90D9] border border-[#2E90D9]/25">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#2E90D9]/10 text-[#2E90D9] border border-[#2E90D9]/25 whitespace-nowrap">
             Đang xem xét
           </span>
         );
       case "approved":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/20">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/20 whitespace-nowrap">
             ✓ Đã nạp từ điển
           </span>
         );
       case "rejected":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 whitespace-nowrap">
             ✕ Đã loại (Lỗi ASR)
           </span>
         );
@@ -98,7 +98,7 @@ export function OovQueueTable({
     if (score >= 0.85) {
       return (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/25"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/25 whitespace-nowrap"
           title={`Độ tin cậy cao: ${percent}%`}
         >
           <Sparkles className="w-2.5 h-2.5" />
@@ -109,7 +109,7 @@ export function OovQueueTable({
     if (score >= 0.6) {
       return (
         <span
-          className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-[#E8A33D] border border-amber-500/25"
+          className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-[#E8A33D] border border-amber-500/25 whitespace-nowrap"
           title={`Độ tin cậy trung bình: ${percent}%`}
         >
           AI: {percent}%
@@ -118,7 +118,7 @@ export function OovQueueTable({
     }
     return (
       <span
-        className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/25"
+        className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/25 whitespace-nowrap"
         title={`Rủi ro cao lỗi ASR: ${percent}%`}
       >
         AI: {percent}%
@@ -130,7 +130,7 @@ export function OovQueueTable({
     if (method === "MANUAL_INPUT") {
       return (
         <span
-          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#a3c4ad] border border-[#5B8267]/30"
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#a3c4ad] border border-[#5B8267]/30 whitespace-nowrap"
           title="Nguồn: Nhập thủ công từ Curator"
         >
           Thủ công
@@ -140,7 +140,7 @@ export function OovQueueTable({
     if (method === "GINZA_NLP") {
       return (
         <span
-          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/25"
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/25 whitespace-nowrap"
           title="Nguồn bóc tách: GiNZA NLP"
         >
           GiNZA NLP
@@ -149,7 +149,7 @@ export function OovQueueTable({
     }
     return (
       <span
-        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25"
+        className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25 whitespace-nowrap"
         title="Nguồn bóc tách: Whisper ASR"
       >
         Whisper ASR
@@ -485,11 +485,11 @@ export function OovQueueTable({
       {/* 4B. CHẾ ĐỘ BẢNG TRUYỀN THỐNG (TABLE VIEW) */}
       {viewMode === "table" && (
         <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors">
-          <div className="overflow-x-auto no-scrollbar">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1150px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
-                  <th scope="col" className="w-10 px-4 py-3.5">
+                  <th scope="col" className="w-12 px-4 py-3.5 whitespace-nowrap">
                     <input
                       type="checkbox"
                       aria-label="Chọn tất cả từ vựng"
@@ -501,25 +501,25 @@ export function OovQueueTable({
                       className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
                     />
                   </th>
-                  <th scope="col" className="px-4 py-3.5 min-w-[160px]">
+                  <th scope="col" className="px-4 py-3.5 min-w-[170px] whitespace-nowrap">
                     Ứng viên từ mới (Token)
                   </th>
-                  <th scope="col" className="px-4 py-3.5 min-w-[200px]">
+                  <th scope="col" className="px-4 py-3.5 min-w-[280px] whitespace-nowrap">
                     Nghĩa AI đề xuất &amp; Từ loại
                   </th>
-                  <th scope="col" className="px-4 py-3.5 min-w-[240px]">
+                  <th scope="col" className="px-4 py-3.5 min-w-[340px] whitespace-nowrap">
                     Ngữ cảnh phụ đề &amp; Video nguồn
                   </th>
-                  <th scope="col" className="px-4 py-3.5 text-center w-24">
+                  <th scope="col" className="px-4 py-3.5 text-center min-w-[120px] whitespace-nowrap">
                     Độ tin cậy
                   </th>
-                  <th scope="col" className="px-4 py-3.5 text-center w-20">
+                  <th scope="col" className="px-4 py-3.5 text-center min-w-[90px] whitespace-nowrap">
                     Tần suất
                   </th>
-                  <th scope="col" className="px-4 py-3.5 text-center w-28">
+                  <th scope="col" className="px-4 py-3.5 text-center min-w-[140px] whitespace-nowrap">
                     Trạng thái
                   </th>
-                  <th scope="col" className="px-4 py-3.5 text-right min-w-[130px]">
+                  <th scope="col" className="px-4 py-3.5 text-right min-w-[130px] whitespace-nowrap">
                     Thao tác
                   </th>
                 </tr>
@@ -541,7 +541,7 @@ export function OovQueueTable({
                         isSelected && "bg-[#5B8267]/5 dark:bg-[#5B8267]/10"
                       )}
                     >
-                      <td className="px-4 py-3.5 align-middle">
+                      <td className="w-12 px-4 py-3.5 align-middle whitespace-nowrap">
                         <input
                           type="checkbox"
                           aria-label={`Chọn từ ${item.token}`}
@@ -551,8 +551,8 @@ export function OovQueueTable({
                         />
                       </td>
 
-                      <td className="px-4 py-3.5 align-middle">
-                        <div className="flex flex-col">
+                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                        <div className="flex flex-col whitespace-nowrap">
                           <div className="flex items-baseline gap-2">
                             <span className="font-japanese font-extrabold text-base text-slate-900 dark:text-white leading-snug">
                               {item.token}
@@ -569,12 +569,12 @@ export function OovQueueTable({
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 align-middle">
-                        <div className="flex flex-col gap-1 max-w-xs">
-                          <span className="font-medium text-slate-800 dark:text-slate-200 line-clamp-2">
+                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                        <div className="flex flex-col gap-1 whitespace-nowrap">
+                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
                             {item.vietnameseMeaning}
                           </span>
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                          <div className="flex items-center gap-1.5 whitespace-nowrap">
                             <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                               {posInfo.short}
                             </span>
@@ -590,9 +590,9 @@ export function OovQueueTable({
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 align-middle">
-                        <div className="flex flex-col gap-1 max-w-sm">
-                          <p className="font-japanese text-[12px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                        <div className="flex flex-col gap-1 whitespace-nowrap">
+                          <p className="font-japanese text-[12px] text-slate-700 dark:text-slate-300 leading-relaxed whitespace-nowrap">
                             {item.context.sentenceJa.split(item.token).map((part, i, arr) => (
                               <React.Fragment key={i}>
                                 {part}
@@ -604,38 +604,38 @@ export function OovQueueTable({
                               </React.Fragment>
                             ))}
                           </p>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                            <Video className="w-3 h-3 shrink-0" />
-                            <span className="truncate max-w-[180px] font-medium" title={item.videoTitle}>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-400 whitespace-nowrap">
+                            <Video className="w-3.5 h-3.5 shrink-0 text-[#5B8267]" />
+                            <span className="font-medium text-slate-500 dark:text-slate-400" title={item.videoTitle}>
                               {item.videoTitle}
                             </span>
-                            <span className="font-mono text-[#5B8267] dark:text-[#7da78c]">
+                            <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-semibold">
                               [{item.context.timestamp}]
                             </span>
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 align-middle text-center">
-                        <div className="flex flex-col items-center justify-center gap-1">
+                      <td className="px-4 py-3.5 align-middle text-center whitespace-nowrap">
+                        <div className="flex flex-col items-center justify-center gap-1 whitespace-nowrap">
                           {renderConfidenceBadge(item.confidenceScore)}
                           {renderDetectionBadge(item.detectionMethod)}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 align-middle text-center">
-                        <span className="font-bold text-slate-700 dark:text-slate-300">
+                      <td className="px-4 py-3.5 align-middle text-center whitespace-nowrap">
+                        <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">
                           {item.occurrences}
                         </span>
-                        <span className="text-[10px] text-slate-400 block">lần</span>
+                        <span className="text-[11px] text-slate-400 ml-1 font-medium">lần</span>
                       </td>
 
-                      <td className="px-4 py-3.5 align-middle text-center">
+                      <td className="px-4 py-3.5 align-middle text-center whitespace-nowrap">
                         {renderStatusBadge(item.status)}
                       </td>
 
-                      <td className="px-4 py-3.5 align-middle text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                           <button
                             onClick={() => onInspect(item)}
                             className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267] dark:hover:border-[#5B8267] transition-colors"

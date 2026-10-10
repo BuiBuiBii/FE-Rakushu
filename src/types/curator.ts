@@ -53,6 +53,7 @@ export interface OovCandidate {
 
   // Metadata theo bảng learning_units & Flow 4
   detectionMethod?: "ASR_WHISPER" | "GINZA_NLP" | "HYBRID" | "MANUAL_INPUT";
+  categoryCode?: string; // anime, vlog, gaming, business, news, culture
 }
 
 export interface OovMetrics {
