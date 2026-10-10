@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -9,7 +9,6 @@ import {
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
-import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
 import { ArrowRight } from "lucide-react";
@@ -202,62 +201,7 @@ function SrsQuizContent() {
       {!isCompleted && currentQuestion ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* CỘT TRÁI (Left Column - 8 cols): Ngữ cảnh video, clip và Chỗ làm quiz */}
-            <div className="lg:col-span-8 xl:col-span-8 space-y-5">
-              {/* Origin & Dialogue */}
-              <QuizOriginCard
-                originType={currentQuestion.originType}
-                context={currentQuestion.originContext}
-              />
-
-              {/* Embedded Video Clip */}
-              <div id="quiz-embedded-video" className="scroll-mt-6">
-                <EmbeddedVideoClip
-                  key={currentQuestion.id}
-                  context={currentQuestion.originContext}
-                  targetWord={currentQuestion.kanjiWord}
-                />
-              </div>
-
-              {/* Quiz Question Card */}
-              <QuizQuestionCard
-                question={currentQuestion}
-                selectedOptionId={selectedOptionId}
-                isAnswered={false}
-                onSelectOption={handleSelectOption}
-              />
-
-              {/* Action Bar: Next Question / Submit (Always Clickable) */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs flex items-center justify-between gap-3">
-                <div className="text-xs text-slate-500">
-                  {selectedOptionId ? (
-                    <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
-                      Đã chọn đáp án (Nhấn Enter để tiếp tục)
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 dark:text-slate-500">
-                      Chưa chọn đáp án (có thể bấm để bỏ qua câu)
-                    </span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleConfirmAndNext}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  <span>
-                    {isLastQuestion && isAllAnswered
-                      ? "Hoàn thành & Xem kết quả"
-                      : "Câu tiếp theo"}
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* CỘT PHẢI (Right Column - 4 cols, sticky): TIẾN ĐỘ CÂU HỎI */}
+            {/* CỘT TRÁI (Left Column - 4 cols, sticky): TIẾN ĐỘ CÂU HỎI */}
             <div className="lg:col-span-4 xl:col-span-4 lg:sticky lg:top-4 space-y-4">
               {/* Question Progress Tracker Card */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 shadow-2xs space-y-4">
@@ -321,27 +265,71 @@ function SrsQuizContent() {
                   })}
                 </div>
               </div>
+
+              {/* Phím tắt nhanh hỗ trợ ở cột trái */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-bold text-slate-600 dark:text-slate-300 block text-[11px] uppercase tracking-wider">
+                  Phím tắt nhanh:
+                </span>
+                <div className="flex items-center justify-between">
+                  <span>Chọn đáp án:</span>
+                  <kbd className="px-2 py-0.5 text-[11px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
+                    Phím 1 ~ 4
+                  </kbd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Chuyển câu:</span>
+                  <kbd className="px-2 py-0.5 text-[11px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
+                    Phím Enter
+                  </kbd>
+                </div>
+              </div>
             </div>
-          </div>
 
-          {/* Phím tắt nhanh nằm ngang ở cuối giao diện quiz */}
-          <div className="pt-2 pb-2 flex items-center justify-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap select-none">
-            <span className="font-medium text-slate-400 dark:text-slate-500">Phím tắt:</span>
+            {/* CỘT PHẢI (Right Column - 8 cols): LÀM QUIZ (Ngữ cảnh & Câu hỏi trắc nghiệm) */}
+            <div className="lg:col-span-8 xl:col-span-8 space-y-5">
+              {/* Origin & Dialogue */}
+              <QuizOriginCard
+                originType={currentQuestion.originType}
+                context={currentQuestion.originContext}
+              />
 
-            <div className="flex items-center gap-1.5">
-              <kbd className="px-2 py-0.5 text-[11px] font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
-                1 ~ 4
-              </kbd>
-              <span>Chọn đáp án</span>
-            </div>
+              {/* Quiz Question Card */}
+              <QuizQuestionCard
+                question={currentQuestion}
+                selectedOptionId={selectedOptionId}
+                isAnswered={false}
+                onSelectOption={handleSelectOption}
+              />
 
-            <span className="text-slate-300 dark:text-slate-600">•</span>
+              {/* Action Bar: Next Question / Submit (Always Clickable) */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs flex items-center justify-between gap-3">
+                <div className="text-xs text-slate-500">
+                  {selectedOptionId ? (
+                    <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
+                      Đã chọn đáp án (Nhấn Enter để tiếp tục)
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 dark:text-slate-500">
+                      Chưa chọn đáp án (có thể bấm để bỏ qua câu)
+                    </span>
+                  )}
+                </div>
 
-            <div className="flex items-center gap-1.5">
-              <kbd className="px-2 py-0.5 text-[11px] font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
-                Enter
-              </kbd>
-              <span>Chuyển câu</span>
+                <button
+                  type="button"
+                  onClick={handleConfirmAndNext}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <span>
+                    {isLastQuestion && isAllAnswered
+                      ? "Hoàn thành & Xem kết quả"
+                      : "Câu tiếp theo"}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
