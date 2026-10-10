@@ -12,6 +12,7 @@ import {
   Video,
   LayoutGrid,
   Table2,
+  ArrowRight,
 } from "lucide-react";
 import { OovCandidate, JapanesePartOfSpeech } from "@/types/curator";
 import { cn } from "@/lib/utils";
@@ -441,37 +442,35 @@ export function OovQueueTable({
 
                 {/* Bottom Action Toolbar */}
                 <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  {/* Inspect context button */}
+                  {/* Inspect & open dedicated page button */}
                   <button
                     onClick={() => onInspect(item)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:text-[#5B8267] hover:border-[#5B8267] dark:hover:border-[#5B8267] text-xs font-semibold transition-colors min-h-[38px]"
-                    title="Mở bảng thẩm định chi tiết & nghe phát âm"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all shadow-sm min-h-[38px] cursor-pointer"
+                    title="Vào trang chi tiết thẩm định từ vựng"
                   >
-                    <SearchCode className="w-3.5 h-3.5" />
-                    <span>Thẩm định</span>
+                    <span>Vào trang thẩm định chi tiết</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
 
-                  {/* Decision Actions */}
-                  <div className="flex items-center gap-1.5">
+                  {/* Quick Decision Actions */}
+                  <div className="flex items-center gap-1">
                     {item.status !== "rejected" && (
                       <button
                         onClick={() => onQuickReject(item.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white text-xs font-bold transition-colors min-h-[38px]"
-                        title="Từ chối (Lỗi Whisper ASR)"
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-colors"
+                        title="Từ chối nhanh (Lỗi Whisper ASR)"
                       >
                         <X className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Loại bỏ</span>
                       </button>
                     )}
 
                     {item.status !== "approved" && (
                       <button
                         onClick={() => onQuickApprove(item.id)}
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-bold transition-colors min-h-[38px]"
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors"
                         title="Duyệt nhanh vào từ điển"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>Duyệt</span>
                       </button>
                     )}
                   </div>
@@ -482,204 +481,186 @@ export function OovQueueTable({
         </div>
       )}
 
-      {/* 4B. CHẾ ĐỘ BẢNG TRUYỀN THỐNG (TABLE VIEW) */}
+      {/* 4B. CHẾ ĐỘ BẢNG TRUYỀN THỐNG (TABLE VIEW - KHÔNG CÓ THANH TRƯỢT NGANG) */}
       {viewMode === "table" && (
         <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1200px] text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
-                  <th scope="col" className="w-12 px-4 py-3.5 whitespace-nowrap">
-                    <input
-                      type="checkbox"
-                      aria-label="Chọn tất cả từ vựng"
-                      checked={allSelected}
-                      ref={(input) => {
-                        if (input) input.indeterminate = someSelected;
-                      }}
-                      onChange={onToggleSelectAll}
-                      className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-                    />
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 min-w-[170px] whitespace-nowrap">
-                    Ứng viên từ mới (Token)
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 min-w-[280px] whitespace-nowrap">
-                    Nghĩa AI đề xuất &amp; Từ loại
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 min-w-[340px] whitespace-nowrap">
-                    Ngữ cảnh phụ đề &amp; Video nguồn
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 text-center min-w-[120px] whitespace-nowrap">
-                    Độ tin cậy
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 text-center min-w-[90px] whitespace-nowrap">
-                    Tần suất
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 text-center min-w-[140px] whitespace-nowrap">
-                    Trạng thái
-                  </th>
-                  <th scope="col" className="px-4 py-3.5 text-right min-w-[190px] whitespace-nowrap">
-                    Thao tác
-                  </th>
-                </tr>
-              </thead>
+          <table className="w-full text-left border-collapse table-auto">
+            <thead>
+              <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
+                <th scope="col" className="w-10 px-3 py-3.5 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Chọn tất cả từ vựng"
+                    checked={allSelected}
+                    ref={(input) => {
+                      if (input) input.indeterminate = someSelected;
+                    }}
+                    onChange={onToggleSelectAll}
+                    className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
+                  />
+                </th>
+                <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
+                  Ứng viên từ mới (Token)
+                </th>
+                <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
+                  Nghĩa AI đề xuất &amp; Từ loại
+                </th>
+                <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
+                  Ngữ cảnh &amp; Video nguồn
+                </th>
+                <th scope="col" className="px-2 py-3.5 text-center whitespace-nowrap">
+                  Độ tin cậy
+                </th>
+                <th scope="col" className="px-2 py-3.5 text-center whitespace-nowrap">
+                  Tần suất
+                </th>
+                <th scope="col" className="px-2 py-3.5 text-center whitespace-nowrap">
+                  Trạng thái
+                </th>
+                <th scope="col" className="px-3 py-3.5 text-right whitespace-nowrap">
+                  Thao tác
+                </th>
+              </tr>
+            </thead>
 
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                {candidates.map((item) => {
-                  const isSelected = selectedIds.includes(item.id);
-                  const posInfo = POS_LABELS[item.partOfSpeech] || {
-                    label: "Khác",
-                    short: "Khác",
-                  };
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              {candidates.map((item) => {
+                const isSelected = selectedIds.includes(item.id);
+                const posInfo = POS_LABELS[item.partOfSpeech] || {
+                  label: "Khác",
+                  short: "Khác",
+                };
 
-                  return (
-                    <tr
-                      key={item.id}
-                      className={cn(
-                        "group transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-slate-800/40",
-                        isSelected && "bg-[#5B8267]/5 dark:bg-[#5B8267]/10"
-                      )}
-                    >
-                      <td className="w-12 px-4 py-3.5 align-middle whitespace-nowrap">
-                        <input
-                          type="checkbox"
-                          aria-label={`Chọn từ ${item.token}`}
-                          checked={isSelected}
-                          onChange={() => onToggleSelect(item.id)}
-                          className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-                        />
-                      </td>
+                return (
+                  <tr
+                    key={item.id}
+                    className={cn(
+                      "group transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-slate-800/40",
+                      isSelected && "bg-[#5B8267]/5 dark:bg-[#5B8267]/10"
+                    )}
+                  >
+                    <td className="w-10 px-3 py-3.5 align-middle text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`Chọn từ ${item.token}`}
+                        checked={isSelected}
+                        onChange={() => onToggleSelect(item.id)}
+                        className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
+                      />
+                    </td>
 
-                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                    <td className="px-3 py-3.5 align-middle">
+                      <div className="flex flex-col">
+                        <div className="flex items-baseline gap-2">
+                          <span className="font-japanese font-black text-base text-slate-900 dark:text-white leading-snug">
+                            {item.token}
+                          </span>
+                          {item.reading && item.reading !== item.token && (
+                            <span className="font-japanese text-[11px] text-slate-500 dark:text-slate-400">
+                              【{item.reading}】
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-slate-400 font-mono">
+                          {item.romaji}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="px-3 py-3.5 align-middle">
+                      <div className="flex flex-col gap-1">
+                        <p className="font-semibold text-xs text-slate-800 dark:text-slate-200 line-clamp-1" title={item.vietnameseMeaning}>
+                          {item.vietnameseMeaning}
+                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            {posInfo.short}
+                          </span>
+                          {item.tags.slice(0, 2).map((t) => (
+                            <span
+                              key={t}
+                              className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-800"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-3 py-3.5 align-middle">
+                      <div className="flex flex-col gap-1">
+                        <p className="font-japanese text-[11px] text-slate-700 dark:text-slate-300 line-clamp-1" title={item.context.sentenceJa}>
+                          {item.context.sentenceJa}
+                        </p>
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate max-w-[220px]" title={item.videoTitle}>
+                          <Video className="w-3 h-3 text-[#5B8267] shrink-0" />
+                          <span className="truncate">{item.videoTitle}</span>
+                          <span className="font-mono text-[#5B8267] dark:text-[#7da78c] shrink-0">
+                            [{item.context.timestamp}]
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-2 py-3.5 align-middle text-center whitespace-nowrap">
+                      <div className="flex flex-col items-center justify-center gap-1">
+                        {renderConfidenceBadge(item.confidenceScore)}
+                        {renderDetectionBadge(item.detectionMethod)}
+                      </div>
+                    </td>
+
+                    <td className="px-2 py-3.5 align-middle text-center whitespace-nowrap">
+                      <span className="font-bold text-slate-700 dark:text-slate-300 text-xs">
+                        {item.occurrences}
+                      </span>
+                      <span className="text-[11px] text-slate-400 ml-1 font-medium">lần</span>
+                    </td>
+
+                    <td className="px-2 py-3.5 align-middle text-center whitespace-nowrap">
+                      {renderStatusBadge(item.status)}
+                    </td>
+
+                    <td className="px-3 py-3.5 align-middle text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => onInspect(item)}
-                          className="flex flex-col whitespace-nowrap text-left group/token cursor-pointer"
-                          title="Bấm để xem chi tiết & thẩm định từ này"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+                          title="Vào trang thẩm định chi tiết & quyết định duyệt"
                         >
-                          <div className="flex items-baseline gap-2">
-                            <span className="font-japanese font-extrabold text-base text-slate-900 dark:text-white group-hover/token:text-[#5B8267] dark:group-hover/token:text-[#7da78c] transition-colors leading-snug group-hover/token:underline underline-offset-4">
-                              {item.token}
-                            </span>
-                            {item.reading && item.reading !== item.token && (
-                              <span className="font-japanese text-[11px] text-slate-500 dark:text-slate-400">
-                                【{item.reading}】
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[11px] text-slate-400 font-mono">
-                            {item.romaji}
-                          </span>
+                          <span>Thẩm định</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
                         </button>
-                      </td>
 
-                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                        <div className="flex flex-col gap-1 whitespace-nowrap">
-                          <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                            {item.vietnameseMeaning}
-                          </span>
-                          <div className="flex items-center gap-1.5 whitespace-nowrap">
-                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                              {posInfo.short}
-                            </span>
-                            {item.tags.slice(0, 2).map((t) => (
-                              <span
-                                key={t}
-                                className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-800"
-                              >
-                                {t}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                        <div className="flex flex-col gap-1 whitespace-nowrap">
-                          <p className="font-japanese text-[12px] text-slate-700 dark:text-slate-300 leading-relaxed whitespace-nowrap">
-                            {item.context.sentenceJa.split(item.token).map((part, i, arr) => (
-                              <React.Fragment key={i}>
-                                {part}
-                                {i < arr.length - 1 && (
-                                  <mark className="bg-[#5B8267]/20 text-[#5B8267] dark:text-[#a3c4ad] font-bold px-1 rounded mx-0.5">
-                                    {item.token}
-                                  </mark>
-                                )}
-                              </React.Fragment>
-                            ))}
-                          </p>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400 whitespace-nowrap">
-                            <Video className="w-3.5 h-3.5 shrink-0 text-[#5B8267]" />
-                            <span className="font-medium text-slate-500 dark:text-slate-400" title={item.videoTitle}>
-                              {item.videoTitle}
-                            </span>
-                            <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-semibold">
-                              [{item.context.timestamp}]
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 align-middle text-center whitespace-nowrap">
-                        <div className="flex flex-col items-center justify-center gap-1 whitespace-nowrap">
-                          {renderConfidenceBadge(item.confidenceScore)}
-                          {renderDetectionBadge(item.detectionMethod)}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 align-middle text-center whitespace-nowrap">
-                        <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">
-                          {item.occurrences}
-                        </span>
-                        <span className="text-[11px] text-slate-400 ml-1 font-medium">lần</span>
-                      </td>
-
-                      <td className="px-4 py-3.5 align-middle text-center whitespace-nowrap">
-                        {renderStatusBadge(item.status)}
-                      </td>
-
-                      <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                        {item.status !== "approved" && (
                           <button
                             type="button"
-                            onClick={() => onInspect(item)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#5B8267] hover:border-[#5B8267] dark:hover:border-[#5B8267] text-xs font-semibold transition-all shadow-sm hover:shadow cursor-pointer min-h-[34px]"
-                            title="Mở bảng thẩm định chi tiết & nghe phát âm"
+                            onClick={() => onQuickApprove(item.id)}
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors"
+                            title="Duyệt nhanh vào từ điển"
                           >
-                            <SearchCode className="w-3.5 h-3.5 text-[#5B8267]" />
-                            <span>Thẩm định</span>
+                            <Check className="w-3.5 h-3.5" />
                           </button>
+                        )}
 
-                          {item.status !== "approved" && (
-                            <button
-                              type="button"
-                              onClick={() => onQuickApprove(item.id)}
-                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors cursor-pointer"
-                              title="Duyệt nhanh vào từ điển"
-                            >
-                              <Check className="w-4 h-4" />
-                            </button>
-                          )}
-
-                          {item.status !== "rejected" && (
-                            <button
-                              type="button"
-                              onClick={() => onQuickReject(item.id)}
-                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-colors cursor-pointer"
-                              title="Từ chối (Lỗi Whisper ASR)"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {item.status !== "rejected" && (
+                          <button
+                            type="button"
+                            onClick={() => onQuickReject(item.id)}
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-colors"
+                            title="Từ chối (Lỗi Whisper ASR)"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

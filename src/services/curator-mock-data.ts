@@ -610,3 +610,56 @@ export const INITIAL_OOV_CANDIDATES: OovCandidate[] = [
     curatedAt: "2024-03-12",
   },
 ];
+
+// ── LocalStorage Helpers for Flow 4 OOV Queue ───────────────────────────────
+const OOV_STORAGE_KEY = "rakushu_curator_oov_candidates_v1";
+
+export function getStoredOovCandidates(): OovCandidate[] {
+  if (typeof window === "undefined") {
+    return INITIAL_OOV_CANDIDATES;
+  }
+  try {
+    const raw = localStorage.getItem(OOV_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(OOV_STORAGE_KEY, JSON.stringify(INITIAL_OOV_CANDIDATES));
+      return INITIAL_OOV_CANDIDATES;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed;
+    }
+    return INITIAL_OOV_CANDIDATES;
+  } catch (err) {
+    console.warn("Could not read OOV candidates from localStorage, using defaults:", err);
+    return INITIAL_OOV_CANDIDATES;
+  }
+}
+
+export function getStoredOovCandidateById(id: string): OovCandidate | undefined {
+  const candidates = getStoredOovCandidates();
+  return candidates.find((c) => c.id === id);
+}
+
+export function saveStoredOovCandidates(candidates: OovCandidate[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(OOV_STORAGE_KEY, JSON.stringify(candidates));
+  } catch (err) {
+    console.error("Could not save OOV candidates to localStorage:", err);
+  }
+}
+
+export function updateStoredOovCandidate(updated: OovCandidate): OovCandidate[] {
+  const current = getStoredOovCandidates();
+  const index = current.findIndex((c) => c.id === updated.id);
+  let nextList: OovCandidate[];
+  if (index >= 0) {
+    nextList = [...current];
+    nextList[index] = updated;
+  } else {
+    nextList = [updated, ...current];
+  }
+  saveStoredOovCandidates(nextList);
+  return nextList;
+}
+

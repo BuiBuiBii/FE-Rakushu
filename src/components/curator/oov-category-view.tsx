@@ -19,7 +19,6 @@ import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 interface OovCategoryViewProps {
   candidates: OovCandidate[];
   onSelectCategory: (categoryCode: string) => void;
-  onViewAllWords: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
 }
@@ -27,7 +26,6 @@ interface OovCategoryViewProps {
 export function OovCategoryView({
   candidates,
   onSelectCategory,
-  onViewAllWords,
   searchQuery,
   onSearchChange,
 }: OovCategoryViewProps) {
@@ -101,25 +99,12 @@ export function OovCategoryView({
           />
         </div>
 
-        {/* View Switcher Tabs */}
-        <div className="flex items-center gap-1.5 shrink-0 bg-slate-100 dark:bg-[#0e161e] p-1 rounded-lg border border-slate-200/70 dark:border-slate-800/70">
-          <button
-            type="button"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-[#5B8267] text-white shadow-sm cursor-default"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Xếp theo thể loại ({categoryStats.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onViewAllWords}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
-            title="Xem danh sách bảng phẳng toàn bộ từ vựng"
-          >
-            <Table2 className="w-3.5 h-3.5" />
-            <span>Xem tất cả ({candidates.length} từ)</span>
-          </button>
+        {/* Category count indicator */}
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-[#0e161e] border border-slate-200/70 dark:border-slate-800/70 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+            <span>{categoryStats.length} Thể loại nội dung</span>
+          </span>
         </div>
       </div>
 
