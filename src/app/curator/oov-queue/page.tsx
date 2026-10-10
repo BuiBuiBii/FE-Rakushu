@@ -1,14 +1,27 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { RefreshCw, Sparkles, CheckCircle2, Plus } from "lucide-react";
+import {
+  RefreshCw,
+  Sparkles,
+  CheckCircle2,
+  Plus,
+  ArrowLeft,
+  Layers,
+  Table2,
+  Tag,
+  ChevronRight,
+  Filter,
+} from "lucide-react";
 import { OovKpiCards } from "@/components/curator/oov-kpi-cards";
 import { OovFilterBar } from "@/components/curator/oov-filter-bar";
-import { OovBulkActions } from "@/components/curator/oov-bulk-actions";
+import { OovCurationStudio } from "@/components/curator/oov-curation-studio";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
 import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
 import { OovManualModal } from "@/components/curator/oov-manual-modal";
+import { OovCategoryView } from "@/components/curator/oov-category-view";
 import { INITIAL_OOV_CANDIDATES, INITIAL_OOV_METRICS } from "@/services/curator-mock-data";
+import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 import { OovCandidate, OovFilterState, OovMetrics } from "@/types/curator";
 
 export default function OovQueuePage() {
@@ -17,6 +30,13 @@ export default function OovQueuePage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  // ── Category-first Navigation State ─────────────────────────────────────────
+  // selectedCategoryCode: null = overview grid, "anime" / "vlog" / ... = detail view
+  const [selectedCategoryCode, setSelectedCategoryCode] = useState<string | null>(null);
+  // viewMode: "by_category" (mặc định) | "all_words" (xem toàn bộ bảng phẳng)
+  const [viewMode, setViewMode] = useState<"by_category" | "all_words">("by_category");
+  const [categorySearchQuery, setCategorySearchQuery] = useState<string>("");
 
   // Manual word creation modal state (Flow 4)
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -27,7 +47,7 @@ export default function OovQueuePage() {
     videoTitle?: string;
   }>({});
 
-  // Filter state
+  // Filter state for words
   const [filterState, setFilterState] = useState<OovFilterState>({
     searchQuery: "",
     status: "all",
@@ -46,25 +66,45 @@ export default function OovQueuePage() {
     setFilterState((prev) => ({ ...prev, ...newState }));
   };
 
+  // Find active category details
+  const activeCategory = useMemo(() => {
+    if (!selectedCategoryCode) return null;
+    return (
+      INITIAL_CATEGORIES_DATA.find((c) => c.code === selectedCategoryCode) ||
+      INITIAL_CATEGORIES_DATA[0]
+    );
+  }, [selectedCategoryCode]);
+
+  // Candidates filtered by active category if in category detail mode
+  const currentCategoryCandidates = useMemo(() => {
+    if (viewMode === "all_words" || !selectedCategoryCode) {
+      return candidates;
+    }
+    return candidates.filter(
+      (c) => (c.categoryCode || "vlog") === selectedCategoryCode
+    );
+  }, [candidates, selectedCategoryCode, viewMode]);
+
   // Status counts for filter tabs
   const statusCounts = useMemo(() => {
     return {
-      all: candidates.length,
-      pending: candidates.filter((c) => c.status === "pending").length,
-      in_review: candidates.filter((c) => c.status === "in_review").length,
-      approved: candidates.filter((c) => c.status === "approved").length,
-      rejected: candidates.filter((c) => c.status === "rejected").length,
+      all: currentCategoryCandidates.length,
+      pending: currentCategoryCandidates.filter((c) => c.status === "pending").length,
+      in_review: currentCategoryCandidates.filter((c) => c.status === "in_review").length,
+      approved: currentCategoryCandidates.filter((c) => c.status === "approved").length,
+      rejected: currentCategoryCandidates.filter((c) => c.status === "rejected").length,
     };
-  }, [candidates]);
+  }, [currentCategoryCandidates]);
 
   // Dynamic metrics updated as curator approves/rejects
   const currentMetrics: OovMetrics = useMemo(() => {
-    const pendingCount = candidates.filter((c) => c.status === "pending").length;
-    const approvedCount = candidates.filter((c) => c.status === "approved").length;
-    const rejectedCount = candidates.filter((c) => c.status === "rejected").length;
+    const list = currentCategoryCandidates;
+    const pendingCount = list.filter((c) => c.status === "pending").length;
+    const approvedCount = list.filter((c) => c.status === "approved").length;
+    const rejectedCount = list.filter((c) => c.status === "rejected").length;
     const totalJudged = approvedCount + rejectedCount;
     const precision =
-      totalJudged > 0 ? Math.round((approvedCount / totalJudged) * 1000) / 10 : 89.4;
+      totalJudged > 0 ? Math.round((approvedCount / totalJudged) * 1000) / 10 : 91.5;
 
     return {
       totalPending: pendingCount,
@@ -72,11 +112,11 @@ export default function OovQueuePage() {
       approvedThisWeek: INITIAL_OOV_METRICS.approvedThisWeek + (approvedCount - 1),
       asrArtifactsFiltered: INITIAL_OOV_METRICS.asrArtifactsFiltered + (rejectedCount - 1),
     };
-  }, [candidates]);
+  }, [currentCategoryCandidates]);
 
-  // Filter & sort logic
+  // Filter & sort logic for words list
   const filteredCandidates = useMemo(() => {
-    let result = candidates.filter((item) => {
+    let result = currentCategoryCandidates.filter((item) => {
       // 1. Text search
       if (filterState.searchQuery.trim()) {
         const query = filterState.searchQuery.toLowerCase();
@@ -111,11 +151,11 @@ export default function OovQueuePage() {
       if (filterState.sortBy === "frequency_desc") {
         return b.occurrences - a.occurrences;
       }
-      return 0; // default order
+      return 0;
     });
 
     return result;
-  }, [candidates, filterState]);
+  }, [currentCategoryCandidates, filterState]);
 
   // Selection handlers
   const toggleSelectAll = () => {
@@ -130,6 +170,10 @@ export default function OovQueuePage() {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
     );
+  };
+
+  const handleClearSelection = () => {
+    setSelectedIds([]);
   };
 
   // Bulk actions handlers
@@ -154,7 +198,7 @@ export default function OovQueuePage() {
           ? {
               ...item,
               status: "rejected",
-              rejectionReason: "Lỗi nghe nhầm Whisper ASR (loại bỏ hàng loạt)",
+              rejectionReason: "Từ chối hàng loạt (lọc nhiễu âm thanh / không phù hợp)",
               curatedBy: "Trần Thị Bích",
               curatedAt: "Vừa xong",
             }
@@ -162,11 +206,7 @@ export default function OovQueuePage() {
       )
     );
     setSelectedIds([]);
-    showToast(`Đã loại bỏ ${count} mục từ do lỗi nhận diện âm thanh ASR.`);
-  };
-
-  const handleClearSelection = () => {
-    setSelectedIds([]);
+    showToast(`Đã loại bỏ ${count} mục từ không đạt chuẩn.`);
   };
 
   // Quick single actions
@@ -179,7 +219,7 @@ export default function OovQueuePage() {
           : item
       )
     );
-    showToast(`Đã duyệt mục từ 「${target?.token || ""}」 vào từ điển!`);
+    showToast(`Đã duyệt từ 「${target?.token || ""}」 vào từ điển chính thức!`);
   };
 
   const handleQuickReject = (id: string) => {
@@ -190,7 +230,7 @@ export default function OovQueuePage() {
           ? {
               ...item,
               status: "rejected",
-              rejectionReason: "Lỗi Whisper ASR (loại bỏ trực tiếp)",
+              rejectionReason: "Loại bỏ nhanh bởi Curator",
               curatedBy: "Trần Thị Bích",
               curatedAt: "Vừa xong",
             }
@@ -262,7 +302,12 @@ export default function OovQueuePage() {
   };
 
   const handleSaveManualCandidate = (newCandidate: OovCandidate) => {
-    setCandidates((prev) => [newCandidate, ...prev]);
+    // Assign active category if currently inside a category
+    const withCategory = {
+      ...newCandidate,
+      categoryCode: selectedCategoryCode || newCandidate.categoryCode || "vlog",
+    };
+    setCandidates((prev) => [withCategory, ...prev]);
     showToast(`Đã nạp thành công từ mới「${newCandidate.token}」vào tri thức hệ thống!`);
   };
 
@@ -296,78 +341,179 @@ export default function OovQueuePage() {
         </div>
       )}
 
-      {/* Page Header (Japanese Typography & Clean Minimalism) */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#5B8267] dark:text-[#7da78c]">
-            <span className="font-japanese tracking-normal">「新語・スラング審査キュー」</span>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span>Flow 4: OOV Adaptation</span>
+      {/* ── Page Header (Chỉ hiển thị ở màn hình ngoài tổng quan hoặc bảng xem tất cả) ── */}
+      {selectedCategoryCode === null && (
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#5B8267] dark:text-[#7da78c]">
+              <span className="font-japanese tracking-normal">「新語・スラング審査キュー」</span>
+              <span className="text-slate-300 dark:text-slate-700">•</span>
+              <span>Flow 4: OOV Adaptation</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
+              Hàng đợi duyệt từ mới &amp; Tiếng lóng
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
+              Thẩm định và chuẩn hóa các ứng viên từ vựng ngoài từ điển (Out-of-Vocabulary) do Whisper và GiNZA phát hiện theo từng thể loại nội dung.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
-            Hàng đợi duyệt từ mới &amp; Tiếng lóng
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-            Thẩm định và chuẩn hóa các ứng viên từ vựng ngoài từ điển (Out-of-Vocabulary) do Whisper và GiNZA phát hiện trong video trước khi nạp vào Knowledge Base.
-          </p>
+
+          {/* Action Controls */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleOpenManualModal()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px] cursor-pointer"
+              title="Thêm thủ công từ mới phát hiện trong video"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm từ thủ công</span>
+            </button>
+
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-all min-h-[44px] shadow-sm disabled:opacity-60 cursor-pointer"
+              title="Làm mới hàng đợi từ mới"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
+              <span>{isRefreshing ? "Đang đồng bộ..." : "Đồng bộ hàng đợi"}</span>
+            </button>
+          </div>
         </div>
+      )}
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleOpenManualModal()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px]"
-            title="Thêm thủ công từ mới phát hiện trong video"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm từ thủ công</span>
-          </button>
+      {/* ══════════════════════════════════════════════════════════════════════════
+          CHẾ ĐỘ 1: XẾP THEO THỂ LOẠI (CATEGORY OVERVIEW - TẦNG NGOÀI)
+          ══════════════════════════════════════════════════════════════════════════ */}
+      {viewMode === "by_category" && selectedCategoryCode === null && (
+        <div className="space-y-6">
+          {/* KPI Stats Overview toàn cục */}
+          <OovKpiCards metrics={currentMetrics} />
 
-          <button
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-all min-h-[44px] shadow-sm disabled:opacity-60"
-            title="Làm mới hàng đợi từ mới"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
-            <span>{isRefreshing ? "Đang đồng bộ..." : "Đồng bộ hàng đợi"}</span>
-          </button>
+          {/* Lưới các Thẻ Thể Loại (Category Cards Grid) */}
+          <OovCategoryView
+            candidates={candidates}
+            onSelectCategory={(catCode) => {
+              setSelectedCategoryCode(catCode);
+              setSelectedIds([]);
+            }}
+            onViewAllWords={() => setViewMode("all_words")}
+            searchQuery={categorySearchQuery}
+            onSearchChange={setCategorySearchQuery}
+          />
         </div>
-      </div>
+      )}
 
-      {/* Phần 1: KPI Stats Overview (Cập nhật động theo thao tác duyệt) */}
-      <OovKpiCards metrics={currentMetrics} />
-
-      {/* Phần 2: Thanh công cụ tìm kiếm, Bộ lọc & Thao tác hàng loạt */}
-      <div className="space-y-3">
-        <OovFilterBar
-          filterState={filterState}
-          onFilterChange={handleFilterChange}
-          statusCounts={statusCounts}
+      {/* ══════════════════════════════════════════════════════════════════════════
+          CHẾ ĐỘ 2A: STUDIO DUYỆT TỪ THEO THỂ LOẠI (DEDICATED 2-COLUMN STUDIO - KHÔNG POPUP)
+          ══════════════════════════════════════════════════════════════════════════ */}
+      {selectedCategoryCode !== null && activeCategory && (
+        <OovCurationStudio
+          category={activeCategory}
+          candidates={currentCategoryCandidates}
+          onBackToCategories={() => {
+            setSelectedCategoryCode(null);
+            setViewMode("by_category");
+          }}
+          onUpdateCandidate={handleDrawerSaveAndApprove}
+          onRejectCandidate={handleDrawerReject}
+          onMergeCandidate={handleDrawerMerge}
+          onOpenManualModal={() => handleOpenManualModal()}
         />
+      )}
 
-        {/* Bulk Action Bar (Hiển thị khi có dòng được chọn) */}
-        <OovBulkActions
-          selectedCount={selectedIds.length}
-          onApproveSelected={handleApproveSelected}
-          onRejectSelected={handleRejectSelected}
-          onClearSelection={handleClearSelection}
-        />
-      </div>
+      {/* ══════════════════════════════════════════════════════════════════════════
+          CHẾ ĐỘ 2B: XEM TOÀN BỘ TỪ VỰNG DẠNG BẢNG PHẲNG (KHI CHỌN "XEM TẤT CẢ")
+          ══════════════════════════════════════════════════════════════════════════ */}
+      {viewMode === "all_words" && selectedCategoryCode === null && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Navigation Bar: Quay lại Thể loại + Bộ chuyển thể loại nhanh */}
+          <div className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              {/* Back button to Category Grid */}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategoryCode(null);
+                  setViewMode("by_category");
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Quay lại các Thể loại</span>
+              </button>
 
-      {/* Phần 3: Bảng dữ liệu hàng đợi duyệt từ (OOV Queue Table) */}
-      <OovQueueTable
-        candidates={filteredCandidates}
-        selectedIds={selectedIds}
-        onToggleSelect={toggleSelectOne}
-        onToggleSelectAll={toggleSelectAll}
-        onInspect={handleInspect}
-        onQuickApprove={handleQuickApprove}
-        onQuickReject={handleQuickReject}
-        isLoading={isRefreshing}
-        onRetry={handleRefresh}
-      />
+              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                <Table2 className="w-4 h-4 text-[#5B8267]" />
+                <span>Đang xem toàn bộ từ vựng ({candidates.length} từ)</span>
+              </div>
+            </div>
+
+            {/* Quick Category Switcher Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">
+                Xem theo thể loại:
+              </span>
+              {INITIAL_CATEGORIES_DATA.map((cat) => {
+                const count = candidates.filter((c) => (c.categoryCode || "vlog") === cat.code).length;
+
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategoryCode(cat.code);
+                      setViewMode("by_category");
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
+                  >
+                    <span>{cat.icon}</span>
+                    <span>{cat.nameVi.split(" ")[0]}</span>
+                    <span className="text-[10px] px-1 rounded-full bg-black/10 dark:bg-white/10">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap bg-[#5B8267] text-white shadow-sm cursor-default"
+              >
+                <span>Tất cả</span>
+                <span className="text-[10px] px-1 rounded-full bg-white/20">
+                  {candidates.length}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* KPI Stats Overview */}
+          <OovKpiCards metrics={currentMetrics} />
+
+          {/* Thanh công cụ tìm kiếm & Bộ lọc */}
+          <div className="space-y-3">
+            <OovFilterBar
+              filterState={filterState}
+              onFilterChange={handleFilterChange}
+              statusCounts={statusCounts}
+            />
+          </div>
+
+          {/* Bảng dữ liệu hàng đợi duyệt từ (Dạng thẻ cách nhau thoáng đãng, không có checkbox) */}
+          <OovQueueTable
+            candidates={filteredCandidates}
+            onInspect={handleInspect}
+            onQuickApprove={handleQuickApprove}
+            onQuickReject={handleQuickReject}
+            isLoading={isRefreshing}
+            onRetry={handleRefresh}
+          />
+        </div>
+      )}
 
       {/* Phần 4: Drawer Thẩm định ngữ cảnh & Chỉnh sửa hình thái từ vựng */}
       <OovContextDrawer

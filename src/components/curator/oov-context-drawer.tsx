@@ -546,18 +546,53 @@ export function OovContextDrawer({
           </div>
         </div>
 
-        {/* Footer Modal: Ở DƯỚI GÓC PHẢI LÀ NÚT HỦY VÀ XÁC NHẬN */}
-        <div className="px-6 py-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60 flex items-center justify-between gap-4 shrink-0">
-          <div className="text-xs text-slate-400 hidden sm:block">
-            Nhấn <kbd className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 rounded text-[11px] font-mono">Esc</kbd> để đóng nhanh
+        {/* Footer Modal: Hành động thẩm định (Từ chối, Hủy, Lưu & Duyệt vào từ điển) */}
+        <div className="px-6 py-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          {/* Nhóm nút bên trái: Từ chối từ này */}
+          <div>
+            {isRejecting ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsRejecting(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 transition-colors"
+                >
+                  Quay lại
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const reason = rejectionReason.trim() || "Loại bỏ bởi Curator sau khi thẩm định";
+                    onReject(candidate.id, reason);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/25 transition-all min-h-[44px] cursor-pointer"
+                >
+                  <Ban className="w-4 h-4" />
+                  <span>Xác nhận loại bỏ từ</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRejecting(true);
+                  setIsMerging(false);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/80 bg-rose-50/80 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-all min-h-[44px] cursor-pointer"
+                title="Từ chối từ vựng này do lỗi nhận diện âm thanh ASR hoặc không phù hợp"
+              >
+                <Ban className="w-4 h-4" />
+                <span>Từ chối từ này</span>
+              </button>
+            )}
           </div>
 
-          {/* Cụm nút ở GÓC DƯỚI BÊN PHẢI */}
+          {/* Nhóm nút bên phải: Hủy & Lưu Duyệt */}
           <div className="flex items-center gap-3 ml-auto">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors min-h-[44px]"
+              className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors min-h-[44px] cursor-pointer"
             >
               Hủy
             </button>
@@ -565,10 +600,10 @@ export function OovContextDrawer({
             <button
               type="button"
               onClick={handleSubmitApprove}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px]"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px] cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>Xác nhận</span>
+              <span>Lưu &amp; Duyệt vào từ điển</span>
             </button>
           </div>
         </div>

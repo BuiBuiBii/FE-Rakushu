@@ -97,6 +97,9 @@ function KnowledgeContent() {
   const [liveOovPending, setLiveOovPending] = useState<number | null>(null);
   const handleOovPendingChange = useCallback((n: number) => setLiveOovPending(n), []);
 
+  // Track whether OOV curation studio is active (to hide outer breadcrumbs, header, tabs and KPI cards)
+  const [isOovStudioActive, setIsOovStudioActive] = useState(false);
+
   // Live Dictionary total count (updated by DictionaryTabContent via callback)
   const [liveDictionaryTotal, setLiveDictionaryTotal] = useState<number | null>(null);
   const handleDictionaryTotalChange = useCallback((n: number) => setLiveDictionaryTotal(n), []);
@@ -157,124 +160,129 @@ function KnowledgeContent() {
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
 
-      {/* ── Breadcrumb Navigation ── */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1">
-        <Link
-          href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
-        >
-          <Home className="w-3.5 h-3.5 shrink-0" />
-          <span>Curator</span>
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <Link
-          href="/curator/knowledge"
-          className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
-        >
-          Trung tâm Tri thức &amp; Phản hồi
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span className="font-semibold text-slate-800 dark:text-slate-200">
-          {TAB_CONFIG.find((t) => t.id === activeTab)?.label}
-        </span>
-      </nav>
-
-      {/* ── Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-            Trung tâm Tri thức &amp; Phản hồi Phụ đề
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-              Master Knowledge
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Duyệt từ mới OOV, quản lý từ điển bổ sung và xử lý báo cáo phụ đề học viên trong một trung tâm duy nhất
-          </p>
-        </div>
-      </div>
-
-      {/* ── Tab switcher ── */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-4 sm:gap-6 overflow-x-auto">
-        {TAB_CONFIG.map((tab) => {
-          const Icon = tab.icon;
-          const badgeCount =
-            tab.id === "oov"
-              ? (liveOovPending ?? kpis?.oovPending ?? 28)
-              : tab.id === "dictionary"
-              ? (liveDictionaryTotal ?? kpis?.dictionaryTotal ?? 15240)
-              : (liveReportsPending ?? kpis?.reportsPending ?? 14);
-
-          return (
-            <button
-              key={tab.id}
-              className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${
-                activeTab === tab.id
-                  ? "text-[#5B8267] font-semibold"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-              onClick={() => setActiveTab(tab.id)}
+      {/* ── Outer Navigation, Header, Tabs & KPIs (Tự động ẩn hoàn toàn khi Curator vào Studio duyệt từ) ── */}
+      {(!isOovStudioActive || activeTab !== "oov") && (
+        <>
+          {/* ── Breadcrumb Navigation ── */}
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1">
+            <Link
+              href="/curator/videos"
+              className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{tab.label}</span>
-              {tab.id === "oov" && badgeCount > 0 && (
-                <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                  {badgeCount}
-                </span>
-              )}
-              {tab.id === "dictionary" && (
-                <span className="px-1.5 py-0.5 text-[11px] font-mono font-medium rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                  {(badgeCount / 1000).toFixed(1)}k
-                </span>
-              )}
-              {tab.id === "reports" && badgeCount > 0 && (
-                <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
-                  {badgeCount}
-                </span>
-              )}
-              {activeTab === tab.id && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
-              )}
-            </button>
-          );
-        })}
-      </div>
+              <Home className="w-3.5 h-3.5 shrink-0" />
+              <span>Curator</span>
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <Link
+              href="/curator/knowledge"
+              className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+            >
+              Trung tâm Tri thức &amp; Phản hồi
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
+              {TAB_CONFIG.find((t) => t.id === activeTab)?.label}
+            </span>
+          </nav>
 
-      {/* ── KPI cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {loading || !kpis ? (
-          Array.from({ length: 4 }).map((_, i) => <SkeletonKpi key={i} />)
-        ) : (
-          <>
-            <KpiCard
-              title="Từ mới OOV chờ duyệt"
-              value={liveOovPending ?? kpis.oovPending}
-              subtitle={
-                (liveOovPending ?? kpis.oovPending) === 0
-                  ? "Tất cả đã được thẩm định"
-                  : `${Math.min(kpis.oovUrgent, liveOovPending ?? kpis.oovUrgent)} từ khẩn cấp cần xử lý ngay`
-              }
-              accent={(liveOovPending ?? kpis.oovPending) > 0}
-            />
-            <KpiCard
-              title="Tổng mục từ điển khả dụng"
-              value={(liveDictionaryTotal ?? kpis.dictionaryTotal).toLocaleString()}
-              subtitle="Từ vựng & slang đang hoạt động"
-            />
-            <KpiCard
-              title="Báo cáo phụ đề cần xử lý"
-              value={liveReportsPending ?? kpis.reportsPending}
-              subtitle="Báo cáo từ học viên chờ phản hồi"
-              accent={(liveReportsPending ?? kpis.reportsPending) > 0}
-            />
-            <KpiCard
-              title="Trạng thái đồng bộ FTS5"
-              value={kpis.ftsSynced ? "Synced ✓" : "Out of sync"}
-              subtitle={`${kpis.ftsLatencyMs}ms latency`}
-            />
-          </>
-        )}
-      </div>
+          {/* ── Header ── */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                Trung tâm Tri thức &amp; Phản hồi Phụ đề
+                <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                  Master Knowledge
+                </span>
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Duyệt từ mới OOV, quản lý từ điển bổ sung và xử lý báo cáo phụ đề học viên trong một trung tâm duy nhất
+              </p>
+            </div>
+          </div>
+
+          {/* ── Tab switcher ── */}
+          <div className="flex border-b border-slate-200 dark:border-slate-800 gap-4 sm:gap-6 overflow-x-auto">
+            {TAB_CONFIG.map((tab) => {
+              const Icon = tab.icon;
+              const badgeCount =
+                tab.id === "oov"
+                  ? (liveOovPending ?? kpis?.oovPending ?? 28)
+                  : tab.id === "dictionary"
+                  ? (liveDictionaryTotal ?? kpis?.dictionaryTotal ?? 15240)
+                  : (liveReportsPending ?? kpis?.reportsPending ?? 14);
+
+              return (
+                <button
+                  key={tab.id}
+                  className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${
+                    activeTab === tab.id
+                      ? "text-[#5B8267] font-semibold"
+                      : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  }`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{tab.label}</span>
+                  {tab.id === "oov" && badgeCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                      {badgeCount}
+                    </span>
+                  )}
+                  {tab.id === "dictionary" && (
+                    <span className="px-1.5 py-0.5 text-[11px] font-mono font-medium rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                      {(badgeCount / 1000).toFixed(1)}k
+                    </span>
+                  )}
+                  {tab.id === "reports" && badgeCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                      {badgeCount}
+                    </span>
+                  )}
+                  {activeTab === tab.id && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── KPI cards ── */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {loading || !kpis ? (
+              Array.from({ length: 4 }).map((_, i) => <SkeletonKpi key={i} />)
+            ) : (
+              <>
+                <KpiCard
+                  title="Từ mới OOV chờ duyệt"
+                  value={liveOovPending ?? kpis.oovPending}
+                  subtitle={
+                    (liveOovPending ?? kpis.oovPending) === 0
+                      ? "Tất cả đã được thẩm định"
+                      : `${Math.min(kpis.oovUrgent, liveOovPending ?? kpis.oovUrgent)} từ khẩn cấp cần xử lý ngay`
+                  }
+                  accent={(liveOovPending ?? kpis.oovPending) > 0}
+                />
+                <KpiCard
+                  title="Tổng mục từ điển khả dụng"
+                  value={(liveDictionaryTotal ?? kpis.dictionaryTotal).toLocaleString()}
+                  subtitle="Từ vựng & slang đang hoạt động"
+                />
+                <KpiCard
+                  title="Báo cáo phụ đề cần xử lý"
+                  value={liveReportsPending ?? kpis.reportsPending}
+                  subtitle="Báo cáo từ học viên chờ phản hồi"
+                  accent={(liveReportsPending ?? kpis.reportsPending) > 0}
+                />
+                <KpiCard
+                  title="Trạng thái đồng bộ FTS5"
+                  value={kpis.ftsSynced ? "Synced ✓" : "Out of sync"}
+                  subtitle={`${kpis.ftsLatencyMs}ms latency`}
+                />
+              </>
+            )}
+          </div>
+        </>
+      )}
 
       {/* ── Tab content ── */}
       <div>
@@ -287,6 +295,7 @@ function KnowledgeContent() {
                 initialCandidateId={candidateId}
                 onPendingCountChange={handleOovPendingChange}
                 onPromoteToDictionary={handlePromoteToDictionary}
+                onStudioActiveChange={setIsOovStudioActive}
               />
             )}
             {activeTab === "dictionary" && (

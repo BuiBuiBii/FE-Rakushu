@@ -11,6 +11,8 @@ import {
   DailySessionData,
 } from "@/types/profile";
 
+export type { LearnerSeries };
+
 export const MOCK_USER_PROFILE: UserProfile = {
   name: "Minh Hạnh",
   avatar:
