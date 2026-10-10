@@ -1,80 +1,93 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
 import { Bookmark, Zap, ArrowRight } from "lucide-react";
 import { SavedVocabularyItem } from "@/types/discovery";
 
 interface SrsReviewCardProps {
-  items: SavedVocabularyItem[];
-  reviewCount?: number;
+  items?: SavedVocabularyItem[];
 }
 
-export function SrsReviewCard({
-  items,
-  reviewCount = 3,
-}: SrsReviewCardProps) {
+export function SrsReviewCard({ items = [] }: SrsReviewCardProps) {
+  // Split items into 2 rows and duplicate for smooth continuous marquee
+  const { row1Items, row2Items } = useMemo(() => {
+    if (!items || items.length === 0) return { row1Items: [], row2Items: [] };
+
+    const half = Math.ceil(items.length / 2);
+    let list1 = items.slice(0, half);
+    let list2 = items.slice(half);
+    if (list2.length === 0) list2 = [...list1];
+
+    while (list1.length < 8) list1 = [...list1, ...list1];
+    while (list2.length < 8) list2 = [...list2, ...list2];
+
+    return {
+      row1Items: [...list1, ...list1],
+      row2Items: [...list2, ...list2],
+    };
+  }, [items]);
+
   return (
-    <div className="w-full bg-white border border-slate-200/90 rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between transition-all">
-      <div className="space-y-3.5">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Bookmark className="w-4 h-4 text-[#E8A33D] fill-[#E8A33D]" />
-            <h3 className="text-base font-extrabold text-[#2d3436] tracking-tight">
-              Các items đã lưu gần đây
-            </h3>
-          </div>
-          <span className="text-xs font-semibold text-slate-500">
-            {reviewCount} từ cần ôn
-          </span>
+    <div className="w-full h-full bg-white border border-slate-200/90 rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between gap-5 transition-all overflow-hidden">
+      {/* 1. Header: Ôn tập từ vựng SRS bên trái + Nút Review Now màu vàng ở góc trên bên phải */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <Bookmark className="w-4 h-4 text-[#E8A33D] fill-[#E8A33D]" />
+          <h3 className="text-base font-extrabold text-[#2d3436] tracking-tight">
+            Ôn tập từ vựng SRS
+          </h3>
         </div>
 
-        {/* 3 Saved Items List */}
-        <div className="space-y-2.5">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100 hover:border-slate-200 hover:bg-slate-50 transition-all"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-sm font-extrabold text-[#2d3436]">
-                    {item.word}
-                  </span>
-                  <span className="text-xs text-slate-400 font-medium">
-                    【{item.reading}】
-                  </span>
-                </div>
-                <span className="text-[10px] font-semibold text-slate-400 bg-white px-2 py-0.5 rounded-md border border-slate-200 shrink-0">
-                  {item.timestamp}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 font-normal mt-1 leading-snug">
-                {item.meaning}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Action Button & SM-2 Note */}
-      <div className="pt-4 space-y-2">
         <Link
           href="/srs"
-          className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#E8A33D] to-amber-500 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs md:text-sm flex items-center justify-center gap-2 shadow-md shadow-[#E8A33D]/25 transition-all group"
+          className="py-1.5 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-[#E8A33D] to-amber-500 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-sm shadow-[#E8A33D]/25 transition-all group shrink-0"
         >
-          <Zap className="w-4 h-4 fill-slate-950 stroke-1" />
-          <span>Review Now (Chọn từ &amp; Ôn tập SRS)</span>
-          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          <Zap className="w-3.5 h-3.5 fill-slate-950 stroke-1" />
+          <span>Review Now</span>
+          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
         </Link>
+      </div>
 
-        <p className="text-[11px] text-slate-400 text-center font-medium flex items-center justify-center gap-1">
-          <span className="text-amber-500">⚡</span>
-          <span>Tính điểm Spaced Repetition (SM-2) tự động</span>
-        </p>
+      {/* 2. 2 Hàng thẻ từ vựng lướt mượt mà không bị cụt chữ (Right to Left) */}
+      <div className="relative w-full overflow-hidden my-auto py-2 space-y-2.5 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
+        {/* Row 1 */}
+        {row1Items.length > 0 && (
+          <div className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing">
+            {row1Items.map((item, idx) => (
+              <div
+                key={`r1-${item.id}-${idx}`}
+                className="h-13 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
+                title={`${item.word} 【${item.reading}】`}
+              >
+                <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
+                  {item.word}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Row 2 */}
+        {row2Items.length > 0 && (
+          <div
+            className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing"
+            style={{ animationDuration: "28s" }}
+          >
+            {row2Items.map((item, idx) => (
+              <div
+                key={`r2-${item.id}-${idx}`}
+                className="h-13 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
+                title={`${item.word} 【${item.reading}】`}
+              >
+                <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
+                  {item.word}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
 }
-

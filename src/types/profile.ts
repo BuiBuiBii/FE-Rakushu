@@ -17,10 +17,13 @@ export interface UserProfile {
   jlptTarget?: JLPTLevel; // Tùy chọn để tương thích ngược
   streakDays: number;
   rankBadge: string; // e.g. "Hạng Vàng"
-  totalImmersionHours: number; // e.g. 124
+  totalImmersionHours: number; // e.g. 348 giờ
+  totalVocabLearned?: number; // e.g. 3420 từ
+  totalShadowingCount?: number; // e.g. 48 lần shadowing với các learner khác
   joinedDate?: string;
   email?: string;
   interests?: string[]; // IDs of genres the user is interested in, e.g. ["anime", "vlog", "culture"]
+  subscriptionPlan?: string; // e.g. "Immersion Pro"
 }
 
 export interface GenreWatchStat {
@@ -132,6 +135,25 @@ export interface LearnerSeries {
   createdAt: string;
   videoIds: string[];
   accentColor?: "matcha" | "sky" | "amber";
+}
+
+export interface DailySessionActivity {
+  id: string;
+  name: string;
+  category: "video" | "srs" | "shadowing" | "grammar";
+  minutes: number;
+  percentage: number;
+  color: string;
+  details: string;
+}
+
+export interface DailySessionData {
+  date: string;
+  totalMinutes: number;
+  targetMinutes: number;
+  completedSessions: number;
+  wordsLearned: number;
+  activities: DailySessionActivity[];
 }
 
 

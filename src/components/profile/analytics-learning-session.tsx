@@ -7,16 +7,26 @@ import { ContentCategoryInterests } from "@/components/profile/content-category-
 
 interface AnalyticsLearningSessionProps {
   profile: UserProfile;
+  isEditing?: boolean;
+  draftLevel?: JLPTLevel;
+  draftInterests?: string[];
   onUpdateCurrentLevel?: (newLevel: JLPTLevel) => void;
   onUpdateTargetLevel?: (newTarget: JLPTLevel) => void;
+  onToggleInterest?: (interestId: string) => void;
 }
 
 export const AnalyticsLearningSession: React.FC<AnalyticsLearningSessionProps> = ({
   profile,
+  isEditing = false,
+  draftLevel,
+  draftInterests,
   onUpdateCurrentLevel,
   onUpdateTargetLevel,
+  onToggleInterest,
 }) => {
   const handleUpdate = onUpdateCurrentLevel || onUpdateTargetLevel;
+  const activeLevel = isEditing && draftLevel ? draftLevel : (profile.currentLevel || "N2");
+  const activeInterests = isEditing && draftInterests ? draftInterests : (profile.interests || []);
 
   return (
     <section className="space-y-6">
@@ -24,12 +34,17 @@ export const AnalyticsLearningSession: React.FC<AnalyticsLearningSessionProps> =
       <div className="space-y-6">
         {/* 1. Bar Chart: Current Level N5 -> N1 (As designed in Boss's sketch) */}
         <TargetLevelBarChart
-          currentLevel={profile.currentLevel || "N2"}
+          currentLevel={activeLevel}
+          isEditing={isEditing}
           onSelectCurrentLevel={handleUpdate}
         />
 
         {/* 2. Content Category / Interests: #1, #2, #3 + Edit (As designed in Boss's sketch) */}
-        <ContentCategoryInterests />
+        <ContentCategoryInterests
+          isEditing={isEditing}
+          selectedInterestIds={activeInterests}
+          onToggleInterest={onToggleInterest}
+        />
       </div>
     </section>
   );

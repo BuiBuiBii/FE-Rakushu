@@ -4,12 +4,12 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Home,
   Layers,
   ListVideo,
   BookOpen,
   Tv,
   BrainCircuit,
+  AlertCircle,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -19,13 +19,6 @@ interface SidebarNavProps {
 }
 
 export const SIDEBAR_NAV_ITEMS: NavItem[] = [
-  {
-    id: "home",
-    label: "Trang chủ",
-    subtitle: "Bảng điều khiển chính",
-    href: "/",
-    icon: Home,
-  },
   {
     id: "video_library",
     label: "Kho Video",
@@ -69,6 +62,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     href: "/watch/demo",
     icon: Tv,
   },
+  {
+    id: "issues",
+    label: "Báo cáo sự cố",
+    subtitle: "Góp ý & Hỗ trợ",
+    href: "/issues",
+    icon: AlertCircle,
+  },
 ];
 
 export function SidebarNav({ isCollapsed }: SidebarNavProps) {
@@ -80,8 +80,12 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
         const Icon = item.icon;
         // Active state with precise routing for sub-features
         const isActive = (() => {
-          if (item.href === "/") {
-            return pathname === "/" || pathname === "";
+          if (item.href === "/video_library") {
+            return (
+              pathname === "/video_library" ||
+              pathname === "/" ||
+              pathname.startsWith("/video_library/")
+            );
           }
           if (item.href === "/srs") {
             // Only active for /srs and /srs/quiz (direct review flow), NOT /srs/flashcards

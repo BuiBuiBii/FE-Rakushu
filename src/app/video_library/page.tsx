@@ -8,11 +8,14 @@ import { StreakBanner } from "@/components/video/streak-banner";
 import { SrsReviewCard } from "@/components/video/srs-review-card";
 import { CategoryFilterBar } from "@/components/video/category-filter-bar";
 import { VideoSection } from "@/components/video/video-section";
+import { HeroFeaturedSection } from "@/components/video/hero-featured-section";
 import {
   CATEGORY_FILTERS,
   DISCOVERY_SECTIONS,
   DETAILED_STREAK_DATA,
   RECENT_SAVED_ITEMS,
+  HERO_VIDEO_DATA,
+  HERO_RECOMMENDED_VIDEOS,
 } from "@/services/discovery-data";
 import { useRouter } from "next/navigation";
 import { DiscoveryTab } from "@/types/discovery";
@@ -63,34 +66,43 @@ export default function VideoDiscoveryPage() {
 
   return (
     <div className="space-y-6 pb-16">
-      {/* 1. Header Search & User Account Pill */}
-      <HeaderSearch onSearch={setSearchQuery} />
+      {/* 1. Header: Notifications + User Account Pill */}
+      <HeaderSearch />
 
-      {/* 2. Page Title ("Học qua video"), Nav Tabs & Import Video Button */}
-      <NavTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        onImportClick={() => setIsImportModalOpen(true)}
-      />
 
-      {/* 3. Streak Banner & SRS Review Card (Side-by-side) */}
+      {/* 3. Streak Banner & SRS Review Card (Nằm ở trên) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 xl:col-span-7 flex">
           <StreakBanner data={DETAILED_STREAK_DATA} />
         </div>
         <div className="lg:col-span-5 xl:col-span-5 flex">
-          <SrsReviewCard items={RECENT_SAVED_ITEMS} reviewCount={3} />
+          <SrsReviewCard items={RECENT_SAVED_ITEMS} />
         </div>
       </div>
 
-      {/* 4. Category Filter Chips */}
+      {/* 4. Hero Section (Nằm ở giữa: Khung video hiện phụ đề tiếng Nhật + 3 video card chuẩn thư viện) */}
+      <HeroFeaturedSection
+        heroVideo={HERO_VIDEO_DATA}
+        recommendedVideos={HERO_RECOMMENDED_VIDEOS}
+      />
+
+      {/* 5. Category Filter Chips (Bên trái) & 3 Sub-tabs Thư viện/Khám phá/Shorts (Bên phải, nằm ở trên) */}
       <CategoryFilterBar
         categories={CATEGORY_FILTERS}
         activeCategoryId={activeCategory}
         onSelectCategory={setActiveCategory}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
       />
 
-      {/* 5. Discovery Sections (Nhập môn, Ngữ pháp & Đọc, Nghe & Media, Playlist) */}
+      {/* 6. Thanh search kéo dài (Bên trái dưới góc tab thể loại) & Nút Import Video (Bên phải ở dưới) */}
+      <NavTabs
+        searchQuery={searchQuery}
+        onSearch={setSearchQuery}
+        onImportClick={() => setIsImportModalOpen(true)}
+      />
+
+      {/* 7. Discovery Sections (Nhập môn, Ngữ pháp & Đọc, Nghe & Media, Playlist) */}
       <div className="space-y-10 pt-2">
         {filteredSections.length > 0 ? (
           filteredSections.map((section) => (

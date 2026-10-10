@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { PricingHeader } from "@/components/subscription/pricing-header";
 import { PricingCard } from "@/components/subscription/pricing-card";
 import { PricingCompareModal } from "@/components/subscription/pricing-compare-modal";
@@ -11,11 +12,16 @@ import {
 import { BillingCycle } from "@/types/subscription";
 
 export default function SubscriptionPage() {
+  const router = useRouter();
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
 
+  useEffect(() => {
+    router.prefetch("/payment");
+  }, [router]);
+
   const handleSelectPlan = (planId: string) => {
-    alert(`Bạn đã chọn gói: ${planId.toUpperCase()} (${billingCycle === "yearly" ? "Theo năm" : "Theo tháng"})`);
+    router.push(`/payment?plan=${planId}&cycle=${billingCycle}`);
   };
 
   return (

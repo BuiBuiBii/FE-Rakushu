@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Check, Sparkles } from "lucide-react";
+import { motion } from "framer-motion";
 import { BillingCycle, PricingPlan } from "@/types/subscription";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { cn } from "@/lib/utils";
@@ -89,17 +90,20 @@ export function PricingCard({
 
       {/* CTA Button */}
       <div className="pt-8 mt-auto">
-        <button
+        <motion.button
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ type: "spring", stiffness: 400, damping: 25 }}
           onClick={() => onSelectPlan?.(plan.id)}
           className={cn(
-            "w-full py-3.5 px-6 rounded-2xl font-extrabold text-sm transition-all duration-200 active:scale-[0.98]",
+            "w-full py-3.5 px-6 rounded-2xl font-extrabold text-sm transition-colors duration-200 cursor-pointer flex items-center justify-center gap-2",
             plan.ctaVariant === "solid"
               ? "bg-[#385e45] hover:bg-[#2d4d38] text-white shadow-md shadow-[#385e45]/20"
               : "bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 shadow-2xs"
           )}
         >
-          {plan.ctaLabel}
-        </button>
+          <span>{plan.ctaLabel}</span>
+        </motion.button>
       </div>
     </div>
   );
