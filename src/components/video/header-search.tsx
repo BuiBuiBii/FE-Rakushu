@@ -1,38 +1,58 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
+import { MOCK_USER_PROFILE } from "@/services/profile-data";
 
 interface HeaderSearchProps {
   onSearch?: (query: string) => void;
+  userName?: string;
 }
 
-export function HeaderSearch({ onSearch }: HeaderSearchProps) {
+export function HeaderSearch({
+  onSearch,
+  userName = MOCK_USER_PROFILE.name,
+}: HeaderSearchProps) {
   return (
-    <header className="w-full flex items-center justify-end gap-4 py-3">
-      {/* Right Actions: Notification + User Account Pill */}
+    <header className="w-full flex items-center justify-between gap-4 py-2 sm:py-3 font-sans">
+      {/* Bên trái: Lời chào người dùng (Nằm ở trên AI Usage Track và ngang hàng với profile User Account) */}
+      <div className="flex items-center gap-2">
+        <h1 className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-neutral-100 tracking-tight flex items-center gap-2">
+          <span>
+            Chào bạn{" "}
+            <span className="text-[#5B8267] dark:text-[#7da78c]">
+              {userName}
+            </span>
+          </span>
+
+        </h1>
+      </div>
+
+      {/* Bên phải: Nút thông báo + Profile User Account Pill */}
       <div className="flex items-center gap-3">
         <button
           aria-label="Notifications"
-          className="relative p-2.5 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 transition-colors shadow-sm cursor-pointer"
+          className="relative p-2.5 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-colors shadow-xs cursor-pointer"
         >
           <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-800"></span>
         </button>
 
         <Link
           href="/profile"
-          className="flex items-center gap-3 pl-3 py-1.5 pr-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 shadow-sm cursor-pointer transition-all hover:border-[#5B8267]/50 active:scale-98"
+          className="flex items-center gap-3 pl-3 py-1.5 pr-2 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-xs cursor-pointer transition-all hover:border-[#5B8267]/50 active:scale-98"
           title="Trang cá nhân & thống kê"
         >
           <div className="text-right leading-tight">
-            <p className="text-xs font-bold text-slate-800">User Account</p>
+            <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              User Account
+            </p>
             <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
               N3 LEARNER
             </p>
           </div>
-          <div className="w-8 h-8 rounded-full bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-800 text-xs font-bold overflow-hidden">
+          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-emerald-800 dark:text-emerald-300 text-xs font-bold overflow-hidden">
             <span className="text-sm">👤</span>
           </div>
         </Link>
