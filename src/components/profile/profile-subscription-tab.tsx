@@ -151,9 +151,9 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         {/* Divider */}
         <div className="border-t border-slate-100 dark:border-neutral-800 my-6" />
 
-        {/* Bottom Row: 3 columns information */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs">
-          {/* Col 1: Thanh toán hàng tháng */}
+        {/* Bottom Row: Thanh toán hàng tháng bên trái, Hạn sử dụng góc bên phải */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 text-xs">
+          {/* Bên trái: Thanh toán hàng tháng */}
           <div>
             <span className="text-slate-400 dark:text-slate-500 block">
               Thanh toán hàng tháng
@@ -166,26 +166,13 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             </div>
           </div>
 
-          {/* Col 2: Gia hạn tiếp theo */}
-          <div>
+          {/* Góc bên phải: Hạn sử dụng */}
+          <div className="sm:text-right">
             <span className="text-slate-400 dark:text-slate-500 block">
-              Gia hạn tiếp theo
+              Hạn sử dụng
             </span>
-            <div className="text-base font-bold text-[#2D3436] dark:text-white mt-1.5">
+            <div className="text-2xl sm:text-3xl font-bold text-[#2D3436] dark:text-white mt-1.5">
               25/10/2026
-            </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Tự động gia hạn đang bật
-            </p>
-          </div>
-
-          {/* Col 3: Phương thức thanh toán */}
-          <div>
-            <span className="text-slate-400 dark:text-slate-500 block">
-              Phương thức thanh toán
-            </span>
-            <div className="text-base font-bold text-[#2D3436] dark:text-white mt-1.5">
-              Ví MoMo •••• 9012
             </div>
           </div>
         </div>
