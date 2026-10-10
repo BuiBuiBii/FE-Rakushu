@@ -89,10 +89,10 @@ export default function MyVideosPage() {
       prev.map((v) =>
         v.id === id
           ? {
-              ...v,
-              status: "canceled",
-              cancelReason: "Người dùng đã chủ động hủy yêu cầu.",
-            }
+            ...v,
+            status: "canceled",
+            cancelReason: "Người dùng đã chủ động hủy yêu cầu.",
+          }
           : v
       )
     );
@@ -104,13 +104,13 @@ export default function MyVideosPage() {
       prev.map((v) =>
         v.id === id
           ? {
-              ...v,
-              status: "pending_review",
-              rejectReason: undefined,
-              curatorFeedback: undefined,
-              processingStage: "Đã gửi lại yêu cầu: Đang chờ Curator thẩm định lại",
-              importedAt: "Vừa xong",
-            }
+            ...v,
+            status: "pending_review",
+            rejectReason: undefined,
+            curatorFeedback: undefined,
+            processingStage: "Đã gửi lại yêu cầu: Đang chờ Curator thẩm định lại",
+            importedAt: "Vừa xong",
+          }
           : v
       )
     );
@@ -128,31 +128,68 @@ export default function MyVideosPage() {
     type: "url" | "upload";
     value: string;
     file?: File;
+    files?: File[];
     category?: string;
     description?: string;
   }) => {
-    const randomReqNumber = `REQ-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    const newVideo: ImportedVideo = {
-      id: `imp-${Date.now()}`,
-      requestId: randomReqNumber,
-      title:
-        data.type === "url"
-          ? "Video tiếng Nhật mới nhập từ URL"
-          : data.file?.name || "Video mới tải lên",
-      japaneseTitle: "新規インポート動画・キュレーター審査中",
-      sourceUrl: data.type === "url" ? data.value : undefined,
-      sourceType: data.type,
-      fileName: data.type === "upload" ? data.value : undefined,
-      thumbnail:
-        "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80",
-      category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
-      description: data.description,
-      status: "pending_review",
-      processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền (Flow 1)",
-      importedAt: "Vừa xong",
-    };
+    const thumbnails = [
+      "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80",
+      "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=800&auto=format&fit=crop&q=80",
+      "https://images.unsplash.com/photo-1536098561742-ca998e48cbcc?w=800&auto=format&fit=crop&q=80",
+      "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=800&auto=format&fit=crop&q=80",
+    ];
 
-    setVideos((prev) => [newVideo, ...prev]);
+    const filesToImport =
+      data.files && data.files.length > 0
+        ? data.files
+        : data.file
+          ? [data.file]
+          : [];
+
+    if (filesToImport.length > 0) {
+      const newVideos: ImportedVideo[] = filesToImport.map((f, idx) => {
+        const randomReqNumber = `REQ-2026-${Math.floor(1000 + Math.random() * 9000)}-${idx + 1}`;
+        const cleanName = f.name.replace(/\.[^/.]+$/, "");
+        return {
+          id: `imp-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          requestId: randomReqNumber,
+          title: cleanName || f.name,
+          japaneseTitle: "新規インポート動画・キュレーター審査中",
+          sourceType: "upload",
+          fileName: f.name,
+          thumbnail: thumbnails[idx % thumbnails.length],
+          category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
+          description: data.description,
+          status: "pending_review",
+          processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền (Flow 1)",
+          importedAt: "Vừa xong",
+        };
+      });
+
+      setVideos((prev) => [...newVideos, ...prev]);
+    } else {
+      const randomReqNumber = `REQ-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      const newVideo: ImportedVideo = {
+        id: `imp-${Date.now()}`,
+        requestId: randomReqNumber,
+        title:
+          data.type === "url"
+            ? "Video tiếng Nhật mới nhập từ URL"
+            : "Video mới tải lên",
+        japaneseTitle: "新規インポート動画・キュレーター審査中",
+        sourceUrl: data.type === "url" ? data.value : undefined,
+        sourceType: data.type,
+        fileName: data.type === "upload" ? data.value : undefined,
+        thumbnail: thumbnails[0],
+        category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
+        description: data.description,
+        status: "pending_review",
+        processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền (Flow 1)",
+        importedAt: "Vừa xong",
+      };
+
+      setVideos((prev) => [newVideo, ...prev]);
+    }
   };
 
   return (
@@ -229,22 +266,20 @@ export default function MyVideosPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("all")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
-              statusFilter === "all"
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${statusFilter === "all"
                 ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
+              }`}
           >
             Tất cả ({stats.total})
           </button>
           <button
             type="button"
             onClick={() => setStatusFilter("pending_review")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
-              statusFilter === "pending_review"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "pending_review"
                 ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
                 : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
-            }`}
+              }`}
           >
             <Clock className="w-3.5 h-3.5" />
             <span>Đang kiểm tra ({stats.pendingReview})</span>
@@ -252,11 +287,10 @@ export default function MyVideosPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("approved")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
-              statusFilter === "approved"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "approved"
                 ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25"
                 : "bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/30 hover:bg-emerald-100"
-            }`}
+              }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Đã duyệt ({stats.approved})</span>
@@ -264,11 +298,10 @@ export default function MyVideosPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("rejected")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
-              statusFilter === "rejected"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "rejected"
                 ? "bg-rose-600 text-white shadow-2xs shadow-rose-600/25"
                 : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/30 hover:bg-rose-100"
-            }`}
+              }`}
           >
             <XCircle className="w-3.5 h-3.5" />
             <span>Bị từ chối ({stats.rejected})</span>

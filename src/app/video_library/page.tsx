@@ -86,19 +86,19 @@ export default function VideoDiscoveryPage() {
         recommendedVideos={HERO_RECOMMENDED_VIDEOS}
       />
 
-      {/* 5. Category Filter Chips & Search Bar */}
+      {/* 5. Category Filter Chips (Bên trái) & 3 Sub-tabs Thư viện/Khám phá/Shorts (Bên phải, nằm ở trên) */}
       <CategoryFilterBar
         categories={CATEGORY_FILTERS}
         activeCategoryId={activeCategory}
         onSelectCategory={setActiveCategory}
-        searchQuery={searchQuery}
-        onSearch={setSearchQuery}
-      />
-
-      {/* 6. Sub-tabs (Thư viện, Khám phá, Shorts) & Import Video Button */}
-      <NavTabs
         activeTab={activeTab}
         onTabChange={setActiveTab}
+      />
+
+      {/* 6. Thanh search kéo dài (Bên trái dưới góc tab thể loại) & Nút Import Video (Bên phải ở dưới) */}
+      <NavTabs
+        searchQuery={searchQuery}
+        onSearch={setSearchQuery}
         onImportClick={() => setIsImportModalOpen(true)}
       />
 

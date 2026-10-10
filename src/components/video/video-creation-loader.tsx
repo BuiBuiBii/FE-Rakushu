@@ -6,11 +6,13 @@ import { cn } from "@/lib/utils";
 
 interface VideoCreationLoaderProps {
   category?: string;
+  fileCount?: number;
   onComplete?: () => void;
 }
 
 export function VideoCreationLoader({
   category = "Podcast",
+  fileCount = 1,
   onComplete,
 }: VideoCreationLoaderProps) {
   const [isSuccess, setIsSuccess] = useState(false);
@@ -79,7 +81,13 @@ export function VideoCreationLoader({
               isSuccess ? "text-emerald-700 animate-fadeIn" : "text-[#1e293b]"
             )}
           >
-            {isSuccess ? "Đã đăng video thành công" : "Đang đăng video"}
+            {isSuccess
+              ? fileCount > 1
+                ? `Đã gửi ${fileCount} video thành công`
+                : "Đã đăng video thành công"
+              : fileCount > 1
+              ? `Đang gửi ${fileCount} video...`
+              : "Đang đăng video"}
           </h3>
         </div>
 

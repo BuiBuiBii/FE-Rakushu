@@ -85,52 +85,52 @@ const CircularProgress: React.FC<{
   valueText,
   unitText,
 }) => {
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+    const radius = (size - strokeWidth) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference - (percentage / 100) * circumference;
 
-  return (
-    <div
-      className="relative flex items-center justify-center shrink-0"
-      style={{ width: size, height: size }}
-    >
-      <svg
-        className="w-full h-full -rotate-90 transform"
-        viewBox={`0 0 ${size} ${size}`}
+    return (
+      <div
+        className="relative flex items-center justify-center shrink-0"
+        style={{ width: size, height: size }}
       >
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke="currentColor"
-          strokeWidth={strokeWidth}
-          className="text-slate-100 dark:text-slate-800"
-          fill="transparent"
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={color}
-          strokeWidth={strokeWidth}
-          strokeDasharray={circumference}
-          strokeDashoffset={strokeDashoffset}
-          strokeLinecap="round"
-          className="transition-all duration-700 ease-out"
-          fill="transparent"
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
-        <span className="text-xs sm:text-[13px] font-black text-slate-900 dark:text-white leading-none">
-          {valueText}
-        </span>
-        <span className="text-[10px] font-semibold text-slate-400 leading-tight mt-1">
-          {unitText}
-        </span>
+        <svg
+          className="w-full h-full -rotate-90 transform"
+          viewBox={`0 0 ${size} ${size}`}
+        >
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke="currentColor"
+            strokeWidth={strokeWidth}
+            className="text-slate-100 dark:text-slate-800"
+            fill="transparent"
+          />
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            className="transition-all duration-700 ease-out"
+            fill="transparent"
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
+          <span className="text-xs sm:text-[13px] font-black text-slate-900 dark:text-white leading-none">
+            {valueText}
+          </span>
+          <span className="text-[10px] font-semibold text-slate-400 leading-tight mt-1">
+            {unitText}
+          </span>
+        </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
 
 export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   profile,
@@ -165,8 +165,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
       <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Góc trên cùng bên phải: Badge Subscription mà người dùng đã mua */}
-      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
+      {/* Góc trên cùng bên phải: Badge Subscription & Hai nút Hủy / Lưu được kéo xuống dưới badge sang bên phải */}
+      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20 flex flex-col items-end gap-3">
         <button
           type="button"
           onClick={onSelectSubscriptionTab}
@@ -189,6 +189,28 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             PRO
           </span>
         </button>
+
+        {/* Hai nút Hủy và Lưu thay đổi được kéo xuống dưới badge Immersion Pro và căn sát sang bên phải */}
+        {isEditing && (
+          <div className="flex items-center gap-2 pt-1 animate-in fade-in duration-200">
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs transition-all active:scale-98 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Hủy</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSaveEdit}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4d7057] text-white font-extrabold text-xs shadow-md shadow-[#5B8267]/25 hover:shadow-lg transition-all active:scale-98 cursor-pointer"
+            >
+              <Check className="w-3.5 h-3.5 stroke-[3]" />
+              <span>Lưu thay đổi</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
@@ -242,7 +264,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           {/* Hàng trên: Họ tên, Giới thiệu + Nút Lưu/Hủy khi edit */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-center md:text-left">
             {isEditing ? (
-              <div className="space-y-2 flex-1 max-w-xl mx-auto md:mx-0">
+              <div className="space-y-2 flex-1 max-w-xl mx-auto md:mx-0 sm:pr-48 md:pr-56">
                 <div>
                   <label className="text-[11px] font-bold text-[#5B8267] flex items-center gap-1 mb-1 justify-center md:justify-start">
                     <Edit3 className="w-3 h-3" />
@@ -278,28 +300,6 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-medium leading-relaxed max-w-2xl">
                   {profile.bio}
                 </p>
-              </div>
-            )}
-
-            {/* Actions khi edit */}
-            {isEditing && (
-              <div className="shrink-0 flex items-center justify-center sm:justify-end gap-2 pt-1 sm:mr-44">
-                <button
-                  type="button"
-                  onClick={onCancelEdit}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs transition-all active:scale-98 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Hủy</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onSaveEdit}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d7057] text-white font-extrabold text-xs shadow-md shadow-[#5B8267]/25 hover:shadow-lg transition-all active:scale-98 cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  <span>Lưu thay đổi</span>
-                </button>
               </div>
             )}
           </div>

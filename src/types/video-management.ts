@@ -2,6 +2,7 @@ export type VideoProcessingStatus =
   | "pending_review" // Đang kiểm tra (Chờ Curator duyệt bản quyền & cấu hình)
   | "approved"       // Đã duyệt (Sẵn sàng vào học)
   | "rejected"       // Bị từ chối (Curator từ chối nạp video kèm lý do)
+  | "processing"     // Đang xử lý
   | "completed"      // Alias tương đương approved
   | "canceled";      // Đã hủy bởi người dùng
 
