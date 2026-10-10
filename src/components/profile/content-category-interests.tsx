@@ -558,7 +558,7 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
                         </p>
 
                         <div className="pt-1 flex items-center gap-2 flex-wrap">
-                          {series.tags.map((tag, tIdx) => (
+                          {series.tags.map((tag: string, tIdx: number) => (
                             <span
                               key={tIdx}
                               className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300 text-[10px] font-semibold"
