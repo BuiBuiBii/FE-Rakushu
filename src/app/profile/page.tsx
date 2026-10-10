@@ -173,7 +173,7 @@ export default function ProfilePage() {
             onSelectCurrentLevel={handleUpdateCurrentLevel}
           />
 
-          {/* Mục 2: Sở thích nội dung (bên trái) & Phiên học hôm nay dạng stack (bên phải) */}
+          {/* Mục 2: Sở thích nội dung (bên trái) & Video / Series theo thể loại (bên phải) */}
           <ContentCategoryInterests
             isEditing={isEditing}
             selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
