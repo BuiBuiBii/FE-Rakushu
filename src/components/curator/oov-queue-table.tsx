@@ -486,7 +486,7 @@ export function OovQueueTable({
       {viewMode === "table" && (
         <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1150px] text-left border-collapse">
+            <table className="w-full min-w-[1200px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
                   <th scope="col" className="w-12 px-4 py-3.5 whitespace-nowrap">
@@ -519,7 +519,7 @@ export function OovQueueTable({
                   <th scope="col" className="px-4 py-3.5 text-center min-w-[140px] whitespace-nowrap">
                     Trạng thái
                   </th>
-                  <th scope="col" className="px-4 py-3.5 text-right min-w-[130px] whitespace-nowrap">
+                  <th scope="col" className="px-4 py-3.5 text-right min-w-[190px] whitespace-nowrap">
                     Thao tác
                   </th>
                 </tr>
@@ -552,9 +552,14 @@ export function OovQueueTable({
                       </td>
 
                       <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                        <div className="flex flex-col whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onInspect(item)}
+                          className="flex flex-col whitespace-nowrap text-left group/token cursor-pointer"
+                          title="Bấm để xem chi tiết & thẩm định từ này"
+                        >
                           <div className="flex items-baseline gap-2">
-                            <span className="font-japanese font-extrabold text-base text-slate-900 dark:text-white leading-snug">
+                            <span className="font-japanese font-extrabold text-base text-slate-900 dark:text-white group-hover/token:text-[#5B8267] dark:group-hover/token:text-[#7da78c] transition-colors leading-snug group-hover/token:underline underline-offset-4">
                               {item.token}
                             </span>
                             {item.reading && item.reading !== item.token && (
@@ -566,7 +571,7 @@ export function OovQueueTable({
                           <span className="text-[11px] text-slate-400 font-mono">
                             {item.romaji}
                           </span>
-                        </div>
+                        </button>
                       </td>
 
                       <td className="px-4 py-3.5 align-middle whitespace-nowrap">
@@ -635,19 +640,22 @@ export function OovQueueTable({
                       </td>
 
                       <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                           <button
+                            type="button"
                             onClick={() => onInspect(item)}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:border-[#5B8267] dark:hover:border-[#5B8267] transition-colors"
-                            title="Thẩm định ngữ cảnh & Chỉnh sửa chi tiết"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#5B8267] hover:border-[#5B8267] dark:hover:border-[#5B8267] text-xs font-semibold transition-all shadow-sm hover:shadow cursor-pointer min-h-[34px]"
+                            title="Mở bảng thẩm định chi tiết & nghe phát âm"
                           >
-                            <SearchCode className="w-4 h-4" />
+                            <SearchCode className="w-3.5 h-3.5 text-[#5B8267]" />
+                            <span>Thẩm định</span>
                           </button>
 
                           {item.status !== "approved" && (
                             <button
+                              type="button"
                               onClick={() => onQuickApprove(item.id)}
-                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors"
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors cursor-pointer"
                               title="Duyệt nhanh vào từ điển"
                             >
                               <Check className="w-4 h-4" />
@@ -656,8 +664,9 @@ export function OovQueueTable({
 
                           {item.status !== "rejected" && (
                             <button
+                              type="button"
                               onClick={() => onQuickReject(item.id)}
-                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-colors"
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-colors cursor-pointer"
                               title="Từ chối (Lỗi Whisper ASR)"
                             >
                               <X className="w-4 h-4" />
