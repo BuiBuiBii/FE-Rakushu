@@ -341,95 +341,116 @@ export function OovCurationStudio({
         </div>
       </div>
 
-      {/* ── Main Two-Column Curation Workspace (Chia 1 bên video, 1 bên thông tin chỉnh sửa) ── */}
+      {/* ── Main Two-Column Curation Workspace (2 thẻ độ dài và chiều rộng bằng nhau) ── */}
       {currentCandidate ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           {/* ══════════════════════════════════════════════════════════════════════════
-              CỘT TRÁI (5 cols): KHUNG VIDEO, NGỮ CẢNH PHỤ ĐỀ & ÂM THANH PHÁT ÂM
+              THẺ 1 (TRÁI): VIDEO & NGỮ CẢNH PHÁT HIỆN
               ══════════════════════════════════════════════════════════════════════════ */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Video className="w-4 h-4 text-[#5B8267]" />
-                  <span>Ngữ cảnh Video phát hiện từ</span>
-                </h3>
-                <span className="text-[11px] font-mono font-bold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 px-2 py-0.5 rounded-md">
-                  {currentCandidate.context.timestamp}
-                </span>
-              </div>
-
-              {/* Video Mockup Frame */}
-              <div className="relative aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-800 shadow-inner flex flex-col justify-between p-3.5 group">
-                <div className="flex items-center justify-between text-xs text-white/90 drop-shadow">
-                  <span className="font-semibold truncate max-w-[220px]" title={currentCandidate.videoTitle}>
-                    {currentCandidate.videoTitle}
-                  </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/50 font-mono">
-                    HD 1080p
-                  </span>
-                </div>
-
-                {/* Subtitle overlay in video player */}
-                <div className="bg-black/75 backdrop-blur-xs p-2.5 rounded-lg border border-white/10 text-center space-y-1">
-                  <p className="font-japanese font-bold text-sm text-white drop-shadow leading-relaxed">
-                    {currentCandidate.context.sentenceJa.split(currentCandidate.token).map((part, i, arr) => (
-                      <React.Fragment key={i}>
-                        {part}
-                        {i < arr.length - 1 && (
-                          <mark className="bg-[#5B8267] text-white px-1.5 py-0.5 rounded mx-0.5 shadow-sm">
-                            {currentCandidate.token}
-                          </mark>
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </p>
-                  <p className="text-xs text-slate-300 italic">
-                    &quot;{currentCandidate.context.sentenceVi}&quot;
-                  </p>
-                </div>
-
-                {/* Audio simulation control toolbar */}
-                <div className="flex items-center justify-between pt-1 border-t border-white/10">
+          <div className="flex flex-col h-full">
+            <div className="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col justify-between h-full space-y-4">
+              <div className="space-y-4">
+                {/* Header thẻ Video */}
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Video className="w-4 h-4 text-[#5B8267]" />
+                    <span>Video &amp; Ngữ cảnh phát hiện</span>
+                  </h3>
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handlePlayAudio}
-                      disabled={isPlayingAudio}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
-                    >
-                      {isPlayingAudio ? (
-                        <>
-                          <Volume2 className="w-3.5 h-3.5 animate-pulse" />
-                          <span>Đang phát 3s...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                          <span>Nghe phát âm</span>
-                        </>
-                      )}
-                    </button>
+                    <span className="text-[11px] font-mono font-bold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 px-2 py-0.5 rounded-md">
+                      {currentCandidate.context.timestamp}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      {Math.round(currentCandidate.confidenceScore * 100)}% tin cậy
+                    </span>
+                  </div>
+                </div>
 
-                    <button
-                      type="button"
-                      onClick={handlePlayAudio}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors cursor-pointer"
-                      title="Phát lại đoạn âm thanh 3s"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Phát lại ↺</span>
-                    </button>
+                {/* Video Mockup Frame */}
+                <div className="relative aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-800 shadow-inner flex flex-col justify-between p-3.5 group">
+                  <div className="flex items-center justify-between text-xs text-white/90 drop-shadow">
+                    <span className="font-semibold truncate max-w-[280px]" title={currentCandidate.videoTitle}>
+                      {currentCandidate.videoTitle}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/50 font-mono">
+                      HD 1080p
+                    </span>
                   </div>
 
-                  <span className="text-[11px] text-slate-300">
-                    Độ tin cậy: <strong className="text-white">{Math.round(currentCandidate.confidenceScore * 100)}%</strong>
-                  </span>
+                  {/* Subtitle overlay in video player */}
+                  <div className="bg-black/75 backdrop-blur-xs p-2.5 rounded-lg border border-white/10 text-center space-y-1">
+                    <p className="font-japanese font-bold text-sm text-white drop-shadow leading-relaxed">
+                      {currentCandidate.context.sentenceJa.split(currentCandidate.token).map((part, i, arr) => (
+                        <React.Fragment key={i}>
+                          {part}
+                          {i < arr.length - 1 && (
+                            <mark className="bg-[#5B8267] text-white px-1.5 py-0.5 rounded mx-0.5 shadow-sm">
+                              {currentCandidate.token}
+                            </mark>
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </p>
+                    <p className="text-xs text-slate-300 italic">
+                      &quot;{currentCandidate.context.sentenceVi}&quot;
+                    </p>
+                  </div>
+
+                  {/* Audio simulation control toolbar */}
+                  <div className="flex items-center justify-between pt-1 border-t border-white/10">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handlePlayAudio}
+                        disabled={isPlayingAudio}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                      >
+                        {isPlayingAudio ? (
+                          <>
+                            <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+                            <span>Đang phát 3s...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <span>Nghe phát âm</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handlePlayAudio}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors cursor-pointer"
+                        title="Phát lại đoạn âm thanh 3s"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Phát lại ↺</span>
+                      </button>
+                    </div>
+
+                    <span className="text-[11px] text-slate-300">
+                      Whisper ASR
+                    </span>
+                  </div>
+                </div>
+
+                {/* Khung chi tiết câu thoại ngữ cảnh */}
+                <div className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    Đoạn hội thoại chứa từ vựng
+                  </div>
+                  <p className="font-japanese text-xs font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
+                    {currentCandidate.context.sentenceJa}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                    &ldquo;{currentCandidate.context.sentenceVi}&rdquo;
+                  </p>
                 </div>
               </div>
 
-              {/* Tùy chọn xử lý phụ (Từ chối lỗi ASR / Gộp từ gốc) */}
-              <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-slate-800">
+              {/* Tùy chọn xử lý ngoại lệ (Từ chối lỗi ASR / Gộp từ gốc) - Neo ở đáy */}
+              <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                     Xử lý ngoại lệ:
@@ -535,166 +556,130 @@ export function OovCurationStudio({
           </div>
 
           {/* ══════════════════════════════════════════════════════════════════════════
-              CỘT PHẢI (7 cols): CÁC THÔNG TIN CẦN CHỈNH SỬA / CHUẨN HÓA TỪ ĐIỂN
+              THẺ 2 (PHẢI): THÔNG TIN CHUẨN HÓA TỪ ĐIỂN
               ══════════════════════════════════════════════════════════════════════════ */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-[#5B8267]" />
-                  <span>Chuẩn hóa &amp; Chỉnh sửa thông tin từ vựng</span>
-                </h3>
-                <span className="text-[11px] text-slate-400">
-                  Từ {activeWordIndex + 1} / {candidates.length}
-                </span>
-              </div>
+          <div className="flex flex-col h-full">
+            <div className="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col justify-between h-full space-y-4">
+              <div className="space-y-4">
+                {/* Header thẻ Sửa chữ */}
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#5B8267]" />
+                    <span>Thông tin chuẩn hóa Từ điển</span>
+                  </h3>
+                  <span className="text-[11px] font-mono font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                    Từ {activeWordIndex + 1} / {candidates.length}
+                  </span>
+                </div>
 
-              {/* Form Fields Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {/* 1. Từ gốc chuẩn (Dictionary Form) */}
+                {/* Form Fields Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* 1. Từ gốc chuẩn (Dictionary Form) */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Từ gốc chuẩn (Kanji / Katakana) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={dictionaryForm}
+                      onChange={(e) => setDictionaryForm(e.target.value)}
+                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                      placeholder="VD: エモい"
+                    />
+                  </div>
+
+                  {/* 2. Cách đọc Hiragana */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Cách đọc Hiragana (Furigana) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={reading}
+                      onChange={(e) => setReading(e.target.value)}
+                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                      placeholder="VD: えもい"
+                    />
+                  </div>
+
+                  {/* 3. Phiên âm Romaji */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Phiên âm Romaji
+                    </label>
+                    <input
+                      type="text"
+                      value={romaji}
+                      onChange={(e) => setRomaji(e.target.value)}
+                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                      placeholder="VD: emoi"
+                    />
+                  </div>
+
+                  {/* 4. Từ loại (POS) */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Từ loại ngữ pháp <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={partOfSpeech}
+                      onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                    >
+                      {POS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* 5. Nghĩa tiếng Việt */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Từ gốc chuẩn (Kanji / Katakana) <span className="text-rose-500">*</span>
+                    Nghĩa tiếng Việt chuẩn hóa <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
-                    value={dictionaryForm}
-                    onChange={(e) => setDictionaryForm(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                    placeholder="VD: エモい"
+                    value={vietnameseMeaning}
+                    onChange={(e) => setVietnameseMeaning(e.target.value)}
+                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                    placeholder="VD: Dạt dào cảm xúc, bùi ngùi, gợi hoài niệm sâu lắng"
                   />
                 </div>
 
-                {/* 2. Cách đọc Hiragana */}
+                {/* 6. Ghi chú sắc thái & bối cảnh sử dụng */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Cách đọc Hiragana (Furigana) <span className="text-rose-500">*</span>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-slate-400" />
+                    Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
                   </label>
-                  <input
-                    type="text"
-                    value={reading}
-                    onChange={(e) => setReading(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                    placeholder="VD: えもい"
+                  <textarea
+                    rows={3}
+                    value={nuanceNotes}
+                    onChange={(e) => setNuanceNotes(e.target.value)}
+                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                    placeholder="Giải thích nguồn gốc, văn hóa dùng từ (ví dụ: bắt nguồn từ 'emotional')..."
                   />
                 </div>
-
-                {/* 3. Phiên âm Romaji */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Phiên âm Romaji
-                  </label>
-                  <input
-                    type="text"
-                    value={romaji}
-                    onChange={(e) => setRomaji(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                    placeholder="VD: emoi"
-                  />
-                </div>
-
-                {/* 4. Từ loại (POS) */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Từ loại ngữ pháp <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={partOfSpeech}
-                    onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  >
-                    {POS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
               </div>
 
-              {/* 5. Nghĩa tiếng Việt */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Nghĩa tiếng Việt chuẩn hóa <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={vietnameseMeaning}
-                  onChange={(e) => setVietnameseMeaning(e.target.value)}
-                  className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  placeholder="VD: Dạt dào cảm xúc, bùi ngùi, gợi hoài niệm sâu lắng"
-                />
-              </div>
-
-              {/* 6. Thẻ Tags */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-slate-400" />
-                    Thẻ phân loại ngữ cảnh
-                  </label>
-                  <span className="text-[11px] text-slate-400">Gõ Enter để thêm</span>
-                </div>
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {PRESET_TAGS.map((pt) => {
-                    const isChecked = tags.includes(pt);
-                    return (
-                      <button
-                        key={pt}
-                        type="button"
-                        onClick={() => handleToggleTag(pt)}
-                        className={cn(
-                          "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer",
-                          isChecked
-                            ? "bg-[#5B8267] text-white shadow-xs"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                        )}
-                      >
-                        {pt}
-                      </button>
-                    );
-                  })}
-                </div>
-                <input
-                  type="text"
-                  value={newTagInput}
-                  onChange={(e) => setNewTagInput(e.target.value)}
-                  onKeyDown={handleAddCustomTag}
-                  placeholder="Thêm tag khác (vd: Manga, TikTok)..."
-                  className="w-full h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                />
-              </div>
-
-              {/* 7. Ghi chú sắc thái & bối cảnh sử dụng */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-slate-400" />
-                  Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
-                </label>
-                <textarea
-                  rows={2}
-                  value={nuanceNotes}
-                  onChange={(e) => setNuanceNotes(e.target.value)}
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
-                  placeholder="Giải thích nguồn gốc, văn hóa dùng từ (ví dụ: bắt nguồn từ 'emotional')..."
-                />
-              </div>
-
-              {/* ── Footer Actions: Phê duyệt & Chuyển từ kế tiếp ── */}
+              {/* Footer Actions (Neo ở đáy, thẳng hàng với cột trái) */}
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                {/* Previous word button */}
+                {/* Nút từ trước */}
                 <button
                   type="button"
                   onClick={() => setActiveWordIndex((prev) => Math.max(0, prev - 1))}
                   disabled={activeWordIndex === 0}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Từ trước</span>
                 </button>
 
                 <div className="flex items-center gap-2.5 ml-auto">
-                  {/* Next word without saving */}
+                  {/* Bỏ qua tạm thời */}
                   {activeWordIndex < candidates.length - 1 && (
                     <button
                       type="button"
@@ -705,7 +690,7 @@ export function OovCurationStudio({
                     </button>
                   )}
 
-                  {/* Main Action: Save and Advance */}
+                  {/* Nút duyệt chính */}
                   <button
                     type="button"
                     onClick={handleSaveAndNext}

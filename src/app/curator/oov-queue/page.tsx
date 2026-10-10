@@ -341,45 +341,47 @@ export default function OovQueuePage() {
         </div>
       )}
 
-      {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#5B8267] dark:text-[#7da78c]">
-            <span className="font-japanese tracking-normal">「新語・スラング審査キュー」</span>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span>Flow 4: OOV Adaptation</span>
+      {/* ── Page Header (Chỉ hiển thị ở màn hình ngoài tổng quan hoặc bảng xem tất cả) ── */}
+      {selectedCategoryCode === null && (
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#5B8267] dark:text-[#7da78c]">
+              <span className="font-japanese tracking-normal">「新語・スラング審査キュー」</span>
+              <span className="text-slate-300 dark:text-slate-700">•</span>
+              <span>Flow 4: OOV Adaptation</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
+              Hàng đợi duyệt từ mới &amp; Tiếng lóng
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
+              Thẩm định và chuẩn hóa các ứng viên từ vựng ngoài từ điển (Out-of-Vocabulary) do Whisper và GiNZA phát hiện theo từng thể loại nội dung.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
-            Hàng đợi duyệt từ mới &amp; Tiếng lóng
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-            Thẩm định và chuẩn hóa các ứng viên từ vựng ngoài từ điển (Out-of-Vocabulary) do Whisper và GiNZA phát hiện theo từng thể loại nội dung.
-          </p>
-        </div>
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleOpenManualModal()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px] cursor-pointer"
-            title="Thêm thủ công từ mới phát hiện trong video"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm từ thủ công</span>
-          </button>
+          {/* Action Controls */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleOpenManualModal()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all min-h-[44px] cursor-pointer"
+              title="Thêm thủ công từ mới phát hiện trong video"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm từ thủ công</span>
+            </button>
 
-          <button
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-all min-h-[44px] shadow-sm disabled:opacity-60 cursor-pointer"
-            title="Làm mới hàng đợi từ mới"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
-            <span>{isRefreshing ? "Đang đồng bộ..." : "Đồng bộ hàng đợi"}</span>
-          </button>
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-all min-h-[44px] shadow-sm disabled:opacity-60 cursor-pointer"
+              title="Làm mới hàng đợi từ mới"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
+              <span>{isRefreshing ? "Đang đồng bộ..." : "Đồng bộ hàng đợi"}</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════════════════
           CHẾ ĐỘ 1: XẾP THEO THỂ LOẠI (CATEGORY OVERVIEW - TẦNG NGOÀI)
