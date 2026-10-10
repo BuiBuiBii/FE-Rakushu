@@ -6,10 +6,8 @@ import { ProfileNavTabs, ProfileTabId } from "@/components/profile/profile-nav-t
 import { SavedVideosAndSeries } from "@/components/profile/saved-videos-and-series";
 import { RecentlyWatchedVideos } from "@/components/profile/recently-watched-videos";
 import { TargetLevelBarChart } from "@/components/profile/target-level-bar-chart";
-import { DailyLearningSession } from "@/components/profile/daily-learning-session";
 import { ContentCategoryInterests } from "@/components/profile/content-category-interests";
 import { ProfilePrivacyTab } from "@/components/profile/profile-privacy-tab";
-import { ProfileRequestTab } from "@/components/profile/profile-request-tab";
 import {
   MOCK_USER_PROFILE,
   MOCK_RECENT_VIDEOS,
@@ -171,10 +169,7 @@ export default function ProfilePage() {
             onSelectCurrentLevel={handleUpdateCurrentLevel}
           />
 
-          {/* Mục 2: Phiên học hôm nay (Daily Session) */}
-          <DailyLearningSession />
-
-          {/* Mục 3: Sở thích nội dung (#1, #2, #3 hoặc chỉnh sửa thể loại) */}
+          {/* Mục 2: Sở thích nội dung (bên trái) & Phiên học hôm nay dạng stack (bên phải) */}
           <ContentCategoryInterests
             isEditing={isEditing}
             selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
@@ -200,10 +195,6 @@ export default function ProfilePage() {
             totalImmersionHours={profile.totalImmersionHours}
           />
         </>
-      )}
-
-      {activeTab === "request" && (
-        <ProfileRequestTab onToast={triggerToast} />
       )}
 
       {activeTab === "privacy" && (
