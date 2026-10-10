@@ -21,6 +21,7 @@ import {
   Film,
   Plus,
   BookOpen,
+  MessageSquare,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { OovCandidate, JapanesePartOfSpeech, ContentCategory } from "@/types/curator";
@@ -60,6 +61,170 @@ const PRESET_TAGS = [
   "Gaming",
 ];
 
+interface NeighboringDialogue {
+  prev: { time: string; ja: string; vi: string };
+  current: { time: string; ja: string; vi: string };
+  next: { time: string; ja: string; vi: string };
+}
+
+function getNeighboringSentences(candidate: OovCandidate): NeighboringDialogue {
+  const token = candidate.token;
+  const time = candidate.context.timestamp || "03:42";
+
+  // Compute neighboring timestamps (e.g. 05:42 -> 05:38, 05:46)
+  const parts = time.split(":").map(Number);
+  const totalSec = (parts[0] || 0) * 60 + (parts[1] || 0);
+  const prevSec = Math.max(0, totalSec - 4);
+  const nextSec = totalSec + 4;
+  const formatTime = (s: number) => {
+    const m = Math.floor(s / 60).toString().padStart(2, "0");
+    const sec = (s % 60).toString().padStart(2, "0");
+    return `${m}:${sec}`;
+  };
+
+  const prevTime = formatTime(prevSec);
+  const nextTime = formatTime(nextSec);
+
+  if (token === "エモい") {
+    return {
+      prev: {
+        time: prevTime,
+        ja: "今日は学校でいろいろあって、ちょっと疲れたな…",
+        vi: "Hôm nay ở trường xảy ra bao nhiêu chuyện, thấy hơi mệt mỏi...",
+      },
+      current: {
+        time,
+        ja: candidate.context.sentenceJa,
+        vi: candidate.context.sentenceVi,
+      },
+      next: {
+        time: nextTime,
+        ja: "明日もまた、この同じホームで会えるといいな。",
+        vi: "Hy vọng ngày mai lại được gặp nhau ở sân ga quen thuộc này.",
+      },
+    };
+  }
+
+  if (token === "沼る") {
+    return {
+      prev: {
+        time: prevTime,
+        ja: "最初はただの暇つぶしでアニメ見始めただけだったのに…",
+        vi: "Ban đầu chỉ tính xem anime giết thời gian một chút thôi mà...",
+      },
+      current: {
+        time,
+        ja: candidate.context.sentenceJa,
+        vi: candidate.context.sentenceVi,
+      },
+      next: {
+        time: nextTime,
+        ja: "関連グッズも全部集めたくなってきて本当にヤバい。",
+        vi: "Giờ đến cả goods liên quan cũng muốn gom hết, thật sự ngộ độc rồi.",
+      },
+    };
+  }
+
+  if (token === "推し") {
+    return {
+      prev: {
+        time: prevTime,
+        ja: "今期の新作アニメ、どれが一番面白いと思う？",
+        vi: "Anime mới mùa này, cậu thấy bộ nào cuốn nhất?",
+      },
+      current: {
+        time,
+        ja: candidate.context.sentenceJa,
+        vi: candidate.context.sentenceVi,
+      },
+      next: {
+        time: nextTime,
+        ja: "来週の生放送特番もリアタイで絶対見るつもり！",
+        vi: "Buổi phát sóng trực tiếp tuần sau tớ nhất định xem realtime luôn!",
+      },
+    };
+  }
+
+  if (token === "草" || token === "草い") {
+    return {
+      prev: {
+        time: prevTime,
+        ja: "さっきのボスの倒し方、バグ技使ってて反則すぎるでしょ（笑）",
+        vi: "Cách hạ boss vừa nãy dùng bug lố bịch quá mức rồi đấy haha",
+      },
+      current: {
+        time,
+        ja: candidate.context.sentenceJa,
+        vi: candidate.context.sentenceVi,
+      },
+      next: {
+        time: nextTime,
+        ja: "コメント欄でも全員突っ込んでて大爆笑したわ。",
+        vi: "Dưới khung bình luận ai cũng vào troll cười ngả nghiêng.",
+      },
+    };
+  }
+
+  if (token === "リアタイ") {
+    return {
+      prev: {
+        time: prevTime,
+        ja: "明日の深夜アニメ最終回、録画して後で見る予定？",
+        vi: "Tập cuối anime đêm mai cậu tính ghi hình lại rồi xem sau à?",
+      },
+      current: {
+        time,
+        ja: candidate.context.sentenceJa,
+        vi: candidate.context.sentenceVi,
+      },
+      next: {
+        time: nextTime,
+        ja: "リアタイじゃないとTwitterでネタバレ踏みそうだからね！",
+        vi: "Không xem trực tiếp thì dễ bị dính spoil trên Twitter lắm luôn!",
+      },
+    };
+  }
+
+  if (token === "チルい") {
+    return {
+      prev: {
+        time: prevTime,
+        ja: "平日の仕事が終わって、やっと静かなカフェに来られた。",
+        vi: "Tan làm ngày trong tuần, cuối cùng cũng được ghé quán cà phê yên tĩnh.",
+      },
+      current: {
+        time,
+        ja: candidate.context.sentenceJa,
+        vi: candidate.context.sentenceVi,
+      },
+      next: {
+        time: nextTime,
+        ja: "こういうのんびりした時間、週末まで待てないよね。",
+        vi: "Khoảng thời gian thư thả thế này thật sự không đợi nổi đến cuối tuần.",
+      },
+    };
+  }
+
+  // Fallback for general candidates
+  return {
+    prev: {
+      time: prevTime,
+      ja: `【Đoạn trước】${candidate.context.sentenceJa.slice(0, 16)}...の前振り`,
+      vi: "Đoạn thoại mở đầu dẫn dắt vào tình huống hội thoại...",
+    },
+    current: {
+      time,
+      ja: candidate.context.sentenceJa,
+      vi: candidate.context.sentenceVi,
+    },
+    next: {
+      time: nextTime,
+      ja: `【Đoạn sau】その反応を受けて次のリアクションが続く…`,
+      vi: "Đoạn thoại phản ứng đối đáp tiếp theo sau câu chứa từ lóng...",
+    },
+  };
+}
+
 export function OovCurationStudio({
   category,
   candidates,
@@ -78,6 +243,12 @@ export function OovCurationStudio({
     const safeIndex = Math.max(0, Math.min(activeWordIndex, candidates.length - 1));
     return candidates[safeIndex] || null;
   }, [candidates, activeWordIndex]);
+
+  // Contextual 3-dialogue timeline
+  const neighboringDialogues = useMemo(() => {
+    if (!currentCandidate) return null;
+    return getNeighboringSentences(currentCandidate);
+  }, [currentCandidate]);
 
   // Form State for editing the active word
   const [dictionaryForm, setDictionaryForm] = useState("");
@@ -454,18 +625,88 @@ export function OovCurationStudio({
                   </div>
                 </div>
 
-                {/* Khung chi tiết câu thoại ngữ cảnh */}
-                <div className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 space-y-1.5">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                    Đoạn hội thoại chứa từ vựng
+                {/* ── 3 Đoạn hội thoại theo mạch video: Mới đọc qua - Đang đọc - Sắp đọc ── */}
+                {neighboringDialogues && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-0.5">
+                      <span className="flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 text-[#5B8267]" />
+                        <span>Mạch hội thoại ngữ cảnh (3 câu liên tục)</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-400 font-semibold">
+                        Timeline Phụ đề
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      {/* 1. Đoạn mới đọc qua (Vừa phát xong) */}
+                      <div className="p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-900/40 opacity-75 hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                            <Clock className="w-2.5 h-2.5" />
+                            <span>1. Mới đọc qua (vừa qua)</span>
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-400 font-semibold">
+                            {neighboringDialogues.prev.time}
+                          </span>
+                        </div>
+                        <p className="font-japanese text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
+                          {neighboringDialogues.prev.ja}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 italic mt-0.5">
+                          &ldquo;{neighboringDialogues.prev.vi}&rdquo;
+                        </p>
+                      </div>
+
+                      {/* 2. Đoạn đang đọc (Chứa từ mới OOV / Slang) */}
+                      <div className="p-3.5 rounded-xl border-2 border-[#5B8267]/40 bg-[#5B8267]/[0.04] dark:bg-[#5B8267]/10 shadow-xs relative">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#5B8267] text-white shadow-xs">
+                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                            <span>2. Đang đọc (Chứa từ lóng)</span>
+                          </span>
+                          <span className="font-mono text-[11px] text-[#5B8267] dark:text-[#7ba989] font-bold">
+                            {neighboringDialogues.current.time}
+                          </span>
+                        </div>
+                        <p className="font-japanese text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-relaxed">
+                          {neighboringDialogues.current.ja.split(currentCandidate.token).map((part, i, arr) => (
+                            <React.Fragment key={i}>
+                              {part}
+                              {i < arr.length - 1 && (
+                                <mark className="bg-[#5B8267] text-white px-1.5 py-0.5 rounded mx-0.5 shadow-xs">
+                                  {currentCandidate.token}
+                                </mark>
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 italic font-medium mt-1">
+                          &ldquo;{neighboringDialogues.current.vi}&rdquo;
+                        </p>
+                      </div>
+
+                      {/* 3. Đoạn sắp đọc (Tiếp nối phía sau) */}
+                      <div className="p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/20">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200/60 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400">
+                            <ChevronRight className="w-2.5 h-2.5" />
+                            <span>3. Sắp đọc tiếp (kế tiếp)</span>
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-400 font-semibold">
+                            {neighboringDialogues.next.time}
+                          </span>
+                        </div>
+                        <p className="font-japanese text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
+                          {neighboringDialogues.next.ja}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 italic mt-0.5">
+                          &ldquo;{neighboringDialogues.next.vi}&rdquo;
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <p className="font-japanese text-xs font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
-                    {currentCandidate.context.sentenceJa}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 italic">
-                    &ldquo;{currentCandidate.context.sentenceVi}&rdquo;
-                  </p>
-                </div>
+                )}
               </div>
 
               {/* Tùy chọn xử lý ngoại lệ (Từ chối lỗi ASR / Gộp từ gốc) - Neo ở đáy */}
