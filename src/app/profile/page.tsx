@@ -166,6 +166,9 @@ export default function ProfilePage() {
           {/* Mục 1: Trình độ hiện tại JLPT (N5 → N1) */}
           <TargetLevelBarChart
             currentLevel={isEditing ? draftProfile.currentLevel : profile.currentLevel}
+            totalImmersionHours={profile.totalImmersionHours}
+            totalVocabLearned={profile.totalVocabLearned || 3420}
+            totalShadowingCount={profile.totalShadowingCount || 48}
             isEditing={isEditing}
             onSelectCurrentLevel={handleUpdateCurrentLevel}
           />
