@@ -23,8 +23,8 @@ interface OovQueueTableProps {
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
   onInspect: (candidate: OovCandidate) => void;
-  onQuickApprove: (id: string) => void;
-  onQuickReject: (id: string) => void;
+  onQuickApprove?: (id: string) => void;
+  onQuickReject?: (id: string) => void;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -49,8 +49,6 @@ export function OovQueueTable({
   onToggleSelect,
   onToggleSelectAll,
   onInspect,
-  onQuickApprove,
-  onQuickReject,
   isLoading = false,
   error = null,
   onRetry,
@@ -440,40 +438,17 @@ export function OovQueueTable({
                   </div>
                 </div>
 
-                {/* Bottom Action Toolbar */}
-                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  {/* Inspect & open dedicated page button */}
+                {/* Bottom Action: Thẩm định */}
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <button
+                    type="button"
                     onClick={() => onInspect(item)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all shadow-sm min-h-[38px] cursor-pointer"
-                    title="Vào trang chi tiết thẩm định từ vựng"
+                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all shadow-sm min-h-[38px] cursor-pointer"
+                    title="Thẩm định ngữ cảnh & Quyết định duyệt từ"
                   >
-                    <span>Vào trang thẩm định chi tiết</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Thẩm định từ vựng</span>
                   </button>
-
-                  {/* Quick Decision Actions */}
-                  <div className="flex items-center gap-1">
-                    {item.status !== "rejected" && (
-                      <button
-                        onClick={() => onQuickReject(item.id)}
-                        className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-colors"
-                        title="Từ chối nhanh (Lỗi Whisper ASR)"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-
-                    {item.status !== "approved" && (
-                      <button
-                        onClick={() => onQuickApprove(item.id)}
-                        className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors"
-                        title="Duyệt nhanh vào từ điển"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
                 </div>
               </div>
             );
@@ -622,38 +597,16 @@ export function OovQueueTable({
                     </td>
 
                     <td className="px-3 py-3.5 align-middle text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex items-center justify-end">
                         <button
                           type="button"
                           onClick={() => onInspect(item)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
-                          title="Vào trang thẩm định chi tiết & quyết định duyệt"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+                          title="Thẩm định ngữ cảnh & Quyết định duyệt từ"
                         >
+                          <Sparkles className="w-3.5 h-3.5" />
                           <span>Thẩm định</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
                         </button>
-
-                        {item.status !== "approved" && (
-                          <button
-                            type="button"
-                            onClick={() => onQuickApprove(item.id)}
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors"
-                            title="Duyệt nhanh vào từ điển"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-
-                        {item.status !== "rejected" && (
-                          <button
-                            type="button"
-                            onClick={() => onQuickReject(item.id)}
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white transition-colors"
-                            title="Từ chối (Lỗi Whisper ASR)"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>

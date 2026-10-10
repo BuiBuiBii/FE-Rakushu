@@ -13,6 +13,7 @@ import { OovFilterBar } from "@/components/curator/oov-filter-bar";
 import { OovBulkActions } from "@/components/curator/oov-bulk-actions";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
 import { OovManualModal } from "@/components/curator/oov-manual-modal";
+import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
 import { OovCategoryView } from "@/components/curator/oov-category-view";
 import {
   getStoredOovCandidates,
@@ -54,6 +55,9 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
     setCandidates(list);
   }, []);
 
+  // Inspection Drawer State (Trang thẩm định ngữ cảnh video cũ)
+  const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
+
   // Manual word creation modal state
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [manualPrefill, setManualPrefill] = useState<{
@@ -71,14 +75,14 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
     sortBy: "date_desc",
   });
 
-  // ── Deep-link: navigate to detail page for initialCandidateId ────────────
+  // ── Deep-link: open inspection drawer for initialCandidateId ────────────
   useEffect(() => {
     if (!initialCandidateId) return;
     const match = candidates.find((c) => c.id === initialCandidateId);
     if (match) {
-      router.push(`/curator/oov-queue/${match.id}?category=${match.categoryCode || "anime"}`);
+      setInspectedCandidate(match);
     }
-  }, [initialCandidateId, candidates, router]);
+  }, [initialCandidateId, candidates]);
 
   // ── Notify parent of pending count ────────────────────────────────
   const pendingCount = useMemo(
@@ -200,42 +204,65 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
 
   const handleClearSelection = () => setSelectedIds([]);
 
-  // ── Single actions ────────────────────────────────────────────────
-  const handleQuickApprove = (id: string) => {
-    const target = candidates.find((c) => c.id === id);
-    if (!target) return;
-    const updated = {
-      ...target,
-      status: "approved" as const,
-      curatedBy: "Trần Thị Bích",
-      curatedAt: "Vừa xong",
-    };
-    const nextList = updateStoredOovCandidate(updated);
-    setCandidates(nextList);
-    onPromoteToDictionary?.(1);
-    showToast(`Đã duyệt mục từ 「${target.token}」 vào từ điển!`);
+  // Open inspection drawer
+  const handleInspect = (candidate: OovCandidate) => {
+    setInspectedCandidate(candidate);
   };
 
-  const handleQuickReject = (id: string) => {
+  // Drawer Decision 1: Lưu & Phê duyệt vào từ điển
+  const handleSaveAndApprove = (updated: OovCandidate) => {
+    const nextList = updateStoredOovCandidate(updated);
+    setCandidates(nextList);
+    setInspectedCandidate(null);
+    onPromoteToDictionary?.(1);
+    showToast(`Đã chuẩn hóa & phê duyệt từ「${updated.token}」vào từ điển chính thức!`);
+  };
+
+  // Drawer Decision 2: Từ chối (Lỗi Whisper ASR / không phù hợp)
+  const handleReject = (id: string, reason: string) => {
     const target = candidates.find((c) => c.id === id);
     if (!target) return;
     const updated = {
       ...target,
       status: "rejected" as const,
-      rejectionReason: "Lỗi Whisper ASR (loại bỏ trực tiếp)",
+      rejectionReason: reason,
       curatedBy: "Trần Thị Bích",
       curatedAt: "Vừa xong",
     };
     const nextList = updateStoredOovCandidate(updated);
     setCandidates(nextList);
-    showToast(`Đã đánh dấu loại bỏ 「${target.token}」.`);
+    setInspectedCandidate(null);
+    showToast(`Đã loại bỏ từ「${target.token}」(Lý do: ${reason}).`);
   };
 
-  // Inspect navigates to dedicated review page
-  const handleInspect = (candidate: OovCandidate) => {
-    router.push(
-      `/curator/oov-queue/${candidate.id}?category=${selectedCategoryCode || candidate.categoryCode || "anime"}`
-    );
+  // Drawer Decision 3: Gộp biến thể vào từ gốc
+  const handleMerge = (id: string, targetToken: string) => {
+    const target = candidates.find((c) => c.id === id);
+    if (!target) return;
+    const updated = {
+      ...target,
+      status: "approved" as const,
+      dictionaryForm: targetToken,
+      nuanceNotes: `Đã gộp vào từ gốc: ${targetToken}`,
+      curatedBy: "Trần Thị Bích",
+      curatedAt: "Vừa xong",
+    };
+    const nextList = updateStoredOovCandidate(updated);
+    setCandidates(nextList);
+    setInspectedCandidate(null);
+    onPromoteToDictionary?.(1);
+    showToast(`Đã gộp biến thể「${target.token}」vào mục từ「${targetToken}」!`);
+  };
+
+  // Drawer Decision 4: Từ chối và chuyển sang thêm thủ công
+  const handleRejectAndCreateManual = (candidate: OovCandidate, reason: string) => {
+    handleReject(candidate.id, reason);
+    handleOpenManualModal({
+      token: candidate.token,
+      sentenceJa: candidate.context.sentenceJa,
+      sentenceVi: candidate.context.sentenceVi,
+      videoTitle: candidate.videoTitle,
+    });
   };
 
   // ── Manual modal ──────────────────────────────────────────────────
@@ -430,13 +457,22 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
             onToggleSelect={toggleSelectOne}
             onToggleSelectAll={toggleSelectAll}
             onInspect={handleInspect}
-            onQuickApprove={handleQuickApprove}
-            onQuickReject={handleQuickReject}
             isLoading={isRefreshing}
             onRetry={handleRefresh}
           />
         </div>
       )}
+
+      {/* Trang thẩm định cũ (Modal Context Drawer) */}
+      <OovContextDrawer
+        isOpen={!!inspectedCandidate}
+        candidate={inspectedCandidate}
+        onClose={() => setInspectedCandidate(null)}
+        onSaveAndApprove={handleSaveAndApprove}
+        onReject={handleReject}
+        onMerge={handleMerge}
+        onRejectAndCreateManual={handleRejectAndCreateManual}
+      />
 
       {/* Manual modal */}
       <OovManualModal
