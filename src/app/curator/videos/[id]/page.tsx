@@ -64,6 +64,9 @@ import {
   Share2,
 } from "lucide-react";
 
+import { CharacterSpeaker, ImitationReadinessStatus } from "@/types/curator";
+export type { CharacterSpeaker, ImitationReadinessStatus };
+
 // ─── Data Contracts ──────────────────────────────────────────────────────────
 
 export interface Token {
@@ -94,6 +97,8 @@ export interface SubtitleCue {
   bunsetsuList: Bunsetsu[];
   asrConfidence: number; // 0-100%
   isDriftFlagged?: boolean; // offset drift > 300ms
+  speakerId?: string; // Khóa ngoại nhân vật người nói (CharacterSpeaker.id)
+  isLearningUnit?: boolean; // Đạt chuẩn & Đã duyệt làm Đơn vị Học tập Flashcard
 }
 
 export interface MediaAssetMetadata {
@@ -187,6 +192,9 @@ export interface StudioVideo {
   policyInfo?: ProcessingPolicyInfo;
   linguisticMetrics?: LinguisticMetrics;
   timelineSteps?: ProcessingTimelineStep[];
+  imitationStatus?: ImitationReadinessStatus;
+  characterSpeakers?: CharacterSpeaker[];
+  learningUnitsCount?: number;
 }
 
 // ─── Default Fallback Schemas ────────────────────────────────────────────────
