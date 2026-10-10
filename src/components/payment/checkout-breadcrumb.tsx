@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Package, CreditCard, QrCode, CheckCircle2, ChevronRight } from "lucide-react";
+import { motion } from "framer-motion";
 import { PaymentStep } from "@/types/payment";
 import { cn } from "@/lib/utils";
 
@@ -50,27 +51,37 @@ export function CheckoutBreadcrumb({ currentStep }: CheckoutBreadcrumbProps) {
             )}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full text-xs font-medium font-sans cursor-default transition-colors",
+                "relative inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 rounded-full text-xs font-sans cursor-default transition-all duration-200",
                 isActive
-                  ? "bg-[#5B8267] text-white shadow-sm font-bold ring-2 ring-[#5B8267]/20"
+                  ? "bg-[#5B8267] text-white font-bold shadow-sm ring-2 ring-[#5B8267]/20"
                   : isCompleted
-                  ? "text-[#5B8267] dark:text-[#7da78c] bg-[#5B8267]/10 font-bold"
-                  : "text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-neutral-800"
+                  ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] font-bold"
+                  : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 font-semibold"
               )}
             >
+              {isActive && (
+                <motion.div
+                  layoutId="breadcrumbActivePill"
+                  className="absolute inset-0 bg-[#5B8267] rounded-full shadow-sm ring-2 ring-[#5B8267]/20 pointer-events-none z-0"
+                  transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                />
+              )}
+
               <span
                 className={cn(
-                  "w-5 h-5 rounded-full flex items-center justify-center text-[10px]",
+                  "w-5 h-5 rounded-full flex items-center justify-center text-[10px] relative z-10 transition-colors shrink-0",
                   isActive
                     ? "bg-white/20 text-white"
                     : isCompleted
                     ? "bg-[#5B8267] text-white"
-                    : "bg-slate-200 dark:bg-neutral-700 text-slate-400"
+                    : "bg-slate-200 dark:bg-neutral-700 text-slate-600 dark:text-slate-300"
                 )}
               >
                 <Icon className="w-3 h-3" />
               </span>
-              <span className="text-[11px] sm:text-xs">{s.label}</span>
+              <span className="text-[11px] sm:text-xs relative z-10 font-bold">
+                {s.label}
+              </span>
             </div>
           </React.Fragment>
         );

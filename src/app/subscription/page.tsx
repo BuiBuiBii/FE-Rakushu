@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { PricingHeader } from "@/components/subscription/pricing-header";
 import { PricingCard } from "@/components/subscription/pricing-card";
@@ -15,6 +15,10 @@ export default function SubscriptionPage() {
   const router = useRouter();
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    router.prefetch("/payment");
+  }, [router]);
 
   const handleSelectPlan = (planId: string) => {
     router.push(`/payment?plan=${planId}&cycle=${billingCycle}`);

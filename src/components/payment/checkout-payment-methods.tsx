@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { QrCode, ArrowRight } from "lucide-react";
+import { CreditCard, ArrowRight } from "lucide-react";
 import { PaymentMethodType } from "@/types/payment";
 import { PAYMENT_METHODS } from "@/services/payment-data";
 import { cn } from "@/lib/utils";
@@ -9,16 +9,14 @@ import { cn } from "@/lib/utils";
 interface CheckoutPaymentMethodsProps {
   selectedMethod: PaymentMethodType;
   onSelectMethod: (method: PaymentMethodType) => void;
-  note: string;
-  onNoteChange: (note: string) => void;
+  note?: string;
+  onNoteChange?: (note: string) => void;
   onProceedToQR: () => void;
 }
 
 export function CheckoutPaymentMethods({
   selectedMethod,
   onSelectMethod,
-  note,
-  onNoteChange,
   onProceedToQR,
 }: CheckoutPaymentMethodsProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -28,7 +26,7 @@ export function CheckoutPaymentMethods({
     setTimeout(() => {
       setIsSubmitting(false);
       onProceedToQR();
-    }, 200);
+    }, 180);
   };
 
   return (
@@ -110,21 +108,7 @@ export function CheckoutPaymentMethods({
         </div>
       </div>
 
-      {/* SECTION 2: Ghi chú đơn hàng (Bảng thông tin tài khoản nhận bản quyền đã được bỏ theo yêu cầu) */}
-      <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-5 sm:p-7 shadow-xs space-y-3">
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-          Thông tin ghi chú đơn hàng (VD: Kích hoạt tặng bạn bè, yêu cầu xuất hóa đơn...)
-        </label>
-        <textarea
-          rows={3}
-          value={note}
-          onChange={(e) => onNoteChange(e.target.value)}
-          placeholder='Nếu không có nội dung thì ghi "không cần" vào ô'
-          className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-800/60 text-xs text-[#2D3436] dark:text-neutral-100 font-normal focus:outline-none focus:ring-1 focus:ring-[#5B8267] resize-none placeholder:text-slate-400"
-        />
-      </div>
-
-      {/* SECTION 3: Nút chuyển sang bước nhận mã QR */}
+      {/* SECTION 2: Nút Thanh toán */}
       <div className="pt-2">
         <button
           type="button"
@@ -135,18 +119,18 @@ export function CheckoutPaymentMethods({
           {isSubmitting ? (
             <>
               <span className="w-5 h-5 border-2 border-white/60 border-t-white rounded-full animate-spin" />
-              <span>Đang chuẩn bị mã thanh toán...</span>
+              <span>Đang xử lý thanh toán...</span>
             </>
           ) : (
             <>
-              <QrCode className="w-5 h-5 group-hover:scale-105 transition-transform" />
-              <span>LẤY MÃ THANH TOÁN QR</span>
+              <CreditCard className="w-5 h-5 group-hover:scale-105 transition-transform" />
+              <span>THANH TOÁN</span>
               <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" />
             </>
           )}
         </button>
         <p className="text-center text-[11px] text-slate-400 mt-2">
-          Bấm để chuyển sang bước quét mã QR & thông tin chuyển khoản tương ứng
+          Bấm để chuyển sang bước quét mã thanh toán
         </p>
       </div>
     </div>

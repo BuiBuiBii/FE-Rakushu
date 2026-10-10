@@ -4,6 +4,7 @@ import React, { Suspense, useState, useEffect, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { CheckoutBreadcrumb } from "@/components/payment/checkout-breadcrumb";
 import { OrderSummarySidebar } from "@/components/payment/order-summary-sidebar";
 import { CheckoutPaymentMethods } from "@/components/payment/checkout-payment-methods";
@@ -18,6 +19,33 @@ import {
 } from "@/types/payment";
 import { BillingCycle, PricingPlan } from "@/types/subscription";
 
+// Gliding animation variants for step transitions
+const stepVariants = {
+  enter: (direction: number) => ({
+    x: direction > 0 ? 36 : -36,
+    opacity: 0,
+    filter: "blur(2px)",
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+    filter: "blur(0px)",
+    transition: {
+      duration: 0.3,
+      ease: [0.22, 1, 0.36, 1], // Smooth cubic-bezier glide
+    },
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? -36 : 36,
+    opacity: 0,
+    filter: "blur(2px)",
+    transition: {
+      duration: 0.22,
+      ease: [0.22, 1, 0.36, 1],
+    },
+  }),
+};
+
 function PaymentCheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -28,6 +56,7 @@ function PaymentCheckoutContent() {
 
   // Wizard Step: "payment" -> "qr" -> "confirm"
   const [currentStep, setCurrentStep] = useState<PaymentStep>("payment");
+  const [direction, setDirection] = useState<number>(1); // 1 = forward, -1 = back
 
   // Selected payment method & order note
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>("vietqr");
@@ -98,13 +127,15 @@ function PaymentCheckoutContent() {
 
   const finalTotal = Math.max(0, rawPrice - discountAmount);
 
-  // Navigation handlers
+  // Navigation handlers with direction
   const handleProceedToQR = () => {
+    setDirection(1);
     setCurrentStep("qr");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleBackToPayment = () => {
+    setDirection(-1);
     setCurrentStep("payment");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -150,22 +181,23 @@ function PaymentCheckoutContent() {
       expiryDate: formattedExpiry,
     });
 
+    setDirection(1);
     setCurrentStep("confirm");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans transition-colors duration-200 pb-16">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans transition-colors duration-200 pb-16 overflow-x-hidden">
       {/* Top Container with Back Arrow Link & Title */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
-        {/* Back Arrow Link (strictly the only way to go back) */}
+        {/* Back Arrow Link */}
         <div className="mb-2">
           {currentStep === "payment" && (
             <Link
               href="/subscription"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider group"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
               <span>Quay lại bảng giá</span>
             </Link>
           )}
@@ -174,9 +206,9 @@ function PaymentCheckoutContent() {
             <button
               type="button"
               onClick={handleBackToPayment}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider cursor-pointer group"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
               <span>Quay lại chọn phương thức</span>
             </button>
           )}
@@ -184,9 +216,9 @@ function PaymentCheckoutContent() {
           {currentStep === "confirm" && (
             <Link
               href="/subscription"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider group"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
               <span>Quay lại bảng giá</span>
             </Link>
           )}
@@ -197,72 +229,100 @@ function PaymentCheckoutContent() {
           Thanh Toán
         </h1>
 
-        {/* Breadcrumb Steps (Non-clickable, visual progress only) */}
+        {/* Breadcrumb Steps (Non-clickable, animated gliding highlight) */}
         <div className="mt-3 mb-7">
           <CheckoutBreadcrumb currentStep={currentStep} />
         </div>
 
-        {/* Main 2-Column Layout */}
-        {currentStep === "payment" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column: 2 phương thức thanh toán, ghi chú, nút lấy mã */}
-            <div className="lg:col-span-7 xl:col-span-8">
-              <CheckoutPaymentMethods
-                selectedMethod={selectedMethod}
-                onSelectMethod={setSelectedMethod}
-                note={orderNote}
-                onNoteChange={setOrderNote}
-                onProceedToQR={handleProceedToQR}
-              />
-            </div>
+        {/* Main Content with Gliding Step Animation */}
+        <div className="relative">
+          <AnimatePresence mode="wait" custom={direction}>
+            {/* Step 1: Chọn phương thức */}
+            {currentStep === "payment" && (
+              <motion.div
+                key="step-payment"
+                custom={direction}
+                variants={stepVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+              >
+                {/* Left Column: 2 phương thức thanh toán & nút thanh toán */}
+                <div className="lg:col-span-7 xl:col-span-8">
+                  <CheckoutPaymentMethods
+                    selectedMethod={selectedMethod}
+                    onSelectMethod={setSelectedMethod}
+                    onProceedToQR={handleProceedToQR}
+                  />
+                </div>
 
-            {/* Right Column: Tóm tắt đơn hàng (Sticky) */}
-            <div className="lg:col-span-5 xl:col-span-4">
-              <OrderSummarySidebar
-                selectedPlan={selectedPlan}
-                billingCycle={billingCycle}
-                appliedVoucher={appliedVoucher}
-                onPlanChange={setSelectedPlanId}
-                onBillingCycleChange={setBillingCycle}
-                onApplyVoucher={setAppliedVoucher}
-              />
-            </div>
-          </div>
-        )}
+                {/* Right Column: Tóm tắt đơn hàng (Sticky) */}
+                <div className="lg:col-span-5 xl:col-span-4">
+                  <OrderSummarySidebar
+                    selectedPlan={selectedPlan}
+                    billingCycle={billingCycle}
+                    appliedVoucher={appliedVoucher}
+                    onPlanChange={setSelectedPlanId}
+                    onBillingCycleChange={setBillingCycle}
+                    onApplyVoucher={setAppliedVoucher}
+                  />
+                </div>
+              </motion.div>
+            )}
 
-        {/* Dedicated QR Step */}
-        {currentStep === "qr" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column: Quét mã QR & Thông tin chuyển tiền */}
-            <div className="lg:col-span-7 xl:col-span-8">
-              <CheckoutQRStep
-                selectedMethod={selectedMethod}
-                orderCode={orderCode || "RAK-889920"}
-                finalTotal={finalTotal}
-                onBackToMethods={handleBackToPayment}
-                onConfirmDone={handleFinishPayment}
-              />
-            </div>
+            {/* Step 2: Quét mã QR & Thông tin chuyển khoản */}
+            {currentStep === "qr" && (
+              <motion.div
+                key="step-qr"
+                custom={direction}
+                variants={stepVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+              >
+                {/* Left Column: Quét mã QR & Thông tin chuyển tiền */}
+                <div className="lg:col-span-7 xl:col-span-8">
+                  <CheckoutQRStep
+                    selectedMethod={selectedMethod}
+                    orderCode={orderCode || "RAK-889920"}
+                    finalTotal={finalTotal}
+                    onBackToMethods={handleBackToPayment}
+                    onConfirmDone={handleFinishPayment}
+                  />
+                </div>
 
-            {/* Right Column: Tóm tắt đơn hàng (Sticky, Locked) */}
-            <div className="lg:col-span-5 xl:col-span-4">
-              <OrderSummarySidebar
-                selectedPlan={selectedPlan}
-                billingCycle={billingCycle}
-                appliedVoucher={appliedVoucher}
-                onPlanChange={setSelectedPlanId}
-                onBillingCycleChange={setBillingCycle}
-                onApplyVoucher={setAppliedVoucher}
-                isLocked={true}
-              />
-            </div>
-          </div>
-        )}
+                {/* Right Column: Tóm tắt đơn hàng (Sticky, Locked) */}
+                <div className="lg:col-span-5 xl:col-span-4">
+                  <OrderSummarySidebar
+                    selectedPlan={selectedPlan}
+                    billingCycle={billingCycle}
+                    appliedVoucher={appliedVoucher}
+                    onPlanChange={setSelectedPlanId}
+                    onBillingCycleChange={setBillingCycle}
+                    onApplyVoucher={setAppliedVoucher}
+                    isLocked={true}
+                  />
+                </div>
+              </motion.div>
+            )}
 
-        {/* Step 4: Xác nhận & Hoàn tất */}
-        {currentStep === "confirm" && completedOrder && (
-          <CheckoutSuccessView orderSummary={completedOrder} />
-        )}
+            {/* Step 3: Xác nhận & Hoàn tất */}
+            {currentStep === "confirm" && completedOrder && (
+              <motion.div
+                key="step-confirm"
+                custom={direction}
+                variants={stepVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+              >
+                <CheckoutSuccessView orderSummary={completedOrder} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );
