@@ -12,7 +12,6 @@ import {
   Video,
   LayoutGrid,
   Table2,
-  ArrowRight,
 } from "lucide-react";
 import { OovCandidate, JapanesePartOfSpeech } from "@/types/curator";
 import { cn } from "@/lib/utils";
@@ -23,8 +22,8 @@ interface OovQueueTableProps {
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
   onInspect: (candidate: OovCandidate) => void;
-  onQuickApprove?: (id: string) => void;
-  onQuickReject?: (id: string) => void;
+  onQuickApprove: (id: string) => void;
+  onQuickReject: (id: string) => void;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -49,6 +48,8 @@ export function OovQueueTable({
   onToggleSelect,
   onToggleSelectAll,
   onInspect,
+  onQuickApprove,
+  onQuickReject,
   isLoading = false,
   error = null,
   onRetry,
@@ -329,9 +330,9 @@ export function OovQueueTable({
         </div>
       </div>
 
-      {/* 4A. CHẾ ĐỘ THẺ (CARD VIEW) - HIỆN ĐẠI, GỌN GÀNG, ĐẸP MẮT */}
+      {/* 4A. CHẾ ĐỘ THẺ (CARD VIEW) - RỘNG RÃI, CÁCH NHAU THOÁNG ĐÃNG */}
       {viewMode === "card" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {candidates.map((item) => {
             const isSelected = selectedIds.includes(item.id);
             const posInfo = POS_LABELS[item.partOfSpeech] || {
@@ -342,11 +343,12 @@ export function OovQueueTable({
             return (
               <div
                 key={item.id}
+                onClick={() => onInspect(item)}
                 className={cn(
-                  "flex flex-col justify-between bg-white dark:bg-[#131c24] border rounded-2xl p-5 transition-all duration-200 relative group",
+                  "flex flex-col justify-between bg-white dark:bg-[#131c24] border rounded-2xl p-5 transition-all duration-200 relative group cursor-pointer hover:shadow-md",
                   isSelected
                     ? "border-[#5B8267] ring-2 ring-[#5B8267]/30 bg-[#5B8267]/[0.02]"
-                    : "border-slate-200/80 dark:border-slate-800/80 hover:border-[#5B8267]/40 hover:shadow-md hover:shadow-slate-200/50 dark:hover:shadow-black/20"
+                    : "border-slate-200/80 dark:border-slate-800/80 hover:border-[#5B8267]/40 dark:hover:shadow-black/20"
                 )}
               >
                 {/* Top Section: Checkbox + Token Kanji + Badges */}
@@ -357,12 +359,13 @@ export function OovQueueTable({
                         type="checkbox"
                         aria-label={`Chọn từ ${item.token}`}
                         checked={isSelected}
+                        onClick={(e) => e.stopPropagation()}
                         onChange={() => onToggleSelect(item.id)}
                         className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer mt-1.5 shrink-0"
                       />
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-2">
-                          <h3 className="font-japanese font-black text-2xl text-slate-900 dark:text-white tracking-normal leading-tight">
+                          <h3 className="font-japanese font-black text-2xl text-slate-900 dark:text-white tracking-normal leading-tight group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
                             {item.token}
                           </h3>
                           {item.reading && item.reading !== item.token && (
@@ -438,16 +441,19 @@ export function OovQueueTable({
                   </div>
                 </div>
 
-                {/* Bottom Action: Thẩm định */}
+                {/* Bottom Action Toolbar: Chỉ có nút Thẩm định chi tiết & Duyệt */}
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={() => onInspect(item)}
-                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold transition-all shadow-sm min-h-[38px] cursor-pointer"
-                    title="Thẩm định ngữ cảnh & Quyết định duyệt từ"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onInspect(item);
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:text-white hover:bg-[#5B8267] hover:border-[#5B8267] dark:hover:bg-[#5B8267] dark:hover:text-white dark:hover:border-[#5B8267] text-xs font-bold transition-all min-h-[38px] shadow-xs cursor-pointer group-hover:bg-[#5B8267] group-hover:text-white group-hover:border-[#5B8267]"
+                    title="Mở thẩm định ngữ cảnh video, chỉnh sửa & phê duyệt"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Thẩm định từ vựng</span>
+                    <SearchCode className="w-3.5 h-3.5" />
+                    <span>Thẩm định chi tiết &amp; Duyệt</span>
                   </button>
                 </div>
               </div>
@@ -456,13 +462,13 @@ export function OovQueueTable({
         </div>
       )}
 
-      {/* 4B. CHẾ ĐỘ BẢNG TRUYỀN THỐNG (TABLE VIEW - KHÔNG CÓ THANH TRƯỢT NGANG) */}
+      {/* 4B. CHẾ ĐỘ BẢNG DẠNG THẺ (CARD-ROW TABLE VIEW) - CÁCH NHAU THOÁNG ĐÃNG */}
       {viewMode === "table" && (
-        <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors">
-          <table className="w-full text-left border-collapse table-auto">
+        <div className="overflow-x-auto pb-2">
+          <table className="w-full min-w-[1150px] text-left border-separate border-spacing-y-3">
             <thead>
-              <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
-                <th scope="col" className="w-10 px-3 py-3.5 text-center">
+              <tr className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider select-none">
+                <th scope="col" className="w-12 px-4 pb-2 pt-1 font-bold whitespace-nowrap">
                   <input
                     type="checkbox"
                     aria-label="Chọn tất cả từ vựng"
@@ -474,31 +480,31 @@ export function OovQueueTable({
                     className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
                   />
                 </th>
-                <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold min-w-[170px] whitespace-nowrap">
                   Ứng viên từ mới (Token)
                 </th>
-                <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold min-w-[280px] whitespace-nowrap">
                   Nghĩa AI đề xuất &amp; Từ loại
                 </th>
-                <th scope="col" className="px-3 py-3.5 whitespace-nowrap">
-                  Ngữ cảnh &amp; Video nguồn
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold min-w-[340px] whitespace-nowrap">
+                  Ngữ cảnh phụ đề &amp; Video nguồn
                 </th>
-                <th scope="col" className="px-2 py-3.5 text-center whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-center min-w-[120px] whitespace-nowrap">
                   Độ tin cậy
                 </th>
-                <th scope="col" className="px-2 py-3.5 text-center whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-center min-w-[90px] whitespace-nowrap">
                   Tần suất
                 </th>
-                <th scope="col" className="px-2 py-3.5 text-center whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-center min-w-[140px] whitespace-nowrap">
                   Trạng thái
                 </th>
-                <th scope="col" className="px-3 py-3.5 text-right whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-right min-w-[120px] whitespace-nowrap">
                   Thao tác
                 </th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+            <tbody className="text-xs">
               {candidates.map((item) => {
                 const isSelected = selectedIds.includes(item.id);
                 const posInfo = POS_LABELS[item.partOfSpeech] || {
@@ -509,12 +515,17 @@ export function OovQueueTable({
                 return (
                   <tr
                     key={item.id}
+                    onClick={() => onInspect(item)}
                     className={cn(
-                      "group transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-slate-800/40",
-                      isSelected && "bg-[#5B8267]/5 dark:bg-[#5B8267]/10"
+                      "group transition-all duration-150 hover:shadow-md cursor-pointer",
+                      isSelected && "ring-2 ring-[#5B8267]/50 rounded-2xl"
                     )}
                   >
-                    <td className="w-10 px-3 py-3.5 align-middle text-center">
+                    {/* Checkbox cell */}
+                    <td
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-12 px-4 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-l border-slate-200/90 dark:border-slate-800/90 rounded-l-2xl shadow-sm transition-colors"
+                    >
                       <input
                         type="checkbox"
                         aria-label={`Chọn từ ${item.token}`}
@@ -524,10 +535,11 @@ export function OovQueueTable({
                       />
                     </td>
 
-                    <td className="px-3 py-3.5 align-middle">
-                      <div className="flex flex-col">
+                    {/* Token & Reading cell */}
+                    <td className="px-4 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                      <div className="flex flex-col whitespace-nowrap">
                         <div className="flex items-baseline gap-2">
-                          <span className="font-japanese font-black text-base text-slate-900 dark:text-white leading-snug">
+                          <span className="font-japanese font-extrabold text-base text-slate-900 dark:text-white leading-snug group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
                             {item.token}
                           </span>
                           {item.reading && item.reading !== item.token && (
@@ -542,12 +554,13 @@ export function OovQueueTable({
                       </div>
                     </td>
 
-                    <td className="px-3 py-3.5 align-middle">
-                      <div className="flex flex-col gap-1">
-                        <p className="font-semibold text-xs text-slate-800 dark:text-slate-200 line-clamp-1" title={item.vietnameseMeaning}>
+                    {/* Meaning cell */}
+                    <td className="px-4 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                      <div className="flex flex-col gap-1 whitespace-nowrap">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                           {item.vietnameseMeaning}
-                        </p>
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        </span>
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
                           <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             {posInfo.short}
                           </span>
@@ -563,51 +576,68 @@ export function OovQueueTable({
                       </div>
                     </td>
 
-                    <td className="px-3 py-3.5 align-middle">
-                      <div className="flex flex-col gap-1">
-                        <p className="font-japanese text-[11px] text-slate-700 dark:text-slate-300 line-clamp-1" title={item.context.sentenceJa}>
-                          {item.context.sentenceJa}
+                    {/* Context sentence & video source */}
+                    <td className="px-4 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                      <div className="flex flex-col gap-1 whitespace-nowrap">
+                        <p className="font-japanese text-[12px] text-slate-700 dark:text-slate-300 leading-relaxed whitespace-nowrap">
+                          {item.context.sentenceJa.split(item.token).map((part, i, arr) => (
+                            <React.Fragment key={i}>
+                              {part}
+                              {i < arr.length - 1 && (
+                                <mark className="bg-[#5B8267]/20 text-[#5B8267] dark:text-[#a3c4ad] font-bold px-1 rounded mx-0.5">
+                                  {item.token}
+                                </mark>
+                              )}
+                            </React.Fragment>
+                          ))}
                         </p>
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate max-w-[220px]" title={item.videoTitle}>
-                          <Video className="w-3 h-3 text-[#5B8267] shrink-0" />
-                          <span className="truncate">{item.videoTitle}</span>
-                          <span className="font-mono text-[#5B8267] dark:text-[#7da78c] shrink-0">
+                        <div className="flex items-center gap-2 text-[11px] text-slate-400 whitespace-nowrap">
+                          <Video className="w-3.5 h-3.5 shrink-0 text-[#5B8267]" />
+                          <span className="font-medium text-slate-500 dark:text-slate-400" title={item.videoTitle}>
+                            {item.videoTitle}
+                          </span>
+                          <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-semibold">
                             [{item.context.timestamp}]
                           </span>
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-2 py-3.5 align-middle text-center whitespace-nowrap">
-                      <div className="flex flex-col items-center justify-center gap-1">
+                    {/* AI Confidence badge */}
+                    <td className="px-4 py-4.5 align-middle text-center whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                      <div className="flex flex-col items-center justify-center gap-1 whitespace-nowrap">
                         {renderConfidenceBadge(item.confidenceScore)}
                         {renderDetectionBadge(item.detectionMethod)}
                       </div>
                     </td>
 
-                    <td className="px-2 py-3.5 align-middle text-center whitespace-nowrap">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-xs">
+                    {/* Occurrences count */}
+                    <td className="px-4 py-4.5 align-middle text-center whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                      <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">
                         {item.occurrences}
                       </span>
                       <span className="text-[11px] text-slate-400 ml-1 font-medium">lần</span>
                     </td>
 
-                    <td className="px-2 py-3.5 align-middle text-center whitespace-nowrap">
+                    {/* Status badge */}
+                    <td className="px-4 py-4.5 align-middle text-center whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
                       {renderStatusBadge(item.status)}
                     </td>
 
-                    <td className="px-3 py-3.5 align-middle text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end">
-                        <button
-                          type="button"
-                          onClick={() => onInspect(item)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
-                          title="Thẩm định ngữ cảnh & Quyết định duyệt từ"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Thẩm định</span>
-                        </button>
-                      </div>
+                    {/* Action column: duy nhất nút Thẩm định */}
+                    <td className="px-4 py-4.5 align-middle text-right whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-r border-slate-200/90 dark:border-slate-800/90 rounded-r-2xl shadow-sm transition-colors">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInspect(item);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-white hover:bg-[#5B8267] hover:border-[#5B8267] dark:hover:bg-[#5B8267] dark:hover:text-white dark:hover:border-[#5B8267] text-xs font-bold transition-all min-h-[36px] shadow-xs cursor-pointer active:scale-95"
+                        title="Thẩm định ngữ cảnh, chỉnh sửa & phê duyệt"
+                      >
+                        <SearchCode className="w-3.5 h-3.5" />
+                        <span>Thẩm định</span>
+                      </button>
                     </td>
                   </tr>
                 );

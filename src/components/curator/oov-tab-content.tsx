@@ -3,30 +3,28 @@
 /**
  * OovTabContent – reusable self-contained OOV queue management component.
  * Used by:
- *  - /curator/knowledge (embedded in Tab 1)
+ *  - /curator/oov-queue     (standalone page)
+ *  - /curator/knowledge     (embedded in Tab 1)
+ *
+ * Props:
+ *  - initialCandidateId?: string  – deep-link: auto-open inspector drawer for this id
+ *  - onPendingCountChange?: (n: number) => void  – parent KPI sync callback
  */
 
 import React, { useState, useMemo, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { RefreshCw, Plus, CheckCircle2, ArrowLeft } from "lucide-react";
+import { RefreshCw, Plus, CheckCircle2, ArrowLeft, Table2 } from "lucide-react";
 import { OovFilterBar } from "@/components/curator/oov-filter-bar";
 import { OovBulkActions } from "@/components/curator/oov-bulk-actions";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
-import { OovManualModal } from "@/components/curator/oov-manual-modal";
 import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
+import { OovManualModal } from "@/components/curator/oov-manual-modal";
 import { OovCategoryView } from "@/components/curator/oov-category-view";
-import {
-  getStoredOovCandidates,
-  updateStoredOovCandidate,
-  saveStoredOovCandidates,
-  INITIAL_OOV_CANDIDATES,
-  INITIAL_OOV_METRICS,
-} from "@/services/curator-mock-data";
+import { INITIAL_OOV_CANDIDATES, INITIAL_OOV_METRICS } from "@/services/curator-mock-data";
 import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 import type { OovCandidate, OovFilterState } from "@/types/curator";
 
 interface OovTabContentProps {
-  /** Auto-open review page for a given candidate id (deep-link). */
+  /** Auto-open the inspector drawer for a given candidate id (deep-link). */
   initialCandidateId?: string;
   /** Called whenever the pending-review count changes so the parent can update KPI cards. */
   onPendingCountChange?: (count: number) => void;
@@ -39,24 +37,18 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   onPendingCountChange,
   onPromoteToDictionary,
 }) => {
-  const router = useRouter();
   const [candidates, setCandidates] = useState<OovCandidate[]>(INITIAL_OOV_CANDIDATES);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
   // ── Category-first Navigation State ─────────────────────────────────────────
+  // selectedCategoryCode: null = overview grid, "anime" / "vlog" / ... = detail view
   const [selectedCategoryCode, setSelectedCategoryCode] = useState<string | null>(null);
+  // viewMode: "by_category" (mặc định) | "all_words" (xem toàn bộ bảng phẳng)
+  const [viewMode, setViewMode] = useState<"by_category" | "all_words">("by_category");
   const [categorySearchQuery, setCategorySearchQuery] = useState<string>("");
-
-  // Load stored candidates on mount
-  useEffect(() => {
-    const list = getStoredOovCandidates();
-    setCandidates(list);
-  }, []);
-
-  // Inspection Drawer State (Trang thẩm định ngữ cảnh video cũ)
-  const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
 
   // Manual word creation modal state
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -75,12 +67,17 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
     sortBy: "date_desc",
   });
 
-  // ── Deep-link: open inspection drawer for initialCandidateId ────────────
+  // ── Deep-link: auto-open drawer for initialCandidateId ────────────
   useEffect(() => {
     if (!initialCandidateId) return;
     const match = candidates.find((c) => c.id === initialCandidateId);
     if (match) {
       setInspectedCandidate(match);
+      if (match.categoryCode) {
+        setSelectedCategoryCode(match.categoryCode);
+      } else {
+        setViewMode("all_words");
+      }
     }
   }, [initialCandidateId, candidates]);
 
@@ -114,15 +111,15 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
     );
   }, [selectedCategoryCode]);
 
-  // ── Candidates filtered by active category ────────────────────────
+  // ── Candidates filtered by active category if in category detail mode ──
   const currentCategoryCandidates = useMemo(() => {
-    if (!selectedCategoryCode) {
+    if (viewMode === "all_words" || !selectedCategoryCode) {
       return candidates;
     }
     return candidates.filter(
       (c) => (c.categoryCode || "vlog") === selectedCategoryCode
     );
-  }, [candidates, selectedCategoryCode]);
+  }, [candidates, selectedCategoryCode, viewMode]);
 
   // ── Counts ────────────────────────────────────────────────────────
   const statusCounts = useMemo(() => ({
@@ -171,13 +168,13 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   // ── Bulk actions ──────────────────────────────────────────────────
   const handleApproveSelected = () => {
     const count = selectedIds.length;
-    const updated = candidates.map((item) =>
-      selectedIds.includes(item.id)
-        ? { ...item, status: "approved" as const, curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" }
-        : item
+    setCandidates((prev) =>
+      prev.map((item) =>
+        selectedIds.includes(item.id)
+          ? { ...item, status: "approved", curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" }
+          : item
+      )
     );
-    saveStoredOovCandidates(updated);
-    setCandidates(updated);
     setSelectedIds([]);
     onPromoteToDictionary?.(count);
     showToast(`Đã phê duyệt nhanh ${count} mục từ mới vào cơ sở tri thức FTS5!`);
@@ -185,84 +182,77 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
 
   const handleRejectSelected = () => {
     const count = selectedIds.length;
-    const updated = candidates.map((item) =>
-      selectedIds.includes(item.id)
-        ? {
-            ...item,
-            status: "rejected" as const,
-            rejectionReason: "Lỗi nghe nhầm Whisper ASR (loại bỏ hàng loạt)",
-            curatedBy: "Trần Thị Bích",
-            curatedAt: "Vừa xong",
-          }
-        : item
+    setCandidates((prev) =>
+      prev.map((item) =>
+        selectedIds.includes(item.id)
+          ? { ...item, status: "rejected", rejectionReason: "Lỗi nghe nhầm Whisper ASR (loại bỏ hàng loạt)", curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" }
+          : item
+      )
     );
-    saveStoredOovCandidates(updated);
-    setCandidates(updated);
     setSelectedIds([]);
     showToast(`Đã loại bỏ ${count} mục từ do lỗi nhận diện âm thanh ASR.`);
   };
 
   const handleClearSelection = () => setSelectedIds([]);
 
-  // Open inspection drawer
-  const handleInspect = (candidate: OovCandidate) => {
-    setInspectedCandidate(candidate);
+  // ── Single actions ────────────────────────────────────────────────
+  const handleQuickApprove = (id: string) => {
+    const target = candidates.find((c) => c.id === id);
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, status: "approved", curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" } : item
+      )
+    );
+    onPromoteToDictionary?.(1);
+    showToast(`Đã duyệt mục từ 「${target?.token || ""}」 vào từ điển!`);
   };
 
-  // Drawer Decision 1: Lưu & Phê duyệt vào từ điển
-  const handleSaveAndApprove = (updated: OovCandidate) => {
-    const nextList = updateStoredOovCandidate(updated);
-    setCandidates(nextList);
+  const handleQuickReject = (id: string) => {
+    const target = candidates.find((c) => c.id === id);
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status: "rejected", rejectionReason: "Lỗi Whisper ASR (loại bỏ trực tiếp)", curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" }
+          : item
+      )
+    );
+    showToast(`Đã đánh dấu loại bỏ 「${target?.token || ""}」.`);
+  };
+
+  const handleInspect = (candidate: OovCandidate) => setInspectedCandidate(candidate);
+
+  // ── Drawer handlers ───────────────────────────────────────────────
+  const handleDrawerSaveAndApprove = (updated: OovCandidate) => {
+    setCandidates((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     setInspectedCandidate(null);
     onPromoteToDictionary?.(1);
-    showToast(`Đã chuẩn hóa & phê duyệt từ「${updated.token}」vào từ điển chính thức!`);
+    showToast(`Đã chuẩn hóa và nạp thành công từ 「${updated.token}」 vào hệ thống!`);
   };
 
-  // Drawer Decision 2: Từ chối (Lỗi Whisper ASR / không phù hợp)
-  const handleReject = (id: string, reason: string) => {
+  const handleDrawerReject = (id: string, reason: string) => {
     const target = candidates.find((c) => c.id === id);
-    if (!target) return;
-    const updated = {
-      ...target,
-      status: "rejected" as const,
-      rejectionReason: reason,
-      curatedBy: "Trần Thị Bích",
-      curatedAt: "Vừa xong",
-    };
-    const nextList = updateStoredOovCandidate(updated);
-    setCandidates(nextList);
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status: "rejected", rejectionReason: reason, curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" }
+          : item
+      )
+    );
     setInspectedCandidate(null);
-    showToast(`Đã loại bỏ từ「${target.token}」(Lý do: ${reason}).`);
+    showToast(`Đã từ chối từ 「${target?.token || ""}」 (Lý do: ${reason}).`);
   };
 
-  // Drawer Decision 3: Gộp biến thể vào từ gốc
-  const handleMerge = (id: string, targetToken: string) => {
-    const target = candidates.find((c) => c.id === id);
-    if (!target) return;
-    const updated = {
-      ...target,
-      status: "approved" as const,
-      dictionaryForm: targetToken,
-      nuanceNotes: `Đã gộp vào từ gốc: ${targetToken}`,
-      curatedBy: "Trần Thị Bích",
-      curatedAt: "Vừa xong",
-    };
-    const nextList = updateStoredOovCandidate(updated);
-    setCandidates(nextList);
+  const handleDrawerMerge = (id: string, targetToken: string) => {
+    const source = candidates.find((c) => c.id === id);
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status: "approved", nuanceNotes: `(Đã gộp vào từ gốc: ${targetToken}) - ${item.nuanceNotes || ""}`, curatedBy: "Trần Thị Bích", curatedAt: "Vừa xong" }
+          : item
+      )
+    );
     setInspectedCandidate(null);
-    onPromoteToDictionary?.(1);
-    showToast(`Đã gộp biến thể「${target.token}」vào mục từ「${targetToken}」!`);
-  };
-
-  // Drawer Decision 4: Từ chối và chuyển sang thêm thủ công
-  const handleRejectAndCreateManual = (candidate: OovCandidate, reason: string) => {
-    handleReject(candidate.id, reason);
-    handleOpenManualModal({
-      token: candidate.token,
-      sentenceJa: candidate.context.sentenceJa,
-      sentenceVi: candidate.context.sentenceVi,
-      videoTitle: candidate.videoTitle,
-    });
+    showToast(`Đã gộp biến thể 「${source?.token || ""}」 vào mục từ gốc 「${targetToken}」.`);
   };
 
   // ── Manual modal ──────────────────────────────────────────────────
@@ -276,23 +266,30 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
       ...newCandidate,
       categoryCode: selectedCategoryCode || newCandidate.categoryCode || "vlog",
     };
-    const nextList = updateStoredOovCandidate(withCategory);
-    setCandidates(nextList);
+    setCandidates((prev) => [withCategory, ...prev]);
     if (newCandidate.status === "approved") {
       onPromoteToDictionary?.(1);
     }
     showToast(`Đã nạp thành công từ mới「${newCandidate.token}」vào tri thức hệ thống!`);
   };
 
+  const handleRejectAndCreateManual = (candidate: OovCandidate, reason: string) => {
+    handleDrawerReject(candidate.id, reason);
+    handleOpenManualModal({
+      token: candidate.token,
+      sentenceJa: candidate.context.sentenceJa,
+      sentenceVi: candidate.context.sentenceVi,
+      videoTitle: candidate.videoTitle,
+    });
+  };
+
   // ── Refresh ───────────────────────────────────────────────────────
   const handleRefresh = () => {
     setIsRefreshing(true);
     setTimeout(() => {
-      const stored = getStoredOovCandidates();
-      setCandidates(stored);
       setIsRefreshing(false);
       showToast("Đã đồng bộ lại hàng đợi từ vựng mới nhất.");
-    }, 500);
+    }, 600);
   };
 
   // ── Render ────────────────────────────────────────────────────────
@@ -309,9 +306,9 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════════
-          TẦNG 1: XẾP THEO THỂ LOẠI (CATEGORY OVERVIEW - TẦNG NGOÀI)
+          CHẾ ĐỘ 1: XẾP THEO THỂ LOẠI (CATEGORY OVERVIEW - TẦNG NGOÀI)
           ══════════════════════════════════════════════════════════════════════════ */}
-      {selectedCategoryCode === null && (
+      {viewMode === "by_category" && selectedCategoryCode === null && (
         <div className="space-y-6">
           <OovCategoryView
             candidates={candidates}
@@ -319,6 +316,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
               setSelectedCategoryCode(catCode);
               setSelectedIds([]);
             }}
+            onViewAllWords={() => setViewMode("all_words")}
             searchQuery={categorySearchQuery}
             onSearchChange={setCategorySearchQuery}
           />
@@ -326,9 +324,9 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════════
-          TẦNG 2: DUYỆT TỪ BÊN TRONG 1 THỂ LOẠI (TẦNG TRONG)
+          CHẾ ĐỘ 2: DUYỆT TỪ BÊN TRONG 1 THỂ LOẠI HOẶC XEM TẤT CẢ (TẦNG TRONG)
           ══════════════════════════════════════════════════════════════════════════ */}
-      {selectedCategoryCode !== null && (
+      {(selectedCategoryCode !== null || viewMode === "all_words") && (
         <div className="space-y-5 animate-in fade-in duration-200">
           {/* Navigation Bar: Quay lại Thể loại + Bộ chuyển thể loại nhanh */}
           <div className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -337,6 +335,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
                 type="button"
                 onClick={() => {
                   setSelectedCategoryCode(null);
+                  setViewMode("by_category");
                   setSelectedIds([]);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
@@ -347,7 +346,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
 
               <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
 
-              {activeCategory && (
+              {selectedCategoryCode && activeCategory ? (
                 <div className="flex items-center gap-2">
                   <span
                     className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shadow-sm"
@@ -369,10 +368,15 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
                     {currentCategoryCandidates.length} từ
                   </span>
                 </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <Table2 className="w-4 h-4 text-[#5B8267]" />
+                  <span>Đang xem toàn bộ từ vựng ({candidates.length} từ)</span>
+                </div>
               )}
             </div>
 
-            {/* Quick Category Switcher Pills (Without 'Tất cả') */}
+            {/* Quick Category Switcher Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">
                 Đổi thể loại:
@@ -387,6 +391,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
                     type="button"
                     onClick={() => {
                       setSelectedCategoryCode(cat.code);
+                      setViewMode("by_category");
                       setSelectedIds([]);
                     }}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
@@ -403,6 +408,25 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
                   </button>
                 );
               })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategoryCode(null);
+                  setViewMode("all_words");
+                  setSelectedIds([]);
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                  viewMode === "all_words"
+                    ? "bg-[#5B8267] text-white shadow-sm font-semibold"
+                    : "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                }`}
+              >
+                <span>Tất cả</span>
+                <span className="text-[10px] px-1 rounded-full bg-black/10 dark:bg-white/10">
+                  {candidates.length}
+                </span>
+              </button>
             </div>
           </div>
 
@@ -457,20 +481,22 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
             onToggleSelect={toggleSelectOne}
             onToggleSelectAll={toggleSelectAll}
             onInspect={handleInspect}
+            onQuickApprove={handleQuickApprove}
+            onQuickReject={handleQuickReject}
             isLoading={isRefreshing}
             onRetry={handleRefresh}
           />
         </div>
       )}
 
-      {/* Trang thẩm định cũ (Modal Context Drawer) */}
+      {/* Context drawer */}
       <OovContextDrawer
         isOpen={!!inspectedCandidate}
         candidate={inspectedCandidate}
         onClose={() => setInspectedCandidate(null)}
-        onSaveAndApprove={handleSaveAndApprove}
-        onReject={handleReject}
-        onMerge={handleMerge}
+        onSaveAndApprove={handleDrawerSaveAndApprove}
+        onReject={handleDrawerReject}
+        onMerge={handleDrawerMerge}
         onRejectAndCreateManual={handleRejectAndCreateManual}
       />
 
