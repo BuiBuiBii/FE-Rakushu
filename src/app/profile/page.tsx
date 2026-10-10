@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { ProfileNavTabs, ProfileTabId } from "@/components/profile/profile-nav-tabs";
-import { SavedVideosAndSeries } from "@/components/profile/saved-videos-and-series";
 import { RecentlyWatchedVideos } from "@/components/profile/recently-watched-videos";
 import { TargetLevelBarChart } from "@/components/profile/target-level-bar-chart";
 import { ContentCategoryInterests } from "@/components/profile/content-category-interests";
@@ -155,7 +154,7 @@ export default function ProfilePage() {
         onSelectSubscriptionTab={() => setActiveTab("subscription")}
       />
 
-      {/* 2. Profile Navigation Tabs: Profile | Request | Video | Issue | Privacy */}
+      {/* 2. Profile Navigation Tabs: Profile | Subscription | Privacy */}
       <ProfileNavTabs
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -184,19 +183,6 @@ export default function ProfilePage() {
             totalImmersionHours={profile.totalImmersionHours}
           />
         </div>
-      )}
-
-      {activeTab === "video" && (
-        <>
-          {/* Saved Videos & Custom Learning Series */}
-          <SavedVideosAndSeries onToast={triggerToast} isEditing={isEditing} />
-
-          {/* Recently Watched Videos Section */}
-          <RecentlyWatchedVideos
-            videos={recentVideos}
-            totalImmersionHours={profile.totalImmersionHours}
-          />
-        </>
       )}
 
       {activeTab === "subscription" && (
