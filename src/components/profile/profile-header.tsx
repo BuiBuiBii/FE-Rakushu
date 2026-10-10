@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Flame, Edit3, Check, X, Camera } from "lucide-react";
+import { Bot, Edit3, Check, X, Camera, Crown } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { cn } from "@/lib/utils";
 
@@ -18,17 +18,119 @@ interface ProfileHeaderProps {
   onSaveEdit?: () => void;
   onCancelEdit?: () => void;
   onOpenEditModal?: () => void;
+  onSelectSubscriptionTab?: () => void;
 }
 
 const WEEK_DAYS = [
-  { key: "mon", label: "T2", fullName: "Thứ Hai" },
-  { key: "tue", label: "T3", fullName: "Thứ Ba" },
-  { key: "wed", label: "T4", fullName: "Thứ Tư" },
-  { key: "thu", label: "T5", fullName: "Thứ Năm" },
-  { key: "fri", label: "T6", fullName: "Thứ Sáu", isToday: true },
-  { key: "sat", label: "T7", fullName: "Thứ Bảy" },
-  { key: "sun", label: "CN", fullName: "Chủ Nhật" },
+  { key: "mon", label: "Mon", fullName: "Thứ Hai" },
+  { key: "tue", label: "Tue", fullName: "Thứ Ba" },
+  { key: "wed", label: "Wed", fullName: "Thứ Tư" },
+  { key: "thu", label: "Thu", fullName: "Thứ Năm" },
+  { key: "fri", label: "Fri", fullName: "Thứ Sáu", isToday: true },
+  { key: "sat", label: "Sat", fullName: "Thứ Bảy" },
+  { key: "sun", label: "Sun", fullName: "Chủ Nhật" },
 ];
+
+const AI_CIRCLE_METRICS = [
+  {
+    id: "ai-explanation",
+    title: "Hỏi Trợ lý AI",
+    subTitle: "Giải thích câu & ngữ cảnh",
+    valueText: "82/100",
+    unitText: "lượt",
+    used: 82,
+    total: 100,
+    percentage: 82,
+    color: "#5B8267", // 🟢 Xanh matcha
+    remainingText: "Còn 18 lượt",
+  },
+  {
+    id: "ai-video",
+    title: "Nạp video AI",
+    subTitle: "Xử lý & bóc tách phụ đề",
+    valueText: "6/10",
+    unitText: "video",
+    used: 6,
+    total: 10,
+    percentage: 60,
+    color: "#2E90D9", // 🔵 Xanh trời
+    remainingText: "Còn 4 video",
+  },
+  {
+    id: "ai-shadowing",
+    title: "Phát âm & Shadowing",
+    subTitle: "Chấm điểm phát âm đa vai",
+    valueText: "45/60",
+    unitText: "phút",
+    used: 45,
+    total: 60,
+    percentage: 75,
+    color: "#E8A33D", // 🟠 Cam mật ong
+    remainingText: "Còn 15 phút",
+  },
+];
+
+const CircularProgress: React.FC<{
+  size?: number;
+  strokeWidth?: number;
+  percentage: number;
+  color: string;
+  valueText: string;
+  unitText: string;
+}> = ({
+  size = 58,
+  strokeWidth = 4.2,
+  percentage,
+  color,
+  valueText,
+  unitText,
+}) => {
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+
+  return (
+    <div
+      className="relative flex items-center justify-center shrink-0"
+      style={{ width: size, height: size }}
+    >
+      <svg
+        className="w-full h-full -rotate-90 transform"
+        viewBox={`0 0 ${size} ${size}`}
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          className="text-slate-100 dark:text-slate-800"
+          fill="transparent"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          strokeLinecap="round"
+          className="transition-all duration-700 ease-out"
+          fill="transparent"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
+        <span className="text-xs sm:text-[13px] font-black text-slate-900 dark:text-white leading-none">
+          {valueText}
+        </span>
+        <span className="text-[10px] font-semibold text-slate-400 leading-tight mt-1">
+          {unitText}
+        </span>
+      </div>
+    </div>
+  );
+};
 
 export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   profile,
@@ -43,6 +145,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onSaveEdit,
   onCancelEdit,
   onOpenEditModal,
+  onSelectSubscriptionTab,
 }) => {
   // Trạng thái điểm danh tuần: T2 -> T6 đã điểm danh, T7 & CN chưa
   const [checkedDays] = useState<{ [key: string]: boolean }>({
@@ -61,6 +164,32 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       <div className="absolute -top-14 -right-14 w-52 h-52 bg-[#5B8267]/15 dark:bg-[#5B8267]/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
       <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
+
+      {/* Góc trên cùng bên phải: Badge Subscription mà người dùng đã mua */}
+      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
+        <button
+          type="button"
+          onClick={onSelectSubscriptionTab}
+          title="Xem chi tiết gói đăng ký Immersion Pro"
+          className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-[#5B8267]/35 dark:border-[#5B8267]/40 shadow-xs hover:shadow-md hover:border-[#5B8267] transition-all duration-200 cursor-pointer active:scale-95"
+        >
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#5B8267] opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#5B8267]" />
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <Crown className="w-3.5 h-3.5 text-[#E8A33D] shrink-0" />
+            <span className="text-xs font-black text-[#2D3436] dark:text-neutral-100 group-hover:text-[#5B8267] transition-colors">
+              {profile.subscriptionPlan || "Immersion Pro"}
+            </span>
+          </div>
+
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 dark:bg-[#5B8267]/20">
+            PRO
+          </span>
+        </button>
+      </div>
 
       <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
         {/* Cột trái: Avatar + Level badge + Nút chỉnh sửa dưới avatar */}
@@ -154,7 +283,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
             {/* Actions khi edit */}
             {isEditing && (
-              <div className="shrink-0 flex items-center justify-center sm:justify-end gap-2 pt-1">
+              <div className="shrink-0 flex items-center justify-center sm:justify-end gap-2 pt-1 sm:mr-44">
                 <button
                   type="button"
                   onClick={onCancelEdit}
@@ -175,67 +304,97 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             )}
           </div>
 
-          {/* Hàng dưới: Khối STREAK KÉO DÀI BỀ NGANG SANG PHẢI (Hòa cùng màu Profile Header, giữ nguyên viền border) */}
-          <div className="w-full bg-white/30 dark:bg-white/5 backdrop-blur-xs rounded-2xl border border-slate-300/80 dark:border-slate-700/80 p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 transition-all">
-            {/* Bên trái: Ngọn lửa + Kế bên là số ngày đã tham gia */}
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-500/20 border border-amber-500/35 flex items-center justify-center text-amber-500 shrink-0 shadow-2xs">
-                <Flame className="w-5 h-5 sm:w-6 sm:h-6 fill-amber-500 text-amber-500 animate-pulse" />
+          {/* Hàng dưới: Khối AI USAGE TRACK + CÁC CIRCLE GRAPH HẠN MỨC AI (Thay thế tính năng streak theo yêu cầu) */}
+          <div className="w-full bg-white/70 dark:bg-slate-900/60 backdrop-blur-md rounded-2xl border border-slate-200/90 dark:border-slate-750 p-4 sm:p-5 flex flex-col gap-4 transition-all shadow-xs">
+            {/* Top row: Bên trái là AI Usage info | Bên phải là Mon -> Sun giữ nguyên */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full pb-3 border-b border-slate-200/70 dark:border-slate-800">
+              {/* Bên trái: Icon AI Engine + Tiêu đề AI Usage Track (Đã bỏ chữ chu kỳ và làm mới sau mấy ngày) */}
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 border border-[#5B8267]/30 flex items-center justify-center text-[#5B8267] shrink-0 shadow-2xs">
+                  <Bot className="w-5 h-5 text-[#5B8267]" />
+                </div>
+
+                <div className="text-left">
+                  <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+                    AI Usage Track
+                  </h2>
+                  <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                    Hạn mức tháng 10/2026
+                  </p>
+                </div>
               </div>
 
-              <div className="text-left">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                    {profile.streakDays}
-                  </span>
-                  <span className="text-xs sm:text-sm font-extrabold text-amber-600 dark:text-amber-400">
-                    ngày liên tục
-                  </span>
-                </div>
-                <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
-                  Chuỗi ngày học (Streak)
-                </p>
+              {/* Bên phải: Mon -> Sun check-in - Kéo dài sang bên trái, giãn đều cân đối đẹp mắt */}
+              <div className="flex-1 max-w-full sm:max-w-xl md:max-w-2xl flex items-center justify-between ml-4 sm:ml-8 md:ml-12">
+                {WEEK_DAYS.map((day) => {
+                  const isDone = checkedDays[day.key];
+                  return (
+                    <div key={day.key} className="flex flex-col items-center gap-1.5 flex-1 min-w-0">
+                      <div
+                        className={cn(
+                          "w-8.5 h-8.5 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center text-xs font-bold transition-all shrink-0 select-none",
+                          isDone
+                            ? "bg-rose-500 text-white shadow-xs shadow-rose-200 dark:shadow-none hover:scale-105"
+                            : "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-400"
+                        )}
+                        title={isDone ? `Đã điểm danh ${day.fullName}` : `Chưa điểm danh ${day.fullName}`}
+                      >
+                        {isDone ? (
+                          <Check className="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[3]" />
+                        ) : (
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+                        )}
+                      </div>
+                      <span
+                        className={cn(
+                          "text-[10px] sm:text-[11px] md:text-xs font-semibold tracking-tight text-center",
+                          isDone
+                            ? "text-slate-700 dark:text-slate-200 font-bold"
+                            : "text-slate-400 dark:text-slate-500"
+                        )}
+                      >
+                        {day.label}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Bên phải: Thứ mấy để check-in (T2 -> CN) dãn đều sang bên phải */}
-            <div className="flex-1 max-w-full sm:max-w-xs md:max-w-sm lg:max-w-md flex items-center justify-between gap-1 sm:gap-1.5 sm:ml-auto w-full sm:w-auto">
-              {WEEK_DAYS.map((day) => {
-                const isDone = checkedDays[day.key];
-                return (
-                  <div key={day.key} className="flex flex-col items-center gap-1 flex-1 min-w-0">
-                    <div
-                      className={cn(
-                        "w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[11px] font-bold transition-all shrink-0 select-none",
-                        isDone
-                          ? "bg-rose-500 text-white shadow-sm shadow-rose-200 dark:shadow-none"
-                          : day.isToday
-                          ? "bg-amber-500/15 border-2 border-amber-500 text-amber-600 dark:text-amber-400 font-black"
-                          : "bg-white/40 dark:bg-white/5 border border-slate-300/60 dark:border-slate-700/60 text-slate-400"
-                      )}
-                      title={isDone ? `Đã check-in ${day.fullName}` : `Chưa check-in ${day.fullName}`}
-                    >
-                      {isDone ? (
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      ) : day.isToday ? (
-                        <span className="text-[8px] font-extrabold">H.nay</span>
-                      ) : (
-                        <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
-                      )}
+            {/* Bottom row: 3 Circle Graphs cho 3 hạn mức AI (To hơn, thoáng chữ, không bị tràn text) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
+              {AI_CIRCLE_METRICS.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white/90 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-3.5 sm:p-4 flex items-center gap-3.5 shadow-2xs hover:shadow-xs transition-all"
+                >
+                  <CircularProgress
+                    size={58}
+                    strokeWidth={4.2}
+                    percentage={item.percentage}
+                    color={item.color}
+                    valueText={item.valueText}
+                    unitText={item.unitText}
+                  />
+
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                      {item.title}
+                    </h4>
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[11px]">
+                      <span
+                        className="font-black"
+                        style={{ color: item.color }}
+                      >
+                        {item.percentage}%
+                      </span>
+                      <span className="text-slate-400 font-medium">
+                        đã dùng · {item.remainingText}
+                      </span>
                     </div>
-                    <span
-                      className={cn(
-                        "text-[10px] font-bold tracking-tight text-center",
-                        isDone
-                          ? "text-slate-700 dark:text-slate-200"
-                          : "text-slate-400 dark:text-slate-500"
-                      )}
-                    >
-                      {day.label}
-                    </span>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
         </div>

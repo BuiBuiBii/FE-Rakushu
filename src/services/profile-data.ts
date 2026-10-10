@@ -24,6 +24,7 @@ export const MOCK_USER_PROFILE: UserProfile = {
   email: "minhhanh.nihon@rakushu.app",
   joinedDate: "Tháng 03, 2026",
   interests: ["anime", "vlog", "culture", "news", "music"],
+  subscriptionPlan: "Immersion Pro",
 };
 
 export const AVATAR_OPTIONS: string[] = [
