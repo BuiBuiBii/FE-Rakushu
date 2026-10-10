@@ -10,6 +10,7 @@ import {
   Sparkles,
   ChevronDown,
   FileText,
+  ShieldCheck,
 } from "lucide-react";
 import { VideoFileDropzone } from "@/components/video/video-file-dropzone";
 import { VideoCreationLoader } from "@/components/video/video-creation-loader";
@@ -22,6 +23,7 @@ interface ImportVideoModalProps {
     type: "upload" | "url";
     value: string;
     file?: File;
+    files?: File[];
     category?: string;
     description?: string;
   }) => void;
@@ -33,7 +35,7 @@ export function ImportVideoModal({
   onSubmit,
 }: ImportVideoModalProps) {
   const [mounted, setMounted] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [category, setCategory] = useState(
     "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)"
   );
@@ -48,8 +50,8 @@ export function ImportVideoModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedFile) {
-      alert("Vui lòng kéo thả hoặc chọn một file video từ thiết bị của bạn để tải lên.");
+    if (selectedFiles.length === 0) {
+      alert("Vui lòng kéo thả hoặc chọn ít nhất một file video từ thiết bị của bạn để tải lên.");
       return;
     }
 
@@ -59,16 +61,17 @@ export function ImportVideoModal({
 
   const handleLoadingComplete = () => {
     setIsCreating(false);
-    if (selectedFile) {
+    if (selectedFiles.length > 0) {
       onSubmit?.({
         type: "upload",
-        value: selectedFile.name,
-        file: selectedFile,
+        value: selectedFiles.map((f) => f.name).join(", "),
+        file: selectedFiles[0],
+        files: selectedFiles,
         category,
         description,
       });
     }
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setDescription("");
     onClose();
   };
@@ -80,6 +83,7 @@ export function ImportVideoModal({
         {isCreating && (
           <VideoCreationLoader
             category={category}
+            fileCount={selectedFiles.length}
             onComplete={handleLoadingComplete}
           />
         )}
@@ -100,20 +104,27 @@ export function ImportVideoModal({
             Tải lên video từ thiết bị
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Tải trực tiếp file video từ máy tính để AI nhận diện phụ đề &amp; phân tích từ vựng
+            Tải trực tiếp các file video từ máy tính để AI nhận diện phụ đề &amp; phân tích từ vựng
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* File Upload Dropzone */}
           <div className="space-y-1.5">
-            <label className="flex items-center gap-1.5 text-xs font-bold text-[#1a3826]">
-              <Upload className="w-3.5 h-3.5 text-emerald-700" />
-              <span>File video từ thiết bị</span>
+            <label className="flex items-center justify-between text-xs font-bold text-[#1a3826]">
+              <span className="flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5 text-emerald-700" />
+                <span>File video từ thiết bị (có thể chọn nhiều file)</span>
+              </span>
+              {selectedFiles.length > 0 && (
+                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                  {selectedFiles.length} video
+                </span>
+              )}
             </label>
             <VideoFileDropzone
-              selectedFile={selectedFile}
-              onFileSelect={setSelectedFile}
+              selectedFiles={selectedFiles}
+              onFilesSelect={setSelectedFiles}
             />
           </div>
 
@@ -185,15 +196,32 @@ export function ImportVideoModal({
             />
           </div>
 
+          {/* Thông báo quy trình kiểm duyệt */}
+          <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-950 flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <span className="font-bold text-emerald-900 block">
+                Quy trình kiểm duyệt
+              </span>
+              <p className="text-[11px] text-emerald-800/90 leading-relaxed">
+                Video sau khi gửi sẽ ở trạng thái <strong className="text-amber-800">Đang kiểm tra</strong>. Curator sẽ kiểm định bản quyền phi thương mại &amp; chất lượng âm thanh trước khi duyệt để bóc tách từ vựng.
+              </p>
+            </div>
+          </div>
+
           {/* Bottom Action Button */}
           <div className="pt-2 flex justify-center">
             <button
               type="submit"
               disabled={isCreating}
-              className="inline-flex items-center gap-2 px-10 py-3 rounded-full bg-[#20b88e] hover:bg-[#1a9d79] text-white text-sm font-black shadow-lg shadow-[#20b88e]/30 hover:scale-102 active:scale-98 transition-all duration-200 cursor-pointer disabled:opacity-70 disabled:pointer-events-none"
+              className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-[#20b88e] hover:bg-[#1a9d79] text-white text-sm font-black shadow-lg shadow-[#20b88e]/30 hover:scale-102 active:scale-98 transition-all duration-200 cursor-pointer disabled:opacity-70 disabled:pointer-events-none"
             >
               <Sparkles className="w-4 h-4 fill-white text-white" />
-              <span>Tải lên video</span>
+              <span>
+                {selectedFiles.length > 1
+                  ? `Gửi yêu cầu kiểm duyệt (${selectedFiles.length} video)`
+                  : "Gửi yêu cầu kiểm duyệt"}
+              </span>
             </button>
           </div>
         </form>

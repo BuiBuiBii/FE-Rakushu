@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import {
@@ -9,27 +9,34 @@ import {
   Sparkles,
   Newspaper,
   Lightbulb,
-  Search,
-  X,
+  Bookmark,
+  Video,
 } from "lucide-react";
-import { CategoryFilter } from "@/types/discovery";
+import { CategoryFilter, DiscoveryTab } from "@/types/discovery";
 import { cn } from "@/lib/utils";
 
 interface CategoryFilterBarProps {
   categories: CategoryFilter[];
   activeCategoryId: string;
   onSelectCategory: (id: string) => void;
-  searchQuery?: string;
-  onSearch?: (query: string) => void;
+  activeTab?: DiscoveryTab;
+  onTabChange?: (tab: DiscoveryTab) => void;
+  onImportClick?: () => void;
 }
 
 export function CategoryFilterBar({
   categories,
   activeCategoryId,
   onSelectCategory,
-  searchQuery = "",
-  onSearch,
+  activeTab = "library",
+  onTabChange,
 }: CategoryFilterBarProps) {
+  const tabs: { id: DiscoveryTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "library", label: "Thư viện", icon: Bookmark },
+    { id: "explore", label: "Khám phá", icon: Compass },
+    { id: "shorts", label: "Shorts", icon: Video },
+  ];
+
   const getIcon = (type: CategoryFilter["iconType"]) => {
     switch (type) {
       case "all":
@@ -52,8 +59,8 @@ export function CategoryFilterBar({
   };
 
   return (
-    <div className="w-full flex flex-col md:flex-row md:items-center justify-between gap-3.5 py-2">
-      {/* Category Filter Chips */}
+    <div className="w-full flex items-center justify-between gap-3.5 py-1">
+      {/* Category Filter Chips (Bên trái) */}
       <div className="flex-1 overflow-x-auto no-scrollbar py-1 -my-1">
         <div className="flex items-center gap-2.5 min-w-max">
           {categories.map((cat) => {
@@ -80,28 +87,30 @@ export function CategoryFilterBar({
         </div>
       </div>
 
-      {/* Search Bar Placed Down With Category Tabs */}
-      {onSearch && (
-        <div className="relative w-full md:w-72 lg:w-80 shrink-0">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-            <Search className="w-4 h-4" />
+      {/* 3 tabs: Thư viện, Khám phá, Shorts đưa lên hàng trên (Bên phải cùng) */}
+      {onTabChange && (
+        <div className="shrink-0">
+          <div className="inline-flex items-center gap-1.5 p-1 rounded-full bg-slate-100/90 border border-slate-200 shadow-inner">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => onTabChange(tab.id)}
+                  className={cn(
+                    "inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer",
+                    isActive
+                      ? "bg-[#0f172a] text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+                  )}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearch(e.target.value)}
-            placeholder="Search immersive videos..."
-            className="w-full pl-10 pr-8 py-2 rounded-full bg-slate-100/90 hover:bg-slate-100 focus:bg-white text-xs sm:text-sm text-slate-800 placeholder-slate-400 border border-slate-200 focus:border-[#5B8267] focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 transition-all shadow-2xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearch("")}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
       )}
     </div>

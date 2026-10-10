@@ -11,8 +11,9 @@ import {
   X,
   Trash2,
   AlertTriangle,
-  Loader2,
   CheckCircle2,
+  XCircle,
+  ShieldCheck,
   FileVideo,
   ExternalLink,
 } from "lucide-react";
@@ -32,8 +33,9 @@ export function VideoStatusCard({
   onRetry,
   onDelete,
 }: VideoStatusCardProps) {
-  const isCompleted = video.status === "completed";
-  const isProcessing = video.status === "processing";
+  const isApproved = video.status === "approved" || video.status === "completed";
+  const isPendingReview = video.status === "pending_review";
+  const isRejected = video.status === "rejected";
   const isCanceled = video.status === "canceled";
 
   return (
@@ -76,8 +78,8 @@ export function VideoStatusCard({
           </div>
         )}
 
-        {/* Center Overlay Icon for Completed */}
-        {isCompleted && (
+        {/* Center Overlay Icon for Approved */}
+        {isApproved && (
           <Link
             href="/watch/demo"
             className="absolute inset-0 bg-black/20 hover:bg-black/35 flex items-center justify-center transition-colors group/play"
@@ -99,33 +101,47 @@ export function VideoStatusCard({
               {video.category}
             </span>
 
-            {/* Status Pills */}
-            {isCompleted && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-300">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Sẵn sàng học</span>
+            {/* Status Pills: Chỉ 3 trạng thái Đang kiểm tra | Đã duyệt | Bị từ chối */}
+            {isPendingReview && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8A33D]/15 text-[#9A5C05] dark:text-[#E8A33D] border border-[#E8A33D]/30 shadow-2xs">
+                <Clock className="w-3.5 h-3.5 text-[#E8A33D]" />
+                <span>Đang kiểm tra</span>
               </span>
             )}
 
-            {isProcessing && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#2E90D9]/10 text-[#2E90D9] dark:bg-[#2E90D9]/20 dark:text-sky-300">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Đang tải lên ({video.processingProgress || 50}%)</span>
+            {isApproved && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#5B8267]/15 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-300 border border-[#5B8267]/30 shadow-2xs">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Đã duyệt</span>
+              </span>
+            )}
+
+            {isRejected && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 shadow-2xs">
+                <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                <span>Bị từ chối</span>
               </span>
             )}
 
             {isCanceled && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#E8A33D]/10 text-[#E8A33D] dark:bg-[#E8A33D]/20 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
                 <AlertTriangle className="w-3.5 h-3.5" />
-                <span>Đã hủy / Lỗi</span>
+                <span>Đã hủy bởi người dùng</span>
               </span>
             )}
           </div>
 
-          {/* Titles */}
-          <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug line-clamp-1 group-hover:text-[#5B8267] transition-colors">
-            {video.title}
-          </h3>
+          {/* Titles & Request Badge */}
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug line-clamp-1 group-hover:text-[#5B8267] transition-colors">
+              {video.title}
+            </h3>
+            {video.requestId && (
+              <span className="shrink-0 font-mono text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                {video.requestId}
+              </span>
+            )}
+          </div>
 
           {video.japaneseTitle && (
             <p className="text-xs text-slate-500 dark:text-slate-400 font-japanese mt-0.5 line-clamp-1">
@@ -140,32 +156,55 @@ export function VideoStatusCard({
             </div>
           )}
 
-          {/* Processing Progress Bar */}
-          {isProcessing && (
-            <div className="mt-3 space-y-1.5 p-3 rounded-2xl bg-sky-50/70 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/30">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  {video.processingStage || "Tiến độ tải lên"}
+          {/* 1. Panel: Đang kiểm tra (Pending Review by Curator) */}
+          {isPendingReview && (
+            <div className="mt-3 p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/30 text-xs space-y-1.5">
+              <div className="flex items-center justify-between text-amber-800 dark:text-amber-200 font-bold">
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#E8A33D]" />
+                  <span>Curator đang thẩm định bản quyền & nội dung</span>
                 </span>
-                <span className="font-bold font-mono text-[#2E90D9]">
-                  {video.processingProgress || 45}%
+                <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                  Thường mất 5 - 15 phút
                 </span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#2E90D9] transition-all duration-500"
-                  style={{ width: `${video.processingProgress || 45}%` }}
-                />
-              </div>
+              <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                Yêu cầu đã được chuyển vào hàng đợi tiếp nhận. Curator sẽ xác thực giấy phép Fair Use phi thương mại trước khi duyệt nạp vào hệ thống học tập.
+              </p>
             </div>
           )}
 
-          {/* Canceled Reason Alert */}
+          {/* 2. Panel: Bị từ chối (Rejection Reason & Curator Feedback) */}
+          {isRejected && (
+            <div className="mt-3 p-3.5 rounded-2xl bg-rose-50/80 dark:bg-rose-950/25 border border-rose-200/90 dark:border-rose-900/40 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>Lý do Curator từ chối yêu cầu nạp video:</span>
+                </span>
+                {video.reviewedAt && (
+                  <span className="text-[10px] text-rose-600/80 dark:text-rose-400 font-medium">
+                    {video.reviewedAt}
+                  </span>
+                )}
+              </div>
+              <p className="text-rose-800 dark:text-rose-200 text-xs leading-relaxed font-semibold bg-white/80 dark:bg-rose-950/50 p-2.5 rounded-xl border border-rose-200/70 dark:border-rose-900/40">
+                {video.rejectReason || "Video chưa đáp ứng tiêu chuẩn bản quyền học tập hoặc chất lượng âm thanh."}
+              </p>
+              {video.curatorFeedback && (
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                  <span className="font-bold text-slate-800 dark:text-slate-200">Gợi ý từ Curator:</span> {video.curatorFeedback}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* 3. Panel: Đã hủy bởi người dùng */}
           {isCanceled && (
-            <div className="mt-2.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#E8A33D]" />
+            <div className="mt-2.5 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
               <p className="leading-snug">
-                {video.cancelReason || "Tiến trình phân tích video bị gián đoạn hoặc hủy bởi người dùng."}
+                {video.cancelReason || "Tiến trình nạp video bị gián đoạn hoặc hủy bởi người dùng."}
               </p>
             </div>
           )}
@@ -180,17 +219,25 @@ export function VideoStatusCard({
               <span>{video.importedAt}</span>
             </span>
 
-            {isCompleted && video.vocabularyCount !== undefined && (
+            {isApproved && video.vocabularyCount !== undefined && (
               <span className="flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
                 <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>{video.vocabularyCount} từ vựng</span>
+              </span>
+            )}
+
+            {isApproved && video.grammarPointsCount !== undefined && (
+              <span className="hidden sm:inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
+                <Sparkles className="w-3.5 h-3.5 text-[#2E90D9]" />
+                <span>{video.grammarPointsCount} ngữ pháp</span>
               </span>
             )}
           </div>
 
           {/* Action CTAs */}
           <div className="flex items-center gap-2">
-            {isCompleted && (
+            {/* Nếu đã duyệt -> Nút Vào học */}
+            {isApproved && (
               <>
                 <Link
                   href="/watch/demo"
@@ -202,7 +249,7 @@ export function VideoStatusCard({
                 <button
                   type="button"
                   onClick={() => onDelete?.(video.id)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors"
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
                   title="Xóa video khỏi danh sách"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -210,23 +257,50 @@ export function VideoStatusCard({
               </>
             )}
 
-            {isProcessing && (
-              <button
-                type="button"
-                onClick={() => onCancel?.(video.id)}
-                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Hủy xử lý</span>
-              </button>
+            {/* Nếu đang kiểm tra (chờ duyệt) */}
+            {isPendingReview && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onCancel?.(video.id)}
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Hủy yêu cầu</span>
+                </button>
+              </>
             )}
 
+            {/* Nếu bị từ chối */}
+            {isRejected && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onRetry?.(video.id)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer"
+                  title="Chỉnh sửa và gửi lại yêu cầu duyệt"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Gửi lại yêu cầu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete?.(video.id)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
+                  title="Xóa video bị từ chối này"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </>
+            )}
+
+            {/* Nếu đã hủy */}
             {isCanceled && (
               <>
                 <button
                   type="button"
                   onClick={() => onRetry?.(video.id)}
-                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#2E90D9] hover:bg-[#257ab8] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all"
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#2E90D9] hover:bg-[#257ab8] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Thử lại</span>
@@ -234,7 +308,7 @@ export function VideoStatusCard({
                 <button
                   type="button"
                   onClick={() => onDelete?.(video.id)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors"
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
                   title="Xóa video này"
                 >
                   <Trash2 className="w-4 h-4" />
