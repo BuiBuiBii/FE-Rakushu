@@ -20,6 +20,7 @@ import {
   Clock,
   Film,
   Plus,
+  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { OovCandidate, JapanesePartOfSpeech, ContentCategory } from "@/types/curator";
@@ -88,6 +89,12 @@ export function OovCurationStudio({
   const [nuanceNotes, setNuanceNotes] = useState("");
   const [newTagInput, setNewTagInput] = useState("");
 
+  // Additional linguistic curation fields to eliminate empty space
+  const [exampleSentenceJa, setExampleSentenceJa] = useState("");
+  const [exampleSentenceVi, setExampleSentenceVi] = useState("");
+  const [usageScope, setUsageScope] = useState("slang_genz");
+  const [variations, setVariations] = useState("");
+
   // Reject / Merge sub-form states
   const [isRejecting, setIsRejecting] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
@@ -112,12 +119,24 @@ export function OovCurationStudio({
       setVietnameseMeaning(currentCandidate.vietnameseMeaning || "");
       setTags(currentCandidate.tags || []);
       setNuanceNotes(currentCandidate.nuanceNotes || "");
+      setExampleSentenceJa(currentCandidate.context?.sentenceJa || "");
+      setExampleSentenceVi(currentCandidate.context?.sentenceVi || "");
+      setUsageScope("slang_genz");
+      setVariations("");
       setIsRejecting(false);
       setRejectionReason("");
       setIsMerging(false);
       setMergeTarget("");
     }
   }, [currentCandidate]);
+
+  // Copy context from video
+  const handleCopyFromVideoContext = () => {
+    if (currentCandidate) {
+      setExampleSentenceJa(currentCandidate.context.sentenceJa);
+      setExampleSentenceVi(currentCandidate.context.sentenceVi);
+    }
+  };
 
   // Audio simulation
   const handlePlayAudio = () => {
@@ -656,12 +675,86 @@ export function OovCurationStudio({
                     Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={nuanceNotes}
                     onChange={(e) => setNuanceNotes(e.target.value)}
                     className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
                     placeholder="Giải thích nguồn gốc, văn hóa dùng từ (ví dụ: bắt nguồn từ 'emotional')..."
                   />
+                </div>
+
+                {/* 7. Câu ví dụ minh họa & Bản dịch ngữ cảnh */}
+                <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>Câu ví dụ minh họa &amp; Bản dịch chuẩn</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleCopyFromVideoContext}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] dark:text-[#7ba989] hover:underline cursor-pointer"
+                      title="Lấy trực tiếp câu thoại từ video đưa vào từ điển"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>Lấy từ video gốc</span>
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={exampleSentenceJa}
+                    onChange={(e) => setExampleSentenceJa(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-japanese text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+                    placeholder="Câu ví dụ tiếng Nhật (VD: あの映画のラストシーン、本当にエモかった！)"
+                  />
+                  <input
+                    type="text"
+                    value={exampleSentenceVi}
+                    onChange={(e) => setExampleSentenceVi(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+                    placeholder="Bản dịch tiếng Việt của câu ví dụ..."
+                  />
+                </div>
+
+                {/* 8. Phạm vi đối tượng & Biến thể / Từ đồng nghĩa liên quan */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Phạm vi đối tượng &amp; Môi trường dùng
+                    </label>
+                    <select
+                      value={usageScope}
+                      onChange={(e) => setUsageScope(e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+                    >
+                      <option value="slang_genz">Khẩu ngữ Gen Z / Giới trẻ Nhật Bản</option>
+                      <option value="net_slang">Mạng xã hội &amp; Internet Slang (Twitter/X, TikTok)</option>
+                      <option value="anime_otaku">Anime, Manga &amp; Otaku Culture</option>
+                      <option value="daily_spoken">Giao tiếp thân mật đời thường</option>
+                      <option value="kansai_dialect">Phương ngữ Kansai (Kansai-ben)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Biến thể &amp; Từ liên quan (Từ đồng nghĩa)
+                    </label>
+                    <input
+                      type="text"
+                      value={variations}
+                      onChange={(e) => setVariations(e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+                      placeholder="VD: エモみ, エモさ, 感動的, 沼る..."
+                    />
+                  </div>
+                </div>
+
+                {/* 9. Cảnh báo ngữ cảnh sử dụng (Linguistic Register Caution) */}
+                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" />
+                  <span>
+                    <strong>Lưu ý ngữ cảnh:</strong> Từ lóng khẩu ngữ chỉ phù hợp trong giao tiếp thân mật. Tránh dùng trong văn bản học thuật hoặc giao tiếp công sở (Keigo).
+                  </span>
                 </div>
               </div>
 

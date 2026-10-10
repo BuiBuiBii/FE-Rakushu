@@ -30,12 +30,15 @@ interface OovTabContentProps {
   onPendingCountChange?: (count: number) => void;
   /** Called when candidates are approved/promoted to dictionary to sync dictionary count across tabs. */
   onPromoteToDictionary?: (count: number) => void;
+  /** Called when entering or exiting the in-page OOV Curation Studio to toggle parent headers/tabs/KPIs. */
+  onStudioActiveChange?: (isActive: boolean) => void;
 }
 
 export const OovTabContent: React.FC<OovTabContentProps> = ({
   initialCandidateId,
   onPendingCountChange,
   onPromoteToDictionary,
+  onStudioActiveChange,
 }) => {
   const [candidates, setCandidates] = useState<OovCandidate[]>(INITIAL_OOV_CANDIDATES);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -49,6 +52,11 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   // viewMode: "by_category" (mặc định) | "all_words" (xem toàn bộ bảng phẳng)
   const [viewMode, setViewMode] = useState<"by_category" | "all_words">("by_category");
   const [categorySearchQuery, setCategorySearchQuery] = useState<string>("");
+
+  // Notify parent whether Curation Studio is active
+  useEffect(() => {
+    onStudioActiveChange?.(selectedCategoryCode !== null);
+  }, [selectedCategoryCode, onStudioActiveChange]);
 
   // Manual word creation modal state
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
