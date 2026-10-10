@@ -11,6 +11,8 @@ import {
   Sparkles,
   Video,
   CheckCircle2,
+  Clock,
+  XCircle,
   Loader2,
   AlertTriangle,
   RotateCw,
@@ -23,12 +25,12 @@ import {
 } from "@/services/video-management-data";
 import {
   ImportedVideo,
-  VideoProcessingStatus,
+  VideoFilterTab,
 } from "@/types/video-management";
 
 export default function MyVideosPage() {
   const [videos, setVideos] = useState<ImportedVideo[]>(MOCK_IMPORTED_VIDEOS);
-  const [statusFilter, setStatusFilter] = useState<"all" | VideoProcessingStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<VideoFilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -42,13 +44,26 @@ export default function MyVideosPage() {
     return Array.from(set);
   }, [videos]);
 
-  // Filtered videos
+  // Filtered videos according to Moderation Flow (Flow 1: Digestion)
   const filteredVideos = useMemo(() => {
     return videos.filter((video) => {
-      // 1. Status filter
-      if (statusFilter !== "all" && video.status !== statusFilter) {
-        return false;
+      // 1. Status filter: Đang kiểm tra | Đã duyệt | Bị từ chối
+      if (statusFilter !== "all") {
+        if (statusFilter === "pending_review" && video.status !== "pending_review") {
+          return false;
+        }
+        if (
+          statusFilter === "approved" &&
+          video.status !== "approved" &&
+          video.status !== "completed"
+        ) {
+          return false;
+        }
+        if (statusFilter === "rejected" && video.status !== "rejected") {
+          return false;
+        }
       }
+
       // 2. Category filter
       if (categoryFilter !== "all" && video.category !== categoryFilter) {
         return false;
@@ -59,7 +74,8 @@ export default function MyVideosPage() {
         const matchesTitle = video.title.toLowerCase().includes(query);
         const matchesJp = video.japaneseTitle?.toLowerCase().includes(query);
         const matchesDesc = video.description?.toLowerCase().includes(query);
-        if (!matchesTitle && !matchesJp && !matchesDesc) {
+        const matchesReq = video.requestId?.toLowerCase().includes(query);
+        if (!matchesTitle && !matchesJp && !matchesDesc && !matchesReq) {
           return false;
         }
       }
@@ -67,7 +83,7 @@ export default function MyVideosPage() {
     });
   }, [videos, statusFilter, categoryFilter, searchQuery]);
 
-  // Handler: Cancel processing
+  // Handler: Cancel processing or pending review
   const handleCancel = (id: string) => {
     setVideos((prev) =>
       prev.map((v) =>
@@ -75,24 +91,25 @@ export default function MyVideosPage() {
           ? {
               ...v,
               status: "canceled",
-              cancelReason: "Người dùng đã chủ động dừng xử lý.",
+              cancelReason: "Người dùng đã chủ động hủy yêu cầu.",
             }
           : v
       )
     );
   };
 
-  // Handler: Retry canceled video
+  // Handler: Retry rejected video
   const handleRetry = (id: string) => {
     setVideos((prev) =>
       prev.map((v) =>
         v.id === id
           ? {
               ...v,
-              status: "processing",
-              processingProgress: 15,
-              processingStage: "Tiến độ tải lên",
-              cancelReason: undefined,
+              status: "pending_review",
+              rejectReason: undefined,
+              curatorFeedback: undefined,
+              processingStage: "Đã gửi lại yêu cầu: Đang chờ Curator thẩm định lại",
+              importedAt: "Vừa xong",
             }
           : v
       )
@@ -106,7 +123,7 @@ export default function MyVideosPage() {
     }
   };
 
-  // Handler: Import submit
+  // Handler: Import submit -> tạo mới yêu cầu gửi đến Curator (Mục 2 Flow 1)
   const handleImportSubmit = (data: {
     type: "url" | "upload";
     value: string;
@@ -114,13 +131,15 @@ export default function MyVideosPage() {
     category?: string;
     description?: string;
   }) => {
+    const randomReqNumber = `REQ-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const newVideo: ImportedVideo = {
       id: `imp-${Date.now()}`,
+      requestId: randomReqNumber,
       title:
         data.type === "url"
           ? "Video tiếng Nhật mới nhập từ URL"
           : data.file?.name || "Video mới tải lên",
-      japaneseTitle: "新規インポート動画・AI解析中",
+      japaneseTitle: "新規インポート動画・キュレーター審査中",
       sourceUrl: data.type === "url" ? data.value : undefined,
       sourceType: data.type,
       fileName: data.type === "upload" ? data.value : undefined,
@@ -128,9 +147,8 @@ export default function MyVideosPage() {
         "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80",
       category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
       description: data.description,
-      status: "processing",
-      processingProgress: 20,
-      processingStage: "Tiến độ tải lên",
+      status: "pending_review",
+      processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền (Flow 1)",
       importedAt: "Vừa xong",
     };
 
@@ -221,39 +239,39 @@ export default function MyVideosPage() {
           </button>
           <button
             type="button"
-            onClick={() => setStatusFilter("completed")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 ${
-              statusFilter === "completed"
-                ? "bg-[#5B8267] text-white shadow-2xs"
-                : "bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100"
+            onClick={() => setStatusFilter("pending_review")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+              statusFilter === "pending_review"
+                ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
+                : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
             }`}
           >
-            <CheckCircle2 className="w-3 h-3" />
-            <span>Sẵn sàng học ({stats.completed})</span>
+            <Clock className="w-3.5 h-3.5" />
+            <span>Đang kiểm tra ({stats.pendingReview})</span>
           </button>
           <button
             type="button"
-            onClick={() => setStatusFilter("processing")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 ${
-              statusFilter === "processing"
-                ? "bg-[#2E90D9] text-white shadow-2xs"
-                : "bg-sky-50 dark:bg-sky-950/30 text-[#2E90D9] dark:text-sky-400 hover:bg-sky-100"
+            onClick={() => setStatusFilter("approved")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+              statusFilter === "approved"
+                ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25"
+                : "bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/30 hover:bg-emerald-100"
             }`}
           >
-            <Loader2 className="w-3 h-3 animate-spin" />
-            <span>Đang tải lên ({stats.processing})</span>
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Đã duyệt ({stats.approved})</span>
           </button>
           <button
             type="button"
-            onClick={() => setStatusFilter("canceled")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 ${
-              statusFilter === "canceled"
-                ? "bg-[#E8A33D] text-white shadow-2xs"
-                : "bg-amber-50 dark:bg-amber-950/30 text-[#E8A33D] dark:text-amber-400 hover:bg-amber-100"
+            onClick={() => setStatusFilter("rejected")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+              statusFilter === "rejected"
+                ? "bg-rose-600 text-white shadow-2xs shadow-rose-600/25"
+                : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/30 hover:bg-rose-100"
             }`}
           >
-            <AlertTriangle className="w-3 h-3" />
-            <span>Đã hủy / Lỗi ({stats.canceled})</span>
+            <XCircle className="w-3.5 h-3.5" />
+            <span>Bị từ chối ({stats.rejected})</span>
           </button>
         </div>
       </div>

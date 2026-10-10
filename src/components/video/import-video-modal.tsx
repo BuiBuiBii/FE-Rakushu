@@ -10,6 +10,7 @@ import {
   Sparkles,
   ChevronDown,
   FileText,
+  ShieldCheck,
 } from "lucide-react";
 import { VideoFileDropzone } from "@/components/video/video-file-dropzone";
 import { VideoCreationLoader } from "@/components/video/video-creation-loader";
@@ -185,15 +186,28 @@ export function ImportVideoModal({
             />
           </div>
 
+          {/* Thông báo quy trình kiểm duyệt (Flow 1: Digestion) */}
+          <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-950 flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <span className="font-bold text-emerald-900 block">
+                Quy trình kiểm duyệt (Flow 1: Digestion)
+              </span>
+              <p className="text-[11px] text-emerald-800/90 leading-relaxed">
+                Video sau khi gửi sẽ ở trạng thái <strong className="text-amber-800">Đang kiểm tra</strong>. Curator sẽ kiểm định bản quyền phi thương mại &amp; chất lượng âm thanh trước khi duyệt để bóc tách từ vựng.
+              </p>
+            </div>
+          </div>
+
           {/* Bottom Action Button */}
           <div className="pt-2 flex justify-center">
             <button
               type="submit"
               disabled={isCreating}
-              className="inline-flex items-center gap-2 px-10 py-3 rounded-full bg-[#20b88e] hover:bg-[#1a9d79] text-white text-sm font-black shadow-lg shadow-[#20b88e]/30 hover:scale-102 active:scale-98 transition-all duration-200 cursor-pointer disabled:opacity-70 disabled:pointer-events-none"
+              className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-[#20b88e] hover:bg-[#1a9d79] text-white text-sm font-black shadow-lg shadow-[#20b88e]/30 hover:scale-102 active:scale-98 transition-all duration-200 cursor-pointer disabled:opacity-70 disabled:pointer-events-none"
             >
               <Sparkles className="w-4 h-4 fill-white text-white" />
-              <span>Tải lên video</span>
+              <span>Gửi yêu cầu kiểm duyệt</span>
             </button>
           </div>
         </form>
