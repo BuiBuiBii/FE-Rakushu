@@ -2,7 +2,15 @@
 
 import React, { useState, useEffect } from "react";
 import { JLPTLevel } from "@/types/profile";
-import { CheckCircle2, TrendingUp, Sparkles, ChevronRight } from "lucide-react";
+import {
+  CheckCircle2,
+  TrendingUp,
+  Sparkles,
+  ChevronRight,
+  Clock,
+  BookOpen,
+  Users,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface LevelMilestone {
@@ -10,7 +18,7 @@ interface LevelMilestone {
   label: string;
   subLabel: string;
   heightPercent: number; // For the ascending bar chart step (e.g., 28% -> 100%)
-  kanjiCount: number;
+  shadowingCount: number;
   vocabCount: number;
   requiredHours: number;
   status: "completed" | "current" | "upcoming";
@@ -19,6 +27,9 @@ interface LevelMilestone {
 
 interface TargetLevelBarChartProps {
   currentLevel?: JLPTLevel;
+  totalImmersionHours?: number;
+  totalVocabLearned?: number;
+  totalShadowingCount?: number;
   onSelectCurrentLevel?: (level: JLPTLevel) => void;
   currentTargetLevel?: JLPTLevel;
   onSelectTargetLevel?: (level: JLPTLevel) => void;
@@ -73,66 +84,59 @@ export const LEVEL_COLORS: Record<JLPTLevel, LevelColorConfig> = {
   },
 };
 
-const DEFAULT_MILESTONES: LevelMilestone[] = [
+const BASE_MILESTONES = [
   {
-    level: "N5",
+    level: "N5" as JLPTLevel,
     label: "Sơ cấp 1",
     subLabel: "Nhập môn Hiragana/Katakana & giao tiếp cơ bản",
     heightPercent: 24,
-    kanjiCount: 103,
+    shadowingCount: 15,
     vocabCount: 800,
     requiredHours: 150,
-    status: "completed",
-    completionPercent: 100,
   },
   {
-    level: "N4",
+    level: "N4" as JLPTLevel,
     label: "Sơ cấp 2",
     subLabel: "Hội thoại hàng ngày & cấu trúc ngữ pháp thông dụng",
     heightPercent: 38,
-    kanjiCount: 284,
+    shadowingCount: 30,
     vocabCount: 1500,
     requiredHours: 300,
-    status: "completed",
-    completionPercent: 100,
   },
   {
-    level: "N3",
+    level: "N3" as JLPTLevel,
     label: "Trung cấp 1",
     subLabel: "Hiểu tin tức, video ngắn & đàm thoại tự nhiên",
     heightPercent: 54,
-    kanjiCount: 650,
+    shadowingCount: 50,
     vocabCount: 3750,
     requiredHours: 450,
-    status: "completed",
-    completionPercent: 82,
   },
   {
-    level: "N2",
+    level: "N2" as JLPTLevel,
     label: "Trung cấp 2",
     subLabel: "Xem anime, thời sự không phụ đề & làm việc tại Nhật",
     heightPercent: 72,
-    kanjiCount: 1000,
+    shadowingCount: 80,
     vocabCount: 6000,
     requiredHours: 600,
-    status: "current",
-    completionPercent: 54,
   },
   {
-    level: "N1",
+    level: "N1" as JLPTLevel,
     label: "Cao cấp",
     subLabel: "Thông thạo toàn diện như người bản xứ & đọc báo chuyên ngành",
     heightPercent: 100,
-    kanjiCount: 2000,
+    shadowingCount: 120,
     vocabCount: 10000,
     requiredHours: 900,
-    status: "upcoming",
-    completionPercent: 15,
   },
 ];
 
 export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
   currentLevel = "N2",
+  totalImmersionHours = 348,
+  totalVocabLearned = 3420,
+  totalShadowingCount = 48,
   currentTargetLevel,
   onSelectCurrentLevel,
   onSelectTargetLevel,
@@ -162,24 +166,37 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
     }
   };
 
-  // Mark status dynamically based on activeCurrentLevel
-  const milestones = DEFAULT_MILESTONES.map((item) => {
-    let status: LevelMilestone["status"] = "upcoming";
+  // Tính toán chính xác % tiến độ dựa trên số giờ học và số từ vựng tích lũy
+  const milestones: LevelMilestone[] = BASE_MILESTONES.map((item) => {
     const levelOrder: JLPTLevel[] = ["N5", "N4", "N3", "N2", "N1"];
     const currentIdx = levelOrder.indexOf(activeCurrentLevel);
     const itemIdx = levelOrder.indexOf(item.level);
 
-    if (item.level === activeCurrentLevel) {
-      status = "current";
-    } else if (itemIdx < currentIdx) {
+    let status: LevelMilestone["status"] = "upcoming";
+    let completionPercent = 0;
+
+    // Tỷ lệ hoàn thành giờ học & từ vựng theo mục tiêu của cấp độ này
+    const hoursRatio = Math.min(1, totalImmersionHours / item.requiredHours);
+    const vocabRatio = Math.min(1, totalVocabLearned / item.vocabCount);
+    // Tính trung bình trọng số: 50% số giờ học + 50% số từ vựng đã nắm vững
+    const calculatedPercent = Math.round((hoursRatio * 0.5 + vocabRatio * 0.5) * 100);
+
+    if (itemIdx < currentIdx) {
       status = "completed";
+      completionPercent = 100;
+    } else if (item.level === activeCurrentLevel) {
+      status = "current";
+      // Trình độ hiện tại: hiển thị % chính xác theo tích lũy thực tế
+      completionPercent = Math.min(99, Math.max(1, calculatedPercent));
     } else {
       status = "upcoming";
+      completionPercent = Math.min(100, calculatedPercent);
     }
 
     return {
       ...item,
       status,
+      completionPercent,
     };
   });
 
@@ -191,9 +208,9 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
   const selectedLevelConfig = LEVEL_COLORS[selectedData.level];
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md">
-      {/* 1. Header Section of Bar Chart: Current Level (N5 -> N1) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
+    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md space-y-6">
+      {/* 1. Header Section: Tiêu đề + Trình độ hiện tại + Bảng CEFR */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <div
@@ -227,7 +244,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
           <p className="text-xs text-slate-500 dark:text-slate-400 pl-10.5">
             {isEditing
               ? "Bấm vào bất kỳ cột nào trên biểu đồ để thay đổi trình độ JLPT hiện tại của bạn"
-              : "Đánh giá trình độ tiếng Nhật JLPT hiện tại theo bảng màu chuẩn cấp độ"}
+              : "Xác định chính xác % tiến độ hoàn thành cấp độ dựa trên tổng giờ học và vốn từ vựng tích lũy"}
           </p>
         </div>
 
@@ -262,7 +279,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
       </div>
 
       {/* 2. Main Bar Chart Area (Ascending Bars N5 -> N1) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pt-2">
         {/* The 5 Ascending Bars Layout */}
         <div className="lg:col-span-8 flex flex-col justify-end pt-8 pb-2">
           {/* Chart Canvas & Axes Area */}
@@ -298,7 +315,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                     onMouseEnter={() => setActiveHoverLevel(m.level)}
                     onClick={() => handleSelectLevel(m.level)}
                   >
-                    {/* The Physical Bar: Tô trọn vẹn màu theo trình độ (Hồng, Vàng, Xanh lá, Xanh dương, Tím) */}
+                    {/* The Physical Bar */}
                     <div
                       style={{
                         height: isChartLoaded ? `${m.heightPercent}%` : "0%",
@@ -454,7 +471,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
               </div>
             </div>
 
-            {selectedData.level === activeCurrentLevel && (
+            {selectedData.level === activeCurrentLevel ? (
               <span
                 className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
                 style={{
@@ -465,52 +482,107 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
               >
                 Đang ở cấp độ này
               </span>
-            )}
+            ) : selectedData.status === "completed" ? (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-500/20">
+                Đã đạt chuẩn
+              </span>
+            ) : null}
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed italic">
             &ldquo;{selectedData.subLabel}&rdquo;
           </p>
 
-          {/* Quick Metrics */}
-          <div className="grid grid-cols-2 gap-2.5 pt-1">
-            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60">
-              <span className="text-[10px] text-slate-400 block font-medium">
-                Hán tự (Kanji)
-              </span>
-              <span className="text-sm font-black text-slate-800 dark:text-white">
-                ~{selectedData.kanjiCount.toLocaleString()} chữ
-              </span>
+          {/* Detailed Progress Comparison: Đã tích lũy vs Yêu cầu */}
+          <div className="space-y-2.5 pt-1">
+            {/* 1. Giờ học */}
+            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-500 font-medium flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-[#5B8267]" />
+                  <span>Thời gian học:</span>
+                </span>
+                <span className="font-bold text-slate-800 dark:text-white">
+                  {Math.min(totalImmersionHours, selectedData.requiredHours)} / {selectedData.requiredHours} giờ
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-[#5B8267] rounded-full"
+                  style={{
+                    width: `${Math.min(100, Math.round((totalImmersionHours / selectedData.requiredHours) * 100))}%`,
+                  }}
+                />
+              </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60">
-              <span className="text-[10px] text-slate-400 block font-medium">
-                Từ vựng
-              </span>
-              <span className="text-sm font-black text-slate-800 dark:text-white">
-                ~{selectedData.vocabCount.toLocaleString()} từ
-              </span>
+            {/* 2. Từ vựng */}
+            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-500 font-medium flex items-center gap-1">
+                  <BookOpen className="w-3 h-3 text-[#2E90D9]" />
+                  <span>Từ vựng:</span>
+                </span>
+                <span className="font-bold text-slate-800 dark:text-white">
+                  {Math.min(totalVocabLearned, selectedData.vocabCount).toLocaleString()} / {selectedData.vocabCount.toLocaleString()} từ
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-[#2E90D9] rounded-full"
+                  style={{
+                    width: `${Math.min(100, Math.round((totalVocabLearned / selectedData.vocabCount) * 100))}%`,
+                  }}
+                />
+              </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60">
-              <span className="text-[10px] text-slate-400 block font-medium">
-                Thời gian khuyến nghị
-              </span>
-              <span className="text-sm font-black text-slate-800 dark:text-white">
-                ~{selectedData.requiredHours} giờ
-              </span>
+            {/* 3. Số lần shadowing với các learner khác */}
+            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-500 font-medium flex items-center gap-1">
+                  <Users className="w-3 h-3 text-[#E8A33D]" />
+                  <span>Số lần shadowing với các learner khác:</span>
+                </span>
+                <span className="font-bold text-slate-800 dark:text-white">
+                  {Math.min(totalShadowingCount, selectedData.shadowingCount)} / {selectedData.shadowingCount} lần
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-[#E8A33D] rounded-full"
+                  style={{
+                    width: `${Math.min(100, Math.round((totalShadowingCount / selectedData.shadowingCount) * 100))}%`,
+                  }}
+                />
+              </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900/90 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/60">
-              <span className="text-[10px] text-slate-400 block font-medium">
-                Tiến độ hiện tại
-              </span>
-              <span
-                className="text-sm font-black"
-                style={{ color: selectedLevelConfig.darkHex }}
-              >
-                {selectedData.completionPercent}%
-              </span>
+            {/* 4. Tổng % độ sẵn sàng */}
+            <div
+              className="rounded-xl p-3 border space-y-1"
+              style={{
+                backgroundColor: selectedLevelConfig.lightHex,
+                borderColor: selectedLevelConfig.hex,
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <span
+                  className="text-xs font-black"
+                  style={{ color: selectedLevelConfig.darkHex }}
+                >
+                  Độ hoàn thành {selectedData.level}
+                </span>
+                <span
+                  className="text-sm font-black"
+                  style={{ color: selectedLevelConfig.darkHex }}
+                >
+                  {selectedData.completionPercent}%
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                Công thức: (50% giờ học + 50% từ vựng tích lũy)
+              </p>
             </div>
           </div>
 
@@ -543,4 +615,3 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
     </div>
   );
 };
-

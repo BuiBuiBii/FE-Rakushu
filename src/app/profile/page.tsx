@@ -166,11 +166,14 @@ export default function ProfilePage() {
           {/* Mục 1: Trình độ hiện tại JLPT (N5 → N1) */}
           <TargetLevelBarChart
             currentLevel={isEditing ? draftProfile.currentLevel : profile.currentLevel}
+            totalImmersionHours={profile.totalImmersionHours}
+            totalVocabLearned={profile.totalVocabLearned || 3420}
+            totalShadowingCount={profile.totalShadowingCount || 48}
             isEditing={isEditing}
             onSelectCurrentLevel={handleUpdateCurrentLevel}
           />
 
-          {/* Mục 2: Sở thích nội dung (bên trái) & Phiên học hôm nay dạng stack (bên phải) */}
+          {/* Mục 2: Sở thích nội dung (bên trái) & Video / Series theo thể loại (bên phải) */}
           <ContentCategoryInterests
             isEditing={isEditing}
             selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}

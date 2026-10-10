@@ -17,7 +17,9 @@ export interface UserProfile {
   jlptTarget?: JLPTLevel; // Tùy chọn để tương thích ngược
   streakDays: number;
   rankBadge: string; // e.g. "Hạng Vàng"
-  totalImmersionHours: number; // e.g. 124
+  totalImmersionHours: number; // e.g. 348 giờ
+  totalVocabLearned?: number; // e.g. 3420 từ
+  totalShadowingCount?: number; // e.g. 48 lần shadowing với các learner khác
   joinedDate?: string;
   email?: string;
   interests?: string[]; // IDs of genres the user is interested in, e.g. ["anime", "vlog", "culture"]

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Bot, Edit3, Check, X, Camera, Crown } from "lucide-react";
+import { Bot, Edit3, Check, X, Camera } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { cn } from "@/lib/utils";
 
@@ -170,24 +170,10 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         <button
           type="button"
           onClick={onSelectSubscriptionTab}
-          title="Xem chi tiết gói đăng ký Immersion Pro"
-          className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-[#5B8267]/35 dark:border-[#5B8267]/40 shadow-xs hover:shadow-md hover:border-[#5B8267] transition-all duration-200 cursor-pointer active:scale-95"
+          title="Xem chi tiết gói đăng ký"
+          className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 hover:bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-400 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 hover:border-[#5B8267]/50 text-xs font-bold tracking-wider transition-all duration-200 cursor-pointer active:scale-95 shadow-2xs"
         >
-          <span className="relative flex h-2 w-2 shrink-0">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#5B8267] opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#5B8267]" />
-          </span>
-
-          <div className="flex items-center gap-1.5">
-            <Crown className="w-3.5 h-3.5 text-[#E8A33D] shrink-0" />
-            <span className="text-xs font-black text-[#2D3436] dark:text-neutral-100 group-hover:text-[#5B8267] transition-colors">
-              {profile.subscriptionPlan || "Immersion Pro"}
-            </span>
-          </div>
-
-          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 dark:bg-[#5B8267]/20">
-            PRO
-          </span>
+          PRO
         </button>
       </div>
 
