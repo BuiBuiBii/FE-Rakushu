@@ -16,6 +16,7 @@ import {
   ExternalLink,
   RotateCcw,
   Plus,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { JLPTLevel } from "@/types/profile";
@@ -46,6 +47,7 @@ export interface CategoryItem {
     duration: string;
     channelName: string;
     jlptLevel: JLPTLevel;
+    viewsText?: string;
   }[];
 }
 
@@ -469,8 +471,8 @@ export function CreateProfileInterestsSection({
     return CATEGORIES_WITH_CONTENT[0].code;
   });
 
-  // Tab cột phải: "series" hoặc "videos"
-  const [activeTab, setActiveTab] = useState<"series" | "videos">("series");
+  // Tab cột phải: "videos" hoặc "series"
+  const [activeTab, setActiveTab] = useState<"videos" | "series">("videos");
 
   // Dữ liệu của thể loại đang được xem ở cột phải
   const activeCategory =
@@ -493,12 +495,9 @@ export function CreateProfileInterestsSection({
     }
   };
 
-  // Bỏ chọn thể loại (yêu cầu giữ tối thiểu 1 thể loại)
+  // Bỏ chọn thể loại
   const handleRemoveInterest = (code: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (selectedInterests.length <= 1) {
-      return;
-    }
     if (selectedInterests.includes(code)) {
       onToggleInterest(code);
     }
@@ -595,9 +594,11 @@ export function CreateProfileInterestsSection({
                       <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
                         {cat.nameVi}
                       </div>
-                      <div className="text-[10px] text-slate-400 truncate">
-                        {cat.totalVideosCount} video có sẵn
-                      </div>
+                      {isActive && (
+                        <p className="text-[10.5px] text-slate-600 dark:text-slate-300 line-clamp-2 pt-0.5 leading-snug">
+                          {cat.description}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -607,33 +608,13 @@ export function CreateProfileInterestsSection({
                       <button
                         type="button"
                         onClick={(e) => handleRemoveInterest(cat.code, e)}
-                        title={
-                          selectedInterests.length > 1
-                            ? "Bấm để bỏ chọn thể loại này"
-                            : "Cần giữ tối thiểu 1 thể loại"
-                        }
-                        className={cn(
-                          "px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1 shadow-2xs group/btn cursor-pointer",
-                          selectedInterests.length > 1
-                            ? "bg-[#5B8267]/15 hover:bg-rose-500/15 text-[#5B8267] hover:text-rose-600 dark:text-emerald-400 dark:hover:text-rose-400 border-[#5B8267]/30 hover:border-rose-400"
-                            : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border-[#5B8267]/30 cursor-default"
-                        )}
+                        title="Bấm để bỏ chọn thể loại này"
+                        className="px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1 shadow-2xs group/btn cursor-pointer bg-[#5B8267]/15 hover:bg-rose-500/15 text-[#5B8267] hover:text-rose-600 dark:text-emerald-400 dark:hover:text-rose-400 border-[#5B8267]/30 hover:border-rose-400"
                       >
-                        <Check
-                          className={cn(
-                            "w-3.5 h-3.5 stroke-[3]",
-                            selectedInterests.length > 1 && "group-hover/btn:hidden"
-                          )}
-                        />
-                        {selectedInterests.length > 1 && (
-                          <X className="w-3.5 h-3.5 hidden group-hover/btn:inline" />
-                        )}
-                        <span className={selectedInterests.length > 1 ? "group-hover/btn:hidden" : ""}>
-                          Đã thêm
-                        </span>
-                        {selectedInterests.length > 1 && (
-                          <span className="hidden group-hover/btn:inline">Bỏ chọn</span>
-                        )}
+                        <Check className="w-3.5 h-3.5 stroke-[3] group-hover/btn:hidden" />
+                        <X className="w-3.5 h-3.5 hidden group-hover/btn:inline" />
+                        <span className="group-hover/btn:hidden">Đã thêm</span>
+                        <span className="hidden group-hover/btn:inline">Bỏ chọn</span>
                       </button>
                     ) : (
                       <button
@@ -681,180 +662,195 @@ export function CreateProfileInterestsSection({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 font-japanese">
-                      {activeCategory.nameJa} • {activeCategory.totalVideosCount} video có sẵn
+                      {activeCategory.nameJa}
                     </p>
                   </div>
                 </div>
 
-                {/* Nút Thêm vào sở thích của thể loại đang xem */}
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  {isActiveCategorySelected ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 text-xs font-bold shadow-2xs">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Đã có trong sở thích</span>
-                      </span>
-                      {selectedInterests.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveInterest(activeCategory.code)}
-                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-500 text-xs font-bold transition-all cursor-pointer"
-                          title="Bỏ chọn thể loại này"
-                        >
-                          Bỏ chọn
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleAddInterest(activeCategory.code)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-md cursor-pointer active:scale-95"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ Thêm vào sở thích</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Tabs Switcher: Series vs Video */}
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold border border-slate-200 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("series")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
-                      activeTab === "series"
-                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-extrabold"
-                        : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-                    )}
-                  >
-                    <Layers className="w-3.5 h-3.5 text-[#E8A33D]" />
-                    <span>Tên Series ({activeCategory.series.length})</span>
-                  </button>
-
+                {/* Tabs Switcher: Video vs Series (Chuyển lên góc phải của Header) */}
+                <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold self-start sm:self-auto border border-slate-200 dark:border-slate-700/80">
                   <button
                     type="button"
                     onClick={() => setActiveTab("videos")}
                     className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                      "flex items-center gap-1.5 px-3 py-1 rounded-lg transition-all cursor-pointer",
                       activeTab === "videos"
-                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-extrabold"
+                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-black"
                         : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
                     )}
                   >
-                    <Film className="w-3.5 h-3.5 text-[#2E90D9]" />
-                    <span>Tên Video ({activeCategory.videos.length})</span>
+                    <Film className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Video</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("series")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1 rounded-lg transition-all cursor-pointer",
+                      activeTab === "series"
+                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-black"
+                        : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                    )}
+                  >
+                    <Layers className="w-3.5 h-3.5 text-[#2E90D9]" />
+                    <span>Series</span>
                   </button>
                 </div>
-
-                <p className="text-[11px] text-slate-400 hidden sm:block">
-                  {activeTab === "series" ? "Các bộ series tuyển chọn" : "Các video học độc lập"}
-                </p>
               </div>
 
-              {/* TAB 1: DANH SÁCH TÊN SERIES */}
-              {activeTab === "series" && (
-                <div className="space-y-3">
-                  {activeCategory.series.map((s) => (
-                    <div
-                      key={s.id}
-                      className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 hover:border-[#5B8267] dark:hover:border-[#5B8267] transition-all flex flex-col sm:flex-row gap-4 group"
-                    >
-                      {/* Thumbnail Cover */}
-                      <div className="relative aspect-video sm:aspect-square sm:w-28 shrink-0 rounded-xl overflow-hidden bg-slate-900 border border-slate-200/80 dark:border-slate-700">
-                        <img
-                          src={s.coverThumbnail}
-                          alt={s.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-xs text-[10px] font-black text-white">
-                          JLPT {s.jlptLevel}
-                        </div>
-                        <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-[#E8A33D] text-[10px] font-black text-white shadow-xs">
-                          {s.episodeCount} tập
-                        </div>
-                      </div>
+              {/* KHỐI THÔNG TIN MÔ TẢ CHI TIẾT CỦA THỂ LOẠI */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#5B8267]/5 via-slate-50 to-white dark:from-slate-850 dark:via-slate-850 dark:to-slate-800 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                    <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Mô tả chi tiết nội dung</span>
+                  </div>
+                </div>
 
-                      {/* Thông tin Series */}
-                      <div className="flex-1 min-w-0 space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <h5 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] transition-colors leading-snug">
-                            {s.title}
-                          </h5>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E8A33D]/15 text-[#E8A33D] shrink-0 border border-[#E8A33D]/30">
-                            Tuyển tập
+                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
+                  {activeCategory.description}
+                </p>
+
+
+              </div>
+
+              {/* TAB 1: DANH SÁCH TÊN VIDEO */}
+              {activeTab === "videos" && (
+                <div className="space-y-3 animate-in fade-in duration-200">
+                  {activeCategory.videos.length === 0 ? (
+                    <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 space-y-2">
+                      <Tv className="w-8 h-8 mx-auto opacity-50" />
+                      <p className="text-xs">Chưa có video nào trong thể loại này.</p>
+                    </div>
+                  ) : (
+                    activeCategory.videos.map((video) => (
+                      <div
+                        key={video.id}
+                        className="group p-3 rounded-2xl bg-white dark:bg-slate-800/70 border border-slate-200/90 dark:border-slate-700/80 hover:border-[#5B8267] dark:hover:border-[#5B8267] shadow-2xs hover:shadow-md transition-all flex flex-col sm:flex-row items-start sm:items-center gap-3.5 cursor-pointer"
+                      >
+                        {/* Video Thumbnail */}
+                        <div className="relative aspect-video w-full sm:w-36 shrink-0 rounded-xl overflow-hidden bg-slate-900 border border-slate-200/60 dark:border-slate-700">
+                          <img
+                            src={video.thumbnail}
+                            alt={video.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div className="w-8 h-8 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow-md">
+                              <Play className="w-3.5 h-3.5 fill-slate-900 ml-0.5" />
+                            </div>
+                          </div>
+                          {/* Duration */}
+                          <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-white font-mono text-[9px] font-bold">
+                            {video.duration}
+                          </span>
+                          {/* JLPT Badge */}
+                          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#5B8267] text-white text-[9.5px] font-black shadow-xs">
+                            JLPT {video.jlptLevel}
                           </span>
                         </div>
 
-                        <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                          {s.description}
-                        </p>
+                        {/* Video Info */}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h5 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors">
+                            {video.title}
+                          </h5>
 
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          {s.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-700/80 border border-slate-200 dark:border-slate-600 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300"
-                            >
-                              {tag}
+                          {video.japaneseTitle && (
+                            <p className="text-[10px] text-slate-400 font-japanese line-clamp-1">
+                              {video.japaneseTitle}
+                            </p>
+                          )}
+
+                          <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500 dark:text-slate-400">
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">
+                              {video.channelName}
                             </span>
-                          ))}
+                            <span>•</span>
+                            <span>{video.viewsText || "14.2k lượt xem"}</span>
+                          </div>
+                        </div>
+
+                        <div className="self-end sm:self-center shrink-0">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">
+                            <span>Học ngay</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </span>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               )}
 
-              {/* TAB 2: DANH SÁCH TÊN VIDEO */}
-              {activeTab === "videos" && (
-                <div className="space-y-3">
-                  {activeCategory.videos.map((v) => (
-                    <div
-                      key={v.id}
-                      className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 hover:border-[#2E90D9] dark:hover:border-[#2E90D9] transition-all flex flex-col sm:flex-row items-start sm:items-center gap-3.5 group"
-                    >
-                      {/* Video Thumbnail */}
-                      <div className="relative aspect-video w-full sm:w-36 shrink-0 rounded-xl overflow-hidden bg-slate-900 border border-slate-200/80 dark:border-slate-700">
-                        <img
-                          src={v.thumbnail}
-                          alt={v.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <div className="absolute inset-0 bg-black/20 group-hover:bg-black/35 transition-colors flex items-center justify-center">
-                          <div className="w-8 h-8 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
-                            <Play className="w-4 h-4 fill-current ml-0.5 text-[#2E90D9]" />
+              {/* TAB 2: DANH SÁCH TÊN SERIES */}
+              {activeTab === "series" && (
+                <div className="space-y-3 animate-in fade-in duration-200">
+                  {activeCategory.series.length === 0 ? (
+                    <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 space-y-2">
+                      <Layers className="w-8 h-8 mx-auto opacity-50" />
+                      <p className="text-xs">Chưa có series chuyên đề nào cho thể loại này.</p>
+                    </div>
+                  ) : (
+                    activeCategory.series.map((s) => (
+                      <div
+                        key={s.id}
+                        className="group p-4 rounded-2xl bg-white dark:bg-slate-800/70 border border-slate-200/90 dark:border-slate-700/80 hover:border-[#2E90D9] dark:hover:border-[#2E90D9] shadow-2xs hover:shadow-md transition-all flex flex-col sm:flex-row items-start sm:items-center gap-4 cursor-pointer"
+                      >
+                        {/* Series Cover Thumbnail */}
+                        <div className="relative aspect-video w-full sm:w-40 shrink-0 rounded-xl overflow-hidden bg-slate-900 border border-slate-200/60 dark:border-slate-700">
+                          <img
+                            src={s.coverThumbnail}
+                            alt={s.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div className="w-8 h-8 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow-md">
+                              <Layers className="w-3.5 h-3.5 text-[#2E90D9]" />
+                            </div>
+                          </div>
+                          <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-[#2E90D9] text-white text-[9.5px] font-black shadow-xs">
+                            SERIES
+                          </span>
+                          <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px] font-bold">
+                            {s.episodeCount} tập
+                          </span>
+                        </div>
+
+                        {/* Series Details */}
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <h5 className="text-sm font-bold text-slate-900 dark:text-white leading-snug group-hover:text-[#2E90D9] dark:group-hover:text-[#5ab1ed] transition-colors">
+                              {s.title}
+                            </h5>
+                          </div>
+
+                          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                            {s.description}
+                          </p>
+
+                          <div className="pt-1 flex items-center gap-2 flex-wrap">
+                            {s.tags.map((tag: string, tIdx: number) => (
+                              <span
+                                key={tIdx}
+                                className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300 text-[10px] font-semibold"
+                              >
+                                {tag}
+                              </span>
+                            ))}
                           </div>
                         </div>
-                        <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 font-mono text-[10px] font-bold text-white">
-                          {v.duration}
-                        </div>
-                      </div>
 
-                      {/* Video Info */}
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-md bg-[#2E90D9]/15 text-[#2E90D9] text-[10px] font-bold border border-[#2E90D9]/30">
-                            JLPT {v.jlptLevel}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-medium truncate">
-                            {v.channelName}
+                        <div className="self-end sm:self-center shrink-0">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2E90D9] dark:text-[#5ab1ed] group-hover:translate-x-0.5 transition-transform">
+                            <span>Xem series</span>
+                            <ExternalLink className="w-3 h-3" />
                           </span>
                         </div>
-
-                        <h5 className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-[#2E90D9] transition-colors line-clamp-1">
-                          {v.title}
-                        </h5>
-
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-japanese line-clamp-1">
-                          {v.japaneseTitle}
-                        </p>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               )}
             </div>

@@ -9,14 +9,8 @@ import {
   BookOpen,
   Users,
   Check,
-  ChevronRight,
-  ArrowRight,
-  RotateCcw,
-  Headphones,
   Mic2,
-  FileText,
   Target,
-  Award,
 } from "lucide-react";
 import { JLPTLevel } from "@/types/profile";
 import { LEVEL_COLORS } from "./target-level-bar-chart";
@@ -173,29 +167,11 @@ export function SetupProfileLevelSelector({
   currentLevel,
   onSelectLevel,
 }: SetupProfileLevelSelectorProps) {
-  // Level được chọn xem chi tiết:
-  // Khi null -> hiển thị Biểu đồ Bar Chart 5 cột sạch sẽ (không hiện chỉ số % tiến độ giả lập).
-  // Khi !== null -> mở giao diện: Bên trái là mô tả thông tin trình độ, bên phải là thông số tối thiểu cần đạt.
-  // Khi người dùng bấm "Xác nhận chọn & Quay về biểu đồ" -> set lại currentLevel và đóng detail view để quay lại Bar Chart!
-  const [detailLevel, setDetailLevel] = useState<JLPTLevel | null>(null);
-
   // Level đang được hover trên bar chart
   const [hoverLevel, setHoverLevel] = useState<JLPTLevel | null>(null);
 
-  // Khi click vào một cột trên bar chart: mở ngay chế độ xem mô tả & thông số tối thiểu
-  const handleBarClick = (lvl: JLPTLevel) => {
-    setDetailLevel(lvl);
-  };
-
-  // Xác nhận chọn trình độ và quay lại bar chart
-  const handleConfirmLevelSelection = (lvl: JLPTLevel) => {
-    onSelectLevel(lvl);
-    setDetailLevel(null); // Quay về bar chart như hiện tại
-  };
-
   const activeLevelConfig = LEVEL_COLORS[currentLevel];
-  const activeDetailInfo = detailLevel ? SETUP_LEVEL_DETAILS[detailLevel] : null;
-  const activeDetailColor = detailLevel ? LEVEL_COLORS[detailLevel] : activeLevelConfig;
+  const currentDetail = SETUP_LEVEL_DETAILS[currentLevel];
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md space-y-6">
@@ -225,16 +201,9 @@ export function SetupProfileLevelSelector({
             >
               <Sparkles className="w-3 h-3" /> Đang chọn: {currentLevel}
             </span>
-            {detailLevel && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
-                Đang xem chi tiết tiêu chuẩn: {detailLevel}
-              </span>
-            )}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 pl-10.5">
-            {detailLevel
-              ? `Xem mô tả chi tiết và các thông số tối thiểu cần đạt của trình độ ${detailLevel}. Bấm "Xác nhận chọn" để lưu và quay lại biểu đồ.`
-              : "Bấm vào bất kỳ cột nào trên biểu đồ để xem mô tả chi tiết về trình độ đó và các thông số tối thiểu cần đạt."}
+            Bấm trực tiếp vào cột trình độ trên biểu đồ để chọn cấp độ khởi điểm. Thông số tối thiểu và chi tiết sẽ hiển thị ngay ở thẻ bên cạnh.
           </p>
         </div>
 
@@ -243,19 +212,16 @@ export function SetupProfileLevelSelector({
           {ALL_LEVELS.map((lvl) => {
             const cfg = LEVEL_COLORS[lvl];
             const isCurr = lvl === currentLevel;
-            const isViewing = lvl === detailLevel;
 
             return (
               <button
                 key={lvl}
                 type="button"
-                onClick={() => handleBarClick(lvl)}
+                onClick={() => onSelectLevel(lvl)}
                 className={cn(
                   "flex items-center gap-1.5 px-2.5 py-1 rounded-xl transition-all cursor-pointer border",
-                  isViewing
-                    ? "ring-2 ring-slate-900 dark:ring-white border-transparent shadow-xs font-black scale-105"
-                    : isCurr
-                    ? "bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 shadow-2xs font-extrabold"
+                  isCurr
+                    ? "bg-slate-100 dark:bg-slate-800 border-slate-400 dark:border-slate-600 shadow-2xs font-extrabold ring-1 ring-slate-400"
                     : "border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60 opacity-80 hover:opacity-100"
                 )}
               >
@@ -266,7 +232,7 @@ export function SetupProfileLevelSelector({
                 <span className="text-[11px]" style={{ color: cfg.darkHex }}>
                   {lvl}
                 </span>
-                {isCurr && !isViewing && (
+                {isCurr && (
                   <Check className="w-3 h-3 text-[#5B8267] stroke-[3]" />
                 )}
               </button>
@@ -275,259 +241,11 @@ export function SetupProfileLevelSelector({
         </div>
       </div>
 
-      {/* 2. NỘI DUNG CHÍNH: HOẶC LÀ BIỂU ĐỒ BAR CHART SẠCH SẼ, HOẶC LÀ VIEW CHI TIẾT MÔ TẢ & THÔNG SỐ TỐI THIỂU */}
-      {detailLevel ? (
-        /* CHẾ ĐỘ 2: ĐANG XEM CHI TIẾT TRÌNH ĐỘ
-           - Bên trái: Mô tả về thông tin của trình độ đó
-           - Bên phải: Thông số tối thiểu để đạt được
-           - Nút: Sau khi ấn chọn xong sẽ quay về bar chart như hiện tại
-        */
-        <div className="space-y-6 animate-in zoom-in-95 duration-200">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* CỘT TRÁI (7 Cột): MÔ TẢ VỀ THÔNG TIN TRÌNH ĐỘ ĐÓ */}
-            <div className="lg:col-span-7 space-y-4">
-              <div
-                className="p-5 sm:p-6 rounded-3xl border-2 transition-all space-y-4 shadow-sm"
-                style={{
-                  borderColor: activeDetailColor.hex,
-                  backgroundColor: `${activeDetailColor.lightHex}`,
-                }}
-              >
-                {/* Header chi tiết trình độ */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-12 h-12 rounded-2xl flex items-center justify-center font-black text-xl text-white shadow-md"
-                      style={{ backgroundColor: activeDetailColor.hex }}
-                    >
-                      {activeDetailInfo?.level}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-lg font-black text-slate-900 dark:text-white">
-                          {activeDetailInfo?.title}
-                        </h4>
-                        <span
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-2xs"
-                          style={{ backgroundColor: activeDetailColor.hex }}
-                        >
-                          {activeDetailInfo?.cefrEquivalent}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                        {activeDetailInfo?.subTitle}
-                      </p>
-                    </div>
-                  </div>
+      {/* 2. NỘI DUNG CHÍNH: BIỂU ĐỒ BAR CHART & THẺ CHI TIẾT KẾ BÊN */}
 
-                  <span className="px-2.5 py-1 rounded-full bg-white/90 dark:bg-slate-900/90 text-xs font-bold border border-slate-200 dark:border-slate-700 shadow-2xs">
-                    Mô tả trình độ
-                  </span>
-                </div>
-
-                {/* Tóm tắt ý nghĩa năng lực */}
-                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-medium bg-white/70 dark:bg-slate-900/70 p-3.5 rounded-2xl border border-white/60 dark:border-slate-800">
-                  "{activeDetailInfo?.summary}"
-                </p>
-
-                {/* Chi tiết 3 kỹ năng then chốt */}
-                <div className="space-y-2.5 pt-1">
-                  <h5 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <Award className="w-3.5 h-3.5 text-[#5B8267]" />
-                    <span>Năng lực thực tế đạt được ở cấp độ này:</span>
-                  </h5>
-
-                  <div className="grid grid-cols-1 gap-2.5 text-xs">
-                    <div className="p-3 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex items-start gap-2.5">
-                      <div className="p-1.5 rounded-lg bg-[#2E90D9]/15 text-[#2E90D9] shrink-0 mt-0.5">
-                        <Headphones className="w-3.5 h-3.5" />
-                      </div>
-                      <div>
-                        <strong className="text-slate-900 dark:text-white block font-bold mb-0.5">
-                          Nghe hiểu Immersion:
-                        </strong>
-                        <span className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-                          {activeDetailInfo?.skills.listening}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex items-start gap-2.5">
-                      <div className="p-1.5 rounded-lg bg-[#E8A33D]/15 text-[#E8A33D] shrink-0 mt-0.5">
-                        <Mic2 className="w-3.5 h-3.5" />
-                      </div>
-                      <div>
-                        <strong className="text-slate-900 dark:text-white block font-bold mb-0.5">
-                          Phát âm &amp; Shadowing:
-                        </strong>
-                        <span className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-                          {activeDetailInfo?.skills.shadowing}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex items-start gap-2.5">
-                      <div className="p-1.5 rounded-lg bg-[#5B8267]/15 text-[#5B8267] shrink-0 mt-0.5">
-                        <FileText className="w-3.5 h-3.5" />
-                      </div>
-                      <div>
-                        <strong className="text-slate-900 dark:text-white block font-bold mb-0.5">
-                          Đọc hiểu &amp; Vốn từ:
-                        </strong>
-                        <span className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-                          {activeDetailInfo?.skills.reading}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Đối tượng phù hợp */}
-                <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-white/60 dark:bg-slate-900/60 p-2.5 rounded-xl border border-white/40 dark:border-slate-800 flex items-center gap-2">
-                  <Target className="w-4 h-4 text-[#5B8267] shrink-0" />
-                  <span>
-                    <strong>Đối tượng phù hợp:</strong> {activeDetailInfo?.targetAudience}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* CỘT PHẢI (5 Cột): THÔNG SỐ TỐI THIỂU ĐỂ ĐẠT ĐƯỢC + NÚT CHỌN XONG QUAY VỀ BAR CHART */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="p-5 sm:p-6 rounded-3xl bg-slate-50 dark:bg-slate-800/80 border-2 border-slate-200 dark:border-slate-700 space-y-4 shadow-sm">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-                  <h4 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white flex items-center gap-2">
-                    <Target className="w-4 h-4 text-[#5B8267]" />
-                    <span>Thông số tối thiểu để đạt được</span>
-                  </h4>
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-black text-white"
-                    style={{ backgroundColor: activeDetailColor.hex }}
-                  >
-                    Mục tiêu {activeDetailInfo?.level}
-                  </span>
-                </div>
-
-                {/* 5 Card thông số tối thiểu */}
-                <div className="space-y-2.5">
-                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
-                        <Clock className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                          Thời gian đắm chìm tối thiểu
-                        </span>
-                        <span className="text-[10px] text-slate-400">Nghe &amp; xem video tương tác</span>
-                      </div>
-                    </div>
-                    <span className="font-mono font-black text-sm text-[#5B8267] dark:text-emerald-400">
-                      {activeDetailInfo?.benchmarks.minHours} giờ
-                    </span>
-                  </div>
-
-                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[#2E90D9]/15 text-[#2E90D9] flex items-center justify-center">
-                        <BookOpen className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                          Vốn từ vựng tối thiểu
-                        </span>
-                        <span className="text-[10px] text-slate-400">Từ vựng giao tiếp cốt lõi</span>
-                      </div>
-                    </div>
-                    <span className="font-mono font-black text-sm text-[#2E90D9] dark:text-sky-400">
-                      {activeDetailInfo?.benchmarks.minVocab.toLocaleString()} từ
-                    </span>
-                  </div>
-
-                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[#E8A33D]/15 text-[#E8A33D] flex items-center justify-center">
-                        <span className="font-japanese font-black text-xs">漢</span>
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                          Số lượng Kanji tối thiểu
-                        </span>
-                        <span className="text-[10px] text-slate-400">Hán tự thông dụng</span>
-                      </div>
-                    </div>
-                    <span className="font-mono font-black text-sm text-[#E8A33D] dark:text-amber-400">
-                      {activeDetailInfo?.benchmarks.minKanji.toLocaleString()} chữ
-                    </span>
-                  </div>
-
-                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[#7C3AED]/15 text-[#7C3AED] flex items-center justify-center">
-                        <Users className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                          Luyện Shadowing tối thiểu
-                        </span>
-                        <span className="text-[10px] text-slate-400">Bài hội thoại đa vai</span>
-                      </div>
-                    </div>
-                    <span className="font-mono font-black text-sm text-[#7C3AED] dark:text-purple-400">
-                      {activeDetailInfo?.benchmarks.minShadowing} bài
-                    </span>
-                  </div>
-
-                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center">
-                        <Award className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                          Khung tham chiếu quốc tế
-                        </span>
-                        <span className="text-[10px] text-slate-400">Tiêu chuẩn châu Âu CEFR</span>
-                      </div>
-                    </div>
-                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
-                      {activeDetailInfo?.benchmarks.cefr}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Nút hành động: Xác nhận chọn xong sẽ quay về bar chart */}
-                <div className="pt-2 space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => handleConfirmLevelSelection(detailLevel)}
-                    className="w-full py-3.5 px-4 rounded-2xl font-black text-xs text-white shadow-md active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    style={{
-                      backgroundColor: activeDetailColor.hex,
-                    }}
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Xác nhận chọn {activeDetailInfo?.level} &amp; Quay về biểu đồ</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDetailLevel(null)}
-                    className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Quay về biểu đồ (Giữ nguyên {currentLevel})</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        /* CHẾ ĐỘ 1: BAR CHART NHƯ HIỆN TẠI (NHƯNG KHÔNG CÓ BẤT KỲ CHỈ SỐ HAY THÔNG SỐ TIẾN ĐỘ NÀO CẢ) */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pt-2 animate-in fade-in duration-200">
-          {/* CỘT TRÁI (8 Cột): 5 Cột Bar Chart bậc thang sạch sẽ (N5 -> N1) */}
-          <div className="lg:col-span-8 flex flex-col justify-end pt-4 pb-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch pt-2 animate-in fade-in duration-200">
+          {/* CỘT TRÁI (7 Cột): 5 Cột Bar Chart bậc thang sạch sẽ (N5 -> N1) */}
+          <div className="lg:col-span-7 flex flex-col justify-end pt-4 pb-2">
             <div className="relative pt-12 pb-0">
               {/* Background Reference Grid Lines (subtle dashed guidelines) */}
               <div className="absolute inset-x-3 md:inset-x-6 top-12 bottom-6 flex flex-col justify-between pointer-events-none opacity-25 dark:opacity-15">
@@ -555,7 +273,7 @@ export function SetupProfileLevelSelector({
                       className="flex-1 flex flex-col items-center justify-end h-full relative group cursor-pointer"
                       onMouseEnter={() => setHoverLevel(lvl)}
                       onMouseLeave={() => setHoverLevel(null)}
-                      onClick={() => handleBarClick(lvl)}
+                      onClick={() => onSelectLevel(lvl)}
                     >
                       {/* Floating Badge 'Hiện tại': Chỉ hiện ngay trên đỉnh cột hiện tại, không hiện % */}
                       {isCurrent && (
@@ -653,56 +371,116 @@ export function SetupProfileLevelSelector({
             </div>
 
             <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-3 text-center italic">
-              💡 Nhấp vào bất kỳ cột cấp độ nào ở trên để xem mô tả năng lực &amp; các thông số tối thiểu cần đạt.
+              💡 Nhấp vào bất kỳ cột cấp độ nào ở trên để chọn trình độ. Thẻ bên cạnh sẽ hiển thị ngay thông tin chi tiết.
             </p>
           </div>
 
-          {/* CỘT PHẢI (4 Cột): Tóm tắt cấp độ đang chọn & Nút bấm xem chi tiết (SẠCH SẼ, KHÔNG CÓ THÔNG SỐ TIẾN ĐỘ GIẢ LẬP) */}
-          <div className="lg:col-span-4 space-y-4">
+          {/* CỘT PHẢI (5 Cột): Thẻ hiển thị toàn bộ mô tả chi tiết và thông số tối thiểu của cấp độ đang chọn */}
+          <div className="lg:col-span-5 space-y-4">
             <div
-              className="p-5 rounded-3xl border-2 transition-all space-y-4 shadow-sm"
+              className="p-5 sm:p-6 rounded-3xl border-2 transition-all space-y-4 shadow-sm"
               style={{
                 borderColor: activeLevelConfig.hex,
                 backgroundColor: `${activeLevelConfig.lightHex}`,
               }}
             >
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-lg text-white shadow-md"
-                  style={{ backgroundColor: activeLevelConfig.hex }}
-                >
-                  {currentLevel}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                      {SETUP_LEVEL_DETAILS[currentLevel].title}
-                    </h4>
+              {/* Header card */}
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-lg text-white shadow-md shrink-0"
+                    style={{ backgroundColor: activeLevelConfig.hex }}
+                  >
+                    {currentLevel}
                   </div>
-                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    {SETUP_LEVEL_DETAILS[currentLevel].cefrEquivalent}
+                  <div>
+                    <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                      {currentDetail.title}
+                    </h4>
+                    <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      {currentDetail.cefrEquivalent} • {currentDetail.subTitle}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className="px-2.5 py-1 rounded-full text-[10px] font-black border shadow-2xs whitespace-nowrap bg-white/90 dark:bg-slate-900/90"
+                  style={{
+                    borderColor: activeLevelConfig.hex,
+                    color: activeLevelConfig.darkHex,
+                  }}
+                >
+                  <Sparkles className="w-3 h-3 inline mr-1" />
+                  Đang chọn
+                </span>
+              </div>
+
+              {/* Tóm tắt năng lực */}
+              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium bg-white/70 dark:bg-slate-900/70 p-3 rounded-2xl border border-white/60 dark:border-slate-800">
+                "{currentDetail.summary}"
+              </p>
+
+              {/* Thông số tối thiểu cần đạt */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5 text-[#5B8267]" />
+                    Thông số tối thiểu cần đạt
                   </span>
+                  <span className="text-[10px] text-slate-500 font-semibold">
+                    Chuẩn {currentDetail.cefrEquivalent}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:gap-2.5 text-xs">
+                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
+                    <div className="flex items-center gap-1.5 text-slate-500">
+                      <Clock className="w-3.5 h-3.5 text-[#2E90D9] shrink-0" />
+                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        Tổng thời gian
+                      </span>
+                    </div>
+                    <strong className="text-slate-900 dark:text-white font-black text-xs sm:text-sm pl-0.5">
+                      {currentDetail.benchmarks.minHours}h
+                    </strong>
+                  </div>
+
+                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
+                    <div className="flex items-center gap-1.5 text-slate-500">
+                      <BookOpen className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        Từ vựng
+                      </span>
+                    </div>
+                    <strong className="text-slate-900 dark:text-white font-black text-xs sm:text-sm pl-0.5">
+                      {currentDetail.benchmarks.minVocab.toLocaleString()} từ
+                    </strong>
+                  </div>
+
+                  <div className="p-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between gap-1 shadow-2xs">
+                    <div className="flex items-center gap-1.5 text-slate-500">
+                      <Mic2 className="w-3.5 h-3.5 text-[#F4A261] shrink-0" />
+                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        Shadowing
+                      </span>
+                    </div>
+                    <strong className="text-slate-900 dark:text-white font-black text-xs sm:text-sm pl-0.5">
+                      {currentDetail.benchmarks.minShadowing} lần
+                    </strong>
+                  </div>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium bg-white/70 dark:bg-slate-900/70 p-3 rounded-2xl border border-white/60 dark:border-slate-800">
-                "{SETUP_LEVEL_DETAILS[currentLevel].summary}"
-              </p>
-
-              {/* Nút bấm xem chi tiết mô tả và thông số tối thiểu */}
-              <button
-                type="button"
-                onClick={() => setDetailLevel(currentLevel)}
-                className="w-full py-3 px-4 rounded-2xl text-white font-black text-xs shadow-md active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                style={{ backgroundColor: activeLevelConfig.hex }}
-              >
-                <span>Xem mô tả chi tiết &amp; Thông số tối thiểu</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              {/* Đối tượng phù hợp */}
+              <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 flex items-start gap-2">
+                <Users className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-slate-800 dark:text-slate-100 font-bold">Phù hợp: </strong>
+                  {currentDetail.targetAudience}
+                </span>
+              </div>
             </div>
           </div>
         </div>
-      )}
     </div>
   );
 }

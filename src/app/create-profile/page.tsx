@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, Suspense, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -18,6 +18,7 @@ import {
   Shield,
   Layers,
   GraduationCap,
+  Upload,
 } from "lucide-react";
 import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
 import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
@@ -37,14 +38,12 @@ function CreateProfileContent() {
   const [bio, setBio] = useState<string>(
     "Mục tiêu: Đạt JLPT N2 vào kỳ thi tới. Mỗi ngày luyện Shadowing và nghe tiếng Nhật tự nhiên! 🌸"
   );
-  const [avatarIndex, setAvatarIndex] = useState<number>(0);
+  const [avatarUrl, setAvatarUrl] = useState<string>(AVATAR_OPTIONS[0]);
   const [currentLevel, setCurrentLevel] = useState<JLPTLevel>("N3");
-  const [selectedInterests, setSelectedInterests] = useState<string[]>([
-    "anime",
-    "vlog",
-    "culture",
-    "news",
-  ]);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+
+  // Ref cho input file upload ảnh đại diện
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Trạng thái lưu & hoàn tất
   const [isCompleting, setIsCompleting] = useState<boolean>(false);
@@ -57,16 +56,36 @@ function CreateProfileContent() {
     }, 3000);
   };
 
-  // Đổi avatar luân phiên
-  const handleCycleAvatar = () => {
-    const nextIdx = (avatarIndex + 1) % AVATAR_OPTIONS.length;
-    setAvatarIndex(nextIdx);
-    showToast("Đã đổi ảnh đại diện mới!");
+  // Kích hoạt hộp thoại chọn file ảnh từ máy tính
+  const handleTriggerUpload = () => {
+    fileInputRef.current?.click();
   };
 
-  // Chọn avatar cụ thể
-  const handleSelectAvatar = (idx: number) => {
-    setAvatarIndex(idx);
+  // Xử lý khi người dùng chọn file ảnh từ máy tính
+  const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Kiểm tra định dạng hình ảnh hợp lệ
+    if (!file.type.startsWith("image/")) {
+      showToast("Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, JPEG, WebP)!");
+      return;
+    }
+
+    // Giới hạn dung lượng tối đa 5MB
+    if (file.size > 5 * 1024 * 1024) {
+      showToast("Dung lượng ảnh tối đa 5MB. Vui lòng chọn ảnh nhẹ hơn!");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setAvatarUrl(reader.result);
+        showToast("Đã tải ảnh đại diện lên thành công! 🎉");
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   // Chọn trình độ JLPT
@@ -78,10 +97,6 @@ function CreateProfileContent() {
   // Toggle sở thích thể loại
   const handleToggleInterest = (interestId: string) => {
     if (selectedInterests.includes(interestId)) {
-      if (selectedInterests.length <= 1) {
-        showToast("Vui lòng chọn ít nhất 1 thể loại bạn quan tâm!");
-        return;
-      }
       setSelectedInterests(selectedInterests.filter((id) => id !== interestId));
     } else {
       setSelectedInterests([...selectedInterests, interestId]);
@@ -98,13 +113,11 @@ function CreateProfileContent() {
     setIsCompleting(true);
     showToast("🎉 Chúc mừng! Hồ sơ học tập Rakushu của bạn đã được khởi tạo thành công!");
 
-    // Giả lập lưu vào hệ thống và chuyển đến trang profile
+    // Lưu vào hệ thống và chuyển đến kho video
     setTimeout(() => {
-      router.push("/profile");
+      router.push("/video_library");
     }, 1200);
   };
-
-  const currentAvatar = AVATAR_OPTIONS[avatarIndex] || AVATAR_OPTIONS[0];
 
   return (
     <div className="w-full space-y-7 pb-24 animate-in fade-in duration-300">
@@ -162,31 +175,33 @@ function CreateProfileContent() {
         <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
         <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
 
-        {/* Góc trên bên phải: PRO & Email */}
-        <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20 flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 text-xs font-bold tracking-wider">
-            PRO
-          </span>
-        </div>
-
         <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
-          {/* Cột trái: Avatar + Bấm đổi ảnh + Badge Level */}
-          <div className="flex flex-col items-center gap-3 shrink-0 mx-auto md:mx-0">
+          {/* Cột trái: Avatar + Tải ảnh từ máy tính + Badge Level */}
+          <div className="flex flex-col items-center gap-2.5 shrink-0 mx-auto md:mx-0">
+            {/* Input file ẩn dùng để tải ảnh đại diện */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAvatarFileUpload}
+              className="hidden"
+            />
+
             <div className="relative group">
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800 relative">
                 <img
-                  src={currentAvatar}
+                  src={avatarUrl}
                   alt={name}
                   className="w-full h-full object-cover"
                 />
                 <button
                   type="button"
-                  onClick={handleCycleAvatar}
+                  onClick={handleTriggerUpload}
                   className="absolute inset-0 bg-black/45 hover:bg-black/60 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer opacity-90 hover:opacity-100"
-                  title="Bấm để đổi ảnh đại diện"
+                  title="Bấm để tải ảnh đại diện từ máy tính"
                 >
                   <Camera className="w-5 h-5" />
-                  <span className="text-[10px] font-extrabold tracking-wide">Đổi ảnh</span>
+                  <span className="text-[10px] font-extrabold tracking-wide">Tải ảnh</span>
                 </button>
               </div>
 
@@ -199,25 +214,16 @@ function CreateProfileContent() {
               </div>
             </div>
 
-            {/* Avatar Selector thumbnails */}
-            <div className="flex items-center gap-1.5 pt-1">
-              {AVATAR_OPTIONS.map((av, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleSelectAvatar(idx)}
-                  className={cn(
-                    "w-6 h-6 rounded-full overflow-hidden border-2 transition-all cursor-pointer",
-                    avatarIndex === idx
-                      ? "border-[#5B8267] ring-2 ring-[#5B8267]/30 scale-110"
-                      : "border-slate-300 dark:border-slate-700 opacity-60 hover:opacity-100"
-                  )}
-                  title={`Ảnh đại diện ${idx + 1}`}
-                >
-                  <img src={av} alt="Avatar option" className="w-full h-full object-cover" />
-                </button>
-              ))}
-            </div>
+            {/* Nút tải ảnh lên từ máy tính */}
+            <button
+              type="button"
+              onClick={handleTriggerUpload}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold border border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95"
+              title="Chọn file hình ảnh từ thiết bị của bạn"
+            >
+              <Upload className="w-3 h-3 text-[#5B8267]" />
+              <span>Tải ảnh lên</span>
+            </button>
           </div>
 
           {/* Cột phải: Nhập tên + Bio / Mục tiêu học tập + Email */}
@@ -278,48 +284,25 @@ function CreateProfileContent() {
 
       {/* 5. Sticky Bottom Action Bar - Nút hoàn tất tạo profile */}
       <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-3.5 px-4 sm:px-8 shadow-xl">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] animate-pulse" />
-              <span className="font-bold text-slate-700 dark:text-slate-200">
-                Trình độ: <strong className="text-[#5B8267]">{currentLevel}</strong>
-              </span>
-            </div>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span className="text-slate-500 dark:text-slate-400 font-medium">
-              Đã chọn <strong className="text-slate-900 dark:text-white">{selectedInterests.length}</strong> thể loại nội dung
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => router.push("/profile")}
-              className="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            >
-              Bỏ qua bước này
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCompleteProfile}
-              disabled={isCompleting}
-              className="flex-1 sm:flex-none px-6 py-2.5 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-extrabold shadow-md shadow-[#5B8267]/25 active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isCompleting ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Đang khởi tạo hồ sơ...</span>
-                </>
-              ) : (
-                <>
-                  <span>Hoàn tất tạo hồ sơ &amp; Bắt đầu học ngay</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
+        <div className="max-w-7xl mx-auto flex items-center justify-end">
+          <button
+            type="button"
+            onClick={handleCompleteProfile}
+            disabled={isCompleting}
+            className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-extrabold shadow-md shadow-[#5B8267]/25 active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {isCompleting ? (
+              <>
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span>Đang khởi tạo hồ sơ...</span>
+              </>
+            ) : (
+              <>
+                <span>Hoàn tất tạo hồ sơ</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
         </div>
       </div>
 

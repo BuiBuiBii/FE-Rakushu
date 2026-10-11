@@ -13,15 +13,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <div className="min-h-screen w-full">{children}</div>;
   }
 
-  // 2. Các trang Xác thực (Auth): Giao diện sạch không có Sidebar
-  const isAuthPage =
+  // 2. Các trang Xác thực (Auth) & Thiết lập hồ sơ (Onboarding): Giao diện sạch không có Sidebar
+  const isAuthOrOnboardingPage =
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/verify-email") ||
+    pathname.startsWith("/create-profile") ||
     pathname.startsWith("/reset-password");
 
-  if (isAuthPage) {
+  if (isAuthOrOnboardingPage) {
+    if (pathname.startsWith("/create-profile")) {
+      return (
+        <div className="min-h-screen w-full bg-[#f8fafc]">
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            {children}
+          </main>
+        </div>
+      );
+    }
     return <div className="min-h-screen w-full">{children}</div>;
   }
 
