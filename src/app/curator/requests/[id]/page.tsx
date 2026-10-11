@@ -366,24 +366,24 @@ export default function CuratorRequestDetailPage() {
 
             {/* ── BƯỚC 1: CHỌN CHÍNH SÁCH BÓC TÁCH AI (CHỈ ĐƯỢC CHỌN 1 LOẠI) ── */}
             {reviewStep === 1 && (
-              <div className="flex flex-col flex-1 justify-between space-y-3.5 animate-in fade-in duration-200">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                      <Cpu className="w-4 h-4" />
+              <div className="flex flex-col flex-1 justify-between space-y-4 animate-in fade-in duration-200">
+                <div className="space-y-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                      <Cpu className="w-4.5 h-4.5" />
                     </div>
                     <div>
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                      <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
                         Bước 1: Chọn Chính Sách Bóc Tách AI
                       </h2>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         Chỉ được chọn 1 cấu hình tối ưu nhất cho thể loại video
                       </p>
                     </div>
                   </div>
 
                   {/* Single Choice Radio Policies */}
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {mockProcessingPolicies.map((pol) => {
                       const isChosen = pol.id === selectedPolicyId;
                       return (
@@ -391,16 +391,16 @@ export default function CuratorRequestDetailPage() {
                           key={pol.id}
                           type="button"
                           onClick={() => setSelectedPolicyId(pol.id)}
-                          className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                          className={`w-full text-left p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer ${
                             isChosen
                               ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
                               : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#0e161e]/60 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2.5">
                               <div
-                                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                                className={`w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
                                   isChosen
                                     ? "border-[#5B8267] bg-[#5B8267]"
                                     : "border-slate-400"
@@ -408,16 +408,16 @@ export default function CuratorRequestDetailPage() {
                               >
                                 {isChosen && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                               </div>
-                              <span className="font-semibold text-xs text-slate-900 dark:text-white">
+                              <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
                                 {pol.name}
                               </span>
                             </div>
-                            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">
+                            <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-300">
                               {pol.code}
                             </span>
                           </div>
 
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 pl-6">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 pl-7 leading-relaxed">
                             {pol.description}
                           </p>
                         </button>
@@ -426,35 +426,55 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Breakdown specs of selected policy */}
-                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Thông số kỹ thuật của chính sách:</p>
-                    <div className="flex items-center justify-between text-[11px]">
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-2">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Thông số kỹ thuật của chính sách:</p>
+                    <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500">Mô hình Nhận dạng ASR:</span>
                       <strong className="text-slate-700 dark:text-slate-300 font-mono text-right">
                         {selectedPolicy.asrEngine}
                       </strong>
                     </div>
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500">Bộ tách từ &amp; Furigana NLP:</span>
                       <strong className="text-slate-700 dark:text-slate-300 font-mono text-right">
                         {selectedPolicy.nlpEngine}
                       </strong>
                     </div>
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500">Độ nhạy phát hiện OOV:</span>
-                      <span className="font-semibold text-amber-600 dark:text-amber-400 uppercase text-[10px]">
+                      <span className="font-bold text-amber-600 dark:text-amber-400 uppercase text-[11px]">
                         {selectedPolicy.oovSensitivity}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Step 1 Next Button */}
-                <div className="pt-2 mt-auto">
+                {/* Step 1 Action Buttons (Quay lại + Từ chối ở trên, Xác nhận ở dưới) */}
+                <div className="space-y-2 pt-2 mt-auto">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href="/curator/requests"
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[38px]"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>Quay lại hàng đợi</span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsRejectModalOpen(true)}
+                      disabled={requestStatus === "engine_processing"}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors text-xs font-medium cursor-pointer disabled:opacity-50 min-h-[38px]"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Từ chối yêu cầu</span>
+                    </button>
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => setReviewStep(2)}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#5B8267] text-white font-semibold text-xs hover:bg-[#4a6b54] active:scale-[0.98] transition-all min-h-[44px] shadow-sm cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#5B8267] text-white font-bold text-xs hover:bg-[#4a6b54] active:scale-[0.98] transition-all min-h-[44px] shadow-sm cursor-pointer"
                   >
                     <span>Tiếp tục: Thẩm định Bản quyền</span>
                     <ArrowRight className="w-4 h-4" />
@@ -465,24 +485,24 @@ export default function CuratorRequestDetailPage() {
 
             {/* ── BƯỚC 2: THẨM ĐỊNH BẢN QUYỀN SỞ HỮU TRÍ TUỆ ── */}
             {reviewStep === 2 && (
-              <div className="flex flex-col flex-1 justify-between space-y-3.5 animate-in fade-in duration-200">
-                <div className="space-y-3">
+              <div className="flex flex-col flex-1 justify-between space-y-4 animate-in fade-in duration-200">
+                <div className="space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
-                        <ShieldCheck className="w-4 h-4" />
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-4.5 h-4.5" />
                       </div>
                       <div>
-                        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                        <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
                           Bước 2: Thẩm Định Bản Quyền &amp; Fair Use
                         </h2>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           Kiểm tra nguồn gốc và tiêu chuẩn giáo dục
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
                         allChecklistPassed
                           ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
                           : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-400/30"
@@ -493,7 +513,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Origin Overview */}
-                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500">Nền tảng / Phương thức:</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -510,64 +530,64 @@ export default function CuratorRequestDetailPage() {
                     )}
                   </div>
 
-                  {/* Interactive Checklist */}
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {/* Interactive Checklist (Enlarged Card Items) */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       Checklist tiêu chuẩn Fair Use giáo dục:
                     </p>
 
-                    <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-[#0e161e] cursor-pointer transition-colors text-xs border border-transparent hover:border-slate-200 dark:hover:border-slate-800">
+                    <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={checklist.personalStudyUse}
                         onChange={() => toggleChecklistItem("personalStudyUse")}
-                        className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+                        className="mt-0.5 w-4.5 h-4.5 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
                       />
-                      <span className="text-slate-700 dark:text-slate-300">
+                      <span className="text-slate-800 dark:text-slate-200 font-medium">
                         Phục vụ mục đích học tập cá nhân &amp; phi thương mại
                       </span>
                     </label>
 
-                    <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-[#0e161e] cursor-pointer transition-colors text-xs border border-transparent hover:border-slate-200 dark:hover:border-slate-800">
+                    <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={checklist.nonCommercialDistribution}
                         onChange={() => toggleChecklistItem("nonCommercialDistribution")}
-                        className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+                        className="mt-0.5 w-4.5 h-4.5 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
                       />
-                      <span className="text-slate-700 dark:text-slate-300">
+                      <span className="text-slate-800 dark:text-slate-200 font-medium">
                         Cam kết không tái phân phối nhằm mục đích trục lợi
                       </span>
                     </label>
 
-                    <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-[#0e161e] cursor-pointer transition-colors text-xs border border-transparent hover:border-slate-200 dark:hover:border-slate-800">
+                    <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={checklist.noHarmfulContent}
                         onChange={() => toggleChecklistItem("noHarmfulContent")}
-                        className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+                        className="mt-0.5 w-4.5 h-4.5 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
                       />
-                      <span className="text-slate-700 dark:text-slate-300">
+                      <span className="text-slate-800 dark:text-slate-200 font-medium">
                         Không chứa nội dung đồi trụy hoặc vi phạm thuần phong mỹ tục
                       </span>
                     </label>
 
-                    <label className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-[#0e161e] cursor-pointer transition-colors text-xs border border-transparent hover:border-slate-200 dark:hover:border-slate-800">
+                    <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={checklist.fairUseCompliance}
                         onChange={() => toggleChecklistItem("fairUseCompliance")}
-                        className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+                        className="mt-0.5 w-4.5 h-4.5 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
                       />
-                      <span className="text-slate-700 dark:text-slate-300">
+                      <span className="text-slate-800 dark:text-slate-200 font-medium">
                         Tuân thủ nguyên tắc Fair Use và dẫn chiếu nguồn hợp lý
                       </span>
                     </label>
                   </div>
 
                   {/* Curator Note Area */}
-                  <div className="space-y-1">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                  <div className="space-y-1.5 pt-0.5">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-medium">
                       <MessageSquare className="w-3.5 h-3.5" />
                       Ghi chú nội bộ của Curator:
                     </span>
@@ -576,27 +596,40 @@ export default function CuratorRequestDetailPage() {
                       placeholder="Nhập lưu ý bản quyền hoặc chất lượng..."
                       value={curatorNotes}
                       onChange={(e) => setCuratorNotes(e.target.value)}
-                      className="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-lg focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-200"
+                      className="w-full text-xs py-2.5 px-3.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-200"
                     />
                   </div>
                 </div>
 
-                {/* Step 2 Navigation Buttons */}
-                <div className="flex items-center gap-2 pt-2 mt-auto">
-                  <button
-                    type="button"
-                    onClick={() => setReviewStep(1)}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-h-[44px] cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>Quay lại</span>
-                  </button>
+                {/* Step 2 Action Buttons (Quay lại + Từ chối ở trên, Xác nhận ở dưới) */}
+                <div className="space-y-2 pt-2 mt-auto">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setReviewStep(1)}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-medium text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[38px]"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>Quay lại bước 1</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsRejectModalOpen(true)}
+                      disabled={requestStatus === "engine_processing"}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors text-xs font-medium cursor-pointer disabled:opacity-50 min-h-[38px]"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Từ chối yêu cầu</span>
+                    </button>
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => setReviewStep(3)}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#5B8267] text-white font-semibold text-xs hover:bg-[#4a6b54] active:scale-[0.98] transition-all min-h-[44px] shadow-sm cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#5B8267] text-white font-bold text-xs hover:bg-[#4a6b54] active:scale-[0.98] transition-all min-h-[44px] shadow-sm cursor-pointer"
                   >
-                    <span>Tiếp tục: Kích hoạt</span>
+                    <span>Tiếp tục: Kích hoạt Pipeline</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -722,23 +755,8 @@ export default function CuratorRequestDetailPage() {
                   </span>
                 </div>
 
-                {/* 4. Final Action Buttons */}
-                <div className="space-y-2 pt-1 mt-auto">
-                  {/* Trigger Engine Button */}
-                  <button
-                    type="button"
-                    onClick={handleTriggerEngine}
-                    disabled={requestStatus === "engine_processing"}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-md min-h-[42px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    <Zap className="w-4 h-4 fill-white" />
-                    <span>
-                      {requestStatus === "engine_processing"
-                        ? "Đang chạy AI Engine..."
-                        : "⚡ Xác nhận & Kích hoạt AI Engine"}
-                    </span>
-                  </button>
-
+                {/* 4. Final Action Buttons (Quay lại + Từ chối ở trên, Xác nhận ở dưới) */}
+                <div className="space-y-2 pt-2 mt-auto">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -755,9 +773,25 @@ export default function CuratorRequestDetailPage() {
                       disabled={requestStatus === "engine_processing"}
                       className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors text-xs font-medium cursor-pointer disabled:opacity-50 min-h-[38px]"
                     >
+                      <XCircle className="w-3.5 h-3.5" />
                       <span>Từ chối yêu cầu</span>
                     </button>
                   </div>
+
+                  {/* Trigger Engine Button (Xác nhận ở dưới) */}
+                  <button
+                    type="button"
+                    onClick={handleTriggerEngine}
+                    disabled={requestStatus === "engine_processing"}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-md min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <Zap className="w-4 h-4 fill-white" />
+                    <span>
+                      {requestStatus === "engine_processing"
+                        ? "Đang chạy AI Engine..."
+                        : "⚡ Xác nhận & Kích hoạt AI Engine"}
+                    </span>
+                  </button>
                 </div>
               </div>
             )}
