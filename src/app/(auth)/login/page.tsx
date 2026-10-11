@@ -2,14 +2,20 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff, Moon, Sun, AlertCircle } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
+import { authApi } from "@/api";
+import { AxiosError } from "axios";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isDark, setIsDark] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     // Check initial dark mode state
@@ -34,10 +40,41 @@ export default function LoginPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Preview mode - no backend connection yet as requested
-    alert(`[Xem trước UI] Đăng nhập với email: ${email || "(chưa nhập)"}`);
+    setErrorMessage(null);
+
+    if (!email.trim()) {
+      setErrorMessage("Vui lòng nhập địa chỉ email của bạn!");
+      return;
+    }
+
+    if (!password) {
+      setErrorMessage("Vui lòng nhập mật khẩu!");
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      await authApi.login({
+        email: email.trim(),
+        password,
+      });
+
+      // Đăng nhập thành công -> chuyển sang Kho Video
+      router.push("/video_library");
+    } catch (err: unknown) {
+      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
+      const msg =
+        axiosError.response?.data?.message ||
+        axiosError.response?.data?.title ||
+        axiosError.response?.data?.error ||
+        "Email hoặc mật khẩu không chính xác. Vui lòng thử lại!";
+      setErrorMessage(msg);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -116,6 +153,13 @@ export default function LoginPage() {
 
           {/* Account Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
+            {errorMessage && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-200">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2" htmlFor="email">
                 Email
@@ -169,9 +213,17 @@ export default function LoginPage() {
             {/* Submit Button */}
             <button
               type="submit"
-              className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2"
+              disabled={isLoading}
+              className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] disabled:opacity-60 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Đăng nhập</span>
+              {isLoading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Đang đăng nhập...</span>
+                </>
+              ) : (
+                <span>Đăng nhập</span>
+              )}
             </button>
           </form>
         </div>

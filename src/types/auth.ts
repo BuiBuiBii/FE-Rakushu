@@ -15,8 +15,7 @@ export interface VerifyRequest {
 
 export interface LoginRequest {
   email: string;
-  password?: string;
-  [key: string]: unknown;
+  password: string;
 }
 
 export interface RefreshTokenRequest {
