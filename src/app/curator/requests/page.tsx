@@ -400,19 +400,19 @@ export default function CuratorRequestsQueuePage() {
                       <td className="py-3.5 px-3 align-middle whitespace-nowrap text-center">
                         <div className="flex items-center justify-center">
                           {req.copyright.status === "passed" && (
-                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[135px]">
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[135px]">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                               <span>Hợp lệ</span>
                             </span>
                           )}
                           {req.copyright.status === "unverified" && (
-                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[135px]">
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[135px]">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                               <span>Chưa duyệt</span>
                             </span>
                           )}
                           {req.copyright.status === "flagged" && (
-                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[135px]">
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[135px]">
                               <XCircle className="w-3.5 h-3.5 shrink-0" />
                               <span>Vi phạm</span>
                             </span>
@@ -424,25 +424,25 @@ export default function CuratorRequestsQueuePage() {
                       <td className="py-3.5 px-3 align-middle whitespace-nowrap text-center">
                         <div className="flex items-center justify-center">
                           {req.status === "pending_review" && (
-                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[135px]">
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[135px]">
                               <Clock className="w-3.5 h-3.5 shrink-0" />
                               <span>Chờ kiểm định</span>
                             </span>
                           )}
                           {req.status === "engine_processing" && (
-                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse w-[135px]">
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse w-[135px]">
                               <Sparkles className="w-3.5 h-3.5 shrink-0" />
                               <span>AI Đang xử lý</span>
                             </span>
                           )}
                           {req.status === "rejected" && (
-                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[135px]">
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[135px]">
                               <XCircle className="w-3.5 h-3.5 shrink-0" />
                               <span>Bị từ chối</span>
                             </span>
                           )}
                           {req.status === "completed" && (
-                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[135px]">
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[135px]">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                               <span>Đã bóc tách xong</span>
                             </span>

@@ -385,7 +385,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Single Choice Radio Policies */}
-                  <div className="space-y-2">
+                  <div className="space-y-2 px-0.5 py-0.5">
                     {mockProcessingPolicies.map((pol) => {
                       const isChosen = pol.id === selectedPolicyId;
                       return (
@@ -393,9 +393,9 @@ export default function CuratorRequestDetailPage() {
                           key={pol.id}
                           type="button"
                           onClick={() => setSelectedPolicyId(pol.id)}
-                          className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                          className={`w-full text-left p-3.5 rounded-xl border-2 transition-all cursor-pointer ${
                             isChosen
-                              ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
+                              ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15"
                               : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#0e161e]/60 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
                           }`}
                         >
