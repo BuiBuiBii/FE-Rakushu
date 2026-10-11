@@ -82,7 +82,7 @@ export function HeroFeaturedSection({
 
               {/* Nút Play trung tâm */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="w-13 h-13 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-xl group-hover:scale-110 group-hover:bg-white transition-all">
+                <div className="w-12 h-12 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-xl group-hover:scale-110 group-hover:bg-white transition-all">
                   <Play className="w-6 h-6 fill-slate-900 translate-x-0.5" />
                 </div>
               </div>

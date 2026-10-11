@@ -251,6 +251,21 @@ export interface CuratorBunsetsu {
   isRoot?: boolean;           // true nếu là gốc của câu
 }
 
+/**
+ * Đại diện cho một nhân vật người nói trong video (phục vụ chia vai luyện nói - Imitation / Collaborative Shadowing)
+ */
+export interface CharacterSpeaker {
+  id: string; // vd: "char-1"
+  name: string; // vd: "Uzumaki Naruto"
+  japaneseName?: string; // vd: "うずまきナルト"
+  avatarUrl?: string;
+  badgeColor: string; // Mã màu nhận diện nhân vật (vd: "#E8A33D" cho Naruto, "#2E90D9" cho Sasuke)
+  gender?: "male" | "female" | "other";
+  linesCount?: number; // Số câu thoại đã gán
+}
+
+export type ImitationReadinessStatus = "not_configured" | "in_progress" | "ready";
+
 export interface CuratorSubtitleCue {
   id: string;
   cueIndex: number;
@@ -263,6 +278,8 @@ export interface CuratorSubtitleCue {
   hasTimingIssue?: boolean;   // Cờ cảnh báo lệch sóng âm hoặc chồng lấn
   confidenceScore?: number;   // Độ tin cậy Whisper ASR (0.00 -> 1.00)
   isEdited?: boolean;         // Đã được Curator chỉnh sửa thủ công
+  speakerId?: string;         // Khóa ngoại liên kết với CharacterSpeaker
+  isLearningUnit?: boolean;   // Đã duyệt làm Đơn vị Học tập (Learning Unit cho Flashcard)
 }
 
 export interface VideoKeyframe {
@@ -320,6 +337,11 @@ export interface LearnerVideo {
   // Dữ liệu chi tiết đa phương tiện & phụ đề
   mediaAssets?: VideoMediaAssets;
   cues?: CuratorSubtitleCue[];
+
+  // Kịch bản luyện nói (Imitation) & Đơn vị học tập (Flashcard)
+  imitationStatus?: ImitationReadinessStatus;
+  characterSpeakers?: CharacterSpeaker[];
+  learningUnitsCount?: number;
 }
 
 export interface LearnerVideoMetrics {

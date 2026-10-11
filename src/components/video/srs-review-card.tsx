@@ -57,7 +57,7 @@ export function SrsReviewCard({ items = [] }: SrsReviewCardProps) {
             {row1Items.map((item, idx) => (
               <div
                 key={`r1-${item.id}-${idx}`}
-                className="h-13 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
+                className="h-12 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
                 title={`${item.word} 【${item.reading}】`}
               >
                 <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
@@ -77,7 +77,7 @@ export function SrsReviewCard({ items = [] }: SrsReviewCardProps) {
             {row2Items.map((item, idx) => (
               <div
                 key={`r2-${item.id}-${idx}`}
-                className="h-13 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
+                className="h-12 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
                 title={`${item.word} 【${item.reading}】`}
               >
                 <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">

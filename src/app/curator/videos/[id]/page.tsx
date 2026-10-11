@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   Play,
   Pause,
@@ -62,7 +62,13 @@ import {
   Eye,
   FileText,
   Share2,
+  Users,
+  UserPlus,
+  Bookmark,
 } from "lucide-react";
+
+import { CharacterSpeaker, ImitationReadinessStatus } from "@/types/curator";
+export type { CharacterSpeaker, ImitationReadinessStatus };
 
 // ─── Data Contracts ──────────────────────────────────────────────────────────
 
@@ -94,6 +100,8 @@ export interface SubtitleCue {
   bunsetsuList: Bunsetsu[];
   asrConfidence: number; // 0-100%
   isDriftFlagged?: boolean; // offset drift > 300ms
+  speakerId?: string; // Khóa ngoại nhân vật người nói (CharacterSpeaker.id)
+  isLearningUnit?: boolean; // Đạt chuẩn & Đã duyệt làm Đơn vị Học tập Flashcard
 }
 
 export interface MediaAssetMetadata {
@@ -187,6 +195,9 @@ export interface StudioVideo {
   policyInfo?: ProcessingPolicyInfo;
   linguisticMetrics?: LinguisticMetrics;
   timelineSteps?: ProcessingTimelineStep[];
+  imitationStatus?: ImitationReadinessStatus;
+  characterSpeakers?: CharacterSpeaker[];
+  learningUnitsCount?: number;
 }
 
 // ─── Default Fallback Schemas ────────────────────────────────────────────────
@@ -286,6 +297,15 @@ const DEFAULT_LINGUISTIC_METRICS: LinguisticMetrics = {
   driftIssuesCount: 1,
 };
 
+const PALETTE_COLORS = [
+  { hex: "#E8A33D", label: "Akane Cam" },
+  { hex: "#2E90D9", label: "Aoi Lam" },
+  { hex: "#5B8267", label: "Matcha Lục" },
+  { hex: "#9333EA", label: "Murasaki Tím" },
+  { hex: "#DC2626", label: "Kurenai Đỏ" },
+  { hex: "#0D9488", label: "Asagi Ngọc" },
+];
+
 // ─── Mock Database ────────────────────────────────────────────────────────────
 
 const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
@@ -310,9 +330,30 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
     sourceOrigin: "Tải lên tệp cục bộ (Local MP4 Upload)",
     viewsCount: 1420,
     submittedAt: "10 phút trước",
+    imitationStatus: "ready",
+    characterSpeakers: [
+      {
+        id: "char-1",
+        name: "Uzumaki Naruto",
+        japaneseName: "うずまきナルト",
+        avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
+        badgeColor: "#E8A33D",
+        gender: "male",
+      },
+      {
+        id: "char-2",
+        name: "Uchiha Sasuke",
+        japaneseName: "うちはサスケ",
+        avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80",
+        badgeColor: "#2E90D9",
+        gender: "male",
+      },
+    ],
     cues: [
       {
         id: "c1",
+        speakerId: "char-1",
+        isLearningUnit: true,
         startTime: 0.5,
         endTime: 4.2,
         japaneseText: "こんにちは、皆さん。",
@@ -347,6 +388,8 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
       },
       {
         id: "c2",
+        speakerId: "char-1",
+        isLearningUnit: true,
         startTime: 4.8,
         endTime: 9.3,
         japaneseText: "新しい冒険を始めましょう！",
@@ -392,6 +435,8 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
       },
       {
         id: "c3",
+        speakerId: "char-2",
+        isLearningUnit: false,
         startTime: 10.0,
         endTime: 14.6,
         japaneseText: "準備はもうできましたか？",
@@ -438,6 +483,8 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
       },
       {
         id: "c4",
+        speakerId: "char-2",
+        isLearningUnit: true,
         startTime: 15.2,
         endTime: 19.8,
         japaneseText: "一緒に日本語を勉強しましょう。",
@@ -508,6 +555,7 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
     cues: [
       {
         id: "c201",
+        isLearningUnit: true,
         startTime: 0.8,
         endTime: 5.8,
         japaneseText: "東京株式市場の平均株価は上昇しました。",
@@ -640,9 +688,11 @@ function formatSecondsToTimestamp(totalSeconds: number): string {
 
 // ─── Main Subtitle Studio Component ──────────────────────────────────────────
 
-export default function CuratorStudioWorkspacePage() {
+function CuratorStudioWorkspaceContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const videoId = (params?.id as string) || "v1";
+  const timestampParam = searchParams ? searchParams.get("t") : null;
 
   // Data & loading states
   const [video, setVideo] = useState<StudioVideo | null>(null);
@@ -681,6 +731,163 @@ export default function CuratorStudioWorkspacePage() {
   const [activeMediaSubTab, setActiveMediaSubTab] = useState<"video" | "audio">("video");
   const [isJsonViewerOpen, setIsJsonViewerOpen] = useState(false);
 
+  // Character Roster State (Flow 4: Imitation / Collaborative Shadowing)
+  const [characters, setCharacters] = useState<CharacterSpeaker[]>([]);
+  const [isCharModalOpen, setIsCharModalOpen] = useState(false);
+  const [editingCharId, setEditingCharId] = useState<string | null>(null);
+  const [charFormName, setCharFormName] = useState("");
+  const [charFormJaName, setCharFormJaName] = useState("");
+  const [charFormColor, setCharFormColor] = useState("#E8A33D");
+  const [charFormGender, setCharFormGender] = useState<"male" | "female" | "other">("male");
+
+  const charactersWithCounts = useMemo(() => {
+    return characters.map((char) => ({
+      ...char,
+      linesCount: cues.filter((c) => c.speakerId === char.id).length,
+    }));
+  }, [characters, cues]);
+
+  const handleOpenAddCharacter = () => {
+    setEditingCharId(null);
+    setCharFormName("");
+    setCharFormJaName("");
+    setCharFormColor("#E8A33D");
+    setCharFormGender("male");
+    setIsCharModalOpen(true);
+  };
+
+  const handleOpenEditCharacter = (char: CharacterSpeaker) => {
+    setEditingCharId(char.id);
+    setCharFormName(char.name);
+    setCharFormJaName(char.japaneseName || "");
+    setCharFormColor(char.badgeColor);
+    setCharFormGender(char.gender || "male");
+    setIsCharModalOpen(true);
+  };
+
+  const handleSaveCharacter = () => {
+    if (!charFormName.trim()) return;
+
+    if (editingCharId) {
+      setCharacters((prev) =>
+        prev.map((c) =>
+          c.id === editingCharId
+            ? {
+                ...c,
+                name: charFormName.trim(),
+                japaneseName: charFormJaName.trim() || undefined,
+                badgeColor: charFormColor,
+                gender: charFormGender,
+              }
+            : c
+        )
+      );
+      showToast("✓ Đã cập nhật thông tin nhân vật!");
+    } else {
+      const newChar: CharacterSpeaker = {
+        id: `char-${Date.now()}`,
+        name: charFormName.trim(),
+        japaneseName: charFormJaName.trim() || undefined,
+        badgeColor: charFormColor,
+        gender: charFormGender,
+      };
+      setCharacters((prev) => [...prev, newChar]);
+      showToast("✓ Đã thêm nhân vật mới vào kịch bản luyện nói!");
+    }
+    setHasUnsavedChanges(true);
+    setIsCharModalOpen(false);
+  };
+
+  const handleDeleteCharacter = (charId: string) => {
+    setCharacters((prev) => prev.filter((c) => c.id !== charId));
+    setCues((prev) =>
+      prev.map((c) => (c.speakerId === charId ? { ...c, speakerId: undefined } : c))
+    );
+    setHasUnsavedChanges(true);
+    showToast("Đã xóa nhân vật. Các câu thoại đã được chuyển về 'Chưa gán vai'.");
+  };
+
+  // Speaker Dropdown & Script Filter States (Flow 4: Imitation / Collaborative Shadowing)
+  const [speakerMenuCueId, setSpeakerMenuCueId] = useState<string | null>(null);
+  const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>("all");
+
+  // Learning Unit (Flashcard) Filter & Counters (Flow 2: Learning Units Approval)
+  const [filterOnlyLearningUnits, setFilterOnlyLearningUnits] = useState<boolean>(false);
+
+  const approvedLearningUnitsCount = useMemo(() => {
+    return cues.filter((c) => c.isLearningUnit).length;
+  }, [cues]);
+
+  const unassignedCount = useMemo(() => {
+    const charIds = new Set(characters.map((c) => c.id));
+    return cues.filter((c) => !c.speakerId || !charIds.has(c.speakerId)).length;
+  }, [cues, characters]);
+
+  const filteredCues = useMemo(() => {
+    let list = cues;
+    if (selectedSpeakerFilter === "unassigned") {
+      const charIds = new Set(characters.map((c) => c.id));
+      list = list.filter((c) => !c.speakerId || !charIds.has(c.speakerId));
+    } else if (selectedSpeakerFilter !== "all") {
+      list = list.filter((c) => c.speakerId === selectedSpeakerFilter);
+    }
+
+    if (filterOnlyLearningUnits) {
+      list = list.filter((c) => c.isLearningUnit);
+    }
+
+    return list;
+  }, [cues, selectedSpeakerFilter, characters, filterOnlyLearningUnits]);
+
+  const handleAssignSpeaker = (cueId: string, speakerId?: string) => {
+    setCues((prev) =>
+      prev.map((c) => (c.id === cueId ? { ...c, speakerId } : c))
+    );
+    setHasUnsavedChanges(true);
+    const assignedChar = characters.find((ch) => ch.id === speakerId);
+    if (assignedChar) {
+      showToast(`✓ Đã gán vai câu này cho "${assignedChar.name}"!`);
+    } else {
+      showToast("Đã chuyển câu thoại về trạng thái 'Chưa gán vai'.");
+    }
+  };
+
+  const handleToggleLearningUnit = (cue: SubtitleCue) => {
+    const cueIndex = cues.findIndex((c) => c.id === cue.id);
+    const cueNum = cueIndex !== -1 ? cueIndex + 1 : 1;
+
+    // If currently true, allow toggling off
+    if (cue.isLearningUnit) {
+      setCues((prev) =>
+        prev.map((c) => (c.id === cue.id ? { ...c, isLearningUnit: false } : c))
+      );
+      setHasUnsavedChanges(true);
+      showToast(`Đã bỏ trạng thái Learning Unit cho câu #${cueNum}.`);
+      return;
+    }
+
+    // Validation criteria before approving as a learning unit
+    if (!cue.japaneseText?.trim()) {
+      showToast("❌ Không thể duyệt làm Learning Unit: Câu còn thiếu nội dung tiếng Nhật.");
+      return;
+    }
+    if (!cue.vietnameseMeaning?.trim()) {
+      showToast("❌ Không thể duyệt làm Learning Unit: Câu còn thiếu bản dịch tiếng Việt.");
+      return;
+    }
+    if (cue.isDriftFlagged) {
+      showToast("❌ Không thể duyệt làm Learning Unit: Cần sửa cảnh báo lệch mốc thời gian trước.");
+      return;
+    }
+
+    // Passed criteria
+    setCues((prev) =>
+      prev.map((c) => (c.id === cue.id ? { ...c, isLearningUnit: true } : c))
+    );
+    setHasUnsavedChanges(true);
+    showToast(`🎴 Đã phê duyệt câu #${cueNum} đạt chuẩn Đơn vị Học tập (Learning Unit cho Flashcard)!`);
+  };
+
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -707,6 +914,7 @@ export default function CuratorStudioWorkspacePage() {
       if (v) {
         setVideo(v);
         setCues(v.cues);
+        setCharacters(v.characterSpeakers || []);
         setDuration(v.durationSeconds);
       } else {
         setLoadError(true);
@@ -716,6 +924,37 @@ export default function CuratorStudioWorkspacePage() {
 
     return () => clearTimeout(timer);
   }, [videoId]);
+
+  // ─── Deep-Linking by Timestamp (?t=seconds) ─────────────────────────────────
+  const hasHandledDeepLink = useRef(false);
+
+  useEffect(() => {
+    if (!loading && video && timestampParam && !hasHandledDeepLink.current) {
+      hasHandledDeepLink.current = true;
+      const parsedSeconds = parseFloat(timestampParam);
+      if (!isNaN(parsedSeconds) && parsedSeconds >= 0) {
+        // Jump directly to Studio tab
+        setActiveTab("studio");
+        // Seek video
+        seekTo(parsedSeconds);
+
+        // Find matching cue and scroll
+        const matchedCue =
+          cues.find((c) => parsedSeconds >= c.startTime && parsedSeconds <= c.endTime) ||
+          cues.find((c) => Math.abs(c.startTime - parsedSeconds) < 2.0);
+
+        if (matchedCue) {
+          setActiveCueId(matchedCue.id);
+          setTimeout(() => {
+            const el = document.getElementById(`cue-${matchedCue.id}`);
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 350);
+        }
+
+        showToast(`⏱️ Đã chuyển tới mốc ${formatSecondsToTimestamp(parsedSeconds)} từ báo cáo học viên!`);
+      }
+    }
+  }, [loading, video, timestampParam, cues, showToast]);
 
   // ─── Active Cue Tracking & Single Replay Listener ────────────────────────────
 
@@ -2085,14 +2324,199 @@ export default function CuratorStudioWorkspacePage() {
             RIGHT COLUMN: Subtitle Cue Studio List & Bunsetsu Actions (5 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          {/* ── Character Roster Panel (Chia vai luyện nói / Imitation) ── */}
+          <div className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+                  <Users className="w-3.5 h-3.5" />
+                </div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <span>Nhân vật Luyện nói (Imitation)</span>
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-300">
+                    {characters.length}
+                  </span>
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleOpenAddCharacter}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 border border-[#5B8267]/25 transition-colors cursor-pointer min-h-[30px]"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Thêm nhân vật</span>
+              </button>
+            </div>
+
+            {/* Roster Pills */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {characters.length === 0 ? (
+                <p className="text-xs text-slate-400 italic py-0.5">
+                  Chưa có nhân vật nào. Bấm &quot;Thêm nhân vật&quot; để tạo kịch bản luyện nói đối thoại.
+                </p>
+              ) : (
+                charactersWithCounts.map((char) => (
+                  <div
+                    key={char.id}
+                    className="group relative inline-flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 transition-all text-xs"
+                  >
+                    <span
+                      className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"
+                      style={{ backgroundColor: char.badgeColor }}
+                    >
+                      {char.name.charAt(0).toUpperCase()}
+                    </span>
+
+                    <div className="min-w-0 flex items-center gap-1">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[110px]">
+                        {char.name}
+                      </span>
+                      {char.japaneseName && (
+                        <span className="font-japanese text-[10px] text-slate-400 hidden sm:inline truncate max-w-[80px]">
+                          ({char.japaneseName})
+                        </span>
+                      )}
+                    </div>
+
+                    <span
+                      className="px-1.5 py-0.2 rounded-full font-mono text-[10px] font-bold"
+                      style={{
+                        backgroundColor: `${char.badgeColor}20`,
+                        color: char.badgeColor,
+                      }}
+                    >
+                      {char.linesCount} câu
+                    </span>
+
+                    <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity ml-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditCharacter(char)}
+                        className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        title="Chỉnh sửa nhân vật"
+                      >
+                        <Edit3 className="w-2.5 h-2.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCharacter(char.id)}
+                        className="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        title="Xóa nhân vật"
+                      >
+                        <Trash2 className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+          {/* ── DIALOGUE SCRIPT FILTER BAR (Lọc luồng thoại đối thoại) ── */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+            {/* Tab Tất cả */}
+            <button
+              type="button"
+              onClick={() => setSelectedSpeakerFilter("all")}
+              className={`px-3 py-1.5 rounded-xl font-medium transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 text-xs ${
+                selectedSpeakerFilter === "all"
+                  ? "bg-[#5B8267] text-white shadow-xs font-bold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              <span>Tất cả</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  selectedSpeakerFilter === "all"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200 dark:bg-slate-750 text-slate-500"
+                }`}
+              >
+                {cues.length}
+              </span>
+            </button>
+
+            {/* Tabs từng nhân vật */}
+            {charactersWithCounts.map((char) => {
+              const isSelected = selectedSpeakerFilter === char.id;
+              return (
+                <button
+                  key={char.id}
+                  type="button"
+                  onClick={() => setSelectedSpeakerFilter(char.id)}
+                  className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 text-xs ${
+                    isSelected
+                      ? "text-white shadow-xs font-bold"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 font-medium"
+                  }`}
+                  style={{
+                    backgroundColor: isSelected ? char.badgeColor : undefined,
+                  }}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: isSelected ? "white" : char.badgeColor }}
+                  />
+                  <span>{char.name}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                      isSelected ? "bg-white/20 text-white" : "bg-slate-200 dark:bg-slate-750 text-slate-500"
+                    }`}
+                  >
+                    {char.linesCount}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* Tab Chưa gán vai */}
+            <button
+              type="button"
+              onClick={() => setSelectedSpeakerFilter("unassigned")}
+              className={`px-3 py-1.5 rounded-xl font-medium transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 text-xs ${
+                selectedSpeakerFilter === "unassigned"
+                  ? "bg-slate-700 text-white shadow-xs font-bold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              <span>Chưa gán vai</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  selectedSpeakerFilter === "unassigned"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200 dark:bg-slate-750 text-slate-500"
+                }`}
+              >
+                {unassignedCount}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Danh sách phân đoạn phụ đề
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#5B8267]/15 text-[#5B8267]">
-                {cues.length} Cues
+                {filteredCues.length} Cues
               </span>
+
+              {/* Learning Unit Filter / Counter */}
+              <button
+                type="button"
+                onClick={() => setFilterOnlyLearningUnits((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer border ${
+                  filterOnlyLearningUnits
+                    ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                    : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
+                }`}
+                title="Bấm để lọc xem riêng các câu đã thẩm định làm Flashcard"
+              >
+                <Bookmark className="w-3 h-3" />
+                <span>
+                  Đã duyệt: {approvedLearningUnitsCount}/{cues.length} Learning Units
+                </span>
+              </button>
             </div>
 
             <button
@@ -2107,37 +2531,192 @@ export default function CuratorStudioWorkspacePage() {
 
           {/* Cue Cards Container */}
           <div className="space-y-3 max-h-[720px] overflow-y-auto pr-1">
-            {cues.map((cue, index) => {
-              const isActive = cue.id === activeCueId;
-              const isEditing = cue.id === editingCueId;
-
-              return (
-                <div
-                  key={cue.id}
-                  className={`rounded-2xl p-4 transition-all border shadow-sm ${
-                    isActive
-                      ? "bg-white dark:bg-[#151f28] border-[#5B8267] ring-2 ring-[#5B8267]/20"
-                      : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
-                  }`}
+            {filteredCues.length === 0 ? (
+              <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
+                <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
+                <p className="text-xs">
+                  {filterOnlyLearningUnits
+                    ? "Chưa có câu thoại nào được duyệt làm Learning Unit. Bấm nút 'Duyệt Learning Unit' trên các câu đạt chuẩn để học viên lưu Flashcard."
+                    : "Không có câu thoại nào phù hợp với bộ lọc nhân vật đã chọn."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSpeakerFilter("all");
+                    setFilterOnlyLearningUnits(false);
+                  }}
+                  className="px-3 py-1 rounded-lg text-xs font-semibold text-[#5B8267] hover:underline cursor-pointer"
                 >
-                  {/* Card Header: Timestamp & Badges */}
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        #{index + 1}
-                      </span>
+                  Xem tất cả câu thoại
+                </button>
+              </div>
+            ) : (
+              filteredCues.map((cue, index) => {
+                const isActive = cue.id === activeCueId;
+                const isEditing = cue.id === editingCueId;
+                const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
+
+                return (
+                  <div
+                    key={cue.id}
+                    id={`cue-${cue.id}`}
+                    style={{
+                      borderLeftColor: currentSpeaker ? currentSpeaker.badgeColor : undefined,
+                      borderLeftWidth: currentSpeaker ? "4px" : undefined,
+                    }}
+                    className={`rounded-2xl p-4 transition-all border shadow-sm relative ${
+                      isActive
+                        ? "bg-white dark:bg-[#151f28] border-[#5B8267] ring-2 ring-[#5B8267]/20"
+                        : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                    }`}
+                  >
+                    {/* Card Header: Timestamp & Badges */}
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          #{index + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => seekTo(cue.startTime)}
+                          className="text-xs font-mono font-semibold text-[#2E90D9] hover:underline flex items-center gap-1"
+                          title="Nhấp để tua tới mốc thời gian này"
+                        >
+                          <Clock className="w-3 h-3" />
+                          {formatSecondsToTimestamp(cue.startTime)} → {formatSecondsToTimestamp(cue.endTime)}
+                        </button>
+
+                        {/* ── Speaker Assignment Pill ── */}
+                        <div className="relative">
+                          {currentSpeaker ? (
+                            <button
+                              type="button"
+                              onClick={() => setSpeakerMenuCueId(speakerMenuCueId === cue.id ? null : cue.id)}
+                              className="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-0.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer hover:opacity-90"
+                              style={{
+                                backgroundColor: `${currentSpeaker.badgeColor}15`,
+                                borderColor: `${currentSpeaker.badgeColor}40`,
+                                color: currentSpeaker.badgeColor,
+                              }}
+                              title="Nhân vật người nói. Nhấp để đổi vai"
+                            >
+                              <span
+                                className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0"
+                                style={{ backgroundColor: currentSpeaker.badgeColor }}
+                              >
+                                {currentSpeaker.name.charAt(0).toUpperCase()}
+                              </span>
+                              <span className="truncate max-w-[85px]">{currentSpeaker.name}</span>
+                              <ChevronDown className="w-3 h-3 opacity-60" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setSpeakerMenuCueId(speakerMenuCueId === cue.id ? null : cue.id)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100/70 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 hover:border-slate-400 transition-all cursor-pointer"
+                              title="Chưa gán vai nhân vật. Nhấp để gán vai"
+                            >
+                              <User className="w-3 h-3" />
+                              <span>Chưa gán vai</span>
+                              <ChevronDown className="w-2.5 h-2.5 opacity-50" />
+                            </button>
+                          )}
+
+                          {/* Speaker Selector Popover */}
+                          {speakerMenuCueId === cue.id && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-30"
+                                onClick={() => setSpeakerMenuCueId(null)}
+                              />
+                              <div className="absolute left-0 top-full mt-1 z-40 w-52 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl py-1 text-xs animate-in fade-in zoom-in-95">
+                                <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">
+                                  Gán vai kịch bản
+                                </div>
+
+                                <div className="max-h-48 overflow-y-auto py-1">
+                                  {characters.map((ch) => {
+                                    const isSelected = ch.id === cue.speakerId;
+                                    return (
+                                      <button
+                                        key={ch.id}
+                                        type="button"
+                                        onClick={() => {
+                                          handleAssignSpeaker(cue.id, ch.id);
+                                          setSpeakerMenuCueId(null);
+                                        }}
+                                        className={`w-full text-left px-3 py-1.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
+                                          isSelected ? "bg-slate-50/80 dark:bg-slate-800/80 font-bold" : ""
+                                        }`}
+                                      >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <span
+                                            className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0"
+                                            style={{ backgroundColor: ch.badgeColor }}
+                                          >
+                                            {ch.name.charAt(0).toUpperCase()}
+                                          </span>
+                                          <span className="truncate text-slate-800 dark:text-slate-200">
+                                            {ch.name}
+                                          </span>
+                                        </div>
+                                        {isSelected && <Check className="w-3.5 h-3.5 text-[#5B8267]" />}
+                                      </button>
+                                    );
+                                  })}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleAssignSpeaker(cue.id, undefined);
+                                      setSpeakerMenuCueId(null);
+                                    }}
+                                    className="w-full text-left px-3 py-1.5 flex items-center gap-2 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-t border-slate-100 dark:border-slate-800 cursor-pointer text-[11px]"
+                                  >
+                                    <User className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>Bỏ gán vai (Chưa gán)</span>
+                                  </button>
+                                </div>
+
+                                <div className="p-1 border-t border-slate-100 dark:border-slate-800">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSpeakerMenuCueId(null);
+                                      handleOpenAddCharacter();
+                                    }}
+                                    className="w-full text-left px-2 py-1 rounded-lg text-[11px] font-medium text-[#5B8267] hover:bg-[#5B8267]/10 flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                    <span>Tạo nhân vật mới...</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {/* Learning Unit (Flashcard) Toggle */}
                       <button
                         type="button"
-                        onClick={() => seekTo(cue.startTime)}
-                        className="text-xs font-mono font-semibold text-[#2E90D9] hover:underline flex items-center gap-1"
-                        title="Nhấp để tua tới mốc thời gian này"
+                        onClick={() => handleToggleLearningUnit(cue)}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer ${
+                          cue.isLearningUnit
+                            ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 shadow-xs hover:bg-[#5B8267]/25"
+                            : "bg-slate-100/70 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-400"
+                        }`}
+                        title={
+                          cue.isLearningUnit
+                            ? "Đạt chuẩn ngữ pháp – Học viên có thể lưu vào Flashcard. Bấm để bỏ duyệt."
+                            : "Chưa duyệt làm Learning Unit. Bấm để thẩm định và phê duyệt cho Flashcard."
+                        }
                       >
-                        <Clock className="w-3 h-3" />
-                        {formatSecondsToTimestamp(cue.startTime)} → {formatSecondsToTimestamp(cue.endTime)}
+                        <Bookmark className={`w-3 h-3 ${cue.isLearningUnit ? "fill-[#5B8267]" : ""}`} />
+                        <span>{cue.isLearningUnit ? "Đã duyệt Learning Unit" : "Duyệt Learning Unit"}</span>
                       </button>
-                    </div>
 
-                    <div className="flex items-center gap-1.5">
                       {cue.isDriftFlagged && (
                         <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3" />
@@ -2260,7 +2839,8 @@ export default function CuratorStudioWorkspacePage() {
                   </div>
                 </div>
               );
-            })}
+            })
+          )}
           </div>
         </div>
       </div>
@@ -2437,6 +3017,131 @@ export default function CuratorStudioWorkspacePage() {
           </div>
         </div>
       )}
+
+      {/* ── Character Add/Edit Modal ── */}
+      {isCharModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+                  <UserPlus className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {editingCharId ? "Chỉnh sửa Nhân vật Luyện nói" : "Thêm Nhân vật Luyện nói mới"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCharModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                  Tên nhân vật (Latin / Romaji) *
+                </label>
+                <input
+                  type="text"
+                  value={charFormName}
+                  onChange={(e) => setCharFormName(e.target.value)}
+                  placeholder="Ví dụ: Uzumaki Naruto"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                  Tên tiếng Nhật (Kanji / Kana)
+                </label>
+                <input
+                  type="text"
+                  value={charFormJaName}
+                  onChange={(e) => setCharFormJaName(e.target.value)}
+                  placeholder="Ví dụ: うずまきナルト"
+                  className="w-full px-3 py-2 font-japanese rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                  Màu sắc nhận diện (Theme Palette)
+                </label>
+                <div className="flex items-center gap-2 pt-1">
+                  {PALETTE_COLORS.map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      onClick={() => setCharFormColor(c.hex)}
+                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                        charFormColor === c.hex
+                          ? "ring-2 ring-offset-2 ring-[#5B8267] scale-110"
+                          : "opacity-80 hover:opacity-100"
+                      }`}
+                      style={{ backgroundColor: c.hex }}
+                      title={c.label}
+                    >
+                      {charFormColor === c.hex && <Check className="w-3.5 h-3.5 text-white" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsCharModalOpen(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveCharacter}
+                disabled={!charFormName.trim()}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] disabled:opacity-50 transition-colors shadow-xs cursor-pointer"
+              >
+                {editingCharId ? "Lưu thay đổi" : "Tạo nhân vật"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+// ─── Suspense Boundary Export ─────────────────────────────────────────────────
+
+function StudioLoadingSkeleton() {
+  return (
+    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 animate-pulse">
+      <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4" />
+      <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="aspect-video bg-slate-200 dark:bg-[#151f28] rounded-2xl" />
+          <div className="h-24 bg-slate-200 dark:bg-[#151f28] rounded-xl" />
+        </div>
+        <div className="lg:col-span-5 space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-28 bg-slate-200 dark:bg-[#151f28] rounded-xl" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function CuratorStudioWorkspacePage() {
+  return (
+    <Suspense fallback={<StudioLoadingSkeleton />}>
+      <CuratorStudioWorkspaceContent />
+    </Suspense>
   );
 }

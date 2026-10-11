@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   X,
   Play,
@@ -17,6 +18,7 @@ import {
   Send,
   User,
   ArrowRight,
+  ExternalLink,
 } from "lucide-react";
 import {
   SubtitleReport,
@@ -190,13 +192,25 @@ export function ReportInspectionModal({
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            aria-label="Đóng thẩm định"
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/curator/videos/${report.videoId}?t=${report.videoTimestamp}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-[#2E90D9] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold shadow-xs transition-colors shrink-0"
+              title={`Mở Studio tại mốc ${report.timestampFormatted} để chỉnh sửa`}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Chuyển tới Studio</span>
+              <span>({report.timestampFormatted})</span>
+            </Link>
+
+            <button
+              onClick={onClose}
+              aria-label="Đóng thẩm định"
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Modal 2-Column Split Content */}
@@ -230,7 +244,7 @@ export function ReportInspectionModal({
                 <button
                   type="button"
                   onClick={handleTogglePlay}
-                  className="w-13 h-13 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white flex items-center justify-center shadow-lg shadow-black/50 transition-all hover:scale-110 active:scale-95"
+                  className="w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white flex items-center justify-center shadow-lg shadow-black/50 transition-all hover:scale-110 active:scale-95"
                 >
                   <Play className={cn("w-6 h-6 ml-0.5", isPlaying && "opacity-60")} />
                 </button>
@@ -308,6 +322,21 @@ export function ReportInspectionModal({
                   />
                 ))}
               </div>
+            </div>
+
+            {/* Deep-link Action to Subtitle Studio */}
+            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#2E90D9]/10 border border-[#2E90D9]/25 text-xs">
+              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                <Sparkles className="w-4 h-4 text-[#2E90D9] shrink-0" />
+                <span className="text-[11px]">Cần căn chỉnh waveform hoặc biên tập kịch bản nâng cao?</span>
+              </div>
+              <Link
+                href={`/curator/videos/${report.videoId}?t=${report.videoTimestamp}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2E90D9] hover:bg-[#2577b3] text-white font-semibold text-[11px] shadow-xs transition-colors shrink-0"
+              >
+                <span>Mở trong Studio</span>
+                <ExternalLink className="w-3 h-3" />
+              </Link>
             </div>
 
             {/* 2. Subtitle Timeline Context (Ngữ cảnh câu trước - trong - sau) */}

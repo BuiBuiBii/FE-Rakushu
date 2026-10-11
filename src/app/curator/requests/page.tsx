@@ -101,7 +101,7 @@ export default function CuratorRequestsQueuePage() {
         </Link>
         <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
         <span className="font-semibold text-slate-800 dark:text-slate-200">
-          Hàng đợi Yêu cầu Nạp Video (Flow 1: Ingestion)
+          Hàng đợi Yêu cầu Nạp Video
         </span>
       </nav>
 
@@ -110,13 +110,9 @@ export default function CuratorRequestsQueuePage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
             Kiểm định Yêu cầu Nạp Video
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-              Flow 1 • Digestion Intake
-            </span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-            Thẩm định bản quyền sở hữu trí tuệ, đối soát hạn mức gói dịch vụ học viên (1 hoặc nhiều video),
-            chọn chính sách bóc tách và kích hoạt AI Engine (Whisper Large-v3 &amp; GiNZA).
+            Tiếp nhận và kiểm tra video do học viên yêu cầu nạp, xác minh bản quyền và chuyển tiếp xử lý phụ đề tự động.
           </p>
         </div>
       </div>
@@ -264,16 +260,16 @@ export default function CuratorRequestsQueuePage() {
       {/* ── Table Queue View ── */}
       <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200/90 dark:border-slate-800/80 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
+          <table className="w-full min-w-[1100px] table-fixed text-left text-xs sm:text-sm">
             <thead className="bg-slate-50/80 dark:bg-[#0e161e]/80 border-b border-slate-200/90 dark:border-slate-800/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
               <tr>
-                <th className="py-3 pl-5 pr-3">Mã Yêu Cầu</th>
-                <th className="py-3 px-3">Học viên &amp; Gói</th>
-                <th className="py-3 px-3">Nội dung nạp</th>
-                <th className="py-3 px-3">Thời lượng &amp; Dung lượng</th>
-                <th className="py-3 px-3">Bản quyền</th>
-                <th className="py-3 px-3">Trạng thái</th>
-                <th className="py-3 pl-3 pr-5 text-right">Thao tác</th>
+                <th className="w-[11%] py-3 pl-5 pr-3">Mã Yêu Cầu</th>
+                <th className="w-[17%] py-3 px-3">Học viên &amp; Gói</th>
+                <th className="w-[22%] py-3 px-3">Nội dung nạp</th>
+                <th className="w-[14%] py-3 px-3">Thời lượng &amp; Dung lượng</th>
+                <th className="w-[12%] py-3 px-3 text-center">Bản quyền</th>
+                <th className="w-[12%] py-3 px-3 text-center">Trạng thái</th>
+                <th className="w-[12%] py-3 pl-3 pr-5 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-sans">
@@ -334,8 +330,8 @@ export default function CuratorRequestsQueuePage() {
                       </td>
 
                       {/* Học viên & Gói */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
+                      <td className="py-3.5 px-3 align-middle">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 bg-slate-200 dark:bg-slate-700 flex items-center justify-center font-bold text-xs text-slate-600 dark:text-slate-200">
                             {req.learner.learnerAvatar ? (
                               <img
@@ -347,16 +343,16 @@ export default function CuratorRequestsQueuePage() {
                               getInitials(req.learner.learnerName)
                             )}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate">
                                 {req.learner.learnerName}
                               </span>
-                              <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                              <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                                 {req.learner.packageTier}
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+                            <p className="text-[11px] text-slate-400 dark:text-slate-500 font-mono truncate">
                               {req.learner.learnerEmail}
                             </p>
                           </div>
@@ -365,8 +361,8 @@ export default function CuratorRequestsQueuePage() {
 
                       {/* Nội dung nạp (1-N Video) */}
                       <td className="py-3.5 px-3 align-middle">
-                        <div className="max-w-xs space-y-0.5">
-                          <div className="flex items-center gap-1.5">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span
                               className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
                                 req.videos.length > 1
@@ -382,7 +378,7 @@ export default function CuratorRequestsQueuePage() {
                             </span>
                           </div>
 
-                          <p className="font-medium text-xs text-slate-800 dark:text-slate-200 truncate">
+                          <p className="font-medium text-xs text-slate-800 dark:text-slate-200 truncate" title={req.videos[0]?.title}>
                             {req.videos[0]?.title}
                           </p>
                         </div>
@@ -400,65 +396,71 @@ export default function CuratorRequestsQueuePage() {
                         </div>
                       </td>
 
-                      {/* Bản quyền (gọn gàng, không xuống hàng) */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        {req.copyright.status === "passed" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                            <CheckCircle2 className="w-3 h-3" />
-                            Hợp lệ
-                          </span>
-                        )}
-                        {req.copyright.status === "unverified" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30">
-                            <AlertTriangle className="w-3 h-3" />
-                            Chưa duyệt
-                          </span>
-                        )}
-                        {req.copyright.status === "flagged" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30">
-                            <XCircle className="w-3 h-3" />
-                            Vi phạm
-                          </span>
-                        )}
+                      {/* Bản quyền */}
+                      <td className="py-3.5 px-3 align-middle whitespace-nowrap text-center">
+                        <div className="flex items-center justify-center">
+                          {req.copyright.status === "passed" && (
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[135px]">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Hợp lệ</span>
+                            </span>
+                          )}
+                          {req.copyright.status === "unverified" && (
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[135px]">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                              <span>Chưa duyệt</span>
+                            </span>
+                          )}
+                          {req.copyright.status === "flagged" && (
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[135px]">
+                              <XCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>Vi phạm</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Trạng thái Yêu Cầu */}
-                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                        {req.status === "pending_review" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30">
-                            <Clock className="w-3 h-3" />
-                            Chờ kiểm định
-                          </span>
-                        )}
-                        {req.status === "engine_processing" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse">
-                            <Sparkles className="w-3 h-3" />
-                            AI Đang xử lý
-                          </span>
-                        )}
-                        {req.status === "rejected" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30">
-                            <XCircle className="w-3 h-3" />
-                            Bị từ chối
-                          </span>
-                        )}
-                        {req.status === "completed" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                            <CheckCircle2 className="w-3 h-3" />
-                            Đã bóc tách xong
-                          </span>
-                        )}
+                      <td className="py-3.5 px-3 align-middle whitespace-nowrap text-center">
+                        <div className="flex items-center justify-center">
+                          {req.status === "pending_review" && (
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[135px]">
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>Chờ kiểm định</span>
+                            </span>
+                          )}
+                          {req.status === "engine_processing" && (
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse w-[135px]">
+                              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                              <span>AI Đang xử lý</span>
+                            </span>
+                          )}
+                          {req.status === "rejected" && (
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[135px]">
+                              <XCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>Bị từ chối</span>
+                            </span>
+                          )}
+                          {req.status === "completed" && (
+                            <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[135px]">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Đã bóc tách xong</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
 
-                      {/* Thao tác (gọn gàng, chuẩn nút hành động) */}
-                      <td className="py-3.5 pl-3 pr-5 text-right align-middle whitespace-nowrap">
-                        <Link
-                          href={`/curator/requests/${req.id}`}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm"
-                        >
-                          <span>Kiểm duyệt</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
+                      {/* Thao tác */}
+                      <td className="py-3.5 pl-3 pr-5 text-center align-middle whitespace-nowrap">
+                        <div className="flex items-center justify-center">
+                          <Link
+                            href={`/curator/requests/${req.id}`}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm w-[135px]"
+                          >
+                            <span>Kiểm duyệt</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );
