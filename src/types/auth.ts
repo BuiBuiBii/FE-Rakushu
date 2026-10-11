@@ -6,13 +6,11 @@ export interface RegisterRequest {
 
 export interface SendVerificationCodeRequest {
   email: string;
-  [key: string]: unknown;
 }
 
 export interface VerifyRequest {
   email: string;
   code: string;
-  [key: string]: unknown;
 }
 
 export interface LoginRequest {
