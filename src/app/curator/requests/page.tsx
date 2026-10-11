@@ -17,6 +17,7 @@ import {
   Sparkles,
   Inbox,
   Filter,
+  ExternalLink,
 } from "lucide-react";
 import {
   IngestionRequest,
@@ -365,8 +366,8 @@ export default function CuratorRequestsQueuePage() {
 
                       {/* Nội dung nạp (1-N Video) */}
                       <td className="py-3.5 px-3 align-middle">
-                        <div className="max-w-xs space-y-0.5">
-                          <div className="flex items-center gap-1.5">
+                        <div className="max-w-xs space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span
                               className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
                                 req.videos.length > 1
@@ -380,9 +381,27 @@ export default function CuratorRequestsQueuePage() {
                             <span className="text-[10px] text-slate-400 whitespace-nowrap">
                               {req.videos[0]?.category}
                             </span>
+
+                            {/* Source Platform Badge / Link */}
+                            {req.copyright.originalSourceUrl ? (
+                              <a
+                                href={req.copyright.originalSourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800/60 hover:underline shrink-0"
+                                title={`Mở liên kết gốc trên ${req.copyright.sourcePlatform}`}
+                              >
+                                <span>{req.copyright.sourcePlatform}</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            ) : (
+                              <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
+                                {req.copyright.sourcePlatform}
+                              </span>
+                            )}
                           </div>
 
-                          <p className="font-medium text-xs text-slate-800 dark:text-slate-200 truncate">
+                          <p className="font-medium text-xs text-slate-800 dark:text-slate-200 truncate" title={req.videos[0]?.title}>
                             {req.videos[0]?.title}
                           </p>
                         </div>
@@ -450,15 +469,28 @@ export default function CuratorRequestsQueuePage() {
                         )}
                       </td>
 
-                      {/* Thao tác (gọn gàng, chuẩn nút hành động) */}
+                      {/* Thao tác */}
                       <td className="py-3.5 pl-3 pr-5 text-right align-middle whitespace-nowrap">
-                        <Link
-                          href={`/curator/requests/${req.id}`}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm"
-                        >
-                          <span>Kiểm duyệt</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {req.status === "completed" && req.videos[0]?.id && (
+                            <Link
+                              href={`/curator/videos/${req.videos[0].id}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#2E90D9]/15 text-[#2E90D9] hover:bg-[#2E90D9]/25 border border-[#2E90D9]/30 transition-all shadow-xs"
+                              title="Chuyển thẳng tới Subtitle Studio để kiểm định phụ đề"
+                            >
+                              <span>Vào Studio</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          )}
+
+                          <Link
+                            href={`/curator/requests/${req.id}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm"
+                          >
+                            <span>Kiểm duyệt</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );
