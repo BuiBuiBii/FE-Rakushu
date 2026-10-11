@@ -88,8 +88,12 @@ axiosClient.interceptors.response.use(
             res.data?.data?.accessToken ||
             res.data?.token;
 
+          const newRefreshToken =
+            res.data?.refreshToken ||
+            res.data?.data?.refreshToken;
+
           if (newAccessToken) {
-            setAuthTokens(newAccessToken);
+            setAuthTokens(newAccessToken, newRefreshToken || refreshToken);
             if (originalRequest.headers) {
               originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
             }

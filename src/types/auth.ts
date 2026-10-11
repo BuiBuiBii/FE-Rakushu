@@ -20,13 +20,11 @@ export interface LoginRequest {
 
 export interface RefreshTokenRequest {
   refreshToken: string;
-  [key: string]: unknown;
 }
 
 export interface ChangePasswordRequest {
-  currentPassword?: string;
-  newPassword?: string;
-  [key: string]: unknown;
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface AuthTokens {

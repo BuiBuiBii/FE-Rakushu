@@ -74,6 +74,22 @@ export const authApi = {
     data: RefreshTokenRequest
   ): Promise<T> => {
     const response = await axiosClient.post<T>("/api/auth/refresh-token", data);
+    const result = response.data as AuthResponse;
+
+    const token =
+      result.accessToken ||
+      (result.data as { accessToken?: string })?.accessToken ||
+      (result as { token?: string }).token;
+
+    const newRefreshToken =
+      result.refreshToken ||
+      (result.data as { refreshToken?: string })?.refreshToken ||
+      data.refreshToken;
+
+    if (token) {
+      setAuthTokens(token, newRefreshToken);
+    }
+
     return response.data;
   },
 
