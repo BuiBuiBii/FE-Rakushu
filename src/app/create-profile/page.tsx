@@ -19,7 +19,7 @@ import {
   Layers,
   GraduationCap,
 } from "lucide-react";
-import { TargetLevelBarChart } from "@/components/profile/target-level-bar-chart";
+import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
 import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
 import { AVATAR_OPTIONS, MOCK_USER_PROFILE } from "@/services/profile-data";
 import { JLPTLevel, UserProfile } from "@/types/profile";
@@ -264,31 +264,11 @@ function CreateProfileContent() {
         </div>
       </div>
 
-      {/* 3. Mục 1: Trình độ hiện tại JLPT (N5 → N1) - Tái sử dụng TargetLevelBarChart với layout chuẩn */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 px-1">
-          <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center font-bold">
-            <GraduationCap className="w-4 h-4" />
-          </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
-              1. Trình độ tiếng Nhật khởi điểm &amp; Mục tiêu
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Nhấp vào bất kỳ cột nào trên biểu đồ để chọn cấp độ phù hợp nhất với khả năng hiện tại của bạn.
-            </p>
-          </div>
-        </div>
-
-        <TargetLevelBarChart
-          currentLevel={currentLevel}
-          totalImmersionHours={currentLevel === "N5" ? 20 : currentLevel === "N4" ? 120 : currentLevel === "N3" ? 280 : currentLevel === "N2" ? 420 : 650}
-          totalVocabLearned={currentLevel === "N5" ? 300 : currentLevel === "N4" ? 950 : currentLevel === "N3" ? 2100 : currentLevel === "N2" ? 4300 : 7800}
-          totalShadowingCount={currentLevel === "N5" ? 5 : currentLevel === "N4" ? 20 : currentLevel === "N3" ? 45 : currentLevel === "N2" ? 80 : 120}
-          isEditing={true}
-          onSelectCurrentLevel={handleSelectLevel}
-        />
-      </div>
+      {/* 3. Mục 1: Chọn trình độ tiếng Nhật (N5 → N1) - Thiết kế riêng cho trang setup profile (không hiện chỉ số giả lập) */}
+      <SetupProfileLevelSelector
+        currentLevel={currentLevel}
+        onSelectLevel={handleSelectLevel}
+      />
 
       {/* 4. Mục 2: Sở thích nội dung & Video theo thể loại - Thiết kế riêng cho trang tạo Profile */}
       <CreateProfileInterestsSection
