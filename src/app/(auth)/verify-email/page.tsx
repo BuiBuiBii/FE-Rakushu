@@ -187,12 +187,12 @@ function VerifyEmailContent() {
 
       setIsSuccess(true);
       setIsSubmitting(false);
-      showToast("Xác thực email thành công! Đang đăng nhập...");
+      showToast("Xác thực email thành công! Đang chuyển đến trang tạo hồ sơ...");
 
-      // Tự động chuyển hướng vào nền tảng sau 1.5s
+      // Tự động chuyển hướng sang trang tạo profile sau 1.2s
       setTimeout(() => {
-        router.push("/profile");
-      }, 1500);
+        router.push(`/create-profile?email=${encodeURIComponent(email)}`);
+      }, 1200);
     }, 800);
   };
 
