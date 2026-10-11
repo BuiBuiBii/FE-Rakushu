@@ -10,9 +10,14 @@ import {
   LogOut,
   AlertTriangle,
   KeyRound,
+  Loader2,
+  X,
+  ShieldCheck,
 } from "lucide-react";
+import { AxiosError } from "axios";
 import { UserProfile } from "@/types/profile";
 import { cn } from "@/lib/utils";
+import { authApi } from "@/api";
 
 interface ProfilePrivacyTabProps {
   profile: UserProfile;
@@ -28,7 +33,7 @@ interface ProfilePrivacyTabProps {
 export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
   profile,
   isEditing = false,
-  currentPassword = "Rakushu@2026#",
+  currentPassword = "••••••••••••",
   draftPassword = "",
   draftConfirmPassword = "",
   onDraftPasswordChange,
@@ -37,26 +42,115 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
 }) => {
   const router = useRouter();
 
-  // Trạng thái ẩn/hiện mật khẩu chế độ xem
-  const [showPassword, setShowPassword] = useState(false);
+  // Trạng thái hiển thị modal đổi mật khẩu
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [currentPasswordInput, setCurrentPasswordInput] = useState("");
+  const [newPasswordInput, setNewPasswordInput] = useState("");
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState("");
 
-  // Trạng thái ẩn/hiện mật khẩu chế độ chỉnh sửa
-  const [showDraftPass, setShowDraftPass] = useState(false);
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
+
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
+  const [changePasswordSuccess, setChangePasswordSuccess] = useState(false);
 
   // Trạng thái hiển thị modal xác nhận đăng xuất
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleLogout = () => {
+  const handleOpenChangePasswordModal = () => {
+    setCurrentPasswordInput("");
+    setNewPasswordInput("");
+    setConfirmPasswordInput("");
+    setChangePasswordError(null);
+    setChangePasswordSuccess(false);
+    setShowCurrentPass(false);
+    setShowNewPass(false);
+    setShowConfirmPass(false);
+    setShowChangePasswordModal(true);
+  };
+
+  const handleCloseChangePasswordModal = () => {
+    if (isChangingPassword) return;
+    setShowChangePasswordModal(false);
+    setChangePasswordError(null);
+  };
+
+  const handleChangePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChangePasswordError(null);
+
+    if (!currentPasswordInput.trim()) {
+      setChangePasswordError("Vui lòng nhập mật khẩu hiện tại!");
+      return;
+    }
+
+    if (!newPasswordInput) {
+      setChangePasswordError("Vui lòng nhập mật khẩu mới!");
+      return;
+    }
+
+    if (newPasswordInput.length < 6) {
+      setChangePasswordError("Mật khẩu mới phải có tối thiểu 6 ký tự!");
+      return;
+    }
+
+    if (newPasswordInput === currentPasswordInput) {
+      setChangePasswordError("Mật khẩu mới không được trùng với mật khẩu hiện tại!");
+      return;
+    }
+
+    if (newPasswordInput !== confirmPasswordInput) {
+      setChangePasswordError("Mật khẩu xác nhận không khớp!");
+      return;
+    }
+
+    setIsChangingPassword(true);
+
+    try {
+      await authApi.changePassword({
+        currentPassword: currentPasswordInput,
+        newPassword: newPasswordInput,
+      });
+
+      setChangePasswordSuccess(true);
+      onToast?.("Đổi mật khẩu thành công!");
+
+      setTimeout(() => {
+        setShowChangePasswordModal(false);
+        setCurrentPasswordInput("");
+        setNewPasswordInput("");
+        setConfirmPasswordInput("");
+        setChangePasswordSuccess(false);
+      }, 1200);
+    } catch (err: unknown) {
+      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
+      const msg =
+        axiosError.response?.data?.message ||
+        axiosError.response?.data?.title ||
+        axiosError.response?.data?.error ||
+        "Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu hiện tại!";
+      setChangePasswordError(msg);
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
+  const handleLogout = async () => {
     setIsLoggingOut(true);
     onToast?.("Đang đăng xuất khỏi hệ thống...");
-    setTimeout(() => {
+    try {
+      await authApi.logout();
+    } catch (err) {
+      console.error("Logout error:", err);
+    } finally {
       setShowLogoutConfirm(false);
       setIsLoggingOut(false);
       onToast?.("Đã đăng xuất thành công!");
       router.push("/login");
-    }, 600);
+    }
   };
 
   return (
@@ -68,7 +162,7 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
           <div className="flex items-center gap-2.5">
             <Lock className="w-4 h-4 text-[#5B8267]" />
             <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
-              Thông tin đăng nhập
+              Thông tin đăng nhập & Bảo mật
             </h3>
           </div>
           <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
@@ -88,107 +182,32 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
             </div>
           </div>
 
-          {/* Hàng 2: Mật khẩu (Khi ấn Chỉnh sửa hồ sơ -> Đổi sang Mật khẩu và Xác nhận mật khẩu) */}
-          {isEditing ? (
-            <div className="space-y-3 p-4 sm:p-5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border-2 border-[#5B8267]/30 transition-all">
-              <div className="flex items-center gap-2 mb-1">
-                <KeyRound className="w-4 h-4 text-[#5B8267]" />
-                <span className="text-xs font-bold text-[#5B8267] dark:text-[#7ba989]">
-                  Chỉnh sửa mật khẩu tài khoản
-                </span>
-              </div>
+          {/* Hàng 2: Mật khẩu */}
+          <div>
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
+              Mật khẩu tài khoản
+            </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Ô 1: Mật khẩu mới */}
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                    Mật khẩu mới
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showDraftPass ? "text" : "password"}
-                      value={draftPassword}
-                      onChange={(e) => onDraftPasswordChange?.(e.target.value)}
-                      placeholder="Nhập mật khẩu mới..."
-                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-[#5B8267] bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#5B8267]/25 shadow-xs transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowDraftPass(!showDraftPass)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
-                      title={showDraftPass ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    >
-                      {showDraftPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Ô 2: Xác nhận mật khẩu */}
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                    Xác nhận mật khẩu
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showConfirmPass ? "text" : "password"}
-                      value={draftConfirmPassword}
-                      onChange={(e) => onDraftConfirmPasswordChange?.(e.target.value)}
-                      placeholder="Nhập lại mật khẩu..."
-                      className={cn(
-                        "w-full px-3.5 py-2.5 pr-10 rounded-xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 shadow-xs transition-all",
-                        draftConfirmPassword && draftPassword !== draftConfirmPassword
-                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-400/25"
-                          : "border-slate-300 dark:border-slate-700 focus:border-[#5B8267] focus:ring-[#5B8267]/25"
-                      )}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPass(!showConfirmPass)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
-                      title={showConfirmPass ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    >
-                      {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-
-                  {draftConfirmPassword && draftPassword !== draftConfirmPassword && (
-                    <span className="text-[11px] text-rose-500 font-semibold mt-1.5 block">
-                      Mật khẩu xác nhận chưa khớp
-                    </span>
-                  )}
-                  {draftConfirmPassword && draftPassword && draftPassword === draftConfirmPassword && (
-                    <span className="text-[11px] text-[#5B8267] font-semibold mt-1.5 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Mật khẩu khớp
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <label className="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">
-                Mật khẩu
-              </label>
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <div className="flex items-center gap-2.5">
                 <span className="font-mono text-sm tracking-widest text-slate-700 dark:text-slate-300 select-none">
-                  {showPassword ? currentPassword : "••••••••••••"}
+                  ••••••••••••
                 </span>
-
-                {/* Nút bấm để ẩn / hiện mật khẩu */}
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-700 transition-colors cursor-pointer flex items-center gap-1.5"
-                  title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {showPassword ? "Ẩn" : "Hiện"}
-                  </span>
-                </button>
+                <span className="text-[11px] text-slate-400 font-medium">
+                  (Đã mã hóa an toàn)
+                </span>
               </div>
+
+              <button
+                type="button"
+                onClick={handleOpenChangePasswordModal}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-200/60 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors shadow-2xs"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#5B8267]" />
+                Thay đổi
+              </button>
             </div>
-          )}
+          </div>
 
           {/* Hàng 3: Tính năng Đăng xuất tài khoản */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -212,6 +231,178 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Modal Popup: ĐỔI MẬT KHẨU TÀI KHOẢN (POST /api/auth/change-password) */}
+      {showChangePasswordModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
+            {/* Header Modal */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shadow-xs">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    Đổi mật khẩu tài khoản
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Nhập mật khẩu hiện tại và mật khẩu mới
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseChangePasswordModal}
+                disabled={isChangingPassword}
+                className="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer transition-colors"
+                title="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
+              {/* Thông báo lỗi nếu có */}
+              {changePasswordError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-start gap-2.5 animate-in fade-in">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{changePasswordError}</span>
+                </div>
+              )}
+
+              {/* Thông báo thành công */}
+              {changePasswordSuccess && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>Đổi mật khẩu thành công!</span>
+                </div>
+              )}
+
+              {/* Trường 1: Mật khẩu hiện tại */}
+              <div>
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+                  Mật khẩu hiện tại <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showCurrentPass ? "text" : "password"}
+                    value={currentPasswordInput}
+                    onChange={(e) => setCurrentPasswordInput(e.target.value)}
+                    placeholder="Nhập mật khẩu đang sử dụng..."
+                    disabled={isChangingPassword}
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-[#5B8267] bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#5B8267]/25 shadow-xs transition-all disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPass(!showCurrentPass)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                    title={showCurrentPass ? "Ẩn" : "Hiện"}
+                  >
+                    {showCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Trường 2: Mật khẩu mới */}
+              <div>
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+                  Mật khẩu mới <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPass ? "text" : "password"}
+                    value={newPasswordInput}
+                    onChange={(e) => setNewPasswordInput(e.target.value)}
+                    placeholder="Tối thiểu 6 ký tự..."
+                    disabled={isChangingPassword}
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-[#5B8267] bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#5B8267]/25 shadow-xs transition-all disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPass(!showNewPass)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                    title={showNewPass ? "Ẩn" : "Hiện"}
+                  >
+                    {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Trường 3: Xác nhận mật khẩu mới */}
+              <div>
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+                  Xác nhận mật khẩu mới <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPass ? "text" : "password"}
+                    value={confirmPasswordInput}
+                    onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                    placeholder="Nhập lại mật khẩu mới..."
+                    disabled={isChangingPassword}
+                    className={cn(
+                      "w-full px-3.5 py-2.5 pr-10 rounded-xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 shadow-xs transition-all disabled:opacity-60",
+                      confirmPasswordInput && newPasswordInput !== confirmPasswordInput
+                        ? "border-rose-400 focus:border-rose-500 focus:ring-rose-400/25"
+                        : "border-slate-300 dark:border-slate-700 focus:border-[#5B8267] focus:ring-[#5B8267]/25"
+                    )}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPass(!showConfirmPass)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                    title={showConfirmPass ? "Ẩn" : "Hiện"}
+                  >
+                    {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {confirmPasswordInput && newPasswordInput !== confirmPasswordInput && (
+                  <span className="text-[11px] text-rose-500 font-semibold mt-1.5 block">
+                    Mật khẩu xác nhận chưa khớp
+                  </span>
+                )}
+                {confirmPasswordInput && newPasswordInput && newPasswordInput === confirmPasswordInput && (
+                  <span className="text-[11px] text-[#5B8267] font-semibold mt-1.5 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Mật khẩu khớp
+                  </span>
+                )}
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={handleCloseChangePasswordModal}
+                  disabled={isChangingPassword}
+                  className="flex-1 py-2.5 rounded-xl border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-all disabled:opacity-60"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={isChangingPassword}
+                  className="flex-1 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496953] text-white text-xs font-bold cursor-pointer shadow-md shadow-[#5B8267]/25 transition-all active:scale-98 disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  {isChangingPassword ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Đang cập nhật...</span>
+                    </>
+                  ) : (
+                    <>
+                      <KeyRound className="w-4 h-4" />
+                      <span>Cập nhật mật khẩu</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal Popup xác nhận Đăng xuất */}
       {showLogoutConfirm && (

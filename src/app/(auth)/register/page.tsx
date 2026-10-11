@@ -3,8 +3,10 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { Eye, EyeOff, Moon, Sun, AlertCircle } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
+import { authApi } from "@/api";
+import { AxiosError } from "axios";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -15,6 +17,8 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isDark, setIsDark] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -38,14 +42,52 @@ export default function RegisterPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password && confirmPassword && password !== confirmPassword) {
-      alert("Mật khẩu xác nhận không khớp!");
+    setErrorMessage(null);
+
+    if (!name.trim()) {
+      setErrorMessage("Vui lòng nhập họ và tên của bạn!");
       return;
     }
-    const targetEmail = email.trim() || "user@rakushu.app";
-    router.push(`/verify-email?email=${encodeURIComponent(targetEmail)}`);
+
+    if (!email.trim()) {
+      setErrorMessage("Vui lòng nhập địa chỉ email hợp lệ!");
+      return;
+    }
+
+    if (!password) {
+      setErrorMessage("Vui lòng nhập mật khẩu!");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setErrorMessage("Mật khẩu xác nhận không khớp!");
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      await authApi.register({
+        fullName: name.trim(),
+        email: email.trim(),
+        password,
+      });
+
+      // Đăng ký thành công -> chuyển sang trang xác thực mã email
+      router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+    } catch (err: unknown) {
+      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
+      const msg =
+        axiosError.response?.data?.message ||
+        axiosError.response?.data?.title ||
+        axiosError.response?.data?.error ||
+        "Đăng ký không thành công. Vui lòng kiểm tra lại thông tin hoặc thử lại sau!";
+      setErrorMessage(msg);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -124,6 +166,13 @@ export default function RegisterPage() {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
+            {errorMessage && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-200">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
             <div>
               <label
                 className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
@@ -228,9 +277,17 @@ export default function RegisterPage() {
 
             <button
               type="submit"
-              className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2"
+              disabled={isLoading}
+              className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] disabled:opacity-60 disabled:cursor-not-allowed text-white font-medium text-sm transition-all shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Đăng ký tài khoản</span>
+              {isLoading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Đang đăng ký tài khoản...</span>
+                </>
+              ) : (
+                <span>Đăng ký tài khoản</span>
+              )}
             </button>
 
             <div className="text-center pt-2">

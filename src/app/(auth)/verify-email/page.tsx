@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { cn } from "@/lib/utils";
+import { authApi } from "@/api";
+import { AxiosError } from "axios";
 
 function VerifyEmailContent() {
   const router = useRouter();
@@ -165,7 +167,7 @@ function VerifyEmailContent() {
   };
 
   // Kích hoạt xác thực mã 6 số
-  const handleVerifyCode = (codeToVerify?: string) => {
+  const handleVerifyCode = async (codeToVerify?: string) => {
     const fullCode = codeToVerify || digits.join("");
 
     if (fullCode.length < 6) {
@@ -176,51 +178,88 @@ function VerifyEmailContent() {
     setIsSubmitting(true);
     setErrorMessage(null);
 
-    // Giả lập kiểm tra mã trong 800ms
-    setTimeout(() => {
-      // Cho phép mã 123456 hoặc bất kỳ mã hợp lệ trong chế độ xem trước UI
-      if (fullCode === "000000") {
-        setErrorMessage("Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng thử lại.");
-        setIsSubmitting(false);
-        return;
-      }
+    try {
+      await authApi.verify({
+        email: email.trim(),
+        code: fullCode.trim(),
+      });
 
       setIsSuccess(true);
-      setIsSubmitting(false);
       showToast("Xác thực email thành công! Đang chuyển đến trang tạo hồ sơ...");
 
       // Tự động chuyển hướng sang trang tạo profile sau 1.2s
       setTimeout(() => {
         router.push(`/create-profile?email=${encodeURIComponent(email)}`);
       }, 1200);
-    }, 800);
+    } catch (err: unknown) {
+      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
+      const msg =
+        axiosError.response?.data?.message ||
+        axiosError.response?.data?.title ||
+        axiosError.response?.data?.error ||
+        "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng thử lại.";
+      setErrorMessage(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Gửi lại mã OTP
-  const handleResendCode = () => {
+  const handleResendCode = async () => {
     if (!canResend) return;
 
     setCanResend(false);
-    setResendCooldown(60);
     setDigits(["", "", "", "", "", ""]);
     setErrorMessage(null);
     inputRefs.current[0]?.focus();
 
-    showToast(`Mã xác thực mới đã được gửi tới: ${email}`);
+    try {
+      await authApi.sendEmailVerificationCode({
+        email: email.trim(),
+      });
+      setResendCooldown(60);
+      showToast(`Mã xác thực mới đã được gửi tới: ${email}`);
+    } catch (err: unknown) {
+      setCanResend(true);
+      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
+      const msg =
+        axiosError.response?.data?.message ||
+        axiosError.response?.data?.title ||
+        axiosError.response?.data?.error ||
+        "Không thể gửi lại mã xác thực. Vui lòng thử lại sau!";
+      showToast(msg);
+    }
   };
 
   // Lưu email mới khi bấm Thay đổi
-  const handleSaveEmail = () => {
+  const handleSaveEmail = async () => {
     if (!tempEmail || !tempEmail.includes("@")) {
       showToast("Vui lòng nhập định dạng email hợp lệ!");
       return;
     }
-    setEmail(tempEmail);
+    const newEmail = tempEmail.trim();
+    setEmail(newEmail);
     setIsEditingEmail(false);
     setResendCooldown(60);
     setCanResend(false);
-    showToast(`Đã gửi mã xác thực mới đến: ${tempEmail}`);
+    setDigits(["", "", "", "", "", ""]);
     inputRefs.current[0]?.focus();
+
+    try {
+      await authApi.sendEmailVerificationCode({
+        email: newEmail,
+      });
+      showToast(`Đã gửi mã xác thực mới đến: ${newEmail}`);
+    } catch (err: unknown) {
+      setCanResend(true);
+      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
+      const msg =
+        axiosError.response?.data?.message ||
+        axiosError.response?.data?.title ||
+        axiosError.response?.data?.error ||
+        "Không thể gửi mã xác thực tới email mới.";
+      showToast(msg);
+    }
   };
 
   return (
