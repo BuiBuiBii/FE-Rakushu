@@ -244,7 +244,7 @@ export function ReportInspectionModal({
                 <button
                   type="button"
                   onClick={handleTogglePlay}
-                  className="w-13 h-13 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white flex items-center justify-center shadow-lg shadow-black/50 transition-all hover:scale-110 active:scale-95"
+                  className="w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white flex items-center justify-center shadow-lg shadow-black/50 transition-all hover:scale-110 active:scale-95"
                 >
                   <Play className={cn("w-6 h-6 ml-0.5", isPlaying && "opacity-60")} />
                 </button>

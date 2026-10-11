@@ -784,12 +784,12 @@ export default function CuratorRequestDetailPage() {
           </div>
 
           <div className="flex items-center gap-3.5">
-            <div className="w-13 h-13 rounded-full overflow-hidden shrink-0 border-2 border-[#5B8267]/30 bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-sm text-slate-700 dark:text-slate-300">
+            <div className="w-14 h-14 min-w-[56px] min-h-[56px] aspect-square rounded-full overflow-hidden shrink-0 border-2 border-[#5B8267]/30 bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-sm text-slate-700 dark:text-slate-300">
               {request.learner.learnerAvatar ? (
                 <img
                   src={request.learner.learnerAvatar}
                   alt={request.learner.learnerName}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover rounded-full"
                 />
               ) : (
                 getInitials(request.learner.learnerName)
