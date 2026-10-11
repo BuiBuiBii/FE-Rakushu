@@ -15,6 +15,7 @@ import {
   ArrowRight,
   ExternalLink,
   RotateCcw,
+  Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { JLPTLevel } from "@/types/profile";
@@ -462,29 +463,45 @@ export function CreateProfileInterestsSection({
   selectedInterests,
   onToggleInterest,
 }: CreateProfileInterestsSectionProps) {
-  // Thể loại được chọn xem ở cột trái: null nghĩa là đang hiện TẤT CẢ các thể loại.
-  // Khi ấn vào 1 thể loại bất kỳ -> ẩn các thể loại còn lại, chỉ khi tắt đi mới hiện lại!
-  const [activeCategoryCode, setActiveCategoryCode] = useState<string | null>(null);
+  // Thể loại đang được xem nội dung chi tiết ở cột phải (mặc định lấy cái đầu tiên)
+  const [activeCategoryCode, setActiveCategoryCode] = useState<string>(() => {
+    if (selectedInterests.length > 0) return selectedInterests[0];
+    return CATEGORIES_WITH_CONTENT[0].code;
+  });
 
   // Tab cột phải: "series" hoặc "videos"
   const [activeTab, setActiveTab] = useState<"series" | "videos">("series");
 
-  // Dữ liệu của thể loại đang được chọn
-  const activeCategory = CATEGORIES_WITH_CONTENT.find(
-    (c) => c.code === activeCategoryCode
-  );
+  // Dữ liệu của thể loại đang được xem ở cột phải
+  const activeCategory =
+    CATEGORIES_WITH_CONTENT.find((c) => c.code === activeCategoryCode) ||
+    CATEGORIES_WITH_CONTENT[0];
 
-  const handleSelectCategory = (code: string) => {
+  // Kiểm tra thể loại đang xem đã được thêm vào sở thích chưa
+  const isActiveCategorySelected = selectedInterests.includes(activeCategory.code);
+
+  // Khi click vào thẻ ở cột trái: CHỈ XEM TRƯỚC NỘI DUNG, KHÔNG TỰ ĐỘNG THÊM
+  const handlePreviewCategory = (code: string) => {
     setActiveCategoryCode(code);
-    // Tự động thêm vào danh sách sở thích nếu chưa có
+  };
+
+  // Chỉ khi bấm nút "+ Thêm vào" thì mới thêm vào sở thích
+  const handleAddInterest = (code: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
     if (!selectedInterests.includes(code)) {
       onToggleInterest(code);
     }
   };
 
-  const handleCloseCategory = (e?: React.MouseEvent) => {
+  // Bỏ chọn thể loại (yêu cầu giữ tối thiểu 1 thể loại)
+  const handleRemoveInterest = (code: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setActiveCategoryCode(null);
+    if (selectedInterests.length <= 1) {
+      return;
+    }
+    if (selectedInterests.includes(code)) {
+      onToggleInterest(code);
+    }
   };
 
   return (
@@ -504,192 +521,146 @@ export function CreateProfileInterestsSection({
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 pl-10.5">
-            {activeCategory
-              ? `Đang xem nội dung của thể loại: "${activeCategory.nameVi}". Bấm "✕ Tắt đi" để xem lại tất cả thể loại.`
-              : "Bấm chọn một thể loại ở bên trái: hệ thống sẽ ẩn các thể loại còn lại và hiển thị toàn bộ Video & Series tương ứng ở bên phải."}
+            Bấm vào bất kỳ thể loại nào ở bên trái để xem trước các Series &amp; Video. Nhấn nút <strong>&quot;+ Thêm vào&quot;</strong> để chọn thể loại bạn yêu thích.
           </p>
         </div>
-
-        {/* Nút reset / xem tất cả nếu đang xem 1 thể loại */}
-        {activeCategory && (
-          <button
-            type="button"
-            onClick={() => handleCloseCategory()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer active:scale-95 shadow-2xs"
-          >
-            <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-            <span>Hiện lại tất cả thể loại</span>
-          </button>
-        )}
       </div>
 
-      {/* 2. Main Two-Column Layout (BÊN TRÁI: Thể loại | BÊN PHẢI: Tên Video hoặc Series) */}
+      {/* 2. Main Two-Column Layout (BÊN TRÁI: Danh sách thể loại | BÊN PHẢI: Tên Video hoặc Series) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* CỘT TRÁI (5 Cột): Danh sách Thể loại (hoặc chỉ THỂ LOẠI DUY NHẤT khi đã chọn) */}
+        {/* CỘT TRÁI (5 Cột): Liệt kê danh sách tất cả các thể loại nội dung */}
         <div className="lg:col-span-5 space-y-3">
           <div className="flex items-center justify-between pb-1">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <span>Thể loại nội dung</span>
-              {activeCategory && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  Chỉ hiện 1 mục
-                </span>
-              )}
+            <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+              <span>Danh sách thể loại nội dung</span>
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
+                {selectedInterests.length} / {CATEGORIES_WITH_CONTENT.length} đã chọn
+              </span>
             </h4>
-            <span className="text-[11px] font-semibold text-slate-400">
-              {activeCategory ? "Tắt đi để mở lại" : "Bấm chọn 1 thể loại"}
+            <span className="text-[10px] font-medium text-slate-400 italic">
+              Bấm để xem trước
             </span>
           </div>
 
-          {/* TRƯỜNG HỢP 1: ĐÃ CHỌN 1 THỂ LOẠI -> ẨN HẾT CÁC THỂ LOẠI KHÁC, CHỈ HIỆN DUY NHẤT THỂ LOẠI NÀY */}
-          {activeCategory ? (
-            <div className="space-y-3 animate-in zoom-in-95 duration-200">
-              <div
-                className="p-4 rounded-2xl border-2 border-[#5B8267] bg-gradient-to-br from-[#5B8267]/10 via-[#5B8267]/5 to-transparent dark:from-[#5B8267]/20 dark:via-slate-800 shadow-md ring-4 ring-[#5B8267]/20 relative group"
-              >
-                {/* Nút X Tắt đi ở góc trên bên phải */}
-                <button
-                  type="button"
-                  onClick={handleCloseCategory}
-                  className="absolute top-3 right-3 p-1.5 rounded-xl bg-white dark:bg-slate-800 text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-200 dark:border-slate-700 shadow-xs transition-all cursor-pointer active:scale-95 group/btn"
-                  title="Tắt đi để hiện lại các thể loại khác"
+          {/* Liệt kê tất cả các thể loại */}
+          <div className="space-y-2.5">
+            {CATEGORIES_WITH_CONTENT.map((cat) => {
+              const isSelected = selectedInterests.includes(cat.code);
+              const isActive = cat.code === activeCategoryCode;
+
+              return (
+                <div
+                  key={cat.id}
+                  onClick={() => handlePreviewCategory(cat.code)}
+                  className={cn(
+                    "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 group relative select-none",
+                    isActive
+                      ? "border-[#5B8267] bg-gradient-to-r from-[#5B8267]/10 via-[#5B8267]/5 to-transparent dark:from-[#5B8267]/20 dark:via-slate-800 shadow-md ring-2 ring-[#5B8267]/20"
+                      : "border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/50 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800 shadow-2xs hover:shadow-sm"
+                  )}
                 >
-                  <X className="w-4 h-4 transition-transform group-hover/btn:rotate-90" />
-                </button>
+                  {/* Trạng thái xem trước */}
+                  {isActive && (
+                    <div className="absolute -top-2 left-4 px-2 py-0.2 rounded-full bg-[#5B8267] text-white text-[9px] font-black tracking-wide shadow-2xs flex items-center gap-0.5 pointer-events-none">
+                      <Eye className="w-2.5 h-2.5" />
+                      <span>Đang xem</span>
+                    </div>
+                  )}
 
-                <div className="flex items-start gap-3.5 pr-8">
-                  {/* Icon */}
-                  <div
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border shadow-xs"
-                    style={{
-                      backgroundColor: `${activeCategory.badgeColor}20`,
-                      borderColor: `${activeCategory.badgeColor}40`,
-                    }}
-                  >
-                    {activeCategory.icon}
-                  </div>
-
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-japanese font-black text-sm text-slate-900 dark:text-white">
-                        {activeCategory.nameJa}
-                      </span>
-                      <span
-                        className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs"
-                        style={{ backgroundColor: activeCategory.badgeColor }}
-                      >
-                        #{activeCategory.code}
-                      </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {/* Icon */}
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 border shadow-2xs group-hover:scale-105 transition-transform"
+                      style={{
+                        backgroundColor: `${cat.badgeColor}18`,
+                        borderColor: `${cat.badgeColor}35`,
+                      }}
+                    >
+                      {cat.icon}
                     </div>
 
-                    <h5 className="font-extrabold text-sm text-[#5B8267] dark:text-emerald-400">
-                      {activeCategory.nameVi}
-                    </h5>
-
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pt-1">
-                      {activeCategory.description}
-                    </p>
+                    {/* Tiêu đề & Thông tin */}
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-japanese font-black text-xs text-slate-900 dark:text-white truncate">
+                          {cat.nameJa}
+                        </span>
+                        <span
+                          className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold text-white shadow-2xs"
+                          style={{ backgroundColor: cat.badgeColor }}
+                        >
+                          #{cat.code}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                        {cat.nameVi}
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        {cat.totalVideosCount} video có sẵn
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                {/* Footer của Card thể loại đang chọn: Trạng thái & Nút tắt */}
-                <div className="mt-4 pt-3.5 border-t border-[#5B8267]/20 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-emerald-400">
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Đang xem Video &amp; Series của mục này</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleCloseCategory}
-                    className="px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 hover:bg-rose-600 dark:hover:bg-rose-600 dark:hover:text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer active:scale-95"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Tắt đi</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Hộp gợi ý cách mở lại các thể loại khác */}
-              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
-                <span className="text-base shrink-0">💡</span>
-                <div className="space-y-1">
-                  <p className="font-bold">Các thể loại khác đang được tạm ẩn</p>
-                  <p className="text-[11px] opacity-90 leading-relaxed">
-                    Bạn đang tập trung xem nội dung của <strong>{activeCategory.nameVi}</strong>. Bấm nút <strong>"Tắt đi"</strong> ở trên để các thể loại khác hiện ra lại!
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* TRƯỜNG HỢP 2: CHƯA CHỌN -> HIỂN THỊ ĐẦY ĐỦ TẤT CẢ CÁC THỂ LOẠI ĐỂ NGƯỜI DÙNG BẤM CHỌN */
-            <div className="space-y-2.5 animate-in fade-in duration-200">
-              {CATEGORIES_WITH_CONTENT.map((cat, index) => {
-                const isSelectedInterest = selectedInterests.includes(cat.code);
-
-                return (
-                  <div
-                    key={cat.id}
-                    onClick={() => handleSelectCategory(cat.code)}
-                    className={cn(
-                      "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 group select-none active:scale-[0.99] shadow-2xs hover:shadow-md",
-                      "border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/50 hover:border-[#5B8267] dark:hover:border-[#5B8267] hover:bg-white dark:hover:bg-slate-800"
+                  {/* NÚT HÀNH ĐỘNG: Chỉ khi ấn nút này mới thêm hoặc bỏ chọn */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isSelected ? (
+                      <button
+                        type="button"
+                        onClick={(e) => handleRemoveInterest(cat.code, e)}
+                        title={
+                          selectedInterests.length > 1
+                            ? "Bấm để bỏ chọn thể loại này"
+                            : "Cần giữ tối thiểu 1 thể loại"
+                        }
+                        className={cn(
+                          "px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1 shadow-2xs group/btn cursor-pointer",
+                          selectedInterests.length > 1
+                            ? "bg-[#5B8267]/15 hover:bg-rose-500/15 text-[#5B8267] hover:text-rose-600 dark:text-emerald-400 dark:hover:text-rose-400 border-[#5B8267]/30 hover:border-rose-400"
+                            : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border-[#5B8267]/30 cursor-default"
+                        )}
+                      >
+                        <Check
+                          className={cn(
+                            "w-3.5 h-3.5 stroke-[3]",
+                            selectedInterests.length > 1 && "group-hover/btn:hidden"
+                          )}
+                        />
+                        {selectedInterests.length > 1 && (
+                          <X className="w-3.5 h-3.5 hidden group-hover/btn:inline" />
+                        )}
+                        <span className={selectedInterests.length > 1 ? "group-hover/btn:hidden" : ""}>
+                          Đã thêm
+                        </span>
+                        {selectedInterests.length > 1 && (
+                          <span className="hidden group-hover/btn:inline">Bỏ chọn</span>
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => handleAddInterest(cat.code, e)}
+                        className="px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer active:scale-95"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Thêm vào</span>
+                      </button>
                     )}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {/* Icon */}
-                      <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 border shadow-2xs group-hover:scale-105 transition-transform"
-                        style={{
-                          backgroundColor: `${cat.badgeColor}18`,
-                          borderColor: `${cat.badgeColor}35`,
-                        }}
-                      >
-                        {cat.icon}
-                      </div>
-
-                      {/* Tên thể loại */}
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-japanese font-black text-xs text-slate-900 dark:text-white truncate">
-                            {cat.nameJa}
-                          </span>
-                          <span
-                            className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold text-white shadow-2xs"
-                            style={{ backgroundColor: cat.badgeColor }}
-                          >
-                            #{cat.code}
-                          </span>
-                        </div>
-                        <div className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate group-hover:text-[#5B8267] transition-colors">
-                          {cat.nameVi}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Nút bấm chọn */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[11px] font-bold text-slate-400 group-hover:text-[#5B8267] flex items-center gap-0.5 transition-colors">
-                        <span>Chọn</span>
-                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                      </span>
-                    </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* CỘT PHẢI (7 Cột): TÊN VIDEO HOẶC SERIES CỦA THỂ LOẠI */}
         <div className="lg:col-span-7 space-y-4">
           {activeCategory ? (
             <div className="space-y-4 animate-in fade-in duration-200">
-              {/* Header Cột Phải: Thể loại đang chọn + Tabs (Series vs Videos) */}
+              {/* Header Cột Phải: Thể loại đang chọn + Nút Thêm vào sở thích + Tabs */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2.5">
                   <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-lg border shadow-2xs"
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-xl border shadow-2xs shrink-0"
                     style={{
                       backgroundColor: `${activeCategory.badgeColor}20`,
                       borderColor: `${activeCategory.badgeColor}40`,
@@ -698,17 +669,58 @@ export function CreateProfileInterestsSection({
                     {activeCategory.icon}
                   </div>
                   <div>
-                    <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                      {activeCategory.nameVi}
-                    </h4>
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-sm font-black text-slate-900 dark:text-white">
+                        {activeCategory.nameVi}
+                      </h4>
+                      <span
+                        className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold text-white shadow-2xs"
+                        style={{ backgroundColor: activeCategory.badgeColor }}
+                      >
+                        #{activeCategory.code}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 font-japanese">
                       {activeCategory.nameJa} • {activeCategory.totalVideosCount} video có sẵn
                     </p>
                   </div>
                 </div>
 
-                {/* Tabs Switcher: Series vs Video */}
-                <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold self-start sm:self-auto border border-slate-200 dark:border-slate-700">
+                {/* Nút Thêm vào sở thích của thể loại đang xem */}
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  {isActiveCategorySelected ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 text-xs font-bold shadow-2xs">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Đã có trong sở thích</span>
+                      </span>
+                      {selectedInterests.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveInterest(activeCategory.code)}
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-500 text-xs font-bold transition-all cursor-pointer"
+                          title="Bỏ chọn thể loại này"
+                        >
+                          Bỏ chọn
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleAddInterest(activeCategory.code)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-md cursor-pointer active:scale-95"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ Thêm vào sở thích</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Tabs Switcher: Series vs Video */}
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold border border-slate-200 dark:border-slate-700">
                   <button
                     type="button"
                     onClick={() => setActiveTab("series")}
@@ -737,6 +749,10 @@ export function CreateProfileInterestsSection({
                     <span>Tên Video ({activeCategory.videos.length})</span>
                   </button>
                 </div>
+
+                <p className="text-[11px] text-slate-400 hidden sm:block">
+                  {activeTab === "series" ? "Các bộ series tuyển chọn" : "Các video học độc lập"}
+                </p>
               </div>
 
               {/* TAB 1: DANH SÁCH TÊN SERIES */}
