@@ -64,6 +64,7 @@ import {
   Share2,
   Users,
   UserPlus,
+  Bookmark,
 } from "lucide-react";
 
 import { CharacterSpeaker, ImitationReadinessStatus } from "@/types/curator";
@@ -352,6 +353,7 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
       {
         id: "c1",
         speakerId: "char-1",
+        isLearningUnit: true,
         startTime: 0.5,
         endTime: 4.2,
         japaneseText: "こんにちは、皆さん。",
@@ -387,6 +389,7 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
       {
         id: "c2",
         speakerId: "char-1",
+        isLearningUnit: true,
         startTime: 4.8,
         endTime: 9.3,
         japaneseText: "新しい冒険を始めましょう！",
@@ -433,6 +436,7 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
       {
         id: "c3",
         speakerId: "char-2",
+        isLearningUnit: false,
         startTime: 10.0,
         endTime: 14.6,
         japaneseText: "準備はもうできましたか？",
@@ -480,6 +484,7 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
       {
         id: "c4",
         speakerId: "char-2",
+        isLearningUnit: true,
         startTime: 15.2,
         endTime: 19.8,
         japaneseText: "一緒に日本語を勉強しましょう。",
@@ -550,6 +555,7 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
     cues: [
       {
         id: "c201",
+        isLearningUnit: true,
         startTime: 0.8,
         endTime: 5.8,
         japaneseText: "東京株式市場の平均株価は上昇しました。",
@@ -803,19 +809,33 @@ export default function CuratorStudioWorkspacePage() {
   const [speakerMenuCueId, setSpeakerMenuCueId] = useState<string | null>(null);
   const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>("all");
 
+  // Learning Unit (Flashcard) Filter & Counters (Flow 2: Learning Units Approval)
+  const [filterOnlyLearningUnits, setFilterOnlyLearningUnits] = useState<boolean>(false);
+
+  const approvedLearningUnitsCount = useMemo(() => {
+    return cues.filter((c) => c.isLearningUnit).length;
+  }, [cues]);
+
   const unassignedCount = useMemo(() => {
     const charIds = new Set(characters.map((c) => c.id));
     return cues.filter((c) => !c.speakerId || !charIds.has(c.speakerId)).length;
   }, [cues, characters]);
 
   const filteredCues = useMemo(() => {
-    if (selectedSpeakerFilter === "all") return cues;
+    let list = cues;
     if (selectedSpeakerFilter === "unassigned") {
       const charIds = new Set(characters.map((c) => c.id));
-      return cues.filter((c) => !c.speakerId || !charIds.has(c.speakerId));
+      list = list.filter((c) => !c.speakerId || !charIds.has(c.speakerId));
+    } else if (selectedSpeakerFilter !== "all") {
+      list = list.filter((c) => c.speakerId === selectedSpeakerFilter);
     }
-    return cues.filter((c) => c.speakerId === selectedSpeakerFilter);
-  }, [cues, selectedSpeakerFilter, characters]);
+
+    if (filterOnlyLearningUnits) {
+      list = list.filter((c) => c.isLearningUnit);
+    }
+
+    return list;
+  }, [cues, selectedSpeakerFilter, characters, filterOnlyLearningUnits]);
 
   const handleAssignSpeaker = (cueId: string, speakerId?: string) => {
     setCues((prev) =>
@@ -828,6 +848,42 @@ export default function CuratorStudioWorkspacePage() {
     } else {
       showToast("Đã chuyển câu thoại về trạng thái 'Chưa gán vai'.");
     }
+  };
+
+  const handleToggleLearningUnit = (cue: SubtitleCue) => {
+    const cueIndex = cues.findIndex((c) => c.id === cue.id);
+    const cueNum = cueIndex !== -1 ? cueIndex + 1 : 1;
+
+    // If currently true, allow toggling off
+    if (cue.isLearningUnit) {
+      setCues((prev) =>
+        prev.map((c) => (c.id === cue.id ? { ...c, isLearningUnit: false } : c))
+      );
+      setHasUnsavedChanges(true);
+      showToast(`Đã bỏ trạng thái Learning Unit cho câu #${cueNum}.`);
+      return;
+    }
+
+    // Validation criteria before approving as a learning unit
+    if (!cue.japaneseText?.trim()) {
+      showToast("❌ Không thể duyệt làm Learning Unit: Câu còn thiếu nội dung tiếng Nhật.");
+      return;
+    }
+    if (!cue.vietnameseMeaning?.trim()) {
+      showToast("❌ Không thể duyệt làm Learning Unit: Câu còn thiếu bản dịch tiếng Việt.");
+      return;
+    }
+    if (cue.isDriftFlagged) {
+      showToast("❌ Không thể duyệt làm Learning Unit: Cần sửa cảnh báo lệch mốc thời gian trước.");
+      return;
+    }
+
+    // Passed criteria
+    setCues((prev) =>
+      prev.map((c) => (c.id === cue.id ? { ...c, isLearningUnit: true } : c))
+    );
+    setHasUnsavedChanges(true);
+    showToast(`🎴 Đã phê duyệt câu #${cueNum} đạt chuẩn Đơn vị Học tập (Learning Unit cho Flashcard)!`);
   };
 
   // Refs
@@ -2403,14 +2459,31 @@ export default function CuratorStudioWorkspacePage() {
             </button>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Danh sách phân đoạn phụ đề
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#5B8267]/15 text-[#5B8267]">
                 {filteredCues.length} Cues
               </span>
+
+              {/* Learning Unit Filter / Counter */}
+              <button
+                type="button"
+                onClick={() => setFilterOnlyLearningUnits((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer border ${
+                  filterOnlyLearningUnits
+                    ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                    : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
+                }`}
+                title="Bấm để lọc xem riêng các câu đã thẩm định làm Flashcard"
+              >
+                <Bookmark className="w-3 h-3" />
+                <span>
+                  Đã duyệt: {approvedLearningUnitsCount}/{cues.length} Learning Units
+                </span>
+              </button>
             </div>
 
             <button
@@ -2427,11 +2500,18 @@ export default function CuratorStudioWorkspacePage() {
           <div className="space-y-3 max-h-[720px] overflow-y-auto pr-1">
             {filteredCues.length === 0 ? (
               <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
-                <Users className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
-                <p className="text-xs">Không có câu thoại nào phù hợp với bộ lọc nhân vật đã chọn.</p>
+                <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
+                <p className="text-xs">
+                  {filterOnlyLearningUnits
+                    ? "Chưa có câu thoại nào được duyệt làm Learning Unit. Bấm nút 'Duyệt Learning Unit' trên các câu đạt chuẩn để học viên lưu Flashcard."
+                    : "Không có câu thoại nào phù hợp với bộ lọc nhân vật đã chọn."}
+                </p>
                 <button
                   type="button"
-                  onClick={() => setSelectedSpeakerFilter("all")}
+                  onClick={() => {
+                    setSelectedSpeakerFilter("all");
+                    setFilterOnlyLearningUnits(false);
+                  }}
                   className="px-3 py-1 rounded-lg text-xs font-semibold text-[#5B8267] hover:underline cursor-pointer"
                 >
                   Xem tất cả câu thoại
@@ -2583,7 +2663,26 @@ export default function CuratorStudioWorkspacePage() {
                         </div>
                       </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {/* Learning Unit (Flashcard) Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleLearningUnit(cue)}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer ${
+                          cue.isLearningUnit
+                            ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 shadow-xs hover:bg-[#5B8267]/25"
+                            : "bg-slate-100/70 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-400"
+                        }`}
+                        title={
+                          cue.isLearningUnit
+                            ? "Đạt chuẩn ngữ pháp – Học viên có thể lưu vào Flashcard. Bấm để bỏ duyệt."
+                            : "Chưa duyệt làm Learning Unit. Bấm để thẩm định và phê duyệt cho Flashcard."
+                        }
+                      >
+                        <Bookmark className={`w-3 h-3 ${cue.isLearningUnit ? "fill-[#5B8267]" : ""}`} />
+                        <span>{cue.isLearningUnit ? "Đã duyệt Learning Unit" : "Duyệt Learning Unit"}</span>
+                      </button>
+
                       {cue.isDriftFlagged && (
                         <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3" />
