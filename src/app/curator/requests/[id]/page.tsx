@@ -806,7 +806,7 @@ export default function CuratorRequestDetailPage() {
       {/* ── SECTION: THÔNG TIN HỌC VIÊN, HẠN MỨC GÓI & THÔNG SỐ KỸ THUẬT (3 THẺ Ở DƯỚI) ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pt-2">
         {/* Card 1A: Learner Profile Card */}
-        <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3.5 flex flex-col justify-between">
+        <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col justify-between min-h-[195px]">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
@@ -821,7 +821,7 @@ export default function CuratorRequestDetailPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3.5">
+          <div className="flex-1 flex items-center gap-3.5 my-auto py-2">
             <div className="w-14 h-14 min-w-[56px] min-h-[56px] aspect-square rounded-full overflow-hidden shrink-0 border-2 border-[#5B8267]/30 bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold text-sm text-slate-700 dark:text-slate-300">
               {request.learner.learnerAvatar ? (
                 <img
@@ -853,7 +853,7 @@ export default function CuratorRequestDetailPage() {
         </div>
 
         {/* Card 1B: Subscription Quota & Allowance Meter */}
-        <div className="p-4 rounded-xl border border-[#5B8267]/40 bg-white dark:bg-[#151f28] shadow-sm space-y-3 flex flex-col justify-between">
+        <div className="p-4 rounded-xl border border-[#5B8267]/40 bg-white dark:bg-[#151f28] shadow-sm flex flex-col justify-between min-h-[195px]">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
@@ -915,7 +915,7 @@ export default function CuratorRequestDetailPage() {
         </div>
 
         {/* Card 1C: Technical Media Specs Card */}
-        <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3 flex flex-col justify-between">
+        <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col justify-between min-h-[195px]">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
