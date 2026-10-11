@@ -393,7 +393,7 @@ export default function CuratorRequestDetailPage() {
                           key={pol.id}
                           type="button"
                           onClick={() => setSelectedPolicyId(pol.id)}
-                          className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                          className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                             isChosen
                               ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
                               : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#0e161e]/60 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
@@ -428,7 +428,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Breakdown specs of selected policy */}
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Thông số kỹ thuật của chính sách:</p>
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500">Mô hình Nhận dạng ASR:</span>
@@ -515,7 +515,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Origin Overview */}
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500">Nền tảng / Phương thức:</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -533,7 +533,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Interactive Checklist (Enlarged Card Items) */}
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       Checklist tiêu chuẩn Fair Use giáo dục:
                     </p>
@@ -598,7 +598,7 @@ export default function CuratorRequestDetailPage() {
                       placeholder="Nhập lưu ý bản quyền hoặc chất lượng..."
                       value={curatorNotes}
                       onChange={(e) => setCuratorNotes(e.target.value)}
-                      className="w-full text-xs py-2 px-3 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-200"
+                      className="w-full text-xs py-2.5 px-3 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-200"
                     />
                   </div>
                 </div>
