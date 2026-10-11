@@ -226,6 +226,9 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     oovCount: 0,
     learnerViews: 1980,
     tags: ["Anime", "Hội thoại chia tay", "Từ vựng N5"],
+    imitationStatus: "ready",
+    speakerCount: 2,
+    learningUnitsCount: 5,
   },
 ];
 
@@ -360,11 +363,16 @@ export default function CuratorVideosPage() {
 
   // KPIs
   const kpiData = useMemo(() => {
+    const totalLearningUnits = videos.reduce(
+      (acc, v) => acc + (v.learningUnitsCount || 0),
+      0
+    );
     return {
       total: videos.length,
       pending: videos.filter((v) => v.status === "pending").length,
       offsetIssues: videos.filter((v) => v.syncLatencyMs > 20).length,
       approved: videos.filter((v) => v.status === "approved").length,
+      totalLearningUnits,
     };
   }, [videos]);
 
@@ -526,7 +534,7 @@ export default function CuratorVideosPage() {
             <KpiCard
               title="Đã xuất bản chuẩn"
               value={`${kpiData.approved} Hoàn tất`}
-              subtitle="Sẵn sàng phục vụ học viên"
+              subtitle={`Đã duyệt ${kpiData.totalLearningUnits} Learning Units (Flashcard)`}
             />
           </div>
 
@@ -820,10 +828,10 @@ export default function CuratorVideosPage() {
                           </div>
                         </td>
 
-                        {/* Basic Video Stats: Subtitles, Vocab, ASR, Duration */}
+                        {/* Basic Video Stats: Subtitles, Vocab, Flashcards, ASR, Duration */}
                         <td className="py-3.5 px-3 align-middle">
                           <div className="space-y-1 text-[11px]">
-                            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 flex-wrap">
                               <span className="inline-flex items-center gap-1 font-medium">
                                 <Subtitles className="w-3.5 h-3.5 text-[#5B8267]" />
                                 <strong>{video.subtitleCount}</strong> câu
@@ -832,6 +840,14 @@ export default function CuratorVideosPage() {
                               <span className="inline-flex items-center gap-1 font-medium">
                                 <BookOpen className="w-3.5 h-3.5 text-[#2E90D9]" />
                                 <strong>{video.vocabularyCount}</strong> từ
+                              </span>
+                              <span className="text-slate-300 dark:text-slate-600">•</span>
+                              <span
+                                className="inline-flex items-center gap-1 font-medium text-[#5B8267] dark:text-[#7ba989]"
+                                title="Số đơn vị học tập đã duyệt cho Flashcard"
+                              >
+                                <span>🎴</span>
+                                <strong>{video.learningUnitsCount ?? 0}</strong> cards
                               </span>
                             </div>
 
@@ -1014,9 +1030,9 @@ export default function CuratorVideosPage() {
                           <BookOpen className="w-3.5 h-3.5 text-[#2E90D9] shrink-0" />
                           <span><strong>{video.vocabularyCount}</strong> từ vựng</span>
                         </span>
-                        <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-mono text-[10px] truncate">
-                          <Clock className="w-3.5 h-3.5 shrink-0" />
-                          <span>{video.duration}</span>
+                        <span className="flex items-center gap-1.5 text-[#5B8267] dark:text-[#7ba989] text-[11px] font-medium truncate">
+                          <span>🎴</span>
+                          <span><strong>{video.learningUnitsCount ?? 0}</strong> cards</span>
                         </span>
                         <span className="flex items-center gap-1.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400 font-bold truncate">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
