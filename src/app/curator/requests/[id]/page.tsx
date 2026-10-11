@@ -251,8 +251,8 @@ export default function CuratorRequestDetailPage() {
             CỘT TRÁI (7 Cột): TRÌNH PHÁT VIDEO & NỘI DUNG YÊU CẦU
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="xl:col-span-7 flex flex-col">
-          {/* Player Container */}
-          <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col flex-1 justify-between min-h-[620px] sm:min-h-[640px]">
+          {/* Player Container - Khóa cứng chiều cao đồng bộ với cột phải */}
+          <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col flex-1 justify-between min-h-[580px] sm:min-h-[620px] xl:h-[660px]">
             <div className="space-y-3">
               <div className="relative aspect-video rounded-lg overflow-hidden bg-black flex items-center justify-center group">
                 <video
@@ -299,7 +299,7 @@ export default function CuratorRequestDetailPage() {
             </div>
 
             {/* Mô tả & Mục đích học tập */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs text-slate-600 dark:text-slate-300 space-y-1.5 mt-3">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs text-slate-600 dark:text-slate-300 space-y-1.5 mt-3 shrink-0">
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 Mục đích học tập của người học:
               </p>
@@ -314,9 +314,9 @@ export default function CuratorRequestDetailPage() {
             CỘT PHẢI (5 Cột): QUY TRÌNH THẨM ĐỊNH TỪNG BƯỚC (STEP-BY-STEP WIZARD)
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="xl:col-span-5 flex flex-col">
-          <div className="p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col flex-1 space-y-4 min-h-[620px] sm:min-h-[640px]">
+          <div className="p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col flex-1 justify-between min-h-[580px] sm:min-h-[620px] xl:h-[660px]">
             {/* Stepper Navigation Indicator */}
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3 shrink-0 mb-3">
               <div className="flex items-center gap-1.5 w-full">
                 {/* Step 1 Tab */}
                 <button
@@ -368,8 +368,8 @@ export default function CuratorRequestDetailPage() {
 
             {/* ── BƯỚC 1: CHỌN CHÍNH SÁCH BÓC TÁCH AI (CHỈ ĐƯỢC CHỌN 1 LOẠI) ── */}
             {reviewStep === 1 && (
-              <div className="flex flex-col flex-1 justify-between space-y-4 animate-in fade-in duration-200">
-                <div className="space-y-3.5">
+              <div className="flex flex-col flex-1 justify-between min-h-0 animate-in fade-in duration-200">
+                <div className="space-y-3 overflow-y-auto pr-0.5">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                       <Cpu className="w-4.5 h-4.5" />
@@ -385,7 +385,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Single Choice Radio Policies */}
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {mockProcessingPolicies.map((pol) => {
                       const isChosen = pol.id === selectedPolicyId;
                       return (
@@ -393,7 +393,7 @@ export default function CuratorRequestDetailPage() {
                           key={pol.id}
                           type="button"
                           onClick={() => setSelectedPolicyId(pol.id)}
-                          className={`w-full text-left p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer ${
+                          className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
                             isChosen
                               ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15 ring-1 ring-[#5B8267]"
                               : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#0e161e]/60 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
@@ -402,7 +402,7 @@ export default function CuratorRequestDetailPage() {
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                               <div
-                                className={`w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                                   isChosen
                                     ? "border-[#5B8267] bg-[#5B8267]"
                                     : "border-slate-400"
@@ -414,12 +414,12 @@ export default function CuratorRequestDetailPage() {
                                 {pol.name}
                               </span>
                             </div>
-                            <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-300">
+                            <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-300">
                               {pol.code}
                             </span>
                           </div>
 
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 pl-7 leading-relaxed">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 pl-6.5 leading-relaxed">
                             {pol.description}
                           </p>
                         </button>
@@ -428,7 +428,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Breakdown specs of selected policy */}
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-2">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Thông số kỹ thuật của chính sách:</p>
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500">Mô hình Nhận dạng ASR:</span>
@@ -452,7 +452,7 @@ export default function CuratorRequestDetailPage() {
                 </div>
 
                 {/* Step 1 Action Buttons (Quay lại + Từ chối ở trên, Xác nhận ở dưới) */}
-                <div className="space-y-2 pt-2 mt-auto">
+                <div className="space-y-2 pt-3 mt-auto shrink-0 border-t border-slate-100 dark:border-slate-800/80">
                   <div className="flex items-center gap-2">
                     <Link
                       href="/curator/requests"
@@ -487,8 +487,8 @@ export default function CuratorRequestDetailPage() {
 
             {/* ── BƯỚC 2: THẨM ĐỊNH BẢN QUYỀN SỞ HỮU TRÍ TUỆ ── */}
             {reviewStep === 2 && (
-              <div className="flex flex-col flex-1 justify-between space-y-4 animate-in fade-in duration-200">
-                <div className="space-y-3.5">
+              <div className="flex flex-col flex-1 justify-between min-h-0 animate-in fade-in duration-200">
+                <div className="space-y-3 overflow-y-auto pr-0.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center shrink-0">
@@ -515,7 +515,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Origin Overview */}
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-2">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500">Nền tảng / Phương thức:</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -533,53 +533,53 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Interactive Checklist (Enlarged Card Items) */}
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       Checklist tiêu chuẩn Fair Use giáo dục:
                     </p>
 
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
+                    <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={checklist.personalStudyUse}
                         onChange={() => toggleChecklistItem("personalStudyUse")}
-                        className="mt-0.5 w-4.5 h-4.5 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+                        className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
                       />
                       <span className="text-slate-800 dark:text-slate-200 font-medium">
                         Phục vụ mục đích học tập cá nhân &amp; phi thương mại
                       </span>
                     </label>
 
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
+                    <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={checklist.nonCommercialDistribution}
                         onChange={() => toggleChecklistItem("nonCommercialDistribution")}
-                        className="mt-0.5 w-4.5 h-4.5 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+                        className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
                       />
                       <span className="text-slate-800 dark:text-slate-200 font-medium">
                         Cam kết không tái phân phối nhằm mục đích trục lợi
                       </span>
                     </label>
 
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
+                    <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={checklist.noHarmfulContent}
                         onChange={() => toggleChecklistItem("noHarmfulContent")}
-                        className="mt-0.5 w-4.5 h-4.5 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+                        className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
                       />
                       <span className="text-slate-800 dark:text-slate-200 font-medium">
                         Không chứa nội dung đồi trụy hoặc vi phạm thuần phong mỹ tục
                       </span>
                     </label>
 
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
+                    <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-50/50 dark:bg-[#0e161e]/50 hover:bg-slate-100/80 dark:hover:bg-[#1a2632]/80 cursor-pointer transition-all text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={checklist.fairUseCompliance}
                         onChange={() => toggleChecklistItem("fairUseCompliance")}
-                        className="mt-0.5 w-4.5 h-4.5 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
+                        className="mt-0.5 w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] accent-[#5B8267]"
                       />
                       <span className="text-slate-800 dark:text-slate-200 font-medium">
                         Tuân thủ nguyên tắc Fair Use và dẫn chiếu nguồn hợp lý
@@ -588,7 +588,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* Curator Note Area */}
-                  <div className="space-y-1.5 pt-0.5">
+                  <div className="space-y-1 pt-0.5">
                     <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-medium">
                       <MessageSquare className="w-3.5 h-3.5" />
                       Ghi chú nội bộ của Curator:
@@ -598,13 +598,13 @@ export default function CuratorRequestDetailPage() {
                       placeholder="Nhập lưu ý bản quyền hoặc chất lượng..."
                       value={curatorNotes}
                       onChange={(e) => setCuratorNotes(e.target.value)}
-                      className="w-full text-xs py-2.5 px-3.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-200"
+                      className="w-full text-xs py-2 px-3 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-200"
                     />
                   </div>
                 </div>
 
                 {/* Step 2 Action Buttons (Quay lại + Từ chối ở trên, Xác nhận ở dưới) */}
-                <div className="space-y-2 pt-2 mt-auto">
+                <div className="space-y-2 pt-3 mt-auto shrink-0 border-t border-slate-100 dark:border-slate-800/80">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -640,8 +640,8 @@ export default function CuratorRequestDetailPage() {
 
             {/* ── BƯỚC 3: TỔNG KẾT & KÍCH HOẠT ENGINE (ACTION) ── */}
             {reviewStep === 3 && (
-              <div className="flex flex-col flex-1 justify-between space-y-4 animate-in fade-in duration-200">
-                <div className="space-y-3.5">
+              <div className="flex flex-col flex-1 justify-between min-h-0 animate-in fade-in duration-200">
+                <div className="space-y-3 overflow-y-auto pr-0.5">
                   {/* Header */}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -664,44 +664,44 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* 1. Tổng hợp Thẩm định & Tài nguyên (Decision & Quota Breakdown) */}
-                  <div className="grid grid-cols-2 gap-2.5 text-xs">
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-0.5">
-                      <span className="text-[11px] text-slate-400 block font-medium">Chính sách AI đã chọn:</span>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-0.5">
+                      <span className="text-[10px] text-slate-400 block font-medium">Chính sách AI đã chọn:</span>
                       <strong className="text-slate-800 dark:text-slate-200 truncate block text-xs sm:text-sm font-bold">
                         {selectedPolicy.name}
                       </strong>
                       <span className="text-[11px] text-[#5B8267] font-mono block">{selectedPolicy.code}</span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-0.5">
-                      <span className="text-[11px] text-slate-400 block font-medium">Bản quyền &amp; Fair Use:</span>
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-0.5">
+                      <span className="text-[10px] text-slate-400 block font-medium">Bản quyền &amp; Fair Use:</span>
                       <strong className={`block text-xs sm:text-sm font-bold ${allChecklistPassed ? "text-[#5B8267]" : "text-amber-600"}`}>
                         {allChecklistPassed ? "✓ Đạt 4/4 tiêu chí" : "⚠️ Cần kiểm tra"}
                       </strong>
-                      <span className="text-[11px] text-slate-400 block">Học tập phi thương mại</span>
+                      <span className="text-[10px] text-slate-400 block">Học tập phi thương mại</span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-0.5">
-                      <span className="text-[11px] text-slate-400 block font-medium">Khấu trừ hạn mức:</span>
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-0.5">
+                      <span className="text-[10px] text-slate-400 block font-medium">Khấu trừ hạn mức:</span>
                       <strong className="font-mono text-slate-800 dark:text-slate-200 block text-xs sm:text-sm font-bold">
                         ~{totalDurationMinutes} phút
                       </strong>
-                      <span className="text-[11px] text-slate-400 block">
+                      <span className="text-[10px] text-slate-400 block">
                         Còn lại: {Math.max(0, request.learner.remainingMinutes - totalDurationMinutes)}p
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-0.5">
-                      <span className="text-[11px] text-slate-400 block font-medium">Thời gian ước tính:</span>
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-0.5">
+                      <span className="text-[10px] text-slate-400 block font-medium">Thời gian ước tính:</span>
                       <strong className="font-mono text-[#5B8267] dark:text-[#7ba989] block text-xs sm:text-sm font-bold">
                         ~{Math.max(1, Math.ceil(totalDurationMinutes * 0.4))}-{Math.ceil(totalDurationMinutes * 0.6)} phút
                       </strong>
-                      <span className="text-[11px] text-slate-400 truncate block">ASR {selectedPolicy.asrEngine}</span>
+                      <span className="text-[10px] text-slate-400 truncate block">ASR {selectedPolicy.asrEngine}</span>
                     </div>
                   </div>
 
                   {/* 2. Chi tiết 4 chặng Pipeline tự động */}
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-2">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -711,7 +711,7 @@ export default function CuratorRequestDetailPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2.5">
+                      <div className="p-2 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2">
                         <span className="w-5 h-5 rounded-full bg-[#5B8267]/15 text-[#5B8267] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
                         <div className="min-w-0">
                           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">Audio &amp; VAD</span>
@@ -719,7 +719,7 @@ export default function CuratorRequestDetailPage() {
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2.5">
+                      <div className="p-2 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2">
                         <span className="w-5 h-5 rounded-full bg-[#5B8267]/15 text-[#5B8267] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
                         <div className="min-w-0">
                           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">ASR Whisper</span>
@@ -727,7 +727,7 @@ export default function CuratorRequestDetailPage() {
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2.5">
+                      <div className="p-2 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2">
                         <span className="w-5 h-5 rounded-full bg-[#5B8267]/15 text-[#5B8267] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
                         <div className="min-w-0">
                           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">NLP &amp; Furigana</span>
@@ -735,7 +735,7 @@ export default function CuratorRequestDetailPage() {
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2.5">
+                      <div className="p-2 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200/70 dark:border-slate-800/70 flex items-start gap-2">
                         <span className="w-5 h-5 rounded-full bg-[#5B8267]/15 text-[#5B8267] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
                         <div className="min-w-0">
                           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">Video Studio</span>
@@ -746,7 +746,7 @@ export default function CuratorRequestDetailPage() {
                   </div>
 
                   {/* 3. Cam kết SLA & Hoàn trả hạn mức */}
-                  <div className="p-2.5 sm:p-3 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 text-xs flex items-center justify-between">
+                  <div className="p-2 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 text-xs flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-[#5B8267] dark:text-[#7ba989] shrink-0" />
                       <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">
@@ -760,7 +760,7 @@ export default function CuratorRequestDetailPage() {
                 </div>
 
                 {/* 4. Final Action Buttons (Quay lại + Từ chối ở trên, Xác nhận ở dưới) */}
-                <div className="space-y-2 pt-2 mt-auto">
+                <div className="space-y-2 pt-3 mt-auto shrink-0 border-t border-slate-100 dark:border-slate-800/80">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
