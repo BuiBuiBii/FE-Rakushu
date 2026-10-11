@@ -2,6 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   Play,
   ThumbsUp,
@@ -361,14 +362,24 @@ export function ReportList({
                   </div>
                 </div>
 
-                {/* Inspect Button */}
-                <button
-                  onClick={() => onInspectReport(report)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-sm shadow-[#5B8267]/20 transition-all duration-150 shrink-0 min-h-[34px]"
-                >
-                  <span>Thẩm định</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                {/* Actions: Studio Link & Inspect Button */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Link
+                    href={`/curator/videos/${report.videoId}?t=${report.videoTimestamp}`}
+                    className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[#2E90D9] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    title={`Mở Studio tại mốc ${report.timestampFormatted}`}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+
+                  <button
+                    onClick={() => onInspectReport(report)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-sm shadow-[#5B8267]/20 transition-all duration-150 min-h-[34px]"
+                  >
+                    <span>Thẩm định</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -503,13 +514,23 @@ export function ReportList({
 
                   {/* Action */}
                   <td className="py-3 px-4 text-right">
-                    <button
-                      onClick={() => onInspectReport(report)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-sm transition-all"
-                    >
-                      <span>Thẩm định</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Link
+                        href={`/curator/videos/${report.videoId}?t=${report.videoTimestamp}`}
+                        className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[#2E90D9] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        title={`Mở Studio tại mốc ${report.timestampFormatted}`}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+
+                      <button
+                        onClick={() => onInspectReport(report)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-sm transition-all"
+                      >
+                        <span>Thẩm định</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );

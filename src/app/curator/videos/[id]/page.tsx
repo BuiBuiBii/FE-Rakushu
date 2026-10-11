@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   Play,
   Pause,
@@ -688,9 +688,11 @@ function formatSecondsToTimestamp(totalSeconds: number): string {
 
 // ─── Main Subtitle Studio Component ──────────────────────────────────────────
 
-export default function CuratorStudioWorkspacePage() {
+function CuratorStudioWorkspaceContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const videoId = (params?.id as string) || "v1";
+  const timestampParam = searchParams ? searchParams.get("t") : null;
 
   // Data & loading states
   const [video, setVideo] = useState<StudioVideo | null>(null);
@@ -922,6 +924,37 @@ export default function CuratorStudioWorkspacePage() {
 
     return () => clearTimeout(timer);
   }, [videoId]);
+
+  // ─── Deep-Linking by Timestamp (?t=seconds) ─────────────────────────────────
+  const hasHandledDeepLink = useRef(false);
+
+  useEffect(() => {
+    if (!loading && video && timestampParam && !hasHandledDeepLink.current) {
+      hasHandledDeepLink.current = true;
+      const parsedSeconds = parseFloat(timestampParam);
+      if (!isNaN(parsedSeconds) && parsedSeconds >= 0) {
+        // Jump directly to Studio tab
+        setActiveTab("studio");
+        // Seek video
+        seekTo(parsedSeconds);
+
+        // Find matching cue and scroll
+        const matchedCue =
+          cues.find((c) => parsedSeconds >= c.startTime && parsedSeconds <= c.endTime) ||
+          cues.find((c) => Math.abs(c.startTime - parsedSeconds) < 2.0);
+
+        if (matchedCue) {
+          setActiveCueId(matchedCue.id);
+          setTimeout(() => {
+            const el = document.getElementById(`cue-${matchedCue.id}`);
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 350);
+        }
+
+        showToast(`⏱️ Đã chuyển tới mốc ${formatSecondsToTimestamp(parsedSeconds)} từ báo cáo học viên!`);
+      }
+    }
+  }, [loading, video, timestampParam, cues, showToast]);
 
   // ─── Active Cue Tracking & Single Replay Listener ────────────────────────────
 
@@ -2526,6 +2559,7 @@ export default function CuratorStudioWorkspacePage() {
                 return (
                   <div
                     key={cue.id}
+                    id={`cue-${cue.id}`}
                     style={{
                       borderLeftColor: currentSpeaker ? currentSpeaker.badgeColor : undefined,
                       borderLeftWidth: currentSpeaker ? "4px" : undefined,
@@ -3079,5 +3113,35 @@ export default function CuratorStudioWorkspacePage() {
         </div>
       )}
     </div>
+  );
+}
+
+// ─── Suspense Boundary Export ─────────────────────────────────────────────────
+
+function StudioLoadingSkeleton() {
+  return (
+    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 animate-pulse">
+      <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4" />
+      <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="aspect-video bg-slate-200 dark:bg-[#151f28] rounded-2xl" />
+          <div className="h-24 bg-slate-200 dark:bg-[#151f28] rounded-xl" />
+        </div>
+        <div className="lg:col-span-5 space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-28 bg-slate-200 dark:bg-[#151f28] rounded-xl" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function CuratorStudioWorkspacePage() {
+  return (
+    <Suspense fallback={<StudioLoadingSkeleton />}>
+      <CuratorStudioWorkspaceContent />
+    </Suspense>
   );
 }
