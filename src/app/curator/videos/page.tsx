@@ -700,54 +700,28 @@ export default function CuratorVideosPage() {
           ) : viewMode === "table" ? (
             /* ── Redesigned Table View (Balanced & Aligned) ── */
             <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-xs">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[1020px] table-fixed text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    <th className="py-3.5 pl-6 pr-3 w-14 text-center">
-                      <input
-                        type="checkbox"
-                        checked={
-                          filteredVideos.length > 0 &&
-                          selectedIds.length === filteredVideos.length
-                        }
-                        onChange={toggleSelectAll}
-                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-                      />
-                    </th>
-                    <th className="py-3 px-4 min-w-[260px]">Video &amp; Nội dung chính</th>
-                    <th className="py-3 px-3 min-w-[120px]">Thể loại &amp; JLPT</th>
-                    <th className="py-3 px-3 min-w-[160px]">Thông tin cơ bản</th>
-                    <th className="py-3 px-3 min-w-[140px]">Người đăng</th>
-                    <th className="py-3 px-3 min-w-[110px]">Trạng thái</th>
-                    <th className="py-3 px-3 w-32 text-center">Xem video</th>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                    <th className="py-3.5 pl-5 pr-3 w-[34%]">Video &amp; Nội dung</th>
+                    <th className="py-3.5 px-3 w-[15%]">Thể loại &amp; JLPT</th>
+                    <th className="py-3.5 px-3 w-[18%]">Thông tin cơ bản</th>
+                    <th className="py-3.5 px-3 w-[13%]">Người đăng</th>
+                    <th className="py-3.5 px-3 w-[10%] text-center">Trạng thái</th>
+                    <th className="py-3.5 pl-3 pr-5 w-[10%] text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {filteredVideos.map((video) => {
-                    const isSelected = selectedIds.includes(video.id);
                     const jlptStyle = JLPT_BADGES[video.proficiency];
-                    const isDropdownOpen = activeDropdownId === video.id;
 
                     return (
                       <tr
                         key={video.id}
-                        className={`transition-colors ${
-                          isSelected
-                            ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/15"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                        }`}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="py-3.5 pl-6 pr-3 text-center align-middle">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSelect(video.id)}
-                            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-                          />
-                        </td>
-
-                        {/* Video Info: Compact Thumbnail + Title + Japanese/Vietnamese */}
-                        <td className="py-3.5 px-4 align-middle">
+                        {/* Video & Nội dung (chỉ thông tin sơ bộ) */}
+                        <td className="py-3.5 pl-5 pr-3 align-middle">
                           <div className="flex items-center gap-3">
                             {/* Compact video thumbnail preview */}
                             <div
@@ -768,7 +742,7 @@ export default function CuratorVideosPage() {
                               </span>
                             </div>
 
-                            <div className="min-w-0 space-y-0.5">
+                            <div className="min-w-0 space-y-1">
                               <Link
                                 href={`/curator/videos/${video.id}`}
                                 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors line-clamp-1 block"
@@ -777,27 +751,17 @@ export default function CuratorVideosPage() {
                                 {video.title}
                               </Link>
 
-                              {/* Japanese snippet */}
-                              <p
-                                className="text-[11px] font-japanese text-slate-700 dark:text-slate-300 line-clamp-1 select-text"
-                                style={{ lineHeight: 2.0 }}
-                                dangerouslySetInnerHTML={{
-                                  __html: video.furiganaHtml || video.japaneseSnippet,
-                                }}
-                              />
-
-                              {/* Vietnamese translation */}
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 italic line-clamp-1">
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-sm">
                                 {video.vietnameseSnippet}
                               </p>
                             </div>
                           </div>
                         </td>
 
-                        {/* Category & JLPT */}
-                        <td className="py-3.5 px-3 align-middle">
-                          <div className="space-y-1.5">
-                            <div className="flex items-center gap-1.5 flex-wrap">
+                        {/* Thể loại & JLPT */}
+                        <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5">
                               <span
                                 className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${jlptStyle.bg} ${jlptStyle.text} ${jlptStyle.border}`}
                               >
@@ -807,47 +771,24 @@ export default function CuratorVideosPage() {
                                 {video.category}
                               </span>
                             </div>
-
-                            {/* Imitation / Speaker Readiness Badge */}
-                            <div>
-                              {video.imitationStatus === "ready" ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                                  <span>🎭</span>
-                                  <span>Luyện nói: {video.speakerCount || 2} vai</span>
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-normal bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/60">
-                                  <span>Chưa chia vai</span>
-                                </span>
-                              )}
-                            </div>
-
-                            <span className="text-[10px] text-slate-400 block font-mono">
+                            <span className="text-[11px] text-slate-400 dark:text-slate-500 block font-mono">
                               {video.learnerViews.toLocaleString()} lượt xem
                             </span>
                           </div>
                         </td>
 
-                        {/* Basic Video Stats: Subtitles, Vocab, Flashcards, ASR, Duration */}
-                        <td className="py-3.5 px-3 align-middle">
+                        {/* Thông tin cơ bản (gọn gàng, không bị xuống hàng) */}
+                        <td className="py-3.5 px-3 align-middle whitespace-nowrap">
                           <div className="space-y-1 text-[11px]">
-                            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 flex-wrap">
+                            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
                               <span className="inline-flex items-center gap-1 font-medium">
-                                <Subtitles className="w-3.5 h-3.5 text-[#5B8267]" />
-                                <strong>{video.subtitleCount}</strong> câu
+                                <Subtitles className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                                <span>{video.subtitleCount} câu</span>
                               </span>
                               <span className="text-slate-300 dark:text-slate-600">•</span>
                               <span className="inline-flex items-center gap-1 font-medium">
-                                <BookOpen className="w-3.5 h-3.5 text-[#2E90D9]" />
-                                <strong>{video.vocabularyCount}</strong> từ
-                              </span>
-                              <span className="text-slate-300 dark:text-slate-600">•</span>
-                              <span
-                                className="inline-flex items-center gap-1 font-medium text-[#5B8267] dark:text-[#7ba989]"
-                                title="Số đơn vị học tập đã duyệt cho Flashcard"
-                              >
-                                <span>🎴</span>
-                                <strong>{video.learningUnitsCount ?? 0}</strong> cards
+                                <BookOpen className="w-3.5 h-3.5 text-[#2E90D9] shrink-0" />
+                                <span>{video.vocabularyCount} từ</span>
                               </span>
                             </div>
 
@@ -861,10 +802,10 @@ export default function CuratorVideosPage() {
                           </div>
                         </td>
 
-                        {/* Uploader & Time */}
-                        <td className="py-3.5 px-3 align-middle">
+                        {/* Người đăng */}
+                        <td className="py-3.5 px-3 align-middle whitespace-nowrap">
                           <div className="flex items-center gap-2.5">
-                            <div className="relative w-7 h-7 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-[#5B8267]/15 shadow-2xs">
+                            <div className="relative w-7 h-7 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-[#5B8267]/15">
                               {video.uploaderAvatar ? (
                                 <img
                                   src={video.uploaderAvatar}
@@ -880,7 +821,7 @@ export default function CuratorVideosPage() {
                               </span>
                             </div>
                             <div className="min-w-0">
-                              <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate max-w-[120px] block leading-tight">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate max-w-[130px] block leading-tight">
                                 {video.uploaderName}
                               </span>
                               <span className="text-[10px] text-slate-400 block font-mono mt-0.5">
@@ -890,38 +831,42 @@ export default function CuratorVideosPage() {
                           </div>
                         </td>
 
-                        {/* Status */}
-                        <td className="py-3.5 px-3 align-middle">
-                          {video.status === "pending" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                              Chờ duyệt
-                            </span>
-                          )}
-                          {video.status === "approved" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
-                              <Check className="w-3 h-3" />
-                              Đã xuất bản
-                            </span>
-                          )}
-                          {video.status === "rejected" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30">
-                              <X className="w-3 h-3" />
-                              Từ chối
-                            </span>
-                          )}
+                        {/* Trạng thái */}
+                        <td className="py-3.5 px-3 align-middle whitespace-nowrap text-center">
+                          <div className="flex items-center justify-center">
+                            {video.status === "pending" && (
+                              <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 w-[115px]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                                <span>Chờ duyệt</span>
+                              </span>
+                            )}
+                            {video.status === "approved" && (
+                              <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 w-[115px]">
+                                <Check className="w-3.5 h-3.5 shrink-0" />
+                                <span>Đã xuất bản</span>
+                              </span>
+                            )}
+                            {video.status === "rejected" && (
+                              <span className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 w-[115px]">
+                                <X className="w-3.5 h-3.5 shrink-0" />
+                                <span>Từ chối</span>
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Xem video Button */}
-                        <td className="py-3.5 px-3 text-center align-middle">
-                          <Link
-                            href={`/curator/videos/${video.id}`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-2xs transition-all active:scale-98 min-h-[36px]"
-                            title="Xem và kiểm định video này"
-                          >
-                            <Play className="w-3 h-3 fill-current" />
-                            <span>Xem video</span>
-                          </Link>
+                        <td className="py-3.5 pl-3 pr-5 text-center align-middle whitespace-nowrap">
+                          <div className="flex items-center justify-center">
+                            <Link
+                              href={`/curator/videos/${video.id}`}
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-all active:scale-[0.98] w-[115px]"
+                              title="Xem và kiểm định video này"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                              <span>Xem video</span>
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );
