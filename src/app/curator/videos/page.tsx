@@ -50,6 +50,9 @@ export interface LearnerVideo {
   oovCount: number; // Số từ OOV cần duyệt
   learnerViews: number; // Lượt học viên tiếp cận / xem
   tags: string[];
+  imitationStatus?: "not_configured" | "in_progress" | "ready";
+  speakerCount?: number;
+  learningUnitsCount?: number;
 }
 
 const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
@@ -78,6 +81,9 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     oovCount: 1,
     learnerViews: 1420,
     tags: ["Anime", "Hội thoại", "Kính ngữ cơ bản"],
+    imitationStatus: "ready",
+    speakerCount: 2,
+    learningUnitsCount: 3,
   },
   {
     id: "v2",
@@ -104,6 +110,9 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     oovCount: 0,
     learnerViews: 3890,
     tags: ["Tin tức NHK", "Kinh tế", "Từ vựng N2"],
+    imitationStatus: "ready",
+    speakerCount: 1,
+    learningUnitsCount: 4,
   },
   {
     id: "v3",
@@ -130,6 +139,9 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     oovCount: 3,
     learnerViews: 2150,
     tags: ["Vlog đời sống", "Ẩm thực Shinjuku", "Khẩu ngữ"],
+    imitationStatus: "not_configured",
+    speakerCount: 0,
+    learningUnitsCount: 0,
   },
   {
     id: "v4",
@@ -156,6 +168,9 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     oovCount: 0,
     learnerViews: 4320,
     tags: ["Phim Drama", "Biểu cảm lãng mạn", "Trợ từ nhấn mạnh"],
+    imitationStatus: "in_progress",
+    speakerCount: 2,
+    learningUnitsCount: 2,
   },
   {
     id: "v5",
@@ -182,6 +197,9 @@ const MOCK_LEARNER_VIDEOS: LearnerVideo[] = [
     oovCount: 2,
     learnerViews: 5120,
     tags: ["Kính ngữ Keigo", "Thương mại đàm phán", "JLPT N1"],
+    imitationStatus: "not_configured",
+    speakerCount: 0,
+    learningUnitsCount: 0,
   },
   {
     id: "v6",
@@ -281,6 +299,7 @@ export default function CuratorVideosPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [proficiencyFilter, setProficiencyFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [imitationFilter, setImitationFilter] = useState<string>("all");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
 
   useEffect(() => {
@@ -322,6 +341,8 @@ export default function CuratorVideosPage() {
       if (categoryFilter !== "all" && v.category !== categoryFilter) return false;
       if (proficiencyFilter !== "all" && v.proficiency !== proficiencyFilter) return false;
       if (statusFilter !== "all" && v.status !== statusFilter) return false;
+      if (imitationFilter === "ready" && v.imitationStatus !== "ready" && (!v.speakerCount || v.speakerCount === 0)) return false;
+      if (imitationFilter === "not_configured" && (v.imitationStatus === "ready" || (v.speakerCount && v.speakerCount > 0))) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const hit =
@@ -335,7 +356,7 @@ export default function CuratorVideosPage() {
       }
       return true;
     });
-  }, [videos, categoryFilter, proficiencyFilter, statusFilter, searchQuery]);
+  }, [videos, categoryFilter, proficiencyFilter, statusFilter, imitationFilter, searchQuery]);
 
   // KPIs
   const kpiData = useMemo(() => {
@@ -416,6 +437,7 @@ export default function CuratorVideosPage() {
     categoryFilter !== "all" ||
     proficiencyFilter !== "all" ||
     statusFilter !== "all" ||
+    imitationFilter !== "all" ||
     searchQuery.trim() !== "";
 
   const resetFilters = () => {
@@ -423,6 +445,7 @@ export default function CuratorVideosPage() {
     setCategoryFilter("all");
     setProficiencyFilter("all");
     setStatusFilter("all");
+    setImitationFilter("all");
   };
 
   // Helper for initials
@@ -559,6 +582,17 @@ export default function CuratorVideosPage() {
                 <option value="pending">Chờ duyệt (Pending)</option>
                 <option value="approved">Đã duyệt (Approved)</option>
                 <option value="rejected">Từ chối (Rejected)</option>
+              </select>
+
+              {/* Imitation / Speaker Filter */}
+              <select
+                value={imitationFilter}
+                onChange={(e) => setImitationFilter(e.target.value)}
+                className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+              >
+                <option value="all">Kịch bản: Tất cả</option>
+                <option value="ready">🎭 Đã chia vai luyện nói</option>
+                <option value="not_configured">Chưa chia vai</option>
               </select>
 
               {hasActiveFilters && (
@@ -754,7 +788,7 @@ export default function CuratorVideosPage() {
 
                         {/* Category & JLPT */}
                         <td className="py-3.5 px-3 align-middle">
-                          <div className="space-y-1">
+                          <div className="space-y-1.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
                                 className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${jlptStyle.bg} ${jlptStyle.text} ${jlptStyle.border}`}
@@ -765,6 +799,21 @@ export default function CuratorVideosPage() {
                                 {video.category}
                               </span>
                             </div>
+
+                            {/* Imitation / Speaker Readiness Badge */}
+                            <div>
+                              {video.imitationStatus === "ready" ? (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                                  <span>🎭</span>
+                                  <span>Luyện nói: {video.speakerCount || 2} vai</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-normal bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/60">
+                                  <span>Chưa chia vai</span>
+                                </span>
+                              )}
+                            </div>
+
                             <span className="text-[10px] text-slate-400 block font-mono">
                               {video.learnerViews.toLocaleString()} lượt xem
                             </span>
@@ -901,10 +950,15 @@ export default function CuratorVideosPage() {
                         </div>
 
                         {/* Top Badges */}
-                        <div className="absolute top-2.5 left-2.5">
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-black/70 text-white backdrop-blur-2xs">
                             {video.category}
                           </span>
+                          {video.imitationStatus === "ready" && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/90 text-white backdrop-blur-2xs shadow-xs">
+                              🎭 {video.speakerCount || 2} vai
+                            </span>
+                          )}
                         </div>
 
                         <div className="absolute top-2.5 right-2.5">
