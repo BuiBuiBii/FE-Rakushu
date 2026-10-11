@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Moon, Sun } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,7 +44,8 @@ export default function RegisterPage() {
       alert("Mật khẩu xác nhận không khớp!");
       return;
     }
-    alert(`[Xem trước UI] Đăng ký tài khoản: ${name} (${email})`);
+    const targetEmail = email.trim() || "user@rakushu.app";
+    router.push(`/verify-email?email=${encodeURIComponent(targetEmail)}`);
   };
 
   return (

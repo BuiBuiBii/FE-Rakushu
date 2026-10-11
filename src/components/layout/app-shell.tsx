@@ -17,7 +17,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isAuthPage =
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
-    pathname.startsWith("/forgot-password");
+    pathname.startsWith("/forgot-password") ||
+    pathname.startsWith("/verify-email") ||
+    pathname.startsWith("/reset-password");
 
   if (isAuthPage) {
     return <div className="min-h-screen w-full">{children}</div>;
