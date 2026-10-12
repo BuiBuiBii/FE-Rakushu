@@ -736,11 +736,17 @@ function CuratorStudioWorkspaceContent() {
   // Character Roster State (Flow 4: Imitation / Collaborative Shadowing)
   const [characters, setCharacters] = useState<CharacterSpeaker[]>([]);
   const [isCharModalOpen, setIsCharModalOpen] = useState(false);
+
+  // Edit Side in Big Popup
   const [editingCharId, setEditingCharId] = useState<string | null>(null);
-  const [charFormName, setCharFormName] = useState("");
-  const [charFormJaName, setCharFormJaName] = useState("");
-  const [charFormColor, setCharFormColor] = useState("#E8A33D");
-  const [charFormGender, setCharFormGender] = useState<"male" | "female" | "other">("male");
+  const [editCharName, setEditCharName] = useState("");
+  const [editCharJaName, setEditCharJaName] = useState("");
+  const [editCharColor, setEditCharColor] = useState("#E8A33D");
+
+  // Add Side in Big Popup
+  const [addCharName, setAddCharName] = useState("");
+  const [addCharJaName, setAddCharJaName] = useState("");
+  const [addCharColor, setAddCharColor] = useState("#5B8267");
 
   const charactersWithCounts = useMemo(() => {
     return characters.map((char) => ({
@@ -749,55 +755,79 @@ function CuratorStudioWorkspaceContent() {
     }));
   }, [characters, cues]);
 
-  const handleOpenAddCharacter = () => {
-    setEditingCharId(null);
-    setCharFormName("");
-    setCharFormJaName("");
-    setCharFormColor("#E8A33D");
-    setCharFormGender("male");
-    setIsCharModalOpen(true);
-  };
-
-  const handleOpenEditCharacter = (char: CharacterSpeaker) => {
-    setEditingCharId(char.id);
-    setCharFormName(char.name);
-    setCharFormJaName(char.japaneseName || "");
-    setCharFormColor(char.badgeColor);
-    setCharFormGender(char.gender || "male");
-    setIsCharModalOpen(true);
-  };
-
-  const handleSaveCharacter = () => {
-    if (!charFormName.trim()) return;
-
-    if (editingCharId) {
-      setCharacters((prev) =>
-        prev.map((c) =>
-          c.id === editingCharId
-            ? {
-                ...c,
-                name: charFormName.trim(),
-                japaneseName: charFormJaName.trim() || undefined,
-                badgeColor: charFormColor,
-                gender: charFormGender,
-              }
-            : c
-        )
-      );
-      showToast("✓ Đã cập nhật thông tin nhân vật!");
+  const handleOpenCharManagementModal = (charToSelect?: CharacterSpeaker) => {
+    if (charToSelect) {
+      setEditingCharId(charToSelect.id);
+      setEditCharName(charToSelect.name);
+      setEditCharJaName(charToSelect.japaneseName || "");
+      setEditCharColor(charToSelect.badgeColor);
+    } else if (characters.length > 0) {
+      const first = characters[0];
+      setEditingCharId(first.id);
+      setEditCharName(first.name);
+      setEditCharJaName(first.japaneseName || "");
+      setEditCharColor(first.badgeColor);
     } else {
-      const newChar: CharacterSpeaker = {
-        id: `char-${Date.now()}`,
-        name: charFormName.trim(),
-        japaneseName: charFormJaName.trim() || undefined,
-        badgeColor: charFormColor,
-        gender: charFormGender,
-      };
-      setCharacters((prev) => [...prev, newChar]);
-      showToast("✓ Đã thêm nhân vật mới vào kịch bản luyện nói!");
+      setEditingCharId(null);
+      setEditCharName("");
+      setEditCharJaName("");
+      setEditCharColor("#E8A33D");
     }
+    setAddCharName("");
+    setAddCharJaName("");
+    setAddCharColor("#5B8267");
+    setIsCharModalOpen(true);
+  };
+
+  const handleOpenAddCharacter = () => handleOpenCharManagementModal();
+  const handleOpenEditCharacter = (char: CharacterSpeaker) => handleOpenCharManagementModal(char);
+
+  const handleSelectCharToEdit = (char: CharacterSpeaker) => {
+    setEditingCharId(char.id);
+    setEditCharName(char.name);
+    setEditCharJaName(char.japaneseName || "");
+    setEditCharColor(char.badgeColor);
+  };
+
+  const handleSaveEditCharacter = () => {
+    if (!editingCharId || !editCharName.trim()) return;
+    setCharacters((prev) =>
+      prev.map((c) =>
+        c.id === editingCharId
+          ? {
+              ...c,
+              name: editCharName.trim(),
+              japaneseName: editCharJaName.trim() || undefined,
+              badgeColor: editCharColor,
+            }
+          : c
+      )
+    );
     setHasUnsavedChanges(true);
-    setIsCharModalOpen(false);
+    showToast("✓ Đã cập nhật thông tin nhân vật!");
+  };
+
+  const handleAddNewCharacter = () => {
+    if (!addCharName.trim()) return;
+    const newChar: CharacterSpeaker = {
+      id: `char-${Date.now()}`,
+      name: addCharName.trim(),
+      japaneseName: addCharJaName.trim() || undefined,
+      badgeColor: addCharColor,
+      gender: "male",
+    };
+    setCharacters((prev) => [...prev, newChar]);
+    setHasUnsavedChanges(true);
+    showToast(`✓ Đã thêm nhân vật mới "${newChar.name}"!`);
+    // Select newly created character on the edit side
+    setEditingCharId(newChar.id);
+    setEditCharName(newChar.name);
+    setEditCharJaName(newChar.japaneseName || "");
+    setEditCharColor(newChar.badgeColor);
+    // Clear add form
+    setAddCharName("");
+    setAddCharJaName("");
+    setAddCharColor("#5B8267");
   };
 
   const handleDeleteCharacter = (charId: string) => {
@@ -805,6 +835,20 @@ function CuratorStudioWorkspaceContent() {
     setCues((prev) =>
       prev.map((c) => (c.speakerId === charId ? { ...c, speakerId: undefined } : c))
     );
+    if (selectedSpeakerFilter === charId) {
+      setSelectedSpeakerFilter("all");
+    }
+    const remaining = characters.filter((c) => c.id !== charId);
+    if (remaining.length > 0) {
+      setEditingCharId(remaining[0].id);
+      setEditCharName(remaining[0].name);
+      setEditCharJaName(remaining[0].japaneseName || "");
+      setEditCharColor(remaining[0].badgeColor);
+    } else {
+      setEditingCharId(null);
+      setEditCharName("");
+      setEditCharJaName("");
+    }
     setHasUnsavedChanges(true);
     showToast("Đã xóa nhân vật. Các câu thoại đã được chuyển về 'Chưa gán vai'.");
   };
@@ -2516,16 +2560,16 @@ function CuratorStudioWorkspaceContent() {
             RIGHT COLUMN: Subtitle Cue Studio List & Bunsetsu Actions (5 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-5 space-y-3">
-          {/* ── Character Roster Panel (Chia vai luyện nói / Imitation) ── */}
-          <div className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-2.5">
-            <div className="flex items-center justify-between">
+          {/* ── Character Roster & Dialogue Filter Card ── */}
+          <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
                   <Users className="w-3.5 h-3.5" />
                 </div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <span>Nhân vật Luyện nói (Imitation)</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-300">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
                     {characters.length}
                   </span>
                 </h3>
@@ -2533,155 +2577,125 @@ function CuratorStudioWorkspaceContent() {
 
               <button
                 type="button"
-                onClick={handleOpenAddCharacter}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 border border-[#5B8267]/25 transition-colors cursor-pointer min-h-[30px]"
+                onClick={() => handleOpenCharManagementModal()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 border border-[#5B8267]/25 transition-all cursor-pointer min-h-[32px] hover:shadow-xs"
+                title="Mở bảng quản lý thêm mới và chỉnh sửa nhân vật"
               >
-                <Plus className="w-3 h-3" />
-                <span>Thêm nhân vật</span>
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm &amp; Sửa nhân vật</span>
               </button>
             </div>
 
-            {/* Roster Pills */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {characters.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-0.5">
-                  Chưa có nhân vật nào. Bấm &quot;Thêm nhân vật&quot; để tạo kịch bản luyện nói đối thoại.
-                </p>
-              ) : (
-                charactersWithCounts.map((char) => (
+            {/* Filter Pills embedded directly on the character card */}
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pt-0.5">
+              {/* Tab Tất cả */}
+              <button
+                type="button"
+                onClick={() => setSelectedSpeakerFilter("all")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
+                  selectedSpeakerFilter === "all"
+                    ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs font-bold"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
+                }`}
+                title="Hiển thị toàn bộ câu thoại"
+              >
+                <span>Tất cả</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                    selectedSpeakerFilter === "all"
+                      ? "bg-white/20 text-white font-bold"
+                      : "bg-slate-200 dark:bg-slate-700 text-slate-500"
+                  }`}
+                >
+                  {cues.length}
+                </span>
+              </button>
+
+              {/* Characters as filter cards */}
+              {charactersWithCounts.map((char) => {
+                const isSelected = selectedSpeakerFilter === char.id;
+                return (
                   <div
                     key={char.id}
-                    className="group relative inline-flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 transition-all text-xs"
+                    className="group relative inline-flex items-center"
                   >
-                    <span
-                      className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"
-                      style={{ backgroundColor: char.badgeColor }}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSpeakerFilter(char.id)}
+                      className={`pl-2 pr-2.5 py-1.5 rounded-xl text-xs transition-all cursor-pointer flex items-center gap-1.5 border ${
+                        isSelected
+                          ? "text-white shadow-xs font-bold border-transparent"
+                          : "bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-300 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-100/80 font-medium"
+                      }`}
+                      style={{
+                        backgroundColor: isSelected ? char.badgeColor : undefined,
+                      }}
+                      title={`Lọc xem các câu thoại của "${char.name}"`}
                     >
-                      {char.name.charAt(0).toUpperCase()}
-                    </span>
-
-                    <div className="min-w-0 flex items-center gap-1">
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[110px]">
-                        {char.name}
+                      <span
+                        className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 shadow-2xs"
+                        style={{ backgroundColor: isSelected ? "rgba(255,255,255,0.3)" : char.badgeColor }}
+                      >
+                        {char.name.charAt(0).toUpperCase()}
                       </span>
+                      <span className="truncate max-w-[120px]">{char.name}</span>
                       {char.japaneseName && (
-                        <span className="font-japanese text-[10px] text-slate-400 hidden sm:inline truncate max-w-[80px]">
+                        <span
+                          className={`font-japanese text-[10px] hidden sm:inline truncate max-w-[80px] ${
+                            isSelected ? "text-white/85" : "text-slate-400"
+                          }`}
+                        >
                           ({char.japaneseName})
                         </span>
                       )}
-                    </div>
+                      <span
+                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                          isSelected ? "bg-white/25 text-white font-bold" : "bg-slate-200 dark:bg-slate-700 text-slate-500"
+                        }`}
+                      >
+                        {char.linesCount}
+                      </span>
+                    </button>
 
-                    <span
-                      className="px-1.5 py-0.2 rounded-full font-mono text-[10px] font-bold"
-                      style={{
-                        backgroundColor: `${char.badgeColor}20`,
-                        color: char.badgeColor,
+                    {/* Quick Edit shortcut on hover */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenCharManagementModal(char);
                       }}
+                      className="ml-1 p-1 rounded-lg transition-opacity cursor-pointer opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      title={`Sửa nhân vật ${char.name}`}
                     >
-                      {char.linesCount} câu
-                    </span>
-
-                    <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity ml-0.5">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditCharacter(char)}
-                        className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                        title="Chỉnh sửa nhân vật"
-                      >
-                        <Edit3 className="w-2.5 h-2.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCharacter(char.id)}
-                        className="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                        title="Xóa nhân vật"
-                      >
-                        <Trash2 className="w-2.5 h-2.5" />
-                      </button>
-                    </div>
+                      <Edit3 className="w-3 h-3" />
+                    </button>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
-          {/* ── DIALOGUE SCRIPT FILTER BAR (Lọc luồng thoại đối thoại) ── */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-            {/* Tab Tất cả */}
-            <button
-              type="button"
-              onClick={() => setSelectedSpeakerFilter("all")}
-              className={`px-3 py-1.5 rounded-xl font-medium transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 text-xs ${
-                selectedSpeakerFilter === "all"
-                  ? "bg-[#5B8267] text-white shadow-xs font-bold"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-              }`}
-            >
-              <span>Tất cả</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  selectedSpeakerFilter === "all"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-200 dark:bg-slate-750 text-slate-500"
-                }`}
-              >
-                {cues.length}
-              </span>
-            </button>
+                );
+              })}
 
-            {/* Tabs từng nhân vật */}
-            {charactersWithCounts.map((char) => {
-              const isSelected = selectedSpeakerFilter === char.id;
-              return (
-                <button
-                  key={char.id}
-                  type="button"
-                  onClick={() => setSelectedSpeakerFilter(char.id)}
-                  className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 text-xs ${
-                    isSelected
-                      ? "text-white shadow-xs font-bold"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 font-medium"
-                  }`}
-                  style={{
-                    backgroundColor: isSelected ? char.badgeColor : undefined,
-                  }}
-                >
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: isSelected ? "white" : char.badgeColor }}
-                  />
-                  <span>{char.name}</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                      isSelected ? "bg-white/20 text-white" : "bg-slate-200 dark:bg-slate-750 text-slate-500"
-                    }`}
-                  >
-                    {char.linesCount}
-                  </span>
-                </button>
-              );
-            })}
-
-            {/* Tab Chưa gán vai */}
-            <button
-              type="button"
-              onClick={() => setSelectedSpeakerFilter("unassigned")}
-              className={`px-3 py-1.5 rounded-xl font-medium transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 text-xs ${
-                selectedSpeakerFilter === "unassigned"
-                  ? "bg-slate-700 text-white shadow-xs font-bold"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-              }`}
-            >
-              <span>Chưa gán vai</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+              {/* Tab Chưa gán vai */}
+              <button
+                type="button"
+                onClick={() => setSelectedSpeakerFilter("unassigned")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
                   selectedSpeakerFilter === "unassigned"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-200 dark:bg-slate-750 text-slate-500"
+                    ? "bg-slate-700 text-white border-slate-700 shadow-xs font-bold"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
                 }`}
+                title="Lọc xem các câu thoại chưa được gán vai"
               >
-                {unassignedCount}
-              </span>
-            </button>
+                <span>Chưa gán vai</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                    selectedSpeakerFilter === "unassigned"
+                      ? "bg-white/20 text-white font-bold"
+                      : "bg-slate-200 dark:bg-slate-700 text-slate-500"
+                  }`}
+                >
+                  {unassignedCount}
+                </span>
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -3210,95 +3224,267 @@ function CuratorStudioWorkspaceContent() {
         </div>
       )}
 
-      {/* ── Character Add/Edit Modal ── */}
+      {/* ── Big Character Management Modal (2-Column: Edit Existing | Add New) ── */}
       {isCharModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
-                  <UserPlus className="w-4 h-4" />
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-6">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+                  <Users className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {editingCharId ? "Chỉnh sửa Nhân vật Luyện nói" : "Thêm Nhân vật Luyện nói mới"}
-                </h3>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Quản lý &amp; Thiết lập Nhân vật Luyện nói (Imitation)
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Kịch bản phân vai đối thoại phục vụ người học luyện phát âm và phản xạ hội thoại
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCharModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                title="Đóng"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
-                  Tên nhân vật (Latin / Romaji) *
-                </label>
-                <input
-                  type="text"
-                  value={charFormName}
-                  onChange={(e) => setCharFormName(e.target.value)}
-                  placeholder="Ví dụ: Uzumaki Naruto"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                />
+            {/* Modal 2-Column Body */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+              {/* ── CỘT TRÁI: CHỈNH SỬA NHÂN VẬT HIỆN CÓ ── */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0e161e]/50 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        Chỉnh sửa nhân vật hiện có
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        {characters.length} nhân vật trong kịch bản
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {characters.length === 0 ? (
+                  <div className="p-6 text-center text-slate-400 text-xs italic">
+                    Chưa có nhân vật nào trong video. Hãy tạo nhân vật đầu tiên ở cột bên phải.
+                  </div>
+                ) : (
+                  <>
+                    {/* Character Selector Chips */}
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                        Chọn nhân vật cần sửa:
+                      </label>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {characters.map((ch) => {
+                          const isCurrent = editingCharId === ch.id;
+                          return (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              onClick={() => handleSelectCharToEdit(ch)}
+                              className={`px-2.5 py-1 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
+                                isCurrent
+                                  ? "border-blue-500 bg-blue-500/15 text-blue-700 dark:text-blue-300 font-bold shadow-xs"
+                                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-300 hover:border-slate-300"
+                              }`}
+                            >
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: ch.badgeColor }}
+                              />
+                              <span className="truncate max-w-[100px]">{ch.name}</span>
+                              {isCurrent && <Check className="w-3 h-3 text-blue-600 dark:text-blue-400 ml-0.5" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Edit Form */}
+                    <div className="space-y-3 pt-2 text-xs">
+                      <div>
+                        <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                          Tên nhân vật (Latin / Romaji) *
+                        </label>
+                        <input
+                          type="text"
+                          value={editCharName}
+                          onChange={(e) => setEditCharName(e.target.value)}
+                          placeholder="Ví dụ: Uzumaki Naruto"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                          Tên tiếng Nhật (Kanji / Kana)
+                        </label>
+                        <input
+                          type="text"
+                          value={editCharJaName}
+                          onChange={(e) => setEditCharJaName(e.target.value)}
+                          placeholder="Ví dụ: うずまきナルト"
+                          className="w-full px-3 py-2 font-japanese rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                          Màu sắc nhận diện (Theme Palette)
+                        </label>
+                        <div className="flex items-center gap-2 pt-1 flex-wrap">
+                          {PALETTE_COLORS.map((c) => (
+                            <button
+                              key={c.hex}
+                              type="button"
+                              onClick={() => setEditCharColor(c.hex)}
+                              className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                                editCharColor === c.hex
+                                  ? "ring-2 ring-offset-2 ring-blue-500 scale-110"
+                                  : "opacity-80 hover:opacity-100"
+                              }`}
+                              style={{ backgroundColor: c.hex }}
+                              title={c.label}
+                            >
+                              {editCharColor === c.hex && <Check className="w-3.5 h-3.5 text-white" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Edit Actions */}
+                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200/80 dark:border-slate-800">
+                        {editingCharId && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCharacter(editingCharId)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 border border-rose-500/25 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Xóa nhân vật</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleSaveEditCharacter}
+                          disabled={!editCharName.trim() || !editingCharId}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#2E90D9] text-white hover:bg-[#1d7bc0] disabled:opacity-50 transition-colors shadow-xs cursor-pointer ml-auto"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Lưu thay đổi</span>
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
-                  Tên tiếng Nhật (Kanji / Kana)
-                </label>
-                <input
-                  type="text"
-                  value={charFormJaName}
-                  onChange={(e) => setCharFormJaName(e.target.value)}
-                  placeholder="Ví dụ: うずまきナルト"
-                  className="w-full px-3 py-2 font-japanese rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                />
-              </div>
+              {/* ── CỘT PHẢI: THÊM NHÂN VẬT MỚI ── */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0e161e]/50 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+                      <UserPlus className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        Thêm nhân vật mới
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        Tạo nhân vật mới để gán vào các câu thoại
+                      </p>
+                    </div>
+                  </div>
+                </div>
 
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
-                  Màu sắc nhận diện (Theme Palette)
-                </label>
-                <div className="flex items-center gap-2 pt-1">
-                  {PALETTE_COLORS.map((c) => (
+                <div className="space-y-3 pt-1 text-xs">
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Tên nhân vật (Latin / Romaji) *
+                    </label>
+                    <input
+                      type="text"
+                      value={addCharName}
+                      onChange={(e) => setAddCharName(e.target.value)}
+                      placeholder="Ví dụ: Haruno Sakura"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Tên tiếng Nhật (Kanji / Kana)
+                    </label>
+                    <input
+                      type="text"
+                      value={addCharJaName}
+                      onChange={(e) => setAddCharJaName(e.target.value)}
+                      placeholder="Ví dụ: 春野サクラ"
+                      className="w-full px-3 py-2 font-japanese rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Màu sắc nhận diện (Theme Palette)
+                    </label>
+                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+                      {PALETTE_COLORS.map((c) => (
+                        <button
+                          key={c.hex}
+                          type="button"
+                          onClick={() => setAddCharColor(c.hex)}
+                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                            addCharColor === c.hex
+                              ? "ring-2 ring-offset-2 ring-[#5B8267] scale-110"
+                              : "opacity-80 hover:opacity-100"
+                          }`}
+                          style={{ backgroundColor: c.hex }}
+                          title={c.label}
+                        >
+                          {addCharColor === c.hex && <Check className="w-3.5 h-3.5 text-white" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex justify-end">
                     <button
-                      key={c.hex}
                       type="button"
-                      onClick={() => setCharFormColor(c.hex)}
-                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                        charFormColor === c.hex
-                          ? "ring-2 ring-offset-2 ring-[#5B8267] scale-110"
-                          : "opacity-80 hover:opacity-100"
-                      }`}
-                      style={{ backgroundColor: c.hex }}
-                      title={c.label}
+                      onClick={handleAddNewCharacter}
+                      disabled={!addCharName.trim()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] disabled:opacity-50 transition-colors shadow-xs cursor-pointer w-full sm:w-auto justify-center"
                     >
-                      {charFormColor === c.hex && <Check className="w-3.5 h-3.5 text-white" />}
+                      <Plus className="w-4 h-4" />
+                      <span>Thêm nhân vật vào kịch bản</span>
                     </button>
-                  ))}
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            {/* Modal Bottom Close Button */}
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+              <span className="text-slate-400 hidden sm:inline">
+                💡 Thay đổi về nhân vật sẽ được áp dụng ngay vào bộ lọc và kịch bản phân vai.
+              </span>
               <button
                 type="button"
                 onClick={() => setIsCharModalOpen(false)}
-                className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer ml-auto"
               >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveCharacter}
-                disabled={!charFormName.trim()}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] disabled:opacity-50 transition-colors shadow-xs cursor-pointer"
-              >
-                {editingCharId ? "Lưu thay đổi" : "Tạo nhân vật"}
+                Hoàn tất &amp; Đóng
               </button>
             </div>
           </div>
