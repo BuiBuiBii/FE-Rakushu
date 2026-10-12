@@ -1416,9 +1416,9 @@ function CuratorStudioWorkspaceContent() {
 
   return (
     <div className="w-full space-y-5 text-slate-800 dark:text-slate-100">
-      {/* ── Toast Feedback (z-60) ── */}
+      {/* ── Toast Feedback (z-[9999] Top-Layer Notification) ── */}
       {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-60 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
+        <div className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 border border-white/20 pointer-events-auto">
           <Check className="w-4 h-4 shrink-0" />
           <span>{toastMsg}</span>
         </div>
@@ -1488,22 +1488,12 @@ function CuratorStudioWorkspaceContent() {
             >
               {video.status === "approved" ? "Đã duyệt" : video.status === "rejected" ? "Từ chối" : "Chờ duyệt"}
             </span>
-          </div>
 
-          <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
-            <span>Người đăng: <strong className="text-slate-700 dark:text-slate-200">{video.uploaderName}</strong></span>
-            <span>•</span>
-            <span>ASR Whisper: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{video.asrConfidence}%</strong></span>
-            <span>•</span>
-            <span>Độ lệch âm: <strong className="text-slate-700 dark:text-slate-200 font-mono">{video.syncLatencyMs}ms</strong></span>
             {hasUnsavedChanges && (
-              <>
-                <span>•</span>
-                <span className="text-amber-500 flex items-center gap-1 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-                  Có thay đổi chưa lưu
-                </span>
-              </>
+              <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1.5 font-medium bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/25 text-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+                Có thay đổi chưa lưu
+              </span>
             )}
           </div>
         </div>
