@@ -157,16 +157,18 @@ export interface DailySessionData {
 }
 
 export interface CreateProfileInterestItem {
-  contentCategoryId: string;
+  categoryCode: string;
   priority: number;
+  contentCategoryId?: string;
 }
 
 export interface CreateProfileRequest {
-  levelId: string;
+  levelCode: JLPTLevel | string;
   dailyLearningMinutes: number;
   sessionDurationMinutes: number;
   interests: CreateProfileInterestItem[];
   avatarKey: string;
+  levelId?: string;
 }
 
 export interface RoleInfo {

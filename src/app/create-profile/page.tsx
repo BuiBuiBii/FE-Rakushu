@@ -22,25 +22,55 @@ import {
 } from "lucide-react";
 import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
 import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
-import { AVATAR_OPTIONS, MOCK_USER_PROFILE } from "@/services/profile-data";
-import { JLPTLevel, UserProfile } from "@/types/profile";
+import { AVATAR_OPTIONS } from "@/services/profile-data";
+import { JLPTLevel, UserProfile, CreateProfileRequest, LearnerProfileResponse } from "@/types/profile";
+import { profileApi } from "@/api";
 import { cn } from "@/lib/utils";
 
 function CreateProfileContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Lấy email từ query param sau khi verify email thành công
-  const emailParam = searchParams.get("email") || "minhhanh.nihon@rakushu.app";
+  // Lấy email từ query param hoặc profile thực tế
+  const [email, setEmail] = useState<string>(() => searchParams.get("email") || "");
 
-  // State thông tin hồ sơ tân thủ
-  const [name, setName] = useState<string>("Minh Hạnh");
-  const [bio, setBio] = useState<string>(
-    "Mục tiêu: Đạt JLPT N2 vào kỳ thi tới. Mỗi ngày luyện Shadowing và nghe tiếng Nhật tự nhiên! 🌸"
-  );
+  // State thông tin hồ sơ tân thủ (không mock dữ liệu)
+  const [name, setName] = useState<string>(() => searchParams.get("name") || searchParams.get("fullName") || "");
+  const [bio, setBio] = useState<string>("");
   const [avatarUrl, setAvatarUrl] = useState<string>(AVATAR_OPTIONS[0]);
-  const [currentLevel, setCurrentLevel] = useState<JLPTLevel>("N3");
+  const [currentLevel, setCurrentLevel] = useState<JLPTLevel>("N5");
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [isLoadingUser, setIsLoadingUser] = useState<boolean>(true);
+
+  // Nạp thông tin thực tế của người dùng từ hệ thống
+  useEffect(() => {
+    let isMounted = true;
+    const loadRealUser = async () => {
+      try {
+        const res = await profileApi.getProfile<LearnerProfileResponse>();
+        if (!isMounted || !res) return;
+        if (res.fullName) setName((prev) => prev || res.fullName);
+        if (res.email) setEmail((prev) => prev || res.email);
+        if (res.profile?.avatar) setAvatarUrl(res.profile.avatar);
+        if (res.profile?.level?.code) setCurrentLevel(res.profile.level.code as JLPTLevel);
+        if (res.profile?.interests && res.profile.interests.length > 0) {
+          const codes = res.profile.interests
+            .map((i) => i.content?.code || i.content?.slug || "")
+            .filter(Boolean);
+          if (codes.length > 0) setSelectedInterests(codes);
+        }
+      } catch {
+        // Chưa có profile hoặc chưa login, giữ state từ form
+      } finally {
+        if (isMounted) setIsLoadingUser(false);
+      }
+    };
+
+    loadRealUser();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Ref cho input file upload ảnh đại diện
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -104,19 +134,51 @@ function CreateProfileContent() {
   };
 
   // Hoàn tất tạo profile và chuyển vào ứng dụng
-  const handleCompleteProfile = () => {
+  const handleCompleteProfile = async () => {
     if (!name.trim()) {
       showToast("Vui lòng nhập họ và tên của bạn!");
       return;
     }
 
     setIsCompleting(true);
-    showToast("🎉 Chúc mừng! Hồ sơ học tập Rakushu của bạn đã được khởi tạo thành công!");
 
-    // Lưu vào hệ thống và chuyển đến kho video
-    setTimeout(() => {
-      router.push("/video_library");
-    }, 1200);
+    try {
+      // Chuẩn bị payload chuẩn theo Phương pháp 2 (sử dụng levelCode & categoryCode)
+      const payload: CreateProfileRequest = {
+        levelCode: currentLevel,
+        dailyLearningMinutes: 20,
+        sessionDurationMinutes: 10,
+        interests: selectedInterests.map((categoryCode, index) => ({
+          categoryCode,
+          priority: index + 1,
+        })),
+        avatarKey: avatarUrl || "default_avatar",
+      };
+
+      await profileApi.createProfile(payload);
+      showToast("🎉 Chúc mừng! Hồ sơ học tập Rakushu của bạn đã được khởi tạo thành công!");
+
+      // Lưu vào hệ thống và chuyển đến kho video
+      setTimeout(() => {
+        router.push("/video_library");
+      }, 1200);
+    } catch (error: unknown) {
+      console.error("Lỗi khi tạo hồ sơ:", error);
+      let errorMsg = "Có lỗi xảy ra khi tạo hồ sơ. Vui lòng thử lại!";
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "response" in error &&
+        typeof (error as { response: { data?: { message?: string } } }).response?.data?.message === "string"
+      ) {
+        errorMsg = (error as { response: { data: { message: string } } }).response.data.message;
+      } else if (error instanceof Error) {
+        errorMsg = error.message;
+      }
+      showToast(`⚠️ ${errorMsg}`);
+    } finally {
+      setIsCompleting(false);
+    }
   };
 
   return (
@@ -259,7 +321,7 @@ function CreateProfileContent() {
               {/* Email Pill Badge */}
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1 text-xs">
                 <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-mono font-medium">
-                  {emailParam}
+                  {email || "Chưa có email"}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 text-[11px]">
                   Tài khoản học viên mới

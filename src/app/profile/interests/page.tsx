@@ -25,9 +25,9 @@ import {
 } from "lucide-react";
 import {
   CURATED_CATEGORY_DATA,
-  MOCK_USER_PROFILE,
 } from "@/services/profile-data";
-import { CategoryWithCuratedVideos } from "@/types/profile";
+import { CategoryWithCuratedVideos, LearnerProfileResponse, CreateProfileRequest } from "@/types/profile";
+import { profileApi } from "@/api";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -44,40 +44,46 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
 export default function ProfileInterestsPage() {
   const router = useRouter();
 
-  // Selected interest IDs
-  const [selectedInterests, setSelectedInterests] = useState<string[]>(() => {
-    return MOCK_USER_PROFILE.interests || ["anime", "vlog", "culture", "news", "music"];
-  });
+  // Selected interest IDs (dữ liệu thật từ tài khoản)
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
 
   // Filter state for page
   const [filterView, setFilterView] = useState<"all" | "selected" | "unselected">("all");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
 
-  // Load from sessionStorage if available
+  // Nạp sở thích thực tế của người dùng từ Backend API
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem("rakushu_user_interests");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          setSelectedInterests(parsed);
+    let isMounted = true;
+    const loadInterests = async () => {
+      try {
+        setIsLoading(true);
+        const data = await profileApi.getProfile<LearnerProfileResponse>();
+        if (!isMounted || !data) return;
+        if (data.profile?.interests && data.profile.interests.length > 0) {
+          const codes = data.profile.interests
+            .map((item) => item.content?.code || item.content?.slug || "")
+            .filter(Boolean);
+          setSelectedInterests(codes);
         }
+      } catch (err) {
+        console.error("Không thể tải sở thích từ API:", err);
+      } finally {
+        if (isMounted) setIsLoading(false);
       }
-    } catch {
-      // Ignore sessionStorage error
-    }
+    };
+    loadInterests();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Toggle single category
   const toggleCategory = (id: string) => {
     setSelectedInterests((prev) => {
       const updated = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
-      try {
-        sessionStorage.setItem("rakushu_user_interests", JSON.stringify(updated));
-      } catch {
-        // Ignore error
-      }
       return updated;
     });
     setIsSaved(false);
@@ -93,18 +99,28 @@ export default function ProfileInterestsPage() {
     setIsSaved(false);
   };
 
-  // Save changes
-  const handleSave = () => {
+  // Save changes lên Backend API
+  const handleSave = async () => {
+    setIsSaving(true);
     try {
-      sessionStorage.setItem("rakushu_user_interests", JSON.stringify(selectedInterests));
-    } catch {
-      // Ignore error
+      const payload: Partial<CreateProfileRequest> = {
+        interests: selectedInterests.map((code, index) => ({
+          categoryCode: code,
+          priority: index + 1,
+        })),
+      };
+      await profileApi.updateProfile(payload);
+      setIsSaved(true);
+      setToastMessage("🎉 Đã lưu sở thích học tập lên hệ thống!");
+      setTimeout(() => {
+        setToastMessage(null);
+      }, 3500);
+    } catch (err) {
+      console.error("Lỗi khi lưu sở thích:", err);
+      setToastMessage("⚠️ Có lỗi khi lưu sở thích. Vui lòng thử lại!");
+    } finally {
+      setIsSaving(false);
     }
-    setIsSaved(true);
-    setToastMessage("Đã lưu sở thích học tập! Hệ thống sẽ ưu tiên các video này vào bảng tin của bạn.");
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
   };
 
   // Filter categories to display
