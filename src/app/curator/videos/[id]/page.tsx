@@ -869,6 +869,33 @@ function CuratorStudioWorkspaceContent() {
   const [isJsonViewerOpen, setIsJsonViewerOpen] = useState(false);
   const [infoStep, setInfoStep] = useState<1 | 2 | 3>(1);
   const studioWorkspaceRef = useRef<HTMLDivElement>(null);
+  const leftColumnRef = useRef<HTMLDivElement>(null);
+  const [leftColumnHeight, setLeftColumnHeight] = useState<number | null>(null);
+
+  // Sync right column height strictly with left column (video + waveform + shortcuts)
+  useEffect(() => {
+    if (activeTab !== "studio") return;
+    const updateHeight = () => {
+      if (leftColumnRef.current && window.innerWidth >= 1024) {
+        setLeftColumnHeight(leftColumnRef.current.offsetHeight);
+      } else {
+        setLeftColumnHeight(null);
+      }
+    };
+
+    updateHeight();
+    const el = leftColumnRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver(updateHeight);
+    ro.observe(el);
+    window.addEventListener("resize", updateHeight);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateHeight);
+    };
+  }, [activeTab]);
 
   const handleSelectStudioTab = useCallback(() => {
     setActiveTab("studio");
@@ -2539,12 +2566,12 @@ function CuratorStudioWorkspaceContent() {
       <div
         id="studio-workspace"
         ref={studioWorkspaceRef}
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
       >
         {/* ══════════════════════════════════════════════════════════════════════
             LEFT COLUMN: Cinema Player + Interactive Waveform (7 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-7 space-y-4 flex flex-col">
+        <div ref={leftColumnRef} className="lg:col-span-7 space-y-4 flex flex-col">
           {/* Cinema Frame */}
           <div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800 shadow-2xl group">
             {/* HTML5 Video Element (z-0) */}
@@ -2767,9 +2794,12 @@ function CuratorStudioWorkspaceContent() {
         {/* ══════════════════════════════════════════════════════════════════════
             RIGHT COLUMN: Subtitle Cue Studio List & Bunsetsu Actions (5 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-5 flex flex-col space-y-3 h-full min-h-0">
+        <div
+          className="lg:col-span-5 flex flex-col space-y-3 min-h-0 w-full"
+          style={leftColumnHeight ? { height: `${leftColumnHeight}px`, maxHeight: `${leftColumnHeight}px` } : undefined}
+        >
           {/* ── Character Roster & Dialogue Filter Card ── */}
-          <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
+          <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
@@ -2995,7 +3025,7 @@ function CuratorStudioWorkspaceContent() {
           {/* ── Subtitle Cues Panel Container (Khung danh sách phân đoạn phụ đề) ── */}
           <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
             {/* Khung Header */}
-            <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/60 dark:bg-[#111822]/60">
+            <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/60 dark:bg-[#111822]/60 shrink-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
                   <Subtitles className="w-3.5 h-3.5" />
