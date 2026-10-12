@@ -724,11 +724,6 @@ function CueCardPerimeterRunner({
     return () => ro.disconnect();
   }, [isActive]);
 
-  // Keep containerRef mounted so parentElement is always tracked even before becoming active
-  if (!isActive) {
-    return <div ref={containerRef} className="absolute inset-0 pointer-events-none" />;
-  }
-
   const { width: w, height: h } = size;
   const pad = 2;
   const r = 14;
@@ -745,13 +740,19 @@ function CueCardPerimeterRunner({
       : "";
 
   useLayoutEffect(() => {
-    if (pathRef.current && pathD) {
+    if (isActive && pathRef.current && pathD) {
       try {
         const len = pathRef.current.getTotalLength();
         if (len > 0) setMeasuredLength(len);
       } catch {}
     }
-  }, [pathD]);
+  }, [isActive, pathD]);
+
+  // Keep containerRef mounted so parentElement is always tracked even before becoming active
+  // NOTE: Called AFTER all hooks to strictly adhere to React Rules of Hooks
+  if (!isActive) {
+    return <div ref={containerRef} className="absolute inset-0 pointer-events-none" />;
+  }
 
   const fallbackLength = Math.max(1, 2 * (x2 - x1 - 2 * r) + 2 * (y2 - y1 - 2 * r) + 2 * Math.PI * r);
   const totalLength = measuredLength > 0 ? measuredLength : fallbackLength;
