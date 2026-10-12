@@ -17,6 +17,7 @@ export function mapPlanItemToPricingPlan(plan: PlanItem): PricingPlan {
 
   return {
     id: plan.id,
+    code: plan.code,
     name: plan.name + (plan.japaneseName ? ` (${plan.japaneseName})` : ""),
     tagline: plan.description,
     badge: isPro ? "Phổ biến nhất" : isFree ? "Miễn phí" : undefined,
