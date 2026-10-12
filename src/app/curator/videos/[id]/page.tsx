@@ -863,11 +863,15 @@ function CuratorStudioWorkspaceContent() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   // Tab state & Studio Workspace Ref for Auto-scroll
-  const [activeTab, setActiveTab] = useState<"info" | "studio">("info");
+  const [activeTab, setActiveTab] = useState<"info" | "studio">("studio");
   const [activeMediaSubTab, setActiveMediaSubTab] = useState<"video" | "audio">("video");
   const [isJsonViewerOpen, setIsJsonViewerOpen] = useState(false);
   const [infoStep, setInfoStep] = useState<1 | 2 | 3>(1);
   const studioWorkspaceRef = useRef<HTMLDivElement>(null);
+  const leftColRef = useRef<HTMLDivElement>(null);
+  const cuesContainerRef = useRef<HTMLDivElement>(null);
+  const [leftColHeight, setLeftColHeight] = useState<number | null>(null);
+  const [isAutoNext, setIsAutoNext] = useState<boolean>(true);
 
   const handleSelectStudioTab = useCallback(() => {
     setActiveTab("studio");
@@ -1099,6 +1103,39 @@ function CuratorStudioWorkspaceContent() {
     }
   }, [showToast]);
 
+  const seekTo = useCallback((seconds: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    const clamped = Math.max(0, Math.min(seconds, duration));
+    v.currentTime = clamped;
+    setCurrentTime(clamped);
+  }, [duration]);
+
+  // Replay single cue mechanism with continuous 60fps laser border runner
+  const handleReplaySingle = useCallback((cue: SubtitleCue) => {
+    const v = videoRef.current;
+    if (!v) return;
+    seekTo(cue.startTime);
+    setSingleReplayCueId(cue.id);
+    setActiveCueId(cue.id);
+    const playPromise = v.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => {
+          setIsPlaying(true);
+        })
+        .catch((err) => {
+          console.warn("Video playback error, retrying:", err);
+          setTimeout(() => {
+            v.play().then(() => setIsPlaying(true)).catch(() => {});
+          }, 80);
+        });
+    } else {
+      setIsPlaying(true);
+    }
+    showToast(`Phát câu: [${formatSecondsToTimestamp(cue.startTime)} → ${formatSecondsToTimestamp(cue.endTime)}]`);
+  }, [seekTo, showToast]);
+
   // ─── Initialize Data ────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -1151,18 +1188,22 @@ function CuratorStudioWorkspaceContent() {
     }
   }, [loading, video, timestampParam, cues, showToast]);
 
-  // Auto-scroll to studio when tab=studio query parameter is present
+  // Auto-scroll to studio when landing or when tab=studio query parameter is present
   useEffect(() => {
-    if (!loading && video && tabParam === "studio" && !hasHandledDeepLink.current) {
-      hasHandledDeepLink.current = true;
-      setActiveTab("studio");
-      setTimeout(() => {
-        studioWorkspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 250);
+    if (!loading && video && !hasHandledDeepLink.current) {
+      if (tabParam === "info") {
+        setActiveTab("info");
+      } else {
+        hasHandledDeepLink.current = true;
+        setActiveTab("studio");
+        setTimeout(() => {
+          studioWorkspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 250);
+      }
     }
   }, [loading, video, tabParam]);
 
-  // ─── Active Cue Tracking & Single Replay Listener ────────────────────────────
+  // ─── Active Cue Tracking & Auto-Play Progression Listener ────────────────────
 
   useEffect(() => {
     const currentCue = cues.find(
@@ -1170,10 +1211,19 @@ function CuratorStudioWorkspaceContent() {
     );
     setActiveCueId(currentCue ? currentCue.id : null);
 
-    // Single replay boundary check
+    // Single replay boundary check & Auto-play progression
     if (singleReplayCueId) {
       const replayCue = cues.find((c) => c.id === singleReplayCueId);
       if (replayCue && currentTime >= replayCue.endTime) {
+        if (isAutoNext) {
+          const listToAdvance = filteredCues.length > 0 ? filteredCues : cues;
+          const currentIdx = listToAdvance.findIndex((c) => c.id === singleReplayCueId);
+          if (currentIdx !== -1 && currentIdx + 1 < listToAdvance.length) {
+            const nextCue = listToAdvance[currentIdx + 1];
+            handleReplaySingle(nextCue);
+            return;
+          }
+        }
         if (videoRef.current) {
           videoRef.current.pause();
           setIsPlaying(false);
@@ -1181,7 +1231,56 @@ function CuratorStudioWorkspaceContent() {
         setSingleReplayCueId(null);
       }
     }
-  }, [currentTime, cues, singleReplayCueId]);
+  }, [currentTime, cues, singleReplayCueId, isAutoNext, filteredCues, handleReplaySingle]);
+
+  // Auto-scroll subtitle list container so the active cue card stays smoothly in view
+  useEffect(() => {
+    if (activeCueId && cuesContainerRef.current && !editingCueId) {
+      const container = cuesContainerRef.current;
+      const el = document.getElementById(`cue-${activeCueId}`);
+      if (el) {
+        const cardTop = el.offsetTop;
+        const cardHeight = el.clientHeight;
+        const cardBottom = cardTop + cardHeight;
+        const viewTop = container.scrollTop;
+        const viewBottom = viewTop + container.clientHeight;
+
+        if (cardTop < viewTop + 20 || cardBottom > viewBottom - 20) {
+          container.scrollTo({
+            top: Math.max(0, cardTop - 30),
+            behavior: "smooth",
+          });
+        }
+      }
+    }
+  }, [activeCueId, editingCueId]);
+
+  // Dynamic equal-height synchronization: Subtitle container flush with Player shortcuts bar
+  useEffect(() => {
+    const el = leftColRef.current;
+    if (!el) return;
+
+    const updateHeight = () => {
+      if (window.innerWidth >= 1024) {
+        const h = el.offsetHeight;
+        if (h > 0) {
+          setLeftColHeight(h);
+        }
+      } else {
+        setLeftColHeight(null);
+      }
+    };
+
+    updateHeight();
+    const ro = new ResizeObserver(updateHeight);
+    ro.observe(el);
+    window.addEventListener("resize", updateHeight);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateHeight);
+    };
+  }, [activeTab]);
 
   // Continuous 60fps playhead & border runner loop while video is actively playing
   useEffect(() => {
@@ -1294,14 +1393,6 @@ function CuratorStudioWorkspaceContent() {
     }
   };
 
-  const seekTo = (seconds: number) => {
-    const v = videoRef.current;
-    if (!v) return;
-    const clamped = Math.max(0, Math.min(seconds, duration));
-    v.currentTime = clamped;
-    setCurrentTime(clamped);
-  };
-
   const handleWaveformClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas || duration <= 0) return;
@@ -1309,31 +1400,6 @@ function CuratorStudioWorkspaceContent() {
     const clickX = e.clientX - rect.left;
     const targetSeconds = (clickX / rect.width) * duration;
     seekTo(targetSeconds);
-  };
-
-  // Replay 1x mechanism per DESIGN.md
-  const handleReplaySingle = (cue: SubtitleCue) => {
-    const v = videoRef.current;
-    if (!v) return;
-    seekTo(cue.startTime);
-    setSingleReplayCueId(cue.id);
-    setActiveCueId(cue.id);
-    const playPromise = v.play();
-    if (playPromise !== undefined) {
-      playPromise
-        .then(() => {
-          setIsPlaying(true);
-        })
-        .catch((err) => {
-          console.warn("Video playback error, retrying:", err);
-          setTimeout(() => {
-            v.play().then(() => setIsPlaying(true)).catch(() => {});
-          }, 80);
-        });
-    } else {
-      setIsPlaying(true);
-    }
-    showToast(`Phát lại câu thoại: [${formatSecondsToTimestamp(cue.startTime)} → ${formatSecondsToTimestamp(cue.endTime)}]`);
   };
 
   const handleTimeUpdate = () => {
@@ -2538,12 +2604,12 @@ function CuratorStudioWorkspaceContent() {
       <div
         id="studio-workspace"
         ref={studioWorkspaceRef}
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
       >
         {/* ══════════════════════════════════════════════════════════════════════
             LEFT COLUMN: Cinema Player + Interactive Waveform (7 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-7 space-y-4">
+        <div ref={leftColRef} className="lg:col-span-7 space-y-4">
           {/* Cinema Frame */}
           <div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800 shadow-2xl group">
             {/* HTML5 Video Element (z-0) */}
@@ -2766,9 +2832,12 @@ function CuratorStudioWorkspaceContent() {
         {/* ══════════════════════════════════════════════════════════════════════
             RIGHT COLUMN: Subtitle Cue Studio List & Bunsetsu Actions (5 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-5 space-y-3">
+        <div
+          className="lg:col-span-5 flex flex-col space-y-3 lg:h-full"
+          style={{ height: leftColHeight ? `${leftColHeight}px` : undefined }}
+        >
           {/* ── Character Roster & Dialogue Filter Card ── */}
-          <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3">
+          <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
@@ -2992,9 +3061,9 @@ function CuratorStudioWorkspaceContent() {
           </div>
 
           {/* ── Subtitle Cues Panel Container (Khung danh sách phân đoạn phụ đề) ── */}
-          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col">
+          <div className="flex-1 min-h-0 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col">
             {/* Khung Header */}
-            <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/60 dark:bg-[#111822]/60">
+            <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/60 dark:bg-[#111822]/60 shrink-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
                   <Subtitles className="w-3.5 h-3.5" />
@@ -3024,18 +3093,42 @@ function CuratorStudioWorkspaceContent() {
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleAddNewCue}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors min-h-[32px] cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Thêm câu mới</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Auto Play Next Cue Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAutoNext((prev) => !prev);
+                    showToast(!isAutoNext ? "⚡ Đã bật tự động phát liên tục câu tiếp theo!" : "Đã tắt tự động phát tiếp.");
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border min-h-[32px] ${
+                    isAutoNext
+                      ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 hover:bg-[#5B8267]/25 shadow-xs"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70"
+                  }`}
+                  title="Bật/Tắt tự động phát tiếp câu kế tiếp khi phát lại"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isAutoNext ? "text-[#5B8267]" : "text-slate-400"}`} />
+                  <span className="hidden sm:inline">Tự động phát:</span>
+                  <span className={isAutoNext ? "font-bold text-[#5B8267]" : ""}>{isAutoNext ? "Bật" : "Tắt"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleAddNewCue}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors min-h-[32px] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm câu mới</span>
+                </button>
+              </div>
             </div>
 
             {/* Scrollable Cues Body strictly bounded inside the frame */}
-            <div className="p-3 sm:p-4 space-y-3 max-h-[500px] overflow-y-auto pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#5B8267]/50">
+            <div
+              ref={cuesContainerRef}
+              className="relative flex-1 min-h-[350px] lg:min-h-0 max-h-[500px] lg:max-h-none overflow-y-auto p-3 sm:p-4 space-y-3 pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#5B8267]/50"
+            >
             {filteredCues.length === 0 ? (
               <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
                 <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
