@@ -319,9 +319,9 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
     proficiency: "N5",
     status: "pending",
     thumbnailUrl: "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80",
-    durationSeconds: 125,
-    durationFormatted: "02:05",
-    src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    durationSeconds: 46,
+    durationFormatted: "00:46",
+    src: "/sample-video.mp4",
     asrConfidence: 98.6,
     syncLatencyMs: 14,
     uploaderName: "Nguyễn Văn Tuấn",
@@ -543,7 +543,7 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
     thumbnailUrl: "https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=800&auto=format&fit=crop&q=80",
     durationSeconds: 320,
     durationFormatted: "05:20",
-    src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    src: "/sample-video.mp4",
     asrConfidence: 99.2,
     syncLatencyMs: 8,
     uploaderName: "Trần Bảo Long",
@@ -617,7 +617,7 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
     thumbnailUrl: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=800&auto=format&fit=crop&q=80",
     durationSeconds: 525,
     durationFormatted: "08:45",
-    src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    src: "/sample-video.mp4",
     asrConfidence: 94.5,
     syncLatencyMs: 32,
     uploaderName: "Lê Minh Thư",
@@ -1048,6 +1048,25 @@ function CuratorStudioWorkspaceContent() {
       }
     }
   }, [currentTime, cues, singleReplayCueId]);
+
+  // Continuous 60fps playhead & border runner loop while video is actively playing
+  useEffect(() => {
+    let animId: number;
+    const tick = () => {
+      if (videoRef.current && !videoRef.current.paused) {
+        setCurrentTime(videoRef.current.currentTime);
+      }
+      animId = requestAnimationFrame(tick);
+    };
+
+    if (isPlaying) {
+      animId = requestAnimationFrame(tick);
+    }
+
+    return () => {
+      if (animId) cancelAnimationFrame(animId);
+    };
+  }, [isPlaying]);
 
   // ─── Waveform Canvas Rendering ──────────────────────────────────────────────
 
@@ -2399,6 +2418,16 @@ function CuratorStudioWorkspaceContent() {
               src={video.src}
               poster={video.thumbnailUrl}
               onTimeUpdate={handleTimeUpdate}
+              onLoadedMetadata={() => {
+                if (videoRef.current && videoRef.current.duration > 0) {
+                  setDuration(videoRef.current.duration);
+                }
+              }}
+              onError={() => {
+                if (videoRef.current && !videoRef.current.src.includes("oceans.mp4")) {
+                  videoRef.current.src = "https://vjs.zencdn.net/v/oceans.mp4";
+                }
+              }}
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
               onEnded={() => {
@@ -2923,14 +2952,14 @@ function CuratorStudioWorkspaceContent() {
                       borderLeftColor: currentSpeaker ? currentSpeaker.badgeColor : undefined,
                       borderLeftWidth: currentSpeaker ? "4px" : undefined,
                       boxShadow: isActive
-                        ? `0 0 0 2px ${speakerColor}, 0 0 20px ${speakerColor}40`
+                        ? `0 8px 24px -4px ${speakerColor}30`
                         : undefined,
                     }}
                     className={`rounded-2xl p-4 transition-all border relative overflow-hidden group select-none ${
                       isEditing ? "cursor-default" : "cursor-pointer hover:border-[#5B8267]/60 hover:shadow-md"
                     } ${
                       isActive
-                        ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-transparent ring-1 ring-inset ring-white/10"
+                        ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-slate-300 dark:border-slate-700"
                         : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm"
                     }`}
                     title={!isEditing ? "Nhấp thẻ để phát lại đoạn này" : undefined}
@@ -2940,57 +2969,85 @@ function CuratorStudioWorkspaceContent() {
                       <div className="absolute inset-0 pointer-events-none z-20 overflow-hidden rounded-2xl">
                         {/* 0. Track Guideline: Subtle perimeter path indicator */}
                         <div
-                          className="absolute inset-0 rounded-2xl border-[2px] pointer-events-none"
-                          style={{ borderColor: `${speakerColor}25` }}
+                          className="absolute inset-0 rounded-2xl border-[1.5px] pointer-events-none"
+                          style={{ borderColor: `${speakerColor}20` }}
                         />
 
                         {/* 1. Top Border: Traces from Right to Left (0% - 25%) */}
-                        <div className="absolute top-0 right-0 left-0 h-[3.5px]">
+                        <div className="absolute top-0 right-0 left-0 h-[4px]">
                           <div
-                            className="absolute top-0 right-0 h-full rounded-full transition-all duration-200 ease-linear"
+                            className="absolute top-0 right-0 h-full rounded-full transition-all duration-75 ease-linear"
                             style={{
                               width: `${topProgress * 100}%`,
                               backgroundColor: speakerColor,
-                              boxShadow: `0 0 10px ${speakerColor}, 0 0 4px ${speakerColor}`,
+                              boxShadow: `0 0 12px ${speakerColor}, 0 0 4px ${speakerColor}`,
                             }}
                           />
                         </div>
 
                         {/* 2. Left Border: Traces from Top to Bottom (25% - 50%) */}
-                        <div className="absolute top-0 bottom-0 left-0 w-[3.5px]">
+                        <div className="absolute top-0 bottom-0 left-0 w-[4px]">
                           <div
-                            className="absolute top-0 left-0 w-full rounded-full transition-all duration-200 ease-linear"
+                            className="absolute top-0 left-0 w-full rounded-full transition-all duration-75 ease-linear"
                             style={{
                               height: `${leftProgress * 100}%`,
                               backgroundColor: speakerColor,
-                              boxShadow: `0 0 10px ${speakerColor}, 0 0 4px ${speakerColor}`,
+                              boxShadow: `0 0 12px ${speakerColor}, 0 0 4px ${speakerColor}`,
                             }}
                           />
                         </div>
 
                         {/* 3. Bottom Border: Traces from Left to Right (50% - 75%) */}
-                        <div className="absolute bottom-0 right-0 left-0 h-[3.5px]">
+                        <div className="absolute bottom-0 right-0 left-0 h-[4px]">
                           <div
-                            className="absolute bottom-0 left-0 h-full rounded-full transition-all duration-200 ease-linear"
+                            className="absolute bottom-0 left-0 h-full rounded-full transition-all duration-75 ease-linear"
                             style={{
                               width: `${bottomProgress * 100}%`,
                               backgroundColor: speakerColor,
-                              boxShadow: `0 0 10px ${speakerColor}, 0 0 4px ${speakerColor}`,
+                              boxShadow: `0 0 12px ${speakerColor}, 0 0 4px ${speakerColor}`,
                             }}
                           />
                         </div>
 
                         {/* 4. Right Border: Traces from Bottom to Top (75% - 100%) */}
-                        <div className="absolute top-0 bottom-0 right-0 w-[3.5px]">
+                        <div className="absolute top-0 bottom-0 right-0 w-[4px]">
                           <div
-                            className="absolute bottom-0 right-0 w-full rounded-full transition-all duration-200 ease-linear"
+                            className="absolute bottom-0 right-0 w-full rounded-full transition-all duration-75 ease-linear"
                             style={{
                               height: `${rightProgress * 100}%`,
                               backgroundColor: speakerColor,
-                              boxShadow: `0 0 10px ${speakerColor}, 0 0 4px ${speakerColor}`,
+                              boxShadow: `0 0 12px ${speakerColor}, 0 0 4px ${speakerColor}`,
                             }}
                           />
                         </div>
+
+                        {/* 5. Glowing Laser Bead: Leads at the current moving tip around the perimeter */}
+                        {cueProgress > 0 && cueProgress < 1 && (
+                          <div
+                            className="absolute w-3.5 h-3.5 rounded-full z-30 pointer-events-none -translate-x-1/2 -translate-y-1/2 transition-all duration-75 ease-linear"
+                            style={{
+                              backgroundColor: "#ffffff",
+                              border: `2px solid ${speakerColor}`,
+                              boxShadow: `0 0 14px 4px ${speakerColor}, 0 0 6px ${speakerColor}`,
+                              top:
+                                cueProgress < 0.25
+                                  ? 2
+                                  : cueProgress < 0.5
+                                  ? `${leftProgress * 100}%`
+                                  : cueProgress < 0.75
+                                  ? "calc(100% - 2px)"
+                                  : `${(1 - rightProgress) * 100}%`,
+                              left:
+                                cueProgress < 0.25
+                                  ? `calc(100% - ${topProgress * 100}%)`
+                                  : cueProgress < 0.5
+                                  ? 2
+                                  : cueProgress < 0.75
+                                  ? `${bottomProgress * 100}%`
+                                  : "calc(100% - 2px)",
+                            }}
+                          />
+                        )}
                       </div>
                     )}
 
