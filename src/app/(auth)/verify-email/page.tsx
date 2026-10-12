@@ -26,8 +26,8 @@ function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Email được truyền qua URL query param hoặc fallback mặc định
-  const initialEmail = searchParams.get("email") || "minhhanh.nihon@rakushu.app";
+  // Email được truyền qua URL query param
+  const initialEmail = searchParams.get("email") || "";
   const [email, setEmail] = useState(initialEmail);
   const [isEditingEmail, setIsEditingEmail] = useState(false);
   const [tempEmail, setTempEmail] = useState(initialEmail);
@@ -44,6 +44,9 @@ function VerifyEmailContent() {
   const [canResend, setCanResend] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Đánh dấu đã gửi mã khởi tạo để tránh duplicate trong StrictMode
+  const hasSentInitialCode = useRef(false);
+
   // Dark mode toggle
   const [isDark, setIsDark] = useState(false);
 
@@ -58,6 +61,37 @@ function VerifyEmailContent() {
   useEffect(() => {
     inputRefs.current[0]?.focus();
   }, []);
+
+  // Tự động gửi mã xác thực ngay lập tức khi vừa vào trang
+  useEffect(() => {
+    if (!email || !email.includes("@")) return;
+    if (hasSentInitialCode.current) return;
+    hasSentInitialCode.current = true;
+
+    const sendInitialCode = async () => {
+      try {
+        await authApi.sendEmailVerificationCode({
+          email: email.trim(),
+        });
+        showToast(`Mã xác thực đã được gửi tới: ${email}`);
+        setResendCooldown(60);
+        setCanResend(false);
+      } catch (err: unknown) {
+        console.error("Lỗi khi tự động gửi mã xác thực khởi tạo:", err);
+        const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
+        const msg =
+          axiosError.response?.data?.message ||
+          axiosError.response?.data?.title ||
+          axiosError.response?.data?.error ||
+          "Không thể gửi mã xác thực. Vui lòng bấm Gửi lại mã.";
+        showToast(msg);
+        setCanResend(true);
+        setResendCooldown(0);
+      }
+    };
+
+    sendInitialCode();
+  }, [email]);
 
   // Đếm ngược 60s cho nút gửi lại mã
   useEffect(() => {
@@ -184,12 +218,35 @@ function VerifyEmailContent() {
         code: fullCode.trim(),
       });
 
+      // Tự động đăng nhập ngầm để cấp JWT Token cho tài khoản vừa xác thực
+      if (typeof window !== "undefined") {
+        const rawTempAuth = sessionStorage.getItem("rakushu_temp_auth");
+        if (rawTempAuth) {
+          try {
+            const parsed = JSON.parse(rawTempAuth);
+            if (parsed.email === email.trim() && parsed.password) {
+              await authApi.login({
+                email: parsed.email,
+                password: parsed.password,
+              });
+            }
+          } catch (loginErr) {
+            console.warn("Không thể tự động đăng nhập ngầm:", loginErr);
+          } finally {
+            // Xóa ngay lập tức khỏi sessionStorage để đảm bảo an toàn tuyệt đối
+            sessionStorage.removeItem("rakushu_temp_auth");
+          }
+        }
+      }
+
       setIsSuccess(true);
       showToast("Xác thực email thành công! Đang chuyển đến trang tạo hồ sơ...");
 
       // Tự động chuyển hướng sang trang tạo profile sau 1.2s
+      const userName = searchParams.get("name") || "";
       setTimeout(() => {
-        router.push(`/create-profile?email=${encodeURIComponent(email)}`);
+        const nameParam = userName ? `&name=${encodeURIComponent(userName)}` : "";
+        router.push(`/create-profile?email=${encodeURIComponent(email)}${nameParam}`);
       }, 1200);
     } catch (err: unknown) {
       const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
@@ -427,8 +484,8 @@ function VerifyEmailContent() {
                 isSuccess
                   ? "bg-emerald-600 text-white cursor-default"
                   : digits.every((d) => d !== "")
-                  ? "bg-[#5B8267] hover:bg-[#4a6b54] text-white active:scale-[0.99] cursor-pointer shadow-md shadow-[#5B8267]/20"
-                  : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed"
+                    ? "bg-[#5B8267] hover:bg-[#4a6b54] text-white active:scale-[0.99] cursor-pointer shadow-md shadow-[#5B8267]/20"
+                    : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed"
               )}
             >
               {isSubmitting ? (

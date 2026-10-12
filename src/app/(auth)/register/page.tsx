@@ -75,8 +75,18 @@ export default function RegisterPage() {
         password,
       });
 
+      // Lưu tạm thời thông tin trong sessionStorage để tự động đăng nhập ngầm sau khi xác thực OTP
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(
+          "rakushu_temp_auth",
+          JSON.stringify({ email: email.trim(), password, fullName: name.trim() })
+        );
+      }
+
       // Đăng ký thành công -> chuyển sang trang xác thực mã email
-      router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+      router.push(
+        `/verify-email?email=${encodeURIComponent(email.trim())}&name=${encodeURIComponent(name.trim())}`
+      );
     } catch (err: unknown) {
       const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
       const msg =

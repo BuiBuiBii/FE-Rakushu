@@ -24,7 +24,7 @@ import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-le
 import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
 import { AVATAR_OPTIONS } from "@/services/profile-data";
 import { JLPTLevel, UserProfile, CreateProfileRequest, LearnerProfileResponse } from "@/types/profile";
-import { profileApi } from "@/api";
+import { profileApi, getAccessToken } from "@/api";
 import { cn } from "@/lib/utils";
 
 function CreateProfileContent() {
@@ -140,10 +140,23 @@ function CreateProfileContent() {
       return;
     }
 
+    if (selectedInterests.length === 0) {
+      showToast("Vui lòng chọn ít nhất 1 thể loại nội dung yêu thích ở Mục 2!");
+      return;
+    }
+
+    if (!getAccessToken()) {
+      showToast("Chưa có phiên đăng nhập hợp lệ. Đang chuyển hướng về trang đăng nhập...");
+      setTimeout(() => {
+        router.push("/login");
+      }, 1500);
+      return;
+    }
+
     setIsCompleting(true);
 
     try {
-      // Chuẩn bị payload chuẩn theo Phương pháp 2 (sử dụng levelCode & categoryCode)
+      // Chuẩn bị payload thông qua profileApi (tự động chuyển đổi mã định danh sang schema của backend)
       const payload: CreateProfileRequest = {
         levelCode: currentLevel,
         dailyLearningMinutes: 20,
@@ -155,7 +168,19 @@ function CreateProfileContent() {
         avatarKey: avatarUrl || "default_avatar",
       };
 
-      await profileApi.createProfile(payload);
+      try {
+        await profileApi.createProfile(payload);
+      } catch (postError: unknown) {
+        // Nếu hồ sơ đã tồn tại (409 hoặc conflict), thử cập nhật bằng PUT /api/profile
+        const errStatus = (postError as { response?: { status?: number } })?.response?.status;
+        const errMsg = (postError as { response?: { data?: { message?: string } } })?.response?.data?.message;
+        if (errStatus === 409 || (typeof errMsg === "string" && errMsg.toLowerCase().includes("already exist"))) {
+          await profileApi.updateProfile(payload);
+        } else {
+          throw postError;
+        }
+      }
+
       showToast("🎉 Chúc mừng! Hồ sơ học tập Rakushu của bạn đã được khởi tạo thành công!");
 
       // Lưu vào hệ thống và chuyển đến kho video
@@ -163,15 +188,27 @@ function CreateProfileContent() {
         router.push("/video_library");
       }, 1200);
     } catch (error: unknown) {
-      console.error("Lỗi khi tạo hồ sơ:", error);
+      console.error("Lỗi khi tạo hồ sơ chi tiết:", error);
       let errorMsg = "Có lỗi xảy ra khi tạo hồ sơ. Vui lòng thử lại!";
-      if (
-        typeof error === "object" &&
-        error !== null &&
-        "response" in error &&
-        typeof (error as { response: { data?: { message?: string } } }).response?.data?.message === "string"
-      ) {
-        errorMsg = (error as { response: { data: { message: string } } }).response.data.message;
+      const resStatus = (error as { response?: { status?: number } })?.response?.status;
+
+      if (resStatus === 401 || resStatus === 404) {
+        showToast("⚠️ Phiên làm việc đã hết hạn hoặc không tìm thấy người dùng. Vui lòng đăng nhập lại!");
+        setTimeout(() => {
+          router.push("/login");
+        }, 1500);
+        return;
+      }
+
+      if (typeof error === "object" && error !== null && "response" in error) {
+        const resData = (error as { response?: { data?: any } }).response?.data;
+        if (resData?.message) {
+          errorMsg = Array.isArray(resData.message) ? resData.message.join(", ") : resData.message;
+        } else if (resData?.error) {
+          errorMsg = typeof resData.error === "string" ? resData.error : JSON.stringify(resData.error);
+        } else if (resData?.title) {
+          errorMsg = resData.title;
+        }
       } else if (error instanceof Error) {
         errorMsg = error.message;
       }
