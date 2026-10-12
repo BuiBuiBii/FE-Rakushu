@@ -856,6 +856,12 @@ function CuratorStudioWorkspaceContent() {
   // Speaker Dropdown & Script Filter States (Flow 4: Imitation / Collaborative Shadowing)
   const [speakerMenuCueId, setSpeakerMenuCueId] = useState<string | null>(null);
   const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>("all");
+  const [isCharFilterDropdownOpen, setIsCharFilterDropdownOpen] = useState<boolean>(false);
+
+  const activeFilteredCharacter = useMemo(() => {
+    if (selectedSpeakerFilter === "all" || selectedSpeakerFilter === "unassigned") return null;
+    return charactersWithCounts.find((c) => c.id === selectedSpeakerFilter) || null;
+  }, [charactersWithCounts, selectedSpeakerFilter]);
 
   // Learning Unit (Flashcard) Filter & Counters (Flow 2: Learning Units Approval)
   const [filterOnlyLearningUnits, setFilterOnlyLearningUnits] = useState<boolean>(false);
@@ -2586,12 +2592,15 @@ function CuratorStudioWorkspaceContent() {
               </button>
             </div>
 
-            {/* Filter Pills embedded directly on the character card */}
+            {/* Filter Controls embedded directly on the character card */}
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pt-0.5">
               {/* Tab Tất cả */}
               <button
                 type="button"
-                onClick={() => setSelectedSpeakerFilter("all")}
+                onClick={() => {
+                  setSelectedSpeakerFilter("all");
+                  setIsCharFilterDropdownOpen(false);
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
                   selectedSpeakerFilter === "all"
                     ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs font-bold"
@@ -2611,72 +2620,155 @@ function CuratorStudioWorkspaceContent() {
                 </span>
               </button>
 
-              {/* Characters as filter cards */}
-              {charactersWithCounts.map((char) => {
-                const isSelected = selectedSpeakerFilter === char.id;
-                return (
-                  <div
-                    key={char.id}
-                    className="group relative inline-flex items-center"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSpeakerFilter(char.id)}
-                      className={`pl-2 pr-2.5 py-1.5 rounded-xl text-xs transition-all cursor-pointer flex items-center gap-1.5 border ${
-                        isSelected
-                          ? "text-white shadow-xs font-bold border-transparent"
-                          : "bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-300 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-100/80 font-medium"
-                      }`}
-                      style={{
-                        backgroundColor: isSelected ? char.badgeColor : undefined,
-                      }}
-                      title={`Lọc xem các câu thoại của "${char.name}"`}
-                    >
+              {/* Character Dropdown Selector */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsCharFilterDropdownOpen((prev) => !prev)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
+                    activeFilteredCharacter
+                      ? "text-white shadow-xs font-bold border-transparent"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
+                  }`}
+                  style={{
+                    backgroundColor: activeFilteredCharacter ? activeFilteredCharacter.badgeColor : undefined,
+                  }}
+                  title="Nhấp để chọn nhân vật lọc câu thoại"
+                >
+                  {activeFilteredCharacter ? (
+                    <>
                       <span
                         className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 shadow-2xs"
-                        style={{ backgroundColor: isSelected ? "rgba(255,255,255,0.3)" : char.badgeColor }}
+                        style={{ backgroundColor: "rgba(255,255,255,0.3)" }}
                       >
-                        {char.name.charAt(0).toUpperCase()}
+                        {activeFilteredCharacter.name.charAt(0).toUpperCase()}
                       </span>
-                      <span className="truncate max-w-[120px]">{char.name}</span>
-                      {char.japaneseName && (
-                        <span
-                          className={`font-japanese text-[10px] hidden sm:inline truncate max-w-[80px] ${
-                            isSelected ? "text-white/85" : "text-slate-400"
-                          }`}
-                        >
-                          ({char.japaneseName})
+                      <span className="truncate max-w-[120px]">{activeFilteredCharacter.name}</span>
+                      {activeFilteredCharacter.japaneseName && (
+                        <span className="font-japanese text-[10px] hidden sm:inline truncate max-w-[80px] text-white/85">
+                          ({activeFilteredCharacter.japaneseName})
                         </span>
                       )}
-                      <span
-                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                          isSelected ? "bg-white/25 text-white font-bold" : "bg-slate-200 dark:bg-slate-700 text-slate-500"
-                        }`}
-                      >
-                        {char.linesCount}
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/25 text-white font-bold">
+                        {activeFilteredCharacter.linesCount}
                       </span>
-                    </button>
+                      <ChevronDown className="w-3.5 h-3.5 text-white/80 shrink-0" />
+                    </>
+                  ) : (
+                    <>
+                      <User className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <span>Lọc theo nhân vật</span>
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                        {characters.length}
+                      </span>
+                      <ChevronDown className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                    </>
+                  )}
+                </button>
 
-                    {/* Quick Edit shortcut on hover */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenCharManagementModal(char);
-                      }}
-                      className="ml-1 p-1 rounded-lg transition-opacity cursor-pointer opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      title={`Sửa nhân vật ${char.name}`}
-                    >
-                      <Edit3 className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-              })}
+                {isCharFilterDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setIsCharFilterDropdownOpen(false)}
+                    />
+                    <div className="absolute left-0 top-full mt-1.5 z-40 w-72 sm:w-80 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden py-1.5 text-xs animate-in fade-in zoom-in-95">
+                      <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-[#5B8267]" />
+                          Danh sách nhân vật ({characters.length})
+                        </span>
+                        {activeFilteredCharacter && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedSpeakerFilter("all");
+                              setIsCharFilterDropdownOpen(false);
+                            }}
+                            className="text-[11px] text-[#5B8267] font-semibold hover:underline cursor-pointer"
+                          >
+                            Bỏ lọc
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
+                        {charactersWithCounts.length === 0 ? (
+                          <div className="p-4 text-center text-slate-400 text-xs">
+                            Chưa có nhân vật nào. Bấm nút quản lý bên dưới để tạo mới.
+                          </div>
+                        ) : (
+                          charactersWithCounts.map((char) => {
+                            const isSelected = selectedSpeakerFilter === char.id;
+                            return (
+                              <button
+                                key={char.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedSpeakerFilter(char.id);
+                                  setIsCharFilterDropdownOpen(false);
+                                }}
+                                className={`w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${
+                                  isSelected ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/15 font-semibold" : ""
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"
+                                    style={{ backgroundColor: char.badgeColor }}
+                                  >
+                                    {char.name.charAt(0).toUpperCase()}
+                                  </span>
+                                  <div className="min-w-0 flex flex-col">
+                                    <span className="text-slate-800 dark:text-slate-200 truncate font-medium">
+                                      {char.name}
+                                    </span>
+                                    {char.japaneseName && (
+                                      <span className="font-japanese text-[10px] text-slate-400 truncate">
+                                        {char.japaneseName}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700">
+                                    {char.linesCount} câu
+                                  </span>
+                                  {isSelected && (
+                                    <Check className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      <div className="p-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCharFilterDropdownOpen(false);
+                            handleOpenCharManagementModal();
+                          }}
+                          className="w-full py-1.5 px-2 rounded-xl text-center text-xs font-medium text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Quản lý &amp; Thêm nhân vật mới</span>
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
 
               {/* Tab Chưa gán vai */}
               <button
                 type="button"
-                onClick={() => setSelectedSpeakerFilter("unassigned")}
+                onClick={() => {
+                  setSelectedSpeakerFilter("unassigned");
+                  setIsCharFilterDropdownOpen(false);
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
                   selectedSpeakerFilter === "unassigned"
                     ? "bg-slate-700 text-white border-slate-700 shadow-xs font-bold"
