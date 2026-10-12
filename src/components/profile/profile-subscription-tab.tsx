@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   Bot,
@@ -14,6 +14,9 @@ import {
   CheckCircle2,
   Sparkles,
   Layers,
+  XCircle,
+  AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { subscriptionApi } from "@/api";
 import { SubscriptionItem, SubscriptionUsageItem } from "@/types/subscription-api";
@@ -37,37 +40,70 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
   // Modal states
   const [showBenefitsModal, setShowBenefitsModal] = useState(false);
   const [showInvoicesModal, setShowInvoicesModal] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+
+  const fetchSubscriptionData = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const data = await subscriptionApi.getMySubscriptions();
+
+      if (data && data.items && data.items.length > 0) {
+        setSubscriptions(data.items);
+        const active = data.items.find(
+          (s) => s.status?.toLowerCase() === "active"
+        );
+        setActiveSubscription(active || data.items[0]);
+      } else {
+        setSubscriptions([]);
+        setActiveSubscription(null);
+      }
+    } catch (err) {
+      console.error("Lỗi khi tải thông tin gói đăng ký:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const fetchSubscriptionData = async () => {
-      try {
-        setIsLoading(true);
-        const data = await subscriptionApi.getMySubscriptions();
-        if (!isMounted) return;
-
-        if (data && data.items && data.items.length > 0) {
-          setSubscriptions(data.items);
-          const active = data.items.find(
-            (s) => s.status?.toLowerCase() === "active"
-          );
-          setActiveSubscription(active || data.items[0]);
-        } else {
-          setSubscriptions([]);
-          setActiveSubscription(null);
-        }
-      } catch (err) {
-        console.error("Lỗi khi tải thông tin gói đăng ký:", err);
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    };
-
     fetchSubscriptionData();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  }, [fetchSubscriptionData]);
+
+  // Xử lý xác nhận hủy gói qua PATCH /api/subscriptions/{id}/status
+  const handleConfirmCancel = async () => {
+    if (!activeSubscription) return;
+    try {
+      setIsCancelling(true);
+
+      try {
+        await subscriptionApi.updateSubscriptionStatus(activeSubscription.id, {
+          status: "Cancelled",
+        });
+      } catch (err: any) {
+        // Fallback với "Canceled" nếu backend dùng 1 chữ 'l'
+        if (err?.response?.status === 400) {
+          await subscriptionApi.updateSubscriptionStatus(activeSubscription.id, {
+            status: "Canceled",
+          });
+        } else {
+          throw err;
+        }
+      }
+
+      onToast?.("Đã hủy gói thành công! Bây giờ bạn có thể chọn mua gói học mới.");
+      setShowCancelModal(false);
+      await fetchSubscriptionData();
+    } catch (err: any) {
+      console.error("Lỗi khi hủy gói:", err);
+      const msg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        "Không thể hủy gói vào lúc này. Vui lòng thử lại sau!";
+      onToast?.(msg);
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   const plan = activeSubscription?.plan;
 
@@ -76,8 +112,8 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     plan?.billingCycle?.toLowerCase() === "weekly"
       ? "/ tuần"
       : plan?.billingCycle?.toLowerCase() === "yearly"
-      ? "/ năm"
-      : "/ tháng";
+        ? "/ năm"
+        : "/ tháng";
 
   const formattedPrice =
     plan && plan.price !== undefined
@@ -88,10 +124,10 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
   const formattedEndDate = activeSubscription?.endAt
     ? new Date(activeSubscription.endAt).toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })
     : "Không thời hạn";
 
   // Danh sách hạn mức AI & tính năng từ subscriptionUsages
@@ -154,24 +190,49 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                       </span>
                     )}
                   </h3>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800">
-                    <span className="w-2 h-2 rounded-full bg-[#5B8267] shrink-0" />
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full border",
+                      activeSubscription.status === "Active"
+                        ? "bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800"
+                        : "bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-neutral-700"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "w-2 h-2 rounded-full shrink-0",
+                        activeSubscription.status === "Active" ? "bg-[#5B8267]" : "bg-slate-400"
+                      )}
+                    />
                     <span>
                       {activeSubscription.status === "Active"
                         ? "Đang hoạt động"
+                        : activeSubscription.status === "Cancelled" || activeSubscription.status === "Canceled"
+                        ? "Đã hủy"
                         : activeSubscription.status}
                     </span>
                   </span>
                 </div>
               </div>
 
-              <Link
-                href="/subscription"
-                className="inline-flex items-center gap-1 self-start sm:self-auto px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 bg-white dark:bg-neutral-800 text-xs font-semibold text-[#2D3436] dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-all shadow-2xs group"
-              >
-                <span>Nâng cấp / Đổi gói</span>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] group-hover:translate-x-0.5 transition-transform" />
-              </Link>
+              {activeSubscription.status?.toLowerCase() === "active" ? (
+                <button
+                  type="button"
+                  onClick={() => setShowCancelModal(true)}
+                  className="inline-flex items-center gap-1 self-start sm:self-auto px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all shadow-2xs cursor-pointer active:scale-95"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>Hủy gói hiện tại</span>
+                </button>
+              ) : (
+                <Link
+                  href="/subscription"
+                  className="inline-flex items-center gap-1 self-start sm:self-auto px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 bg-white dark:bg-neutral-800 text-xs font-semibold text-[#2D3436] dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-all shadow-2xs group"
+                >
+                  <span>Đăng ký gói mới</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              )}
             </div>
 
             {/* Divider */}
@@ -471,8 +532,8 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                   payment && payment.amount !== undefined
                     ? `${payment.amount.toLocaleString("vi-VN")} ₫`
                     : subPlan?.price !== undefined
-                    ? `${subPlan.price.toLocaleString("vi-VN")} ₫`
-                    : "0 ₫";
+                      ? `${subPlan.price.toLocaleString("vi-VN")} ₫`
+                      : "0 ₫";
 
                 return (
                   <div key={sub.id} className="py-3.5 flex items-center justify-between gap-3">
@@ -511,6 +572,65 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                 className="px-4 py-2 rounded-xl bg-[#2E90D9] hover:bg-[#257ab8] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
               >
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. MODAL: XÁC NHẬN HỦY GÓI (PATCH /api/subscriptions/{id}/status) */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1E2421] border border-slate-200 dark:border-neutral-800 p-6 sm:p-7 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-neutral-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-rose-600" />
+                <h3 className="text-base font-bold text-[#2D3436] dark:text-white">
+                  Xác nhận hủy gói học
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(false)}
+                disabled={isCancelling}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p>
+                Bạn có chắc chắn muốn hủy gói <strong>{plan?.name}</strong>?
+              </p>
+              <p className="text-amber-700 dark:text-amber-400 font-medium">
+                Lưu ý: Bạn cần hủy gói hiện tại trước khi có thể chọn đăng ký gói học mới.
+              </p>
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(false)}
+                disabled={isCancelling}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+              >
+                Giữ lại gói
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCancel}
+                disabled={isCancelling}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 disabled:opacity-50"
+              >
+                {isCancelling ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang xử lý...</span>
+                  </>
+                ) : (
+                  <span>Xác nhận hủy</span>
+                )}
               </button>
             </div>
           </div>

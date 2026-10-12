@@ -74,21 +74,21 @@ export default function ProfilePage() {
         const realInterests =
           data.profile?.interests && data.profile.interests.length > 0
             ? data.profile.interests
-                .map((item: any) =>
-                  item.content?.code ||
-                  item.content?.slug ||
-                  item.content?.id ||
-                  item.contentCategory?.code ||
-                  item.contentCategory?.slug ||
-                  item.contentCategory?.id ||
-                  item.category?.code ||
-                  item.contentCategoryId ||
-                  item.categoryCode ||
-                  item.code ||
-                  item.id ||
-                  ""
-                )
-                .filter(Boolean)
+              .map((item: any) =>
+                item.content?.code ||
+                item.content?.slug ||
+                item.content?.id ||
+                item.contentCategory?.code ||
+                item.contentCategory?.slug ||
+                item.contentCategory?.id ||
+                item.category?.code ||
+                item.contentCategoryId ||
+                item.categoryCode ||
+                item.code ||
+                item.id ||
+                ""
+              )
+              .filter(Boolean)
             : ["ENTERTAINMENT", "LEARNING"];
 
         const realLevel = (data.profile?.level?.code as JLPTLevel) || "N5";

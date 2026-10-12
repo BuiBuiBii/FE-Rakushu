@@ -63,8 +63,9 @@ function PaymentCheckoutContent() {
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>("vietqr");
   const [orderNote, setOrderNote] = useState("không cần");
 
-  // Plans list (Loaded dynamically from API)
-  const [plans, setPlans] = useState<PricingPlan[]>(PRICING_PLANS);
+  // Plans list & loading (Loaded dynamically from API)
+  const [plans, setPlans] = useState<PricingPlan[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     let isMounted = true;
@@ -72,18 +73,36 @@ function PaymentCheckoutContent() {
       .getPlans()
       .then((data) => {
         if (isMounted && data && data.length > 0) {
-          setPlans(data.map(mapPlanItemToPricingPlan));
+          const mapped = data.map(mapPlanItemToPricingPlan);
+          setPlans(mapped);
+          if (initialPlanParam) {
+            const matched = mapped.find(
+              (p) =>
+                p.id === initialPlanParam ||
+                p.code?.toLowerCase() === initialPlanParam.toLowerCase()
+            );
+            if (matched) {
+              setSelectedPlanId(matched.id);
+            } else {
+              setSelectedPlanId(mapped[0].id);
+            }
+          } else {
+            setSelectedPlanId((prev) => prev || mapped[0].id);
+          }
         }
       })
-      .catch((err) => console.error("Lỗi khi tải danh sách gói cho thanh toán:", err));
+      .catch((err) => console.error("Lỗi khi tải danh sách gói cho thanh toán:", err))
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [initialPlanParam]);
 
   // Selected Plan
   const [selectedPlanId, setSelectedPlanId] = useState<string>(() => {
-    return initialPlanParam || "starters";
+    return initialPlanParam || "";
   });
 
   // Billing Cycle
@@ -118,20 +137,21 @@ function PaymentCheckoutContent() {
     }
   }, [initialPlanParam, initialCycleParam]);
 
-  const selectedPlan: PricingPlan = useMemo(() => {
+  const selectedPlan: PricingPlan | null = useMemo(() => {
+    if (plans.length === 0) return null;
     return (
       plans.find((p) => p.id === selectedPlanId) ||
-      PRICING_PLANS.find((p) => p.id === selectedPlanId) ||
-      plans[0] ||
-      PRICING_PLANS[1]
+      plans.find((p) => p.code?.toLowerCase() === selectedPlanId?.toLowerCase()) ||
+      plans[0]
     );
   }, [plans, selectedPlanId]);
 
   // Compute final price
-  const rawPrice =
-    billingCycle === "yearly"
-      ? selectedPlan.priceYearly * 12
-      : selectedPlan.priceMonthly;
+  const rawPrice = selectedPlan
+    ? billingCycle === "yearly"
+      ? (selectedPlan.priceYearly || 0) * 12
+      : selectedPlan.priceMonthly || 0
+    : 0;
 
   let discountAmount = 0;
   if (appliedVoucher) {
@@ -160,6 +180,7 @@ function PaymentCheckoutContent() {
   };
 
   const handleFinishPayment = () => {
+    if (!selectedPlan) return;
     const now = new Date();
     const formattedNow = `${now.getHours().toString().padStart(2, "0")}:${now
       .getMinutes()
@@ -204,6 +225,22 @@ function PaymentCheckoutContent() {
     setCurrentStep("confirm");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  if (isLoading || !selectedPlan) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans pb-16">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
+          <div className="h-4 w-32 bg-slate-200 dark:bg-neutral-800 rounded animate-pulse" />
+          <div className="h-8 w-48 bg-slate-200 dark:bg-neutral-800 rounded-lg animate-pulse" />
+          <div className="h-10 w-72 bg-slate-200 dark:bg-neutral-800 rounded-full animate-pulse" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7 xl:col-span-8 bg-white dark:bg-[#1E2421] rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-neutral-800 animate-pulse" />
+            <div className="lg:col-span-5 xl:col-span-4 bg-white dark:bg-[#1E2421] rounded-3xl p-6 h-96 border border-slate-200/90 dark:border-neutral-800 animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans transition-colors duration-200 pb-16 overflow-x-hidden">
