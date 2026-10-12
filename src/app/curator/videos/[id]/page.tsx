@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
@@ -700,27 +700,38 @@ function CueCardPerimeterRunner({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [size, setSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const [measuredLength, setMeasuredLength] = useState(0);
 
-  useEffect(() => {
+  // Continuously track parent card dimensions whether active or inactive
+  useLayoutEffect(() => {
     const el = containerRef.current?.parentElement;
     if (!el) return;
-    const updateSize = () => {
+
+    const measure = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        setSize({ width: rect.width, height: rect.height });
+        setSize((prev) => {
+          if (prev.width === rect.width && prev.height === rect.height) return prev;
+          return { width: rect.width, height: rect.height };
+        });
       }
     };
-    updateSize();
-    const ro = new ResizeObserver(updateSize);
+
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [isActive]);
+
+  // Keep containerRef mounted so parentElement is always tracked even before becoming active
+  if (!isActive) {
+    return <div ref={containerRef} className="absolute inset-0 pointer-events-none" />;
+  }
 
   const { width: w, height: h } = size;
-  const pad = 1.75;
-  const r = 15;
+  const pad = 2;
+  const r = 14;
   const x1 = pad;
   const y1 = pad;
   const x2 = w - pad;
@@ -733,7 +744,7 @@ function CueCardPerimeterRunner({
       ? `M ${x2 - r} ${y1} H ${x1 + r} A ${r} ${r} 0 0 0 ${x1} ${y1 + r} V ${y2 - r} A ${r} ${r} 0 0 0 ${x1 + r} ${y2} H ${x2 - r} A ${r} ${r} 0 0 0 ${x2} ${y2 - r} V ${y1 + r} A ${r} ${r} 0 0 0 ${x2 - r} ${y1} Z`
       : "";
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pathRef.current && pathD) {
       try {
         const len = pathRef.current.getTotalLength();
@@ -742,12 +753,8 @@ function CueCardPerimeterRunner({
     }
   }, [pathD]);
 
-  if (!isActive) return null;
-
-  const totalLength =
-    measuredLength > 0
-      ? measuredLength
-      : Math.max(1, 2 * (x2 - x1 - 2 * r) + 2 * (y2 - y1 - 2 * r) + 2 * Math.PI * r);
+  const fallbackLength = Math.max(1, 2 * (x2 - x1 - 2 * r) + 2 * (y2 - y1 - 2 * r) + 2 * Math.PI * r);
+  const totalLength = measuredLength > 0 ? measuredLength : fallbackLength;
 
   const clampedProgress = Math.min(1, Math.max(0, cueProgress));
   const dashOffset = (1 - clampedProgress) * totalLength;
@@ -758,7 +765,7 @@ function CueCardPerimeterRunner({
       const pt = pathRef.current.getPointAtLength(clampedProgress * totalLength);
       beadPos = { x: pt.x, y: pt.y };
     } catch {}
-  } else if (clampedProgress === 0 && w > 0) {
+  } else if (w > 0) {
     beadPos = { x: x2 - r, y: y1 };
   }
 
@@ -775,8 +782,8 @@ function CueCardPerimeterRunner({
               d={pathD}
               fill="none"
               stroke={speakerColor}
-              strokeWidth="1.5"
-              strokeOpacity="0.18"
+              strokeWidth="2"
+              strokeOpacity="0.22"
             />
 
             {/* 2. Seamless continuous counter-clockwise progress runner */}
@@ -785,12 +792,12 @@ function CueCardPerimeterRunner({
               d={pathD}
               fill="none"
               stroke={speakerColor}
-              strokeWidth="3.5"
+              strokeWidth="4"
               strokeLinecap="round"
               strokeDasharray={totalLength}
               strokeDashoffset={dashOffset}
               style={{
-                filter: `drop-shadow(0 0 6px ${speakerColor}) drop-shadow(0 0 2px ${speakerColor})`,
+                filter: `drop-shadow(0 0 8px ${speakerColor}) drop-shadow(0 0 3px ${speakerColor})`,
               }}
             />
           </svg>
@@ -798,13 +805,13 @@ function CueCardPerimeterRunner({
           {/* 3. Glowing Laser Bead gliding at the tip */}
           {beadPos && (
             <div
-              className="absolute w-3.5 h-3.5 rounded-full z-30 pointer-events-none -translate-x-1/2 -translate-y-1/2"
+              className="absolute w-4 h-4 rounded-full z-30 pointer-events-none -translate-x-1/2 -translate-y-1/2"
               style={{
                 left: beadPos.x,
                 top: beadPos.y,
                 backgroundColor: "#ffffff",
-                border: `2px solid ${speakerColor}`,
-                boxShadow: `0 0 14px 4px ${speakerColor}, 0 0 6px ${speakerColor}`,
+                border: `2.5px solid ${speakerColor}`,
+                boxShadow: `0 0 16px 5px ${speakerColor}, 0 0 6px ${speakerColor}`,
               }}
             />
           )}
@@ -3076,7 +3083,7 @@ function CuratorStudioWorkspaceContent() {
                         ? `0 8px 24px -4px ${speakerColor}30`
                         : undefined,
                     }}
-                    className={`rounded-2xl p-4 transition-all border relative overflow-hidden group select-none ${
+                    className={`rounded-2xl p-4 transition-all border relative overflow-visible group select-none ${
                       isEditing ? "cursor-default" : "cursor-pointer hover:border-[#5B8267]/60 hover:shadow-md"
                     } ${
                       isActive
