@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { X, Check, Minus, Sparkles } from "lucide-react";
-import { ComparisonFeatureRow } from "@/types/subscription";
 import { PlanItem, PlanEntitlement } from "@/types/plan";
 import { planApi } from "@/api";
 import { cn } from "@/lib/utils";
@@ -10,8 +9,8 @@ import { cn } from "@/lib/utils";
 interface PricingCompareModalProps {
   isOpen: boolean;
   onClose: () => void;
-  categories?: ComparisonFeatureRow[];
   plans?: PlanItem[];
+  isLoading?: boolean;
   onSelectPlan?: (planId: string) => void;
 }
 
@@ -58,19 +57,24 @@ const formatBillingCycle = (cycle?: string) => {
 export function PricingCompareModal({
   isOpen,
   onClose,
-  categories,
   plans: initialPlans,
+  isLoading: initialLoading = false,
   onSelectPlan,
 }: PricingCompareModalProps) {
   const [plans, setPlans] = useState<PlanItem[]>(initialPlans || []);
+  const [isLoading, setIsLoading] = useState<boolean>(
+    initialLoading || (!initialPlans || initialPlans.length === 0)
+  );
 
   useEffect(() => {
     if (initialPlans && initialPlans.length > 0) {
       setPlans(initialPlans);
+      setIsLoading(false);
       return;
     }
 
     if (isOpen) {
+      setIsLoading(true);
       planApi
         .getPlans()
         .then((data) => {
@@ -80,6 +84,9 @@ export function PricingCompareModal({
         })
         .catch((err) => {
           console.error("Lỗi khi tải danh sách gói cho bảng so sánh:", err);
+        })
+        .finally(() => {
+          setIsLoading(false);
         });
     }
   }, [isOpen, initialPlans]);
@@ -140,230 +147,219 @@ export function PricingCompareModal({
 
         {/* Comparison Table */}
         <div className="overflow-x-auto pt-4">
-          <table className="w-full text-left border-collapse min-w-[720px]">
-            {/* Table Header: Plans */}
-            <thead>
-              <tr className="border-b border-slate-800">
-                <th className="pb-6 pl-2 w-1/4 align-bottom">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                    Tính năng &amp; Quyền lợi
-                  </span>
-                </th>
+          {isLoading ? (
+            <div className="w-full space-y-4 animate-pulse min-w-[720px]">
+              {/* Skeleton Header */}
+              <div className="grid grid-cols-4 gap-4 pb-6 border-b border-slate-800">
+                <div className="space-y-2">
+                  <div className="h-4 w-28 bg-slate-800 rounded" />
+                </div>
+                {[1, 2, 3].map((col) => (
+                  <div key={col} className="space-y-3 text-center flex flex-col items-center">
+                    <div className="h-5 w-24 bg-slate-800 rounded-lg" />
+                    <div className="h-3.5 w-32 bg-slate-800/60 rounded" />
+                    <div className="h-6 w-20 bg-slate-800 rounded-lg" />
+                    <div className="h-9 w-full bg-slate-800 rounded-xl mt-2" />
+                  </div>
+                ))}
+              </div>
 
-                {hasDynamicPlans
-                  ? plans.map((plan) => {
-                      const isFree = plan.price === 0;
-                      const isPro =
-                        plan.code?.toUpperCase().includes("PRO") ||
-                        plan.code?.toUpperCase() === "STARTERS";
+              {/* Skeleton Rows */}
+              <div className="space-y-3 pt-2">
+                <div className="h-6 w-36 bg-slate-800/80 rounded" />
+                {[1, 2, 3, 4, 5, 6].map((row) => (
+                  <div
+                    key={row}
+                    className="grid grid-cols-4 gap-4 py-3.5 border-b border-slate-800/40 items-center"
+                  >
+                    <div className="h-4 w-44 bg-slate-800/60 rounded" />
+                    <div className="h-4 w-16 bg-slate-800/40 rounded mx-auto" />
+                    <div className="h-4 w-16 bg-slate-800/40 rounded mx-auto" />
+                    <div className="h-4 w-16 bg-slate-800/40 rounded mx-auto" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : hasDynamicPlans ? (
+            <table className="w-full text-left border-collapse min-w-[720px]">
+              {/* Table Header: Plans */}
+              <thead>
+                <tr className="border-b border-slate-800">
+                  <th className="pb-6 pl-2 w-1/4 align-bottom">
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                      Tính năng &amp; Quyền lợi
+                    </span>
+                  </th>
 
-                      return (
-                        <th
-                          key={plan.id}
-                          className={cn(
-                            "pb-6 px-3 text-center align-bottom relative",
-                            isPro &&
-                              "bg-amber-500/5 rounded-t-2xl border-x border-t border-amber-500/30"
-                          )}
-                          style={{ width: `${75 / plans.length}%` }}
-                        >
-                          {isPro && (
-                            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#E8A33D] text-slate-950 text-[9px] font-black uppercase tracking-wider whitespace-nowrap shadow">
-                              Phổ biến nhất
-                            </div>
-                          )}
-
-                          <div className={cn("space-y-1", isPro && "pt-2")}>
-                            <h4
-                              className={cn(
-                                "text-base font-extrabold",
-                                isPro
-                                  ? "text-amber-400"
-                                  : isFree
-                                  ? "text-white"
-                                  : "text-[#38bdf8]"
-                              )}
-                            >
-                              {plan.name}
-                              {plan.japaneseName && (
-                                <span className="text-xs opacity-70 ml-1 font-japanese">
-                                  ({plan.japaneseName})
-                                </span>
-                              )}
-                            </h4>
-                            <p className="text-[11px] text-slate-400 font-medium line-clamp-1">
-                              {plan.description || "Gói học tập Rakushu"}
-                            </p>
-                            <div className="text-lg font-black text-white pt-1">
-                              {plan.price === 0
-                                ? "0 ₫"
-                                : `${plan.price.toLocaleString("vi-VN")} ₫`}
-                              <span className="text-[10px] font-normal text-slate-400 ml-1">
-                                {formatBillingCycle(plan.billingCycle)}
-                              </span>
-                            </div>
-                            <button
-                              onClick={() => {
-                                onSelectPlan?.(plan.id);
-                                onClose();
-                              }}
-                              className={cn(
-                                "w-full mt-3 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95",
-                                isPro
-                                  ? "bg-gradient-to-r from-amber-400 to-[#E8A33D] hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-md shadow-[#E8A33D]/30"
-                                  : isFree
-                                  ? "bg-slate-800 hover:bg-slate-700 text-slate-200"
-                                  : "bg-[#E8A33D] hover:bg-amber-400 text-slate-950 shadow-md shadow-[#E8A33D]/20"
-                              )}
-                            >
-                              {isFree ? "Bắt đầu" : "Đăng ký ngay"}
-                            </button>
-                          </div>
-                        </th>
-                      );
-                    })
-                  : null}
-              </tr>
-            </thead>
-
-            {/* Table Body: Feature Groups */}
-            <tbody>
-              {hasDynamicPlans ? (
-                <>
-                  {/* Nhóm 1: Chi phí & Hạn mức */}
-                  <tr className="bg-slate-900/60">
-                    <td
-                      colSpan={plans.length + 1}
-                      className="py-3 px-3 text-xs font-extrabold text-slate-300 uppercase tracking-wider border-t border-slate-800"
-                    >
-                      Chi phí &amp; Kỳ hạn
-                    </td>
-                  </tr>
-
-                  {/* Dòng Giá niêm yết */}
-                  <tr className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors">
-                    <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
-                      Giá niêm yết
-                    </td>
-                    {plans.map((p) => {
-                      const isPro = p.code?.toUpperCase().includes("PRO");
-                      return (
-                        <td
-                          key={p.id}
-                          className={cn(
-                            "py-3.5 px-3 text-center",
-                            isPro && "bg-amber-500/5 border-x border-amber-500/20"
-                          )}
-                        >
-                          {p.price === 0
-                            ? "Miễn phí"
-                            : `${p.price.toLocaleString("vi-VN")} ₫`}
-                        </td>
-                      );
-                    })}
-                  </tr>
-
-                  {/* Dòng Chu kỳ thanh toán */}
-                  <tr className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors">
-                    <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
-                      Chu kỳ thanh toán
-                    </td>
-                    {plans.map((p) => {
-                      const isPro = p.code?.toUpperCase().includes("PRO");
-                      const cycleName =
-                        p.billingCycle?.toLowerCase() === "weekly"
-                          ? "Hàng tuần"
-                          : p.billingCycle?.toLowerCase() === "yearly"
-                          ? "Hàng năm"
-                          : "Hàng tháng";
-
-                      return (
-                        <td
-                          key={p.id}
-                          className={cn(
-                            "py-3.5 px-3 text-center",
-                            isPro && "bg-amber-500/5 border-x border-amber-500/20"
-                          )}
-                        >
-                          <span className="text-xs font-semibold text-slate-300">
-                            {cycleName}
-                          </span>
-                        </td>
-                      );
-                    })}
-                  </tr>
-
-                  {/* Nhóm 2: Quyền lợi theo tính năng Backend Entitlements */}
-                  <tr className="bg-slate-900/60">
-                    <td
-                      colSpan={plans.length + 1}
-                      className="py-3 px-3 text-xs font-extrabold text-slate-300 uppercase tracking-wider border-t border-slate-800"
-                    >
-                      Hạn mức tính năng (Theo gói)
-                    </td>
-                  </tr>
-
-                  {uniqueFeatureCodes.map((featCode) => {
-                    const meta = FEATURE_METADATA[featCode || ""] || {
-                      title: featCode || "Tính năng",
-                    };
+                  {plans.map((plan) => {
+                    const isFree = plan.price === 0;
+                    const isPro =
+                      plan.code?.toUpperCase().includes("PRO") ||
+                      plan.code?.toUpperCase() === "STARTERS";
 
                     return (
-                      <tr
-                        key={featCode}
-                        className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors"
+                      <th
+                        key={plan.id}
+                        className={cn(
+                          "pb-6 px-3 text-center align-bottom relative",
+                          isPro &&
+                            "bg-amber-500/5 rounded-t-2xl border-x border-t border-amber-500/30"
+                        )}
+                        style={{ width: `${75 / plans.length}%` }}
                       >
-                        <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
-                          {meta.title}
-                        </td>
-                        {plans.map((p) => {
-                          const isPro = p.code?.toUpperCase().includes("PRO");
-                          const ent = (p.entitlements || []).find(
-                            (e) => e.feature?.code === featCode
-                          );
-                          const val = formatEntitlementLimit(ent);
+                        {isPro && (
+                          <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#E8A33D] text-slate-950 text-[9px] font-black uppercase tracking-wider whitespace-nowrap shadow">
+                            Phổ biến nhất
+                          </div>
+                        )}
 
-                          return (
-                            <td
-                              key={p.id}
-                              className={cn(
-                                "py-3.5 px-3 text-center",
-                                isPro && "bg-amber-500/5 border-x border-amber-500/20"
-                              )}
-                            >
-                              {renderValue(val)}
-                            </td>
-                          );
-                        })}
-                      </tr>
+                        <div className={cn("space-y-1", isPro && "pt-2")}>
+                          <h4
+                            className={cn(
+                              "text-base font-extrabold",
+                              isPro
+                                ? "text-amber-400"
+                                : isFree
+                                ? "text-white"
+                                : "text-[#38bdf8]"
+                            )}
+                          >
+                            {plan.name}
+                            {plan.japaneseName && (
+                              <span className="text-xs opacity-70 ml-1 font-japanese">
+                                ({plan.japaneseName})
+                              </span>
+                            )}
+                          </h4>
+                          <p className="text-[11px] text-slate-400 font-medium line-clamp-1">
+                            {plan.description || "Gói học tập Rakushu"}
+                          </p>
+                          <div className="text-lg font-black text-white pt-1">
+                            {plan.price === 0
+                              ? "0 ₫"
+                              : `${plan.price.toLocaleString("vi-VN")} ₫`}
+                            <span className="text-[10px] font-normal text-slate-400 ml-1">
+                              {formatBillingCycle(plan.billingCycle)}
+                            </span>
+                          </div>
+                          <button
+                            onClick={() => {
+                              onSelectPlan?.(plan.id);
+                              onClose();
+                            }}
+                            className={cn(
+                              "w-full mt-3 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95",
+                              isPro
+                                ? "bg-gradient-to-r from-amber-400 to-[#E8A33D] hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-md shadow-[#E8A33D]/30"
+                                : isFree
+                                ? "bg-slate-800 hover:bg-slate-700 text-slate-200"
+                                : "bg-[#E8A33D] hover:bg-amber-400 text-slate-950 shadow-md shadow-[#E8A33D]/20"
+                            )}
+                          >
+                            {isFree ? "Bắt đầu" : "Đăng ký ngay"}
+                          </button>
+                        </div>
+                      </th>
                     );
                   })}
+                </tr>
+              </thead>
 
-                  {/* Nhóm 3: Trải nghiệm Nền tảng Immersion Cốt lõi */}
-                  <tr className="bg-slate-900/60">
-                    <td
-                      colSpan={plans.length + 1}
-                      className="py-3 px-3 text-xs font-extrabold text-slate-300 uppercase tracking-wider border-t border-slate-800"
-                    >
-                      Trải nghiệm Video Immersion &amp; Nền tảng
-                    </td>
-                  </tr>
+              {/* Table Body: Feature Groups */}
+              <tbody>
+                {/* Nhóm 1: Chi phí & Hạn mức */}
+                <tr className="bg-slate-900/60">
+                  <td
+                    colSpan={plans.length + 1}
+                    className="py-3 px-3 text-xs font-extrabold text-slate-300 uppercase tracking-wider border-t border-slate-800"
+                  >
+                    Chi phí &amp; Kỳ hạn
+                  </td>
+                </tr>
 
-                  {[
-                    "Tra cứu từ điển JMDict ngoại tuyến (<200ms)",
-                    "Tự động ngắt cụm Bunsetsu & Furigana thời gian thực",
-                    "Nhảy video chính xác theo phụ đề tương tác (Sync seek)",
-                    "Lưu từ vựng 1-chạm & Đồng bộ Flashcard tiến độ học tập",
-                  ].map((featureName, idx) => (
+                {/* Dòng Giá niêm yết */}
+                <tr className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors">
+                  <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
+                    Giá niêm yết
+                  </td>
+                  {plans.map((p) => {
+                    const isPro = p.code?.toUpperCase().includes("PRO");
+                    return (
+                      <td
+                        key={p.id}
+                        className={cn(
+                          "py-3.5 px-3 text-center",
+                          isPro && "bg-amber-500/5 border-x border-amber-500/20"
+                        )}
+                      >
+                        {p.price === 0
+                          ? "Miễn phí"
+                          : `${p.price.toLocaleString("vi-VN")} ₫`}
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                {/* Dòng Chu kỳ thanh toán */}
+                <tr className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors">
+                  <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
+                    Chu kỳ thanh toán
+                  </td>
+                  {plans.map((p) => {
+                    const isPro = p.code?.toUpperCase().includes("PRO");
+                    const cycleName =
+                      p.billingCycle?.toLowerCase() === "weekly"
+                        ? "Hàng tuần"
+                        : p.billingCycle?.toLowerCase() === "yearly"
+                        ? "Hàng năm"
+                        : "Hàng tháng";
+
+                    return (
+                      <td
+                        key={p.id}
+                        className={cn(
+                          "py-3.5 px-3 text-center",
+                          isPro && "bg-amber-500/5 border-x border-amber-500/20"
+                        )}
+                      >
+                        <span className="text-xs font-semibold text-slate-300">
+                          {cycleName}
+                        </span>
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                {/* Nhóm 2: Quyền lợi theo tính năng Backend Entitlements */}
+                <tr className="bg-slate-900/60">
+                  <td
+                    colSpan={plans.length + 1}
+                    className="py-3 px-3 text-xs font-extrabold text-slate-300 uppercase tracking-wider border-t border-slate-800"
+                  >
+                    Hạn mức tính năng (Theo gói)
+                  </td>
+                </tr>
+
+                {uniqueFeatureCodes.map((featCode) => {
+                  const meta = FEATURE_METADATA[featCode || ""] || {
+                    title: featCode || "Tính năng",
+                  };
+
+                  return (
                     <tr
-                      key={idx}
+                      key={featCode}
                       className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors"
                     >
                       <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
-                        {featureName}
+                        {meta.title}
                       </td>
                       {plans.map((p) => {
                         const isPro = p.code?.toUpperCase().includes("PRO");
+                        const ent = (p.entitlements || []).find(
+                          (e) => e.feature?.code === featCode
+                        );
+                        const val = formatEntitlementLimit(ent);
+
                         return (
                           <td
                             key={p.id}
@@ -372,46 +368,61 @@ export function PricingCompareModal({
                               isPro && "bg-amber-500/5 border-x border-amber-500/20"
                             )}
                           >
-                            {renderValue(true)}
+                            {renderValue(val)}
                           </td>
                         );
                       })}
                     </tr>
-                  ))}
-                </>
-              ) : (
-                /* Fallback nếu categories cũ được truyền vào */
-                (categories || []).map((cat, catIdx) => (
-                  <React.Fragment key={catIdx}>
-                    <tr className="bg-slate-900/60">
-                      <td
-                        colSpan={5}
-                        className="py-3 px-3 text-xs font-extrabold text-slate-300 uppercase tracking-wider border-t border-slate-800"
-                      >
-                        {cat.category}
-                      </td>
-                    </tr>
-                    {cat.features.map((row, rowIdx) => (
-                      <tr
-                        key={rowIdx}
-                        className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors"
-                      >
-                        <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
-                          {row.name}
+                  );
+                })}
+
+                {/* Nhóm 3: Trải nghiệm Nền tảng Immersion Cốt lõi */}
+                <tr className="bg-slate-900/60">
+                  <td
+                    colSpan={plans.length + 1}
+                    className="py-3 px-3 text-xs font-extrabold text-slate-300 uppercase tracking-wider border-t border-slate-800"
+                  >
+                    Trải nghiệm Video Immersion &amp; Nền tảng
+                  </td>
+                </tr>
+
+                {[
+                  "Tra cứu từ điển JMDict ngoại tuyến (<200ms)",
+                  "Tự động ngắt cụm Bunsetsu & Furigana thời gian thực",
+                  "Nhảy video chính xác theo phụ đề tương tác (Sync seek)",
+                  "Lưu từ vựng 1-chạm & Đồng bộ Flashcard tiến độ học tập",
+                ].map((featureName, idx) => (
+                  <tr
+                    key={idx}
+                    className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors"
+                  >
+                    <td className="py-3.5 pl-3 pr-2 text-xs font-medium text-slate-300">
+                      {featureName}
+                    </td>
+                    {plans.map((p) => {
+                      const isPro = p.code?.toUpperCase().includes("PRO");
+                      return (
+                        <td
+                          key={p.id}
+                          className={cn(
+                            "py-3.5 px-3 text-center",
+                            isPro && "bg-amber-500/5 border-x border-amber-500/20"
+                          )}
+                        >
+                          {renderValue(true)}
                         </td>
-                        <td className="py-3.5 px-3 text-center">{renderValue(row.free)}</td>
-                        <td className="py-3.5 px-3 text-center">{renderValue(row.basic)}</td>
-                        <td className="py-3.5 px-3 text-center bg-amber-500/5 border-x border-amber-500/20">
-                          {renderValue(row.pro)}
-                        </td>
-                        <td className="py-3.5 px-3 text-center">{renderValue(row.enterprise)}</td>
-                      </tr>
-                    ))}
-                  </React.Fragment>
-                ))
-              )}
-            </tbody>
-          </table>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="py-16 text-center text-slate-400 space-y-2">
+              <p className="text-sm font-semibold">Hiện chưa có gói dịch vụ nào khả dụng để so sánh.</p>
+              <p className="text-xs text-slate-500">Vui lòng thử lại sau.</p>
+            </div>
+          )}
         </div>
       </div>
     </div>
