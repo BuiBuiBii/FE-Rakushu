@@ -10,7 +10,8 @@ import { OrderSummarySidebar } from "@/components/payment/order-summary-sidebar"
 import { CheckoutPaymentMethods } from "@/components/payment/checkout-payment-methods";
 import { CheckoutQRStep } from "@/components/payment/checkout-qr-step";
 import { CheckoutSuccessView } from "@/components/payment/checkout-success-view";
-import { PRICING_PLANS } from "@/services/subscription-data";
+import { PRICING_PLANS, mapPlanItemToPricingPlan } from "@/services/subscription-data";
+import { planApi } from "@/api";
 import {
   PaymentStep,
   PaymentMethodType,
@@ -62,12 +63,27 @@ function PaymentCheckoutContent() {
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>("vietqr");
   const [orderNote, setOrderNote] = useState("không cần");
 
+  // Plans list (Loaded dynamically from API)
+  const [plans, setPlans] = useState<PricingPlan[]>(PRICING_PLANS);
+
+  useEffect(() => {
+    let isMounted = true;
+    planApi
+      .getPlans()
+      .then((data) => {
+        if (isMounted && data && data.length > 0) {
+          setPlans(data.map(mapPlanItemToPricingPlan));
+        }
+      })
+      .catch((err) => console.error("Lỗi khi tải danh sách gói cho thanh toán:", err));
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Selected Plan
   const [selectedPlanId, setSelectedPlanId] = useState<string>(() => {
-    if (initialPlanParam && PRICING_PLANS.some((p) => p.id === initialPlanParam)) {
-      return initialPlanParam;
-    }
-    return "starters"; // Default to Immersion Pro
+    return initialPlanParam || "starters";
   });
 
   // Billing Cycle
@@ -94,7 +110,7 @@ function PaymentCheckoutContent() {
 
   // Update if query params change
   useEffect(() => {
-    if (initialPlanParam && PRICING_PLANS.some((p) => p.id === initialPlanParam)) {
+    if (initialPlanParam) {
       setSelectedPlanId(initialPlanParam);
     }
     if (initialCycleParam === "monthly" || initialCycleParam === "yearly") {
@@ -104,9 +120,12 @@ function PaymentCheckoutContent() {
 
   const selectedPlan: PricingPlan = useMemo(() => {
     return (
-      PRICING_PLANS.find((p) => p.id === selectedPlanId) || PRICING_PLANS[1]
+      plans.find((p) => p.id === selectedPlanId) ||
+      PRICING_PLANS.find((p) => p.id === selectedPlanId) ||
+      plans[0] ||
+      PRICING_PLANS[1]
     );
-  }, [selectedPlanId]);
+  }, [plans, selectedPlanId]);
 
   // Compute final price
   const rawPrice =
@@ -266,6 +285,7 @@ function PaymentCheckoutContent() {
                     onPlanChange={setSelectedPlanId}
                     onBillingCycleChange={setBillingCycle}
                     onApplyVoucher={setAppliedVoucher}
+                    plans={plans}
                   />
                 </div>
               </motion.div>
@@ -303,6 +323,7 @@ function PaymentCheckoutContent() {
                     onBillingCycleChange={setBillingCycle}
                     onApplyVoucher={setAppliedVoucher}
                     isLocked={true}
+                    plans={plans}
                   />
                 </div>
               </motion.div>

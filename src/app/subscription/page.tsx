@@ -8,17 +8,43 @@ import { PricingCompareModal } from "@/components/subscription/pricing-compare-m
 import {
   COMPARISON_TABLE_DATA,
   PRICING_PLANS,
+  mapPlanItemToPricingPlan,
 } from "@/services/subscription-data";
-import { BillingCycle } from "@/types/subscription";
+import { BillingCycle, PricingPlan } from "@/types/subscription";
+import { planApi } from "@/api";
+import { Loader2 } from "lucide-react";
 
 export default function SubscriptionPage() {
   const router = useRouter();
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
+  const [plans, setPlans] = useState<PricingPlan[]>(PRICING_PLANS);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     router.prefetch("/payment");
   }, [router]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadPlans = async () => {
+      try {
+        setIsLoading(true);
+        const data = await planApi.getPlans();
+        if (isMounted && data && data.length > 0) {
+          setPlans(data.map(mapPlanItemToPricingPlan));
+        }
+      } catch (err) {
+        console.error("Lỗi khi tải danh sách gói từ API:", err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    };
+    loadPlans();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleSelectPlan = (planId: string) => {
     router.push(`/payment?plan=${planId}&cycle=${billingCycle}`);
@@ -33,10 +59,10 @@ export default function SubscriptionPage() {
         onOpenCompare={() => setIsCompareOpen(true)}
       />
 
-      {/* 2. Three Pricing Tier Cards (Overlapping into Header Banner) */}
+      {/* 2. Pricing Tier Cards (Overlapping into Header Banner) */}
       <div className="-mt-16 md:-mt-24 relative z-20 px-2 sm:px-4 max-w-6xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
-          {PRICING_PLANS.map((plan) => (
+          {plans.map((plan) => (
             <PricingCard
               key={plan.id}
               plan={plan}
