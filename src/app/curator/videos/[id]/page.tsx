@@ -19,6 +19,7 @@ import {
   Clock,
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   ChevronRight,
   Home,
   Film,
@@ -730,6 +731,7 @@ function CuratorStudioWorkspaceContent() {
   const [activeTab, setActiveTab] = useState<"info" | "studio">("info");
   const [activeMediaSubTab, setActiveMediaSubTab] = useState<"video" | "audio">("video");
   const [isJsonViewerOpen, setIsJsonViewerOpen] = useState(false);
+  const [infoStep, setInfoStep] = useState<1 | 2 | 3>(1);
 
   // Character Roster State (Flow 4: Imitation / Collaborative Shadowing)
   const [characters, setCharacters] = useState<CharacterSpeaker[]>([]);
@@ -1427,7 +1429,13 @@ function CuratorStudioWorkspaceContent() {
         aria-label="Breadcrumb"
         className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap"
       >
-          <Link href="/curator/requests" className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors mr-2 px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded text-xs font-medium"><ArrowLeft className="w-3.5 h-3.5"/> Quay l?i H? so Request</Link>
+        <Link
+          href="/curator/videos"
+          className="flex items-center gap-1.5 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors mr-2 px-2.5 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-medium"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Quay lại Danh sách Video</span>
+        </Link>
         <Link
           href="/curator/videos"
           className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
@@ -1569,43 +1577,76 @@ function CuratorStudioWorkspaceContent() {
       {activeTab === "info" && (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
           {/* ═══════════════════════════════════════════════════════════════════
-              MAIN TWO-COLUMN CONTENT GRID (7 COLS : 5 COLS)
+              TWO-COLUMN BALANCED LAYOUT (6 COLS : 6 COLS - EQUAL HEIGHT)
+              - Left: Fixed core video profile & key parameters
+              - Right: Progressive review stepper wizard (Step 1 -> 2 -> 3)
+                At Step 3, direct transition to Subtitle Studio
           ═══════════════════════════════════════════════════════════════════ */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* ── LEFT COLUMN (7 COLS): Video Profile & Media Tech Specs ── */}
-            <div className="lg:col-span-7 space-y-6">
-              {/* Card A: Video Core Profile (Matcha Green Border - Slim & Uniform) */}
-              <div className="rounded-2xl p-6 border border-[#5B8267]/40 dark:border-[#5B8267]/45 bg-white dark:bg-[#151f28] shadow-sm space-y-5 transition-all">
-                <div className="flex items-center justify-between gap-3 border-b border-[#5B8267]/20 pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
-                      <Film className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                        Hồ sơ Video &amp; Bối cảnh Học tập
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Bảng dữ liệu: <code className="font-mono text-[11px] text-[#5B8267] font-semibold">videos</code> &amp; <code className="font-mono text-[11px] text-[#5B8267] font-semibold">content_categories</code>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                      {policy.categoryNameVi} ({video.category})
-                    </span>
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                      {video.proficiency}
-                    </span>
-                  </div>
-                </div>
-
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            {/* ── LEFT COLUMN (6 COLS): Fixed Static Core Profile ── */}
+            <div className="lg:col-span-6 flex flex-col">
+              <div className="rounded-2xl p-6 border border-[#5B8267]/40 dark:border-[#5B8267]/45 bg-white dark:bg-[#151f28] shadow-sm flex flex-col justify-between h-full space-y-5 transition-all">
+                {/* Header */}
                 <div className="space-y-4">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  <div className="flex items-center justify-between gap-3 border-b border-[#5B8267]/20 pb-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
+                        <Film className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                          Hồ sơ Video &amp; Bối cảnh Học tập
+                        </h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Bảng dữ liệu: <code className="font-mono text-[11px] text-[#5B8267] font-semibold">videos</code> &amp; <code className="font-mono text-[11px] text-[#5B8267] font-semibold">content_categories</code> (Cố định)
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                        {policy.categoryNameVi} ({video.category})
+                      </span>
+                      <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                        {video.proficiency}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Video Thumbnail Snapshot Banner */}
+                  {video.thumbnailUrl && (
+                    <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 group aspect-video max-h-48 w-full">
+                      <img
+                        src={video.thumbnailUrl}
+                        alt={video.title}
+                        className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300 opacity-90"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none" />
+                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-xs text-white text-[11px] font-mono font-medium">
+                        <Clock className="w-3 h-3 text-amber-400" />
+                        <span>{video.durationFormatted}</span>
+                      </div>
+                      <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] text-white">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-[#5B8267]/90 text-white font-mono font-bold text-[10px]">
+                            {mediaMeta.resolution.split(" ")[0]}
+                          </span>
+                          <span className="text-slate-300 font-mono text-[10px] hidden sm:inline">
+                            {mediaMeta.videoCodec.split(" ")[0]} • {mediaMeta.fps} fps
+                          </span>
+                        </div>
+                        <span className="font-mono text-emerald-400 font-bold text-[11px]">
+                          ASR {video.asrConfidence}% ✓
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Title & Description */}
+                  <div className="space-y-2">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
                       {video.title}
                     </h3>
-                    <p className="text-xs text-slate-700 dark:text-slate-300 mt-2 leading-relaxed bg-[#5B8267]/5 dark:bg-[#5B8267]/10 p-3.5 rounded-xl border border-[#5B8267]/25">
+                    <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed bg-[#5B8267]/5 dark:bg-[#5B8267]/10 p-3.5 rounded-xl border border-[#5B8267]/25">
                       {video.description || "Video phục vụ học ngữ cảnh giao tiếp thực tế với chú giải phụ đề thông minh Furigana và phân tích cấu trúc ngữ pháp Bunsetsu đa cấp độ."}
                     </p>
                   </div>
@@ -1622,7 +1663,7 @@ function CuratorStudioWorkspaceContent() {
                   </div>
 
                   {/* Uploader & Metadata Details */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
                     <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-[#5B8267]/25">
                       <div className="w-10 h-10 rounded-full bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden border border-[#5B8267]/30">
                         {video.uploaderAvatar ? (
@@ -1646,7 +1687,7 @@ function CuratorStudioWorkspaceContent() {
                       </div>
                     </div>
 
-                    <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-[#5B8267]/25 text-xs">
+                    <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-[#5B8267]/25 text-xs">
                       <div className="flex justify-between items-center">
                         <span className="text-slate-400 flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5" />
@@ -1661,7 +1702,7 @@ function CuratorStudioWorkspaceContent() {
                           <ExternalLink className="w-3.5 h-3.5" />
                           Nguồn tệp:
                         </span>
-                        <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[140px]" title={video.sourceOrigin || "Tải lên tệp cục bộ"}>
+                        <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[130px]" title={video.sourceOrigin || "Tải lên tệp cục bộ"}>
                           {video.sourceOrigin || "Tải lên tệp cục bộ"}
                         </span>
                       </div>
@@ -1676,387 +1717,548 @@ function CuratorStudioWorkspaceContent() {
                       </div>
                     </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Card B: Media Assets & Technical Pipeline (Indigo Border - Slim & Uniform) */}
-              <div className="rounded-2xl p-6 border border-indigo-400/40 dark:border-indigo-500/45 bg-white dark:bg-[#151f28] shadow-sm space-y-5 transition-all">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-500/20 pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                      <HardDrive className="w-4 h-4" />
+                  {/* Video key metric pills */}
+                  <div className="grid grid-cols-3 gap-2.5 text-center text-xs pt-1">
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-[#5B8267]/20">
+                      <span className="text-[11px] text-slate-400 block">Thời lượng</span>
+                      <strong className="font-mono text-slate-800 dark:text-slate-200 text-xs sm:text-sm">{video.durationFormatted}</strong>
                     </div>
-                    <div>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                        Thông số Kỹ thuật Media Assets &amp; Pipeline Lưu trữ
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Bảng dữ liệu: <code className="font-mono text-[11px] text-indigo-500 font-semibold">video_media_assets</code> (Audio Extraction &amp; Waveform)
-                      </p>
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-[#5B8267]/20">
+                      <span className="text-[11px] text-slate-400 block">Độ tin cậy ASR</span>
+                      <strong className="font-mono text-[#5B8267] text-xs sm:text-sm">{video.asrConfidence}%</strong>
                     </div>
-                  </div>
-
-                  {/* Sub-tab switcher */}
-                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#0e161e] p-1 rounded-xl self-start sm:self-auto border border-indigo-400/30">
-                    <button
-                      type="button"
-                      onClick={() => setActiveMediaSubTab("video")}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all min-h-[36px] ${
-                        activeMediaSubTab === "video"
-                          ? "bg-indigo-600 text-white shadow-xs font-bold"
-                          : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
-                      }`}
-                    >
-                      📹 Luồng Video (Visual)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveMediaSubTab("audio")}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all min-h-[36px] ${
-                        activeMediaSubTab === "audio"
-                          ? "bg-indigo-600 text-white shadow-xs font-bold"
-                          : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
-                      }`}
-                    >
-                      🎙️ Luồng Audio ASR (16kHz WAV)
-                    </button>
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-[#5B8267]/20">
+                      <span className="text-[11px] text-slate-400 block">Độ trễ mốc</span>
+                      <strong className="font-mono text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">{video.syncLatencyMs}ms</strong>
+                    </div>
                   </div>
                 </div>
 
-                {/* Sub-tab 1: Video Specs */}
-                {activeMediaSubTab === "video" && (
-                  <div className="space-y-4 animate-in fade-in duration-150">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 text-xs">
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Độ phân giải:</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.resolution}</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Tỉ lệ khung hình:</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.aspectRatio}</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Tốc độ khung hình (FPS):</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.fps} fps (CBR)</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Bộ giải mã Video (Codec):</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.videoCodec}</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Băng thông (Bitrate):</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.videoBitrate}</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Dung lượng tệp video:</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.fileSizeFormatted}</strong>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Sub-tab 2: Audio Specs */}
-                {activeMediaSubTab === "audio" && (
-                  <div className="space-y-4 animate-in fade-in duration-150">
-                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-                      <Radio className="w-4 h-4 shrink-0 text-emerald-600" />
-                      <span>
-                        <strong>Chuẩn hóa ASR 16,000Hz:</strong> Luồng âm thanh được tự động tách bằng FFmpeg thành định dạng Mono 16kHz WAV để loại bỏ tạp âm pha và tối ưu hóa tốc độ suy luận của Whisper Large-v3.
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 text-xs">
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Tần số lấy mẫu (Sample Rate):</span>
-                        <strong className="text-emerald-600 dark:text-emerald-400 font-mono mt-0.5 block">{mediaMeta.audioSampleRate}</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Kênh âm thanh (Channels):</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.audioChannels}</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Bộ mã hóa Audio:</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.audioCodec}</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Băng thông âm thanh:</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.audioBitrate}</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Điểm trích xuất sóng âm:</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.waveformPeaksCount} peaks</strong>
-                      </div>
-                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
-                        <span className="text-slate-400 block text-[11px]">Dải động &amp; VAD:</span>
-                        <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.dynamicRange}</strong>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Storage & CDN Edge Details */}
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-indigo-400/25 text-xs space-y-2">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span className="text-slate-400 flex items-center gap-1.5">
-                      <Database className="w-3.5 h-3.5 text-indigo-500" />
-                      Storage Bucket: <strong className="text-slate-700 dark:text-slate-300 font-mono">{mediaMeta.storageBucket}</strong>
-                    </span>
-                    <span className="text-slate-400 flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                      CDN Edge: <strong className="text-slate-700 dark:text-slate-300 font-mono">{mediaMeta.cdnEdgeNode}</strong>
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-800/80 font-mono text-[11px] text-slate-500">
-                    <span className="truncate">ETag/MD5: {mediaMeta.etagChecksum}</span>
-                    <span className="text-emerald-500 shrink-0 font-sans font-semibold">Integrity Verified ✓</span>
-                  </div>
-                </div>
-
-                {/* Media Action Buttons */}
-                <div className="flex items-center gap-2 flex-wrap pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleCopyText(video.src, "URL CDN Video")}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-400/30 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition-colors min-h-[44px]"
-                  >
-                    <Copy className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Sao chép CDN Video URL</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleCopyText(mediaMeta.audioExtractionUrl, "URL Audio 16kHz WAV")}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-400/35 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors min-h-[44px]"
-                  >
-                    <FileAudio className="w-3.5 h-3.5" />
-                    <span>Tải Audio 16kHz WAV</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => showToast("Đang kết xuất tệp JSON mẫu biên độ sóng Waveform Peaks...")}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-400/30 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition-colors min-h-[44px]"
-                  >
-                    <Activity className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Tải Waveform Peaks JSON</span>
-                  </button>
+                {/* Left card pinned footnote */}
+                <div className="p-3 rounded-xl bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border border-[#5B8267]/20 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2 mt-2">
+                  <Bookmark className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                  <span>Hồ sơ video được ghim cố định làm căn cứ đối chiếu chuẩn trong suốt quá trình curator duyệt các bước bên phải.</span>
                 </div>
               </div>
             </div>
 
-            {/* ── RIGHT COLUMN (5 COLS): AI Policy, Linguistic Metrics & Audit ── */}
-            <div className="lg:col-span-5 space-y-6">
-              {/* Card C: AI Processing Policy (Amber Border - Slim & Uniform) */}
-              <div className="rounded-2xl p-6 border border-amber-400/40 dark:border-amber-500/45 bg-white dark:bg-[#151f28] shadow-sm space-y-5 transition-all">
-                <div className="flex items-center justify-between gap-3 border-b border-amber-500/20 pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                      <Sliders className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                        Chính sách Xử lý AI Áp dụng
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Bảng dữ liệu: <code className="font-mono text-[11px] text-amber-600 font-semibold">processing_policies</code>
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25">
-                    {policy.policyCode}
-                  </span>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800 dark:text-white">
-                      {policy.policyName}
-                    </h3>
+            {/* ── RIGHT COLUMN (6 COLS): Progressive Review Stepper Wizard ── */}
+            <div className="lg:col-span-6 flex flex-col">
+              <div className="rounded-2xl p-6 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-sm flex flex-col justify-between h-full space-y-5 transition-all">
+                {/* Stepper Wizard Top Navigation Bar */}
+                <div className="space-y-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-slate-500 dark:text-slate-400">Tiến trình kiểm định thông tin:</span>
+                    <span className="text-[#5B8267] dark:text-[#7ba989] font-mono">Bước {infoStep}/3</span>
                   </div>
 
-                  {/* ASR Config Block */}
-                  <div className="p-3.5 rounded-xl bg-emerald-500/5 dark:bg-[#0e161e] border border-emerald-500/25 space-y-2 text-xs">
-                    <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200">
-                      <span className="flex items-center gap-1.5">
-                        <Cpu className="w-3.5 h-3.5 text-emerald-500" />
-                        Nhận diện giọng nói (ASR Engine)
-                      </span>
-                      <span className="font-mono text-[#5B8267] font-bold">{policy.asrEngine}</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-500 pt-1 border-t border-emerald-500/15">
-                      <div>Temperature: <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.asrTemperature}</strong> (Argmax)</div>
-                      <div>Beam Size: <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.asrBeamSize}</strong> candidates</div>
-                      <div>Căn mốc Fast-DTW: <strong className="text-emerald-600 font-mono font-semibold">{policy.fastDtwLatency}</strong></div>
-                      <div>Lọc âm VAD: <strong className="text-slate-700 dark:text-slate-300 font-mono">Silero VAD v4</strong></div>
-                    </div>
-                    <div className="pt-1.5 border-t border-emerald-500/15 text-[11px]">
-                      <span className="text-slate-400 block mb-0.5">Prompt mồi ngữ cảnh (Initial Prompt):</span>
-                      <p className="font-japanese text-xs bg-white dark:bg-[#151f28] p-2 rounded-lg border border-amber-400/25 text-slate-800 dark:text-slate-200">
-                        {policy.initialPrompt}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* NLP & Linguistic Engine Block */}
-                  <div className="p-3.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25 space-y-2 text-xs">
-                    <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200">
-                      <span className="flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                        Phân tích Cú pháp (NLP Engine)
-                      </span>
-                      <span className="font-mono text-indigo-600 dark:text-indigo-400 font-bold">{policy.nlpEngine}</span>
-                    </div>
-                    <div className="space-y-1 text-[11px] text-slate-500 pt-1 border-t border-indigo-400/15">
-                      <div className="flex justify-between">
-                        <span>Bộ tách từ (Tokenizer):</span>
-                        <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.tokenizer}</strong>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Từ điển cơ sở:</span>
-                        <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.dictionary}</strong>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Sinh Furigana:</span>
-                        <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.furiganaEngine}</strong>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Mô hình cây phụ thuộc:</span>
-                        <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.bunsetsuChunker}</strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Slang & Sensitivity Guardrails */}
-                  <div className="p-3 rounded-xl bg-amber-500/5 dark:bg-[#0e161e] border border-amber-400/25 text-xs space-y-1.5">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-500">Độ nhạy từ lóng / Giới trẻ:</span>
-                      <span className="font-semibold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded text-[11px]">
-                        {policy.slangSensitivity} (Wakamono Kotoba)
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-500">Xử lý phương ngữ (Dialect):</span>
-                      <span className="font-medium text-slate-700 dark:text-slate-300 text-[11px]">
-                        {policy.dialectHandling}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-500">Bộ lọc từ nhạy cảm:</span>
-                      <span className="font-medium text-slate-700 dark:text-slate-300 text-[11px]">
-                        {policy.profanityFilter}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Card D: Linguistic Analytics (Teal Border - Slim & Uniform) */}
-              <div className="rounded-2xl p-6 border border-teal-400/40 dark:border-teal-500/45 bg-white dark:bg-[#151f28] shadow-sm space-y-5 transition-all">
-                <div className="flex items-center justify-between gap-3 border-b border-teal-500/20 pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-                      <BarChart3 className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                        Đo lường Ngôn ngữ học &amp; Độ khó
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Thống kê phân bố từ vựng &amp; tốc độ phát âm
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  {/* JLPT Ratio Progress bar */}
-                  <div>
-                    <div className="flex justify-between items-center text-xs mb-1.5">
-                      <span className="text-slate-600 dark:text-slate-400 font-medium">Phân bố cấp độ JLPT của từ vựng:</span>
-                      <span className="font-mono text-[11px] text-slate-500">N5: 68% • N4: 22% • N3: 10%</span>
-                    </div>
-                    <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex border border-teal-400/20">
-                      <div
-                        style={{ width: `${metrics.vocabularyJlptRatio.n5}%` }}
-                        className="bg-[#5B8267] h-full"
-                        title={`N5: ${metrics.vocabularyJlptRatio.n5}%`}
-                      />
-                      <div
-                        style={{ width: `${metrics.vocabularyJlptRatio.n4}%` }}
-                        className="bg-blue-500 h-full"
-                        title={`N4: ${metrics.vocabularyJlptRatio.n4}%`}
-                      />
-                      <div
-                        style={{ width: `${metrics.vocabularyJlptRatio.n3}%` }}
-                        className="bg-purple-500 h-full"
-                        title={`N3: ${metrics.vocabularyJlptRatio.n3}%`}
-                      />
-                    </div>
-                    <div className="flex items-center gap-4 text-[11px] text-slate-500 mt-2">
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#5B8267]" /> N5 (Cơ bản)
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-blue-500" /> N4 (Sơ trung cấp)
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-purple-500" /> N3 (Trung cấp)
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Quantitative Stats */}
-                  <div className="grid grid-cols-2 gap-3 text-xs pt-1">
-                    <div className="p-3 rounded-xl bg-teal-500/5 dark:bg-[#0e161e] border border-teal-400/25">
-                      <span className="text-slate-400 block text-[11px]">Tốc độ phát âm (WPM):</span>
-                      <strong className="text-slate-900 dark:text-slate-100 font-mono text-sm mt-0.5 block">
-                        {metrics.speechRateCpm} ký tự/phút
-                      </strong>
-                      <span className="text-[10px] text-emerald-600 block mt-0.5 font-medium">Tốc độ tiêu chuẩn cho người học</span>
-                    </div>
-                    <div className="p-3 rounded-xl bg-amber-500/5 dark:bg-[#0e161e] border border-amber-400/25">
-                      <span className="text-slate-400 block text-[11px]">Cảnh báo trôi mốc (Drift):</span>
-                      <strong className={`font-mono text-sm mt-0.5 block ${metrics.driftIssuesCount > 0 ? "text-amber-500" : "text-emerald-500"}`}>
-                        {metrics.driftIssuesCount} câu lệch &gt; 300ms
-                      </strong>
-                      <span className="text-[10px] text-slate-400 block mt-0.5">Đã gắn cờ kiểm tra ở Studio</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Card E: Audit Trail / Processing Pipeline Timeline (Purple Border - Slim & Uniform) */}
-              <div className="rounded-2xl p-6 border border-purple-400/40 dark:border-purple-500/45 bg-white dark:bg-[#151f28] shadow-sm space-y-4 transition-all">
-                <div className="flex items-center justify-between gap-3 border-b border-purple-500/20 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Workflow className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Tiến trình Xử lý Tự động (Audit Trail)
-                    </h3>
-                  </div>
-                  <span className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold bg-purple-500/10 px-2 py-0.5 rounded">5/5 Hoàn thành</span>
-                </div>
-
-                <div className="space-y-3 pt-1">
-                  {timeline.map((step, idx) => (
-                    <div key={step.id} className="flex items-start gap-3 text-xs relative p-2.5 rounded-xl bg-purple-500/5 dark:bg-[#0e161e] border border-purple-400/20">
-                      {idx !== timeline.length - 1 && (
-                        <div className="absolute left-[21px] top-9 bottom-[-14px] w-0.5 bg-purple-500/25 dark:bg-purple-500/20 z-0" />
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInfoStep(1)}
+                      className={`flex items-center justify-center gap-1.5 p-2 rounded-xl text-xs font-semibold transition-all border ${
+                        infoStep === 1
+                          ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                          : infoStep > 1
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                          : "bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                      }`}
+                    >
+                      {infoStep > 1 ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      ) : (
+                        <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px] font-mono shrink-0">1</span>
                       )}
-                      <div className="w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0 z-10">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="text-slate-800 dark:text-slate-200">{step.title}</strong>
-                          <span className="text-[10px] text-slate-400 font-mono">{step.time}</span>
+                      <span className="truncate">Cấu hình AI</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setInfoStep(2)}
+                      className={`flex items-center justify-center gap-1.5 p-2 rounded-xl text-xs font-semibold transition-all border ${
+                        infoStep === 2
+                          ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                          : infoStep > 2
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                          : "bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                      }`}
+                    >
+                      {infoStep > 2 ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      ) : (
+                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono shrink-0 ${infoStep === 2 ? "bg-white/20" : "bg-slate-200 dark:bg-slate-700"}`}>2</span>
+                      )}
+                      <span className="truncate">Đo lường Ngôn ngữ</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setInfoStep(3)}
+                      className={`flex items-center justify-center gap-1.5 p-2 rounded-xl text-xs font-semibold transition-all border ${
+                        infoStep === 3
+                          ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                          : "bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                      }`}
+                    >
+                      <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-mono shrink-0 ${infoStep === 3 ? "bg-white/20" : "bg-slate-200 dark:bg-slate-700"}`}>3</span>
+                      <span className="truncate">Kỹ thuật &amp; Audit</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* ── STEP 1 CONTENT: AI Processing Policy ── */}
+                {infoStep === 1 && (
+                  <div className="space-y-4 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between gap-3 border-b border-amber-500/20 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                          <Sliders className="w-4 h-4" />
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          {step.detail}
-                        </p>
+                        <div>
+                          <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                            Bước 1: Chính sách Xử lý AI Áp dụng
+                          </h2>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Bảng dữ liệu: <code className="font-mono text-[11px] text-amber-600 font-semibold">processing_policies</code>
+                          </p>
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25">
+                        {policy.policyCode}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3.5">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-800 dark:text-white">
+                          {policy.policyName}
+                        </h3>
+                      </div>
+
+                      {/* ASR Config Block */}
+                      <div className="p-3.5 rounded-xl bg-emerald-500/5 dark:bg-[#0e161e] border border-emerald-500/25 space-y-2 text-xs">
+                        <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200">
+                          <span className="flex items-center gap-1.5">
+                            <Cpu className="w-3.5 h-3.5 text-emerald-500" />
+                            Nhận diện giọng nói (ASR Engine)
+                          </span>
+                          <span className="font-mono text-[#5B8267] font-bold">{policy.asrEngine}</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-500 pt-1 border-t border-emerald-500/15">
+                          <div>Temperature: <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.asrTemperature}</strong> (Argmax)</div>
+                          <div>Beam Size: <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.asrBeamSize}</strong> candidates</div>
+                          <div>Căn mốc Fast-DTW: <strong className="text-emerald-600 font-mono font-semibold">{policy.fastDtwLatency}</strong></div>
+                          <div>Lọc âm VAD: <strong className="text-slate-700 dark:text-slate-300 font-mono">Silero VAD v4</strong></div>
+                        </div>
+                        <div className="pt-1.5 border-t border-emerald-500/15 text-[11px]">
+                          <span className="text-slate-400 block mb-0.5">Prompt mồi ngữ cảnh (Initial Prompt):</span>
+                          <p className="font-japanese text-xs bg-white dark:bg-[#151f28] p-2 rounded-lg border border-amber-400/25 text-slate-800 dark:text-slate-200">
+                            {policy.initialPrompt}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* NLP & Linguistic Engine Block */}
+                      <div className="p-3.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25 space-y-2 text-xs">
+                        <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200">
+                          <span className="flex items-center gap-1.5">
+                            <Layers className="w-3.5 h-3.5 text-indigo-500" />
+                            Phân tích Cú pháp (NLP Engine)
+                          </span>
+                          <span className="font-mono text-indigo-600 dark:text-indigo-400 font-bold">{policy.nlpEngine}</span>
+                        </div>
+                        <div className="space-y-1 text-[11px] text-slate-500 pt-1 border-t border-indigo-400/15">
+                          <div className="flex justify-between">
+                            <span>Bộ tách từ (Tokenizer):</span>
+                            <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.tokenizer}</strong>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Từ điển cơ sở:</span>
+                            <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.dictionary}</strong>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Sinh Furigana:</span>
+                            <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.furiganaEngine}</strong>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Mô hình cây phụ thuộc:</span>
+                            <strong className="text-slate-700 dark:text-slate-300 font-mono">{policy.bunsetsuChunker}</strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Slang & Sensitivity Guardrails */}
+                      <div className="p-3 rounded-xl bg-amber-500/5 dark:bg-[#0e161e] border border-amber-400/25 text-xs space-y-1.5">
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500">Độ nhạy từ lóng / Giới trẻ:</span>
+                          <span className="font-semibold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded text-[11px]">
+                            {policy.slangSensitivity} (Wakamono Kotoba)
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500">Xử lý phương ngữ (Dialect):</span>
+                          <span className="font-medium text-slate-700 dark:text-slate-300 text-[11px]">
+                            {policy.dialectHandling}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500">Bộ lọc từ nhạy cảm:</span>
+                          <span className="font-medium text-slate-700 dark:text-slate-300 text-[11px]">
+                            {policy.profanityFilter}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  ))}
+                  </div>
+                )}
+
+                {/* ── STEP 2 CONTENT: Linguistic Metrics & Analytics ── */}
+                {infoStep === 2 && (
+                  <div className="space-y-4 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between gap-3 border-b border-teal-500/20 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                          <BarChart3 className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                            Bước 2: Đo lường Ngôn ngữ học &amp; Độ khó
+                          </h2>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Thống kê phân bố từ vựng &amp; tốc độ phát âm
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3.5">
+                      {/* JLPT Ratio Progress bar */}
+                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-teal-400/25 space-y-2">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-slate-600 dark:text-slate-400 font-medium">Phân bố cấp độ JLPT từ vựng:</span>
+                          <span className="font-mono text-[11px] text-slate-500">N5: 68% • N4: 22% • N3: 10%</span>
+                        </div>
+                        <div className="h-3 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex border border-teal-400/20">
+                          <div
+                            style={{ width: `${metrics.vocabularyJlptRatio.n5}%` }}
+                            className="bg-[#5B8267] h-full"
+                            title={`N5: ${metrics.vocabularyJlptRatio.n5}%`}
+                          />
+                          <div
+                            style={{ width: `${metrics.vocabularyJlptRatio.n4}%` }}
+                            className="bg-blue-500 h-full"
+                            title={`N4: ${metrics.vocabularyJlptRatio.n4}%`}
+                          />
+                          <div
+                            style={{ width: `${metrics.vocabularyJlptRatio.n3}%` }}
+                            className="bg-purple-500 h-full"
+                            title={`N3: ${metrics.vocabularyJlptRatio.n3}%`}
+                          />
+                        </div>
+                        <div className="flex items-center gap-4 text-[11px] text-slate-500 pt-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-[#5B8267]" /> N5 (Cơ bản)
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-blue-500" /> N4 (Sơ trung cấp)
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-purple-500" /> N3 (Trung cấp)
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Quantitative Stats */}
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div className="p-3 rounded-xl bg-teal-500/5 dark:bg-[#0e161e] border border-teal-400/25">
+                          <span className="text-slate-400 block text-[11px]">Tốc độ phát âm (WPM):</span>
+                          <strong className="text-slate-900 dark:text-slate-100 font-mono text-sm mt-0.5 block">
+                            {metrics.speechRateCpm} ký tự/phút
+                          </strong>
+                          <span className="text-[10px] text-emerald-600 block mt-0.5 font-medium">Tốc độ tiêu chuẩn cho người học</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-amber-500/5 dark:bg-[#0e161e] border border-amber-400/25">
+                          <span className="text-slate-400 block text-[11px]">Cảnh báo trôi mốc (Drift):</span>
+                          <strong className={`font-mono text-sm mt-0.5 block ${metrics.driftIssuesCount > 0 ? "text-amber-500" : "text-emerald-500"}`}>
+                            {metrics.driftIssuesCount} câu lệch &gt; 300ms
+                          </strong>
+                          <span className="text-[10px] text-slate-400 block mt-0.5">Đã gắn cờ kiểm tra ở Studio</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800">
+                          <span className="text-slate-400 block text-[11px]">Tổng số Tokens phân tích:</span>
+                          <strong className="text-slate-900 dark:text-slate-100 font-mono text-sm mt-0.5 block">
+                            {metrics.totalTokens || 128} tokens
+                          </strong>
+                          <span className="text-[10px] text-slate-400 block mt-0.5">Đã gán nhãn POS &amp; Furigana</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800">
+                          <span className="text-slate-400 block text-[11px]">Cụm cú pháp Bunsetsu:</span>
+                          <strong className="text-slate-900 dark:text-slate-100 font-mono text-sm mt-0.5 block">
+                            {metrics.totalBunsetsu || 42} cụm
+                          </strong>
+                          <span className="text-[10px] text-slate-400 block mt-0.5">Cấu trúc cây phụ thuộc hoàn tất</span>
+                        </div>
+                      </div>
+
+                      {/* Learning Readiness & Characters Status */}
+                      <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25 text-xs space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Đơn vị Học tập (Flashcard):</span>
+                          <span className="font-semibold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded text-[11px]">
+                            {approvedLearningUnitsCount} / {cues.length} câu đã đạt chuẩn
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Kịch bản Luyện nói &amp; Nhân vật:</span>
+                          <span className="font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded text-[11px]">
+                            {characters.length} nhân vật ({unassignedCount} câu chưa gán)
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── STEP 3 CONTENT: Media Assets & Technical Pipeline Audit ── */}
+                {infoStep === 3 && (
+                  <div className="space-y-4 animate-in fade-in duration-150">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-500/20 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                          <HardDrive className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                            Bước 3: Kỹ thuật Media &amp; Audit Pipeline
+                          </h2>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Bảng dữ liệu: <code className="font-mono text-[11px] text-indigo-500 font-semibold">video_media_assets</code>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Sub-tab switcher */}
+                      <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#0e161e] p-1 rounded-xl self-start sm:self-auto border border-indigo-400/30">
+                        <button
+                          type="button"
+                          onClick={() => setActiveMediaSubTab("video")}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all min-h-[34px] ${
+                            activeMediaSubTab === "video"
+                              ? "bg-indigo-600 text-white shadow-xs font-bold"
+                              : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+                          }`}
+                        >
+                          📹 Luồng Video
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveMediaSubTab("audio")}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all min-h-[34px] ${
+                            activeMediaSubTab === "audio"
+                              ? "bg-indigo-600 text-white shadow-xs font-bold"
+                              : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+                          }`}
+                        >
+                          🎙️ Audio 16kHz
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3.5">
+                      {/* Sub-tab 1: Video Specs */}
+                      {activeMediaSubTab === "video" && (
+                        <div className="space-y-3 animate-in fade-in duration-150">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Độ phân giải:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.resolution}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Tỉ lệ khung hình:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.aspectRatio}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Tốc độ FPS:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.fps} fps</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Codec Video:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.videoCodec}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Băng thông (Bitrate):</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.videoBitrate}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Dung lượng tệp:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.fileSizeFormatted}</strong>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Sub-tab 2: Audio Specs */}
+                      {activeMediaSubTab === "audio" && (
+                        <div className="space-y-3 animate-in fade-in duration-150">
+                          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                            <Radio className="w-4 h-4 shrink-0 text-emerald-600" />
+                            <span>
+                              <strong>Chuẩn hóa ASR 16kHz:</strong> Luồng âm thanh được downmix Mono 16kHz WAV để tối ưu Whisper Large-v3.
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Tần số lấy mẫu:</span>
+                              <strong className="text-emerald-600 dark:text-emerald-400 font-mono mt-0.5 block">{mediaMeta.audioSampleRate}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Kênh âm thanh:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.audioChannels}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Bộ mã hóa:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.audioCodec}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Băng thông Audio:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.audioBitrate}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Waveform Peaks:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.waveformPeaksCount} peaks</strong>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-indigo-500/5 dark:bg-[#0e161e] border border-indigo-400/25">
+                              <span className="text-slate-400 block text-[11px]">Dải động &amp; VAD:</span>
+                              <strong className="text-slate-900 dark:text-slate-100 font-mono mt-0.5 block">{mediaMeta.dynamicRange}</strong>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Storage & CDN Edge Details */}
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-indigo-400/25 text-xs space-y-1.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                          <span className="text-slate-400 flex items-center gap-1.5">
+                            <Database className="w-3.5 h-3.5 text-indigo-500" />
+                            Bucket: <strong className="text-slate-700 dark:text-slate-300 font-mono">{mediaMeta.storageBucket}</strong>
+                          </span>
+                          <span className="text-slate-400 flex items-center gap-1.5">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                            CDN Edge: <strong className="text-slate-700 dark:text-slate-300 font-mono">{mediaMeta.cdnEdgeNode}</strong>
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-800/80 font-mono text-[11px] text-slate-500">
+                          <span className="truncate">ETag: {mediaMeta.etagChecksum}</span>
+                          <span className="text-emerald-500 shrink-0 font-sans font-semibold">Integrity Verified ✓</span>
+                        </div>
+                      </div>
+
+                      {/* Quick Media Action Buttons */}
+                      <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(video.src, "URL CDN Video")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-indigo-400/30 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition-colors min-h-[38px]"
+                        >
+                          <Copy className="w-3.5 h-3.5 text-indigo-500" />
+                          <span>Sao chép CDN URL</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(mediaMeta.audioExtractionUrl, "URL Audio 16kHz WAV")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-indigo-400/35 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors min-h-[38px]"
+                        >
+                          <FileAudio className="w-3.5 h-3.5" />
+                          <span>Tải Audio 16kHz</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => showToast("Đang kết xuất tệp JSON mẫu biên độ sóng Waveform Peaks...")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-indigo-400/30 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition-colors min-h-[38px]"
+                        >
+                          <Activity className="w-3.5 h-3.5 text-indigo-500" />
+                          <span>Waveform JSON</span>
+                        </button>
+                      </div>
+
+                      {/* Audit Trail Timeline */}
+                      <div className="rounded-xl p-3 bg-purple-500/5 dark:bg-[#0e161e] border border-purple-400/25 space-y-2.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                            <Workflow className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                            Tiến trình Xử lý Tự động (Audit Trail)
+                          </span>
+                          <span className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold bg-purple-500/10 px-2 py-0.5 rounded">5/5 Hoàn thành</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {timeline.map((step) => (
+                            <div key={step.id} className="flex items-center justify-between text-xs p-1.5 rounded-lg bg-white dark:bg-[#151f28] border border-purple-400/15">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <span className="font-medium text-slate-700 dark:text-slate-300 truncate text-[11px]">{step.title}</span>
+                              </div>
+                              <span className="text-[10px] text-slate-400 font-mono shrink-0 ml-2">{step.time}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── STEPPER BOTTOM CONTROLS & FINAL STUDIO CTA ── */}
+                <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    disabled={infoStep === 1}
+                    onClick={() => setInfoStep((prev) => Math.max(1, prev - 1) as 1 | 2 | 3)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all min-h-[44px]"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Quay lại {infoStep === 2 ? "Bước 1" : infoStep === 3 ? "Bước 2" : ""}</span>
+                  </button>
+
+                  {infoStep === 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setInfoStep(2)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-semibold shadow-sm hover:shadow transition-all min-h-[44px]"
+                    >
+                      <span>Tiếp tục: Bước 2 (Đo lường Ngôn ngữ)</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
+                  {infoStep === 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setInfoStep(3)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-semibold shadow-sm hover:shadow transition-all min-h-[44px]"
+                    >
+                      <span>Tiếp tục: Bước 3 (Kỹ thuật &amp; Audit)</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
+                  {infoStep === 3 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("studio");
+                        if (typeof window !== "undefined") {
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }
+                      }}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all animate-pulse hover:animate-none min-h-[44px]"
+                    >
+                      <span>🎬 Bắt đầu Kiểm định Phụ đề Studio</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
