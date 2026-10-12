@@ -3,10 +3,12 @@
 import React, { useState } from "react";
 import { Bot, Edit3, Check, X, Camera } from "lucide-react";
 import { UserProfile } from "@/types/profile";
+import { SubscriptionItem } from "@/types/subscription-api";
 import { cn } from "@/lib/utils";
 
 interface ProfileHeaderProps {
   profile: UserProfile;
+  activeSubscription?: SubscriptionItem | null;
   isEditing?: boolean;
   draftName?: string;
   draftBio?: string;
@@ -134,6 +136,7 @@ const CircularProgress: React.FC<{
 
 export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   profile,
+  activeSubscription,
   isEditing = false,
   draftName = profile.name,
   draftBio = profile.bio,
@@ -157,6 +160,69 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     sat: false,
     sun: false,
   });
+
+  const BRAND_COLORS = [
+    "#5B8267",
+    "#2E90D9",
+    "#E8A33D",
+    "#8E44AD",
+    "#E74C3C",
+    "#3498DB",
+  ];
+
+  // Map dữ liệu thật từ activeSubscription.subscriptionUsages
+  const usages = activeSubscription?.subscriptionUsages || [];
+  const metrics =
+    usages.length > 0
+      ? usages.map((usage, idx) => {
+          const title =
+            usage.feature?.name || usage.feature?.code || "Tính năng AI";
+          const used = usage.usedValue || 0;
+          const total = usage.maxValue || 0;
+          const percentage =
+            total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+          const color = BRAND_COLORS[idx % BRAND_COLORS.length];
+
+          // Xác định đơn vị (unit)
+          let unitText = "lượt";
+          const codeUpper = (usage.feature?.code || "").toUpperCase();
+          const nameUpper = (usage.feature?.name || "").toUpperCase();
+          if (codeUpper.includes("VIDEO") || nameUpper.includes("VIDEO")) {
+            unitText = "video";
+          } else if (
+            codeUpper.includes("SHADOWING") ||
+            codeUpper.includes("PRONUNCIATION") ||
+            nameUpper.includes("SHADOWING")
+          ) {
+            unitText = "phút";
+          } else if (codeUpper.includes("QUIZ") || nameUpper.includes("QUIZ")) {
+            unitText = "bài";
+          } else {
+            unitText = "lượt";
+          }
+
+          const remaining = Math.max(0, total - used);
+          const remainingText =
+            total > 0 ? `Còn ${remaining} ${unitText}` : "Không giới hạn";
+          const valueText = total > 0 ? `${used}/${total}` : `${used}`;
+
+          return {
+            id: usage.id || `usage-${idx}`,
+            title,
+            valueText,
+            unitText,
+            used,
+            total,
+            percentage,
+            color,
+            remainingText,
+          };
+        })
+      : AI_CIRCLE_METRICS;
+
+  const periodText = activeSubscription?.endAt
+    ? `Hạn mức đến ${new Date(activeSubscription.endAt).toLocaleDateString("vi-VN")}`
+    : "Hạn mức tháng 10/2026";
 
   return (
     <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#5B8267]/10 via-[#2E90D9]/10 to-[#E8A33D]/10 dark:from-slate-850 dark:via-slate-850 dark:to-slate-900 border border-[#5B8267]/20 dark:border-slate-750 p-6 sm:p-8 shadow-xs">
@@ -283,7 +349,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                     AI Usage Track
                   </h2>
                   <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-                    Hạn mức tháng 10/2026
+                    {periodText}
                   </p>
                 </div>
               </div>
@@ -325,12 +391,12 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               </div>
             </div>
 
-            {/* Bottom row: 3 Circle Graphs cho 3 hạn mức AI (To hơn, thoáng chữ, không bị tràn text) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
-              {AI_CIRCLE_METRICS.map((item) => (
+            {/* Bottom row: Circle Graphs cho các hạn mức AI (Cuộn chuột ngang để xem tất cả chức năng) */}
+            <div className="flex items-center gap-3 w-full overflow-x-auto pb-2 pt-0.5 scrollbar-thin">
+              {metrics.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-white/90 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-3.5 sm:p-4 flex items-center gap-3.5 shadow-2xs hover:shadow-xs transition-all"
+                  className="bg-white/90 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-3.5 sm:p-4 flex items-center gap-3.5 shadow-2xs hover:shadow-xs transition-all min-w-[240px] sm:min-w-[260px] md:min-w-[280px] shrink-0"
                 >
                   <CircularProgress
                     size={58}
@@ -342,7 +408,10 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                   />
 
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                    <h4
+                      className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug truncate"
+                      title={item.title}
+                    >
                       {item.title}
                     </h4>
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[11px]">

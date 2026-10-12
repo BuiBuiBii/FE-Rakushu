@@ -13,7 +13,8 @@ import {
   AVATAR_OPTIONS,
 } from "@/services/profile-data";
 import { UserProfile, JLPTLevel, LearnerProfileResponse, CreateProfileRequest } from "@/types/profile";
-import { profileApi } from "@/api";
+import { SubscriptionItem } from "@/types/subscription-api";
+import { profileApi, subscriptionApi } from "@/api";
 import { Loader2 } from "lucide-react";
 
 const INITIAL_EMPTY_PROFILE: UserProfile = {
@@ -38,6 +39,7 @@ export default function ProfilePage() {
   const [draftProfile, setDraftProfile] = useState<UserProfile>(INITIAL_EMPTY_PROFILE);
   const [recentVideos] = useState(MOCK_RECENT_VIDEOS);
   const [activeTab, setActiveTab] = useState<ProfileTabId>("profile");
+  const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
 
   // Trạng thái nạp dữ liệu thật & lưu thay đổi
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -61,9 +63,16 @@ export default function ProfilePage() {
     }, 3000);
   };
 
-  // Nạp dữ liệu hồ sơ thực tế từ Backend API
+  // Nạp dữ liệu hồ sơ thực tế & gói đăng ký từ Backend API
   useEffect(() => {
     let isMounted = true;
+    subscriptionApi
+      .getActiveSubscription()
+      .then((sub) => {
+        if (isMounted) setActiveSubscription(sub);
+      })
+      .catch((err) => console.error("Lỗi khi tải gói đăng ký cá nhân:", err));
+
     const fetchRealProfile = async () => {
       try {
         setIsLoading(true);
@@ -260,6 +269,7 @@ export default function ProfilePage() {
       {/* 1. Profile Header Banner: hiển thị tĩnh ban đầu, sửa trực tiếp khi ấn Chỉnh sửa */}
       <ProfileHeader
         profile={profile}
+        activeSubscription={activeSubscription}
         isEditing={isEditing}
         draftName={draftProfile.name}
         draftBio={draftProfile.bio}
