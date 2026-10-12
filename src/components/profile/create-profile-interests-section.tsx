@@ -19,7 +19,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { JLPTLevel } from "@/types/profile";
+import { JLPTLevel, ContentCategoryItem } from "@/types/profile";
 
 export interface CategoryItem {
   id: string;
@@ -472,49 +472,83 @@ export const CATEGORIES_WITH_CONTENT: CategoryItem[] = [
 ];
 
 interface CreateProfileInterestsSectionProps {
+  categories?: ContentCategoryItem[];
   selectedInterests: string[];
   onToggleInterest: (interestId: string) => void;
 }
 
 export function CreateProfileInterestsSection({
+  categories,
   selectedInterests,
   onToggleInterest,
 }: CreateProfileInterestsSectionProps) {
+  // Merge categories từ API backend với nội dung preview series & videos
+  const mergedCategories = React.useMemo(() => {
+    if (!categories || categories.length === 0) return CATEGORIES_WITH_CONTENT;
+
+    return categories.map((cat, idx) => {
+      const curated = CATEGORIES_WITH_CONTENT.find(
+        (c) => c.code.toUpperCase() === (cat.code || "").toUpperCase()
+      );
+
+      const fallbackColors = ["#E8A33D", "#2E90D9", "#5B8267", "#7C3AED", "#BE123C", "#0D9488", "#0284C7"];
+      const fallbackIcons = ["🎬", "📺", "📹", "💼", "⛩️", "🌿", "🔬"];
+
+      return {
+        id: cat.id, // ID thật (UUID) từ backend
+        code: cat.code,
+        nameJa: cat.japaneseName || curated?.nameJa || "",
+        nameVi: cat.name || curated?.nameVi || "",
+        description: cat.description || curated?.description || "",
+        badgeColor: curated?.badgeColor || fallbackColors[idx % fallbackColors.length],
+        icon: curated?.icon || fallbackIcons[idx % fallbackIcons.length],
+        totalVideosCount: curated?.totalVideosCount || 20,
+        series: curated?.series || [],
+        videos: curated?.videos || [],
+      };
+    });
+  }, [categories]);
+
   // Thể loại đang được xem nội dung chi tiết ở cột phải (mặc định lấy cái đầu tiên)
-  const [activeCategoryCode, setActiveCategoryCode] = useState<string>(() => {
+  const [activeCategoryId, setActiveCategoryId] = useState<string>(() => {
     if (selectedInterests.length > 0) return selectedInterests[0];
-    return CATEGORIES_WITH_CONTENT[0].code;
+    return mergedCategories[0]?.id || "c1";
   });
+
+  // Tự động đồng bộ active category nếu danh sách mergedCategories thay đổi
+  React.useEffect(() => {
+    if (mergedCategories.length > 0 && !mergedCategories.some((c) => c.id === activeCategoryId)) {
+      setActiveCategoryId(mergedCategories[0].id);
+    }
+  }, [mergedCategories, activeCategoryId]);
 
   // Tab cột phải: "videos" hoặc "series"
   const [activeTab, setActiveTab] = useState<"videos" | "series">("videos");
 
   // Dữ liệu của thể loại đang được xem ở cột phải
   const activeCategory =
-    CATEGORIES_WITH_CONTENT.find((c) => c.code === activeCategoryCode) ||
+    mergedCategories.find((c) => c.id === activeCategoryId) ||
+    mergedCategories[0] ||
     CATEGORIES_WITH_CONTENT[0];
 
-  // Kiểm tra thể loại đang xem đã được thêm vào sở thích chưa
-  const isActiveCategorySelected = selectedInterests.includes(activeCategory.code);
-
   // Khi click vào thẻ ở cột trái: CHỈ XEM TRƯỚC NỘI DUNG, KHÔNG TỰ ĐỘNG THÊM
-  const handlePreviewCategory = (code: string) => {
-    setActiveCategoryCode(code);
+  const handlePreviewCategory = (id: string) => {
+    setActiveCategoryId(id);
   };
 
   // Chỉ khi bấm nút "+ Thêm vào" thì mới thêm vào sở thích
-  const handleAddInterest = (code: string, e?: React.MouseEvent) => {
+  const handleAddInterest = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (!selectedInterests.includes(code)) {
-      onToggleInterest(code);
+    if (!selectedInterests.includes(id)) {
+      onToggleInterest(id);
     }
   };
 
   // Bỏ chọn thể loại
-  const handleRemoveInterest = (code: string, e?: React.MouseEvent) => {
+  const handleRemoveInterest = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (selectedInterests.includes(code)) {
-      onToggleInterest(code);
+    if (selectedInterests.includes(id)) {
+      onToggleInterest(id);
     }
   };
 
@@ -548,7 +582,7 @@ export function CreateProfileInterestsSection({
             <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
               <span>Danh sách thể loại nội dung</span>
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
-                {selectedInterests.length} / {CATEGORIES_WITH_CONTENT.length} đã chọn
+                {selectedInterests.length} / {mergedCategories.length} đã chọn
               </span>
             </h4>
             <span className="text-[10px] font-medium text-slate-400 italic">
@@ -558,14 +592,16 @@ export function CreateProfileInterestsSection({
 
           {/* Liệt kê tất cả các thể loại */}
           <div className="space-y-2.5">
-            {CATEGORIES_WITH_CONTENT.map((cat) => {
-              const isSelected = selectedInterests.includes(cat.code);
-              const isActive = cat.code === activeCategoryCode;
+            {mergedCategories.map((cat) => {
+              const isSelected =
+                selectedInterests.includes(cat.id) ||
+                selectedInterests.includes(cat.code);
+              const isActive = cat.id === activeCategoryId;
 
               return (
                 <div
                   key={cat.id}
-                  onClick={() => handlePreviewCategory(cat.code)}
+                  onClick={() => handlePreviewCategory(cat.id)}
                   className={cn(
                     "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 group relative select-none",
                     isActive
@@ -622,7 +658,7 @@ export function CreateProfileInterestsSection({
                     {isSelected ? (
                       <button
                         type="button"
-                        onClick={(e) => handleRemoveInterest(cat.code, e)}
+                        onClick={(e) => handleRemoveInterest(cat.id, e)}
                         title="Bấm để bỏ chọn thể loại này"
                         className="px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1 shadow-2xs group/btn cursor-pointer bg-[#5B8267]/15 hover:bg-rose-500/15 text-[#5B8267] hover:text-rose-600 dark:text-emerald-400 dark:hover:text-rose-400 border-[#5B8267]/30 hover:border-rose-400"
                       >
@@ -634,7 +670,7 @@ export function CreateProfileInterestsSection({
                     ) : (
                       <button
                         type="button"
-                        onClick={(e) => handleAddInterest(cat.code, e)}
+                        onClick={(e) => handleAddInterest(cat.id, e)}
                         className="px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer active:scale-95"
                       >
                         <Plus className="w-3.5 h-3.5" />

@@ -23,7 +23,14 @@ import {
 import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
 import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
 import { AVATAR_OPTIONS } from "@/services/profile-data";
-import { JLPTLevel, UserProfile, CreateProfileRequest, LearnerProfileResponse } from "@/types/profile";
+import {
+  JLPTLevel,
+  UserProfile,
+  CreateProfileRequest,
+  LearnerProfileResponse,
+  ContentCategoryItem,
+  ProficiencyLevelItem,
+} from "@/types/profile";
 import { profileApi, getAccessToken } from "@/api";
 import { cn } from "@/lib/utils";
 
@@ -34,42 +41,82 @@ function CreateProfileContent() {
   // Lấy email từ query param hoặc profile thực tế
   const [email, setEmail] = useState<string>(() => searchParams.get("email") || "");
 
-  // State thông tin hồ sơ tân thủ (không mock dữ liệu)
+  // State thông tin hồ sơ tân thủ
   const [name, setName] = useState<string>(() => searchParams.get("name") || searchParams.get("fullName") || "");
   const [bio, setBio] = useState<string>("");
   const [avatarUrl, setAvatarUrl] = useState<string>(AVATAR_OPTIONS[0]);
+
+  // Master data từ API
+  const [levels, setLevels] = useState<ProficiencyLevelItem[]>([]);
+  const [categories, setCategories] = useState<ContentCategoryItem[]>([]);
+
+  // Lựa chọn hiện tại (sử dụng ID thật từ Backend)
+  const [selectedLevelId, setSelectedLevelId] = useState<string>("");
   const [currentLevel, setCurrentLevel] = useState<JLPTLevel>("N5");
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
-  const [isLoadingUser, setIsLoadingUser] = useState<boolean>(true);
+  const [isLoadingMasterData, setIsLoadingMasterData] = useState<boolean>(true);
 
-  // Nạp thông tin thực tế của người dùng từ hệ thống
+  // Guard chống duplicate request khi render hoặc React StrictMode
+  const hasInitializedRef = useRef(false);
+
+  // Khởi tạo toàn bộ dữ liệu (Master Data & User Profile) duy nhất 1 lần
   useEffect(() => {
-    let isMounted = true;
-    const loadRealUser = async () => {
+    if (hasInitializedRef.current) return;
+    hasInitializedRef.current = true;
+
+    const initializePageData = async () => {
       try {
-        const res = await profileApi.getProfile<LearnerProfileResponse>();
-        if (!isMounted || !res) return;
-        if (res.fullName) setName((prev) => prev || res.fullName);
-        if (res.email) setEmail((prev) => prev || res.email);
-        if (res.profile?.avatar) setAvatarUrl(res.profile.avatar);
-        if (res.profile?.level?.code) setCurrentLevel(res.profile.level.code as JLPTLevel);
-        if (res.profile?.interests && res.profile.interests.length > 0) {
-          const codes = res.profile.interests
-            .map((i) => i.content?.code || i.content?.slug || "")
-            .filter(Boolean);
-          if (codes.length > 0) setSelectedInterests(codes);
+        const token = getAccessToken();
+        const promises: [
+          Promise<ProficiencyLevelItem[]>,
+          Promise<ContentCategoryItem[]>,
+          Promise<LearnerProfileResponse | null>
+        ] = [
+          profileApi.getProficiencyLevels(),
+          profileApi.getContentCategories(),
+          token
+            ? profileApi.getProfile<LearnerProfileResponse>().catch(() => null)
+            : Promise.resolve(null),
+        ];
+
+        const [levelsRes, catsRes, userProfile] = await Promise.all(promises);
+
+        setLevels(levelsRes);
+        setCategories(catsRes);
+
+        // Nạp thông tin user profile nếu đã có
+        if (userProfile) {
+          if (userProfile.fullName) setName((prev) => prev || userProfile.fullName);
+          if (userProfile.email) setEmail((prev) => prev || userProfile.email);
+          if (userProfile.profile?.avatar) setAvatarUrl(userProfile.profile.avatar);
+          if (userProfile.profile?.level?.id) {
+            setSelectedLevelId(userProfile.profile.level.id);
+            if (userProfile.profile.level.code) {
+              setCurrentLevel(userProfile.profile.level.code as JLPTLevel);
+            }
+          }
+          if (userProfile.profile?.interests && userProfile.profile.interests.length > 0) {
+            const interestIds = userProfile.profile.interests
+              .map((i) => i.content?.id)
+              .filter(Boolean) as string[];
+            if (interestIds.length > 0) setSelectedInterests(interestIds);
+          }
+        } else {
+          // Mặc định chọn level N5 nếu chưa có levelId
+          const defaultLevel = levelsRes.find((l) => l.code === "N5") || levelsRes[0];
+          if (defaultLevel) {
+            setSelectedLevelId((prev) => prev || defaultLevel.id);
+            setCurrentLevel((prev) => prev || (defaultLevel.code as JLPTLevel));
+          }
         }
-      } catch {
-        // Chưa có profile hoặc chưa login, giữ state từ form
+      } catch (err) {
+        console.error("Lỗi khi nạp dữ liệu khởi tạo:", err);
       } finally {
-        if (isMounted) setIsLoadingUser(false);
+        setIsLoadingMasterData(false);
       }
     };
 
-    loadRealUser();
-    return () => {
-      isMounted = false;
-    };
+    initializePageData();
   }, []);
 
   // Ref cho input file upload ảnh đại diện
@@ -121,10 +168,14 @@ function CreateProfileContent() {
   // Chọn trình độ JLPT
   const handleSelectLevel = (level: JLPTLevel) => {
     setCurrentLevel(level);
+    const matched = levels.find((l) => l.code === level);
+    if (matched) {
+      setSelectedLevelId(matched.id);
+    }
     showToast(`Đã chọn trình độ khởi đầu: JLPT ${level}!`);
   };
 
-  // Toggle sở thích thể loại
+  // Toggle sở thích thể loại (interestId là UUID thật từ backend)
   const handleToggleInterest = (interestId: string) => {
     if (selectedInterests.includes(interestId)) {
       setSelectedInterests(selectedInterests.filter((id) => id !== interestId));
@@ -153,19 +204,32 @@ function CreateProfileContent() {
       return;
     }
 
+    // Xác định levelId chính xác từ danh sách levels của Backend
+    let finalLevelId = selectedLevelId;
+    if (!finalLevelId) {
+      const matched = levels.find((l) => l.code === currentLevel);
+      if (matched) finalLevelId = matched.id;
+    }
+
+    if (!finalLevelId) {
+      showToast("Chưa xác định được trình độ. Vui lòng chọn lại trình độ ở Mục 1!");
+      return;
+    }
+
     setIsCompleting(true);
 
     try {
-      // Chuẩn bị payload thông qua profileApi (tự động chuyển đổi mã định danh sang schema của backend)
+      // Chuẩn bị payload chuẩn 100% ID thật từ backend
       const payload: CreateProfileRequest = {
-        levelCode: currentLevel,
+        levelId: finalLevelId,
         dailyLearningMinutes: 20,
         sessionDurationMinutes: 10,
-        interests: selectedInterests.map((categoryCode, index) => ({
-          categoryCode,
+        interests: selectedInterests.map((contentCategoryId, index) => ({
+          contentCategoryId,
           priority: index + 1,
         })),
-        avatarKey: avatarUrl || "default_avatar",
+        avatarKey:
+          avatarUrl && !avatarUrl.startsWith("data:") ? avatarUrl : "default_avatar",
       };
 
       try {
@@ -377,6 +441,7 @@ function CreateProfileContent() {
 
       {/* 4. Mục 2: Sở thích nội dung & Video theo thể loại - Thiết kế riêng cho trang tạo Profile */}
       <CreateProfileInterestsSection
+        categories={categories}
         selectedInterests={selectedInterests}
         onToggleInterest={handleToggleInterest}
       />

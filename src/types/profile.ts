@@ -156,19 +156,49 @@ export interface DailySessionData {
   activities: DailySessionActivity[];
 }
 
+export interface ContentCategoryItem {
+  id: string;
+  slug?: string;
+  code: string;
+  name: string;
+  japaneseName?: string;
+  description?: string;
+  displayOrder?: number;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ContentCategoriesResponse {
+  items: ContentCategoryItem[];
+  [key: string]: unknown;
+}
+
+export interface ProficiencyLevelItem {
+  id: string;
+  code: string;
+  name: string;
+  japaneseName?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface CreateProfileInterestItem {
-  categoryCode: string;
-  priority: number;
   contentCategoryId?: string;
+  priority: number;
+  categoryCode?: string;
 }
 
 export interface CreateProfileRequest {
-  levelCode: JLPTLevel | string;
-  dailyLearningMinutes: number;
-  sessionDurationMinutes: number;
+  levelId: string;
+  levelCode?: string;
+  dailyLearningMinutes?: number;
+  sessionDurationMinutes?: number;
   interests: CreateProfileInterestItem[];
-  avatarKey: string;
-  levelId?: string;
+  avatarKey?: string;
 }
 
 export interface RoleInfo {
