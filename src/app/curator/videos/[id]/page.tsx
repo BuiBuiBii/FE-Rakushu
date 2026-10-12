@@ -1164,9 +1164,23 @@ function CuratorStudioWorkspaceContent() {
     if (!v) return;
     seekTo(cue.startTime);
     setSingleReplayCueId(cue.id);
-    v.play();
-    setIsPlaying(true);
-    showToast(`Phát lại ↺ (1 lần): [${formatSecondsToTimestamp(cue.startTime)} → ${formatSecondsToTimestamp(cue.endTime)}]`);
+    setActiveCueId(cue.id);
+    const playPromise = v.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => {
+          setIsPlaying(true);
+        })
+        .catch((err) => {
+          console.warn("Video playback error, retrying:", err);
+          setTimeout(() => {
+            v.play().then(() => setIsPlaying(true)).catch(() => {});
+          }, 80);
+        });
+    } else {
+      setIsPlaying(true);
+    }
+    showToast(`Phát lại câu thoại: [${formatSecondsToTimestamp(cue.startTime)} → ${formatSecondsToTimestamp(cue.endTime)}]`);
   };
 
   const handleTimeUpdate = () => {
@@ -2385,7 +2399,12 @@ function CuratorStudioWorkspaceContent() {
               src={video.src}
               poster={video.thumbnailUrl}
               onTimeUpdate={handleTimeUpdate}
-              onEnded={() => setIsPlaying(false)}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+              onEnded={() => {
+                setIsPlaying(false);
+                setSingleReplayCueId(null);
+              }}
               className="w-full aspect-video object-cover cursor-pointer z-0"
               onClick={togglePlay}
             />
@@ -2880,11 +2899,16 @@ function CuratorStudioWorkspaceContent() {
                 const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
                 const speakerColor = currentSpeaker?.badgeColor || "#5B8267";
 
-                // Realtime progress calculation for counter-clockwise perimeter border
-                const cueDuration = Math.max(0.05, cue.endTime - cue.startTime);
+                // Realtime counter-clockwise 4-side perimeter progress calculation
+                const cueDuration = Math.max(0.1, cue.endTime - cue.startTime);
                 const elapsed = Math.max(0, Math.min(cueDuration, currentTime - cue.startTime));
                 const cueProgress = elapsed / cueDuration;
-                const strokeDashoffset = (1 - cueProgress) * 100;
+
+                // 4 Sides: Top (Right->Left: 0-25%), Left (Top->Bottom: 25-50%), Bottom (Left->Right: 50-75%), Right (Bottom->Top: 75-100%)
+                const topProgress = Math.min(1, Math.max(0, cueProgress / 0.25));
+                const leftProgress = Math.min(1, Math.max(0, (cueProgress - 0.25) / 0.25));
+                const bottomProgress = Math.min(1, Math.max(0, (cueProgress - 0.5) / 0.25));
+                const rightProgress = Math.min(1, Math.max(0, (cueProgress - 0.75) / 0.25));
 
                 return (
                   <div
@@ -2898,39 +2922,76 @@ function CuratorStudioWorkspaceContent() {
                     style={{
                       borderLeftColor: currentSpeaker ? currentSpeaker.badgeColor : undefined,
                       borderLeftWidth: currentSpeaker ? "4px" : undefined,
+                      boxShadow: isActive
+                        ? `0 0 0 2px ${speakerColor}, 0 0 20px ${speakerColor}40`
+                        : undefined,
                     }}
-                    className={`rounded-2xl p-4 transition-colors border shadow-sm relative overflow-hidden group select-none ${
+                    className={`rounded-2xl p-4 transition-all border relative overflow-hidden group select-none ${
                       isEditing ? "cursor-default" : "cursor-pointer hover:border-[#5B8267]/60 hover:shadow-md"
                     } ${
                       isActive
-                        ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-slate-200/90 dark:border-slate-700/80"
-                        : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                        ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-transparent ring-1 ring-inset ring-white/10"
+                        : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm"
                     }`}
                     title={!isEditing ? "Nhấp thẻ để phát lại đoạn này" : undefined}
                   >
-                    {/* Animated Perimeter Border Indicator (Ngược chiều kim đồng hồ theo thời lượng câu) */}
+                    {/* Animated Counter-Clockwise Perimeter Border (4 sides running counter-clockwise) */}
                     {isActive && (
-                      <svg
-                        className="absolute inset-0 w-full h-full pointer-events-none rounded-2xl overflow-visible z-20 p-[1px] box-border"
-                        style={{ transform: "scaleX(-1)" }}
-                      >
-                        <rect
-                          width="100%"
-                          height="100%"
-                          rx="15"
-                          fill="none"
-                          stroke={speakerColor}
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                          pathLength="100"
-                          strokeDasharray="100"
-                          strokeDashoffset={strokeDashoffset}
-                          style={{
-                            filter: `drop-shadow(0 0 4px ${speakerColor}90)`,
-                          }}
-                          className="transition-[stroke-dashoffset] duration-75 ease-linear"
+                      <div className="absolute inset-0 pointer-events-none z-20 overflow-hidden rounded-2xl">
+                        {/* 0. Track Guideline: Subtle perimeter path indicator */}
+                        <div
+                          className="absolute inset-0 rounded-2xl border-[2px] pointer-events-none"
+                          style={{ borderColor: `${speakerColor}25` }}
                         />
-                      </svg>
+
+                        {/* 1. Top Border: Traces from Right to Left (0% - 25%) */}
+                        <div className="absolute top-0 right-0 left-0 h-[3.5px]">
+                          <div
+                            className="absolute top-0 right-0 h-full rounded-full transition-all duration-200 ease-linear"
+                            style={{
+                              width: `${topProgress * 100}%`,
+                              backgroundColor: speakerColor,
+                              boxShadow: `0 0 10px ${speakerColor}, 0 0 4px ${speakerColor}`,
+                            }}
+                          />
+                        </div>
+
+                        {/* 2. Left Border: Traces from Top to Bottom (25% - 50%) */}
+                        <div className="absolute top-0 bottom-0 left-0 w-[3.5px]">
+                          <div
+                            className="absolute top-0 left-0 w-full rounded-full transition-all duration-200 ease-linear"
+                            style={{
+                              height: `${leftProgress * 100}%`,
+                              backgroundColor: speakerColor,
+                              boxShadow: `0 0 10px ${speakerColor}, 0 0 4px ${speakerColor}`,
+                            }}
+                          />
+                        </div>
+
+                        {/* 3. Bottom Border: Traces from Left to Right (50% - 75%) */}
+                        <div className="absolute bottom-0 right-0 left-0 h-[3.5px]">
+                          <div
+                            className="absolute bottom-0 left-0 h-full rounded-full transition-all duration-200 ease-linear"
+                            style={{
+                              width: `${bottomProgress * 100}%`,
+                              backgroundColor: speakerColor,
+                              boxShadow: `0 0 10px ${speakerColor}, 0 0 4px ${speakerColor}`,
+                            }}
+                          />
+                        </div>
+
+                        {/* 4. Right Border: Traces from Bottom to Top (75% - 100%) */}
+                        <div className="absolute top-0 bottom-0 right-0 w-[3.5px]">
+                          <div
+                            className="absolute bottom-0 right-0 w-full rounded-full transition-all duration-200 ease-linear"
+                            style={{
+                              height: `${rightProgress * 100}%`,
+                              backgroundColor: speakerColor,
+                              boxShadow: `0 0 10px ${speakerColor}, 0 0 4px ${speakerColor}`,
+                            }}
+                          />
+                        </div>
+                      </div>
                     )}
 
                     {/* Card Header: Timestamp & Badges */}
@@ -3182,7 +3243,9 @@ function CuratorStudioWorkspaceContent() {
                           className="w-2 h-2 rounded-full animate-ping shrink-0"
                           style={{ backgroundColor: speakerColor }}
                         />
-                        <span>Đang phát ({Math.round(cueProgress * 100)}%)</span>
+                        <span>
+                          {isPlaying ? "Đang phát" : "Tạm dừng"} ({Math.round(cueProgress * 100)}%)
+                        </span>
                       </div>
                     ) : (
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 font-medium group-hover:text-[#5B8267] transition-colors select-none">
