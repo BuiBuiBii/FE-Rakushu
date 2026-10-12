@@ -156,4 +156,71 @@ export interface DailySessionData {
   activities: DailySessionActivity[];
 }
 
+export interface CreateProfileInterestItem {
+  contentCategoryId: string;
+  priority: number;
+}
+
+export interface CreateProfileRequest {
+  levelId: string;
+  dailyLearningMinutes: number;
+  sessionDurationMinutes: number;
+  interests: CreateProfileInterestItem[];
+  avatarKey: string;
+}
+
+export interface RoleInfo {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface LevelInfo {
+  id: string;
+  code: string;
+  name: string;
+  japaneseName?: string;
+  description?: string;
+}
+
+export interface ContentCategoryInfo {
+  id: string;
+  slug?: string;
+  code?: string;
+  name: string;
+  japaneseName?: string;
+  themeColor?: string;
+  description?: string;
+}
+
+export interface LearnerInterestItem {
+  id: string;
+  priority: number;
+  content: ContentCategoryInfo;
+}
+
+export interface LearnerProfileDetail {
+  id: string;
+  avatar?: string;
+  dailyLearningMinutes?: number;
+  sessionDurationMinutes?: number;
+  level?: LevelInfo;
+  interests?: LearnerInterestItem[];
+  [key: string]: unknown;
+}
+
+export interface LearnerProfileResponse {
+  id: string;
+  fullName: string;
+  email: string;
+  status: string;
+  createdAt?: string;
+  updatedAt?: string;
+  role?: RoleInfo;
+  profile?: LearnerProfileDetail;
+  [key: string]: unknown;
+}
+
+export type ProfileResponse = LearnerProfileResponse;
+
 
