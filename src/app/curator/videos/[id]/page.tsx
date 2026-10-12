@@ -687,6 +687,133 @@ function formatSecondsToTimestamp(totalSeconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
 }
 
+// ─── Seamless Continuous Counter-Clockwise Perimeter Runner ────────────────
+
+function CueCardPerimeterRunner({
+  isActive,
+  cueProgress,
+  speakerColor,
+}: {
+  isActive: boolean;
+  cueProgress: number;
+  speakerColor: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const pathRef = useRef<SVGPathElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [measuredLength, setMeasuredLength] = useState(0);
+
+  useEffect(() => {
+    const el = containerRef.current?.parentElement;
+    if (!el) return;
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setSize({ width: rect.width, height: rect.height });
+      }
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const { width: w, height: h } = size;
+  const pad = 1.75;
+  const r = 15;
+  const x1 = pad;
+  const y1 = pad;
+  const x2 = w - pad;
+  const y2 = h - pad;
+
+  // Single continuous, counter-clockwise closed path around the rounded card
+  // Start Top-Right -> Top-Left -> Bottom-Left -> Bottom-Right -> Top-Right
+  const pathD =
+    w > 0 && h > 0
+      ? `M ${x2 - r} ${y1} H ${x1 + r} A ${r} ${r} 0 0 0 ${x1} ${y1 + r} V ${y2 - r} A ${r} ${r} 0 0 0 ${x1 + r} ${y2} H ${x2 - r} A ${r} ${r} 0 0 0 ${x2} ${y2 - r} V ${y1 + r} A ${r} ${r} 0 0 0 ${x2 - r} ${y1} Z`
+      : "";
+
+  useEffect(() => {
+    if (pathRef.current && pathD) {
+      try {
+        const len = pathRef.current.getTotalLength();
+        if (len > 0) setMeasuredLength(len);
+      } catch {}
+    }
+  }, [pathD]);
+
+  if (!isActive) return null;
+
+  const totalLength =
+    measuredLength > 0
+      ? measuredLength
+      : Math.max(1, 2 * (x2 - x1 - 2 * r) + 2 * (y2 - y1 - 2 * r) + 2 * Math.PI * r);
+
+  const clampedProgress = Math.min(1, Math.max(0, cueProgress));
+  const dashOffset = (1 - clampedProgress) * totalLength;
+
+  let beadPos: { x: number; y: number } | null = null;
+  if (pathRef.current && clampedProgress > 0 && clampedProgress < 1) {
+    try {
+      const pt = pathRef.current.getPointAtLength(clampedProgress * totalLength);
+      beadPos = { x: pt.x, y: pt.y };
+    } catch {}
+  } else if (clampedProgress === 0 && w > 0) {
+    beadPos = { x: x2 - r, y: y1 };
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="absolute inset-0 pointer-events-none z-20 overflow-visible rounded-2xl"
+    >
+      {w > 0 && h > 0 && pathD && (
+        <>
+          <svg className="w-full h-full overflow-visible" width={w} height={h}>
+            {/* 1. Subtle background track guide */}
+            <path
+              d={pathD}
+              fill="none"
+              stroke={speakerColor}
+              strokeWidth="1.5"
+              strokeOpacity="0.18"
+            />
+
+            {/* 2. Seamless continuous counter-clockwise progress runner */}
+            <path
+              ref={pathRef}
+              d={pathD}
+              fill="none"
+              stroke={speakerColor}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray={totalLength}
+              strokeDashoffset={dashOffset}
+              style={{
+                filter: `drop-shadow(0 0 6px ${speakerColor}) drop-shadow(0 0 2px ${speakerColor})`,
+              }}
+            />
+          </svg>
+
+          {/* 3. Glowing Laser Bead gliding at the tip */}
+          {beadPos && (
+            <div
+              className="absolute w-3.5 h-3.5 rounded-full z-30 pointer-events-none -translate-x-1/2 -translate-y-1/2"
+              style={{
+                left: beadPos.x,
+                top: beadPos.y,
+                backgroundColor: "#ffffff",
+                border: `2px solid ${speakerColor}`,
+                boxShadow: `0 0 14px 4px ${speakerColor}, 0 0 6px ${speakerColor}`,
+              }}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // ─── Main Subtitle Studio Component ──────────────────────────────────────────
 
 function CuratorStudioWorkspaceContent() {
@@ -2928,16 +3055,10 @@ function CuratorStudioWorkspaceContent() {
                 const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
                 const speakerColor = currentSpeaker?.badgeColor || "#5B8267";
 
-                // Realtime counter-clockwise 4-side perimeter progress calculation
+                // Realtime continuous perimeter progress (0.0 -> 1.0)
                 const cueDuration = Math.max(0.1, cue.endTime - cue.startTime);
                 const elapsed = Math.max(0, Math.min(cueDuration, currentTime - cue.startTime));
                 const cueProgress = elapsed / cueDuration;
-
-                // 4 Sides: Top (Right->Left: 0-25%), Left (Top->Bottom: 25-50%), Bottom (Left->Right: 50-75%), Right (Bottom->Top: 75-100%)
-                const topProgress = Math.min(1, Math.max(0, cueProgress / 0.25));
-                const leftProgress = Math.min(1, Math.max(0, (cueProgress - 0.25) / 0.25));
-                const bottomProgress = Math.min(1, Math.max(0, (cueProgress - 0.5) / 0.25));
-                const rightProgress = Math.min(1, Math.max(0, (cueProgress - 0.75) / 0.25));
 
                 return (
                   <div
@@ -2964,92 +3085,12 @@ function CuratorStudioWorkspaceContent() {
                     }`}
                     title={!isEditing ? "Nhấp thẻ để phát lại đoạn này" : undefined}
                   >
-                    {/* Animated Counter-Clockwise Perimeter Border (4 sides running counter-clockwise) */}
-                    {isActive && (
-                      <div className="absolute inset-0 pointer-events-none z-20 overflow-hidden rounded-2xl">
-                        {/* 0. Track Guideline: Subtle perimeter path indicator */}
-                        <div
-                          className="absolute inset-0 rounded-2xl border-[1.5px] pointer-events-none"
-                          style={{ borderColor: `${speakerColor}20` }}
-                        />
-
-                        {/* 1. Top Border: Traces from Right to Left (0% - 25%) */}
-                        <div className="absolute top-0 right-0 left-0 h-[4px]">
-                          <div
-                            className="absolute top-0 right-0 h-full rounded-full transition-all duration-75 ease-linear"
-                            style={{
-                              width: `${topProgress * 100}%`,
-                              backgroundColor: speakerColor,
-                              boxShadow: `0 0 12px ${speakerColor}, 0 0 4px ${speakerColor}`,
-                            }}
-                          />
-                        </div>
-
-                        {/* 2. Left Border: Traces from Top to Bottom (25% - 50%) */}
-                        <div className="absolute top-0 bottom-0 left-0 w-[4px]">
-                          <div
-                            className="absolute top-0 left-0 w-full rounded-full transition-all duration-75 ease-linear"
-                            style={{
-                              height: `${leftProgress * 100}%`,
-                              backgroundColor: speakerColor,
-                              boxShadow: `0 0 12px ${speakerColor}, 0 0 4px ${speakerColor}`,
-                            }}
-                          />
-                        </div>
-
-                        {/* 3. Bottom Border: Traces from Left to Right (50% - 75%) */}
-                        <div className="absolute bottom-0 right-0 left-0 h-[4px]">
-                          <div
-                            className="absolute bottom-0 left-0 h-full rounded-full transition-all duration-75 ease-linear"
-                            style={{
-                              width: `${bottomProgress * 100}%`,
-                              backgroundColor: speakerColor,
-                              boxShadow: `0 0 12px ${speakerColor}, 0 0 4px ${speakerColor}`,
-                            }}
-                          />
-                        </div>
-
-                        {/* 4. Right Border: Traces from Bottom to Top (75% - 100%) */}
-                        <div className="absolute top-0 bottom-0 right-0 w-[4px]">
-                          <div
-                            className="absolute bottom-0 right-0 w-full rounded-full transition-all duration-75 ease-linear"
-                            style={{
-                              height: `${rightProgress * 100}%`,
-                              backgroundColor: speakerColor,
-                              boxShadow: `0 0 12px ${speakerColor}, 0 0 4px ${speakerColor}`,
-                            }}
-                          />
-                        </div>
-
-                        {/* 5. Glowing Laser Bead: Leads at the current moving tip around the perimeter */}
-                        {cueProgress > 0 && cueProgress < 1 && (
-                          <div
-                            className="absolute w-3.5 h-3.5 rounded-full z-30 pointer-events-none -translate-x-1/2 -translate-y-1/2 transition-all duration-75 ease-linear"
-                            style={{
-                              backgroundColor: "#ffffff",
-                              border: `2px solid ${speakerColor}`,
-                              boxShadow: `0 0 14px 4px ${speakerColor}, 0 0 6px ${speakerColor}`,
-                              top:
-                                cueProgress < 0.25
-                                  ? 2
-                                  : cueProgress < 0.5
-                                  ? `${leftProgress * 100}%`
-                                  : cueProgress < 0.75
-                                  ? "calc(100% - 2px)"
-                                  : `${(1 - rightProgress) * 100}%`,
-                              left:
-                                cueProgress < 0.25
-                                  ? `calc(100% - ${topProgress * 100}%)`
-                                  : cueProgress < 0.5
-                                  ? 2
-                                  : cueProgress < 0.75
-                                  ? `${bottomProgress * 100}%`
-                                  : "calc(100% - 2px)",
-                            }}
-                          />
-                        )}
-                      </div>
-                    )}
+                    {/* Seamless Continuous Counter-Clockwise Perimeter Border Runner */}
+                    <CueCardPerimeterRunner
+                      isActive={isActive}
+                      cueProgress={cueProgress}
+                      speakerColor={speakerColor}
+                    />
 
                     {/* Card Header: Timestamp & Badges */}
                     <div className="flex items-center justify-between mb-2">
