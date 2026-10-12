@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { HeaderSearch } from "@/components/video/header-search";
 import { NavTabs } from "@/components/video/nav-tabs";
 import { ImportVideoModal } from "@/components/video/import-video-modal";
@@ -19,6 +19,8 @@ import {
 } from "@/services/discovery-data";
 import { useRouter } from "next/navigation";
 import { DiscoveryTab } from "@/types/discovery";
+import { profileApi } from "@/api";
+import { LearnerProfileResponse } from "@/types/profile";
 
 export default function VideoDiscoveryPage() {
   const router = useRouter();
@@ -26,6 +28,35 @@ export default function VideoDiscoveryPage() {
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
+
+  // Lấy dữ liệu người dùng thực tế sau khi đăng nhập
+  const [userData, setUserData] = useState<{
+    name: string;
+    level: string;
+    avatarUrl?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchUserData = async () => {
+      try {
+        const res = await profileApi.getProfile<LearnerProfileResponse>();
+        if (!isMounted || !res) return;
+        setUserData({
+          name: res.fullName || "Học viên",
+          level: (res.profile?.level?.code as string) || "N5",
+          avatarUrl: res.profile?.avatar,
+        });
+      } catch (err) {
+        // Fallback nhẹ nếu chưa đăng nhập hoặc mạng lag
+      }
+    };
+
+    fetchUserData();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Filter sections and videos based on search query and category
   const filteredSections = useMemo(() => {
@@ -67,7 +98,11 @@ export default function VideoDiscoveryPage() {
   return (
     <div className="space-y-6 pb-16">
       {/* 1. Header: Notifications + User Account Pill */}
-      <HeaderSearch />
+      <HeaderSearch
+        userName={userData?.name}
+        userLevel={userData?.level}
+        avatarUrl={userData?.avatarUrl}
+      />
 
 
       {/* 3. Streak Banner & SRS Review Card (Nằm ở trên) */}
