@@ -694,6 +694,7 @@ function CuratorStudioWorkspaceContent() {
   const searchParams = useSearchParams();
   const videoId = (params?.id as string) || "v1";
   const timestampParam = searchParams ? searchParams.get("t") : null;
+  const tabParam = searchParams ? searchParams.get("tab") : null;
 
   // Data & loading states
   const [video, setVideo] = useState<StudioVideo | null>(null);
@@ -727,11 +728,19 @@ function CuratorStudioWorkspaceContent() {
   const [isAligningAi, setIsAligningAi] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Tab state
+  // Tab state & Studio Workspace Ref for Auto-scroll
   const [activeTab, setActiveTab] = useState<"info" | "studio">("info");
   const [activeMediaSubTab, setActiveMediaSubTab] = useState<"video" | "audio">("video");
   const [isJsonViewerOpen, setIsJsonViewerOpen] = useState(false);
   const [infoStep, setInfoStep] = useState<1 | 2 | 3>(1);
+  const studioWorkspaceRef = useRef<HTMLDivElement>(null);
+
+  const handleSelectStudioTab = useCallback(() => {
+    setActiveTab("studio");
+    setTimeout(() => {
+      studioWorkspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 120);
+  }, []);
 
   // Character Roster State (Flow 4: Imitation / Collaborative Shadowing)
   const [characters, setCharacters] = useState<CharacterSpeaker[]>([]);
@@ -1007,6 +1016,17 @@ function CuratorStudioWorkspaceContent() {
       }
     }
   }, [loading, video, timestampParam, cues, showToast]);
+
+  // Auto-scroll to studio when tab=studio query parameter is present
+  useEffect(() => {
+    if (!loading && video && tabParam === "studio" && !hasHandledDeepLink.current) {
+      hasHandledDeepLink.current = true;
+      setActiveTab("studio");
+      setTimeout(() => {
+        studioWorkspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 250);
+    }
+  }, [loading, video, tabParam]);
 
   // ─── Active Cue Tracking & Single Replay Listener ────────────────────────────
 
@@ -1603,7 +1623,7 @@ function CuratorStudioWorkspaceContent() {
           📋 Thông tin &amp; Media &amp; Chính sách AI
         </button>
         <button
-          onClick={() => setActiveTab("studio")}
+          onClick={handleSelectStudioTab}
           className={`flex-1 sm:flex-none text-sm font-semibold px-6 py-3 border-b-2 rounded-t-xl transition-all min-h-[44px] ${
             activeTab === "studio"
               ? "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] font-bold"
@@ -2287,12 +2307,7 @@ function CuratorStudioWorkspaceContent() {
                   {infoStep === 3 && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveTab("studio");
-                        if (typeof window !== "undefined") {
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }
-                      }}
+                      onClick={handleSelectStudioTab}
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all animate-pulse hover:animate-none min-h-[44px]"
                     >
                       <span>🎬 Bắt đầu Kiểm định Phụ đề Studio</span>
@@ -2353,7 +2368,11 @@ function CuratorStudioWorkspaceContent() {
       )}
 
       {activeTab === "studio" && (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-in fade-in slide-in-from-bottom-2">
+      <div
+        id="studio-workspace"
+        ref={studioWorkspaceRef}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
+      >
         {/* ══════════════════════════════════════════════════════════════════════
             LEFT COLUMN: Cinema Player + Interactive Waveform (7 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
@@ -2790,45 +2809,51 @@ function CuratorStudioWorkspaceContent() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Danh sách phân đoạn phụ đề
-              </h2>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#5B8267]/15 text-[#5B8267]">
-                {filteredCues.length} Cues
-              </span>
+          {/* ── Subtitle Cues Panel Container (Khung danh sách phân đoạn phụ đề) ── */}
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col">
+            {/* Khung Header */}
+            <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/60 dark:bg-[#111822]/60">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+                  <Subtitles className="w-3.5 h-3.5" />
+                </div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <span>Danh sách phân đoạn phụ đề</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
+                    {filteredCues.length} Cues
+                  </span>
+                </h3>
 
-              {/* Learning Unit Filter / Counter */}
+                {/* Learning Unit Filter / Counter */}
+                <button
+                  type="button"
+                  onClick={() => setFilterOnlyLearningUnits((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border ${
+                    filterOnlyLearningUnits
+                      ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                      : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
+                  }`}
+                  title="Bấm để lọc xem riêng các câu đã thẩm định làm Flashcard"
+                >
+                  <Bookmark className="w-3 h-3" />
+                  <span>
+                    Đã duyệt: {approvedLearningUnitsCount}/{cues.length} Learning Units
+                  </span>
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setFilterOnlyLearningUnits((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer border ${
-                  filterOnlyLearningUnits
-                    ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
-                    : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
-                }`}
-                title="Bấm để lọc xem riêng các câu đã thẩm định làm Flashcard"
+                onClick={handleAddNewCue}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors min-h-[32px] cursor-pointer"
               >
-                <Bookmark className="w-3 h-3" />
-                <span>
-                  Đã duyệt: {approvedLearningUnitsCount}/{cues.length} Learning Units
-                </span>
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm câu mới</span>
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={handleAddNewCue}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm transition-colors min-h-[36px]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm câu mới</span>
-            </button>
-          </div>
-
-          {/* Cue Cards Container */}
-          <div className="space-y-3 max-h-[720px] overflow-y-auto pr-1">
+            {/* Scrollable Cues Body strictly bounded inside the frame */}
+            <div className="p-3 sm:p-4 space-y-3 max-h-[500px] overflow-y-auto pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#5B8267]/50">
             {filteredCues.length === 0 ? (
               <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
                 <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
@@ -3139,6 +3164,7 @@ function CuratorStudioWorkspaceContent() {
               );
             })
           )}
+            </div>
           </div>
         </div>
       </div>
