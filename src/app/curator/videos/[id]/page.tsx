@@ -2878,21 +2878,61 @@ function CuratorStudioWorkspaceContent() {
                 const isActive = cue.id === activeCueId;
                 const isEditing = cue.id === editingCueId;
                 const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
+                const speakerColor = currentSpeaker?.badgeColor || "#5B8267";
+
+                // Realtime progress calculation for counter-clockwise perimeter border
+                const cueDuration = Math.max(0.05, cue.endTime - cue.startTime);
+                const elapsed = Math.max(0, Math.min(cueDuration, currentTime - cue.startTime));
+                const cueProgress = elapsed / cueDuration;
+                const strokeDashoffset = (1 - cueProgress) * 100;
 
                 return (
                   <div
                     key={cue.id}
                     id={`cue-${cue.id}`}
+                    onClick={() => {
+                      if (!isEditing) {
+                        handleReplaySingle(cue);
+                      }
+                    }}
                     style={{
                       borderLeftColor: currentSpeaker ? currentSpeaker.badgeColor : undefined,
                       borderLeftWidth: currentSpeaker ? "4px" : undefined,
                     }}
-                    className={`rounded-2xl p-4 transition-all border shadow-sm relative ${
+                    className={`rounded-2xl p-4 transition-colors border shadow-sm relative overflow-hidden group select-none ${
+                      isEditing ? "cursor-default" : "cursor-pointer hover:border-[#5B8267]/60 hover:shadow-md"
+                    } ${
                       isActive
-                        ? "bg-white dark:bg-[#151f28] border-[#5B8267] ring-2 ring-[#5B8267]/20"
+                        ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-slate-200/90 dark:border-slate-700/80"
                         : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                     }`}
+                    title={!isEditing ? "Nhấp thẻ để phát lại đoạn này" : undefined}
                   >
+                    {/* Animated Perimeter Border Indicator (Ngược chiều kim đồng hồ theo thời lượng câu) */}
+                    {isActive && (
+                      <svg
+                        className="absolute inset-0 w-full h-full pointer-events-none rounded-2xl overflow-visible z-20 p-[1px] box-border"
+                        style={{ transform: "scaleX(-1)" }}
+                      >
+                        <rect
+                          width="100%"
+                          height="100%"
+                          rx="15"
+                          fill="none"
+                          stroke={speakerColor}
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          pathLength="100"
+                          strokeDasharray="100"
+                          strokeDashoffset={strokeDashoffset}
+                          style={{
+                            filter: `drop-shadow(0 0 4px ${speakerColor}90)`,
+                          }}
+                          className="transition-[stroke-dashoffset] duration-75 ease-linear"
+                        />
+                      </svg>
+                    )}
+
                     {/* Card Header: Timestamp & Badges */}
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -2901,8 +2941,11 @@ function CuratorStudioWorkspaceContent() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => seekTo(cue.startTime)}
-                          className="text-xs font-mono font-semibold text-[#2E90D9] hover:underline flex items-center gap-1"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            seekTo(cue.startTime);
+                          }}
+                          className="text-xs font-mono font-semibold text-[#2E90D9] hover:underline flex items-center gap-1 cursor-pointer"
                           title="Nhấp để tua tới mốc thời gian này"
                         >
                           <Clock className="w-3 h-3" />
@@ -2914,7 +2957,10 @@ function CuratorStudioWorkspaceContent() {
                           {currentSpeaker ? (
                             <button
                               type="button"
-                              onClick={() => setSpeakerMenuCueId(speakerMenuCueId === cue.id ? null : cue.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSpeakerMenuCueId(speakerMenuCueId === cue.id ? null : cue.id);
+                              }}
                               className="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-0.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer hover:opacity-90"
                               style={{
                                 backgroundColor: `${currentSpeaker.badgeColor}15`,
@@ -2935,7 +2981,10 @@ function CuratorStudioWorkspaceContent() {
                           ) : (
                             <button
                               type="button"
-                              onClick={() => setSpeakerMenuCueId(speakerMenuCueId === cue.id ? null : cue.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSpeakerMenuCueId(speakerMenuCueId === cue.id ? null : cue.id);
+                              }}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100/70 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 hover:border-slate-400 transition-all cursor-pointer"
                               title="Chưa gán vai nhân vật. Nhấp để gán vai"
                             >
@@ -2950,9 +2999,15 @@ function CuratorStudioWorkspaceContent() {
                             <>
                               <div
                                 className="fixed inset-0 z-30"
-                                onClick={() => setSpeakerMenuCueId(null)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSpeakerMenuCueId(null);
+                                }}
                               />
-                              <div className="absolute left-0 top-full mt-1 z-40 w-52 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl py-1 text-xs animate-in fade-in zoom-in-95">
+                              <div
+                                className="absolute left-0 top-full mt-1 z-40 w-52 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl py-1 text-xs animate-in fade-in zoom-in-95"
+                                onClick={(e) => e.stopPropagation()}
+                              >
                                 <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">
                                   Gán vai kịch bản
                                 </div>
@@ -2964,7 +3019,8 @@ function CuratorStudioWorkspaceContent() {
                                       <button
                                         key={ch.id}
                                         type="button"
-                                        onClick={() => {
+                                        onClick={(e) => {
+                                          e.stopPropagation();
                                           handleAssignSpeaker(cue.id, ch.id);
                                           setSpeakerMenuCueId(null);
                                         }}
@@ -2990,7 +3046,8 @@ function CuratorStudioWorkspaceContent() {
 
                                   <button
                                     type="button"
-                                    onClick={() => {
+                                    onClick={(e) => {
+                                      e.stopPropagation();
                                       handleAssignSpeaker(cue.id, undefined);
                                       setSpeakerMenuCueId(null);
                                     }}
@@ -3004,13 +3061,14 @@ function CuratorStudioWorkspaceContent() {
                                 <div className="p-1 border-t border-slate-100 dark:border-slate-800">
                                   <button
                                     type="button"
-                                    onClick={() => {
+                                    onClick={(e) => {
+                                      e.stopPropagation();
                                       setSpeakerMenuCueId(null);
                                       handleOpenAddCharacter();
                                     }}
                                     className="w-full text-left px-2 py-1 rounded-lg text-[11px] font-medium text-[#5B8267] hover:bg-[#5B8267]/10 flex items-center gap-1.5 cursor-pointer"
                                   >
-                                    <Plus className="w-3 h-3" />
+                                    <Plus className="w-3.5 h-3.5" />
                                     <span>Tạo nhân vật mới...</span>
                                   </button>
                                 </div>
@@ -3024,7 +3082,10 @@ function CuratorStudioWorkspaceContent() {
                       {/* Learning Unit (Flashcard) Toggle */}
                       <button
                         type="button"
-                        onClick={() => handleToggleLearningUnit(cue)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleLearningUnit(cue);
+                        }}
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer ${
                           cue.isLearningUnit
                             ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 shadow-xs hover:bg-[#5B8267]/25"
@@ -3046,17 +3107,12 @@ function CuratorStudioWorkspaceContent() {
                           Lệch mốc
                         </span>
                       )}
-                      {isActive && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8267] text-white animate-pulse">
-                          ĐANG PHÁT
-                        </span>
-                      )}
                     </div>
                   </div>
 
                   {/* Card Body: Japanese Text with Furigana (or Editing Mode) */}
                   {isEditing ? (
-                    <div className="space-y-2 my-2">
+                    <div className="space-y-2 my-2" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="text"
                         value={editedText}
@@ -3075,14 +3131,14 @@ function CuratorStudioWorkspaceContent() {
                         <button
                           type="button"
                           onClick={() => setEditingCueId(null)}
-                          className="px-2.5 py-1 rounded text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                          className="px-2.5 py-1 rounded text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                         >
                           Hủy
                         </button>
                         <button
                           type="button"
                           onClick={() => saveEditCue(cue.id)}
-                          className="px-3 py-1 rounded text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54]"
+                          className="px-3 py-1 rounded text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] cursor-pointer"
                         >
                           Lưu
                         </button>
@@ -3116,23 +3172,34 @@ function CuratorStudioWorkspaceContent() {
 
                   {/* Card Footer: Action Toolbar */}
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
-                    {/* Replay 1x (DESIGN.md Standard) */}
-                    <button
-                      type="button"
-                      onClick={() => handleReplaySingle(cue)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors font-medium min-h-[36px]"
-                      title="Nghe lại câu này 1 lần rồi dừng"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5 text-[#5B8267]" />
-                      <span>Phát lại ↺ (1 lần)</span>
-                    </button>
+                    {/* Left: Replay Status Indicator / Click Hint */}
+                    {isActive ? (
+                      <div
+                        className="flex items-center gap-1.5 text-[11px] font-semibold select-none"
+                        style={{ color: speakerColor }}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full animate-ping shrink-0"
+                          style={{ backgroundColor: speakerColor }}
+                        />
+                        <span>Đang phát ({Math.round(cueProgress * 100)}%)</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 font-medium group-hover:text-[#5B8267] transition-colors select-none">
+                        <Play className="w-3 h-3 fill-current opacity-70" />
+                        <span>Bấm thẻ để phát lại</span>
+                      </div>
+                    )}
 
                     <div className="flex items-center gap-1">
                       {/* Inspect Bunsetsu Modal Trigger */}
                       <button
                         type="button"
-                        onClick={() => setInspectorCue(cue)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#2E90D9] hover:bg-[#2E90D9]/10 transition-colors font-semibold min-h-[36px]"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInspectorCue(cue);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#2E90D9] hover:bg-[#2E90D9]/10 transition-colors font-semibold min-h-[36px] cursor-pointer"
                         title="Xem chi tiết phân tích ngữ pháp Bunsetsu & Token"
                       >
                         <Layers className="w-3.5 h-3.5" />
@@ -3142,8 +3209,11 @@ function CuratorStudioWorkspaceContent() {
                       {/* Edit Text */}
                       <button
                         type="button"
-                        onClick={() => startEditCue(cue)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startEditCue(cue);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         title="Chỉnh sửa câu này"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -3152,8 +3222,11 @@ function CuratorStudioWorkspaceContent() {
                       {/* Delete Cue */}
                       <button
                         type="button"
-                        onClick={() => handleDeleteCue(cue.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteCue(cue.id);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
                         title="Xóa câu này"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
