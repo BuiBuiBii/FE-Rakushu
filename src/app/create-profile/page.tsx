@@ -43,7 +43,6 @@ function CreateProfileContent() {
 
   // State thông tin hồ sơ tân thủ
   const [name, setName] = useState<string>(() => searchParams.get("name") || searchParams.get("fullName") || "");
-  const [bio, setBio] = useState<string>("");
   const [avatarUrl, setAvatarUrl] = useState<string>(AVATAR_OPTIONS[0]);
 
   // Master data từ API
@@ -389,45 +388,23 @@ function CreateProfileContent() {
             </button>
           </div>
 
-          {/* Cột phải: Nhập tên + Bio / Mục tiêu học tập + Email */}
-          <div className="flex-1 min-w-0 w-full space-y-4 text-center md:text-left">
-            <div className="space-y-3">
-              <div>
-                <label className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 mb-1 justify-center md:justify-start">
-                  <User className="w-3.5 h-3.5" />
-                  <span>Họ và tên hoặc Biệt danh học viên *</span>
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Nhập tên của bạn..."
-                  className="w-full sm:w-80 px-4 py-2.5 rounded-2xl border-2 border-[#5B8267]/60 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-xs"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
-                  Mục tiêu học tập &amp; Giới thiệu bản thân
-                </label>
-                <textarea
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  rows={2}
-                  placeholder="Chia sẻ mục tiêu học tiếng Nhật của bạn..."
-                  className="w-full px-4 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-2xs resize-none"
-                />
-              </div>
-
-              {/* Email Pill Badge */}
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1 text-xs">
-                <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-mono font-medium">
-                  {email || "Chưa có email"}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 text-[11px]">
-                  Tài khoản học viên mới
-                </span>
-              </div>
+          {/* Cột phải: Họ và tên học viên (Mặc định lấy từ tài khoản đã đăng ký) */}
+          <div className="flex-1 min-w-0 w-full flex flex-col justify-center text-center md:text-left py-2">
+            <div className="space-y-1.5 max-w-md mx-auto md:mx-0">
+              <label className="text-xs font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 justify-center md:justify-start">
+                <User className="w-3.5 h-3.5" />
+                <span>Họ và tên học viên</span>
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Nhập họ và tên..."
+                className="w-full sm:w-96 px-4 py-2.5 rounded-2xl border-2 border-[#5B8267]/60 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-xs"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Tên hiển thị mặc định từ tài khoản đăng ký của bạn.
+              </p>
             </div>
           </div>
         </div>

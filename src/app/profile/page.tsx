@@ -70,11 +70,24 @@ export default function ProfilePage() {
         const data = await profileApi.getProfile<LearnerProfileResponse>();
         if (!isMounted || !data) return;
 
-        // Trích xuất danh sách mã sở thích thực tế từ backend
+        // Trích xuất danh sách mã hoặc ID sở thích thực tế từ backend
         const realInterests =
           data.profile?.interests && data.profile.interests.length > 0
             ? data.profile.interests
-                .map((item) => item.content?.code || item.content?.slug || "")
+                .map((item: any) =>
+                  item.content?.code ||
+                  item.content?.slug ||
+                  item.content?.id ||
+                  item.contentCategory?.code ||
+                  item.contentCategory?.slug ||
+                  item.contentCategory?.id ||
+                  item.category?.code ||
+                  item.contentCategoryId ||
+                  item.categoryCode ||
+                  item.code ||
+                  item.id ||
+                  ""
+                )
                 .filter(Boolean)
             : ["ENTERTAINMENT", "LEARNING"];
 
@@ -284,6 +297,7 @@ export default function ProfilePage() {
             isEditing={isEditing}
             selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
             onToggleInterest={handleToggleInterest}
+            onStartEdit={handleStartEdit}
           />
 
           {/* Mục 4: Video đã xem gần đây (Recently Watched) */}

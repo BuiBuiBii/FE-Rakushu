@@ -73,14 +73,43 @@ export const profileApi = {
   createProfile: async <T = ProfileResponse>(
     data: CreateProfileRequest
   ): Promise<T> => {
+    let categories: ContentCategoryItem[] = [];
+    let levels: ProficiencyLevelItem[] = [];
+    try {
+      [categories, levels] = await Promise.all([
+        profileApi.getContentCategories(),
+        profileApi.getProficiencyLevels(),
+      ]);
+    } catch {
+      // ignore
+    }
+
+    let levelId = data.levelId;
+    if (!levelId && (data.levelCode || (data as any).currentLevel)) {
+      const code = data.levelCode || (data as any).currentLevel;
+      const matched = levels.find((l) => l.code.toUpperCase() === String(code).toUpperCase());
+      if (matched) levelId = matched.id;
+    }
+
+    const resolvedInterests = (data.interests || []).map((item: any, idx: number) => {
+      const raw = item.contentCategoryId || item.categoryCode || item.code || item.id || "";
+      const matchedCat = categories.find(
+        (c) =>
+          c.id.toLowerCase() === String(raw).toLowerCase() ||
+          c.code.toLowerCase() === String(raw).toLowerCase() ||
+          (c.slug && c.slug.toLowerCase() === String(raw).toLowerCase())
+      );
+      return {
+        contentCategoryId: matchedCat ? matchedCat.id : raw,
+        priority: item.priority || idx + 1,
+      };
+    });
+
     const payload = {
-      levelId: data.levelId,
+      levelId,
       dailyLearningMinutes: Number(data.dailyLearningMinutes) || 20,
       sessionDurationMinutes: Number(data.sessionDurationMinutes) || 10,
-      interests: data.interests.map((item, idx) => ({
-        contentCategoryId: item.contentCategoryId || (item as any).categoryCode || "",
-        priority: item.priority || idx + 1,
-      })),
+      interests: resolvedInterests,
       avatarKey:
         typeof data.avatarKey === "string" &&
         data.avatarKey.length <= 150 &&
@@ -108,15 +137,44 @@ export const profileApi = {
   updateProfile: async <T = ProfileResponse>(
     data: Partial<CreateProfileRequest> | unknown
   ): Promise<T> => {
-    const d = data as Partial<CreateProfileRequest>;
-    const payload = {
-      levelId: d.levelId,
+    let categories: ContentCategoryItem[] = [];
+    let levels: ProficiencyLevelItem[] = [];
+    try {
+      [categories, levels] = await Promise.all([
+        profileApi.getContentCategories(),
+        profileApi.getProficiencyLevels(),
+      ]);
+    } catch {
+      // ignore
+    }
+
+    const d = data as Partial<CreateProfileRequest> & { levelCode?: string; currentLevel?: string };
+
+    let levelId = d.levelId;
+    if (!levelId && (d.levelCode || d.currentLevel)) {
+      const code = d.levelCode || d.currentLevel;
+      const matched = levels.find((l) => l.code.toUpperCase() === String(code).toUpperCase());
+      if (matched) levelId = matched.id;
+    }
+
+    const resolvedInterests = (d.interests || []).map((item: any, idx: number) => {
+      const raw = item.contentCategoryId || item.categoryCode || item.code || item.id || "";
+      const matchedCat = categories.find(
+        (c) =>
+          c.id.toLowerCase() === String(raw).toLowerCase() ||
+          c.code.toLowerCase() === String(raw).toLowerCase() ||
+          (c.slug && c.slug.toLowerCase() === String(raw).toLowerCase())
+      );
+      return {
+        contentCategoryId: matchedCat ? matchedCat.id : raw,
+        priority: item.priority || idx + 1,
+      };
+    });
+
+    const payload: any = {
       dailyLearningMinutes: Number(d.dailyLearningMinutes) || 20,
       sessionDurationMinutes: Number(d.sessionDurationMinutes) || 10,
-      interests: (d.interests || []).map((item, idx) => ({
-        contentCategoryId: item.contentCategoryId || (item as any).categoryCode || "",
-        priority: item.priority || idx + 1,
-      })),
+      interests: resolvedInterests,
       avatarKey:
         typeof d.avatarKey === "string" &&
         d.avatarKey.length <= 150 &&
@@ -124,6 +182,11 @@ export const profileApi = {
           ? d.avatarKey
           : "default_avatar",
     };
+
+    if (levelId) {
+      payload.levelId = levelId;
+    }
+
     const response = await axiosClient.put<T>("/api/profile", payload);
     return response.data;
   },
