@@ -11,6 +11,7 @@ import {
   mapPlanItemToPricingPlan,
 } from "@/services/subscription-data";
 import { BillingCycle, PricingPlan } from "@/types/subscription";
+import { PlanItem } from "@/types/plan";
 import { planApi } from "@/api";
 import { Loader2 } from "lucide-react";
 
@@ -19,6 +20,7 @@ export default function SubscriptionPage() {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
   const [plans, setPlans] = useState<PricingPlan[]>(PRICING_PLANS);
+  const [rawPlans, setRawPlans] = useState<PlanItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -32,6 +34,7 @@ export default function SubscriptionPage() {
         setIsLoading(true);
         const data = await planApi.getPlans();
         if (isMounted && data && data.length > 0) {
+          setRawPlans(data);
           setPlans(data.map(mapPlanItemToPricingPlan));
         }
       } catch (err) {
@@ -78,6 +81,7 @@ export default function SubscriptionPage() {
         isOpen={isCompareOpen}
         onClose={() => setIsCompareOpen(false)}
         categories={COMPARISON_TABLE_DATA}
+        plans={rawPlans}
         onSelectPlan={handleSelectPlan}
       />
     </div>
