@@ -2,27 +2,93 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Sparkles, ChevronRight, CheckCircle2 } from "lucide-react";
 import { PricingHeader } from "@/components/subscription/pricing-header";
 import { PricingCard } from "@/components/subscription/pricing-card";
 import { PricingCompareModal } from "@/components/subscription/pricing-compare-modal";
-import {
-  COMPARISON_TABLE_DATA,
-  PRICING_PLANS,
-} from "@/services/subscription-data";
-import { BillingCycle } from "@/types/subscription";
+import { mapPlanItemToPricingPlan } from "@/services/subscription-data";
+import { BillingCycle, PricingPlan } from "@/types/subscription";
+import { PlanItem } from "@/types/plan";
+import { SubscriptionItem } from "@/types/subscription-api";
+import { planApi, subscriptionApi } from "@/api";
+import { cn } from "@/lib/utils";
 
 export default function SubscriptionPage() {
   const router = useRouter();
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
+  const [plans, setPlans] = useState<PricingPlan[]>([]);
+  const [rawPlans, setRawPlans] = useState<PlanItem[]>([]);
+  const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     router.prefetch("/payment");
   }, [router]);
 
+  useEffect(() => {
+    let isMounted = true;
+    const loadPlansAndSubscription = async () => {
+      try {
+        setIsLoading(true);
+
+        // Nạp song song danh sách gói & gói đăng ký hiện tại của học viên
+        const [plansRes, activeSubRes] = await Promise.allSettled([
+          planApi.getPlans(),
+          subscriptionApi.getActiveSubscription(),
+        ]);
+
+        if (!isMounted) return;
+
+        let currentSub: SubscriptionItem | null = null;
+        if (activeSubRes.status === "fulfilled" && activeSubRes.value) {
+          currentSub = activeSubRes.value;
+          setActiveSubscription(currentSub);
+        }
+
+        if (plansRes.status === "fulfilled" && plansRes.value && plansRes.value.length > 0) {
+          setRawPlans(plansRes.value);
+          const mappedPlans = plansRes.value.map((planItem) => {
+            const mapped = mapPlanItemToPricingPlan(planItem);
+            const isCurrent =
+              currentSub &&
+              (currentSub.plan?.id === planItem.id ||
+                currentSub.plan?.code?.toLowerCase() === planItem.code?.toLowerCase());
+
+            if (isCurrent) {
+              mapped.isCurrent = true;
+              mapped.badge = "Đang sử dụng";
+              mapped.ctaLabel = "Gói hiện tại";
+            }
+            return mapped;
+          });
+          setPlans(mappedPlans);
+        }
+      } catch (err) {
+        console.error("Lỗi khi tải dữ liệu gói & đăng ký:", err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    };
+
+    loadPlansAndSubscription();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const handleSelectPlan = (planId: string) => {
     router.push(`/payment?plan=${planId}&cycle=${billingCycle}`);
   };
+
+  const formattedEndAt = activeSubscription?.endAt
+    ? new Date(activeSubscription.endAt).toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      })
+    : "";
 
   return (
     <div className="pb-24 pt-2">
@@ -33,25 +99,116 @@ export default function SubscriptionPage() {
         onOpenCompare={() => setIsCompareOpen(true)}
       />
 
-      {/* 2. Three Pricing Tier Cards (Overlapping into Header Banner) */}
+      {/* 2. Pricing Tier Cards (Overlapping into Header Banner) */}
       <div className="-mt-16 md:-mt-24 relative z-20 px-2 sm:px-4 max-w-6xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
-          {PRICING_PLANS.map((plan) => (
-            <PricingCard
-              key={plan.id}
-              plan={plan}
-              billingCycle={billingCycle}
-              onSelectPlan={handleSelectPlan}
-            />
-          ))}
-        </div>
+        {/* Banner thông báo gói hiện tại của học viên (nếu đã đăng ký) */}
+        {!isLoading && activeSubscription && (
+          <div className="mb-6 p-4 md:p-5 rounded-3xl bg-white/95 dark:bg-[#151c17]/95 backdrop-blur-md border border-[#5B8267]/30 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200/60 dark:border-emerald-800">
+                <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Gói học của bạn
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                    {activeSubscription.status === "Active" ? "Đang kích hoạt" : activeSubscription.status}
+                  </span>
+                </div>
+                <h4 className="text-sm md:text-base font-extrabold text-[#2d3436] dark:text-white">
+                  {activeSubscription.plan?.name}
+                  {activeSubscription.plan?.japaneseName && (
+                    <span className="opacity-70 font-normal ml-1 text-xs">
+                      ({activeSubscription.plan.japaneseName})
+                    </span>
+                  )}
+                </h4>
+                {formattedEndAt && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Hạn sử dụng chu kỳ hiện tại đến ngày:{" "}
+                    <strong className="text-slate-700 dark:text-slate-200">{formattedEndAt}</strong>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <Link
+              href="/profile?tab=subscription"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors self-start sm:self-auto shrink-0 shadow-2xs"
+            >
+              <span>Xem hạn mức AI &amp; Chi tiết</span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </Link>
+          </div>
+        )}
+
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="relative bg-white dark:bg-slate-900 rounded-3xl p-7 md:p-8 flex flex-col justify-between border border-slate-200/80 dark:border-slate-800 shadow-md animate-pulse min-h-[460px]"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="h-6 w-32 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+                    <div className="h-5 w-16 bg-slate-200 dark:bg-slate-800 rounded-full" />
+                  </div>
+                  <div className="h-9 w-44 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+                  <div className="h-4 w-full bg-slate-100 dark:bg-slate-800/60 rounded" />
+                  <div className="h-4 w-3/4 bg-slate-100 dark:bg-slate-800/60 rounded" />
+                  <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    {[1, 2, 3, 4].map((j) => (
+                      <div key={j} className="flex items-center gap-3">
+                        <div className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0" />
+                        <div className="h-3.5 bg-slate-100 dark:bg-slate-800/60 rounded w-full" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="pt-8 mt-auto">
+                  <div className="h-12 w-full bg-slate-200 dark:bg-slate-800 rounded-2xl" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : plans.length > 0 ? (
+          <div
+            className={cn(
+              "grid gap-6 lg:gap-7 items-stretch",
+              plans.length === 1
+                ? "max-w-md mx-auto grid-cols-1"
+                : plans.length === 2
+                ? "max-w-3xl mx-auto grid-cols-1 md:grid-cols-2"
+                : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+            )}
+          >
+            {plans.map((plan) => (
+              <PricingCard
+                key={plan.id}
+                plan={plan}
+                billingCycle={billingCycle}
+                onSelectPlan={handleSelectPlan}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-10 text-center border border-slate-200 dark:border-slate-800 max-w-lg mx-auto space-y-3">
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+              Chưa có gói dịch vụ nào khả dụng vào lúc này.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* 3. Modal So Sánh Chi Tiết Các Gói Dịch Vụ (Compare Plans) */}
       <PricingCompareModal
         isOpen={isCompareOpen}
         onClose={() => setIsCompareOpen(false)}
-        categories={COMPARISON_TABLE_DATA}
+        plans={rawPlans}
+        isLoading={isLoading}
         onSelectPlan={handleSelectPlan}
       />
     </div>

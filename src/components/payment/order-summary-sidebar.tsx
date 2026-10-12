@@ -16,6 +16,7 @@ interface OrderSummarySidebarProps {
   onBillingCycleChange: (cycle: BillingCycle) => void;
   onApplyVoucher: (voucher: VoucherCode | null) => void;
   isLocked?: boolean;
+  plans?: PricingPlan[];
 }
 
 export function OrderSummarySidebar({
@@ -26,6 +27,7 @@ export function OrderSummarySidebar({
   onBillingCycleChange,
   onApplyVoucher,
   isLocked = false,
+  plans = PRICING_PLANS,
 }: OrderSummarySidebarProps) {
   const [isEnteringCode, setIsEnteringCode] = useState(false);
   const [voucherInput, setVoucherInput] = useState("");
@@ -161,7 +163,7 @@ export function OrderSummarySidebar({
               Chọn gói học:
             </label>
             <div className="grid grid-cols-3 gap-1.5">
-              {PRICING_PLANS.map((p) => (
+              {plans.map((p) => (
                 <button
                   key={p.id}
                   type="button"

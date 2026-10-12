@@ -25,18 +25,25 @@ export function PricingCard({
     <div
       className={cn(
         "relative bg-white rounded-3xl p-7 md:p-8 flex flex-col justify-between transition-all duration-300 hover:shadow-xl",
-        plan.isPopular
+        plan.isCurrent
+          ? "border-2 border-[#5B8267] shadow-xl ring-4 ring-[#5B8267]/15 z-20"
+          : plan.isPopular
           ? "border-2 border-[#5B8267] shadow-xl ring-4 ring-[#5B8267]/10 z-20"
           : "border border-slate-200/90 shadow-md z-10"
       )}
     >
-      {/* Most Popular Top Badge */}
-      {plan.isPopular && (
+      {/* Current Active Plan Badge OR Most Popular Top Badge */}
+      {plan.isCurrent ? (
+        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#203a29] text-white text-[10px] md:text-[11px] font-black uppercase tracking-wider shadow-md whitespace-nowrap border border-emerald-500/30">
+          <Check className="w-3.5 h-3.5 text-emerald-400 stroke-[3]" />
+          <span>GÓI HIỆN TẠI CỦA BẠN</span>
+        </div>
+      ) : plan.isPopular ? (
         <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#2e5039] text-white text-[10px] md:text-[11px] font-black uppercase tracking-wider shadow-md whitespace-nowrap">
           <Sparkles className="w-3 h-3 text-amber-400" />
           <span>PHỔ BIẾN NHẤT</span>
         </div>
-      )}
+      ) : null}
 
       <div>
         {/* Plan Title & Optional Badge */}
@@ -91,17 +98,23 @@ export function PricingCard({
       {/* CTA Button */}
       <div className="pt-8 mt-auto">
         <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.96 }}
+          whileHover={plan.isCurrent ? {} : { scale: 1.02 }}
+          whileTap={plan.isCurrent ? {} : { scale: 0.96 }}
           transition={{ type: "spring", stiffness: 400, damping: 25 }}
-          onClick={() => onSelectPlan?.(plan.id)}
+          onClick={() => {
+            if (!plan.isCurrent) onSelectPlan?.(plan.id);
+          }}
+          disabled={plan.isCurrent}
           className={cn(
-            "w-full py-3.5 px-6 rounded-2xl font-extrabold text-sm transition-colors duration-200 cursor-pointer flex items-center justify-center gap-2",
-            plan.ctaVariant === "solid"
-              ? "bg-[#385e45] hover:bg-[#2d4d38] text-white shadow-md shadow-[#385e45]/20"
-              : "bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 shadow-2xs"
+            "w-full py-3.5 px-6 rounded-2xl font-extrabold text-sm transition-colors duration-200 flex items-center justify-center gap-2",
+            plan.isCurrent
+              ? "bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/80 cursor-default shadow-xs"
+              : plan.ctaVariant === "solid"
+              ? "bg-[#385e45] hover:bg-[#2d4d38] text-white shadow-md shadow-[#385e45]/20 cursor-pointer"
+              : "bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 shadow-2xs cursor-pointer"
           )}
         >
+          {plan.isCurrent && <Check className="w-4 h-4 stroke-[3]" />}
           <span>{plan.ctaLabel}</span>
         </motion.button>
       </div>
