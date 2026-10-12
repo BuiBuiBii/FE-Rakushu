@@ -3024,24 +3024,21 @@ function CuratorStudioWorkspaceContent() {
 
           {/* ── Subtitle Cues Panel Container (Khung danh sách phân đoạn phụ đề) ── */}
           <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
-            {/* Khung Header */}
-            <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-50/60 dark:bg-[#111822]/60 shrink-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+            {/* Khung Header (Gọn gàng trên 1 hàng, không rớt dòng) */}
+            <div className="p-3 sm:p-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#111822]/60 shrink-0">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shrink-0">
                   <Subtitles className="w-3.5 h-3.5" />
                 </div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <span>Danh sách phân đoạn phụ đề</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
-                    {filteredCues.length} Cues
-                  </span>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 shrink-0">
+                  Danh sách phân đoạn phụ đề
                 </h3>
 
                 {/* Learning Unit Filter / Counter */}
                 <button
                   type="button"
                   onClick={() => setFilterOnlyLearningUnits((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${
                     filterOnlyLearningUnits
                       ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
                       : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
@@ -3055,13 +3052,15 @@ function CuratorStudioWorkspaceContent() {
                 </button>
               </div>
 
+              {/* Nút thêm câu mới thu gọn thành dấu cộng nằm cùng 1 hàng */}
               <button
                 type="button"
                 onClick={handleAddNewCue}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors min-h-[32px] cursor-pointer"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 cursor-pointer"
+                title="Thêm câu phân đoạn phụ đề mới"
+                aria-label="Thêm câu mới"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Thêm câu mới</span>
+                <Plus className="w-4 h-4" />
               </button>
             </div>
 
