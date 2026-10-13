@@ -13,6 +13,7 @@ import {
   Sparkles,
   Info,
   Trash2,
+  Eye,
 } from "lucide-react";
 import { CustomDictionaryEntry, JapanesePartOfSpeech } from "@/types/curator";
 import { cn } from "@/lib/utils";
@@ -20,8 +21,9 @@ import { cn } from "@/lib/utils";
 interface DictionaryEntriesListProps {
   entries: CustomDictionaryEntry[];
   viewMode: "card" | "table";
-  onEdit: (entry: CustomDictionaryEntry) => void;
-  onToggleArchive: (id: string) => void;
+  onViewDetail?: (entry: CustomDictionaryEntry) => void;
+  onEdit?: (entry: CustomDictionaryEntry) => void;
+  onToggleArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
   isLoading?: boolean;
   error?: string | null;
@@ -45,6 +47,7 @@ const POS_LABELS: Record<JapanesePartOfSpeech, { label: string; short: string }>
 export function DictionaryEntriesList({
   entries,
   viewMode,
+  onViewDetail,
   onEdit,
   onToggleArchive,
   onDelete,
@@ -319,34 +322,15 @@ export function DictionaryEntriesList({
                     <span>{item.curatedAt}</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      onClick={() => onToggleArchive(item.id)}
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-                      title={isArchived ? "Khôi phục hoạt động" : "Lưu trữ mục từ này"}
-                    >
-                      {isArchived ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
-                    </button>
-
-                    <button
-                      onClick={() => onEdit(item)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-bold transition-colors min-h-[34px]"
-                      title="Chỉnh sửa định nghĩa & thông tin từ vựng"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Sửa từ</span>
-                    </button>
-
-                    {onDelete && (
-                      <button
-                        onClick={() => onDelete(item.id)}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                        title="Xóa mục từ này khỏi từ điển"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => (onViewDetail ? onViewDetail(item) : onEdit?.(item))}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-bold transition-colors min-h-[34px] cursor-pointer"
+                    title="Xem chi tiết mục từ này"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Xem chi tiết</span>
+                  </button>
                 </div>
               </div>
             );
@@ -379,8 +363,8 @@ export function DictionaryEntriesList({
                   <th scope="col" className="px-5 py-3.5 text-center w-28">
                     Trạng thái
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-right min-w-[120px]">
-                    Thao tác
+                  <th scope="col" className="px-5 py-3.5 text-center min-w-[130px]">
+                    Chi tiết từ
                   </th>
                 </tr>
               </thead>
@@ -485,35 +469,17 @@ export function DictionaryEntriesList({
                         )}
                       </td>
 
-                      {/* Actions */}
-                      <td className="px-5 py-3.5 align-middle text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => onToggleArchive(item.id)}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-                            title={isArchived ? "Khôi phục" : "Lưu trữ"}
-                          >
-                            {isArchived ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
-                          </button>
-
-                          <button
-                            onClick={() => onEdit(item)}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white transition-colors"
-                            title="Chỉnh sửa từ này"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-
-                          {onDelete && (
-                            <button
-                              onClick={() => onDelete(item.id)}
-                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                              title="Xóa mục từ này"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
+                      {/* Action: Xem chi tiết */}
+                      <td className="px-5 py-3.5 align-middle text-center">
+                        <button
+                          type="button"
+                          onClick={() => (onViewDetail ? onViewDetail(item) : onEdit?.(item))}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                          title="Xem chi tiết mục từ này"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Xem chi tiết</span>
+                        </button>
                       </td>
                     </tr>
                   );

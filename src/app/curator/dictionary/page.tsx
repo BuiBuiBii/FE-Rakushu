@@ -6,6 +6,7 @@ import { DictionaryKpiCards } from "@/components/curator/dictionary-kpi-cards";
 import { DictionaryFilterBar } from "@/components/curator/dictionary-filter-bar";
 import { DictionaryEntriesList } from "@/components/curator/dictionary-entries-list";
 import { DictionaryWordModal } from "@/components/curator/dictionary-word-modal";
+import { DictionaryWordDetailModal } from "@/components/curator/dictionary-word-detail-modal";
 import { INITIAL_DICTIONARY_METRICS, INITIAL_DICTIONARY_ENTRIES } from "@/services/curator-dictionary-mock-data";
 import { CustomDictionaryEntry, DictionaryFilterState } from "@/types/curator";
 
@@ -18,6 +19,8 @@ export default function CuratorDictionaryPage() {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CustomDictionaryEntry | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [selectedEntryForDetail, setSelectedEntryForDetail] = useState<CustomDictionaryEntry | null>(null);
 
   // Filter & view mode state
   const [viewMode, setViewMode] = useState<"card" | "table">("card");
@@ -156,6 +159,12 @@ export default function CuratorDictionaryPage() {
     setIsModalOpen(true);
   };
 
+  // Open modal to view word details
+  const handleOpenDetailModal = (entry: CustomDictionaryEntry) => {
+    setSelectedEntryForDetail(entry);
+    setIsDetailModalOpen(true);
+  };
+
   // Save handler for modal
   const handleSaveEntry = (savedEntry: CustomDictionaryEntry) => {
     if (editingEntry) {
@@ -245,11 +254,23 @@ export default function CuratorDictionaryPage() {
       <DictionaryEntriesList
         entries={filteredEntries}
         viewMode={viewMode}
+        onViewDetail={handleOpenDetailModal}
         onEdit={handleOpenEditModal}
         onToggleArchive={handleToggleArchive}
         isLoading={isReindexing}
         onRetry={handleReindexFts5}
         onResetFilter={handleResetFilter}
+      />
+
+      {/* Modal Xem chi tiết từ vựng */}
+      <DictionaryWordDetailModal
+        isOpen={isDetailModalOpen}
+        entry={selectedEntryForDetail}
+        onClose={() => {
+          setIsDetailModalOpen(false);
+          setSelectedEntryForDetail(null);
+        }}
+        onEdit={handleOpenEditModal}
       />
 
       {/* Phần 4: Modal Thêm từ mới thủ công & Chỉnh sửa mục từ */}
