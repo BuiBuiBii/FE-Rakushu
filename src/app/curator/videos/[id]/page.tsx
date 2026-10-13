@@ -69,7 +69,6 @@ import {
   Pin,
   BookmarkPlus,
   BookmarkCheck,
-  ArrowDownToLine,
 } from "lucide-react";
 
 import { CharacterSpeaker, ImitationReadinessStatus, OovCandidate } from "@/types/curator";
@@ -890,7 +889,6 @@ function CuratorStudioWorkspaceContent() {
   const cuesContainerRef = useRef<HTMLDivElement>(null);
   const lastScrolledCueIdRef = useRef<string | null>(null);
   const [leftColumnHeight, setLeftColumnHeight] = useState<number | null>(null);
-  const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState<boolean>(true);
 
   // Sync right column height strictly with left column (video + waveform + shortcuts)
   useEffect(() => {
@@ -1231,12 +1229,16 @@ function CuratorStudioWorkspaceContent() {
     }
   }, [currentTime, cues, singleReplayCueId]);
 
-  // ── Auto-scroll active cue card to top of cues list ────────────────────────
+  // ── Auto-scroll active cue card to top (chỉ khi phát toàn bộ video, KHÔNG cuộn khi replay riêng 1 câu) ──
   useEffect(() => {
-    if (!isAutoScrollEnabled || !activeCueId) return;
+    // Nếu người dùng đang phát lại riêng câu đó (single replay) thì khỏi cuộn theo yêu cầu
+    if (singleReplayCueId) return;
+
+    if (!activeCueId) return;
     if (activeCueId === lastScrolledCueIdRef.current) return;
     if (editingCueId) return; // Do not interrupt inline editing
     if (activeTab !== "studio") return;
+    if (!isPlaying) return; // Chỉ tự động cuộn khi đang phát video liên tục
 
     const container = cuesContainerRef.current;
     if (!container) return;
@@ -1256,7 +1258,7 @@ function CuratorStudioWorkspaceContent() {
       top: Math.max(0, targetTopInsideContainer - 8),
       behavior: "smooth",
     });
-  }, [activeCueId, isAutoScrollEnabled, editingCueId, activeTab]);
+  }, [activeCueId, singleReplayCueId, isPlaying, editingCueId, activeTab]);
 
   // Continuous 60fps playhead & border runner loop while video is actively playing
   useEffect(() => {
@@ -1393,7 +1395,6 @@ function CuratorStudioWorkspaceContent() {
     seekTo(cue.startTime);
     setSingleReplayCueId(cue.id);
     setActiveCueId(cue.id);
-    lastScrolledCueIdRef.current = null; // Trigger immediate scroll to top
     const playPromise = v.play();
     if (playPromise !== undefined) {
       playPromise
@@ -3208,21 +3209,6 @@ function CuratorStudioWorkspaceContent() {
                   <span>
                     Đã duyệt: {approvedLearningUnitsCount}/{cues.length} Learning Units
                   </span>
-                </button>
-
-                {/* Auto-scroll active cue toggle */}
-                <button
-                  type="button"
-                  onClick={() => setIsAutoScrollEnabled((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${
-                    isAutoScrollEnabled
-                      ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30 shadow-xs"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700 hover:text-slate-600"
-                  }`}
-                  title="Tự động trượt danh sách đưa câu đang phát lên đầu"
-                >
-                  <ArrowDownToLine className="w-3 h-3" />
-                  <span>{isAutoScrollEnabled ? "Tự cuộn: Bật" : "Tự cuộn: Tắt"}</span>
                 </button>
               </div>
 
