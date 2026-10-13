@@ -473,6 +473,9 @@ export interface ProficiencyLevelRecord {
   targetKanjiCount: number;
   grammarPointsCount: number;
   recommendedAudioSpeedWpm: number;
+  requiredImmersionHours?: number;
+  requiredShadowingCount?: number;
+  learnerCount?: number;
   status: "active" | "draft" | "deprecated";
   canDoStatements: string[];
 }

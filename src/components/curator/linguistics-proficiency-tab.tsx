@@ -20,6 +20,10 @@ import {
   Layers,
   FileJson,
   TrendingUp,
+  Clock,
+  Users,
+  Calculator,
+  Database,
 } from "lucide-react";
 import type { ProficiencyLevelRecord, JlptLevel } from "@/types/curator";
 
@@ -175,7 +179,7 @@ export const LEVEL_THEMES: Record<JlptLevel, LevelThemeConfig> = {
   },
 };
 
-// ─── Initial Mock Data ────────────────────────────────────────────────────────
+// ─── Initial Mock Data with Learner Metrics (Immersion Hours & Shadowing) ─────
 
 const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
   {
@@ -191,6 +195,9 @@ const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
     targetKanjiCount: 103,
     grammarPointsCount: 75,
     recommendedAudioSpeedWpm: 100,
+    requiredImmersionHours: 150,
+    requiredShadowingCount: 15,
+    learnerCount: 3420,
     status: "active",
     canDoStatements: [
       "Hiểu lời nói ngắn gọn, phát âm chậm và rõ ràng trong lớp học hoặc sinh hoạt thường nhật.",
@@ -211,6 +218,9 @@ const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
     targetKanjiCount: 300,
     grammarPointsCount: 130,
     recommendedAudioSpeedWpm: 125,
+    requiredImmersionHours: 300,
+    requiredShadowingCount: 30,
+    learnerCount: 2150,
     status: "active",
     canDoStatements: [
       "Hiểu nội dung cuộc hội thoại thường ngày khi người nói dùng từ ngữ quen thuộc và phát âm rõ ràng.",
@@ -222,7 +232,7 @@ const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
     id: "pl-n3",
     jlptLevel: "N3",
     cefrEquivalent: "B1",
-    title: "Trung cấp bản lề (Intermediate)",
+    title: "Trung cấp (Intermediate - Cầu nối)",
     descriptionVi:
       "Cầu nối quan trọng giữa sơ cấp và cao cấp. Hiểu được tiếng Nhật sử dụng trong các tình huống thực tế thường nhật ở mức độ tự nhiên.",
     descriptionJa:
@@ -231,6 +241,9 @@ const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
     targetKanjiCount: 650,
     grammarPointsCount: 185,
     recommendedAudioSpeedWpm: 155,
+    requiredImmersionHours: 450,
+    requiredShadowingCount: 50,
+    learnerCount: 1840,
     status: "active",
     canDoStatements: [
       "Bắt kịp mạch hội thoại tự nhiên trong đời sống với tốc độ gần chuẩn bản ngữ.",
@@ -251,6 +264,9 @@ const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
     targetKanjiCount: 1000,
     grammarPointsCount: 220,
     recommendedAudioSpeedWpm: 185,
+    requiredImmersionHours: 600,
+    requiredShadowingCount: 80,
+    learnerCount: 920,
     status: "active",
     canDoStatements: [
       "Hiểu các bản tin truyền hình, podcast, bài phỏng vấn với tốc độ nói tự nhiên của người bản ngữ.",
@@ -262,7 +278,7 @@ const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
     id: "pl-n1",
     jlptLevel: "N1",
     cefrEquivalent: "C1",
-    title: "Cao cấp chuyên sâu (Advanced / Native-like)",
+    title: "Cao cấp chuyên sâu (Advanced / Fluent)",
     descriptionVi:
       "Hiểu tiếng Nhật trong mọi hoàn cảnh phức tạp, văn phong trừu tượng, sắc thái biểu cảm tinh tế và ứng dụng trọn vẹn trong nghiên cứu khoa học hoặc học thuật.",
     descriptionJa:
@@ -271,6 +287,9 @@ const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
     targetKanjiCount: 2136,
     grammarPointsCount: 280,
     recommendedAudioSpeedWpm: 210,
+    requiredImmersionHours: 900,
+    requiredShadowingCount: 120,
+    learnerCount: 310,
     status: "active",
     canDoStatements: [
       "Hiểu toàn diện các bài giảng chuyên ngành, kịch bản phim, tin tức phân tích chính trị xã hội.",
@@ -314,6 +333,9 @@ const EditLevelModal: React.FC<EditModalProps> = ({ isOpen, record, onClose, onS
               className={`px-2.5 py-1 rounded-md text-xs font-black font-mono border ${theme.badgeBg} ${theme.badgeText} ${theme.badgeBorder}`}
             >
               JLPT {formData.jlptLevel}
+            </span>
+            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">
+              CEFR: {formData.cefrEquivalent}
             </span>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
               Hiệu chỉnh Tiêu chuẩn Cấp độ
@@ -389,7 +411,7 @@ const EditLevelModal: React.FC<EditModalProps> = ({ isOpen, record, onClose, onS
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Tốc độ âm thanh khuyến nghị (WPM)
+                Tốc độ âm thanh (WPM)
               </label>
               <input
                 type="number"
@@ -398,6 +420,44 @@ const EditLevelModal: React.FC<EditModalProps> = ({ isOpen, record, onClose, onS
                   setFormData({ ...formData, recommendedAudioSpeedWpm: Number(e.target.value) })
                 }
                 className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                required
+              />
+            </div>
+          </div>
+
+          {/* Learner Progress Benchmarks: Immersion Hours & Shadowing */}
+          <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Giờ học tích lũy (Immersion)
+              </label>
+              <input
+                type="number"
+                value={formData.requiredImmersionHours || 150}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    requiredImmersionHours: Number(e.target.value),
+                  })
+                }
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Lượt luyện nói Shadowing
+              </label>
+              <input
+                type="number"
+                value={formData.requiredShadowingCount || 15}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    requiredShadowingCount: Number(e.target.value),
+                  })
+                }
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                 required
               />
             </div>
@@ -629,14 +689,21 @@ export const LinguisticsProficiencyTab: React.FC = () => {
     return LEVEL_THEMES[activeLevel.jlptLevel];
   }, [activeLevel]);
 
+  // Total learners count across all levels
+  const totalLearners = useMemo(() => {
+    return levels.reduce((acc, l) => acc + (l.learnerCount || 0), 0);
+  }, [levels]);
+
   // Tab-level Export Master Data JSON
   const handleExportJson = useCallback(() => {
     const exportPayload = {
-      module: "Rakushu JLPT Proficiency Level Standards",
-      schemaVersion: "2.0.0",
+      module: "Rakushu JLPT Proficiency Level Standards & Learner Benchmarks",
+      schemaVersion: "2.5.0",
       exportedAt: new Date().toISOString(),
-      standard: "JLPT Japanese-Language Proficiency Test",
+      standard: "JLPT Japanese-Language Proficiency Test & CEFR Equivalence",
       totalLevels: levels.length,
+      totalActiveLearners: totalLearners,
+      completionFormula: "Round((min(1, totalImmersionHours / requiredHours) * 0.5 + min(1, totalVocabLearned / vocabCount) * 0.5) * 100)",
       levels: levels.map((lvl) => ({
         ...lvl,
         theme: LEVEL_THEMES[lvl.jlptLevel],
@@ -655,7 +722,7 @@ export const LinguisticsProficiencyTab: React.FC = () => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     showToast("Đã xuất tệp Master Data JLPT thành công!");
-  }, [levels, showToast]);
+  }, [levels, totalLearners, showToast]);
 
   const handleSaveModal = (updated: ProficiencyLevelRecord) => {
     setLevels((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
@@ -691,7 +758,7 @@ export const LinguisticsProficiencyTab: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Khung chuẩn mực từ vựng, Hán tự, ngữ pháp và nhịp độ âm thanh phục vụ phân loại video & thuật toán học tập SRS
+            Khung chuẩn mực từ vựng, Hán tự, ngữ pháp, giờ học và nhịp độ âm thanh phục vụ phân loại video &amp; thuật toán học tập SRS
           </p>
         </div>
 
@@ -818,8 +885,8 @@ export const LinguisticsProficiencyTab: React.FC = () => {
                     <span className="font-bold">~{lvl.targetKanjiCount.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400 text-[10px]">Tốc độ:</span>
-                    <span className="font-bold">{lvl.recommendedAudioSpeedWpm} WPM</span>
+                    <span className="text-slate-400 text-[10px]">Giờ học:</span>
+                    <span className="font-bold">{lvl.requiredImmersionHours || 150}h</span>
                   </div>
                 </div>
 
@@ -880,6 +947,9 @@ export const LinguisticsProficiencyTab: React.FC = () => {
                 className={`px-3 py-1 rounded-md text-base font-black font-mono border ${activeTheme.badgeBg} ${activeTheme.badgeText} ${activeTheme.badgeBorder}`}
               >
                 JLPT {activeLevel.jlptLevel}
+              </span>
+              <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-mono">
+                CEFR: {activeLevel.cefrEquivalent}
               </span>
               <span className="text-sm font-bold text-slate-900 dark:text-white">
                 {activeLevel.title}
@@ -950,18 +1020,18 @@ export const LinguisticsProficiencyTab: React.FC = () => {
 
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 space-y-1">
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-              Điểm ngữ pháp
+              Giờ học tích lũy (Immersion)
             </span>
             <div className="flex items-baseline gap-1">
               <span
                 className="text-2xl font-black font-mono"
                 style={{ color: activeTheme.hex }}
               >
-                {activeLevel.grammarPointsCount}
+                {activeLevel.requiredImmersionHours || 150}
               </span>
-              <span className="text-xs text-slate-400">mẫu</span>
+              <span className="text-xs text-slate-400">giờ</span>
             </div>
-            <span className="text-[10px] text-slate-400 block">mẫu cấu trúc cốt lõi</span>
+            <span className="text-[10px] text-slate-400 block">tắm ngôn ngữ qua video</span>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 space-y-1">
@@ -1063,93 +1133,291 @@ export const LinguisticsProficiencyTab: React.FC = () => {
         </div>
       </div>
 
-      {/* ── SECTION 3: Consolidated Static Comparison Matrix (N5 → N1) ──────── */}
-      {/* Full 5-level table visible at all times, no clunky toggles */}
-      <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#5B8267]" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Bảng Ma trận Đối chiếu Chỉ số Toàn diện (N5 → N1)
+      {/* ── SECTION 3: TỔNG QUAN ĐỊNH MỨC LEVEL CHO NGƯỜI DÙNG & TIẾN ĐỘ HỌC VIÊN ── */}
+      {/* Master Progression Overview for Learners, Database mapping & Calculation Engine */}
+      <div className="space-y-6 pt-2">
+        {/* Sub-header của Khối Tổng Level Người Dùng */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-[#151f28] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Layers className="w-5 h-5 text-[#5B8267]" />
+              Tổng quan Định mức Level cho Người dùng (Learner Level Benchmarks &amp; Overview)
             </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Bảng đối chiếu định mức 5 cấp độ áp dụng cho toàn bộ học viên, công thức tính toán % hoàn thành và phân bổ người học trên nền tảng
+            </p>
           </div>
-          <span className="text-xs text-slate-400 font-mono">5/5 Cấp độ Chuẩn</span>
+
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <span className="px-2.5 py-1 rounded-md bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 font-semibold font-mono">
+              {totalLearners.toLocaleString()} Học viên
+            </span>
+            <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">
+              Trọng số 50-50
+            </span>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <th className="py-3 px-4">Cấp độ (JLPT)</th>
-                <th className="py-3 px-4">Tên tiếng Nhật</th>
-                <th className="py-3 px-4">Định vị năng lực</th>
-                <th className="py-3 px-4 font-mono">Từ vựng</th>
-                <th className="py-3 px-4 font-mono">Kanji</th>
-                <th className="py-3 px-4 font-mono">Ngữ pháp</th>
-                <th className="py-3 px-4 font-mono">Tốc độ (WPM)</th>
-                <th className="py-3 px-4 text-center">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-              {levels.map((lvl) => {
-                const theme = LEVEL_THEMES[lvl.jlptLevel];
-                const isActive = activeLevel.id === lvl.id;
+        {/* 1. BẢNG ĐỐI CHIẾU LỘ TRÌNH NĂNG LỰC TOÀN DIỆN (N5 → N1) */}
+        <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <GraduationCap className="w-4 h-4 text-[#5B8267]" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                Bảng Đối chiếu Lộ trình Năng lực Toàn diện (N5 → N1)
+              </h4>
+            </div>
+            <span className="text-xs text-slate-400 font-mono">5/5 Cột mốc Chuẩn hóa</span>
+          </div>
 
-                return (
-                  <tr
-                    key={lvl.id}
-                    onClick={() => {
-                      setPinnedLevelId(lvl.id);
-                      showToast(`Đã chọn xem cấp độ JLPT ${lvl.jlptLevel}`);
-                    }}
-                    className={`cursor-pointer transition-colors ${
-                      isActive
-                        ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/15 font-medium"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200"
-                    }`}
-                  >
-                    <td className="py-3.5 px-4 font-mono">
-                      <span
-                        className={`px-2.5 py-1 rounded font-black border ${theme.badgeBg} ${theme.badgeText} ${theme.badgeBorder}`}
-                      >
-                        {lvl.jlptLevel}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-japanese font-medium text-slate-800 dark:text-slate-200">
-                      {theme.milestoneJa}
-                    </td>
-                    <td className="py-3.5 px-4 max-w-xs truncate text-slate-600 dark:text-slate-300">
-                      {lvl.title}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-[#5B8267] dark:text-[#7ba989] font-bold">
-                      {lvl.targetVocabCount.toLocaleString()}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-semibold">
-                      {lvl.targetKanjiCount.toLocaleString()}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-500">
-                      {lvl.grammarPointsCount}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono">
-                      {lvl.recommendedAudioSpeedWpm} WPM
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingRecord(lvl);
-                        }}
-                        className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
-                        title="Hiệu chỉnh chỉ số cấp độ"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="py-3 px-3.5">Cấp độ JLPT</th>
+                  <th className="py-3 px-3.5">CEFR Tương đương</th>
+                  <th className="py-3 px-3.5">Mô tả định hướng năng lực</th>
+                  <th className="py-3 px-3 font-mono">Từ vựng cốt lõi</th>
+                  <th className="py-3 px-3 font-mono">Hán tự Kanji</th>
+                  <th className="py-3 px-3 font-mono">Điểm ngữ pháp</th>
+                  <th className="py-3 px-3 font-mono">Tốc độ (WPM)</th>
+                  <th className="py-3 px-3 font-mono text-[#5B8267]">Giờ học (Immersion)</th>
+                  <th className="py-3 px-3 font-mono text-amber-600">Shadowing</th>
+                  <th className="py-3 px-3 font-mono">Học viên</th>
+                  <th className="py-3 px-3 text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                {levels.map((lvl) => {
+                  const theme = LEVEL_THEMES[lvl.jlptLevel];
+                  const isActive = activeLevel.id === lvl.id;
+                  const learnerPercent = totalLearners > 0
+                    ? Math.round(((lvl.learnerCount || 0) / totalLearners) * 100)
+                    : 0;
+
+                  return (
+                    <tr
+                      key={lvl.id}
+                      onClick={() => {
+                        setPinnedLevelId(lvl.id);
+                        showToast(`Đã chọn xem cấp độ JLPT ${lvl.jlptLevel}`);
+                      }}
+                      className={`cursor-pointer transition-colors ${
+                        isActive
+                          ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/15 font-medium"
+                          : "hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200"
+                      }`}
+                    >
+                      <td className="py-3.5 px-3.5 font-mono">
+                        <span
+                          className={`px-2.5 py-1 rounded font-black border ${theme.badgeBg} ${theme.badgeText} ${theme.badgeBorder}`}
+                        >
+                          {lvl.jlptLevel}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-3.5 font-mono font-bold text-slate-700 dark:text-slate-300">
+                        {lvl.cefrEquivalent}
+                      </td>
+                      <td className="py-3.5 px-3.5 max-w-xs text-slate-700 dark:text-slate-300">
+                        <span className="font-semibold">{lvl.title}</span>
+                      </td>
+                      <td className="py-3.5 px-3 font-mono text-[#5B8267] dark:text-[#7ba989] font-bold">
+                        {lvl.targetVocabCount.toLocaleString()} từ
+                      </td>
+                      <td className="py-3.5 px-3 font-mono font-semibold">
+                        {lvl.targetKanjiCount.toLocaleString()} chữ
+                      </td>
+                      <td className="py-3.5 px-3 font-mono text-slate-500">
+                        {lvl.grammarPointsCount} mẫu
+                      </td>
+                      <td className="py-3.5 px-3 font-mono">
+                        {lvl.recommendedAudioSpeedWpm} WPM
+                      </td>
+                      <td className="py-3.5 px-3 font-mono font-bold text-[#5B8267] dark:text-[#7ba989]">
+                        {lvl.requiredImmersionHours || 150} giờ
+                      </td>
+                      <td className="py-3.5 px-3 font-mono font-semibold text-amber-600 dark:text-amber-400">
+                        {lvl.requiredShadowingCount || 15} lần
+                      </td>
+                      <td className="py-3.5 px-3 font-mono">
+                        <span className="font-bold">{(lvl.learnerCount || 0).toLocaleString()}</span>
+                        <span className="text-[10px] text-slate-400 ml-1">({learnerPercent}%)</span>
+                      </td>
+                      <td className="py-3.5 px-3 text-center">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingRecord(lvl);
+                          }}
+                          className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+                          title="Hiệu chỉnh chỉ số cấp độ"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* 2. CƠ CHẾ TÍNH TOÁN % TIẾN ĐỘ LEVEL & THỐNG KÊ PHÂN BỔ (2 Columns) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Column A: Thuật toán & Công thức tính toán 50-50 */}
+          <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <Calculator className="w-4 h-4 text-[#5B8267]" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                Công thức Hệ thống Tính % Hoàn thành Level của Học viên
+              </h4>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Hệ thống áp dụng <strong>trọng số 50-50</strong> cân bằng giữa thời gian tắm ngôn ngữ thực tế (Immersion Hours) và số từ vựng đã nắm vững trong SRS Flashcard:
+            </p>
+
+            {/* Formula Block */}
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 space-y-2 font-mono text-xs text-slate-800 dark:text-slate-200">
+              <div className="text-[11px] text-slate-500 font-sans font-semibold">
+                • Tỷ lệ giờ học = min(1, totalImmersionHours / requiredHours)
+              </div>
+              <div className="text-[11px] text-slate-500 font-sans font-semibold">
+                • Tỷ lệ từ vựng = min(1, totalVocabLearned / vocabCount)
+              </div>
+              <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800 text-[#5B8267] dark:text-[#7ba989] font-bold text-xs sm:text-sm">
+                Độ hoàn thành (%) = Round((Tỷ lệ giờ học × 0.5 + Tỷ lệ từ vựng × 0.5) × 100%)
+              </div>
+            </div>
+
+            {/* 3 Metrics Breakdown */}
+            <div className="space-y-2.5 pt-1 text-xs">
+              <div className="flex items-start gap-2">
+                <Clock className="w-3.5 h-3.5 text-[#5B8267] mt-0.5 shrink-0" />
+                <div>
+                  <strong className="text-slate-800 dark:text-slate-200">1. Thời gian học tích lũy (Immersion Hours):</strong>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px] mt-0.5">
+                    N5 (150h) → N4 (300h) → N3 (450h) → N2 (600h) → N1 (900h) qua xem video phụ đề và tương tác câu thoại.
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2">
+                <BookOpen className="w-3.5 h-3.5 text-[#2E90D9] mt-0.5 shrink-0" />
+                <div>
+                  <strong className="text-slate-800 dark:text-slate-200">2. Từ vựng đã nắm vững (Vocab Learned):</strong>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px] mt-0.5">
+                    Được tích lũy tự động khi học viên ôn tập Spaced Repetition (SRS Flashcards) đạt trạng thái Mastered.
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2">
+                <Users className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
+                <div>
+                  <strong className="text-slate-800 dark:text-slate-200">3. Luyện nói Shadowing cùng học viên (Collaborative Imitation):</strong>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px] mt-0.5">
+                    N5 (15 lần) → N4 (30 lần) → N3 (50 lần) → N2 (80 lần) → N1 (120 lần) rèn luyện phản xạ ngữ điệu tự nhiên.
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Column B: Phân bổ học viên theo cấp độ toàn nền tảng */}
+          <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 flex flex-col justify-between">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#5B8267]" />
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Phân bổ Học viên theo Cột Mốc Năng lực (Platform Learner Distribution)
+                  </h4>
+                </div>
+                <span className="text-xs font-mono font-bold text-[#5B8267]">
+                  {totalLearners.toLocaleString()} Users
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Thống kê tỷ lệ học viên đang tập trung ở các nấc thang cấp độ trên toàn hệ thống (đồng bộ với biểu đồ bậc thang trên trang hồ sơ học viên <code>/profile</code>):
+              </p>
+
+              {/* Combined Progress Bar */}
+              <div className="space-y-1.5 pt-1">
+                <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex shadow-inner">
+                  {levels.map((lvl) => {
+                    const theme = LEVEL_THEMES[lvl.jlptLevel];
+                    const percent = totalLearners > 0 ? ((lvl.learnerCount || 0) / totalLearners) * 100 : 20;
+                    return (
+                      <div
+                        key={lvl.id}
+                        className={`${theme.barColor} transition-all duration-300`}
+                        style={{ width: `${percent}%` }}
+                        title={`${lvl.jlptLevel}: ${(lvl.learnerCount || 0).toLocaleString()} học viên (${Math.round(percent)}%)`}
+                      />
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                  <span>N5 (Sơ cấp)</span>
+                  <span>N3 (Trung cấp)</span>
+                  <span>N1 (Chuyên sâu)</span>
+                </div>
+              </div>
+
+              {/* Detailed Breakdown List */}
+              <div className="space-y-2 pt-2">
+                {levels.map((lvl) => {
+                  const theme = LEVEL_THEMES[lvl.jlptLevel];
+                  const percent = totalLearners > 0
+                    ? Math.round(((lvl.learnerCount || 0) / totalLearners) * 100)
+                    : 0;
+
+                  return (
+                    <div
+                      key={lvl.id}
+                      className="flex items-center justify-between text-xs p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/60 dark:border-slate-800"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: theme.hex }}
+                        />
+                        <span className="font-bold font-mono text-slate-800 dark:text-slate-200">
+                          {lvl.jlptLevel} ({lvl.cefrEquivalent})
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-japanese">
+                          {theme.milestoneJa}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 font-mono">
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {(lvl.learnerCount || 0).toLocaleString()}
+                        </span>
+                        <span className="text-slate-400 text-[11px]">học viên</span>
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-black/5 dark:bg-white/10">
+                          {percent}%
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Database ERD Link note */}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
+              <span className="flex items-center gap-1">
+                <Database className="w-3 h-3 text-[#5B8267]" />
+                Kết nối: <code>profiles</code> ↔ <code>proficiency_levels</code>
+              </span>
+              <span className="font-mono">ERD Flow 2 &amp; 4</span>
+            </div>
+          </div>
         </div>
       </div>
 
