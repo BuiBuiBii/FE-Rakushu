@@ -69,6 +69,7 @@ import {
   Pin,
   BookmarkPlus,
   BookmarkCheck,
+  MessageSquareQuote,
 } from "lucide-react";
 
 import { CharacterSpeaker, ImitationReadinessStatus, OovCandidate } from "@/types/curator";
@@ -1934,6 +1935,15 @@ function CuratorStudioWorkspaceContent() {
             <Sparkles className={`w-3.5 h-3.5 ${isAligningAi ? "animate-spin" : ""}`} />
             <span>{isAligningAi ? "Đang đồng bộ AI..." : "Căn chỉnh AI"}</span>
           </button>
+
+          <Link
+            href={`/curator/reports?videoId=${video.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 transition-colors min-h-[44px]"
+            title="Xem danh sách báo cáo lỗi phụ đề của video này"
+          >
+            <MessageSquareQuote className="w-3.5 h-3.5" />
+            <span>Báo cáo phụ đề</span>
+          </Link>
 
           <button
             type="button"

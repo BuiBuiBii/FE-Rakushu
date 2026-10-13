@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   ShieldCheck,
   Inbox,
+  MessageSquareQuote,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -53,18 +54,26 @@ export function CuratorSidebar() {
       isActive: pathname.startsWith("/curator/categories"),
     },
     {
+      id: "reports",
+      label: "Báo cáo phụ đề",
+      shortLabel: "Báo cáo",
+      href: "/curator/reports",
+      icon: MessageSquareQuote,
+      badge: "8",
+      isActive: pathname.startsWith("/curator/reports"),
+    },
+    {
       id: "knowledge",
-      label: "Kho Tri thức & Phản hồi",
+      label: "Kho Tri thức & Slang",
       shortLabel: "Tri thức",
       href: "/curator/knowledge",
       icon: BookOpen,
-      badge: "28",
+      badge: "18",
       isActive:
         pathname === "/curator" ||
         pathname.startsWith("/curator/knowledge") ||
         pathname.startsWith("/curator/oov-queue") ||
-        pathname.startsWith("/curator/dictionary") ||
-        pathname.startsWith("/curator/reports"),
+        pathname.startsWith("/curator/dictionary"),
     },
     {
       id: "linguistics",
