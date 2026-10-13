@@ -318,3 +318,24 @@ export function saveCategoriesToStorage(categories: CategoryWithPolicies[]): voi
     console.error("Failed to save categories to localStorage:", err);
   }
 }
+
+export function getCategoryByIdOrCode(identifier: string): CategoryWithPolicies | undefined {
+  const categories = loadCategoriesFromStorage();
+  const lower = identifier.toLowerCase();
+  return categories.find((c) => c.id === identifier || c.code.toLowerCase() === lower);
+}
+
+export function updateCategoryInStorage(updated: CategoryWithPolicies): CategoryWithPolicies[] {
+  const categories = loadCategoriesFromStorage();
+  const idx = categories.findIndex((c) => c.id === updated.id || c.code.toLowerCase() === updated.code.toLowerCase());
+  let next: CategoryWithPolicies[];
+  if (idx >= 0) {
+    next = [...categories];
+    next[idx] = updated;
+  } else {
+    next = [updated, ...categories];
+  }
+  saveCategoriesToStorage(next);
+  return next;
+}
+

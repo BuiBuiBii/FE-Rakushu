@@ -1709,15 +1709,14 @@ const CategoriesTable: React.FC<{
                 {/* Actions: View Detail (Nút màu xanh đồng bộ với trang duyệt video) */}
                 <td className="px-4 py-3 text-center whitespace-nowrap">
                   <div className="flex items-center justify-center">
-                    <button
-                      type="button"
-                      onClick={() => onViewDetail(cat)}
+                    <Link
+                      href={`/curator/categories/${cat.code}`}
                       className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-all active:scale-[0.98] cursor-pointer"
                       title="Xem chi tiết thể loại & quản lý chính sách"
                     >
                       <Eye className="w-3.5 h-3.5 shrink-0" />
                       <span>Xem chi tiết</span>
-                    </button>
+                    </Link>
                   </div>
                 </td>
               </tr>
@@ -1787,9 +1786,9 @@ function CategoriesContent() {
     };
   }, [categories]);
 
-  // Handlers for Detail Modal
+  // Handlers for Detail Navigation
   const handleOpenDetail = (cat: CategoryWithPolicies) => {
-    setDetailCategory(cat);
+    router.push(`/curator/categories/${cat.code}`);
   };
 
   const handleCloseDetail = () => {
