@@ -119,10 +119,10 @@ export function DictionaryWordDetailModal({
         {/* Scrollable Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1 text-slate-800 dark:text-slate-200">
           {/* 1. Header Word Card */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-emerald-50/30 dark:from-slate-900/60 dark:to-emerald-950/20 border border-slate-200/90 dark:border-slate-800 space-y-4">
-            {/* Top row: Word identity (Kanji, Furigana, Romaji, Audio) + Lookup count & Status badges (aligned & level) */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/60 dark:border-slate-800">
-              <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+          <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-emerald-50/30 dark:from-slate-900/60 dark:to-emerald-950/20 border border-slate-200/90 dark:border-slate-800 space-y-3.5">
+            {/* Hàng 1: Từ vựng + Phiên âm và Lượt tra cứu + Trạng thái (Ngang hàng tuyệt đối) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-baseline gap-2.5 sm:gap-3 flex-wrap min-w-0">
                 <h1 className="font-japanese font-black text-3xl sm:text-4xl text-slate-900 dark:text-white tracking-normal leading-none">
                   {entry.token}
                 </h1>
@@ -134,25 +134,12 @@ export function DictionaryWordDetailModal({
                 <span className="text-xs font-mono text-slate-400 font-medium">
                   {entry.romaji}
                 </span>
-                <button
-                  type="button"
-                  onClick={handlePlayAudio}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer h-8 ${
-                    isPlayingAudio
-                      ? "bg-[#5B8267] text-white shadow-xs"
-                      : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#5B8267] border border-slate-200 dark:border-slate-700 shadow-2xs"
-                  }`}
-                  title="Phát âm từ vựng"
-                >
-                  <Volume2 className={`w-3.5 h-3.5 ${isPlayingAudio ? "animate-bounce" : ""}`} />
-                  <span>{isPlayingAudio ? "Đang phát..." : "Phát âm"}</span>
-                </button>
               </div>
 
-              {/* Status and Metric Badges - Đồng bộ h-8 và căn bằng hàng với bên trái */}
-              <div className="flex items-center gap-2 flex-wrap shrink-0">
+              {/* Lượt tra cứu & Trạng thái hoạt động ngang hàng tuyệt đối */}
+              <div className="flex items-center gap-2 shrink-0">
                 <span
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 text-[#E8A33D] border border-amber-500/25 h-8"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 text-[#E8A33D] border border-amber-500/25 h-8"
                   title={`${entry.lookupCount} lượt tra cứu`}
                 >
                   <Flame className="w-3.5 h-3.5 fill-current" />
@@ -171,11 +158,25 @@ export function DictionaryWordDetailModal({
               </div>
             </div>
 
-            {/* Linguistic Classification Badges */}
-            <div className="flex items-center gap-2 flex-wrap">
+            {/* Hàng 2: Nút phát âm âm thanh & Các nhãn phân loại ngôn ngữ */}
+            <div className="flex items-center gap-2 flex-wrap pt-2.5 border-t border-slate-200/60 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={handlePlayAudio}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer h-7.5 ${
+                  isPlayingAudio
+                    ? "bg-[#5B8267] text-white shadow-xs"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#5B8267] border border-slate-200 dark:border-slate-700 shadow-2xs"
+                }`}
+                title="Phát âm từ vựng"
+              >
+                <Volume2 className={`w-3.5 h-3.5 ${isPlayingAudio ? "animate-bounce" : ""}`} />
+                <span>{isPlayingAudio ? "Đang phát..." : "Phát âm"}</span>
+              </button>
+
               {currentCategory && (
                 <span
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white shadow-2xs h-7"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-white shadow-2xs h-7.5"
                   style={{ backgroundColor: currentCategory.badgeColor }}
                 >
                   <span>{currentCategory.icon}</span>

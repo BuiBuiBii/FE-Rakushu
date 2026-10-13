@@ -177,11 +177,12 @@ export function DictionaryEntriesList({
             return (
               <div
                 key={item.id}
+                onClick={() => (onViewDetail ? onViewDetail(item) : onEdit?.(item))}
                 className={cn(
-                  "flex flex-col justify-between bg-white dark:bg-[#131c24] border rounded-2xl p-5 transition-all duration-200 group",
+                  "flex flex-col justify-between bg-white dark:bg-[#131c24] border rounded-2xl p-5 transition-all duration-200 group cursor-pointer",
                   isArchived
                     ? "opacity-60 border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30"
-                    : "border-slate-200/80 dark:border-slate-800/80 hover:border-[#5B8267]/50 hover:shadow-md hover:shadow-slate-200/50 dark:hover:shadow-black/20"
+                    : "border-slate-200/80 dark:border-slate-800/80 hover:border-[#5B8267]/60 hover:shadow-lg hover:shadow-slate-200/50 dark:hover:shadow-black/20 hover:-translate-y-0.5"
                 )}
               >
                 {/* Top Section */}
@@ -324,7 +325,10 @@ export function DictionaryEntriesList({
 
                   <button
                     type="button"
-                    onClick={() => (onViewDetail ? onViewDetail(item) : onEdit?.(item))}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onViewDetail ? onViewDetail(item) : onEdit?.(item);
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-bold transition-colors min-h-[34px] cursor-pointer"
                     title="Xem chi tiết mục từ này"
                   >
@@ -380,8 +384,9 @@ export function DictionaryEntriesList({
                   return (
                     <tr
                       key={item.id}
+                      onClick={() => (onViewDetail ? onViewDetail(item) : onEdit?.(item))}
                       className={cn(
-                        "group transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-slate-800/40",
+                        "group transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer",
                         isArchived && "opacity-60 bg-slate-50/30"
                       )}
                     >
@@ -473,7 +478,10 @@ export function DictionaryEntriesList({
                       <td className="px-5 py-3.5 align-middle text-center">
                         <button
                           type="button"
-                          onClick={() => (onViewDetail ? onViewDetail(item) : onEdit?.(item))}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onViewDetail ? onViewDetail(item) : onEdit?.(item);
+                          }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
                           title="Xem chi tiết mục từ này"
                         >
