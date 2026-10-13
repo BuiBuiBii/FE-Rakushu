@@ -3,7 +3,7 @@
 /**
  * DictionaryTabContent – reusable custom dictionary & knowledge base component.
  * Used by:
- *  - /curator/knowledge (embedded in Tab 2: "Kho từ điển bổ sung")
+ *  - /curator/knowledge (embedded in Tab 2: "Kho từ điển")
  *
  * Props:
  *  - onTotalEntriesChange?: (count: number) => void – parent KPI sync callback

@@ -198,7 +198,7 @@ export default function CuratorDictionaryPage() {
             <span>Flow 2 &amp; Flow 4 Integration</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
-            Kho từ điển bổ sung &amp; Tri thức hệ thống
+            Kho từ điển &amp; Tri thức hệ thống
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
             Quản lý, tra cứu và chuẩn hóa các mục từ mới, tiếng lóng hiện đại đã được Curator phê duyệt, tự động đồng bộ vào SQLite FTS5 để học viên tra cứu tức thì (&lt; 200ms) trên video.

@@ -749,7 +749,7 @@ export default function ReportDetailPage() {
                 className="w-4 h-4 accent-[#5B8267] rounded mt-0.5 cursor-pointer"
               />
               <div>
-                <span>Đồng thời nạp vào Kho từ điển bổ sung</span>
+                <span>Đồng thời nạp vào Kho từ điển</span>
                 <span className="text-[11px] text-slate-400 font-normal block mt-0.5">
                   Lưu từ 「{editedTargetToken.trim() || report.targetToken}」 vào từ điển để AI tự động nhận diện chính xác cho các video sau.
                 </span>

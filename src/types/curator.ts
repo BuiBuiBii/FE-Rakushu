@@ -71,7 +71,7 @@ export interface OovFilterState {
 }
 
 // ==========================================
-// Kho từ điển bổ sung & Tri thức hệ thống (Knowledge Base)
+// Kho từ điển & Tri thức hệ thống (Knowledge Base)
 // ==========================================
 export type KnowledgeType = "vocabulary" | "slang" | "grammar_pattern" | "idiom";
 

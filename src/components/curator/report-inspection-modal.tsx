@@ -530,7 +530,7 @@ export function ReportInspectionModal({
                 <div className="space-y-0.5">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-                    Đồng bộ vào Kho từ điển bổ sung (Flow 2 &amp; Flow 4)
+                    Đồng bộ vào Kho từ điển (Flow 2 &amp; Flow 4)
                   </span>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Tự động đưa &ldquo;{report.targetToken}&rdquo; vào kho từ điển để học viên toàn hệ thống có thể nhấp tra cứu tức thì trên các video khác.

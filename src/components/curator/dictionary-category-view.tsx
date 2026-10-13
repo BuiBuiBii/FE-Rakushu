@@ -97,7 +97,7 @@ export function DictionaryCategoryView({
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-[#5B8267]" />
-            <span>Thống kê Kho Từ điển Bổ sung (Master Dictionary)</span>
+            <span>Thống kê Kho Từ điển (Master Dictionary)</span>
             <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/20">
               Hệ thống FTS5
             </span>

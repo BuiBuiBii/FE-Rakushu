@@ -68,7 +68,7 @@ const TAB_CONFIG: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: "oov",        label: "Duyệt từ mới & Slang (OOV)", icon: Layers },
-  { id: "dictionary", label: "Kho từ điển bổ sung",       icon: BookOpen },
+  { id: "dictionary", label: "Kho từ điển",              icon: BookOpen },
 ];
 
 // ─── Main content (needs useSearchParams → must be inside Suspense) ───────────
@@ -189,13 +189,13 @@ function KnowledgeContent() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                Trung tâm Tri thức &amp; Từ điển Bổ sung
+                Trung tâm Tri thức &amp; Kho từ điển
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
                   Master Knowledge
                 </span>
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Duyệt từ mới OOV, từ lóng Gen Z và quản lý kho từ điển bổ sung cho hệ thống
+                Duyệt từ mới OOV, từ lóng Gen Z và quản lý kho từ điển cho hệ thống
               </p>
             </div>
           </div>
