@@ -78,13 +78,13 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
 
   // ── Current active category object ────────────────────────────────
   const currentCategory = useMemo(() => {
-    if (!selectedCategoryCode || selectedCategoryCode === "all") return null;
+    if (!selectedCategoryCode) return null;
     return INITIAL_CATEGORIES_DATA.find((c) => c.code === selectedCategoryCode) || null;
   }, [selectedCategoryCode]);
 
   // ── Entries scoped to the selected category ───────────────────────
   const scopedEntries = useMemo(() => {
-    if (!selectedCategoryCode || selectedCategoryCode === "all") {
+    if (!selectedCategoryCode) {
       return entries;
     }
     return entries.filter((e) => getEntryCategoryCode(e) === selectedCategoryCode);
@@ -263,10 +263,6 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
             setSelectedCategoryCode(categoryCode);
             handleResetFilter();
           }}
-          onViewAllWords={() => {
-            setSelectedCategoryCode("all");
-            handleResetFilter();
-          }}
           searchQuery={categorySearchQuery}
           onSearchChange={setCategorySearchQuery}
           onAddWord={handleOpenAddModal}
@@ -286,13 +282,13 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
                 title="Quay lại danh sách thẻ thể loại"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span>Các thể loại</span>
+                <span>Quay lại các Thể loại</span>
               </button>
 
               <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 shrink-0 hidden sm:block" />
 
               <div className="flex items-center gap-2.5 min-w-0">
-                {currentCategory ? (
+                {currentCategory && (
                   <>
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 border shadow-2xs"
@@ -321,20 +317,6 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
                       </p>
                     </div>
                   </>
-                ) : (
-                  <>
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 bg-[#5B8267]/15 text-[#5B8267]">
-                      <Layers className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="font-bold text-base text-slate-900 dark:text-white">
-                        Tất cả các từ trong Kho từ điển
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {entries.length} mục từ đã thêm trong toàn hệ thống
-                      </p>
-                    </div>
-                  </>
                 )}
               </div>
             </div>
@@ -342,16 +324,15 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
             {/* Quick switcher & Action buttons */}
             <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
               <select
-                value={selectedCategoryCode}
+                value={selectedCategoryCode || ""}
                 onChange={(e) => setSelectedCategoryCode(e.target.value)}
                 className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
               >
-                <option value="all">🌐 Tất cả thể loại ({entries.length})</option>
                 {INITIAL_CATEGORIES_DATA.map((cat) => {
                   const count = entries.filter((e) => getEntryCategoryCode(e) === cat.code).length;
                   return (
                     <option key={cat.code} value={cat.code}>
-                      {cat.icon} {cat.nameVi} ({count})
+                      {cat.icon} {cat.nameVi} ({count} từ)
                     </option>
                   );
                 })}
@@ -407,7 +388,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
       <DictionaryWordModal
         isOpen={isModalOpen}
         initialData={editingEntry}
-        defaultCategoryCode={selectedCategoryCode && selectedCategoryCode !== "all" ? selectedCategoryCode : "vlog"}
+        defaultCategoryCode={selectedCategoryCode || "anime"}
         onClose={() => {
           setIsModalOpen(false);
           setEditingEntry(null);

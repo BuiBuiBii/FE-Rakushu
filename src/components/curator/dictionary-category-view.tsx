@@ -7,19 +7,16 @@ import {
   Sparkles,
   ArrowRight,
   Layers,
-  Table2,
   RefreshCw,
   Plus,
-  Tag,
   Hash,
 } from "lucide-react";
 import type { CustomDictionaryEntry } from "@/types/curator";
-import { INITIAL_CATEGORIES_DATA, type CategoryWithPolicies } from "@/services/curator-categories-data";
+import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 
 interface DictionaryCategoryViewProps {
   entries: CustomDictionaryEntry[];
   onSelectCategory: (categoryCode: string) => void;
-  onViewAllWords: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onAddWord: () => void;
@@ -42,14 +39,13 @@ export const getEntryCategoryCode = (entry: CustomDictionaryEntry): string => {
 export function DictionaryCategoryView({
   entries,
   onSelectCategory,
-  onViewAllWords,
   searchQuery,
   onSearchChange,
   onAddWord,
   onReindex,
   isReindexing = false,
 }: DictionaryCategoryViewProps) {
-  // Aggregate stats & preview words per category
+  // Aggregate stats per category
   const categoryStats = useMemo(() => {
     return INITIAL_CATEGORIES_DATA.map((cat) => {
       const catEntries = entries.filter(
@@ -59,23 +55,17 @@ export function DictionaryCategoryView({
       const totalLookups = catEntries.reduce((acc, curr) => acc + (curr.lookupCount || 0), 0);
       const activeCount = catEntries.filter((e) => e.status === "active").length;
 
-      // Extract up to 4 words with priority to highest lookups
-      const previewWords = [...catEntries]
-        .sort((a, b) => (b.lookupCount || 0) - (a.lookupCount || 0))
-        .slice(0, 4);
-
       return {
         category: cat,
         entries: catEntries,
         totalCount: catEntries.length,
         activeCount,
         totalLookups,
-        previewWords,
       };
     });
   }, [entries]);
 
-  // Filter categories by search query (matches category name or contained words)
+  // Filter categories by search query (matches category name, description, code or contained words)
   const filteredCategories = useMemo(() => {
     if (!searchQuery.trim()) return categoryStats;
     const q = searchQuery.toLowerCase().trim();
@@ -83,6 +73,7 @@ export function DictionaryCategoryView({
       const matchNameVi = item.category.nameVi.toLowerCase().includes(q);
       const matchNameJa = item.category.nameJa.toLowerCase().includes(q);
       const matchCode = item.category.code.toLowerCase().includes(q);
+      const matchDesc = (item.category.description || "").toLowerCase().includes(q);
       const matchWord = item.entries.some(
         (e) =>
           e.token.toLowerCase().includes(q) ||
@@ -90,13 +81,13 @@ export function DictionaryCategoryView({
           e.vietnameseMeaning.toLowerCase().includes(q) ||
           e.tags.some((t) => t.toLowerCase().includes(q))
       );
-      return matchNameVi || matchNameJa || matchCode || matchWord;
+      return matchNameVi || matchNameJa || matchCode || matchDesc || matchWord;
     });
   }, [categoryStats, searchQuery]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {/* ── Top Bar: Search, Mode Switcher & Quick Actions ── */}
+      {/* ── Top Bar: Search, Category Count & Quick Actions ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm">
         {/* Search Input */}
         <div className="relative flex-1 max-w-md">
@@ -105,31 +96,16 @@ export function DictionaryCategoryView({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Tìm theo thể loại hoặc từ vựng đã thêm (Anime, 推し, チルい)..."
+            placeholder="Tìm theo thể loại hoặc từ vựng (Anime, 推し, チルい, Tin tức)..."
             className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 transition-colors"
           />
         </div>
 
-        {/* View Switcher Tabs & Actions */}
+        {/* View Info & Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          <div className="flex items-center gap-1.5 shrink-0 bg-slate-100 dark:bg-[#0e161e] p-1 rounded-xl border border-slate-200/70 dark:border-slate-800/70">
-            <button
-              type="button"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#5B8267] text-white shadow-xs cursor-default"
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Xếp theo thể loại ({categoryStats.length})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onViewAllWords}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
-              title="Xem danh sách toàn bộ từ vựng đã thêm"
-            >
-              <Table2 className="w-3.5 h-3.5" />
-              <span>Xem tất cả ({entries.length})</span>
-            </button>
+          <div className="flex items-center gap-1.5 shrink-0 bg-slate-100 dark:bg-[#0e161e] py-1.5 px-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+            <span>{categoryStats.length} Thể loại nội dung</span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -156,12 +132,12 @@ export function DictionaryCategoryView({
         </div>
       </div>
 
-      {/* ── Grid Thẻ Thể Loại (Category Cards) ── */}
+      {/* ── Grid Thẻ Thể Loại (Category Cards - Gom gọn từ vào bên trong mỗi thẻ) ── */}
       {filteredCategories.length === 0 ? (
         <div className="p-12 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] space-y-3">
           <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-            Không tìm thấy thể loại hoặc từ vựng phù hợp với từ khóa &ldquo;{searchQuery}&rdquo;
+            Không tìm thấy thể loại phù hợp với từ khóa &ldquo;{searchQuery}&rdquo;
           </p>
           <button
             type="button"
@@ -173,18 +149,18 @@ export function DictionaryCategoryView({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredCategories.map(({ category, entries: catEntries, totalCount, totalLookups, previewWords }) => (
+          {filteredCategories.map(({ category, totalCount, totalLookups }) => (
             <div
               key={category.id}
               onClick={() => onSelectCategory(category.code)}
-              className="group rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/60 transition-all cursor-pointer flex flex-col justify-between space-y-4"
+              className="group rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/60 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between space-y-4"
             >
-              {/* Category Header */}
+              {/* Category Header & Info */}
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center text-xl shrink-0 border shadow-2xs transition-transform group-hover:scale-105"
+                      className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs transition-transform group-hover:scale-105"
                       style={{
                         backgroundColor: `${category.badgeColor}18`,
                         borderColor: `${category.badgeColor}35`,
@@ -216,57 +192,25 @@ export function DictionaryCategoryView({
                 </p>
 
                 {/* Counters Row */}
-                <div className="flex items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] font-bold">
-                    <BookOpen className="w-3 h-3" />
-                    <span>{totalCount} từ đã nạp</span>
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>{totalCount} từ vựng</span>
                   </span>
 
                   <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
-                    <Sparkles className="w-3 h-3 text-amber-500" />
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                     <span>{totalLookups.toLocaleString()} tra cứu</span>
                   </span>
                 </div>
               </div>
 
-              {/* Preview Words Section (Các từ đã thêm trong thể loại) */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">
-                  Các từ đã thêm:
-                </span>
-
-                {previewWords.length === 0 ? (
-                  <p className="text-xs italic text-slate-400 py-1">
-                    Chưa có mục từ nào. Nhấp để thêm từ đầu tiên.
-                  </p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {previewWords.map((word) => (
-                      <div
-                        key={word.id}
-                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800/60 text-xs"
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-japanese font-bold text-slate-900 dark:text-white shrink-0">
-                            {word.token}
-                          </span>
-                          <span className="text-[10px] font-mono text-slate-400 truncate">
-                            ({word.reading})
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[150px] text-right">
-                          {word.vietnameseMeaning}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Card CTA Footer */}
-              <div className="pt-2 flex items-center justify-between text-xs font-bold text-[#5B8267] dark:text-[#7ba989] group-hover:translate-x-0.5 transition-transform">
-                <span>Xem danh sách từ cùng thể loại ({totalCount})</span>
-                <ArrowRight className="w-4 h-4" />
+              {/* Card CTA Footer (Nhấp vào để mở kho từ vựng gom bên trong) */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-[#5B8267] dark:text-[#7ba989] group-hover:translate-x-0.5 transition-transform">
+                <span>Mở kho từ vựng {category.nameJa} ({totalCount})</span>
+                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267] dark:text-[#7ba989] group-hover:bg-[#5B8267] group-hover:text-white transition-colors">
+                  <ArrowRight className="w-4 h-4" />
+                </div>
               </div>
             </div>
           ))}
