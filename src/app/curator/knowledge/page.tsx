@@ -245,42 +245,6 @@ function KnowledgeContent() {
               );
             })}
           </div>
-
-          {/* ── KPI cards ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {loading || !kpis ? (
-              Array.from({ length: 4 }).map((_, i) => <SkeletonKpi key={i} />)
-            ) : (
-              <>
-                <KpiCard
-                  title="Từ mới OOV chờ duyệt"
-                  value={liveOovPending ?? kpis.oovPending}
-                  subtitle={
-                    (liveOovPending ?? kpis.oovPending) === 0
-                      ? "Tất cả đã được thẩm định"
-                      : `${Math.min(kpis.oovUrgent, liveOovPending ?? kpis.oovUrgent)} từ khẩn cấp cần xử lý ngay`
-                  }
-                  accent={(liveOovPending ?? kpis.oovPending) > 0}
-                />
-                <KpiCard
-                  title="Tổng mục từ điển khả dụng"
-                  value={(liveDictionaryTotal ?? kpis.dictionaryTotal).toLocaleString()}
-                  subtitle="Từ vựng & slang đang hoạt động"
-                />
-                <KpiCard
-                  title="Báo cáo phụ đề cần xử lý"
-                  value={liveReportsPending ?? kpis.reportsPending}
-                  subtitle="Báo cáo từ học viên chờ phản hồi"
-                  accent={(liveReportsPending ?? kpis.reportsPending) > 0}
-                />
-                <KpiCard
-                  title="Trạng thái đồng bộ FTS5"
-                  value={kpis.ftsSynced ? "Synced ✓" : "Out of sync"}
-                  subtitle={`${kpis.ftsLatencyMs}ms latency`}
-                />
-              </>
-            )}
-          </div>
         </>
       )}
 
