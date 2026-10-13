@@ -1,13 +1,24 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Bot, Check } from "lucide-react";
 import { DetailedStreakData } from "@/types/discovery";
+import { subscriptionApi } from "@/api";
+import { SubscriptionItem } from "@/types/subscription-api";
 import { cn } from "@/lib/utils";
 
 interface StreakBannerProps {
   data?: DetailedStreakData;
 }
+
+const BRAND_COLORS = [
+  "#5B8267",
+  "#2E90D9",
+  "#E8A33D",
+  "#8E44AD",
+  "#E74C3C",
+  "#3498DB",
+];
 
 const AI_QUOTA_ITEMS = [
   {
@@ -60,6 +71,73 @@ const DEFAULT_DAYS_LIST = [
 
 export function StreakBanner({ data }: StreakBannerProps) {
   const daysList = data?.daysList || DEFAULT_DAYS_LIST;
+  const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    subscriptionApi
+      .getActiveSubscription()
+      .then((sub) => {
+        if (isMounted && sub) setActiveSubscription(sub);
+      })
+      .catch((err) => console.error("Lỗi khi tải gói đăng ký trong StreakBanner:", err));
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const usages = activeSubscription?.subscriptionUsages || [];
+  const metrics =
+    usages.length > 0
+      ? usages.map((usage, idx) => {
+          const title =
+            usage.feature?.name || usage.feature?.code || "Tính năng AI";
+          const used = usage.usedValue || 0;
+          const total = usage.maxValue || 0;
+          const percentage =
+            total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+          const color = BRAND_COLORS[idx % BRAND_COLORS.length];
+
+          // Xác định đơn vị (unit)
+          let unitText = "lượt";
+          const codeUpper = (usage.feature?.code || "").toUpperCase();
+          const nameUpper = (usage.feature?.name || "").toUpperCase();
+          if (codeUpper.includes("VIDEO") || nameUpper.includes("VIDEO")) {
+            unitText = "video";
+          } else if (
+            codeUpper.includes("SHADOWING") ||
+            codeUpper.includes("PRONUNCIATION") ||
+            nameUpper.includes("SHADOWING")
+          ) {
+            unitText = "phút";
+          } else if (codeUpper.includes("QUIZ") || nameUpper.includes("QUIZ")) {
+            unitText = "bài";
+          } else {
+            unitText = "lượt";
+          }
+
+          const remaining = Math.max(0, total - used);
+          const remainingText =
+            total > 0 ? `Còn ${remaining} ${unitText}` : "Không giới hạn";
+          const valueText = total > 0 ? `${used}/${total}` : `${used}`;
+
+          return {
+            id: usage.id || `usage-${idx}`,
+            title,
+            valueText,
+            unitText,
+            used,
+            total,
+            percentage,
+            color,
+            remainingText,
+          };
+        })
+      : AI_QUOTA_ITEMS;
+
+  const periodText = activeSubscription?.endAt
+    ? `Hạn mức đến ${new Date(activeSubscription.endAt).toLocaleDateString("vi-VN")}`
+    : "Hạn mức tháng 10/2026";
 
   return (
     <div className="w-full h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between gap-5 transition-all">
@@ -76,7 +154,7 @@ export function StreakBanner({ data }: StreakBannerProps) {
               AI Usage Track
             </h2>
             <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-              Hạn mức tháng 10/2026
+              {periodText}
             </p>
           </div>
         </div>
@@ -108,9 +186,9 @@ export function StreakBanner({ data }: StreakBannerProps) {
         </div>
       </div>
 
-      {/* 2. Three AI Quotas Circle Graphs (To hơn, thoáng chữ, không bị tràn text) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-        {AI_QUOTA_ITEMS.map((quota) => {
+      {/* 2. AI Quotas Circle Graphs (Cuộn chuột ngang để xem tất cả chức năng) */}
+      <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 overflow-x-auto pb-2 pt-0.5 scrollbar-thin">
+        {metrics.map((quota) => {
           const radius = 23;
           const circumference = 2 * Math.PI * radius;
           const strokeDashoffset =
@@ -119,7 +197,7 @@ export function StreakBanner({ data }: StreakBannerProps) {
           return (
             <div
               key={quota.id}
-              className="flex items-center gap-3.5 p-3.5 sm:p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-2xs hover:shadow-xs transition-all"
+              className="flex items-center gap-3.5 p-3.5 sm:p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-2xs hover:shadow-xs transition-all min-w-[240px] sm:min-w-[260px] md:min-w-[280px] shrink-0"
             >
               {/* Enlarged Circle Graph (size 58x58 rộng rãi, số và chữ không bị chạm viền) */}
               <div className="relative w-15 h-15 sm:w-16 sm:h-16 shrink-0 flex items-center justify-center">

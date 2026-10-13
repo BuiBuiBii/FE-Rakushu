@@ -2,10 +2,10 @@ import { PaymentMethodOption, VoucherCode } from "@/types/payment";
 
 export const PAYMENT_METHODS: PaymentMethodOption[] = [
   {
-    id: "vietqr",
-    title: "Chuyển khoản VietQR 24/7 (Khuyên dùng)",
-    subtitle: "Quét mã QR tự động từ mọi ứng dụng ngân hàng (Vietcombank, MB, Techcombank, VPBank, ACB,...)",
-    badge: "Tự động kích hoạt sau 10s",
+    id: "vnpay",
+    title: "Cổng thanh toán VNPAY (Khuyên dùng)",
+    subtitle: "Hỗ trợ VNPAY-QR, Thẻ ATM nội địa (NCB, VCB,...), Thẻ quốc tế Visa/Mastercard",
+    badge: "Tự động kích hoạt",
     badgeType: "success",
     feeLabel: "Miễn phí",
   },

@@ -20,8 +20,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className="light">
+    <html lang="vi" className="light" suppressHydrationWarning>
       <body
+        suppressHydrationWarning
         className={`${hanken.variable} font-sans antialiased bg-[#f8fafc] text-[#2d3436] min-h-screen selection:bg-primary-100 selection:text-primary-800`}
       >
         <AppShell>{children}</AppShell>

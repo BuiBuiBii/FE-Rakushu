@@ -22,25 +22,101 @@ import {
 } from "lucide-react";
 import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
 import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
-import { AVATAR_OPTIONS, MOCK_USER_PROFILE } from "@/services/profile-data";
-import { JLPTLevel, UserProfile } from "@/types/profile";
+import { AVATAR_OPTIONS } from "@/services/profile-data";
+import {
+  JLPTLevel,
+  UserProfile,
+  CreateProfileRequest,
+  LearnerProfileResponse,
+  ContentCategoryItem,
+  ProficiencyLevelItem,
+} from "@/types/profile";
+import { profileApi, getAccessToken } from "@/api";
 import { cn } from "@/lib/utils";
 
 function CreateProfileContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Lấy email từ query param sau khi verify email thành công
-  const emailParam = searchParams.get("email") || "minhhanh.nihon@rakushu.app";
+  // Lấy email từ query param hoặc profile thực tế
+  const [email, setEmail] = useState<string>(() => searchParams.get("email") || "");
 
   // State thông tin hồ sơ tân thủ
-  const [name, setName] = useState<string>("Minh Hạnh");
-  const [bio, setBio] = useState<string>(
-    "Mục tiêu: Đạt JLPT N2 vào kỳ thi tới. Mỗi ngày luyện Shadowing và nghe tiếng Nhật tự nhiên! 🌸"
-  );
+  const [name, setName] = useState<string>(() => searchParams.get("name") || searchParams.get("fullName") || "");
   const [avatarUrl, setAvatarUrl] = useState<string>(AVATAR_OPTIONS[0]);
-  const [currentLevel, setCurrentLevel] = useState<JLPTLevel>("N3");
+
+  // Master data từ API
+  const [levels, setLevels] = useState<ProficiencyLevelItem[]>([]);
+  const [categories, setCategories] = useState<ContentCategoryItem[]>([]);
+
+  // Lựa chọn hiện tại (sử dụng ID thật từ Backend)
+  const [selectedLevelId, setSelectedLevelId] = useState<string>("");
+  const [currentLevel, setCurrentLevel] = useState<JLPTLevel>("N5");
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [isLoadingMasterData, setIsLoadingMasterData] = useState<boolean>(true);
+
+  // Guard chống duplicate request khi render hoặc React StrictMode
+  const hasInitializedRef = useRef(false);
+
+  // Khởi tạo toàn bộ dữ liệu (Master Data & User Profile) duy nhất 1 lần
+  useEffect(() => {
+    if (hasInitializedRef.current) return;
+    hasInitializedRef.current = true;
+
+    const initializePageData = async () => {
+      try {
+        const token = getAccessToken();
+        const promises: [
+          Promise<ProficiencyLevelItem[]>,
+          Promise<ContentCategoryItem[]>,
+          Promise<LearnerProfileResponse | null>
+        ] = [
+          profileApi.getProficiencyLevels(),
+          profileApi.getContentCategories(),
+          token
+            ? profileApi.getProfile<LearnerProfileResponse>().catch(() => null)
+            : Promise.resolve(null),
+        ];
+
+        const [levelsRes, catsRes, userProfile] = await Promise.all(promises);
+
+        setLevels(levelsRes);
+        setCategories(catsRes);
+
+        // Nạp thông tin user profile nếu đã có
+        if (userProfile) {
+          if (userProfile.fullName) setName((prev) => prev || userProfile.fullName);
+          if (userProfile.email) setEmail((prev) => prev || userProfile.email);
+          if (userProfile.profile?.avatar) setAvatarUrl(userProfile.profile.avatar);
+          if (userProfile.profile?.level?.id) {
+            setSelectedLevelId(userProfile.profile.level.id);
+            if (userProfile.profile.level.code) {
+              setCurrentLevel(userProfile.profile.level.code as JLPTLevel);
+            }
+          }
+          if (userProfile.profile?.interests && userProfile.profile.interests.length > 0) {
+            const interestIds = userProfile.profile.interests
+              .map((i) => i.content?.id)
+              .filter(Boolean) as string[];
+            if (interestIds.length > 0) setSelectedInterests(interestIds);
+          }
+        } else {
+          // Mặc định chọn level N5 nếu chưa có levelId
+          const defaultLevel = levelsRes.find((l) => l.code === "N5") || levelsRes[0];
+          if (defaultLevel) {
+            setSelectedLevelId((prev) => prev || defaultLevel.id);
+            setCurrentLevel((prev) => prev || (defaultLevel.code as JLPTLevel));
+          }
+        }
+      } catch (err) {
+        console.error("Lỗi khi nạp dữ liệu khởi tạo:", err);
+      } finally {
+        setIsLoadingMasterData(false);
+      }
+    };
+
+    initializePageData();
+  }, []);
 
   // Ref cho input file upload ảnh đại diện
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -91,10 +167,14 @@ function CreateProfileContent() {
   // Chọn trình độ JLPT
   const handleSelectLevel = (level: JLPTLevel) => {
     setCurrentLevel(level);
+    const matched = levels.find((l) => l.code === level);
+    if (matched) {
+      setSelectedLevelId(matched.id);
+    }
     showToast(`Đã chọn trình độ khởi đầu: JLPT ${level}!`);
   };
 
-  // Toggle sở thích thể loại
+  // Toggle sở thích thể loại (interestId là UUID thật từ backend)
   const handleToggleInterest = (interestId: string) => {
     if (selectedInterests.includes(interestId)) {
       setSelectedInterests(selectedInterests.filter((id) => id !== interestId));
@@ -104,19 +184,101 @@ function CreateProfileContent() {
   };
 
   // Hoàn tất tạo profile và chuyển vào ứng dụng
-  const handleCompleteProfile = () => {
+  const handleCompleteProfile = async () => {
     if (!name.trim()) {
       showToast("Vui lòng nhập họ và tên của bạn!");
       return;
     }
 
-    setIsCompleting(true);
-    showToast("🎉 Chúc mừng! Hồ sơ học tập Rakushu của bạn đã được khởi tạo thành công!");
+    if (selectedInterests.length === 0) {
+      showToast("Vui lòng chọn ít nhất 1 thể loại nội dung yêu thích ở Mục 2!");
+      return;
+    }
 
-    // Lưu vào hệ thống và chuyển đến kho video
-    setTimeout(() => {
-      router.push("/video_library");
-    }, 1200);
+    if (!getAccessToken()) {
+      showToast("Chưa có phiên đăng nhập hợp lệ. Đang chuyển hướng về trang đăng nhập...");
+      setTimeout(() => {
+        router.push("/login");
+      }, 1500);
+      return;
+    }
+
+    // Xác định levelId chính xác từ danh sách levels của Backend
+    let finalLevelId = selectedLevelId;
+    if (!finalLevelId) {
+      const matched = levels.find((l) => l.code === currentLevel);
+      if (matched) finalLevelId = matched.id;
+    }
+
+    if (!finalLevelId) {
+      showToast("Chưa xác định được trình độ. Vui lòng chọn lại trình độ ở Mục 1!");
+      return;
+    }
+
+    setIsCompleting(true);
+
+    try {
+      // Chuẩn bị payload chuẩn 100% ID thật từ backend
+      const payload: CreateProfileRequest = {
+        levelId: finalLevelId,
+        dailyLearningMinutes: 20,
+        sessionDurationMinutes: 10,
+        interests: selectedInterests.map((contentCategoryId, index) => ({
+          contentCategoryId,
+          priority: index + 1,
+        })),
+        avatarKey:
+          avatarUrl && !avatarUrl.startsWith("data:") ? avatarUrl : "default_avatar",
+      };
+
+      try {
+        await profileApi.createProfile(payload);
+      } catch (postError: unknown) {
+        // Nếu hồ sơ đã tồn tại (409 hoặc conflict), thử cập nhật bằng PUT /api/profile
+        const errStatus = (postError as { response?: { status?: number } })?.response?.status;
+        const errMsg = (postError as { response?: { data?: { message?: string } } })?.response?.data?.message;
+        if (errStatus === 409 || (typeof errMsg === "string" && errMsg.toLowerCase().includes("already exist"))) {
+          await profileApi.updateProfile(payload);
+        } else {
+          throw postError;
+        }
+      }
+
+      showToast("🎉 Chúc mừng! Hồ sơ học tập Rakushu của bạn đã được khởi tạo thành công!");
+
+      // Lưu vào hệ thống và chuyển đến kho video
+      setTimeout(() => {
+        router.push("/video_library");
+      }, 1200);
+    } catch (error: unknown) {
+      console.error("Lỗi khi tạo hồ sơ chi tiết:", error);
+      let errorMsg = "Có lỗi xảy ra khi tạo hồ sơ. Vui lòng thử lại!";
+      const resStatus = (error as { response?: { status?: number } })?.response?.status;
+
+      if (resStatus === 401 || resStatus === 404) {
+        showToast("⚠️ Phiên làm việc đã hết hạn hoặc không tìm thấy người dùng. Vui lòng đăng nhập lại!");
+        setTimeout(() => {
+          router.push("/login");
+        }, 1500);
+        return;
+      }
+
+      if (typeof error === "object" && error !== null && "response" in error) {
+        const resData = (error as { response?: { data?: any } }).response?.data;
+        if (resData?.message) {
+          errorMsg = Array.isArray(resData.message) ? resData.message.join(", ") : resData.message;
+        } else if (resData?.error) {
+          errorMsg = typeof resData.error === "string" ? resData.error : JSON.stringify(resData.error);
+        } else if (resData?.title) {
+          errorMsg = resData.title;
+        }
+      } else if (error instanceof Error) {
+        errorMsg = error.message;
+      }
+      showToast(`⚠️ ${errorMsg}`);
+    } finally {
+      setIsCompleting(false);
+    }
   };
 
   return (
@@ -226,45 +388,23 @@ function CreateProfileContent() {
             </button>
           </div>
 
-          {/* Cột phải: Nhập tên + Bio / Mục tiêu học tập + Email */}
-          <div className="flex-1 min-w-0 w-full space-y-4 text-center md:text-left">
-            <div className="space-y-3">
-              <div>
-                <label className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 mb-1 justify-center md:justify-start">
-                  <User className="w-3.5 h-3.5" />
-                  <span>Họ và tên hoặc Biệt danh học viên *</span>
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Nhập tên của bạn..."
-                  className="w-full sm:w-80 px-4 py-2.5 rounded-2xl border-2 border-[#5B8267]/60 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-xs"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
-                  Mục tiêu học tập &amp; Giới thiệu bản thân
-                </label>
-                <textarea
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  rows={2}
-                  placeholder="Chia sẻ mục tiêu học tiếng Nhật của bạn..."
-                  className="w-full px-4 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-2xs resize-none"
-                />
-              </div>
-
-              {/* Email Pill Badge */}
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1 text-xs">
-                <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-mono font-medium">
-                  {emailParam}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 text-[11px]">
-                  Tài khoản học viên mới
-                </span>
-              </div>
+          {/* Cột phải: Họ và tên học viên (Mặc định lấy từ tài khoản đã đăng ký) */}
+          <div className="flex-1 min-w-0 w-full flex flex-col justify-center text-center md:text-left py-2">
+            <div className="space-y-1.5 max-w-md mx-auto md:mx-0">
+              <label className="text-xs font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 justify-center md:justify-start">
+                <User className="w-3.5 h-3.5" />
+                <span>Họ và tên học viên</span>
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Nhập họ và tên..."
+                className="w-full sm:w-96 px-4 py-2.5 rounded-2xl border-2 border-[#5B8267]/60 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-xs"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Tên hiển thị mặc định từ tài khoản đăng ký của bạn.
+              </p>
             </div>
           </div>
         </div>
@@ -278,6 +418,7 @@ function CreateProfileContent() {
 
       {/* 4. Mục 2: Sở thích nội dung & Video theo thể loại - Thiết kế riêng cho trang tạo Profile */}
       <CreateProfileInterestsSection
+        categories={categories}
         selectedInterests={selectedInterests}
         onToggleInterest={handleToggleInterest}
       />

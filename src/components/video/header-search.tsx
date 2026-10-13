@@ -3,29 +3,40 @@
 import React from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
-import { MOCK_USER_PROFILE } from "@/services/profile-data";
 
 interface HeaderSearchProps {
   onSearch?: (query: string) => void;
   userName?: string;
+  userLevel?: string;
+  avatarUrl?: string;
 }
 
 export function HeaderSearch({
   onSearch,
-  userName = MOCK_USER_PROFILE.name,
+  userName,
+  userLevel = "N5",
+  avatarUrl,
 }: HeaderSearchProps) {
   return (
     <header className="w-full flex items-center justify-between gap-4 py-2 sm:py-3 font-sans">
-      {/* Bên trái: Lời chào người dùng (Nằm ở trên AI Usage Track và ngang hàng với profile User Account) */}
+      {/* Bên trái: Lời chào người dùng */}
       <div className="flex items-center gap-2">
         <h1 className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-neutral-100 tracking-tight flex items-center gap-2">
-          <span>
-            Chào bạn{" "}
-            <span className="text-[#5B8267] dark:text-[#7da78c]">
-              {userName}
+          {userName ? (
+            <span>
+              Chào bạn{" "}
+              <span className="text-[#5B8267] dark:text-[#7da78c]">
+                {userName}
+              </span>
             </span>
-          </span>
-
+          ) : (
+            <span>
+              Chào mừng bạn đến với{" "}
+              <span className="text-[#5B8267] dark:text-[#7da78c]">
+                Rakushu
+              </span>
+            </span>
+          )}
         </h1>
       </div>
 
@@ -44,16 +55,24 @@ export function HeaderSearch({
           className="flex items-center gap-3 pl-3 py-1.5 pr-2 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-xs cursor-pointer transition-all hover:border-[#5B8267]/50 active:scale-98"
           title="Trang cá nhân & thống kê"
         >
-          <div className="text-right leading-tight">
-            <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              User Account
+          <div className="text-right leading-tight max-w-[150px]">
+            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+              {userName || "Tài khoản"}
             </p>
             <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              N3 LEARNER
+              {userLevel ? `${userLevel} LEARNER` : "LEARNER"}
             </p>
           </div>
-          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-emerald-800 dark:text-emerald-300 text-xs font-bold overflow-hidden">
-            <span className="text-sm">👤</span>
+          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-emerald-800 dark:text-emerald-300 text-xs font-bold overflow-hidden shrink-0">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={userName}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-sm">👤</span>
+            )}
           </div>
         </Link>
       </div>

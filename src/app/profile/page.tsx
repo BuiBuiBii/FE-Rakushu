@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { ProfileNavTabs, ProfileTabId } from "@/components/profile/profile-nav-tabs";
 import { RecentlyWatchedVideos } from "@/components/profile/recently-watched-videos";
@@ -9,23 +9,47 @@ import { ContentCategoryInterests } from "@/components/profile/content-category-
 import { ProfilePrivacyTab } from "@/components/profile/profile-privacy-tab";
 import { ProfileSubscriptionTab } from "@/components/profile/profile-subscription-tab";
 import {
-  MOCK_USER_PROFILE,
   MOCK_RECENT_VIDEOS,
   AVATAR_OPTIONS,
 } from "@/services/profile-data";
-import { UserProfile, JLPTLevel } from "@/types/profile";
+import { UserProfile, JLPTLevel, LearnerProfileResponse, CreateProfileRequest } from "@/types/profile";
+import { SubscriptionItem } from "@/types/subscription-api";
+import { profileApi, subscriptionApi } from "@/api";
+import { Loader2 } from "lucide-react";
+
+const INITIAL_EMPTY_PROFILE: UserProfile = {
+  name: "Đang tải hồ sơ...",
+  avatar: AVATAR_OPTIONS[0],
+  bio: "",
+  currentLevel: "N5",
+  jlptTarget: "N5",
+  streakDays: 0,
+  rankBadge: "Thành viên mới",
+  totalImmersionHours: 0,
+  totalVocabLearned: 0,
+  totalShadowingCount: 0,
+  email: "",
+  joinedDate: "Mới tham gia",
+  interests: ["ENTERTAINMENT", "LEARNING"],
+  subscriptionPlan: "Tài khoản Tiêu chuẩn",
+};
 
 export default function ProfilePage() {
-  const [profile, setProfile] = useState<UserProfile>(MOCK_USER_PROFILE);
+  const [profile, setProfile] = useState<UserProfile>(INITIAL_EMPTY_PROFILE);
+  const [draftProfile, setDraftProfile] = useState<UserProfile>(INITIAL_EMPTY_PROFILE);
   const [recentVideos] = useState(MOCK_RECENT_VIDEOS);
   const [activeTab, setActiveTab] = useState<ProfileTabId>("profile");
+  const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
+
+  // Trạng thái nạp dữ liệu thật & lưu thay đổi
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
 
   // Trạng thái chỉnh sửa trực tiếp trên trang (mặc định: tĩnh hoàn toàn)
   const [isEditing, setIsEditing] = useState(false);
-  const [draftProfile, setDraftProfile] = useState<UserProfile>(MOCK_USER_PROFILE);
 
-  // Trạng thái mật khẩu tài khoản
-  const [currentPassword, setCurrentPassword] = useState("Rakushu@2026#");
+  // Trạng thái mật khẩu tài khoản (hiển thị che giấu bảo mật)
+  const [currentPassword] = useState("••••••••••••");
   const [draftPassword, setDraftPassword] = useState("");
   const [draftConfirmPassword, setDraftConfirmPassword] = useState("");
 
@@ -38,6 +62,86 @@ export default function ProfilePage() {
       setToastMessage(null);
     }, 3000);
   };
+
+  // Nạp dữ liệu hồ sơ thực tế & gói đăng ký từ Backend API
+  useEffect(() => {
+    let isMounted = true;
+    subscriptionApi
+      .getActiveSubscription()
+      .then((sub) => {
+        if (isMounted) setActiveSubscription(sub);
+      })
+      .catch((err) => console.error("Lỗi khi tải gói đăng ký cá nhân:", err));
+
+    const fetchRealProfile = async () => {
+      try {
+        setIsLoading(true);
+        const data = await profileApi.getProfile<LearnerProfileResponse>();
+        if (!isMounted || !data) return;
+
+        // Trích xuất danh sách mã hoặc ID sở thích thực tế từ backend
+        const realInterests =
+          data.profile?.interests && data.profile.interests.length > 0
+            ? data.profile.interests
+              .map((item: any) =>
+                item.content?.code ||
+                item.content?.slug ||
+                item.content?.id ||
+                item.contentCategory?.code ||
+                item.contentCategory?.slug ||
+                item.contentCategory?.id ||
+                item.category?.code ||
+                item.contentCategoryId ||
+                item.categoryCode ||
+                item.code ||
+                item.id ||
+                ""
+              )
+              .filter(Boolean)
+            : ["ENTERTAINMENT", "LEARNING"];
+
+        const realLevel = (data.profile?.level?.code as JLPTLevel) || "N5";
+
+        const realProfile: UserProfile = {
+          name: data.fullName || "Học viên Rakushu",
+          email: data.email || "",
+          avatar: data.profile?.avatar || AVATAR_OPTIONS[0],
+          bio:
+            (data.profile?.bio as string) ||
+            (data.profile?.dailyLearningMinutes
+              ? `Mục tiêu: Học ${data.profile.dailyLearningMinutes} phút mỗi ngày. Chăm chỉ luyện nghe & Shadowing! 🌸`
+              : "Học viên tiếng Nhật cùng nền tảng Rakushu."),
+          currentLevel: realLevel,
+          jlptTarget: realLevel,
+          streakDays: (data.profile?.streakDays as number) || 1,
+          rankBadge: (data.profile?.rankBadge as string) || "Thành viên mới",
+          totalImmersionHours:
+            (data.profile?.totalImmersionHours as number) ||
+            Math.round((data.profile?.dailyLearningMinutes || 20) / 60),
+          totalVocabLearned: (data.profile?.totalVocabLearned as number) || 0,
+          totalShadowingCount: (data.profile?.totalShadowingCount as number) || 0,
+          joinedDate: data.createdAt
+            ? new Date(data.createdAt).toLocaleDateString("vi-VN", { month: "2-digit", year: "numeric" })
+            : "Mới tham gia",
+          interests: realInterests,
+          subscriptionPlan: (data.profile?.subscriptionPlan as string) || "Tài khoản Tiêu chuẩn",
+        };
+
+        setProfile(realProfile);
+        setDraftProfile(realProfile);
+      } catch (err) {
+        console.error("Lỗi khi tải thông tin hồ sơ:", err);
+        triggerToast("Không thể tải thông tin hồ sơ từ máy chủ. Vui lòng kiểm tra lại phiên đăng nhập!");
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    };
+
+    fetchRealProfile();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Bắt đầu chỉnh sửa trực tiếp tại trang
   const handleStartEdit = () => {
@@ -57,22 +161,46 @@ export default function ProfilePage() {
     triggerToast("Đã hủy bỏ các thay đổi.");
   };
 
-  // Lưu các thay đổi trực tiếp trên trang
-  const handleSaveEdit = () => {
+  // Lưu các thay đổi trực tiếp trên trang bằng API thực tế
+  const handleSaveEdit = async () => {
     if (draftPassword && draftPassword !== draftConfirmPassword) {
       triggerToast("Mật khẩu xác nhận không khớp! Vui lòng kiểm tra lại.");
       return;
     }
-    if (draftPassword && draftPassword === draftConfirmPassword) {
-      setCurrentPassword(draftPassword);
-      setDraftPassword("");
-      setDraftConfirmPassword("");
-      triggerToast("Đã đổi mật khẩu mới và cập nhật hồ sơ thành công!");
-    } else {
-      triggerToast("Hồ sơ học viên đã được lưu và cập nhật thành công!");
+
+    setIsSaving(true);
+    try {
+      // Cập nhật thông tin hồ sơ lên Backend qua API PUT /api/profile
+      const payload: Partial<CreateProfileRequest> = {
+        levelCode: draftProfile.currentLevel,
+        avatarKey: draftProfile.avatar,
+        interests: (draftProfile.interests || []).map((code, index) => ({
+          categoryCode: code,
+          priority: index + 1,
+        })),
+        dailyLearningMinutes: 20,
+        sessionDurationMinutes: 10,
+      };
+
+      await profileApi.updateProfile(payload);
+      setProfile({ ...draftProfile });
+      setIsEditing(false);
+      triggerToast("🎉 Hồ sơ học viên đã được cập nhật thành công!");
+    } catch (err: unknown) {
+      console.error("Lỗi khi lưu hồ sơ:", err);
+      let errorMsg = "Cập nhật hồ sơ thất bại. Vui lòng thử lại!";
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "response" in err &&
+        typeof (err as { response: { data?: { message?: string } } }).response?.data?.message === "string"
+      ) {
+        errorMsg = (err as { response: { data: { message: string } } }).response.data.message;
+      }
+      triggerToast(`⚠️ ${errorMsg}`);
+    } finally {
+      setIsSaving(false);
     }
-    setProfile({ ...draftProfile });
-    setIsEditing(false);
   };
 
   // Đổi avatar trực tiếp bằng cách luân chuyển qua các avatar mẫu có sẵn
@@ -141,6 +269,7 @@ export default function ProfilePage() {
       {/* 1. Profile Header Banner: hiển thị tĩnh ban đầu, sửa trực tiếp khi ấn Chỉnh sửa */}
       <ProfileHeader
         profile={profile}
+        activeSubscription={activeSubscription}
         isEditing={isEditing}
         draftName={draftProfile.name}
         draftBio={draftProfile.bio}
@@ -178,6 +307,7 @@ export default function ProfilePage() {
             isEditing={isEditing}
             selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
             onToggleInterest={handleToggleInterest}
+            onStartEdit={handleStartEdit}
           />
 
           {/* Mục 4: Video đã xem gần đây (Recently Watched) */}

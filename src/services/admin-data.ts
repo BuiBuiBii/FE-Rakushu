@@ -7,16 +7,6 @@ import {
 
 export const INITIAL_ADMIN_ACCOUNTS: AdminUserAccount[] = [
   {
-    id: "usr_001",
-    name: "Nguyễn Văn An",
-    email: "an.nguyen@example.com",
-    role: "learner",
-    status: "active",
-    tier: "pro",
-    createdAt: "2024-01-15",
-    lastActiveAt: "Vừa xong",
-  },
-  {
     id: "usr_002",
     name: "Trần Thị Bích",
     email: "bich.tran@example.com",
@@ -25,30 +15,6 @@ export const INITIAL_ADMIN_ACCOUNTS: AdminUserAccount[] = [
     tier: "pro",
     createdAt: "2024-02-01",
     lastActiveAt: "10 phút trước",
-  },
-  {
-    id: "usr_003",
-    name: "Lê Hoàng Long",
-    email: "long.le@example.com",
-    role: "learner",
-    status: "suspended",
-    tier: "basic",
-    createdAt: "2024-02-18",
-    lastActiveAt: "2 ngày trước",
-    statusReason: "Nghi vấn chia sẻ tài khoản đồng thời nhiều thiết bị",
-    statusUpdatedAt: "2024-03-10",
-  },
-  {
-    id: "usr_004",
-    name: "Phạm Minh Đức",
-    email: "duc.pham@example.com",
-    role: "learner",
-    status: "banned",
-    tier: "free",
-    createdAt: "2024-01-20",
-    lastActiveAt: "1 tuần trước",
-    statusReason: "Spam bình luận và nội dung phản cảm trong video bài học",
-    statusUpdatedAt: "2024-03-01",
   },
   {
     id: "usr_005",
@@ -61,28 +27,6 @@ export const INITIAL_ADMIN_ACCOUNTS: AdminUserAccount[] = [
     lastActiveAt: "Vừa xong",
   },
   {
-    id: "usr_006",
-    name: "Hoàng Mai Linh",
-    email: "linh.hoang@example.com",
-    role: "learner",
-    status: "active",
-    tier: "free",
-    createdAt: "2024-03-01",
-    lastActiveAt: "1 giờ trước",
-  },
-  {
-    id: "usr_007",
-    name: "Đỗ Tuấn Kiệt",
-    email: "kiet.do@example.com",
-    role: "learner",
-    status: "suspended",
-    tier: "free",
-    createdAt: "2024-02-25",
-    lastActiveAt: "3 ngày trước",
-    statusReason: "Tạm khóa bảo vệ do phát hiện đăng nhập bất thường từ IP lạ",
-    statusUpdatedAt: "2024-03-12",
-  },
-  {
     id: "usr_008",
     name: "Bùi Phương Thảo",
     email: "thao.bui@example.com",
@@ -91,28 +35,6 @@ export const INITIAL_ADMIN_ACCOUNTS: AdminUserAccount[] = [
     tier: "pro",
     createdAt: "2024-01-10",
     lastActiveAt: "30 phút trước",
-  },
-  {
-    id: "usr_009",
-    name: "Võ Quang Huy",
-    email: "huy.vo@example.com",
-    role: "learner",
-    status: "active",
-    tier: "basic",
-    createdAt: "2024-02-14",
-    lastActiveAt: "Hôm qua",
-  },
-  {
-    id: "usr_010",
-    name: "Đinh Nhật Minh",
-    email: "minh.dinh@example.com",
-    role: "learner",
-    status: "banned",
-    tier: "free",
-    createdAt: "2024-01-28",
-    lastActiveAt: "2 tuần trước",
-    statusReason: "Cố tình khai thác lỗi hệ thống phụ đề tự động",
-    statusUpdatedAt: "2024-02-20",
   },
 ];
 
@@ -128,19 +50,8 @@ export function calculateAccountStats(accounts: AdminUserAccount[]): AccountStat
 export function getAdminUserDetail(userId: string): AdminUserAccountDetail | null {
   if (!userId) return null;
 
-  let user = INITIAL_ADMIN_ACCOUNTS.find((u) => u.id === userId);
-  if (!user) {
-    user = {
-      id: userId,
-      name: "Học viên " + userId,
-      email: `${userId.toLowerCase()}@example.com`,
-      role: "learner",
-      status: "active",
-      tier: "pro",
-      createdAt: "2024-02-15",
-      lastActiveAt: "Vừa xong",
-    };
-  }
+  const user = INITIAL_ADMIN_ACCOUNTS.find((u) => u.id === userId);
+  if (!user) return null;
 
   const isPro = user.tier === "pro";
   const isBasic = user.tier === "basic";

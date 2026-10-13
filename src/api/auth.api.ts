@@ -53,11 +53,16 @@ export const authApi = {
     const token =
       result.accessToken ||
       (result.data as { accessToken?: string })?.accessToken ||
-      (result as { token?: string }).token;
+      (result as { token?: string }).token ||
+      (result.data as { token?: string })?.token ||
+      (result as { access_token?: string })?.access_token ||
+      (result.data as { access_token?: string })?.access_token;
 
     const refreshToken =
       result.refreshToken ||
-      (result.data as { refreshToken?: string })?.refreshToken;
+      (result.data as { refreshToken?: string })?.refreshToken ||
+      (result as { refresh_token?: string })?.refresh_token ||
+      (result.data as { refresh_token?: string })?.refresh_token;
 
     if (token) {
       setAuthTokens(token, refreshToken);
@@ -79,11 +84,16 @@ export const authApi = {
     const token =
       result.accessToken ||
       (result.data as { accessToken?: string })?.accessToken ||
-      (result as { token?: string }).token;
+      (result as { token?: string }).token ||
+      (result.data as { token?: string })?.token ||
+      (result as { access_token?: string })?.access_token ||
+      (result.data as { access_token?: string })?.access_token;
 
     const newRefreshToken =
       result.refreshToken ||
       (result.data as { refreshToken?: string })?.refreshToken ||
+      (result as { refresh_token?: string })?.refresh_token ||
+      (result.data as { refresh_token?: string })?.refresh_token ||
       data.refreshToken;
 
     if (token) {

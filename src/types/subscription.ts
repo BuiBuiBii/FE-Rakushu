@@ -2,10 +2,12 @@ export type BillingCycle = "monthly" | "yearly";
 
 export interface PricingPlan {
   id: string;
+  code?: string;
   name: string;
   tagline?: string;
   badge?: string;
   isPopular?: boolean;
+  isCurrent?: boolean;
   priceMonthly: number;
   priceYearly: number;
   currency: string;
