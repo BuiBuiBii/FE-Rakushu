@@ -12,15 +12,25 @@
  */
 
 import React, { useState, useMemo, useEffect } from "react";
-import { RefreshCw, Plus, CheckCircle2, ArrowLeft, Table2 } from "lucide-react";
+import {
+  RefreshCw,
+  Plus,
+  CheckCircle2,
+  BarChart3,
+  Clock,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
 import { OovFilterBar } from "@/components/curator/oov-filter-bar";
-import { OovCurationStudio } from "@/components/curator/oov-curation-studio";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
 import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
 import { OovManualModal } from "@/components/curator/oov-manual-modal";
-import { OovCategoryView } from "@/components/curator/oov-category-view";
-import { INITIAL_OOV_CANDIDATES, INITIAL_OOV_METRICS } from "@/services/curator-mock-data";
-import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
+import {
+  INITIAL_OOV_CANDIDATES,
+  INITIAL_OOV_METRICS,
+  getStoredOovCandidates,
+  saveStoredOovCandidates,
+} from "@/services/curator-mock-data";
 import type { OovCandidate, OovFilterState } from "@/types/curator";
 
 interface OovTabContentProps {
@@ -40,23 +50,35 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   onPromoteToDictionary,
   onStudioActiveChange,
 }) => {
-  const [candidates, setCandidates] = useState<OovCandidate[]>(INITIAL_OOV_CANDIDATES);
+  const [candidates, setCandidates] = useState<OovCandidate[]>(() => {
+    return getStoredOovCandidates();
+  });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
-  // ── Category-first Navigation State ─────────────────────────────────────────
-  // selectedCategoryCode: null = overview grid, "anime" / "vlog" / ... = detail view
-  const [selectedCategoryCode, setSelectedCategoryCode] = useState<string | null>(null);
-  // viewMode: "by_category" (mặc định) | "all_words" (xem toàn bộ bảng phẳng)
-  const [viewMode, setViewMode] = useState<"by_category" | "all_words">("by_category");
-  const [categorySearchQuery, setCategorySearchQuery] = useState<string>("");
-
-  // Notify parent whether Curation Studio is active
+  // Notify parent that full studio is not hijacking the view
   useEffect(() => {
-    onStudioActiveChange?.(selectedCategoryCode !== null);
-  }, [selectedCategoryCode, onStudioActiveChange]);
+    onStudioActiveChange?.(false);
+  }, [onStudioActiveChange]);
+
+  // ── Sync with storage and cross-window events ─────────────────────
+  useEffect(() => {
+    const handleSync = () => {
+      setCandidates(getStoredOovCandidates());
+    };
+    window.addEventListener("focus", handleSync);
+    window.addEventListener("rakushu:oov-updated", handleSync);
+    return () => {
+      window.removeEventListener("focus", handleSync);
+      window.removeEventListener("rakushu:oov-updated", handleSync);
+    };
+  }, []);
+
+  useEffect(() => {
+    saveStoredOovCandidates(candidates);
+  }, [candidates]);
 
   // Manual word creation modal state
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -81,11 +103,6 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
     const match = candidates.find((c) => c.id === initialCandidateId);
     if (match) {
       setInspectedCandidate(match);
-      if (match.categoryCode) {
-        setSelectedCategoryCode(match.categoryCode);
-      } else {
-        setViewMode("all_words");
-      }
     }
   }, [initialCandidateId, candidates]);
 
@@ -110,37 +127,39 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
     setFilterState((prev) => ({ ...prev, ...newState }));
   };
 
-  // ── Find active category details ──────────────────────────────────
-  const activeCategory = useMemo(() => {
-    if (!selectedCategoryCode) return null;
-    return (
-      INITIAL_CATEGORIES_DATA.find((c) => c.code === selectedCategoryCode) ||
-      INITIAL_CATEGORIES_DATA[0]
-    );
-  }, [selectedCategoryCode]);
-
-  // ── Candidates filtered by active category if in category detail mode ──
-  const currentCategoryCandidates = useMemo(() => {
-    if (viewMode === "all_words" || !selectedCategoryCode) {
-      return candidates;
-    }
-    return candidates.filter(
-      (c) => (c.categoryCode || "vlog") === selectedCategoryCode
-    );
-  }, [candidates, selectedCategoryCode, viewMode]);
-
   // ── Counts ────────────────────────────────────────────────────────
   const statusCounts = useMemo(() => ({
-    all:       currentCategoryCandidates.length,
-    pending:   currentCategoryCandidates.filter((c) => c.status === "pending").length,
-    in_review: currentCategoryCandidates.filter((c) => c.status === "in_review").length,
-    approved:  currentCategoryCandidates.filter((c) => c.status === "approved").length,
-    rejected:  currentCategoryCandidates.filter((c) => c.status === "rejected").length,
-  }), [currentCategoryCandidates]);
+    all:       candidates.length,
+    pending:   candidates.filter((c) => c.status === "pending").length,
+    in_review: candidates.filter((c) => c.status === "in_review").length,
+    approved:  candidates.filter((c) => c.status === "approved").length,
+    rejected:  candidates.filter((c) => c.status === "rejected").length,
+  }), [candidates]);
+
+  // Urgent count: pending candidates with confidence >= 0.85 or occurrences >= 10
+  const urgentCount = useMemo(
+    () => candidates.filter((c) => c.status === "pending" && (c.confidenceScore >= 0.85 || c.occurrences >= 10)).length,
+    [candidates]
+  );
+
+  // Month-to-date stats
+  const approvedMonthCount = useMemo(
+    () => candidates.filter((c) => c.status === "approved").length + 78,
+    [candidates]
+  );
+
+  const rejectedMonthCount = useMemo(
+    () => candidates.filter((c) => c.status === "rejected").length + 11,
+    [candidates]
+  );
+
+  const completionRate = Math.round(
+    (approvedMonthCount / (approvedMonthCount + rejectedMonthCount + (statusCounts.pending || 1))) * 100
+  );
 
   // ── Filtered & sorted list ────────────────────────────────────────
   const filteredCandidates = useMemo(() => {
-    let result = currentCategoryCandidates.filter((item) => {
+    let result = candidates.filter((item) => {
       if (filterState.searchQuery.trim()) {
         const q = filterState.searchQuery.toLowerCase();
         const hit =
@@ -161,7 +180,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
       return 0;
     });
     return result;
-  }, [currentCategoryCandidates, filterState]);
+  }, [candidates, filterState]);
 
   // ── Selection ─────────────────────────────────────────────────────
   const toggleSelectAll = () => {
@@ -272,7 +291,7 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   const handleSaveManualCandidate = (newCandidate: OovCandidate) => {
     const withCategory = {
       ...newCandidate,
-      categoryCode: selectedCategoryCode || newCandidate.categoryCode || "vlog",
+      categoryCode: newCandidate.categoryCode || "vlog",
     };
     setCandidates((prev) => [withCategory, ...prev]);
     if (newCandidate.status === "approved") {
@@ -295,9 +314,10 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   const handleRefresh = () => {
     setIsRefreshing(true);
     setTimeout(() => {
+      setCandidates(getStoredOovCandidates());
       setIsRefreshing(false);
-      showToast("Đã đồng bộ lại hàng đợi từ vựng mới nhất.");
-    }, 600);
+      showToast("Đã đồng bộ lại hàng đợi từ vựng mới nhất từ hệ thống video.");
+    }, 500);
   };
 
   // ── Render ────────────────────────────────────────────────────────
@@ -313,158 +333,162 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
         </div>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════════════════
-          CHẾ ĐỘ 1: XẾP THEO THỂ LOẠI (CATEGORY OVERVIEW - TẦNG NGOÀI)
-          ══════════════════════════════════════════════════════════════════════════ */}
-      {viewMode === "by_category" && selectedCategoryCode === null && (
-        <div className="space-y-6">
-          <OovCategoryView
-            candidates={candidates}
-            onSelectCategory={(catCode) => {
-              setSelectedCategoryCode(catCode);
-              setSelectedIds([]);
-            }}
-            onViewAllWords={() => setViewMode("all_words")}
-            searchQuery={categorySearchQuery}
-            onSearchChange={setCategorySearchQuery}
-          />
+      {/* ── 1. KHỐI THỐNG KÊ TỔNG QUAN OOV (Overview / Curation Metrics) ── */}
+      <div className="space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-[#5B8267]" />
+              <span>Thống kê Thẩm định Từ mới OOV</span>
+              <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/20">
+                Tháng này
+              </span>
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Theo dõi khối lượng từ vựng trích xuất từ ASR, tỷ lệ nâng cấp nạp từ điển và từ rác bị loại bỏ
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs bg-slate-50 dark:bg-[#131c24] px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400">Tiến độ tháng:</span>
+            <div className="w-24 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+              <div
+                className="bg-[#5B8267] h-full rounded-full transition-all"
+                style={{ width: `${completionRate}%` }}
+              />
+            </div>
+            <span className="font-mono font-bold text-[#5B8267]">{completionRate}%</span>
+          </div>
         </div>
-      )}
 
-      {/* ══════════════════════════════════════════════════════════════════════════
-          CHẾ ĐỘ 2A: STUDIO DUYỆT TỪ THEO THỂ LOẠI (DEDICATED 2-COLUMN STUDIO - KHÔNG POPUP)
-          ══════════════════════════════════════════════════════════════════════════ */}
-      {selectedCategoryCode !== null && activeCategory && (
-        <OovCurationStudio
-          category={activeCategory}
-          candidates={currentCategoryCandidates}
-          onBackToCategories={() => {
-            setSelectedCategoryCode(null);
-            setViewMode("by_category");
-          }}
-          onUpdateCandidate={handleDrawerSaveAndApprove}
-          onRejectCandidate={handleDrawerReject}
-          onMergeCandidate={handleDrawerMerge}
-          onOpenManualModal={() => handleOpenManualModal()}
-        />
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════════════════
-          CHẾ ĐỘ 2B: XEM TOÀN BỘ TỪ VỰNG DẠNG BẢNG PHẲNG (KHI CHỌN "XEM TẤT CẢ")
-          ══════════════════════════════════════════════════════════════════════════ */}
-      {viewMode === "all_words" && selectedCategoryCode === null && (
-        <div className="space-y-5 animate-in fade-in duration-200">
-          {/* Navigation Bar: Quay lại Thể loại + Bộ chuyển thể loại nhanh */}
-          <div className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 flex-wrap">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCategoryCode(null);
-                  setViewMode("by_category");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Quay lại các Thể loại</span>
-              </button>
-
-              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
-
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                <Table2 className="w-4 h-4 text-[#5B8267]" />
-                <span>Đang xem toàn bộ từ vựng ({candidates.length} từ)</span>
+        {/* 4 Cards Thống kê OOV */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Card 1: Chờ thẩm định */}
+          <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 border border-amber-300/60 dark:border-amber-700/50 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-amber-400">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Chờ thẩm định (Pending)
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                <Clock className="w-4 h-4" />
               </div>
             </div>
-
-            {/* Quick Category Switcher Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">
-                Xem theo thể loại:
-              </span>
-              {INITIAL_CATEGORIES_DATA.map((cat) => {
-                const count = candidates.filter((c) => (c.categoryCode || "vlog") === cat.code).length;
-
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategoryCode(cat.code);
-                      setViewMode("by_category");
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
-                  >
-                    <span>{cat.icon}</span>
-                    <span>{cat.nameVi.split(" ")[0]}</span>
-                    <span className="text-[10px] px-1 rounded-full bg-black/10 dark:bg-white/10">
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap bg-[#5B8267] text-white shadow-sm cursor-default"
-              >
-                <span>Tất cả</span>
-                <span className="text-[10px] px-1 rounded-full bg-white/20">
-                  {candidates.length}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {statusCounts.pending > 0
-                  ? `${statusCounts.pending} từ đang chờ duyệt${statusCounts.in_review > 0 ? ` • ${statusCounts.in_review} đang xem xét` : ""}`
-                  : "Không còn từ nào chờ duyệt trong mục này ✓"}
+              <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+                {statusCounts.pending}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                {statusCounts.in_review > 0
+                  ? `${statusCounts.in_review} từ đang mở xem xét`
+                  : "Khối lượng đang chờ xử lý"}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleOpenManualModal()}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Thêm từ thủ công
-              </button>
-              <button
-                onClick={handleRefresh}
-                disabled={isRefreshing}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
-                {isRefreshing ? "Đang đồng bộ..." : "Đồng bộ"}
-              </button>
+          </div>
+
+          {/* Card 2: Ưu tiên gấp / AI tin cậy cao */}
+          <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-[#5B8267]/50">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Ưu tiên gấp (High AI)
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </div>
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-purple-600 dark:text-purple-400">
+                {urgentCount}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                AI tin cậy ≥ 85% hoặc xuất hiện nhiều
+              </p>
             </div>
           </div>
 
-          {/* Filter bar */}
-          <div className="space-y-2">
-            <OovFilterBar
-              filterState={filterState}
-              onFilterChange={handleFilterChange}
-              statusCounts={statusCounts}
-            />
+          {/* Card 3: Đã nâng cấp vào từ điển */}
+          <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 border border-[#5B8267]/40 dark:border-[#5B8267]/40 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-[#5B8267]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Đã nạp vào từ điển (Enhanced)
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-[#5B8267] dark:text-[#7ba989]">
+                {approvedMonthCount}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Nạp thành công vào Master Dictionary
+              </p>
+            </div>
           </div>
 
-          {/* Table (Dạng thẻ cách nhau thoáng đãng, không có checkbox) */}
-          <OovQueueTable
-            candidates={filteredCandidates}
-            onInspect={handleInspect}
-            onQuickApprove={handleQuickApprove}
-            onQuickReject={handleQuickReject}
-            isLoading={isRefreshing}
-            onRetry={handleRefresh}
+          {/* Card 4: Đã loại bỏ / Bác bỏ */}
+          <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-rose-400">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Đã loại bỏ (Discarded)
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <XCircle className="w-4 h-4" />
+              </div>
+            </div>
+            <div>
+              <div className="text-2xl font-bold font-mono text-slate-700 dark:text-slate-300">
+                {rejectedMonthCount}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Từ rác, lỗi ASR hoặc không đạt chuẩn
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 2. KHÔNG GIAN LÀM VIỆC THẨM ĐỊNH (Curation Workspace & Details) ── */}
+      <div className="pt-2 border-t border-slate-200/90 dark:border-slate-800 space-y-4">
+        {/* Workspace Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <div className="w-2.5 h-2.5 rounded-full bg-[#5B8267]" />
+            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+              Không gian xử lý danh sách hàng đợi (Details Workspace)
+            </h3>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
+              {isRefreshing ? "Đang đồng bộ..." : "Đồng bộ từ video"}
+            </button>
+          </div>
+        </div>
+
+        {/* Filter bar */}
+        <div className="space-y-2">
+          <OovFilterBar
+            filterState={filterState}
+            onFilterChange={handleFilterChange}
+            statusCounts={statusCounts}
           />
         </div>
-      )}
+
+        {/* Table & Cards (Mỗi từ hiển thị một thẻ thoáng đãng) */}
+        <OovQueueTable
+          candidates={filteredCandidates}
+          onInspect={handleInspect}
+          onQuickApprove={handleQuickApprove}
+          onQuickReject={handleQuickReject}
+          isLoading={isRefreshing}
+          onRetry={handleRefresh}
+        />
+      </div>
 
       {/* Context drawer */}
       <OovContextDrawer

@@ -1706,38 +1706,17 @@ const CategoriesTable: React.FC<{
                   </span>
                 </td>
 
-                {/* Actions: View Detail, Edit, Delete */}
+                {/* Actions: View Detail (Nút màu xanh đồng bộ với trang duyệt video) */}
                 <td className="px-4 py-3 text-center whitespace-nowrap">
-                  <div className="inline-flex items-center gap-1 whitespace-nowrap">
-                    {/* View Detail Button */}
+                  <div className="flex items-center justify-center">
                     <button
                       type="button"
                       onClick={() => onViewDetail(cat)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors min-h-[36px] whitespace-nowrap"
-                      title="Xem chi tiết & quản lý chính sách"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+                      title="Xem chi tiết thể loại & quản lý chính sách"
                     >
                       <Eye className="w-3.5 h-3.5 shrink-0" />
-                      <span>Chi tiết</span>
-                    </button>
-
-                    {/* Edit Button */}
-                    <button
-                      type="button"
-                      onClick={() => onEdit(cat)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-                      title="Chỉnh sửa thể loại"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-
-                    {/* Delete Button */}
-                    <button
-                      type="button"
-                      onClick={() => onDelete(cat.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors shrink-0"
-                      title="Xóa thể loại này"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xem chi tiết</span>
                     </button>
                   </div>
                 </td>

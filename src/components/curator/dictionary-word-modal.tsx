@@ -17,6 +17,7 @@ import {
   KnowledgeType,
 } from "@/types/curator";
 import { cn } from "@/lib/utils";
+import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 
 const KNOWLEDGE_TYPE_OPTIONS: { value: KnowledgeType; label: string }[] = [
   { value: "vocabulary", label: "Từ vựng thông dụng (一般語彙)" },
@@ -31,6 +32,7 @@ interface DictionaryWordModalProps {
   onClose: () => void;
   onSave: (entry: CustomDictionaryEntry) => void;
   onDelete?: (id: string) => void;
+  defaultCategoryCode?: string;
 }
 
 const POS_OPTIONS: { value: JapanesePartOfSpeech; label: string }[] = [
@@ -65,6 +67,7 @@ export function DictionaryWordModal({
   onClose,
   onSave,
   onDelete,
+  defaultCategoryCode,
 }: DictionaryWordModalProps) {
   // Form fields
   const [token, setToken] = useState("");
@@ -72,6 +75,9 @@ export function DictionaryWordModal({
   const [romaji, setRomaji] = useState("");
   const [partOfSpeech, setPartOfSpeech] = useState<JapanesePartOfSpeech>("slang_phrase");
   const [knowledgeType, setKnowledgeType] = useState<KnowledgeType>("slang");
+  const [categoryCode, setCategoryCode] = useState<string>(
+    initialData?.categoryCode || defaultCategoryCode || "vlog"
+  );
   const [vietnameseMeaning, setVietnameseMeaning] = useState("");
   const [additionalMeanings, setAdditionalMeanings] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>(["Slang"]);
@@ -90,6 +96,7 @@ export function DictionaryWordModal({
       setRomaji(initialData.romaji);
       setPartOfSpeech(initialData.partOfSpeech);
       setKnowledgeType(initialData.knowledgeType || "slang");
+      setCategoryCode(initialData.categoryCode || defaultCategoryCode || "vlog");
       setVietnameseMeaning(initialData.vietnameseMeaning);
       setAdditionalMeanings(initialData.additionalMeanings || []);
       setTags(initialData.tags || []);
@@ -110,6 +117,7 @@ export function DictionaryWordModal({
       setRomaji("");
       setPartOfSpeech("slang_phrase");
       setKnowledgeType("slang");
+      setCategoryCode(defaultCategoryCode || "vlog");
       setVietnameseMeaning("");
       setAdditionalMeanings([]);
       setTags(["Slang"]);
@@ -119,7 +127,7 @@ export function DictionaryWordModal({
       setExampleSource("");
       setNewTagInput("");
     }
-  }, [initialData, isOpen]);
+  }, [initialData, isOpen, defaultCategoryCode]);
 
   // Handle ESC key
   useEffect(() => {
@@ -190,6 +198,7 @@ export function DictionaryWordModal({
       romaji: romaji.trim() || token.trim().toLowerCase(),
       partOfSpeech,
       knowledgeType,
+      categoryCode,
       vietnameseMeaning: vietnameseMeaning.trim(),
       additionalMeanings: additionalMeanings.filter((m) => m.trim().length > 0),
       tags: tags.length > 0 ? tags : ["Slang"],
@@ -346,6 +355,24 @@ export function DictionaryWordModal({
                 <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                   Nghĩa tiếng Việt &amp; Phân loại
                 </h3>
+              </div>
+
+              {/* Thể loại nội dung (Content Category) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Thể loại nội dung (Content Category) *
+                </label>
+                <select
+                  value={categoryCode}
+                  onChange={(e) => setCategoryCode(e.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                >
+                  {INITIAL_CATEGORIES_DATA.map((cat) => (
+                    <option key={cat.code} value={cat.code}>
+                      {cat.icon} {cat.nameVi} ({cat.nameJa})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Loại tri thức & Từ loại (POS) */}
