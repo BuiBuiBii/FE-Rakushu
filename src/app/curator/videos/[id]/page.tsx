@@ -69,6 +69,7 @@ import {
   Pin,
   BookmarkPlus,
   BookmarkCheck,
+  ArrowDownToLine,
 } from "lucide-react";
 
 import { CharacterSpeaker, ImitationReadinessStatus, OovCandidate } from "@/types/curator";
@@ -886,7 +887,10 @@ function CuratorStudioWorkspaceContent() {
   const [infoStep, setInfoStep] = useState<1 | 2 | 3>(1);
   const studioWorkspaceRef = useRef<HTMLDivElement>(null);
   const leftColumnRef = useRef<HTMLDivElement>(null);
+  const cuesContainerRef = useRef<HTMLDivElement>(null);
+  const lastScrolledCueIdRef = useRef<string | null>(null);
   const [leftColumnHeight, setLeftColumnHeight] = useState<number | null>(null);
+  const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState<boolean>(true);
 
   // Sync right column height strictly with left column (video + waveform + shortcuts)
   useEffect(() => {
@@ -1227,6 +1231,33 @@ function CuratorStudioWorkspaceContent() {
     }
   }, [currentTime, cues, singleReplayCueId]);
 
+  // ── Auto-scroll active cue card to top of cues list ────────────────────────
+  useEffect(() => {
+    if (!isAutoScrollEnabled || !activeCueId) return;
+    if (activeCueId === lastScrolledCueIdRef.current) return;
+    if (editingCueId) return; // Do not interrupt inline editing
+    if (activeTab !== "studio") return;
+
+    const container = cuesContainerRef.current;
+    if (!container) return;
+
+    const targetEl = document.getElementById(`cue-${activeCueId}`);
+    if (!targetEl) return;
+
+    lastScrolledCueIdRef.current = activeCueId;
+
+    // Calculate relative offset of targetEl inside container
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const targetTopInsideContainer = targetRect.top - containerRect.top + container.scrollTop;
+
+    // Smoothly scroll the container so the active cue sits neatly at the top
+    container.scrollTo({
+      top: Math.max(0, targetTopInsideContainer - 8),
+      behavior: "smooth",
+    });
+  }, [activeCueId, isAutoScrollEnabled, editingCueId, activeTab]);
+
   // Continuous 60fps playhead & border runner loop while video is actively playing
   useEffect(() => {
     let animId: number;
@@ -1362,6 +1393,7 @@ function CuratorStudioWorkspaceContent() {
     seekTo(cue.startTime);
     setSingleReplayCueId(cue.id);
     setActiveCueId(cue.id);
+    lastScrolledCueIdRef.current = null; // Trigger immediate scroll to top
     const playPromise = v.play();
     if (playPromise !== undefined) {
       playPromise
@@ -3177,6 +3209,21 @@ function CuratorStudioWorkspaceContent() {
                     Đã duyệt: {approvedLearningUnitsCount}/{cues.length} Learning Units
                   </span>
                 </button>
+
+                {/* Auto-scroll active cue toggle */}
+                <button
+                  type="button"
+                  onClick={() => setIsAutoScrollEnabled((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${
+                    isAutoScrollEnabled
+                      ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30 shadow-xs"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700 hover:text-slate-600"
+                  }`}
+                  title="Tự động trượt danh sách đưa câu đang phát lên đầu"
+                >
+                  <ArrowDownToLine className="w-3 h-3" />
+                  <span>{isAutoScrollEnabled ? "Tự cuộn: Bật" : "Tự cuộn: Tắt"}</span>
+                </button>
               </div>
 
               {/* Nút thêm câu mới thu gọn thành dấu cộng nằm cùng 1 hàng */}
@@ -3192,7 +3239,10 @@ function CuratorStudioWorkspaceContent() {
             </div>
 
             {/* Scrollable Cues Body strictly bounded inside the frame with bottom alignment */}
-            <div className="p-3 sm:p-4 space-y-3 flex-1 overflow-y-auto min-h-0 pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#5B8267]/50">
+            <div
+              ref={cuesContainerRef}
+              className="p-3 sm:p-4 space-y-3 flex-1 overflow-y-auto min-h-0 pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#5B8267]/50"
+            >
             {filteredCues.length === 0 ? (
               <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
                 <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
