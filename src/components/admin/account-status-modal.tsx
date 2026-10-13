@@ -54,34 +54,34 @@ export function AccountStatusModal({
     activeBg: string;
     iconColor: string;
   }[] = [
-    {
-      status: "active",
-      title: "Hoạt động (Active)",
-      description: "Cho phép người dùng đăng nhập và sử dụng toàn bộ tính năng bình thường.",
-      icon: CheckCircle2,
-      activeBorder: "border-emerald-500 ring-2 ring-emerald-500/20",
-      activeBg: "bg-emerald-50/50 dark:bg-emerald-950/20",
-      iconColor: "text-emerald-500",
-    },
-    {
-      status: "suspended",
-      title: "Tạm khóa (Suspended)",
-      description: "Tạm ngưng quyền truy cập của người dùng để xác minh hoặc cảnh cáo.",
-      icon: AlertTriangle,
-      activeBorder: "border-amber-500 ring-2 ring-amber-500/20",
-      activeBg: "bg-amber-50/50 dark:bg-amber-950/20",
-      iconColor: "text-amber-500",
-    },
-    {
-      status: "banned",
-      title: "Đã khóa (Banned)",
-      description: "Khóa tài khoản vĩnh viễn do vi phạm nghiêm trọng quy định nền tảng.",
-      icon: Ban,
-      activeBorder: "border-rose-500 ring-2 ring-rose-500/20",
-      activeBg: "bg-rose-50/50 dark:bg-rose-950/20",
-      iconColor: "text-rose-500",
-    },
-  ];
+      {
+        status: "active",
+        title: "Hoạt động (Active)",
+        description: "Cho phép người dùng đăng nhập và sử dụng toàn bộ tính năng bình thường.",
+        icon: CheckCircle2,
+        activeBorder: "border-emerald-500 ring-2 ring-emerald-500/20",
+        activeBg: "bg-emerald-50/50 dark:bg-emerald-950/20",
+        iconColor: "text-emerald-500",
+      },
+      {
+        status: "suspended",
+        title: "Tạm khóa (Suspended)",
+        description: "Tạm ngưng quyền truy cập của người dùng để xác minh hoặc cảnh cáo.",
+        icon: AlertTriangle,
+        activeBorder: "border-amber-500 ring-2 ring-amber-500/20",
+        activeBg: "bg-amber-50/50 dark:bg-amber-950/20",
+        iconColor: "text-amber-500",
+      },
+      {
+        status: "banned",
+        title: "Đã khóa (Banned)",
+        description: "Khóa tài khoản vĩnh viễn do vi phạm nghiêm trọng quy định nền tảng.",
+        icon: Ban,
+        activeBorder: "border-rose-500 ring-2 ring-rose-500/20",
+        activeBg: "bg-rose-50/50 dark:bg-rose-950/20",
+        iconColor: "text-rose-500",
+      },
+    ];
 
   const presets = [
     "Vi phạm điều khoản dịch vụ nền tảng",
@@ -223,8 +223,8 @@ export function AccountStatusModal({
                 selectedStatus === "active"
                   ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20"
                   : selectedStatus === "suspended"
-                  ? "bg-amber-600 hover:bg-amber-700 shadow-amber-500/20"
-                  : "bg-rose-600 hover:bg-rose-700 shadow-rose-500/20"
+                    ? "bg-amber-600 hover:bg-amber-700 shadow-amber-500/20"
+                    : "bg-rose-600 hover:bg-rose-700 shadow-rose-500/20"
               )}
             >
               Lưu trạng thái

@@ -5,38 +5,7 @@ import {
   AdminUserAccountDetail,
 } from "@/types/admin";
 
-export const INITIAL_ADMIN_ACCOUNTS: AdminUserAccount[] = [
-  {
-    id: "usr_002",
-    name: "Trần Thị Bích",
-    email: "bich.tran@example.com",
-    role: "curator",
-    status: "active",
-    tier: "pro",
-    createdAt: "2024-02-01",
-    lastActiveAt: "10 phút trước",
-  },
-  {
-    id: "usr_005",
-    name: "Vũ Hải Đăng",
-    email: "dang.vu@example.com",
-    role: "admin",
-    status: "active",
-    tier: "pro",
-    createdAt: "2023-11-05",
-    lastActiveAt: "Vừa xong",
-  },
-  {
-    id: "usr_008",
-    name: "Bùi Phương Thảo",
-    email: "thao.bui@example.com",
-    role: "curator",
-    status: "active",
-    tier: "pro",
-    createdAt: "2024-01-10",
-    lastActiveAt: "30 phút trước",
-  },
-];
+export const INITIAL_ADMIN_ACCOUNTS: AdminUserAccount[] = [];
 
 export function calculateAccountStats(accounts: AdminUserAccount[]): AccountStats {
   return {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -29,8 +29,9 @@ import {
   AlertOctagon,
   TrendingUp,
 } from "lucide-react";
-import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole } from "@/types/admin";
+import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole, UserDetailResponse, ApiUserStatus } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, getAdminUserDetail } from "@/services/admin-data";
+import { adminApi } from "@/api";
 import { AccountStatusBadge } from "@/components/admin/account-status-badge";
 import { AccountStatusModal } from "@/components/admin/account-status-modal";
 import { cn } from "@/lib/utils";
@@ -41,12 +42,95 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
   const userId = params?.userId || (routeParams?.userId as string);
 
   const rawId = (Array.isArray(userId) ? userId[0] : userId) || "";
-  const baseUser = rawId ? getAdminUserDetail(rawId) : null;
-  const [userOverride, setUserOverride] = useState<AdminUserAccountDetail | null>(null);
-  const userDetail = userOverride || baseUser;
+  const [userApiData, setUserApiData] = useState<UserDetailResponse | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [userOverride, setUserOverride] = useState<Partial<AdminUserAccountDetail> | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!rawId) return;
+    const fetchUser = async () => {
+      try {
+        setIsLoading(true);
+        const data = await adminApi.getUserById(rawId);
+        setUserApiData(data);
+      } catch (err) {
+        console.error("Lỗi khi tải thông tin user từ API:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchUser();
+  }, [rawId]);
+
+  const baseUser = useMemo(() => {
+    if (userApiData) {
+      const roleCode = userApiData.role?.code?.toLowerCase() || userApiData.role?.name?.toLowerCase() || "";
+      let role: UserRole = "learner";
+      if (roleCode.includes("admin")) role = "admin";
+      else if (roleCode.includes("curator")) role = "curator";
+
+      const statusCode = userApiData.status?.toLowerCase() || "active";
+      let status: AccountStatus = "active";
+      if (statusCode === "suspended" || statusCode === "locked" || statusCode === "inactive") {
+        status = "suspended";
+      } else if (statusCode === "banned") {
+        status = "banned";
+      }
+
+      return {
+        id: userApiData.id,
+        name: userApiData.fullName || "Người dùng",
+        email: userApiData.email,
+        role,
+        status,
+        tier: "free" as const,
+        avatarUrl: userApiData.profile?.avatar,
+        createdAt: userApiData.createdAt ? new Date(userApiData.createdAt).toLocaleDateString("vi-VN") : "Chưa có",
+        lastActiveAt: userApiData.updatedAt ? new Date(userApiData.updatedAt).toLocaleDateString("vi-VN") : "Gần đây",
+        learningStats: {
+          videosWatched: 0,
+          totalHoursWatched: 0,
+          cardsMastered: 0,
+          srsAccuracyRate: 100,
+          currentStreakDays: 0,
+          aiQueriesUsedToday: 0,
+          aiQueriesLimit: "unlimited" as const,
+          monthlyVideosUsed: 0,
+          monthlyVideosLimit: "unlimited" as const,
+          srsCardsCount: 0,
+          srsCardsLimit: "unlimited" as const,
+        },
+        recentActivities: [],
+        billingHistory: [],
+      };
+    }
+    return rawId ? getAdminUserDetail(rawId) : null;
+  }, [userApiData, rawId]);
+
+  const userDetail = baseUser ? (userOverride ? { ...baseUser, ...userOverride } : baseUser) : null;
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 pb-12">
+        <Link
+          href="/admin/users"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Quay lại danh sách tài khoản</span>
+        </Link>
+        <div className="text-center py-24 bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-3">
+          <div className="w-8 h-8 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
+          <p className="font-semibold text-slate-700 dark:text-slate-200 text-sm">
+            Đang tải dữ liệu tài khoản từ máy chủ...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!userDetail) {
     return (
@@ -68,21 +152,33 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     );
   }
 
-  const handleSaveStatus = (id: string, newStatus: AccountStatus, reason?: string) => {
-    setUserOverride({
-      ...userDetail,
-      status: newStatus,
-      statusReason: newStatus === "active" ? undefined : reason,
-      statusUpdatedAt: new Date().toISOString().split("T")[0],
-    });
+  const handleSaveStatus = async (id: string, newStatus: AccountStatus, reason?: string) => {
+    let apiStatus: ApiUserStatus = "Active";
+    if (newStatus === "suspended") apiStatus = "Inactive";
+    else if (newStatus === "banned") apiStatus = "Banned";
 
-    const statusLabels: Record<AccountStatus, string> = {
-      active: "Hoạt động",
-      suspended: "Tạm khóa",
-      banned: "Đã khóa",
-    };
-    setToastMessage(`Đã cập nhật trạng thái của "${userDetail.name}" thành "${statusLabels[newStatus]}"`);
-    setTimeout(() => setToastMessage(null), 3500);
+    try {
+      await adminApi.updateUserStatus(id, { status: apiStatus });
+      setUserOverride({
+        ...userDetail,
+        status: newStatus,
+        statusReason: newStatus === "active" ? undefined : reason,
+        statusUpdatedAt: new Date().toISOString().split("T")[0],
+      });
+
+      const statusLabels: Record<AccountStatus, string> = {
+        active: "Hoạt động (Active)",
+        suspended: "Tạm khóa / Vô hiệu hóa (Inactive)",
+        banned: "Đã khóa (Banned)",
+      };
+      setToastMessage(`Đã cập nhật trạng thái của "${userDetail.name}" thành "${statusLabels[newStatus]}"`);
+    } catch (err: any) {
+      console.error("Lỗi cập nhật trạng thái tài khoản:", err);
+      const errMsg = err?.response?.data?.message || err?.message || "Không thể cập nhật trạng thái tài khoản.";
+      setToastMessage(`Lỗi: ${errMsg}`);
+    } finally {
+      setTimeout(() => setToastMessage(null), 3500);
+    }
   };
 
   const getRoleBadge = (role: UserRole) => {
@@ -182,8 +278,8 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                   userDetail.status === "active"
                     ? "bg-emerald-500"
                     : userDetail.status === "suspended"
-                    ? "bg-amber-500"
-                    : "bg-rose-500"
+                      ? "bg-amber-500"
+                      : "bg-rose-500"
                 )}
               />
             </div>
@@ -246,6 +342,51 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
           </div>
         </div>
       </div>
+
+      {/* Thông tin hồ sơ & Mục tiêu học tập từ API */}
+      {userApiData?.profile && (
+        <div className="bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-[#5B8267]" />
+            <span>Hồ sơ & Mục tiêu học tập</span>
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+              <span className="text-slate-400 block font-medium mb-1">Trình độ JLPT</span>
+              <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                {userApiData.profile.level?.code || "Chưa thiết lập"} {userApiData.profile.level?.name ? `(${userApiData.profile.level.name})` : ""}
+              </span>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+              <span className="text-slate-400 block font-medium mb-1">Mục tiêu học hàng ngày</span>
+              <span className="font-bold text-sm text-[#5B8267] dark:text-emerald-400">
+                {userApiData.profile.dailyLearningMinutes || 0} phút/ngày
+              </span>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+              <span className="text-slate-400 block font-medium mb-1">Thời lượng mỗi phiên</span>
+              <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                {userApiData.profile.sessionDurationMinutes || 0} phút/phiên
+              </span>
+            </div>
+          </div>
+          {userApiData.profile.interests && userApiData.profile.interests.length > 0 && (
+            <div>
+              <span className="text-slate-400 text-xs block font-medium mb-2">Chủ đề quan tâm</span>
+              <div className="flex flex-wrap gap-2">
+                {userApiData.profile.interests.map((interest, idx) => (
+                  <span
+                    key={interest.id || idx}
+                    className="px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-400 border border-[#5B8267]/20"
+                  >
+                    {interest.content?.name || interest.content?.code || "Chủ đề"}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. Key Learning & Engagement KPI Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -368,11 +509,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                         learningStats.monthlyVideosLimit === "unlimited"
                           ? "100%"
                           : `${Math.min(
-                              100,
-                              (learningStats.monthlyVideosUsed /
-                                (learningStats.monthlyVideosLimit as number)) *
-                                100
-                            )}%`,
+                            100,
+                            (learningStats.monthlyVideosUsed /
+                              (learningStats.monthlyVideosLimit as number)) *
+                            100
+                          )}%`,
                     }}
                   />
                 </div>
@@ -399,11 +540,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                         learningStats.aiQueriesLimit === "unlimited"
                           ? "100%"
                           : `${Math.min(
-                              100,
-                              (learningStats.aiQueriesUsedToday /
-                                (learningStats.aiQueriesLimit as number)) *
-                                100
-                            )}%`,
+                            100,
+                            (learningStats.aiQueriesUsedToday /
+                              (learningStats.aiQueriesLimit as number)) *
+                            100
+                          )}%`,
                     }}
                   />
                 </div>
@@ -430,11 +571,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                         learningStats.srsCardsLimit === "unlimited"
                           ? "100%"
                           : `${Math.min(
-                              100,
-                              (learningStats.srsCardsCount /
-                                (learningStats.srsCardsLimit as number)) *
-                                100
-                            )}%`,
+                            100,
+                            (learningStats.srsCardsCount /
+                              (learningStats.srsCardsLimit as number)) *
+                            100
+                          )}%`,
                     }}
                   />
                 </div>

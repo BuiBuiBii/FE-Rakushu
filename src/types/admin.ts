@@ -4,6 +4,121 @@ export type UserRole = "learner" | "curator" | "admin";
 
 export type SubscriptionTier = "free" | "basic" | "pro";
 
+export interface UserRoleItem {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface RoleItemResponse {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface UpdateRoleRequest {
+  name: string;
+  isActive: boolean;
+  description: string;
+}
+
+export type UpdateRoleResponse = RoleItemResponse | { message?: string; [key: string]: any };
+
+export interface UserItemResponse {
+  id: string;
+  fullName: string;
+  email: string;
+  status: string;
+  avatar?: string;
+  createdAt: string;
+  updatedAt?: string;
+  role?: UserRoleItem;
+}
+
+export interface UsersListResponse {
+  items: UserItemResponse[];
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+export interface GetUsersQueryParams {
+  pageNumber?: number;
+  pageSize?: number;
+  search?: string;
+  status?: string;
+  roleId?: string;
+}
+
+export interface UserContentItem {
+  id: string;
+  slug?: string;
+  code?: string;
+  name?: string;
+  japaneseName?: string;
+  themeColor?: string;
+  description?: string;
+}
+
+export interface UserInterestItem {
+  id: string;
+  priority: number;
+  content?: UserContentItem;
+}
+
+export interface UserProficiencyLevel {
+  id: string;
+  code: string;
+  name: string;
+  japaneseName?: string;
+  description?: string;
+}
+
+export interface UserProfileDetail {
+  id: string;
+  avatar?: string;
+  dailyLearningMinutes?: number;
+  sessionDurationMinutes?: number;
+  level?: UserProficiencyLevel;
+  interests?: UserInterestItem[];
+}
+
+export interface UserDetailResponse {
+  id: string;
+  fullName: string;
+  email: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  role?: UserRoleItem;
+  profile?: UserProfileDetail;
+}
+
+export interface CreateUserRequest {
+  fullName: string;
+  email: string;
+  password: string;
+  roleId: string;
+}
+
+export type CreateUserResponse = UserDetailResponse | UserItemResponse | { message?: string; id?: string };
+
+export type ApiUserStatus = "Active" | "Inactive" | "Banned";
+
+export interface UpdateUserStatusRequest {
+  status: ApiUserStatus | string;
+}
+
+export type UpdateUserStatusResponse = any;
+
+
+
 export interface AdminUserAccount {
   id: string;
   name: string;

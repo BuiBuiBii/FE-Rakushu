@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
-import { Search, UserCheck, Shield, BookOpen, Clock, MoreVertical, Edit2, Eye } from "lucide-react";
+import { Search, UserCheck, Shield, BookOpen, Clock, MoreVertical, Edit2 } from "lucide-react";
 import { AdminUserAccount, AccountFilterState, AccountStatus, UserRole } from "@/types/admin";
 import { AccountStatusBadge } from "./account-status-badge";
 import { cn } from "@/lib/utils";
@@ -10,6 +9,7 @@ import { cn } from "@/lib/utils";
 interface AccountStatusTableProps {
   accounts: AdminUserAccount[];
   filterState: AccountFilterState;
+  isLoading?: boolean;
   onFilterChange: (newFilter: Partial<AccountFilterState>) => void;
   onSelectUserForStatusChange: (user: AdminUserAccount) => void;
 }
@@ -17,11 +17,10 @@ interface AccountStatusTableProps {
 export function AccountStatusTable({
   accounts,
   filterState,
+  isLoading = false,
   onFilterChange,
   onSelectUserForStatusChange,
 }: AccountStatusTableProps) {
-  const router = useRouter();
-
   // Filter accounts
   const filteredAccounts = accounts.filter((acc) => {
     // Search match
@@ -168,7 +167,18 @@ export function AccountStatusTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">
-              {filteredAccounts.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-14 text-center text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-col items-center justify-center gap-3">
+                      <div className="w-7 h-7 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
+                      <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Đang tải danh sách tài khoản từ máy chủ...
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredAccounts.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
@@ -185,17 +195,16 @@ export function AccountStatusTable({
                 filteredAccounts.map((acc) => (
                   <tr
                     key={acc.id}
-                    onClick={() => router.push(`/admin/users/${acc.id}`)}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
+                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                   >
                     {/* User info */}
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold flex items-center justify-center text-sm uppercase shrink-0 group-hover:ring-2 group-hover:ring-[#5B8267]/40 transition-all">
+                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold flex items-center justify-center text-sm uppercase shrink-0">
                           {acc.name.charAt(0)}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                          <p className="font-semibold text-slate-900 dark:text-white truncate">
                             {acc.name}
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
@@ -242,22 +251,8 @@ export function AccountStatusTable({
                     <td className="px-5 py-3.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            router.push(`/admin/users/${acc.id}`);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-all shadow-xs"
-                          title="Xem thông tin chi tiết học viên"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
-                          <span>Chi tiết</span>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectUserForStatusChange(acc);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/20 dark:text-emerald-400 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-xs"
+                          onClick={() => onSelectUserForStatusChange(acc)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:bg-[#5B8267]/20 dark:text-emerald-400 dark:hover:bg-[#5B8267] dark:hover:text-white transition-all shadow-xs cursor-pointer"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                           <span>Đổi trạng thái</span>
