@@ -4,6 +4,86 @@ export type UserRole = "learner" | "curator" | "admin";
 
 export type SubscriptionTier = "free" | "basic" | "pro";
 
+export interface UserRoleItem {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface UserItemResponse {
+  id: string;
+  fullName: string;
+  email: string;
+  status: string;
+  avatar?: string;
+  createdAt: string;
+  updatedAt?: string;
+  role?: UserRoleItem;
+}
+
+export interface UsersListResponse {
+  items: UserItemResponse[];
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+export interface GetUsersQueryParams {
+  pageNumber?: number;
+  pageSize?: number;
+  search?: string;
+  status?: string;
+  roleId?: string;
+}
+
+export interface UserContentItem {
+  id: string;
+  slug?: string;
+  code?: string;
+  name?: string;
+  japaneseName?: string;
+  themeColor?: string;
+  description?: string;
+}
+
+export interface UserInterestItem {
+  id: string;
+  priority: number;
+  content?: UserContentItem;
+}
+
+export interface UserProficiencyLevel {
+  id: string;
+  code: string;
+  name: string;
+  japaneseName?: string;
+  description?: string;
+}
+
+export interface UserProfileDetail {
+  id: string;
+  avatar?: string;
+  dailyLearningMinutes?: number;
+  sessionDurationMinutes?: number;
+  level?: UserProficiencyLevel;
+  interests?: UserInterestItem[];
+}
+
+export interface UserDetailResponse {
+  id: string;
+  fullName: string;
+  email: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  role?: UserRoleItem;
+  profile?: UserProfileDetail;
+}
+
+
+
 export interface AdminUserAccount {
   id: string;
   name: string;

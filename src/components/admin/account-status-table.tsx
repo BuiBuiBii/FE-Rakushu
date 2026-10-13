@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 interface AccountStatusTableProps {
   accounts: AdminUserAccount[];
   filterState: AccountFilterState;
+  isLoading?: boolean;
   onFilterChange: (newFilter: Partial<AccountFilterState>) => void;
   onSelectUserForStatusChange: (user: AdminUserAccount) => void;
 }
@@ -17,6 +18,7 @@ interface AccountStatusTableProps {
 export function AccountStatusTable({
   accounts,
   filterState,
+  isLoading = false,
   onFilterChange,
   onSelectUserForStatusChange,
 }: AccountStatusTableProps) {
@@ -168,7 +170,18 @@ export function AccountStatusTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">
-              {filteredAccounts.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-14 text-center text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-col items-center justify-center gap-3">
+                      <div className="w-7 h-7 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
+                      <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Đang tải danh sách tài khoản từ máy chủ...
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredAccounts.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">

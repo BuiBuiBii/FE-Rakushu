@@ -1,15 +1,41 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Users, CheckCircle2 } from "lucide-react";
-import { AdminUserAccount, AccountFilterState, AccountStatus } from "@/types/admin";
+import { AdminUserAccount, AccountFilterState, AccountStatus, UserItemResponse } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, calculateAccountStats } from "@/services/admin-data";
+import { adminApi } from "@/api";
 import { AccountStatsCards } from "@/components/admin/account-stats-cards";
 import { AccountStatusTable } from "@/components/admin/account-status-table";
 import { AccountStatusModal } from "@/components/admin/account-status-modal";
 
+const mapApiUserToAccount = (item: UserItemResponse): AdminUserAccount => {
+  const roleCode = item.role?.code?.toLowerCase() || item.role?.name?.toLowerCase() || "";
+  let role: "learner" | "curator" | "admin" = "learner";
+  if (roleCode.includes("admin")) role = "admin";
+  else if (roleCode.includes("curator")) role = "curator";
+
+  const statusCode = item.status?.toLowerCase() || "active";
+  let status: AccountStatus = "active";
+  if (statusCode === "suspended" || statusCode === "locked") status = "suspended";
+  else if (statusCode === "banned" || statusCode === "inactive") status = "banned";
+
+  return {
+    id: item.id,
+    name: item.fullName || "Người dùng",
+    email: item.email,
+    role,
+    status,
+    tier: "free",
+    avatarUrl: item.avatar,
+    createdAt: item.createdAt ? new Date(item.createdAt).toISOString().split("T")[0] : "2024-01-01",
+    lastActiveAt: item.updatedAt ? "Gần đây" : "Chưa có",
+  };
+};
+
 export default function AdminAccountStatusPage() {
-  const [accounts, setAccounts] = useState<AdminUserAccount[]>(INITIAL_ADMIN_ACCOUNTS);
+  const [accounts, setAccounts] = useState<AdminUserAccount[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [filterState, setFilterState] = useState<AccountFilterState>({
     search: "",
     status: "all",
@@ -18,6 +44,29 @@ export default function AdminAccountStatusPage() {
   const [selectedUserForModal, setSelectedUserForModal] = useState<AdminUserAccount | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Nạp danh sách người dùng thực tế từ Backend API
+  const fetchUsers = async () => {
+    try {
+      setIsLoading(true);
+      const res = await adminApi.getUsers();
+      if (res && Array.isArray(res.items)) {
+        const mapped = res.items.map(mapApiUserToAccount);
+        setAccounts(mapped);
+      } else {
+        setAccounts([]);
+      }
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách người dùng từ API:", err);
+      setAccounts([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
 
   // Compute live stats
   const stats = useMemo(() => calculateAccountStats(accounts), [accounts]);
@@ -101,6 +150,7 @@ export default function AdminAccountStatusPage() {
       <AccountStatusTable
         accounts={accounts}
         filterState={filterState}
+        isLoading={isLoading}
         onFilterChange={handleFilterChange}
         onSelectUserForStatusChange={handleOpenStatusModal}
       />
