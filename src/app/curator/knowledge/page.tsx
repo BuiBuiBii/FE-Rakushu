@@ -158,7 +158,7 @@ function KnowledgeContent() {
   }, [activeTab]);
 
   return (
-    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
+    <div className="w-full max-w-[1400px] mx-auto space-y-5 text-slate-800 dark:text-slate-100">
 
       {/* ── Outer Navigation, Header, Tabs & KPIs (Tự động ẩn hoàn toàn khi Curator vào Studio duyệt từ) ── */}
       {(!isOovStudioActive || activeTab !== "oov") && (

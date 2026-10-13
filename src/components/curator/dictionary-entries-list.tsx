@@ -344,36 +344,36 @@ export function DictionaryEntriesList({
 
       {/* 4B. CHẾ ĐỘ BẢNG TRUYỀN THỐNG (TABLE VIEW) */}
       {viewMode === "table" && (
-        <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors">
+        <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-xs transition-colors">
           <div className="overflow-x-auto no-scrollbar">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
-                  <th scope="col" className="px-5 py-3.5 w-[18%] min-w-[140px]">
+                <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
+                  <th scope="col" className="px-4 py-3 w-[18%] min-w-[140px]">
                     Mục từ vựng (Entry)
                   </th>
-                  <th scope="col" className="px-5 py-3.5 w-[28%] min-w-[200px]">
+                  <th scope="col" className="px-4 py-3 w-[28%] min-w-[200px]">
                     Nghĩa chuẩn &amp; Từ loại
                   </th>
-                  <th scope="col" className="px-5 py-3.5 w-[22%] min-w-[160px]">
+                  <th scope="col" className="px-4 py-3 w-[18%] min-w-[140px]">
                     Chủ đề (Tags)
                   </th>
-                  <th scope="col" className="px-4 py-3.5 text-center w-[8%] min-w-[80px]">
+                  <th scope="col" className="px-3 py-3 text-center w-[10%] min-w-[85px]">
                     Lượt tra cứu
                   </th>
-                  <th scope="col" className="px-3 py-3.5 text-center w-[7%] min-w-[65px]">
+                  <th scope="col" className="px-3 py-3 text-center w-[8%] min-w-[70px]">
                     Số video
                   </th>
-                  <th scope="col" className="px-4 py-3.5 text-center w-[8%] min-w-[85px]">
+                  <th scope="col" className="px-3 py-3 text-center w-[10%] min-w-[90px]">
                     Trạng thái
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-center w-[9%] min-w-[95px]">
+                  <th scope="col" className="px-3 py-3 text-center w-[8%] min-w-[85px]">
                     Chi tiết từ
                   </th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
                 {entries.map((item) => {
                   const posInfo = POS_LABELS[item.partOfSpeech] || {
                     label: "Khác",
@@ -391,10 +391,10 @@ export function DictionaryEntriesList({
                       )}
                     >
                       {/* Token & Reading */}
-                      <td className="px-5 py-4.5 align-middle">
+                      <td className="px-4 py-3 align-middle">
                         <div className="flex flex-col">
                           <div className="flex items-baseline gap-2">
-                            <span className="font-japanese font-black text-base text-slate-900 dark:text-white leading-snug">
+                            <span className="font-japanese font-black text-sm sm:text-base text-slate-900 dark:text-white leading-tight">
                               {item.token}
                             </span>
                             {item.reading && item.reading !== item.token && (
@@ -403,16 +403,16 @@ export function DictionaryEntriesList({
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] text-slate-400 font-mono">
+                          <span className="text-[10px] text-slate-400 font-mono mt-0.5">
                             {item.romaji}
                           </span>
                         </div>
                       </td>
 
                       {/* Meaning & POS */}
-                      <td className="px-5 py-4.5 align-middle">
-                        <div className="flex flex-col gap-1.5">
-                          <span className="font-medium text-slate-800 dark:text-slate-200 leading-relaxed line-clamp-2 break-words">
+                      <td className="px-4 py-3 align-middle">
+                        <div className="flex flex-col gap-1">
+                          <span className="font-medium text-slate-800 dark:text-slate-200 line-clamp-2">
                             {item.additionalMeanings && item.additionalMeanings.length > 0
                               ? `1. ${item.vietnameseMeaning} (${item.additionalMeanings.length + 1} nghĩa)`
                               : item.vietnameseMeaning}
@@ -435,7 +435,7 @@ export function DictionaryEntriesList({
                       </td>
 
                       {/* Tags */}
-                      <td className="px-5 py-4.5 align-middle">
+                      <td className="px-4 py-3 align-middle">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {item.tags.map((t) => (
                             <span
@@ -449,20 +449,20 @@ export function DictionaryEntriesList({
                       </td>
 
                       {/* Lookups count */}
-                      <td className="px-4 py-4.5 align-middle text-center">
-                        <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
+                      <td className="px-3 py-3 align-middle text-center">
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400 text-xs">
                           <Flame className="w-3 h-3 fill-current" />
                           {item.lookupCount}
                         </span>
                       </td>
 
                       {/* Occurrences */}
-                      <td className="px-3 py-4.5 align-middle text-center font-bold text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-3 align-middle text-center font-bold text-slate-700 dark:text-slate-300 text-xs">
                         {item.occurrences}
                       </td>
 
                       {/* Status */}
-                      <td className="px-4 py-4.5 align-middle text-center">
+                      <td className="px-3 py-3 align-middle text-center">
                         {isArchived ? (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-500">
                             Đã lưu trữ
@@ -475,14 +475,14 @@ export function DictionaryEntriesList({
                       </td>
 
                       {/* Action: Xem chi tiết */}
-                      <td className="px-5 py-4.5 align-middle text-center">
+                      <td className="px-3 py-3 align-middle text-center">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             onViewDetail ? onViewDetail(item) : onEdit?.(item);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#5B8267]/15 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-[11px] font-semibold transition-colors cursor-pointer"
                           title="Xem chi tiết mục từ này"
                         >
                           <Eye className="w-3.5 h-3.5" />
@@ -496,7 +496,7 @@ export function DictionaryEntriesList({
             </table>
           </div>
 
-          <div className="px-5 py-3 bg-slate-50/60 dark:bg-slate-900/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="px-4 py-2.5 bg-slate-50/60 dark:bg-slate-900/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>
               Hiển thị <strong>{entries.length}</strong> mục từ trong kho tri thức
             </span>

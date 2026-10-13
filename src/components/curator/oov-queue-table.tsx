@@ -418,158 +418,166 @@ export function OovQueueTable({
         </div>
       )}
 
-      {/* 4B. CHẾ ĐỘ BẢNG DẠNG THẺ (CARD-ROW TABLE VIEW) - CÁCH NHAU THOÁNG ĐÃNG */}
+      {/* 4B. CHẾ ĐỘ BẢNG GỌN GÀNG (COMPACT TABLE VIEW) */}
       {viewMode === "table" && (
-        <div className="w-full overflow-x-auto pb-2">
-          <table className="w-full text-left border-separate border-spacing-y-2.5">
-            <thead>
-              <tr className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider select-none">
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold w-[16%] min-w-[130px]">
-                  Ứng viên từ mới (Token)
-                </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold w-[24%] min-w-[170px]">
-                  Nghĩa AI đề xuất &amp; Từ loại
-                </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold w-[30%] min-w-[210px]">
-                  Ngữ cảnh phụ đề &amp; Video nguồn
-                </th>
-                <th scope="col" className="px-3 pb-2 pt-1 font-bold text-center w-[9%] min-w-[85px]">
-                  Độ tin cậy
-                </th>
-                <th scope="col" className="px-3 pb-2 pt-1 font-bold text-center w-[6%] min-w-[60px]">
-                  Tần suất
-                </th>
-                <th scope="col" className="px-3 pb-2 pt-1 font-bold text-center w-[9%] min-w-[85px]">
-                  Trạng thái
-                </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-right w-[6%] min-w-[75px]">
-                  Thao tác
-                </th>
-              </tr>
-            </thead>
+        <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-xs transition-colors">
+          <div className="overflow-x-auto no-scrollbar">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
+                  <th scope="col" className="px-4 py-3 w-[15%] min-w-[130px]">
+                    Ứng viên từ mới (Token)
+                  </th>
+                  <th scope="col" className="px-3.5 py-3 w-[22%] min-w-[160px]">
+                    Nghĩa AI đề xuất &amp; Từ loại
+                  </th>
+                  <th scope="col" className="px-3.5 py-3 w-[28%] min-w-[200px]">
+                    Ngữ cảnh phụ đề &amp; Video nguồn
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center w-[11%] min-w-[95px]">
+                    Độ tin cậy
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center w-[8%] min-w-[65px]">
+                    Tần suất
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center w-[10%] min-w-[95px]">
+                    Trạng thái
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center w-[8%] min-w-[85px]">
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
 
-            <tbody className="text-xs">
-              {candidates.map((item) => {
-                const posInfo = POS_LABELS[item.partOfSpeech] || {
-                  label: "Khác",
-                  short: "Khác",
-                };
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                {candidates.map((item) => {
+                  const posInfo = POS_LABELS[item.partOfSpeech] || {
+                    label: "Khác",
+                    short: "Khác",
+                  };
 
-                return (
-                  <tr
-                    key={item.id}
-                    onClick={() => onInspect(item)}
-                    className="group transition-all duration-150 hover:shadow-md cursor-pointer"
-                  >
-                    {/* Token & Reading cell (Ô đầu tiên bo tròn góc trái) */}
-                    <td className="px-4 py-4 align-middle bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-l border-slate-200/90 dark:border-slate-800/90 rounded-l-2xl shadow-sm transition-colors">
-                      <div className="flex flex-col">
-                        <div className="flex items-baseline gap-1.5 flex-wrap">
-                          <span className="font-japanese font-extrabold text-base text-slate-900 dark:text-white leading-snug group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
-                            {item.token}
-                          </span>
-                          {item.reading && item.reading !== item.token && (
-                            <span className="font-japanese text-[11px] text-slate-500 dark:text-slate-400">
-                              【{item.reading}】
+                  return (
+                    <tr
+                      key={item.id}
+                      onClick={() => onInspect(item)}
+                      className="group transition-colors duration-150 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer"
+                    >
+                      {/* Token & Reading */}
+                      <td className="px-4 py-3 align-middle">
+                        <div className="flex flex-col">
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-japanese font-black text-sm sm:text-base text-slate-900 dark:text-white leading-tight group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
+                              {item.token}
                             </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-slate-400 font-mono">
-                          {item.romaji}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Meaning cell */}
-                    <td className="px-4 py-4 align-middle bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
-                      <div className="flex flex-col gap-1.5">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 leading-snug break-words line-clamp-2">
-                          {item.vietnameseMeaning}
-                        </span>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                            {posInfo.short}
+                            {item.reading && item.reading !== item.token && (
+                              <span className="font-japanese text-[11px] text-slate-500 dark:text-slate-400">
+                                【{item.reading}】
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono mt-0.5">
+                            {item.romaji}
                           </span>
-                          {item.tags.slice(0, 3).map((t) => (
-                            <span
-                              key={t}
-                              className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-800"
-                            >
-                              {t}
+                        </div>
+                      </td>
+
+                      {/* Meaning & POS */}
+                      <td className="px-3.5 py-3 align-middle">
+                        <div className="flex flex-col gap-1">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
+                            {item.vietnameseMeaning}
+                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {posInfo.short}
                             </span>
-                          ))}
+                            {item.tags.slice(0, 2).map((t) => (
+                              <span
+                                key={t}
+                                className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-800"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* Context sentence & video source */}
-                    <td className="px-4 py-4 align-middle bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
-                      <div className="flex flex-col gap-1.5 min-w-0">
-                        <p className="font-japanese text-[12px] text-slate-700 dark:text-slate-300 leading-relaxed break-words line-clamp-2">
-                          {item.context.sentenceJa.split(item.token).map((part, i, arr) => (
-                            <React.Fragment key={i}>
-                              {part}
-                              {i < arr.length - 1 && (
-                                <mark className="bg-[#5B8267]/20 text-[#5B8267] dark:text-[#a3c4ad] font-bold px-1 rounded mx-0.5">
-                                  {item.token}
-                                </mark>
-                              )}
-                            </React.Fragment>
-                          ))}
-                        </p>
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-400 min-w-0">
-                          <Video className="w-3.5 h-3.5 shrink-0 text-[#5B8267]" />
-                          <span className="font-medium text-slate-500 dark:text-slate-400 truncate max-w-[200px]" title={item.videoTitle}>
-                            {item.videoTitle}
-                          </span>
-                          <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-semibold shrink-0">
-                            [{item.context.timestamp}]
-                          </span>
+                      {/* Context sentence & video source */}
+                      <td className="px-3.5 py-3 align-middle">
+                        <div className="flex flex-col gap-1">
+                          <p className="font-japanese text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 leading-snug line-clamp-2">
+                            {item.context.sentenceJa.split(item.token).map((part, i, arr) => (
+                              <React.Fragment key={i}>
+                                {part}
+                                {i < arr.length - 1 && (
+                                  <mark className="bg-[#5B8267]/20 text-[#5B8267] dark:text-[#a3c4ad] font-bold px-1 rounded mx-0.5">
+                                    {item.token}
+                                  </mark>
+                                )}
+                              </React.Fragment>
+                            ))}
+                          </p>
+                          <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                            <Video className="w-3 h-3 shrink-0 text-[#5B8267]" />
+                            <span className="font-medium text-slate-500 dark:text-slate-400 truncate max-w-[200px]" title={item.videoTitle}>
+                              {item.videoTitle}
+                            </span>
+                            <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-semibold shrink-0">
+                              [{item.context.timestamp}]
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* AI Confidence badge */}
-                    <td className="px-3 py-4 align-middle text-center bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
-                      <div className="flex flex-col items-center justify-center gap-1">
-                        {renderConfidenceBadge(item.confidenceScore)}
-                        {renderDetectionBadge(item.detectionMethod)}
-                      </div>
-                    </td>
+                      {/* AI Confidence badge */}
+                      <td className="px-3 py-3 align-middle text-center">
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          {renderConfidenceBadge(item.confidenceScore)}
+                          {renderDetectionBadge(item.detectionMethod)}
+                        </div>
+                      </td>
 
-                    {/* Occurrences count */}
-                    <td className="px-3 py-4 align-middle text-center bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">
-                        {item.occurrences}
-                      </span>
-                      <span className="text-[11px] text-slate-400 ml-1 font-medium">lần</span>
-                    </td>
+                      {/* Occurrences count */}
+                      <td className="px-3 py-3 align-middle text-center">
+                        <span className="font-bold text-slate-700 dark:text-slate-300 text-xs">
+                          {item.occurrences}
+                        </span>
+                        <span className="text-[10px] text-slate-400 ml-0.5">lần</span>
+                      </td>
 
-                    {/* Status badge */}
-                    <td className="px-3 py-4 align-middle text-center bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
-                      {renderStatusBadge(item.status)}
-                    </td>
+                      {/* Status badge */}
+                      <td className="px-3 py-3 align-middle text-center">
+                        {renderStatusBadge(item.status)}
+                      </td>
 
-                    {/* Action column: duy nhất nút Thẩm định */}
-                    <td className="px-4 py-4 align-middle text-right bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-r border-slate-200/90 dark:border-slate-800/90 rounded-r-2xl shadow-sm transition-colors">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onInspect(item);
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-white hover:bg-[#5B8267] hover:border-[#5B8267] dark:hover:bg-[#5B8267] dark:hover:text-white dark:hover:border-[#5B8267] text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
-                        title="Thẩm định ngữ cảnh, chỉnh sửa & phê duyệt"
-                      >
-                        <SearchCode className="w-3.5 h-3.5" />
-                        <span>Thẩm định</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      {/* Action column */}
+                      <td className="px-3 py-3 align-middle text-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onInspect(item);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-white hover:bg-[#5B8267] hover:border-[#5B8267] dark:hover:bg-[#5B8267] dark:hover:text-white dark:hover:border-[#5B8267] text-[11px] font-bold transition-all min-h-[30px] shadow-2xs cursor-pointer active:scale-95"
+                          title="Thẩm định ngữ cảnh, chỉnh sửa & phê duyệt"
+                        >
+                          <SearchCode className="w-3 h-3" />
+                          <span>Thẩm định</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Table Footer info */}
+          <div className="px-4 py-2.5 bg-slate-50/50 dark:bg-slate-900/30 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Hiển thị {candidates.length} ứng viên từ mới</span>
+            <span>Tự động phát hiện qua AI ASR &amp; GiNZA NLP</span>
+          </div>
         </div>
       )}
     </div>
