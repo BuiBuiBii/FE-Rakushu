@@ -46,6 +46,15 @@ export function CuratorSidebar() {
         pathname.startsWith("/curator/studio"),
     },
     {
+      id: "reports",
+      label: "Báo cáo phụ đề",
+      shortLabel: "Báo cáo",
+      href: "/curator/reports",
+      icon: MessageSquareQuote,
+      badge: "4",
+      isActive: pathname.startsWith("/curator/reports"),
+    },
+    {
       id: "categories",
       label: "Thể loại nội dung",
       shortLabel: "Thể loại",
@@ -54,21 +63,12 @@ export function CuratorSidebar() {
       isActive: pathname.startsWith("/curator/categories"),
     },
     {
-      id: "reports",
-      label: "Báo cáo phụ đề",
-      shortLabel: "Báo cáo",
-      href: "/curator/reports",
-      icon: MessageSquareQuote,
-      badge: "8",
-      isActive: pathname.startsWith("/curator/reports"),
-    },
-    {
       id: "knowledge",
-      label: "Kho Tri thức & Slang",
+      label: "Kho Tri thức & Từ điển",
       shortLabel: "Tri thức",
       href: "/curator/knowledge",
       icon: BookOpen,
-      badge: "18",
+      badge: "28",
       isActive:
         pathname === "/curator" ||
         pathname.startsWith("/curator/knowledge") ||

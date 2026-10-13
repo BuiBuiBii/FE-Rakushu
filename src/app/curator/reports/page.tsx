@@ -2,8 +2,16 @@
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
-import { RefreshCw, Download, Sparkles, Home, ChevronRight, AlertTriangle, ArrowLeft, Film } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import {
+  RefreshCw,
+  Download,
+  Sparkles,
+  Home,
+  ChevronRight,
+  Film,
+  FilterX,
+} from "lucide-react";
 import { ReportKpiCards } from "@/components/curator/report-kpi-cards";
 import { ReportFilterBar } from "@/components/curator/report-filter-bar";
 import { ReportList } from "@/components/curator/report-list";
@@ -26,8 +34,7 @@ const DEFAULT_FILTER_STATE: ReportFilterState = {
   sortBy: "upvotes_desc",
 };
 
-function ReportsContent() {
-  const router = useRouter();
+function CuratorReportsContent() {
   const searchParams = useSearchParams();
   const videoIdParam = searchParams?.get("videoId") || null;
   const reportIdParam = searchParams?.get("reportId") || null;
@@ -36,6 +43,9 @@ function ReportsContent() {
   const [metrics, setMetrics] = useState<ReportMetrics>(INITIAL_REPORT_METRICS);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  // Active video filter from URL
+  const [activeVideoFilter, setActiveVideoFilter] = useState<string | null>(videoIdParam);
 
   // Filter state
   const [filterState, setFilterState] = useState<ReportFilterState>(DEFAULT_FILTER_STATE);
@@ -46,12 +56,20 @@ function ReportsContent() {
   // Selected report for inspection modal (Part 4)
   const [inspectedReport, setInspectedReport] = useState<SubtitleReport | null>(null);
 
-  // Auto-open inspected report if reportId is passed in URL
+  // Sync videoId from searchParams if changed
   useEffect(() => {
-    if (!reportIdParam) return;
-    const found = reports.find((r) => r.id === reportIdParam);
-    if (found) {
-      setInspectedReport(found);
+    if (videoIdParam) {
+      setActiveVideoFilter(videoIdParam);
+    }
+  }, [videoIdParam]);
+
+  // Deep-link: auto-inspect report if reportId is passed
+  useEffect(() => {
+    if (reportIdParam) {
+      const target = reports.find((r) => r.id === reportIdParam);
+      if (target) {
+        setInspectedReport(target);
+      }
     }
   }, [reportIdParam, reports]);
 
@@ -156,13 +174,9 @@ function ReportsContent() {
   // Filter & sort logic
   const filteredReports = useMemo(() => {
     let result = reports.filter((item) => {
-      // 0. Video ID Filter (khi route từ Video Studio qua)
-      if (videoIdParam) {
-        const matchesExact = item.videoId.toLowerCase() === videoIdParam.toLowerCase();
-        const matchesPartial = item.videoId.toLowerCase().includes(videoIdParam.toLowerCase()) || videoIdParam.toLowerCase().includes(item.videoId.toLowerCase());
-        if (!matchesExact && !matchesPartial) {
-          return false;
-        }
+      // 0. Filter by specific video if active
+      if (activeVideoFilter && item.videoId !== activeVideoFilter) {
+        return false;
       }
 
       // 1. Search Query
@@ -223,7 +237,7 @@ function ReportsContent() {
     });
 
     return result;
-  }, [reports, filterState]);
+  }, [reports, filterState, activeVideoFilter]);
 
   return (
     <div className="space-y-6">
@@ -237,7 +251,7 @@ function ReportsContent() {
         </div>
       )}
 
-      {/* Breadcrumb Navigation */}
+      {/* ── Breadcrumb Navigation ── */}
       <nav
         aria-label="Breadcrumb"
         className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1"
@@ -253,14 +267,6 @@ function ReportsContent() {
         <span className="font-semibold text-slate-800 dark:text-slate-200">
           Báo cáo phụ đề học viên
         </span>
-        {videoIdParam && (
-          <>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-              Video: {videoIdParam}
-            </span>
-          </>
-        )}
       </nav>
 
       {/* Page Header (Japanese Typography & Clean Minimalism) */}
@@ -302,36 +308,23 @@ function ReportsContent() {
         </div>
       </div>
 
-      {/* Banner khi đang lọc theo video cụ thể */}
-      {videoIdParam && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs animate-in fade-in">
-          <div className="flex items-center gap-2.5">
-            <Film className="w-4 h-4 shrink-0 text-amber-500" />
-            <div>
-              <span className="font-semibold">Đang lọc các báo cáo phụ đề của video: </span>
-              <span className="font-mono font-bold bg-amber-500/20 px-2 py-0.5 rounded text-amber-800 dark:text-amber-200 ml-1">
-                #{videoIdParam}
-              </span>
-              <span className="ml-2 text-slate-500 dark:text-slate-400">
-                (Tìm thấy {filteredReports.length} báo cáo)
-              </span>
-            </div>
-          </div>
+      {/* Active Video Filter Banner */}
+      {activeVideoFilter && (
+        <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#2E90D9]/10 border border-[#2E90D9]/25 text-xs text-[#2E90D9]">
           <div className="flex items-center gap-2">
-            <Link
-              href={`/curator/videos/${videoIdParam}`}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-[#151f28] border border-amber-500/30 hover:border-amber-500 text-amber-700 dark:text-amber-300 font-medium transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Quay lại Video</span>
-            </Link>
-            <Link
-              href="/curator/reports"
-              className="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-500 text-white font-medium hover:bg-amber-600 transition-colors"
-            >
-              Xem tất cả video
-            </Link>
+            <Film className="w-4 h-4 shrink-0" />
+            <span>
+              Đang lọc danh sách báo cáo cho video: <strong>#{activeVideoFilter}</strong>
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setActiveVideoFilter(null)}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2E90D9] hover:underline cursor-pointer"
+          >
+            <FilterX className="w-3.5 h-3.5" />
+            <span>Xóa lọc video</span>
+          </button>
         </div>
       )}
 
@@ -369,16 +362,25 @@ function ReportsContent() {
   );
 }
 
+// ─── Export with Suspense boundary (required for useSearchParams) ────────────
+
 export default function CuratorReportsPage() {
   return (
     <Suspense
       fallback={
-        <div className="w-full p-8 text-center text-xs text-slate-400 animate-pulse">
-          Đang tải trung tâm tiếp nhận báo cáo phụ đề...
+        <div className="w-full space-y-6 animate-pulse">
+          <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4" />
+          <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-24 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+            ))}
+          </div>
+          <div className="h-96 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
         </div>
       }
     >
-      <ReportsContent />
+      <CuratorReportsContent />
     </Suspense>
   );
 }

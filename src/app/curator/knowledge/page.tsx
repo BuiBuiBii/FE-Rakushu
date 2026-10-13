@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Layers,
   BookOpen,
-  MessageSquareQuote,
 } from "lucide-react";
 import { OovTabContent } from "@/components/curator/oov-tab-content";
 import { DictionaryTabContent } from "@/components/curator/dictionary-tab-content";
@@ -80,20 +79,23 @@ function KnowledgeContent() {
   const pathname = usePathname();
 
   // ── Tab state synced to URL ───────────────────────────────────────
-  const tabParam = searchParams?.get("tab") as KnowledgeTab | null;
-  const [activeTab, setActiveTab] = useState<KnowledgeTab>(
-    tabParam === "dictionary" ? "dictionary" : "oov"
-  );
-
-  // Redirect legacy ?tab=reports to dedicated standalone reports page
-  useEffect(() => {
-    if (searchParams?.get("tab") === "reports") {
-      router.replace("/curator/reports");
-    }
-  }, [searchParams, router]);
+  const tabParam = searchParams?.get("tab") as string | null;
 
   // Deep-link: candidateId in URL auto-opens the corresponding drawer
   const candidateId = searchParams?.get("candidateId") ?? undefined;
+
+  // Automatically redirect old /curator/knowledge?tab=reports to standalone /curator/reports page
+  useEffect(() => {
+    if (tabParam === "reports") {
+      router.replace("/curator/reports");
+    }
+  }, [tabParam, router]);
+
+  const [activeTab, setActiveTab] = useState<KnowledgeTab>(
+    tabParam && ["oov", "dictionary"].includes(tabParam)
+      ? (tabParam as KnowledgeTab)
+      : "oov"
+  );
 
   // Live OOV pending count (updated by OovTabContent via callback)
   const [liveOovPending, setLiveOovPending] = useState<number | null>(null);
@@ -115,6 +117,16 @@ function KnowledgeContent() {
   const handlePromoteToDictionary = useCallback((count = 1) => {
     setLiveDictionaryTotal((prev) => (prev ?? (kpis?.dictionaryTotal ?? 15240)) + count);
   }, [kpis?.dictionaryTotal]);
+
+  // Fallback if invalid tabParam
+  useEffect(() => {
+    if (tabParam && !["oov", "dictionary", "reports"].includes(tabParam)) {
+      setActiveTab("oov");
+      const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
+      params.set("tab", "oov");
+      router.replace(`${pathname}?${params.toString()}`);
+    }
+  }, [tabParam, searchParams, pathname, router]);
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
@@ -165,7 +177,7 @@ function KnowledgeContent() {
               href="/curator/knowledge"
               className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
             >
-              Trung tâm Tri thức &amp; Phản hồi
+              Trung tâm Tri thức &amp; Từ điển
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -177,19 +189,19 @@ function KnowledgeContent() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                Kho Tri thức &amp; Chuẩn hóa Từ lóng
+                Trung tâm Tri thức &amp; Từ điển Bổ sung
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                  Knowledge Base
+                  Master Knowledge
                 </span>
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Duyệt từ mới OOV, bóc tách tiếng lóng và quản lý cơ sở từ điển bổ sung cho hệ thống AI &amp; NLP
+                Duyệt từ mới OOV, từ lóng Gen Z và quản lý kho từ điển bổ sung cho hệ thống
               </p>
             </div>
           </div>
 
           {/* ── Tab switcher ── */}
-          <div className="flex items-center border-b border-slate-200 dark:border-slate-800 gap-4 sm:gap-6 overflow-x-auto">
+          <div className="flex border-b border-slate-200 dark:border-slate-800 gap-4 sm:gap-6 overflow-x-auto">
             {TAB_CONFIG.map((tab) => {
               const Icon = tab.icon;
               const badgeCount =
@@ -225,20 +237,6 @@ function KnowledgeContent() {
                 </button>
               );
             })}
-
-            {/* Link chuyển sang trang Báo cáo phụ đề tách riêng */}
-            <Link
-              href="/curator/reports"
-              className="pb-3 text-xs sm:text-sm font-medium text-slate-500 hover:text-[#5B8267] dark:text-slate-400 dark:hover:text-[#7ba989] transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-1.5 ml-auto group"
-              title="Mở Trung tâm Báo cáo Phụ đề tách riêng"
-            >
-              <MessageSquareQuote className="w-4 h-4 shrink-0 text-amber-500" />
-              <span>Báo cáo phụ đề học viên</span>
-              <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
-                8
-              </span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
           </div>
         </>
       )}
