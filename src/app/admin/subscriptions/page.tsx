@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   CreditCard,
   Plus,
   Search,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import { AdminSubscriptionTier } from "@/types/admin-subscription";
 import {
@@ -14,6 +15,8 @@ import {
   MOCK_PACKAGE_DISTRIBUTION,
   MOCK_TOP_SPENDING_USERS,
 } from "@/services/admin-subscription-data";
+import { planApi } from "@/api/plan.api";
+import { PlanItem } from "@/types/plan";
 import { SubscriptionStatsOverview } from "@/components/admin/subscription/subscription-stats-overview";
 import { SubscriptionTierCards } from "@/components/admin/subscription/subscription-tier-cards";
 import { PackageDistributionChart } from "@/components/admin/subscription/package-distribution-chart";
@@ -21,13 +24,85 @@ import { TopSpendersCard } from "@/components/admin/subscription/top-spenders-ca
 import { TierEditModal } from "@/components/admin/subscription/tier-edit-modal";
 import { cn } from "@/lib/utils";
 
+const mapPlanToAdminTier = (plan: PlanItem): AdminSubscriptionTier => {
+  const isYearly = plan.billingCycle?.toLowerCase() === "yearly";
+
+  const videoEnt = plan.entitlements?.find((e) => e.feature?.code === "VIDEO");
+  const chatEnt = plan.entitlements?.find((e) => e.feature?.code === "CHAT");
+  const quizEnt = plan.entitlements?.find((e) => e.feature?.code === "QUIZ");
+
+  const features = (plan.entitlements || []).map((e) => ({
+    id: e.id,
+    text: e.feature?.description || e.feature?.name || `${e.limitUnit}`,
+    isEnabled: e.isEnabled,
+    limit: `${e.limitValue} ${e.limitUnit} (${e.limitPeriod})`,
+  }));
+
+  return {
+    id: plan.id,
+    name: plan.name,
+    packageType: plan.code,
+    description: plan.description || `Gói dịch vụ ${plan.name} (${plan.japaneseName || ""})`,
+    badge: plan.japaneseName || (plan.price === 0 ? "Khởi đầu" : undefined),
+    isPopular: plan.code?.toUpperCase() === "STANDARD" || plan.code?.toUpperCase() === "PRO",
+    isActive: plan.isActive,
+    currency: plan.currency === "VND" ? "₫" : plan.currency,
+    billingCycles: [
+      {
+        cycle: "monthly",
+        label: plan.billingCycle === "Weekly" ? "Hàng tuần" : "Hàng tháng",
+        periodSuffix: plan.billingCycle === "Weekly" ? "/ tuần" : "/ tháng",
+        enabled: true,
+        price: plan.price,
+      },
+      {
+        cycle: "yearly",
+        label: "Hàng năm",
+        periodSuffix: "/ năm",
+        enabled: isYearly,
+        price: plan.price > 0 ? plan.price * 10 : 0,
+        discountPercentage: 20,
+      },
+    ],
+    features:
+      features.length > 0
+        ? features
+        : [{ id: "f1", text: "Xem video bài học tương tác", isHighlighted: false }],
+    limits: {
+      maxVideosPerMonth: videoEnt ? videoEnt.limitValue : "unlimited",
+      aiQuestionsPerDay: chatEnt ? chatEnt.limitValue : "unlimited",
+      srsCardsLimit: quizEnt ? quizEnt.limitValue : "unlimited",
+    },
+    updatedAt: plan.updatedAt ? new Date(plan.updatedAt).toISOString().split("T")[0] : "Gần đây",
+  };
+};
+
 export default function AdminSubscriptionsPage() {
   const [tiers, setTiers] = useState<AdminSubscriptionTier[]>(INITIAL_SUBSCRIPTION_TIERS);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [selectedTierForEdit, setSelectedTierForEdit] = useState<AdminSubscriptionTier | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const fetchPlans = async () => {
+    try {
+      setIsLoading(true);
+      const data = await planApi.getPlans(true);
+      if (Array.isArray(data) && data.length > 0) {
+        setTiers(data.map(mapPlanToAdminTier));
+      }
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách gói dịch vụ từ API:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPlans();
+  }, []);
 
   // Live stats
   const stats = useMemo(() => calculateSubscriptionStats(tiers), [tiers]);
@@ -188,7 +263,14 @@ export default function AdminSubscriptionsPage() {
           </div>
 
           {/* Tier Cards List */}
-          {filteredTiers.length === 0 ? (
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-20 bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800 gap-3">
+              <Loader2 className="w-8 h-8 animate-spin text-[#5B8267]" />
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                Đang tải danh sách gói dịch vụ từ máy chủ...
+              </p>
+            </div>
+          ) : filteredTiers.length === 0 ? (
             <div className="text-center py-16 bg-white dark:bg-[#151f2b] rounded-3xl border border-slate-200 dark:border-slate-800">
               <p className="font-bold text-slate-700 dark:text-slate-300">Không tìm thấy gói đăng ký nào</p>
               <p className="text-xs text-slate-400 mt-1">Thử thay đổi từ khóa hoặc bộ lọc trạng thái</p>
