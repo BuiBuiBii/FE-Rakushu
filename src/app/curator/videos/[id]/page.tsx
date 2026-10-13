@@ -66,9 +66,13 @@ import {
   Users,
   UserPlus,
   Bookmark,
+  Pin,
+  BookmarkPlus,
+  BookmarkCheck,
 } from "lucide-react";
 
-import { CharacterSpeaker, ImitationReadinessStatus } from "@/types/curator";
+import { CharacterSpeaker, ImitationReadinessStatus, OovCandidate } from "@/types/curator";
+import { updateStoredOovCandidate } from "@/services/curator-mock-data";
 export type { CharacterSpeaker, ImitationReadinessStatus };
 
 // ─── Data Contracts ──────────────────────────────────────────────────────────
@@ -103,6 +107,8 @@ export interface SubtitleCue {
   isDriftFlagged?: boolean; // offset drift > 300ms
   speakerId?: string; // Khóa ngoại nhân vật người nói (CharacterSpeaker.id)
   isLearningUnit?: boolean; // Đạt chuẩn & Đã duyệt làm Đơn vị Học tập Flashcard
+  isOovPinned?: boolean; // Đã được ghim từ OOV vào hàng đợi
+  pinnedOovToken?: string; // Mặt chữ từ vựng OOV đã ghim
 }
 
 export interface MediaAssetMetadata {
@@ -858,6 +864,16 @@ function CuratorStudioWorkspaceContent() {
   // Bunsetsu Inspector Modal
   const [inspectorCue, setInspectorCue] = useState<SubtitleCue | null>(null);
 
+  // Pin OOV Modal State (Flow 4: OOV & Slang Capture from Video)
+  const [pinOovCue, setPinOovCue] = useState<SubtitleCue | null>(null);
+  const [selectedPinToken, setSelectedPinToken] = useState<string>("");
+  const [selectedPinReading, setSelectedPinReading] = useState<string>("");
+  const [selectedPinMeaning, setSelectedPinMeaning] = useState<string>("");
+  const [selectedPinCategory, setSelectedPinCategory] = useState<string>("anime");
+  const [selectedPinPos, setSelectedPinPos] = useState<string>("noun");
+  const [pinTagType, setPinTagType] = useState<"Slang" | "Neologism" | "Dialect" | "Jargon">("Slang");
+  const [pinNuanceNote, setPinNuanceNote] = useState<string>("");
+
   // Studio feedback toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isAligningAi, setIsAligningAi] = useState(false);
@@ -1540,6 +1556,117 @@ function CuratorStudioWorkspaceContent() {
     setCues((prev) => [...prev, newCue].sort((a, b) => a.startTime - b.startTime));
     setHasUnsavedChanges(true);
     showToast("Đã chèn 1 phân đoạn phụ đề mới tại vị trí phát hiện tại!");
+  };
+
+  // ─── Pin OOV Handlers (Flow 4: Capture OOV directly from video cues) ────────
+  const handleOpenPinOov = (cue: SubtitleCue, specificToken?: Token) => {
+    setPinOovCue(cue);
+
+    // Extract all unique tokens from bunsetsu
+    const allTokens: Token[] = [];
+    cue.bunsetsuList.forEach((b) => {
+      b.tokens.forEach((t) => {
+        if (t.surface && !allTokens.some((x) => x.surface === t.surface)) {
+          allTokens.push(t);
+        }
+      });
+    });
+
+    const targetToken =
+      specificToken ||
+      allTokens.find((t) => t.upos !== "ADP" && t.upos !== "PUNCT") ||
+      allTokens[0];
+
+    if (targetToken) {
+      setSelectedPinToken(targetToken.surface);
+      setSelectedPinReading(targetToken.furigana || targetToken.surface);
+      setSelectedPinMeaning(targetToken.meaningVi || "");
+      setSelectedPinPos(
+        targetToken.pos?.includes("動詞")
+          ? "godan_verb"
+          : targetToken.pos?.includes("形容詞")
+          ? "i_adjective"
+          : "noun"
+      );
+    } else {
+      setSelectedPinToken(cue.japaneseText);
+      setSelectedPinReading("");
+      setSelectedPinMeaning(cue.vietnameseMeaning);
+      setSelectedPinPos("noun");
+    }
+
+    setSelectedPinCategory(video?.category || "anime");
+    setPinTagType("Slang");
+    setPinNuanceNote("");
+  };
+
+  const handleConfirmPinOov = () => {
+    if (!pinOovCue || !selectedPinToken.trim()) {
+      showToast("Vui lòng chọn hoặc nhập từ vựng cần ghim!");
+      return;
+    }
+
+    const tokenSurface = selectedPinToken.trim();
+    const newCandidate: OovCandidate = {
+      id: `oov_${Date.now()}`,
+      token: tokenSurface,
+      dictionaryForm: tokenSurface,
+      reading: selectedPinReading.trim() || tokenSurface,
+      romaji: tokenSurface.toLowerCase(),
+      partOfSpeech: (selectedPinPos as any) || "noun",
+      vietnameseMeaning:
+        selectedPinMeaning.trim() || "Chờ Curator thẩm định nghĩa chính thức",
+      confidenceScore: 0.98,
+      confidenceLevel: "high",
+      occurrences: 1,
+      status: "pending",
+      categoryCode: selectedPinCategory || video?.category || "anime",
+      videoId: video?.id || "vid_curator",
+      videoTitle: video?.title || "Video đang kiểm định",
+      videoChannel: video?.sourceOrigin || "Rakushu Video Studio",
+      context: {
+        sentenceJa: pinOovCue.japaneseText,
+        sentenceVi: pinOovCue.vietnameseMeaning,
+        targetToken: tokenSurface,
+        timestamp: `${formatSecondsToTimestamp(pinOovCue.startTime)}`,
+        timeInSeconds: Math.round(pinOovCue.startTime),
+      },
+      jlptEquivalent: "none",
+      tags: [
+        pinTagType,
+        video?.category ? video.category.toUpperCase() : "SLANG",
+        "Video-Extracted",
+      ],
+      nuanceNotes:
+        pinNuanceNote.trim() ||
+        `Trích xuất từ video「${video?.title || ""}」tại mốc [${formatSecondsToTimestamp(
+          pinOovCue.startTime
+        )} → ${formatSecondsToTimestamp(pinOovCue.endTime)}]`,
+      detectionMethod: "MANUAL_INPUT",
+    };
+
+    // Save to localStorage & trigger sync event
+    updateStoredOovCandidate(newCandidate);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("rakushu:oov-updated"));
+    }
+
+    // Mark cue with pinned state
+    setCues((prev) =>
+      prev.map((c) =>
+        c.id === pinOovCue.id
+          ? {
+              ...c,
+              isOovPinned: true,
+              pinnedOovToken: tokenSurface,
+            }
+          : c
+      )
+    );
+
+    setHasUnsavedChanges(true);
+    setPinOovCue(null);
+    showToast(`📌 Đã ghim từ「${tokenSurface}」vào Hàng đợi Thẩm định OOV!`);
   };
 
   // ─── Export & Save Handlers ─────────────────────────────────────────────────
@@ -3303,6 +3430,13 @@ function CuratorStudioWorkspaceContent() {
                           Lệch mốc
                         </span>
                       )}
+
+                      {cue.isOovPinned && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                          <Pin className="w-3 h-3 text-amber-600 fill-amber-600" />
+                          <span>OOV: {cue.pinnedOovToken}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -3402,6 +3536,24 @@ function CuratorStudioWorkspaceContent() {
                       >
                         <Layers className="w-3.5 h-3.5" />
                         <span>Xem phân tích</span>
+                      </button>
+
+                      {/* Ghim OOV */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenPinOov(cue);
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] ${
+                          cue.isOovPinned
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25"
+                            : "text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                        }`}
+                        title="Ghim từ vựng / từ lóng (OOV) trong câu này vào hàng đợi kiểm định"
+                      >
+                        <Pin className={`w-3.5 h-3.5 ${cue.isOovPinned ? "fill-current" : ""}`} />
+                        <span>{cue.isOovPinned ? "Đã ghim OOV" : "Ghim OOV"}</span>
                       </button>
 
                       {/* Edit Text */}
@@ -3564,6 +3716,7 @@ function CuratorStudioWorkspaceContent() {
                             <th className="px-3 py-2">Universal POS</th>
                             <th className="px-3 py-2">Từ loại tiếng Nhật</th>
                             <th className="px-3 py-2">Nghĩa tiếng Việt</th>
+                            <th className="px-3 py-2 text-right">Thao tác</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -3589,6 +3742,20 @@ function CuratorStudioWorkspaceContent() {
                               <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
                                 {tok.meaningVi || "—"}
                               </td>
+                              <td className="px-3 py-2 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setInspectorCue(null);
+                                    handleOpenPinOov(inspectorCue, tok);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 transition-colors cursor-pointer"
+                                  title="Ghim từ này vào hàng đợi OOV"
+                                >
+                                  <Pin className="w-3 h-3" />
+                                  <span>Ghim OOV</span>
+                                </button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -3607,6 +3774,250 @@ function CuratorStudioWorkspaceContent() {
                 className="px-5 py-2.5 rounded-xl bg-[#5B8267] text-white text-xs font-semibold hover:bg-[#4a6b54] shadow-sm transition-colors min-h-[44px]"
               >
                 Đã hiểu &amp; Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════════════
+          PIN OOV & SLANG MODAL (z-[9999])
+      ══════════════════════════════════════════════════════════════════════ */}
+      {pinOovCue && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-[#111822]/50">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Pin className="w-4 h-4 fill-current" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Ghim từ vựng / Từ lóng (OOV) vào hàng đợi
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Trích xuất từ vựng và ngữ cảnh video để đưa vào quy trình thẩm định
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPinOovCue(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body (Scrollable) */}
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0 text-xs">
+              {/* Context Box */}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#101822] border border-slate-200/80 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                  <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium truncate max-w-[280px]">
+                    <Film className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                    <span>{video?.title || "Video hiện tại"}</span>
+                  </span>
+                  <span className="flex items-center gap-1 font-mono text-[#2E90D9] bg-[#2E90D9]/10 px-2 py-0.5 rounded-md font-semibold">
+                    <Clock className="w-3 h-3" />
+                    {formatSecondsToTimestamp(pinOovCue.startTime)} → {formatSecondsToTimestamp(pinOovCue.endTime)}
+                  </span>
+                </div>
+
+                <div className="pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+                  <div
+                    className="font-japanese text-sm sm:text-base font-bold text-slate-900 dark:text-white furigana-line"
+                    style={{ lineHeight: 2.1 }}
+                    dangerouslySetInnerHTML={{ __html: pinOovCue.furiganaHtml }}
+                  />
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 italic">
+                    {pinOovCue.vietnameseMeaning}
+                  </p>
+                </div>
+              </div>
+
+              {/* 1-Click Token Selector Chips */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>1-Chạm: Chọn từ trong câu để tự động điền</span>
+                </label>
+                <div className="flex items-center gap-1.5 flex-wrap p-2 rounded-xl bg-slate-100/70 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800">
+                  {pinOovCue.bunsetsuList
+                    .flatMap((b) => b.tokens)
+                    .map((tok, idx) => {
+                      const isSelected = selectedPinToken === tok.surface;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPinToken(tok.surface);
+                            setSelectedPinReading(tok.furigana || tok.surface);
+                            if (tok.meaningVi) setSelectedPinMeaning(tok.meaningVi);
+                            if (tok.pos?.includes("動詞")) setSelectedPinPos("godan_verb");
+                            else if (tok.pos?.includes("形容詞")) setSelectedPinPos("i_adjective");
+                            else setSelectedPinPos("noun");
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                            isSelected
+                              ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs scale-105"
+                              : "bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/50 hover:bg-slate-50 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <span className="font-japanese font-bold">{tok.surface}</span>
+                          {tok.furigana && tok.furigana !== tok.surface && (
+                            <span className="text-[10px] opacity-75 font-japanese">({tok.furigana})</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+
+              {/* Target Word & Reading Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    Mặt chữ từ vựng (Surface) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={selectedPinToken}
+                    onChange={(e) => setSelectedPinToken(e.target.value)}
+                    placeholder="Ví dụ: エモい, 沼る..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] font-japanese font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    Cách đọc (Furigana / Hiragana)
+                  </label>
+                  <input
+                    type="text"
+                    value={selectedPinReading}
+                    onChange={(e) => setSelectedPinReading(e.target.value)}
+                    placeholder="Ví dụ: えもい, ぬまる..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] font-japanese text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+                  />
+                </div>
+              </div>
+
+              {/* Tag Type & POS */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    Phân loại OOV
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { id: "Slang", label: "🔥 Từ lóng (Slang)" },
+                      { id: "Neologism", label: "✨ Từ mới nổi" },
+                      { id: "Dialect", label: "🗾 Phương ngữ" },
+                      { id: "Jargon", label: "💼 Chuyên ngành" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPinTagType(opt.id as any)}
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all border text-left cursor-pointer ${
+                          pinTagType === opt.id
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40"
+                            : "bg-slate-50 dark:bg-[#111822] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    Từ loại (Part of Speech)
+                  </label>
+                  <select
+                    value={selectedPinPos}
+                    onChange={(e) => setSelectedPinPos(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+                  >
+                    <option value="noun">Danh từ (名詞)</option>
+                    <option value="godan_verb">Động từ nhóm 1 (五段動詞)</option>
+                    <option value="ichidan_verb">Động từ nhóm 2 (一段動詞)</option>
+                    <option value="suru_verb">Động từ Suru (サ変動詞)</option>
+                    <option value="i_adjective">Tính từ đuôi -i (い形容詞)</option>
+                    <option value="na_adjective">Tính từ đuôi -na (な形容詞)</option>
+                    <option value="adverb">Phó từ (副詞)</option>
+                    <option value="expression">Quán ngữ / Cụm từ (慣用句)</option>
+                  </select>
+
+                  <div className="pt-2">
+                    <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                      Chủ đề tri thức
+                    </label>
+                    <select
+                      value={selectedPinCategory}
+                      onChange={(e) => setSelectedPinCategory(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] mt-1"
+                    >
+                      <option value="anime">Anime &amp; Hoạt họa</option>
+                      <option value="gaming">Gaming &amp; E-Sports</option>
+                      <option value="vlog">Đời sống &amp; Vlog</option>
+                      <option value="it_tech">Công nghệ (IT)</option>
+                      <option value="business">Kinh doanh &amp; Thương mại</option>
+                      <option value="news">Tin tức &amp; Thời sự</option>
+                      <option value="music">Âm nhạc &amp; Nghệ thuật</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Meaning Input */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                  Nghĩa tiếng Việt sơ bộ
+                </label>
+                <input
+                  type="text"
+                  value={selectedPinMeaning}
+                  onChange={(e) => setSelectedPinMeaning(e.target.value)}
+                  placeholder="Ghi nhận nghĩa ban đầu của từ trong ngữ cảnh này..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+                />
+              </div>
+
+              {/* Nuance Note Input */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                  Ghi chú sắc thái ngữ cảnh (Dành cho Curator thẩm định)
+                </label>
+                <textarea
+                  rows={2}
+                  value={pinNuanceNote}
+                  onChange={(e) => setPinNuanceNote(e.target.value)}
+                  placeholder="Ví dụ: Từ này dùng với ngữ khí trẻ trung, mang nghĩa phóng đại, hay gặp trong giới otaku..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] resize-none"
+                />
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111822]/70 flex items-center justify-between gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPinOovCue(null)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[44px]"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPinOov}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow transition-all cursor-pointer min-h-[44px]"
+              >
+                <Pin className="w-4 h-4 fill-current" />
+                <span>Lưu vào Hàng đợi OOV</span>
               </button>
             </div>
           </div>

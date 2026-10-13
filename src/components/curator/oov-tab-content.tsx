@@ -25,7 +25,12 @@ import { OovFilterBar } from "@/components/curator/oov-filter-bar";
 import { OovQueueTable } from "@/components/curator/oov-queue-table";
 import { OovContextDrawer } from "@/components/curator/oov-context-drawer";
 import { OovManualModal } from "@/components/curator/oov-manual-modal";
-import { INITIAL_OOV_CANDIDATES, INITIAL_OOV_METRICS } from "@/services/curator-mock-data";
+import {
+  INITIAL_OOV_CANDIDATES,
+  INITIAL_OOV_METRICS,
+  getStoredOovCandidates,
+  saveStoredOovCandidates,
+} from "@/services/curator-mock-data";
 import type { OovCandidate, OovFilterState } from "@/types/curator";
 
 interface OovTabContentProps {
@@ -45,7 +50,9 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   onPromoteToDictionary,
   onStudioActiveChange,
 }) => {
-  const [candidates, setCandidates] = useState<OovCandidate[]>(INITIAL_OOV_CANDIDATES);
+  const [candidates, setCandidates] = useState<OovCandidate[]>(() => {
+    return getStoredOovCandidates();
+  });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [inspectedCandidate, setInspectedCandidate] = useState<OovCandidate | null>(null);
@@ -55,6 +62,23 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   useEffect(() => {
     onStudioActiveChange?.(false);
   }, [onStudioActiveChange]);
+
+  // ── Sync with storage and cross-window events ─────────────────────
+  useEffect(() => {
+    const handleSync = () => {
+      setCandidates(getStoredOovCandidates());
+    };
+    window.addEventListener("focus", handleSync);
+    window.addEventListener("rakushu:oov-updated", handleSync);
+    return () => {
+      window.removeEventListener("focus", handleSync);
+      window.removeEventListener("rakushu:oov-updated", handleSync);
+    };
+  }, []);
+
+  useEffect(() => {
+    saveStoredOovCandidates(candidates);
+  }, [candidates]);
 
   // Manual word creation modal state
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -290,9 +314,10 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
   const handleRefresh = () => {
     setIsRefreshing(true);
     setTimeout(() => {
+      setCandidates(getStoredOovCandidates());
       setIsRefreshing(false);
-      showToast("Đã đồng bộ lại hàng đợi từ vựng mới nhất.");
-    }, 600);
+      showToast("Đã đồng bộ lại hàng đợi từ vựng mới nhất từ hệ thống video.");
+    }, 500);
   };
 
   // ── Render ────────────────────────────────────────────────────────
@@ -435,20 +460,12 @@ export const OovTabContent: React.FC<OovTabContentProps> = ({
 
           <div className="flex items-center gap-2">
             <button
-              type="button"
-              onClick={() => handleOpenManualModal()}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Thêm từ thủ công
-            </button>
-            <button
               onClick={handleRefresh}
               disabled={isRefreshing}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
-              {isRefreshing ? "Đang đồng bộ..." : "Đồng bộ"}
+              {isRefreshing ? "Đang đồng bộ..." : "Đồng bộ từ video"}
             </button>
           </div>
         </div>
