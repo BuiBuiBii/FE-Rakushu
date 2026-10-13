@@ -43,7 +43,7 @@ export default function VideoDiscoveryPage() {
         const res = await profileApi.getProfile<LearnerProfileResponse>();
         if (!isMounted || !res) return;
         setUserData({
-          name: res.fullName || "Học viên",
+          name: res.fullName || "",
           level: (res.profile?.level?.code as string) || "N5",
           avatarUrl: res.profile?.avatar,
         });

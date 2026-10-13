@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Moon, Sun, AlertCircle } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
-import { authApi } from "@/api";
+import { authApi, getAccessToken } from "@/api";
 import { AxiosError } from "axios";
 
 export default function LoginPage() {
@@ -22,8 +22,14 @@ export default function LoginPage() {
     if (typeof window !== "undefined") {
       const isDarkMode = document.documentElement.classList.contains("dark");
       setIsDark(isDarkMode);
+
+      // Nếu người dùng đã đăng nhập trước đó -> tự động vào thẳng kho video
+      const token = getAccessToken();
+      if (token) {
+        router.replace("/video_library");
+      }
     }
-  }, []);
+  }, [router]);
 
   const toggleDarkMode = () => {
     if (typeof window !== "undefined") {

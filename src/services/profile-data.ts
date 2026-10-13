@@ -13,24 +13,6 @@ import {
 
 export type { LearnerSeries };
 
-export const MOCK_USER_PROFILE: UserProfile = {
-  name: "Minh Hạnh",
-  avatar:
-    "https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80",
-  bio: "Mục tiêu: Đạt JLPT N2 vào tháng 12. Mỗi ngày một chút nỗ lực, đường xa đến đâu cũng sẽ tới. 🌸",
-  jlptTarget: "N2",
-  currentLevel: "N2",
-  streakDays: 14,
-  rankBadge: "Hạng Vàng",
-  totalImmersionHours: 348,
-  totalVocabLearned: 3420,
-  totalShadowingCount: 48,
-  email: "minhhanh.nihon@rakushu.app",
-  joinedDate: "Tháng 03, 2026",
-  interests: ["anime", "vlog", "culture", "news", "music"],
-  subscriptionPlan: "Immersion Pro",
-};
-
 export const AVATAR_OPTIONS: string[] = [
   "https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80",
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80",

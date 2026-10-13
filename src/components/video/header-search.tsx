@@ -13,7 +13,7 @@ interface HeaderSearchProps {
 
 export function HeaderSearch({
   onSearch,
-  userName = "Học viên",
+  userName,
   userLevel = "N5",
   avatarUrl,
 }: HeaderSearchProps) {
@@ -22,12 +22,21 @@ export function HeaderSearch({
       {/* Bên trái: Lời chào người dùng */}
       <div className="flex items-center gap-2">
         <h1 className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-neutral-100 tracking-tight flex items-center gap-2">
-          <span>
-            Chào bạn{" "}
-            <span className="text-[#5B8267] dark:text-[#7da78c]">
-              {userName}
+          {userName ? (
+            <span>
+              Chào bạn{" "}
+              <span className="text-[#5B8267] dark:text-[#7da78c]">
+                {userName}
+              </span>
             </span>
-          </span>
+          ) : (
+            <span>
+              Chào mừng bạn đến với{" "}
+              <span className="text-[#5B8267] dark:text-[#7da78c]">
+                Rakushu
+              </span>
+            </span>
+          )}
         </h1>
       </div>
 
@@ -48,7 +57,7 @@ export function HeaderSearch({
         >
           <div className="text-right leading-tight max-w-[150px]">
             <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-              {userName}
+              {userName || "Tài khoản"}
             </p>
             <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
               {userLevel ? `${userLevel} LEARNER` : "LEARNER"}
