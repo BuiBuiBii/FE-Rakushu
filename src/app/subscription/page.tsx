@@ -84,10 +84,10 @@ export default function SubscriptionPage() {
 
   const formattedEndAt = activeSubscription?.endAt
     ? new Date(activeSubscription.endAt).toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })
     : "";
 
   return (
@@ -181,8 +181,8 @@ export default function SubscriptionPage() {
               plans.length === 1
                 ? "max-w-md mx-auto grid-cols-1"
                 : plans.length === 2
-                ? "max-w-3xl mx-auto grid-cols-1 md:grid-cols-2"
-                : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+                  ? "max-w-3xl mx-auto grid-cols-1 md:grid-cols-2"
+                  : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
             )}
           >
             {plans.map((plan) => (

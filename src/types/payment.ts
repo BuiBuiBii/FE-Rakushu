@@ -1,6 +1,6 @@
-export type PaymentStep = "plan" | "payment" | "qr" | "confirm";
+export type PaymentStep = "plan" | "payment" | "confirm";
 
-export type PaymentMethodType = "vietqr" | "momo";
+export type PaymentMethodType = "vnpay" | "vietqr" | "momo";
 
 export interface PaymentMethodOption {
   id: PaymentMethodType;
@@ -35,4 +35,59 @@ export interface PaymentOrderSummary {
   note: string;
   createdAt: string;
   expiryDate: string;
+  paymentId?: string;
+  transactionId?: string;
+  vnpayUrl?: string;
+  status?: "success" | "failed" | "expired";
+  responseCode?: string;
+  failureReason?: string;
+}
+
+/**
+ * Backend API Payment & Transaction Models
+ */
+export interface CreatePaymentRequest {
+  planId: string;
+}
+
+export interface CancelPaymentRequest {
+  paymentId: string;
+}
+
+export interface CreateTransactionRequest {
+  provider: "VNPAY" | string;
+}
+
+export interface TransactionItem {
+  id: string;
+  paymentId: string;
+  provider: string;
+  amount: number;
+  currency: string;
+  txnRef?: string;
+  url?: string;
+  transactionNo?: string | null;
+  rawResponsePayload?: string | null;
+  status: string;
+  expiredAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PaymentDetailResponse {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  planId?: string;
+  plan?: {
+    id: string;
+    code: string;
+    name: string;
+    [key: string]: any;
+  };
+  expiredAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  transactions?: TransactionItem[];
 }

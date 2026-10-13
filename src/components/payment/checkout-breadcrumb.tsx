@@ -1,16 +1,29 @@
 "use client";
 
 import React from "react";
-import { Package, CreditCard, QrCode, CheckCircle2, ChevronRight } from "lucide-react";
+import {
+  Package,
+  CreditCard,
+  QrCode,
+  CheckCircle2,
+  XCircle,
+  ChevronRight,
+} from "lucide-react";
 import { motion } from "framer-motion";
 import { PaymentStep } from "@/types/payment";
 import { cn } from "@/lib/utils";
 
 interface CheckoutBreadcrumbProps {
   currentStep: PaymentStep;
+  resultStatus?: "success" | "failed" | "expired";
 }
 
-export function CheckoutBreadcrumb({ currentStep }: CheckoutBreadcrumbProps) {
+export function CheckoutBreadcrumb({
+  currentStep,
+  resultStatus = "success",
+}: CheckoutBreadcrumbProps) {
+  const isFailure = currentStep === "confirm" && resultStatus !== "success";
+
   const steps: {
     id: PaymentStep;
     label: string;
@@ -18,8 +31,11 @@ export function CheckoutBreadcrumb({ currentStep }: CheckoutBreadcrumbProps) {
   }[] = [
     { id: "plan", label: "CHỌN GÓI", icon: Package },
     { id: "payment", label: "THANH TOÁN", icon: CreditCard },
-    { id: "qr", label: "LẤY MÃ QR", icon: QrCode },
-    { id: "confirm", label: "XÁC NHẬN", icon: CheckCircle2 },
+    {
+      id: "confirm",
+      label: "HOÀN TẤT",
+      icon: isFailure ? XCircle : CheckCircle2,
+    },
   ];
 
   const getStepIndex = (step: PaymentStep) => {
@@ -28,10 +44,10 @@ export function CheckoutBreadcrumb({ currentStep }: CheckoutBreadcrumbProps) {
         return 0;
       case "payment":
         return 1;
-      case "qr":
-        return 2;
       case "confirm":
-        return 3;
+        return 2;
+      default:
+        return 1;
     }
   };
 
@@ -44,6 +60,13 @@ export function CheckoutBreadcrumb({ currentStep }: CheckoutBreadcrumbProps) {
         const isActive = s.id === currentStep;
         const isCompleted = idx < currentIndex;
 
+        // Dynamic styling for active step: Red for failure, Green for success
+        const activeBg = isFailure
+          ? "bg-rose-600 text-white font-bold shadow-sm ring-2 ring-rose-500/20"
+          : "bg-[#5B8267] text-white font-bold shadow-sm ring-2 ring-[#5B8267]/20";
+
+        const activePillColor = isFailure ? "bg-rose-600 ring-rose-500/20" : "bg-[#5B8267] ring-[#5B8267]/20";
+
         return (
           <React.Fragment key={s.id}>
             {idx > 0 && (
@@ -53,7 +76,7 @@ export function CheckoutBreadcrumb({ currentStep }: CheckoutBreadcrumbProps) {
               className={cn(
                 "relative inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 rounded-full text-xs font-sans cursor-default transition-all duration-200",
                 isActive
-                  ? "bg-[#5B8267] text-white font-bold shadow-sm ring-2 ring-[#5B8267]/20"
+                  ? activeBg
                   : isCompleted
                   ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] font-bold"
                   : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 font-semibold"
@@ -62,7 +85,7 @@ export function CheckoutBreadcrumb({ currentStep }: CheckoutBreadcrumbProps) {
               {isActive && (
                 <motion.div
                   layoutId="breadcrumbActivePill"
-                  className="absolute inset-0 bg-[#5B8267] rounded-full shadow-sm ring-2 ring-[#5B8267]/20 pointer-events-none z-0"
+                  className={cn("absolute inset-0 rounded-full shadow-sm ring-2 pointer-events-none z-0", activePillColor)}
                   transition={{ type: "spring", stiffness: 450, damping: 32 }}
                 />
               )}

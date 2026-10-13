@@ -11,22 +11,27 @@ interface CheckoutPaymentMethodsProps {
   onSelectMethod: (method: PaymentMethodType) => void;
   note?: string;
   onNoteChange?: (note: string) => void;
-  onProceedToQR: () => void;
+  onProceedToPayment?: () => void;
+  onProceedToQR?: () => void;
+  isLoading?: boolean;
+  errorMessage?: string | null;
 }
 
 export function CheckoutPaymentMethods({
   selectedMethod,
   onSelectMethod,
+  onProceedToPayment,
   onProceedToQR,
+  isLoading = false,
+  errorMessage,
 }: CheckoutPaymentMethodsProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
   const handleNext = () => {
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    if (isLoading) return;
+    if (onProceedToPayment) {
+      onProceedToPayment();
+    } else if (onProceedToQR) {
       onProceedToQR();
-    }, 180);
+    }
   };
 
   return (
@@ -109,28 +114,38 @@ export function CheckoutPaymentMethods({
       </div>
 
       {/* SECTION 2: Nút Thanh toán */}
-      <div className="pt-2">
+      <div className="pt-2 space-y-2">
+        {errorMessage && (
+          <div className="p-3.5 text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl font-medium">
+            {errorMessage}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={handleNext}
-          disabled={isSubmitting}
-          className="w-full py-4 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#476852] text-white font-bold text-sm sm:text-base shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer group"
+          disabled={isLoading}
+          className="w-full py-4 px-6 rounded-2xl bg-[#5B8267] hover:bg-[#476852] disabled:opacity-60 text-white font-bold text-sm sm:text-base shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer group"
         >
-          {isSubmitting ? (
+          {isLoading ? (
             <>
               <span className="w-5 h-5 border-2 border-white/60 border-t-white rounded-full animate-spin" />
-              <span>Đang xử lý thanh toán...</span>
+              <span>Đang kết nối cổng VNPay...</span>
             </>
           ) : (
             <>
               <CreditCard className="w-5 h-5 group-hover:scale-105 transition-transform" />
-              <span>THANH TOÁN</span>
+              <span>
+                {selectedMethod === "vnpay" ? "THANH TOÁN QUA VNPAY" : "THANH TOÁN"}
+              </span>
               <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" />
             </>
           )}
         </button>
         <p className="text-center text-[11px] text-slate-400 mt-2">
-          Bấm để chuyển sang bước quét mã thanh toán
+          {selectedMethod === "vnpay"
+            ? "Tự động chuyển tiếp đến cổng thanh toán VNPay Sandbox"
+            : "Bấm để tiếp tục thanh toán"}
         </p>
       </div>
     </div>

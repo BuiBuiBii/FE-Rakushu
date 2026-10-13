@@ -8,15 +8,16 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CheckoutBreadcrumb } from "@/components/payment/checkout-breadcrumb";
 import { OrderSummarySidebar } from "@/components/payment/order-summary-sidebar";
 import { CheckoutPaymentMethods } from "@/components/payment/checkout-payment-methods";
-import { CheckoutQRStep } from "@/components/payment/checkout-qr-step";
 import { CheckoutSuccessView } from "@/components/payment/checkout-success-view";
+import { CheckoutFailureView } from "@/components/payment/checkout-failure-view";
 import { PRICING_PLANS, mapPlanItemToPricingPlan } from "@/services/subscription-data";
-import { planApi } from "@/api";
+import { planApi, paymentApi, subscriptionApi } from "@/api";
 import {
   PaymentStep,
   PaymentMethodType,
   VoucherCode,
   PaymentOrderSummary,
+  TransactionItem,
 } from "@/types/payment";
 import { BillingCycle, PricingPlan } from "@/types/subscription";
 
@@ -47,6 +48,23 @@ const stepVariants = {
   }),
 };
 
+// Helper kiểm tra xem transaction có còn hợp lệ để chuyển hướng không
+const isUsableTransaction = (t: TransactionItem): boolean => {
+  if (!t.url || !t.url.trim()) return false;
+  const s = (t.status || "").toLowerCase();
+  // Nếu đã bị hủy, thất bại hoặc hết hạn thì tuyệt đối KHÔNG tái sử dụng
+  if (s.includes("cancel") || s.includes("fail") || s.includes("expire")) {
+    return false;
+  }
+  if (t.expiredAt) {
+    const exp = new Date(t.expiredAt).getTime();
+    if (!isNaN(exp) && exp <= Date.now()) {
+      return false;
+    }
+  }
+  return true;
+};
+
 function PaymentCheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -55,13 +73,25 @@ function PaymentCheckoutContent() {
   const initialPlanParam = searchParams.get("plan");
   const initialCycleParam = searchParams.get("cycle") as BillingCycle | null;
 
-  // Wizard Step: "payment" -> "qr" -> "confirm"
-  const [currentStep, setCurrentStep] = useState<PaymentStep>("payment");
+  // Wizard Step: "payment" -> "confirm"
+  const [currentStep, setCurrentStep] = useState<PaymentStep>(() => {
+    return searchParams.get("vnp_ResponseCode") ? "confirm" : "payment";
+  });
   const [direction, setDirection] = useState<number>(1); // 1 = forward, -1 = back
 
   // Selected payment method & order note
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>("vietqr");
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>("vnpay");
   const [orderNote, setOrderNote] = useState("không cần");
+
+  // Payment processing states
+  const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [currentPaymentId, setCurrentPaymentId] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("rakushu_active_payment_id");
+    }
+    return null;
+  });
 
   // Plans list & loading (Loaded dynamically from API)
   const [plans, setPlans] = useState<PricingPlan[]>([]);
@@ -166,17 +196,328 @@ function PaymentCheckoutContent() {
 
   const finalTotal = Math.max(0, rawPrice - discountAmount);
 
-  // Navigation handlers with direction
-  const handleProceedToQR = () => {
-    setDirection(1);
-    setCurrentStep("qr");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  // Check if user is redirected back from VNPay Sandbox
+  useEffect(() => {
+    const vnpResponseCode = searchParams.get("vnp_ResponseCode");
+    if (!vnpResponseCode) return;
 
-  const handleBackToPayment = () => {
-    setDirection(-1);
-    setCurrentStep("payment");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const vnpTxnRef = searchParams.get("vnp_TxnRef") || "";
+    const vnpTransactionNo = searchParams.get("vnp_TransactionNo") || "";
+    const vnpAmountRaw = searchParams.get("vnp_Amount");
+    const paidAmount = vnpAmountRaw ? parseInt(vnpAmountRaw, 10) / 100 : finalTotal;
+
+    const now = new Date();
+    const formattedNow = `${now.getHours().toString().padStart(2, "0")}:${now
+      .getMinutes()
+      .toString()
+      .padStart(2, "0")} ${now.getDate().toString().padStart(2, "0")}/${(
+        now.getMonth() + 1
+      )
+        .toString()
+        .padStart(2, "0")}/${now.getFullYear()}`;
+
+    const expiryDate = new Date(now);
+    if (billingCycle === "yearly") {
+      expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+    } else {
+      expiryDate.setMonth(expiryDate.getMonth() + 1);
+    }
+    const formattedExpiry = `${expiryDate.getDate().toString().padStart(2, "0")}/${(
+      expiryDate.getMonth() + 1
+    )
+      .toString()
+      .padStart(2, "0")}/${expiryDate.getFullYear()}`;
+
+    if (vnpResponseCode === "00") {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("rakushu_active_payment_id");
+      }
+      setCurrentPaymentId(null);
+
+      setCompletedOrder({
+        orderCode: vnpTxnRef || `VNP-${vnpTransactionNo}` || orderCode || "VNPAY-SUCCESS",
+        planId: selectedPlan?.id || "",
+        planName: selectedPlan?.name || "Gói học Rakushu",
+        billingCycle,
+        unitPrice: paidAmount || rawPrice,
+        totalBeforeDiscount: paidAmount || rawPrice,
+        discountAmount: 0,
+        finalTotal: paidAmount || rawPrice,
+        paymentMethod: "vnpay",
+        customerName: "Học viên Rakushu",
+        customerEmail: "",
+        note: "Thanh toán thành công qua VNPay Sandbox",
+        createdAt: formattedNow,
+        expiryDate: formattedExpiry,
+        transactionId: vnpTransactionNo,
+        status: "success",
+        responseCode: "00",
+      });
+      setCurrentStep("confirm");
+    } else {
+      // Khi giao dịch trên VNPay bị hủy, hết hạn hoặc thất bại:
+      console.warn("Giao dịch VNPay không thành công hoặc hết hạn, mã phản hồi:", vnpResponseCode);
+
+      const isExpired = vnpResponseCode === "11";
+      let failureReason = `Giao dịch không thành công (Mã phản hồi: ${vnpResponseCode}).`;
+      if (vnpResponseCode === "11") {
+        failureReason = "Giao dịch đã hết hạn chờ thanh toán (quá 15 phút).";
+      } else if (vnpResponseCode === "24") {
+        failureReason = "Bạn đã hủy giao dịch trên cổng thanh toán VNPay.";
+      } else if (vnpResponseCode === "51") {
+        failureReason = "Tài khoản của bạn không đủ số dư để thực hiện giao dịch.";
+      } else if (vnpResponseCode === "79") {
+        failureReason = "Nhập sai mật khẩu xác thực OTP vượt quá số lần quy định.";
+      }
+
+      setCompletedOrder({
+        orderCode: vnpTxnRef || `VNP-${vnpTransactionNo}` || orderCode || "VNPAY-ORDER",
+        planId: selectedPlan?.id || "",
+        planName: selectedPlan?.name || "Gói học Rakushu",
+        billingCycle,
+        unitPrice: paidAmount || rawPrice,
+        totalBeforeDiscount: paidAmount || rawPrice,
+        discountAmount: 0,
+        finalTotal: paidAmount || rawPrice,
+        paymentMethod: "vnpay",
+        customerName: "Học viên Rakushu",
+        customerEmail: "",
+        note: failureReason,
+        createdAt: formattedNow,
+        expiryDate: formattedExpiry,
+        transactionId: vnpTransactionNo,
+        status: isExpired ? "expired" : "failed",
+        responseCode: vnpResponseCode,
+        failureReason,
+      });
+
+      // Chuyển sang bước HOÀN TẤT hiển thị giao diện thất bại (màu đỏ)
+      setCurrentStep("confirm");
+    }
+  }, [searchParams, selectedPlan, billingCycle, finalTotal, rawPrice, orderCode]);
+
+  // Navigation handlers with direction
+  const handleProceedToPayment = async () => {
+    setPaymentError(null);
+
+    // Cách 2: Nếu là VNPAY, gọi chuỗi API và chuyển hướng thẳng sang URL sandbox
+    if (selectedMethod === "vnpay") {
+      if (!selectedPlan?.id) {
+        setPaymentError("Vui lòng chọn một gói học trước khi thanh toán.");
+        return;
+      }
+
+      setIsProcessingPayment(true);
+      try {
+        let paymentId: string | null =
+          currentPaymentId ||
+          (typeof window !== "undefined" ? localStorage.getItem("rakushu_active_payment_id") : null);
+
+        // 1. Kiểm tra trạng thái paymentId: chỉ reset khi payment thực sự đã kết thúc/hết hạn trên backend hoặc khác gói
+        if (paymentId) {
+          try {
+            const paymentDetail = await paymentApi.getPaymentById(paymentId);
+            const pStatus = (paymentDetail?.status || "").toLowerCase();
+            const isDifferentPlan =
+              paymentDetail?.planId && paymentDetail.planId !== selectedPlan.id;
+
+            // Nếu status là "pending" hoặc "inprocess", Payment vẫn còn hiệu lực để tạo transaction mới!
+            const isFinishedOrExpired =
+              pStatus.includes("expire") ||
+              pStatus.includes("cancel") ||
+              pStatus.includes("complete") ||
+              pStatus.includes("success");
+
+            if (isFinishedOrExpired || isDifferentPlan) {
+              console.log(
+                "Payment cũ đã kết thúc/hết hạn hoặc khác gói (status:",
+                pStatus,
+                "diffPlan:",
+                isDifferentPlan,
+                "). Reset để tạo mới."
+              );
+              paymentId = null;
+              setCurrentPaymentId(null);
+              if (typeof window !== "undefined") {
+                localStorage.removeItem("rakushu_active_payment_id");
+              }
+            } else {
+              console.log("Payment vẫn giữ trạng thái Pending, tiếp tục sử dụng để tạo transaction mới:", paymentId);
+            }
+          } catch (checkErr) {
+            console.warn("Không thể kiểm tra paymentId cũ, reset để tạo mới:", checkErr);
+            paymentId = null;
+            setCurrentPaymentId(null);
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("rakushu_active_payment_id");
+            }
+          }
+        }
+
+        // 2. Nếu chưa có paymentId (hoặc đã hết hạn), thử tạo mới hoặc lấy lại đơn đang Pending
+        if (!paymentId) {
+          try {
+            console.log("Calling createPayment for planId:", selectedPlan.id);
+            paymentId = await paymentApi.createPayment({ planId: selectedPlan.id });
+            console.log("Created fresh paymentId:", paymentId);
+          } catch (createErr: any) {
+            const errData = createErr.response?.data;
+            // Nếu đã có sẵn đơn đang Pending (PAYMENT.SOME_PAYMENT_IN_PROCESS):
+            if (
+              errData?.errorCode === "PAYMENT.SOME_PAYMENT_IN_PROCESS" ||
+              errData?.detail?.includes("already in process")
+            ) {
+              console.log("Phát hiện đơn đang Pending trên tài khoản. Đang lấy paymentId để tiếp tục...");
+              try {
+                const subData = await subscriptionApi.getMySubscriptions();
+                const pendingSub = subData.items?.find((s) => {
+                  if (!s.payment?.id) return false;
+                  const sStatus = (s.status || "").toLowerCase();
+                  const pStatus = (s.payment?.status || "").toLowerCase();
+                  const isNotExpired =
+                    !sStatus.includes("expire") && !pStatus.includes("expire");
+                  return (
+                    isNotExpired &&
+                    (sStatus === "pending" ||
+                      pStatus === "pending" ||
+                      pStatus === "inprocess")
+                  );
+                });
+                if (pendingSub?.payment?.id) {
+                  paymentId = pendingSub.payment.id;
+                  console.log("Lấy được paymentId đang Pending:", paymentId);
+                }
+              } catch (subErr) {
+                console.warn("Không thể tra cứu subscriptions/me:", subErr);
+              }
+            }
+
+            if (!paymentId) {
+              throw createErr;
+            }
+          }
+        }
+
+        if (!paymentId) {
+          throw new Error("Không thể xác định phiên thanh toán.");
+        }
+
+        setCurrentPaymentId(paymentId);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("rakushu_active_payment_id", paymentId);
+        }
+
+        // 3. Tạo một Transaction mới cho Payment này
+        let createdTxRes: any = null;
+        try {
+          console.log("Creating new transaction for paymentId:", paymentId, "provider: VNPAY");
+          createdTxRes = await paymentApi.createTransaction(paymentId, { provider: "VNPAY" });
+          console.log("New transaction response:", createdTxRes);
+        } catch (createTxErr: any) {
+          const errDetail = (
+            createTxErr.response?.data?.detail ||
+            createTxErr.response?.data?.message ||
+            ""
+          ).toLowerCase();
+
+          // Nếu backend thông báo Payment đã expired hoặc không hợp lệ:
+          // Xóa và tạo một Payment mới sạch sẽ
+          if (
+            errDetail.includes("expire") ||
+            errDetail.includes("invalid") ||
+            createTxErr.response?.status === 400
+          ) {
+            console.log("Payment đã expired hoặc không hợp lệ, tự động tạo mới Payment...");
+            paymentId = await paymentApi.createPayment({ planId: selectedPlan.id });
+            setCurrentPaymentId(paymentId);
+            if (typeof window !== "undefined") {
+              localStorage.setItem("rakushu_active_payment_id", paymentId);
+            }
+            createdTxRes = await paymentApi.createTransaction(paymentId, { provider: "VNPAY" });
+            console.log("New transaction response after recreation:", createdTxRes);
+          } else {
+            console.warn(
+              "createTransaction warning:",
+              createTxErr.response?.data || createTxErr
+            );
+          }
+        }
+
+        const directUrl =
+          typeof createdTxRes === "string" && createdTxRes.startsWith("http")
+            ? createdTxRes
+            : createdTxRes?.url || createdTxRes?.data?.url;
+
+        let targetUrl = directUrl;
+
+        if (!targetUrl) {
+          // 3. Lấy danh sách Transaction của Payment
+          const transactions = await paymentApi.getTransactions(paymentId);
+          console.log("All transactions for paymentId:", transactions);
+
+          const createdTxId =
+            typeof createdTxRes === "string"
+              ? createdTxRes
+              : createdTxRes?.id || createdTxRes?.data?.id;
+
+          // Lấy Transaction mới nhất có URL (ưu tiên theo ID vừa tạo, hoặc createdAt giảm dần)
+          let targetTx =
+            (createdTxId && transactions.find((t) => t.id === createdTxId && t.url)) ||
+            transactions
+              .filter(
+                (t) =>
+                  t.url &&
+                  t.url.trim().length > 0 &&
+                  (t.status || "").toLowerCase() !== "cancelled"
+              )
+              .sort(
+                (a, b) =>
+                  new Date(b.createdAt || 0).getTime() -
+                  new Date(a.createdAt || 0).getTime()
+              )[0] ||
+            transactions.filter((t) => t.url && t.url.trim().length > 0).pop() ||
+            transactions[0];
+
+          targetUrl = targetTx?.url;
+        }
+
+        // 4. Chuyển hướng người dùng sang VNPay Sandbox
+        if (targetUrl) {
+          console.log("Redirecting to VNPay Sandbox URL:", targetUrl);
+          window.location.href = targetUrl;
+        } else {
+          throw new Error("Không tìm thấy đường link cổng thanh toán VNPay từ máy chủ.");
+        }
+      } catch (err: any) {
+        console.error("Lỗi khởi tạo thanh toán VNPay:", err);
+        console.error("Chi tiết response lỗi:", err.response?.data);
+
+        let errorMsg = "Có lỗi xảy ra khi tạo giao dịch VNPay. Vui lòng thử lại.";
+        if (err.response?.data) {
+          const data = err.response.data;
+          if (data.errors && typeof data.errors === "object") {
+            const details = Object.entries(data.errors)
+              .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(", ") : msgs}`)
+              .join(" | ");
+            errorMsg = details || data.title || errorMsg;
+          } else if (data.message) {
+            errorMsg = data.message;
+          } else if (data.detail) {
+            errorMsg = data.detail;
+          } else if (data.title && data.title !== "Validation") {
+            errorMsg = data.title;
+          }
+        } else if (err.message) {
+          errorMsg = err.message;
+        }
+
+        setPaymentError(errorMsg);
+        setIsProcessingPayment(false);
+      }
+    } else {
+      // Phương thức khác nếu chưa kết nối cổng
+      setPaymentError("Phương thức này đang bảo trì. Vui lòng chọn cổng thanh toán VNPay.");
+    }
   };
 
   const handleFinishPayment = () => {
@@ -258,17 +599,6 @@ function PaymentCheckoutContent() {
             </Link>
           )}
 
-          {currentStep === "qr" && (
-            <button
-              type="button"
-              onClick={handleBackToPayment}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7da78c] transition-colors uppercase tracking-wider cursor-pointer group"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-              <span>Quay lại chọn phương thức</span>
-            </button>
-          )}
-
           {currentStep === "confirm" && (
             <Link
               href="/subscription"
@@ -287,7 +617,10 @@ function PaymentCheckoutContent() {
 
         {/* Breadcrumb Steps (Non-clickable, animated gliding highlight) */}
         <div className="mt-3 mb-7">
-          <CheckoutBreadcrumb currentStep={currentStep} />
+          <CheckoutBreadcrumb
+            currentStep={currentStep}
+            resultStatus={completedOrder?.status || "success"}
+          />
         </div>
 
         {/* Main Content with Gliding Step Animation */}
@@ -309,7 +642,9 @@ function PaymentCheckoutContent() {
                   <CheckoutPaymentMethods
                     selectedMethod={selectedMethod}
                     onSelectMethod={setSelectedMethod}
-                    onProceedToQR={handleProceedToQR}
+                    onProceedToPayment={handleProceedToPayment}
+                    isLoading={isProcessingPayment}
+                    errorMessage={paymentError}
                   />
                 </div>
 
@@ -328,46 +663,8 @@ function PaymentCheckoutContent() {
               </motion.div>
             )}
 
-            {/* Step 2: Quét mã QR & Thông tin chuyển khoản */}
-            {currentStep === "qr" && (
-              <motion.div
-                key="step-qr"
-                custom={direction}
-                variants={stepVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
-              >
-                {/* Left Column: Quét mã QR & Thông tin chuyển tiền */}
-                <div className="lg:col-span-7 xl:col-span-8">
-                  <CheckoutQRStep
-                    selectedMethod={selectedMethod}
-                    orderCode={orderCode || "RAK-889920"}
-                    finalTotal={finalTotal}
-                    onBackToMethods={handleBackToPayment}
-                    onConfirmDone={handleFinishPayment}
-                  />
-                </div>
-
-                {/* Right Column: Tóm tắt đơn hàng (Sticky, Locked) */}
-                <div className="lg:col-span-5 xl:col-span-4">
-                  <OrderSummarySidebar
-                    selectedPlan={selectedPlan}
-                    billingCycle={billingCycle}
-                    appliedVoucher={appliedVoucher}
-                    onPlanChange={setSelectedPlanId}
-                    onBillingCycleChange={setBillingCycle}
-                    onApplyVoucher={setAppliedVoucher}
-                    isLocked={true}
-                    plans={plans}
-                  />
-                </div>
-              </motion.div>
-            )}
-
-            {/* Step 3: Xác nhận & Hoàn tất */}
-            {currentStep === "confirm" && completedOrder && (
+            {/* Step 2: Xác nhận & Hoàn tất (Thành công: Xanh lá, Thất bại/Expired: Đỏ) */}
+            {currentStep === "confirm" && (
               <motion.div
                 key="step-confirm"
                 custom={direction}
@@ -376,7 +673,30 @@ function PaymentCheckoutContent() {
                 animate="center"
                 exit="exit"
               >
-                <CheckoutSuccessView orderSummary={completedOrder} />
+                {completedOrder ? (
+                  completedOrder.status === "success" ? (
+                    <CheckoutSuccessView orderSummary={completedOrder} />
+                  ) : (
+                    <CheckoutFailureView
+                      orderSummary={completedOrder}
+                      onRetry={() => {
+                        setDirection(-1);
+                        setCurrentStep("payment");
+                        // Tự động kết nối lại cổng VNPay
+                        setTimeout(() => {
+                          handleProceedToPayment();
+                        }, 150);
+                      }}
+                    />
+                  )
+                ) : (
+                  <div className="py-24 flex flex-col items-center justify-center gap-3">
+                    <div className="w-9 h-9 border-3 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
+                    <p className="text-sm text-slate-500 font-sans font-medium">
+                      Đang xử lý kết quả giao dịch...
+                    </p>
+                  </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
