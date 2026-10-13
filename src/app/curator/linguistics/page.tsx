@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Tag,
   Network,
+  Users,
 } from "lucide-react";
 import { LinguisticsProficiencyTab } from "@/components/curator/linguistics-proficiency-tab";
 import { LinguisticsPosTab } from "@/components/curator/linguistics-pos-tab";
@@ -133,6 +134,16 @@ function LinguisticsContent() {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Quản trị chuẩn hóa cấp độ năng lực JLPT (N5 → N1), danh mục từ loại tiếng Nhật và cây quan hệ cú pháp 係り受け
           </p>
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <Link
+            href="/curator/learner-levels"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-[#5B8267]/10 hover:text-[#5B8267] dark:hover:text-[#7ba989] border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
+          >
+            <Users className="w-3.5 h-3.5 text-[#5B8267]" />
+            <span>Xem Level Người Dùng ➔</span>
+          </Link>
         </div>
       </div>
 

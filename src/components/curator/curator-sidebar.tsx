@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Inbox,
   MessageSquareQuote,
+  TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -74,6 +75,14 @@ export function CuratorSidebar() {
         pathname.startsWith("/curator/knowledge") ||
         pathname.startsWith("/curator/oov-queue") ||
         pathname.startsWith("/curator/dictionary"),
+    },
+    {
+      id: "learner-levels",
+      label: "Level người học",
+      shortLabel: "Level",
+      href: "/curator/learner-levels",
+      icon: TrendingUp,
+      isActive: pathname.startsWith("/curator/learner-levels"),
     },
     {
       id: "linguistics",

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from "react";
+import Link from "next/link";
 import {
   GraduationCap,
   Award,
@@ -1263,161 +1264,30 @@ export const LinguisticsProficiencyTab: React.FC = () => {
           </div>
         </div>
 
-        {/* 2. CƠ CHẾ TÍNH TOÁN % TIẾN ĐỘ LEVEL & THỐNG KÊ PHÂN BỔ (2 Columns) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Column A: Thuật toán & Công thức tính toán 50-50 */}
-          <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-              <Calculator className="w-4 h-4 text-[#5B8267]" />
+        {/* Banner dẫn sang Trang Quản trị Level Người Dùng Riêng Biệt */}
+        <div className="p-4 sm:p-5 rounded-xl bg-gradient-to-r from-[#5B8267]/10 via-[#5B8267]/5 to-transparent border border-[#5B8267]/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#5B8267]" />
               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                Công thức Hệ thống Tính % Hoàn thành Level của Học viên
+                Trang Quản trị &amp; Giám sát Level Người Dùng (Learner Progression Hub)
               </h4>
-            </div>
-
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Hệ thống áp dụng <strong>trọng số 50-50</strong> cân bằng giữa thời gian tắm ngôn ngữ thực tế (Immersion Hours) và số từ vựng đã nắm vững trong SRS Flashcard:
-            </p>
-
-            {/* Formula Block */}
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 space-y-2 font-mono text-xs text-slate-800 dark:text-slate-200">
-              <div className="text-[11px] text-slate-500 font-sans font-semibold">
-                • Tỷ lệ giờ học = min(1, totalImmersionHours / requiredHours)
-              </div>
-              <div className="text-[11px] text-slate-500 font-sans font-semibold">
-                • Tỷ lệ từ vựng = min(1, totalVocabLearned / vocabCount)
-              </div>
-              <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800 text-[#5B8267] dark:text-[#7ba989] font-bold text-xs sm:text-sm">
-                Độ hoàn thành (%) = Round((Tỷ lệ giờ học × 0.5 + Tỷ lệ từ vựng × 0.5) × 100%)
-              </div>
-            </div>
-
-            {/* 3 Metrics Breakdown */}
-            <div className="space-y-2.5 pt-1 text-xs">
-              <div className="flex items-start gap-2">
-                <Clock className="w-3.5 h-3.5 text-[#5B8267] mt-0.5 shrink-0" />
-                <div>
-                  <strong className="text-slate-800 dark:text-slate-200">1. Thời gian học tích lũy (Immersion Hours):</strong>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[11px] mt-0.5">
-                    N5 (150h) → N4 (300h) → N3 (450h) → N2 (600h) → N1 (900h) qua xem video phụ đề và tương tác câu thoại.
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2">
-                <BookOpen className="w-3.5 h-3.5 text-[#2E90D9] mt-0.5 shrink-0" />
-                <div>
-                  <strong className="text-slate-800 dark:text-slate-200">2. Từ vựng đã nắm vững (Vocab Learned):</strong>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[11px] mt-0.5">
-                    Được tích lũy tự động khi học viên ôn tập Spaced Repetition (SRS Flashcards) đạt trạng thái Mastered.
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2">
-                <Users className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
-                <div>
-                  <strong className="text-slate-800 dark:text-slate-200">3. Luyện nói Shadowing cùng học viên (Collaborative Imitation):</strong>
-                  <span className="text-slate-500 dark:text-slate-400 block text-[11px] mt-0.5">
-                    N5 (15 lần) → N4 (30 lần) → N3 (50 lần) → N2 (80 lần) → N1 (120 lần) rèn luyện phản xạ ngữ điệu tự nhiên.
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Column B: Phân bổ học viên theo cấp độ toàn nền tảng */}
-          <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 flex flex-col justify-between">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#5B8267]" />
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Phân bổ Học viên theo Cột Mốc Năng lực (Platform Learner Distribution)
-                  </h4>
-                </div>
-                <span className="text-xs font-mono font-bold text-[#5B8267]">
-                  {totalLearners.toLocaleString()} Users
-                </span>
-              </div>
-
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Thống kê tỷ lệ học viên đang tập trung ở các nấc thang cấp độ trên toàn hệ thống (đồng bộ với biểu đồ bậc thang trên trang hồ sơ học viên <code>/profile</code>):
-              </p>
-
-              {/* Combined Progress Bar */}
-              <div className="space-y-1.5 pt-1">
-                <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex shadow-inner">
-                  {levels.map((lvl) => {
-                    const theme = LEVEL_THEMES[lvl.jlptLevel];
-                    const percent = totalLearners > 0 ? ((lvl.learnerCount || 0) / totalLearners) * 100 : 20;
-                    return (
-                      <div
-                        key={lvl.id}
-                        className={`${theme.barColor} transition-all duration-300`}
-                        style={{ width: `${percent}%` }}
-                        title={`${lvl.jlptLevel}: ${(lvl.learnerCount || 0).toLocaleString()} học viên (${Math.round(percent)}%)`}
-                      />
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                  <span>N5 (Sơ cấp)</span>
-                  <span>N3 (Trung cấp)</span>
-                  <span>N1 (Chuyên sâu)</span>
-                </div>
-              </div>
-
-              {/* Detailed Breakdown List */}
-              <div className="space-y-2 pt-2">
-                {levels.map((lvl) => {
-                  const theme = LEVEL_THEMES[lvl.jlptLevel];
-                  const percent = totalLearners > 0
-                    ? Math.round(((lvl.learnerCount || 0) / totalLearners) * 100)
-                    : 0;
-
-                  return (
-                    <div
-                      key={lvl.id}
-                      className="flex items-center justify-between text-xs p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/60 dark:border-slate-800"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: theme.hex }}
-                        />
-                        <span className="font-bold font-mono text-slate-800 dark:text-slate-200">
-                          {lvl.jlptLevel} ({lvl.cefrEquivalent})
-                        </span>
-                        <span className="text-[11px] text-slate-500 font-japanese">
-                          {theme.milestoneJa}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 font-mono">
-                        <span className="font-bold text-slate-800 dark:text-slate-200">
-                          {(lvl.learnerCount || 0).toLocaleString()}
-                        </span>
-                        <span className="text-slate-400 text-[11px]">học viên</span>
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-black/5 dark:bg-white/10">
-                          {percent}%
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Database ERD Link note */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <Database className="w-3 h-3 text-[#5B8267]" />
-                Kết nối: <code>profiles</code> ↔ <code>proficiency_levels</code>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] font-bold">
+                Trang riêng biệt
               </span>
-              <span className="font-mono">ERD Flow 2 &amp; 4</span>
             </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Xem chi tiết công thức tính % hoàn thành level (50-50), thời gian học tích lũy và danh sách 8.640 học viên trên toàn nền tảng.
+            </p>
           </div>
+
+          <Link
+            href="/curator/learner-levels"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-all hover:scale-[1.02] self-start sm:self-auto shrink-0"
+          >
+            <span>Mở Trang Level Người Dùng</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </div>
 
