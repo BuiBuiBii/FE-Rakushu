@@ -9,7 +9,6 @@ import {
   AlertCircle,
   RefreshCw,
   Sparkles,
-  ExternalLink,
   Clock,
   ArrowRight,
   CheckCircle2,
@@ -362,23 +361,15 @@ export function ReportList({
                   </div>
                 </div>
 
-                {/* Actions: Studio Link & Inspect Button */}
-                <div className="flex items-center gap-1.5 shrink-0">
+                {/* Action: Inspect Button */}
+                <div className="flex items-center shrink-0">
                   <Link
-                    href={`/curator/videos/${report.videoId}?t=${report.videoTimestamp}`}
-                    className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[#2E90D9] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    title={`Mở Studio tại mốc ${report.timestampFormatted}`}
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </Link>
-
-                  <button
-                    onClick={() => onInspectReport(report)}
+                    href={`/curator/reports/${report.id}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-sm shadow-[#5B8267]/20 transition-all duration-150 min-h-[34px]"
                   >
                     <span>Thẩm định</span>
                     <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -514,22 +505,14 @@ export function ReportList({
 
                   {/* Action */}
                   <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
+                    <div className="flex items-center justify-end">
                       <Link
-                        href={`/curator/videos/${report.videoId}?t=${report.videoTimestamp}`}
-                        className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[#2E90D9] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                        title={`Mở Studio tại mốc ${report.timestampFormatted}`}
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </Link>
-
-                      <button
-                        onClick={() => onInspectReport(report)}
+                        href={`/curator/reports/${report.id}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-sm transition-all"
                       >
                         <span>Thẩm định</span>
                         <ArrowRight className="w-3 h-3" />
-                      </button>
+                      </Link>
                     </div>
                   </td>
                 </tr>

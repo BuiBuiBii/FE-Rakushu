@@ -194,3 +194,43 @@ export const INITIAL_REPORT_METRICS: ReportMetrics = {
   avgResolutionTimeHours: 2.4,
   acceptanceRatePercent: 84,
 };
+
+// ─── LocalStorage Persistence Helpers ────────────────────────────────────────
+
+const STORAGE_KEY = "rakushu_curator_reports_v1";
+
+export function loadReportsFromStorage(): SubtitleReport[] {
+  if (typeof window === "undefined") return MOCK_SUBTITLE_REPORTS;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(MOCK_SUBTITLE_REPORTS));
+      return MOCK_SUBTITLE_REPORTS;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : MOCK_SUBTITLE_REPORTS;
+  } catch (e) {
+    console.error("Failed to load reports from localStorage", e);
+    return MOCK_SUBTITLE_REPORTS;
+  }
+}
+
+export function saveReportsToStorage(reports: SubtitleReport[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
+  } catch (e) {
+    console.error("Failed to save reports to localStorage", e);
+  }
+}
+
+export function getReportById(id: string): SubtitleReport | null {
+  const all = loadReportsFromStorage();
+  return all.find((r) => r.id === id) || null;
+}
+
+export function updateReportInStorage(updated: SubtitleReport): void {
+  const all = loadReportsFromStorage();
+  const next = all.map((r) => (r.id === updated.id ? updated : r));
+  saveReportsToStorage(next);
+}

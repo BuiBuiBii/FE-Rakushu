@@ -8,11 +8,9 @@ import {
   ChevronRight,
   Layers,
   BookOpen,
-  MessageSquareQuote,
 } from "lucide-react";
 import { OovTabContent } from "@/components/curator/oov-tab-content";
 import { DictionaryTabContent } from "@/components/curator/dictionary-tab-content";
-import { ReportsTabContent } from "@/components/curator/reports-tab-content";
 
 // ─── KPI types ────────────────────────────────────────────────────────────────
 interface KnowledgeKpis {
@@ -62,7 +60,7 @@ const SkeletonBlock: React.FC<{ rows?: number }> = ({ rows = 5 }) => (
 );
 
 // ─── Tab type ─────────────────────────────────────────────────────────────────
-type KnowledgeTab = "oov" | "dictionary" | "reports";
+type KnowledgeTab = "oov" | "dictionary";
 
 const TAB_CONFIG: {
   id: KnowledgeTab;
@@ -70,8 +68,7 @@ const TAB_CONFIG: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: "oov",        label: "Duyệt từ mới & Slang (OOV)", icon: Layers },
-  { id: "dictionary", label: "Kho từ điển bổ sung",       icon: BookOpen },
-  { id: "reports",    label: "Báo cáo phụ đề học viên",    icon: MessageSquareQuote },
+  { id: "dictionary", label: "Kho từ điển",              icon: BookOpen },
 ];
 
 // ─── Main content (needs useSearchParams → must be inside Suspense) ───────────
@@ -82,16 +79,23 @@ function KnowledgeContent() {
   const pathname = usePathname();
 
   // ── Tab state synced to URL ───────────────────────────────────────
-  const tabParam = searchParams?.get("tab") as KnowledgeTab | null;
+  const tabParam = searchParams?.get("tab") as string | null;
+
+  // Deep-link: candidateId in URL auto-opens the corresponding drawer
+  const candidateId = searchParams?.get("candidateId") ?? undefined;
+
+  // Automatically redirect old /curator/knowledge?tab=reports to standalone /curator/reports page
+  useEffect(() => {
+    if (tabParam === "reports") {
+      router.replace("/curator/reports");
+    }
+  }, [tabParam, router]);
+
   const [activeTab, setActiveTab] = useState<KnowledgeTab>(
-    tabParam && ["oov", "dictionary", "reports"].includes(tabParam)
-      ? tabParam
+    tabParam && ["oov", "dictionary"].includes(tabParam)
+      ? (tabParam as KnowledgeTab)
       : "oov"
   );
-
-  // Deep-link: candidateId or reportId in URL auto-opens the corresponding drawer
-  const candidateId = searchParams?.get("candidateId") ?? undefined;
-  const reportId = searchParams?.get("reportId") ?? undefined;
 
   // Live OOV pending count (updated by OovTabContent via callback)
   const [liveOovPending, setLiveOovPending] = useState<number | null>(null);
@@ -104,16 +108,12 @@ function KnowledgeContent() {
   const [liveDictionaryTotal, setLiveDictionaryTotal] = useState<number | null>(null);
   const handleDictionaryTotalChange = useCallback((n: number) => setLiveDictionaryTotal(n), []);
 
-  // Live Reports pending count (updated by ReportsTabContent via callback)
-  const [liveReportsPending, setLiveReportsPending] = useState<number | null>(null);
-  const handleReportsPendingChange = useCallback((n: number) => setLiveReportsPending(n), []);
-
   // ── KPI state & loading simulation ───────────────────────────────
   const [loading, setLoading] = useState(true);
   const [kpis, setKpis] = useState<KnowledgeKpis | null>(null);
   const [tabLoading, setTabLoading] = useState(false);
 
-  // Cross-tab sync: promote OOV candidate or Report to Dictionary
+  // Cross-tab sync: promote OOV candidate to Dictionary
   const handlePromoteToDictionary = useCallback((count = 1) => {
     setLiveDictionaryTotal((prev) => (prev ?? (kpis?.dictionaryTotal ?? 15240)) + count);
   }, [kpis?.dictionaryTotal]);
@@ -158,7 +158,7 @@ function KnowledgeContent() {
   }, [activeTab]);
 
   return (
-    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100">
+    <div className="w-full max-w-[1400px] mx-auto space-y-5 text-slate-800 dark:text-slate-100">
 
       {/* ── Outer Navigation, Header, Tabs & KPIs (Tự động ẩn hoàn toàn khi Curator vào Studio duyệt từ) ── */}
       {(!isOovStudioActive || activeTab !== "oov") && (
@@ -177,7 +177,7 @@ function KnowledgeContent() {
               href="/curator/knowledge"
               className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
             >
-              Trung tâm Tri thức &amp; Phản hồi
+              Trung tâm Tri thức &amp; Từ điển
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -189,13 +189,13 @@ function KnowledgeContent() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                Trung tâm Tri thức &amp; Phản hồi Phụ đề
+                Trung tâm Tri thức &amp; Kho từ điển
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
                   Master Knowledge
                 </span>
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Duyệt từ mới OOV, quản lý từ điển bổ sung và xử lý báo cáo phụ đề học viên trong một trung tâm duy nhất
+                Duyệt từ mới OOV, từ lóng Gen Z và quản lý kho từ điển cho hệ thống
               </p>
             </div>
           </div>
@@ -207,9 +207,7 @@ function KnowledgeContent() {
               const badgeCount =
                 tab.id === "oov"
                   ? (liveOovPending ?? kpis?.oovPending ?? 28)
-                  : tab.id === "dictionary"
-                  ? (liveDictionaryTotal ?? kpis?.dictionaryTotal ?? 15240)
-                  : (liveReportsPending ?? kpis?.reportsPending ?? 14);
+                  : (liveDictionaryTotal ?? kpis?.dictionaryTotal ?? 15240);
 
               return (
                 <button
@@ -231,11 +229,6 @@ function KnowledgeContent() {
                   {tab.id === "dictionary" && (
                     <span className="px-1.5 py-0.5 text-[11px] font-mono font-medium rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
                       {(badgeCount / 1000).toFixed(1)}k
-                    </span>
-                  )}
-                  {tab.id === "reports" && badgeCount > 0 && (
-                    <span className="px-1.5 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
-                      {badgeCount}
                     </span>
                   )}
                   {activeTab === tab.id && (
@@ -265,13 +258,6 @@ function KnowledgeContent() {
             {activeTab === "dictionary" && (
               <DictionaryTabContent
                 onTotalEntriesChange={handleDictionaryTotalChange}
-              />
-            )}
-            {activeTab === "reports" && (
-              <ReportsTabContent
-                initialReportId={reportId}
-                onPendingCountChange={handleReportsPendingChange}
-                onPromoteToDictionary={handlePromoteToDictionary}
               />
             )}
           </>

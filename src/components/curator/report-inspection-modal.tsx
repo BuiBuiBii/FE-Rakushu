@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
   X,
   Play,
@@ -18,7 +18,6 @@ import {
   Send,
   User,
   ArrowRight,
-  ExternalLink,
 } from "lucide-react";
 import {
   SubtitleReport,
@@ -106,7 +105,12 @@ export function ReportInspectionModal({
     return () => clearInterval(timer);
   }, [isPlaying]);
 
-  if (!isOpen || !report) return null;
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isOpen || !report || !isMounted) return null;
 
   const handleTogglePlay = () => {
     if (isPlaying) {
@@ -155,15 +159,15 @@ export function ReportInspectionModal({
     }, 400);
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
     >
       {/* Click outside to close */}
-      <div className="absolute inset-0" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose} />
 
       {/* Modal Card - 2 Column Layout */}
       <div className="relative w-full max-w-5xl bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden z-10 animate-in zoom-in-95 duration-200">
@@ -193,16 +197,6 @@ export function ReportInspectionModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              href={`/curator/videos/${report.videoId}?t=${report.videoTimestamp}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-[#2E90D9] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold shadow-xs transition-colors shrink-0"
-              title={`Mở Studio tại mốc ${report.timestampFormatted} để chỉnh sửa`}
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Chuyển tới Studio</span>
-              <span>({report.timestampFormatted})</span>
-            </Link>
-
             <button
               onClick={onClose}
               aria-label="Đóng thẩm định"
@@ -324,20 +318,6 @@ export function ReportInspectionModal({
               </div>
             </div>
 
-            {/* Deep-link Action to Subtitle Studio */}
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#2E90D9]/10 border border-[#2E90D9]/25 text-xs">
-              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                <Sparkles className="w-4 h-4 text-[#2E90D9] shrink-0" />
-                <span className="text-[11px]">Cần căn chỉnh waveform hoặc biên tập kịch bản nâng cao?</span>
-              </div>
-              <Link
-                href={`/curator/videos/${report.videoId}?t=${report.videoTimestamp}`}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2E90D9] hover:bg-[#2577b3] text-white font-semibold text-[11px] shadow-xs transition-colors shrink-0"
-              >
-                <span>Mở trong Studio</span>
-                <ExternalLink className="w-3 h-3" />
-              </Link>
-            </div>
 
             {/* 2. Subtitle Timeline Context (Ngữ cảnh câu trước - trong - sau) */}
             <div className="p-3.5 bg-white dark:bg-[#131c24] rounded-xl border border-slate-200/80 dark:border-slate-800/80 space-y-2">
@@ -556,7 +536,7 @@ export function ReportInspectionModal({
                 <div className="space-y-0.5">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-                    Đồng bộ vào Kho từ điển bổ sung (Flow 2 &amp; Flow 4)
+                    Đồng bộ vào Kho từ điển (Flow 2 &amp; Flow 4)
                   </span>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Tự động đưa &ldquo;{report.targetToken}&rdquo; vào kho từ điển để học viên toàn hệ thống có thể nhấp tra cứu tức thì trên các video khác.
@@ -614,6 +594,7 @@ export function ReportInspectionModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

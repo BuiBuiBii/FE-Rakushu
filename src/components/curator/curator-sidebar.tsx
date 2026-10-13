@@ -12,6 +12,8 @@ import {
   ArrowLeft,
   ShieldCheck,
   Inbox,
+  MessageSquareQuote,
+  TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +47,15 @@ export function CuratorSidebar() {
         pathname.startsWith("/curator/studio"),
     },
     {
+      id: "reports",
+      label: "Báo cáo phụ đề",
+      shortLabel: "Báo cáo",
+      href: "/curator/reports",
+      icon: MessageSquareQuote,
+      badge: "4",
+      isActive: pathname.startsWith("/curator/reports"),
+    },
+    {
       id: "categories",
       label: "Thể loại nội dung",
       shortLabel: "Thể loại",
@@ -54,7 +65,7 @@ export function CuratorSidebar() {
     },
     {
       id: "knowledge",
-      label: "Kho Tri thức & Phản hồi",
+      label: "Kho Tri thức & Từ điển",
       shortLabel: "Tri thức",
       href: "/curator/knowledge",
       icon: BookOpen,
@@ -63,8 +74,15 @@ export function CuratorSidebar() {
         pathname === "/curator" ||
         pathname.startsWith("/curator/knowledge") ||
         pathname.startsWith("/curator/oov-queue") ||
-        pathname.startsWith("/curator/dictionary") ||
-        pathname.startsWith("/curator/reports"),
+        pathname.startsWith("/curator/dictionary"),
+    },
+    {
+      id: "learner-levels",
+      label: "Level người học",
+      shortLabel: "Level",
+      href: "/curator/learner-levels",
+      icon: TrendingUp,
+      isActive: pathname.startsWith("/curator/learner-levels"),
     },
     {
       id: "linguistics",

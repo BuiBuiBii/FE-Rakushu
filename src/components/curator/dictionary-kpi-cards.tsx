@@ -12,7 +12,7 @@ export function DictionaryKpiCards({ metrics }: DictionaryKpiCardsProps) {
       <div className="bg-white dark:bg-[#131c24] border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-5 transition-shadow hover:shadow-sm">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            Kho từ điển bổ sung
+            Kho từ điển
           </span>
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7da78c] border border-[#5B8267]/20">
             Đang hoạt động

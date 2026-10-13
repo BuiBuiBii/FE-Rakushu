@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Sparkles,
@@ -140,7 +141,12 @@ export function DictionaryWordModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isOpen || !isMounted) return null;
 
   const handleToggleTag = (tag: string) => {
     if (tags.includes(tag)) {
@@ -215,12 +221,12 @@ export function DictionaryWordModal({
     onSave(newEntry);
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="dict-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-6 overflow-hidden"
     >
       {/* Backdrop */}
       <div
@@ -229,7 +235,7 @@ export function DictionaryWordModal({
       />
 
       {/* Centered Modal */}
-      <div className="relative w-full max-w-4xl bg-white dark:bg-[#111922] text-[#2D3436] dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800/80 flex flex-col max-h-[92vh] z-50 overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-4xl bg-white dark:bg-[#111922] text-[#2D3436] dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800/80 flex flex-col max-h-[90vh] z-50 overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60 shrink-0">
           <div className="flex items-center gap-3">
@@ -257,9 +263,11 @@ export function DictionaryWordModal({
           </button>
         </div>
 
-        {/* Form Body - 2 Columns */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between">
-          <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
+        {/* Form Container - flex-1 min-h-0 flex flex-col overflow-hidden */}
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {/* Scrollable Form Body - 2 Columns */}
+          <div className="flex-1 min-h-0 overflow-y-auto p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
             {/* CỘT TRÁI: ĐỊNH DANH TỪ VỰNG & VÍ DỤ MINH HỌA */}
             <div className="space-y-4 md:pr-6">
               <div className="flex items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
@@ -521,9 +529,10 @@ export function DictionaryWordModal({
               </div>
             </div>
           </div>
+          </div>
 
-          {/* Footer Modal: Góc dưới bên phải là 2 nút Hủy và Xác nhận */}
-          <div className="px-6 py-4 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60 flex items-center justify-between gap-4 shrink-0">
+          {/* Footer Modal: Cố định ở dưới cùng - Luôn hiển thị không cần cuộn chuột */}
+          <div className="px-6 py-3.5 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/95 dark:bg-slate-900/90 backdrop-blur-md flex items-center justify-between gap-4 shrink-0 shadow-xs">
             <div>
               {isEditing && onDelete ? (
                 <button
@@ -566,6 +575,7 @@ export function DictionaryWordModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -3,7 +3,7 @@
 /**
  * DictionaryTabContent – reusable custom dictionary & knowledge base component.
  * Used by:
- *  - /curator/knowledge (embedded in Tab 2: "Kho từ điển bổ sung")
+ *  - /curator/knowledge (embedded in Tab 2: "Kho từ điển")
  *
  * Props:
  *  - onTotalEntriesChange?: (count: number) => void – parent KPI sync callback
@@ -14,6 +14,7 @@ import { RefreshCw, Plus, CheckCircle2, ArrowLeft, Layers, Hash } from "lucide-r
 import { DictionaryFilterBar } from "@/components/curator/dictionary-filter-bar";
 import { DictionaryEntriesList } from "@/components/curator/dictionary-entries-list";
 import { DictionaryWordModal } from "@/components/curator/dictionary-word-modal";
+import { DictionaryWordDetailModal } from "@/components/curator/dictionary-word-detail-modal";
 import {
   DictionaryCategoryView,
   getEntryCategoryCode,
@@ -44,6 +45,8 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CustomDictionaryEntry | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [selectedEntryForDetail, setSelectedEntryForDetail] = useState<CustomDictionaryEntry | null>(null);
 
   // Filter & view mode state
   const [viewMode, setViewMode] = useState<"card" | "table">("card");
@@ -228,6 +231,11 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
     setIsModalOpen(true);
   };
 
+  const handleOpenDetailModal = (entry: CustomDictionaryEntry) => {
+    setSelectedEntryForDetail(entry);
+    setIsDetailModalOpen(true);
+  };
+
   // ── Save word handler (add/edit) ──────────────────────────────────
   const handleSaveEntry = (savedEntry: CustomDictionaryEntry) => {
     if (editingEntry) {
@@ -374,6 +382,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
           <DictionaryEntriesList
             entries={filteredEntries}
             viewMode={viewMode}
+            onViewDetail={handleOpenDetailModal}
             onEdit={handleOpenEditModal}
             onToggleArchive={handleToggleArchive}
             onDelete={handleDeleteEntry}
@@ -383,6 +392,17 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
           />
         </div>
       )}
+
+      {/* View Word Detail Modal */}
+      <DictionaryWordDetailModal
+        isOpen={isDetailModalOpen}
+        entry={selectedEntryForDetail}
+        onClose={() => {
+          setIsDetailModalOpen(false);
+          setSelectedEntryForDetail(null);
+        }}
+        onEdit={handleOpenEditModal}
+      />
 
       {/* Add / Edit Word Modal */}
       <DictionaryWordModal

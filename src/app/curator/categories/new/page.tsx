@@ -9,6 +9,8 @@ import {
   ArrowLeft,
   Check,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Home,
   Sparkles,
   AlertCircle,
@@ -103,6 +105,7 @@ export default function NewCategoryPage() {
   const [slangSensitivity, setSlangSensitivity] = useState<"low" | "medium" | "high">("high");
   const [targetProficiency, setTargetProficiency] = useState<"all" | "N5" | "N4" | "N3" | "N2" | "N1">("all");
   const [knowledgeBases, setKnowledgeBases] = useState<string[]>(["standard", "slang"]);
+  const [isAdvancedExpanded, setIsAdvancedExpanded] = useState(false);
 
   // Validation & Submit State
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -482,291 +485,399 @@ export default function NewCategoryPage() {
               </div>
             </section>
 
-            {/* ── KHỐI 2: ĐƯỜNG ỐNG AI WHISPER ASR ── */}
-            <section className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            {/* ── KHỐI 2: CẤU HÌNH ĐƯỜNG ỐNG AI & NGÔN NGỮ (MỞ RỘNG / TÙY CHỌN) ── */}
+            <section className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-5 transition-all">
+              {/* Header Khối 2 với nút Thu gọn / Mở rộng */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#2E90D9]/10 text-[#2E90D9] flex items-center justify-center font-bold text-sm">
+                  <div className="w-8 h-8 rounded-lg bg-[#2E90D9]/10 text-[#2E90D9] flex items-center justify-center font-bold text-sm shrink-0">
                     2
                   </div>
                   <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      Đường ống Nhận diện Giọng nói (Whisper ASR Pipeline)
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#5B8267]/15 text-[#5B8267] font-bold">
-                        Tự động nạp
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                      Cấu hình Đường ống AI &amp; Ngôn ngữ
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-medium">
+                        Phần mở rộng (Tùy chọn)
                       </span>
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Cấu hình Whisper trích xuất audio thành phụ đề tiếng Nhật chính xác theo bối cảnh
+                      Whisper ASR, GiNZA NLP, Furigana &amp; Bản đồ Kho tri thức từ điển
                     </p>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsAdvancedExpanded(!isAdvancedExpanded)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors self-start sm:self-auto cursor-pointer"
+                >
+                  <Sliders className="w-3.5 h-3.5 text-[#5B8267]" />
+                  <span>{isAdvancedExpanded ? "Thu gọn tùy chọn" : "Mở rộng tùy chọn AI"}</span>
+                  {isAdvancedExpanded ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                  )}
+                </button>
               </div>
 
-              {/* Tên chính sách */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Tên chính sách xử lý AI <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ví dụ: Anime Slang Whisper Pipeline"
-                  value={policyName}
-                  onChange={(e) => setPolicyName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
-                  required
-                />
-              </div>
+              {/* Khi ĐANG THU GỌN: Hiển thị tóm tắt cấu hình mặc định tối ưu */}
+              {!isAdvancedExpanded ? (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-dashed border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <Sparkles className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Hệ thống đã nạp sẵn cấu hình AI tối ưu tự động (Khuyên dùng)
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Bạn không cần tinh chỉnh thêm trừ khi có yêu cầu đặc thù. Chỉ cần điền thông tin ở{" "}
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">Phần 1</span> là có thể lưu và khởi tạo thể loại ngay lập tức.
+                      </p>
+                    </div>
+                  </div>
 
-              {/* Model & Temperature */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Mô hình nhận diện (Model Engine)
-                  </label>
-                  <select
-                    value={modelType}
-                    onChange={(e) => setModelType(e.target.value as AsrModelType)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] font-mono"
-                  >
-                    <option value="whisper-large-v3">whisper-large-v3 (Độ chính xác cao nhất - Khuyên dùng)</option>
-                    <option value="whisper-medium">whisper-medium (Cân bằng tốc độ & tài nguyên)</option>
-                    <option value="faster-whisper-japanese">faster-whisper-japanese (Tối ưu độ trễ thấp cho Vlog)</option>
-                  </select>
-                  <span className="text-[10px] text-slate-400 mt-1 block">
-                    Model Whisper Large v3 hỗ trợ bóc tách phụ đề đa ngữ điệu và phát âm nhanh
-                  </span>
-                </div>
+                  {/* Grid tóm tắt các thông số mặc định */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800">
+                      <span className="text-[10px] text-slate-400 block font-mono">1. Whisper ASR</span>
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate block mt-0.5" title={modelType}>
+                        {modelType.replace("whisper-", "")}
+                      </span>
+                      <span className="text-[10px] text-[#5B8267] font-mono block">T: {temperature.toFixed(2)}</span>
+                    </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Nhiệt độ giải mã (Temperature)
-                    </label>
-                    <span className="text-xs font-mono font-bold text-[#5B8267]">
-                      {temperature.toFixed(2)}
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800">
+                      <span className="text-[10px] text-slate-400 block font-mono">2. GiNZA NLP</span>
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate block mt-0.5" title={engine}>
+                        {engine}
+                      </span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono block">Mode {splitMode}</span>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800">
+                      <span className="text-[10px] text-slate-400 block font-mono">3. Furigana &amp; Lóng</span>
+                      <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block mt-0.5">
+                        {includeFurigana ? "Furigana Bật" : "Tắt"}
+                      </span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Lóng: {slangSensitivity}</span>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800">
+                      <span className="text-[10px] text-slate-400 block font-mono">4. Kho Tri thức</span>
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block mt-0.5">
+                        {knowledgeBases.length} bộ từ điển
+                      </span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Chuẩn &amp; Lóng</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-1 flex items-center justify-between">
+                    <span className="text-[11px] text-slate-400 truncate max-w-[280px]">
+                      Chính sách: <span className="font-mono text-slate-600 dark:text-slate-300">{policyName || `${nameVi || "Thể loại"} Whisper Pipeline`}</span>
                     </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.0}
-                    max={0.5}
-                    step={0.05}
-                    value={temperature}
-                    onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                    className="w-full accent-[#5B8267] cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[10px] text-slate-400 mt-0.5 font-mono">
-                    <span>0.0 (Chuẩn mực NHK)</span>
-                    <span className="text-[#5B8267] font-semibold">0.2 (Cân bằng)</span>
-                    <span>0.5 (Khẩu ngữ biến âm)</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Initial Prompt với Presets Bar */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Câu mồi ngữ cảnh cho Whisper (Initial Prompt)
-                  </label>
-                  <span className="text-[11px] text-slate-400">Chọn mẫu nhanh:</span>
-                </div>
-
-                {/* Presets Chips */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {PROMPT_PRESETS.map((preset) => (
                     <button
-                      key={preset.label}
                       type="button"
-                      onClick={() => applyPromptPreset(preset.prompt)}
-                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-[#5B8267]/15 hover:text-[#5B8267] dark:hover:text-[#7ba989] text-slate-700 dark:text-slate-300 transition-colors border border-transparent hover:border-[#5B8267]/30"
+                      onClick={() => setIsAdvancedExpanded(true)}
+                      className="text-xs font-medium text-[#5B8267] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
                     >
-                      {preset.label}
+                      <span>Tùy chỉnh thông số này</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
                     </button>
-                  ))}
-                </div>
-
-                <input
-                  type="text"
-                  placeholder="ví dụ: アニメ、若者言葉、日常会話、感情表現..."
-                  value={initialPrompt}
-                  onChange={(e) => setInitialPrompt(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-japanese rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
-                />
-                <span className="text-[10px] text-slate-400 block">
-                  Prompt mồi giúp Whisper định hướng từ vựng chuyên ngành và giảm thiểu nhận diện sai Kanji
-                </span>
-              </div>
-            </section>
-
-            {/* ── KHỐI 3: PHÂN TÍCH CÚ PHÁP GINZA NLP & FURIGANA ── */}
-            <section className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#E8A33D]/10 text-[#E8A33D] flex items-center justify-center font-bold text-sm">
-                    3
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Phân tích Cú pháp GiNZA NLP &amp; Phiên âm Furigana
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Bóc tách từ tố Bunsetsu, tự động sinh Furigana và kiểm soát độ nhạy từ lóng
-                    </p>
                   </div>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Bộ phân tích từ tố NLP
-                  </label>
-                  <select
-                    value={engine}
-                    onChange={(e) => setEngine(e.target.value as TokenizerEngine)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] font-mono"
-                  >
-                    <option value="ginza-electra">ginza-electra (Khuyên dùng - SpaCy Universal Dependencies)</option>
-                    <option value="sudachi-py">sudachi-py (Tách từ tốc độ cao với từ điển đa tầng)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Chế độ phân đoạn Bunsetsu (Split Mode)
-                  </label>
-                  <select
-                    value={splitMode}
-                    onChange={(e) => setSplitMode(e.target.value as SplitMode)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] font-mono"
-                  >
-                    <option value="C">Mode C (Cụm từ vựng ghép hoàn chỉnh - Khuyên dùng)</option>
-                    <option value="B">Mode B (Đoản ngữ vừa phải)</option>
-                    <option value="A">Mode A (Từ tố ngắn nhất, phân tách chi tiết từng Kanji)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Độ nhạy bắt từ lóng (Slang Sensitivity)
-                  </label>
-                  <select
-                    value={slangSensitivity}
-                    onChange={(e) => setSlangSensitivity(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
-                  >
-                    <option value="high">Cao (Bắt nhạy từ lóng Gen Z, nói tắt, tiếng lóng internet)</option>
-                    <option value="medium">Trung bình (Hội thoại đời thường)</option>
-                    <option value="low">Thấp (Ưu tiên từ vựng từ điển chuẩn Hyojungo)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Trình độ JLPT mục tiêu
-                  </label>
-                  <select
-                    value={targetProficiency}
-                    onChange={(e) => setTargetProficiency(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
-                  >
-                    <option value="all">Tất cả trình độ (Mọi đối tượng người học)</option>
-                    <option value="N5">JLPT N5 (Sơ cấp)</option>
-                    <option value="N4">JLPT N4 (Sơ trung cấp)</option>
-                    <option value="N3">JLPT N3 (Trung cấp)</option>
-                    <option value="N2">JLPT N2 (Trung cao cấp)</option>
-                    <option value="N1">JLPT N1 (Cao cấp chuyên sâu)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Toggles Furigana & Romaji */}
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 space-y-3">
-                <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={includeFurigana}
-                    onChange={(e) => setIncludeFurigana(e.target.checked)}
-                    className="w-4 h-4 accent-[#5B8267] rounded cursor-pointer"
-                  />
-                  <span>Tự động sinh Furigana trên Kanji</span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                    line-height &ge; 2.0
-                  </span>
-                </label>
-                <p className="text-[11px] text-slate-400 pl-6.5">
-                  Tuân thủ quy chuẩn DESIGN.md: khoảng cách dòng tối thiểu 2.0 đảm bảo Furigana không đè lên chữ dòng trên.
-                </p>
-
-                <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-200 pt-1">
-                  <input
-                    type="checkbox"
-                    checked={enableRomaji}
-                    onChange={(e) => setEnableRomaji(e.target.checked)}
-                    className="w-4 h-4 accent-[#5B8267] rounded cursor-pointer"
-                  />
-                  <span>Kèm theo phiên âm Romaji (Chữ Latin)</span>
-                </label>
-              </div>
-            </section>
-
-            {/* ── KHỐI 4: KHO TRI THỨC TỪ ĐIỂN ── */}
-            <section className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#7C3AED]/10 text-[#7C3AED] flex items-center justify-center font-bold text-sm">
-                    4
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Bản đồ Kho Tri thức Ưu tiên (Knowledge Base Mapping)
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Chọn các nguồn từ điển được ưu tiên tra cứu tự động khi bóc tách từ vựng
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {[
-                  { id: "standard", label: "Từ điển chuẩn & Giáo trình", desc: "15,200 từ vựng cốt lõi (Minna, Genki)" },
-                  { id: "slang", label: "Từ lóng Gen Z & Giới trẻ", desc: "1,840 mục từ khẩu ngữ & văn hóa mạng" },
-                  { id: "business", label: "Kính ngữ Keigo Doanh nghiệp", desc: "3,120 mẫu đàm phán & email công sở" },
-                ].map((kb) => {
-                  const isChecked = knowledgeBases.includes(kb.id);
-                  return (
-                    <div
-                      key={kb.id}
-                      onClick={() => toggleKb(kb.id)}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start gap-2.5 ${
-                        isChecked
-                          ? "bg-[#5B8267]/10 border-[#5B8267]/50 ring-1 ring-[#5B8267]/20"
-                          : "bg-slate-50 dark:bg-[#0e161e] border-slate-200 dark:border-slate-800"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => {}}
-                        className="w-4 h-4 accent-[#5B8267] rounded mt-0.5 cursor-pointer"
-                      />
+              ) : (
+                /* Khi MỞ RỘNG: Hiển thị 3 khối con (Whisper, GiNZA, Kho tri thức) */
+                <div className="space-y-6 pt-2">
+                  {/* ── Sub-khối 2.1: Whisper ASR ── */}
+                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50/60 dark:bg-[#0e161e]/60 border border-slate-200 dark:border-slate-800 space-y-4">
+                    <div className="flex items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="w-6 h-6 rounded-md bg-[#2E90D9]/10 text-[#2E90D9] flex items-center justify-center font-bold text-xs">
+                        2.1
+                      </div>
                       <div>
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                          {kb.label}
-                        </span>
-                        <span className="text-[10px] text-slate-400 block mt-0.5 leading-relaxed">
-                          {kb.desc}
-                        </span>
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                          Đường ống Nhận diện Giọng nói (Whisper ASR Pipeline)
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Cấu hình Whisper trích xuất audio thành phụ đề tiếng Nhật chính xác theo bối cảnh
+                        </p>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+
+                    {/* Tên chính sách */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Tên chính sách xử lý AI
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ví dụ: Anime Slang Whisper Pipeline"
+                        value={policyName}
+                        onChange={(e) => setPolicyName(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                      />
+                    </div>
+
+                    {/* Model & Temperature */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Mô hình nhận diện (Model Engine)
+                        </label>
+                        <select
+                          value={modelType}
+                          onChange={(e) => setModelType(e.target.value as AsrModelType)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] font-mono"
+                        >
+                          <option value="whisper-large-v3">whisper-large-v3 (Độ chính xác cao nhất - Khuyên dùng)</option>
+                          <option value="whisper-medium">whisper-medium (Cân bằng tốc độ &amp; tài nguyên)</option>
+                          <option value="faster-whisper-japanese">faster-whisper-japanese (Tối ưu độ trễ thấp cho Vlog)</option>
+                        </select>
+                        <span className="text-[10px] text-slate-400 mt-1 block">
+                          Model Whisper Large v3 hỗ trợ bóc tách phụ đề đa ngữ điệu và phát âm nhanh
+                        </span>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Nhiệt độ giải mã (Temperature)
+                          </label>
+                          <span className="text-xs font-mono font-bold text-[#5B8267]">
+                            {temperature.toFixed(2)}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.0}
+                          max={0.5}
+                          step={0.05}
+                          value={temperature}
+                          onChange={(e) => setTemperature(parseFloat(e.target.value))}
+                          className="w-full accent-[#5B8267] cursor-pointer"
+                        />
+                        <div className="flex justify-between text-[10px] text-slate-400 mt-0.5 font-mono">
+                          <span>0.0 (Chuẩn mực NHK)</span>
+                          <span className="text-[#5B8267] font-semibold">0.2 (Cân bằng)</span>
+                          <span>0.5 (Khẩu ngữ biến âm)</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Initial Prompt với Presets Bar */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Câu mồi ngữ cảnh cho Whisper (Initial Prompt)
+                        </label>
+                        <span className="text-[11px] text-slate-400">Chọn mẫu nhanh:</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {PROMPT_PRESETS.map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => applyPromptPreset(preset.prompt)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-[#151f28] hover:bg-[#5B8267]/15 hover:text-[#5B8267] dark:hover:text-[#7ba989] text-slate-700 dark:text-slate-300 transition-colors border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/30"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <input
+                        type="text"
+                        placeholder="ví dụ: アニメ、若者言葉、日常会話、感情表現..."
+                        value={initialPrompt}
+                        onChange={(e) => setInitialPrompt(e.target.value)}
+                        className="w-full px-3 py-2 text-xs font-japanese rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                      />
+                      <span className="text-[10px] text-slate-400 block">
+                        Prompt mồi giúp Whisper định hướng từ vựng chuyên ngành và giảm thiểu nhận diện sai Kanji
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* ── Sub-khối 2.2: GiNZA NLP & Furigana ── */}
+                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50/60 dark:bg-[#0e161e]/60 border border-slate-200 dark:border-slate-800 space-y-4">
+                    <div className="flex items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="w-6 h-6 rounded-md bg-[#E8A33D]/10 text-[#E8A33D] flex items-center justify-center font-bold text-xs">
+                        2.2
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                          Phân tích Cú pháp GiNZA NLP &amp; Phiên âm Furigana
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Bóc tách từ tố Bunsetsu, tự động sinh Furigana và kiểm soát độ nhạy từ lóng
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Bộ phân tích từ tố NLP
+                        </label>
+                        <select
+                          value={engine}
+                          onChange={(e) => setEngine(e.target.value as TokenizerEngine)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] font-mono"
+                        >
+                          <option value="ginza-electra">ginza-electra (Khuyên dùng - SpaCy Universal Dependencies)</option>
+                          <option value="sudachi-py">sudachi-py (Tách từ tốc độ cao với từ điển đa tầng)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Chế độ phân đoạn Bunsetsu (Split Mode)
+                        </label>
+                        <select
+                          value={splitMode}
+                          onChange={(e) => setSplitMode(e.target.value as SplitMode)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] font-mono"
+                        >
+                          <option value="C">Mode C (Cụm từ vựng ghép hoàn chỉnh - Khuyên dùng)</option>
+                          <option value="B">Mode B (Đoản ngữ vừa phải)</option>
+                          <option value="A">Mode A (Từ tố ngắn nhất, phân tách chi tiết từng Kanji)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Độ nhạy bắt từ lóng (Slang Sensitivity)
+                        </label>
+                        <select
+                          value={slangSensitivity}
+                          onChange={(e) => setSlangSensitivity(e.target.value as any)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+                        >
+                          <option value="high">Cao (Bắt nhạy từ lóng Gen Z, nói tắt, tiếng lóng internet)</option>
+                          <option value="medium">Trung bình (Hội thoại đời thường)</option>
+                          <option value="low">Thấp (Ưu tiên từ vựng từ điển chuẩn Hyojungo)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Trình độ JLPT mục tiêu
+                        </label>
+                        <select
+                          value={targetProficiency}
+                          onChange={(e) => setTargetProficiency(e.target.value as any)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+                        >
+                          <option value="all">Tất cả trình độ (Mọi đối tượng người học)</option>
+                          <option value="N5">JLPT N5 (Sơ cấp)</option>
+                          <option value="N4">JLPT N4 (Sơ trung cấp)</option>
+                          <option value="N3">JLPT N3 (Trung cấp)</option>
+                          <option value="N2">JLPT N2 (Trung cao cấp)</option>
+                          <option value="N1">JLPT N1 (Cao cấp chuyên sâu)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Toggles Furigana & Romaji */}
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                      <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        <input
+                          type="checkbox"
+                          checked={includeFurigana}
+                          onChange={(e) => setIncludeFurigana(e.target.checked)}
+                          className="w-4 h-4 accent-[#5B8267] rounded cursor-pointer"
+                        />
+                        <span>Tự động sinh Furigana trên Kanji</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                          line-height &ge; 2.0
+                        </span>
+                      </label>
+                      <p className="text-[11px] text-slate-400 pl-6.5">
+                        Tuân thủ quy chuẩn DESIGN.md: khoảng cách dòng tối thiểu 2.0 đảm bảo Furigana không đè lên chữ dòng trên.
+                      </p>
+
+                      <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-200 pt-1">
+                        <input
+                          type="checkbox"
+                          checked={enableRomaji}
+                          onChange={(e) => setEnableRomaji(e.target.checked)}
+                          className="w-4 h-4 accent-[#5B8267] rounded cursor-pointer"
+                        />
+                        <span>Kèm theo phiên âm Romaji (Chữ Latin)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* ── Sub-khối 2.3: Kho Tri thức Từ điển ── */}
+                  <div className="p-4 sm:p-5 rounded-xl bg-slate-50/60 dark:bg-[#0e161e]/60 border border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="flex items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                      <div className="w-6 h-6 rounded-md bg-[#7C3AED]/10 text-[#7C3AED] flex items-center justify-center font-bold text-xs">
+                        2.3
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                          Bản đồ Kho Tri thức Ưu tiên (Knowledge Base Mapping)
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Chọn các nguồn từ điển được ưu tiên tra cứu tự động khi bóc tách từ vựng
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {[
+                        { id: "standard", label: "Từ điển chuẩn & Giáo trình", desc: "15,200 từ vựng cốt lõi (Minna, Genki)" },
+                        { id: "slang", label: "Từ lóng Gen Z & Giới trẻ", desc: "1,840 mục từ khẩu ngữ & văn hóa mạng" },
+                        { id: "business", label: "Kính ngữ Keigo Doanh nghiệp", desc: "3,120 mẫu đàm phán & email công sở" },
+                      ].map((kb) => {
+                        const isChecked = knowledgeBases.includes(kb.id);
+                        return (
+                          <div
+                            key={kb.id}
+                            onClick={() => toggleKb(kb.id)}
+                            className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start gap-2.5 ${
+                              isChecked
+                                ? "bg-[#5B8267]/10 border-[#5B8267]/50 ring-1 ring-[#5B8267]/20"
+                                : "bg-white dark:bg-[#151f28] border-slate-200 dark:border-slate-800"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {}}
+                              className="w-4 h-4 accent-[#5B8267] rounded mt-0.5 cursor-pointer"
+                            />
+                            <div>
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                                {kb.label}
+                              </span>
+                              <span className="text-[10px] text-slate-400 block mt-0.5 leading-relaxed">
+                                {kb.desc}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Nút Thu gọn cuối phần mở rộng */}
+                  <div className="pt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setIsAdvancedExpanded(false)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                      <span>Thu gọn phần mở rộng AI</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
           </div>
 
@@ -895,7 +1006,7 @@ export default function NewCategoryPage() {
                         ✓
                       </span>
                       <span className={isSlugValid ? "text-slate-700 dark:text-slate-300" : "text-slate-400"}>
-                        Mã định danh slug hợp lệ
+                        Mã định danh slug (Phần 1)
                       </span>
                     </div>
 
@@ -906,7 +1017,7 @@ export default function NewCategoryPage() {
                         ✓
                       </span>
                       <span className={isNameJaValid ? "text-slate-700 dark:text-slate-300" : "text-slate-400"}>
-                        Tên tiếng Nhật (JA)
+                        Tên tiếng Nhật JA (Phần 1)
                       </span>
                     </div>
 
@@ -917,18 +1028,16 @@ export default function NewCategoryPage() {
                         ✓
                       </span>
                       <span className={isNameViValid ? "text-slate-700 dark:text-slate-300" : "text-slate-400"}>
-                        Tên tiếng Việt (VI)
+                        Tên tiếng Việt VI (Phần 1)
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] ${
-                        isPolicyNameValid ? "bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-500"
-                      }`}>
+                      <span className="w-4 h-4 rounded-full flex items-center justify-center text-[10px] bg-emerald-500 text-white">
                         ✓
                       </span>
-                      <span className={isPolicyNameValid ? "text-slate-700 dark:text-slate-300" : "text-slate-400"}>
-                        Tên chính sách đường ống AI
+                      <span className="text-slate-700 dark:text-slate-300">
+                        Đường ống AI (Tự động kích hoạt)
                       </span>
                     </div>
                   </div>

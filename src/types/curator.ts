@@ -71,7 +71,7 @@ export interface OovFilterState {
 }
 
 // ==========================================
-// Kho từ điển bổ sung & Tri thức hệ thống (Knowledge Base)
+// Kho từ điển & Tri thức hệ thống (Knowledge Base)
 // ==========================================
 export type KnowledgeType = "vocabulary" | "slang" | "grammar_pattern" | "idiom";
 
@@ -473,6 +473,9 @@ export interface ProficiencyLevelRecord {
   targetKanjiCount: number;
   grammarPointsCount: number;
   recommendedAudioSpeedWpm: number;
+  requiredImmersionHours?: number;
+  requiredShadowingCount?: number;
+  learnerCount?: number;
   status: "active" | "draft" | "deprecated";
   canDoStatements: string[];
 }

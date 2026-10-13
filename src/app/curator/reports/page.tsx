@@ -1,12 +1,28 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { RefreshCw, Download, Sparkles } from "lucide-react";
+import React, { useState, useMemo, useEffect, Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams, useRouter } from "next/navigation";
+import {
+  RefreshCw,
+  Download,
+  Sparkles,
+  Home,
+  ChevronRight,
+  Film,
+  FilterX,
+} from "lucide-react";
 import { ReportKpiCards } from "@/components/curator/report-kpi-cards";
 import { ReportFilterBar } from "@/components/curator/report-filter-bar";
 import { ReportList } from "@/components/curator/report-list";
 import { ReportInspectionModal } from "@/components/curator/report-inspection-modal";
-import { MOCK_SUBTITLE_REPORTS, INITIAL_REPORT_METRICS } from "@/services/curator-reports-mock-data";
+import {
+  MOCK_SUBTITLE_REPORTS,
+  INITIAL_REPORT_METRICS,
+  loadReportsFromStorage,
+  saveReportsToStorage,
+  updateReportInStorage,
+} from "@/services/curator-reports-mock-data";
 import { SubtitleReport, ReportMetrics, ReportFilterState } from "@/types/curator";
 
 const PRIORITY_WEIGHT = {
@@ -24,11 +40,21 @@ const DEFAULT_FILTER_STATE: ReportFilterState = {
   sortBy: "upvotes_desc",
 };
 
-export default function CuratorReportsPage() {
+function CuratorReportsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const videoIdParam = searchParams?.get("videoId") || null;
+  const reportIdParam = searchParams?.get("reportId") || null;
+  const acceptedParam = searchParams?.get("accepted") || null;
+  const rejectedParam = searchParams?.get("rejected") || null;
+
   const [reports, setReports] = useState<SubtitleReport[]>(MOCK_SUBTITLE_REPORTS);
   const [metrics, setMetrics] = useState<ReportMetrics>(INITIAL_REPORT_METRICS);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  // Active video filter from URL
+  const [activeVideoFilter, setActiveVideoFilter] = useState<string | null>(videoIdParam);
 
   // Filter state
   const [filterState, setFilterState] = useState<ReportFilterState>(DEFAULT_FILTER_STATE);
@@ -38,6 +64,39 @@ export default function CuratorReportsPage() {
 
   // Selected report for inspection modal (Part 4)
   const [inspectedReport, setInspectedReport] = useState<SubtitleReport | null>(null);
+
+  // Load latest reports from storage on mount
+  useEffect(() => {
+    const stored = loadReportsFromStorage();
+    setReports(stored);
+    const pending = stored.filter((r) => r.status === "pending").length;
+    const accepted = stored.filter((r) => r.status === "accepted").length;
+    const rejected = stored.filter((r) => r.status === "rejected").length;
+    const urgent = stored.filter((r) => r.priority === "urgent" && r.status === "pending").length;
+    setMetrics((prev) => ({
+      ...prev,
+      pendingCount: pending,
+      acceptedCount: accepted,
+      rejectedCount: rejected,
+      urgentCount: urgent,
+    }));
+  }, []);
+
+  // Show toast when returning from detail page
+  useEffect(() => {
+    if (acceptedParam) {
+      showToast("✓ Đã tiếp thu & cập nhật thành công phụ đề vào video!");
+    } else if (rejectedParam) {
+      showToast("Đã lưu quyết định từ chối báo cáo phụ đề.");
+    }
+  }, [acceptedParam, rejectedParam]);
+
+  // Sync videoId from searchParams if changed
+  useEffect(() => {
+    if (videoIdParam) {
+      setActiveVideoFilter(videoIdParam);
+    }
+  }, [videoIdParam]);
 
   const showToast = (msg: string) => {
     setFeedbackToast(msg);
@@ -50,8 +109,8 @@ export default function CuratorReportsPage() {
     setIsRefreshing(true);
     setTimeout(() => {
       setIsRefreshing(false);
-      setReports(MOCK_SUBTITLE_REPORTS);
-      setMetrics(INITIAL_REPORT_METRICS);
+      const stored = loadReportsFromStorage();
+      setReports(stored);
       showToast("Đã đồng bộ danh sách báo cáo phụ đề mới nhất từ học viên!");
     }, 600);
   };
@@ -70,7 +129,7 @@ export default function CuratorReportsPage() {
   };
 
   const handleInspectReport = (report: SubtitleReport) => {
-    setInspectedReport(report);
+    router.push(`/curator/reports/${report.id}`);
   };
 
   // Handle Accept & Update Subtitle (Part 4)
@@ -140,6 +199,11 @@ export default function CuratorReportsPage() {
   // Filter & sort logic
   const filteredReports = useMemo(() => {
     let result = reports.filter((item) => {
+      // 0. Filter by specific video if active
+      if (activeVideoFilter && item.videoId !== activeVideoFilter) {
+        return false;
+      }
+
       // 1. Search Query
       if (filterState.searchQuery.trim()) {
         const q = filterState.searchQuery.toLowerCase();
@@ -198,7 +262,7 @@ export default function CuratorReportsPage() {
     });
 
     return result;
-  }, [reports, filterState]);
+  }, [reports, filterState, activeVideoFilter]);
 
   return (
     <div className="space-y-6">
@@ -211,6 +275,24 @@ export default function CuratorReportsPage() {
           <span className="text-xs font-semibold">{feedbackToast}</span>
         </div>
       )}
+
+      {/* ── Breadcrumb Navigation ── */}
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1"
+      >
+        <Link
+          href="/curator/videos"
+          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
+        >
+          <Home className="w-3.5 h-3.5 shrink-0" />
+          <span>Curator</span>
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <span className="font-semibold text-slate-800 dark:text-slate-200">
+          Báo cáo phụ đề học viên
+        </span>
+      </nav>
 
       {/* Page Header (Japanese Typography & Clean Minimalism) */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
@@ -251,6 +333,26 @@ export default function CuratorReportsPage() {
         </div>
       </div>
 
+      {/* Active Video Filter Banner */}
+      {activeVideoFilter && (
+        <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#2E90D9]/10 border border-[#2E90D9]/25 text-xs text-[#2E90D9]">
+          <div className="flex items-center gap-2">
+            <Film className="w-4 h-4 shrink-0" />
+            <span>
+              Đang lọc danh sách báo cáo cho video: <strong>#{activeVideoFilter}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveVideoFilter(null)}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2E90D9] hover:underline cursor-pointer"
+          >
+            <FilterX className="w-3.5 h-3.5" />
+            <span>Xóa lọc video</span>
+          </button>
+        </div>
+      )}
+
       {/* Part 1: KPI Statistics Cards */}
       <ReportKpiCards metrics={metrics} />
 
@@ -282,5 +384,28 @@ export default function CuratorReportsPage() {
         onRejectReport={handleRejectReport}
       />
     </div>
+  );
+}
+
+// ─── Export with Suspense boundary (required for useSearchParams) ────────────
+
+export default function CuratorReportsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full space-y-6 animate-pulse">
+          <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4" />
+          <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-24 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+            ))}
+          </div>
+          <div className="h-96 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
+        </div>
+      }
+    >
+      <CuratorReportsContent />
+    </Suspense>
   );
 }

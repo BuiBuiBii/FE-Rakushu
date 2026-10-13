@@ -19,7 +19,7 @@ export function CuratorHeader() {
     },
     {
       href: "/curator/dictionary",
-      label: "Kho từ điển bổ sung",
+      label: "Kho từ điển",
       subLabel: "Knowledge Base",
       icon: BookOpen,
     },
