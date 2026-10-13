@@ -420,29 +420,29 @@ export function OovQueueTable({
 
       {/* 4B. CHẾ ĐỘ BẢNG DẠNG THẺ (CARD-ROW TABLE VIEW) - CÁCH NHAU THOÁNG ĐÃNG */}
       {viewMode === "table" && (
-        <div className="overflow-x-auto pb-2">
-          <table className="w-full min-w-[1150px] text-left border-separate border-spacing-y-3">
+        <div className="w-full overflow-x-auto pb-2">
+          <table className="w-full text-left border-separate border-spacing-y-2.5">
             <thead>
               <tr className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider select-none">
-                <th scope="col" className="px-5 pb-2 pt-1 font-bold min-w-[180px] whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold w-[16%] min-w-[130px]">
                   Ứng viên từ mới (Token)
                 </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold min-w-[280px] whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold w-[24%] min-w-[170px]">
                   Nghĩa AI đề xuất &amp; Từ loại
                 </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold min-w-[340px] whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold w-[30%] min-w-[210px]">
                   Ngữ cảnh phụ đề &amp; Video nguồn
                 </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-center min-w-[120px] whitespace-nowrap">
+                <th scope="col" className="px-3 pb-2 pt-1 font-bold text-center w-[9%] min-w-[85px]">
                   Độ tin cậy
                 </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-center min-w-[90px] whitespace-nowrap">
+                <th scope="col" className="px-3 pb-2 pt-1 font-bold text-center w-[6%] min-w-[60px]">
                   Tần suất
                 </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-center min-w-[140px] whitespace-nowrap">
+                <th scope="col" className="px-3 pb-2 pt-1 font-bold text-center w-[9%] min-w-[85px]">
                   Trạng thái
                 </th>
-                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-right min-w-[120px] whitespace-nowrap">
+                <th scope="col" className="px-4 pb-2 pt-1 font-bold text-right w-[6%] min-w-[75px]">
                   Thao tác
                 </th>
               </tr>
@@ -462,9 +462,9 @@ export function OovQueueTable({
                     className="group transition-all duration-150 hover:shadow-md cursor-pointer"
                   >
                     {/* Token & Reading cell (Ô đầu tiên bo tròn góc trái) */}
-                    <td className="px-5 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-l border-slate-200/90 dark:border-slate-800/90 rounded-l-2xl shadow-sm transition-colors">
-                      <div className="flex flex-col whitespace-nowrap">
-                        <div className="flex items-baseline gap-2">
+                    <td className="px-4 py-4 align-middle bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-l border-slate-200/90 dark:border-slate-800/90 rounded-l-2xl shadow-sm transition-colors">
+                      <div className="flex flex-col">
+                        <div className="flex items-baseline gap-1.5 flex-wrap">
                           <span className="font-japanese font-extrabold text-base text-slate-900 dark:text-white leading-snug group-hover:text-[#5B8267] dark:group-hover:text-[#7da78c] transition-colors">
                             {item.token}
                           </span>
@@ -481,16 +481,16 @@ export function OovQueueTable({
                     </td>
 
                     {/* Meaning cell */}
-                    <td className="px-4 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
-                      <div className="flex flex-col gap-1 whitespace-nowrap">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                    <td className="px-4 py-4 align-middle bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                      <div className="flex flex-col gap-1.5">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 leading-snug break-words line-clamp-2">
                           {item.vietnameseMeaning}
                         </span>
-                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             {posInfo.short}
                           </span>
-                          {item.tags.slice(0, 2).map((t) => (
+                          {item.tags.slice(0, 3).map((t) => (
                             <span
                               key={t}
                               className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-800"
@@ -503,9 +503,9 @@ export function OovQueueTable({
                     </td>
 
                     {/* Context sentence & video source */}
-                    <td className="px-4 py-4.5 align-middle whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
-                      <div className="flex flex-col gap-1 whitespace-nowrap">
-                        <p className="font-japanese text-[12px] text-slate-700 dark:text-slate-300 leading-relaxed whitespace-nowrap">
+                    <td className="px-4 py-4 align-middle bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                      <div className="flex flex-col gap-1.5 min-w-0">
+                        <p className="font-japanese text-[12px] text-slate-700 dark:text-slate-300 leading-relaxed break-words line-clamp-2">
                           {item.context.sentenceJa.split(item.token).map((part, i, arr) => (
                             <React.Fragment key={i}>
                               {part}
@@ -517,12 +517,12 @@ export function OovQueueTable({
                             </React.Fragment>
                           ))}
                         </p>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-400 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-400 min-w-0">
                           <Video className="w-3.5 h-3.5 shrink-0 text-[#5B8267]" />
-                          <span className="font-medium text-slate-500 dark:text-slate-400" title={item.videoTitle}>
+                          <span className="font-medium text-slate-500 dark:text-slate-400 truncate max-w-[200px]" title={item.videoTitle}>
                             {item.videoTitle}
                           </span>
-                          <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-semibold">
+                          <span className="font-mono text-[#5B8267] dark:text-[#7da78c] font-semibold shrink-0">
                             [{item.context.timestamp}]
                           </span>
                         </div>
@@ -530,15 +530,15 @@ export function OovQueueTable({
                     </td>
 
                     {/* AI Confidence badge */}
-                    <td className="px-4 py-4.5 align-middle text-center whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
-                      <div className="flex flex-col items-center justify-center gap-1 whitespace-nowrap">
+                    <td className="px-3 py-4 align-middle text-center bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                      <div className="flex flex-col items-center justify-center gap-1">
                         {renderConfidenceBadge(item.confidenceScore)}
                         {renderDetectionBadge(item.detectionMethod)}
                       </div>
                     </td>
 
                     {/* Occurrences count */}
-                    <td className="px-4 py-4.5 align-middle text-center whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                    <td className="px-3 py-4 align-middle text-center bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
                       <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">
                         {item.occurrences}
                       </span>
@@ -546,19 +546,19 @@ export function OovQueueTable({
                     </td>
 
                     {/* Status badge */}
-                    <td className="px-4 py-4.5 align-middle text-center whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
+                    <td className="px-3 py-4 align-middle text-center bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-slate-200/90 dark:border-slate-800/90 shadow-sm transition-colors">
                       {renderStatusBadge(item.status)}
                     </td>
 
                     {/* Action column: duy nhất nút Thẩm định */}
-                    <td className="px-4 py-4.5 align-middle text-right whitespace-nowrap bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-r border-slate-200/90 dark:border-slate-800/90 rounded-r-2xl shadow-sm transition-colors">
+                    <td className="px-4 py-4 align-middle text-right bg-white dark:bg-[#131c24] group-hover:bg-slate-50/80 dark:group-hover:bg-[#17222c] border-y border-r border-slate-200/90 dark:border-slate-800/90 rounded-r-2xl shadow-sm transition-colors">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           onInspect(item);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-white hover:bg-[#5B8267] hover:border-[#5B8267] dark:hover:bg-[#5B8267] dark:hover:text-white dark:hover:border-[#5B8267] text-xs font-bold transition-all min-h-[36px] shadow-xs cursor-pointer active:scale-95"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-white hover:bg-[#5B8267] hover:border-[#5B8267] dark:hover:bg-[#5B8267] dark:hover:text-white dark:hover:border-[#5B8267] text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
                         title="Thẩm định ngữ cảnh, chỉnh sửa & phê duyệt"
                       >
                         <SearchCode className="w-3.5 h-3.5" />

@@ -349,25 +349,25 @@ export function DictionaryEntriesList({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider select-none">
-                  <th scope="col" className="px-5 py-3.5 min-w-[160px]">
+                  <th scope="col" className="px-5 py-3.5 w-[18%] min-w-[140px]">
                     Mục từ vựng (Entry)
                   </th>
-                  <th scope="col" className="px-5 py-3.5 min-w-[220px]">
+                  <th scope="col" className="px-5 py-3.5 w-[28%] min-w-[200px]">
                     Nghĩa chuẩn &amp; Từ loại
                   </th>
-                  <th scope="col" className="px-5 py-3.5 min-w-[180px]">
+                  <th scope="col" className="px-5 py-3.5 w-[22%] min-w-[160px]">
                     Chủ đề (Tags)
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-center w-28">
+                  <th scope="col" className="px-4 py-3.5 text-center w-[8%] min-w-[80px]">
                     Lượt tra cứu
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-center w-24">
+                  <th scope="col" className="px-3 py-3.5 text-center w-[7%] min-w-[65px]">
                     Số video
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-center w-28">
+                  <th scope="col" className="px-4 py-3.5 text-center w-[8%] min-w-[85px]">
                     Trạng thái
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-center min-w-[130px]">
+                  <th scope="col" className="px-5 py-3.5 text-center w-[9%] min-w-[95px]">
                     Chi tiết từ
                   </th>
                 </tr>
@@ -391,7 +391,7 @@ export function DictionaryEntriesList({
                       )}
                     >
                       {/* Token & Reading */}
-                      <td className="px-5 py-3.5 align-middle">
+                      <td className="px-5 py-4.5 align-middle">
                         <div className="flex flex-col">
                           <div className="flex items-baseline gap-2">
                             <span className="font-japanese font-black text-base text-slate-900 dark:text-white leading-snug">
@@ -410,9 +410,9 @@ export function DictionaryEntriesList({
                       </td>
 
                       {/* Meaning & POS */}
-                      <td className="px-5 py-3.5 align-middle">
-                        <div className="flex flex-col gap-1 max-w-xs">
-                          <span className="font-medium text-slate-800 dark:text-slate-200 line-clamp-2">
+                      <td className="px-5 py-4.5 align-middle">
+                        <div className="flex flex-col gap-1.5">
+                          <span className="font-medium text-slate-800 dark:text-slate-200 leading-relaxed line-clamp-2 break-words">
                             {item.additionalMeanings && item.additionalMeanings.length > 0
                               ? `1. ${item.vietnameseMeaning} (${item.additionalMeanings.length + 1} nghĩa)`
                               : item.vietnameseMeaning}
@@ -435,7 +435,7 @@ export function DictionaryEntriesList({
                       </td>
 
                       {/* Tags */}
-                      <td className="px-5 py-3.5 align-middle">
+                      <td className="px-5 py-4.5 align-middle">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {item.tags.map((t) => (
                             <span
@@ -449,7 +449,7 @@ export function DictionaryEntriesList({
                       </td>
 
                       {/* Lookups count */}
-                      <td className="px-5 py-3.5 align-middle text-center">
+                      <td className="px-4 py-4.5 align-middle text-center">
                         <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
                           <Flame className="w-3 h-3 fill-current" />
                           {item.lookupCount}
@@ -457,12 +457,12 @@ export function DictionaryEntriesList({
                       </td>
 
                       {/* Occurrences */}
-                      <td className="px-5 py-3.5 align-middle text-center font-bold text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-4.5 align-middle text-center font-bold text-slate-700 dark:text-slate-300">
                         {item.occurrences}
                       </td>
 
                       {/* Status */}
-                      <td className="px-5 py-3.5 align-middle text-center">
+                      <td className="px-4 py-4.5 align-middle text-center">
                         {isArchived ? (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-500">
                             Đã lưu trữ
@@ -475,7 +475,7 @@ export function DictionaryEntriesList({
                       </td>
 
                       {/* Action: Xem chi tiết */}
-                      <td className="px-5 py-3.5 align-middle text-center">
+                      <td className="px-5 py-4.5 align-middle text-center">
                         <button
                           type="button"
                           onClick={(e) => {
