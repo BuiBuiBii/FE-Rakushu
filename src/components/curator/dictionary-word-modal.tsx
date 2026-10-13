@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Sparkles,
@@ -140,7 +141,12 @@ export function DictionaryWordModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isOpen || !isMounted) return null;
 
   const handleToggleTag = (tag: string) => {
     if (tags.includes(tag)) {
@@ -215,12 +221,12 @@ export function DictionaryWordModal({
     onSave(newEntry);
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="dict-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-hidden"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-6 overflow-hidden"
     >
       {/* Backdrop */}
       <div
@@ -569,6 +575,7 @@ export function DictionaryWordModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

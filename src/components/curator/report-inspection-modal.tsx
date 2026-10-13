@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Play,
@@ -104,7 +105,12 @@ export function ReportInspectionModal({
     return () => clearInterval(timer);
   }, [isPlaying]);
 
-  if (!isOpen || !report) return null;
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isOpen || !report || !isMounted) return null;
 
   const handleTogglePlay = () => {
     if (isPlaying) {
@@ -153,15 +159,15 @@ export function ReportInspectionModal({
     }, 400);
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
     >
       {/* Click outside to close */}
-      <div className="absolute inset-0" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose} />
 
       {/* Modal Card - 2 Column Layout */}
       <div className="relative w-full max-w-5xl bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden z-10 animate-in zoom-in-95 duration-200">
@@ -588,6 +594,7 @@ export function ReportInspectionModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

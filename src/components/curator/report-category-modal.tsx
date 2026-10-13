@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { X, Search, Table2, Check, ArrowRight } from "lucide-react";
 import { SubtitleReportCategory } from "@/types/curator";
 import { cn } from "@/lib/utils";
@@ -105,22 +106,27 @@ export function ReportCategoryModal({
     );
   }, [categories, searchQuery]);
 
-  if (!isOpen) return null;
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isOpen || !isMounted) return null;
 
   const handleSelect = (category: "all" | SubtitleReportCategory) => {
     onSelectCategory(category);
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-category-taxonomy-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
     >
       {/* Click outside to close */}
-      <div className="absolute inset-0" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose} />
 
       {/* Modal Card */}
       <div className="relative w-full max-w-3xl bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[88vh] overflow-hidden z-10 animate-in zoom-in-95 duration-200">
@@ -358,6 +364,7 @@ export function ReportCategoryModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
