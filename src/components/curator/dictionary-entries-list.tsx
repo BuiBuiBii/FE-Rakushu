@@ -85,7 +85,7 @@ export function DictionaryEntriesList({
   if (isLoading) {
     if (viewMode === "card") {
       return (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
           {[1, 2, 3, 4, 5, 6].map((idx) => (
             <div
               key={idx}
@@ -163,7 +163,7 @@ export function DictionaryEntriesList({
     <div className="space-y-4">
       {/* 4A. CHẾ ĐỘ THẺ (CARD VIEW) - MẶC ĐỊNH, HIỆN ĐẠI, THOÁNG MẮT */}
       {viewMode === "card" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
           {entries.map((item) => {
             const posInfo = POS_LABELS[item.partOfSpeech] || {
               label: "Khác",
@@ -239,29 +239,31 @@ export function DictionaryEntriesList({
                   </div>
 
                   {/* Tags and Metadata Row */}
-                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    {item.knowledgeType === "grammar_pattern" ? (
-                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8A33D]/15 text-[#E8A33D] border border-[#E8A33D]/30">
-                        Mẫu ngữ pháp
-                      </span>
-                    ) : item.knowledgeType === "idiom" ? (
-                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25">
-                        Thành ngữ
-                      </span>
-                    ) : (
-                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                        {posInfo.short}
-                      </span>
-                    )}
-                    {item.tags.map((t) => (
-                      <span
-                        key={t}
-                        className="inline-block px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-800"
-                      >
-                        {t}
-                      </span>
-                    ))}
-                    <span className="ml-auto text-[10px] text-slate-400 font-medium">
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {item.knowledgeType === "grammar_pattern" ? (
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8A33D]/15 text-[#E8A33D] border border-[#E8A33D]/30">
+                          Mẫu ngữ pháp
+                        </span>
+                      ) : item.knowledgeType === "idiom" ? (
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25">
+                          Thành ngữ
+                        </span>
+                      ) : (
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                          {posInfo.short}
+                        </span>
+                      )}
+                      {item.tags.map((t) => (
+                        <span
+                          key={t}
+                          className="inline-block px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-800"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium shrink-0 ml-auto">
                       {item.occurrences} video có từ này
                     </span>
                   </div>
