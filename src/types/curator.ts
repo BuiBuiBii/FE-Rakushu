@@ -89,6 +89,7 @@ export interface CustomDictionaryEntry {
   romaji: string;             // Phiên âm Latin (ví dụ: chirui)
   partOfSpeech: JapanesePartOfSpeech;
   knowledgeType?: KnowledgeType; // vocabulary, slang, grammar_pattern, idiom (bảng linguistic_knowledges)
+  categoryCode?: string;      // Khóa ngoại thể loại nội dung (anime, vlog, news, drama, lecture)
   vietnameseMeaning: string;  // Nghĩa tiếng Việt chuẩn
   additionalMeanings?: string[]; // Hỗ trợ 1 từ có nhiều nghĩa (bảng knowledge_meanings 1-N)
   tags: string[];             // ["Slang", "Gen Z", "Anime", ...]
