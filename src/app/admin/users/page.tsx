@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Users, CheckCircle2, UserPlus } from "lucide-react";
+import { Users, CheckCircle2, UserPlus, ShieldCheck } from "lucide-react";
 import { AdminUserAccount, AccountFilterState, AccountStatus, UserItemResponse, ApiUserStatus } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, calculateAccountStats } from "@/services/admin-data";
 import { adminApi } from "@/api";
@@ -9,6 +9,7 @@ import { AccountStatsCards } from "@/components/admin/account-stats-cards";
 import { AccountStatusTable } from "@/components/admin/account-status-table";
 import { AccountStatusModal } from "@/components/admin/account-status-modal";
 import { CreateUserModal } from "@/components/admin/create-user-modal";
+import { EditRoleModal } from "@/components/admin/edit-role-modal";
 
 const mapApiUserToAccount = (item: UserItemResponse): AdminUserAccount => {
   const roleCode = item.role?.code?.toLowerCase() || item.role?.name?.toLowerCase() || "";
@@ -48,6 +49,7 @@ export default function AdminAccountStatusPage() {
   const [selectedUserForModal, setSelectedUserForModal] = useState<AdminUserAccount | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [isEditRoleModalOpen, setIsEditRoleModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Nạp danh sách người dùng thực tế từ Backend API
@@ -155,13 +157,23 @@ export default function AdminAccountStatusPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsCreateModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496B53] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all self-start sm:self-auto cursor-pointer"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>Thêm người dùng</span>
-        </button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
+          <button
+            onClick={() => setIsEditRoleModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-semibold shadow-xs transition-all cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
+            <span>Quản lý vai trò</span>
+          </button>
+
+          <button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496B53] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Thêm người dùng</span>
+          </button>
+        </div>
       </div>
 
       {/* 4 Stats Cards */}
@@ -192,6 +204,17 @@ export default function AdminAccountStatusPage() {
       <CreateUserModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
+        onSuccess={(msg) => {
+          fetchUsers();
+          setToastMessage(msg);
+          setTimeout(() => setToastMessage(null), 4000);
+        }}
+      />
+
+      {/* Edit Role Modal */}
+      <EditRoleModal
+        isOpen={isEditRoleModalOpen}
+        onClose={() => setIsEditRoleModalOpen(false)}
         onSuccess={(msg) => {
           fetchUsers();
           setToastMessage(msg);
