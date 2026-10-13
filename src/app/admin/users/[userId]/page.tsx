@@ -29,7 +29,7 @@ import {
   AlertOctagon,
   TrendingUp,
 } from "lucide-react";
-import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole, UserDetailResponse } from "@/types/admin";
+import { AdminUserAccount, AdminUserAccountDetail, AccountStatus, UserRole, UserDetailResponse, ApiUserStatus } from "@/types/admin";
 import { INITIAL_ADMIN_ACCOUNTS, getAdminUserDetail } from "@/services/admin-data";
 import { adminApi } from "@/api";
 import { AccountStatusBadge } from "@/components/admin/account-status-badge";
@@ -74,8 +74,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
 
       const statusCode = userApiData.status?.toLowerCase() || "active";
       let status: AccountStatus = "active";
-      if (statusCode === "suspended" || statusCode === "locked") status = "suspended";
-      else if (statusCode === "banned" || statusCode === "inactive") status = "banned";
+      if (statusCode === "suspended" || statusCode === "locked" || statusCode === "inactive") {
+        status = "suspended";
+      } else if (statusCode === "banned") {
+        status = "banned";
+      }
 
       return {
         id: userApiData.id,
@@ -149,21 +152,33 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
     );
   }
 
-  const handleSaveStatus = (id: string, newStatus: AccountStatus, reason?: string) => {
-    setUserOverride({
-      ...userDetail,
-      status: newStatus,
-      statusReason: newStatus === "active" ? undefined : reason,
-      statusUpdatedAt: new Date().toISOString().split("T")[0],
-    });
+  const handleSaveStatus = async (id: string, newStatus: AccountStatus, reason?: string) => {
+    let apiStatus: ApiUserStatus = "Active";
+    if (newStatus === "suspended") apiStatus = "Inactive";
+    else if (newStatus === "banned") apiStatus = "Banned";
 
-    const statusLabels: Record<AccountStatus, string> = {
-      active: "Hoạt động",
-      suspended: "Tạm khóa",
-      banned: "Đã khóa",
-    };
-    setToastMessage(`Đã cập nhật trạng thái của "${userDetail.name}" thành "${statusLabels[newStatus]}"`);
-    setTimeout(() => setToastMessage(null), 3500);
+    try {
+      await adminApi.updateUserStatus(id, { status: apiStatus });
+      setUserOverride({
+        ...userDetail,
+        status: newStatus,
+        statusReason: newStatus === "active" ? undefined : reason,
+        statusUpdatedAt: new Date().toISOString().split("T")[0],
+      });
+
+      const statusLabels: Record<AccountStatus, string> = {
+        active: "Hoạt động (Active)",
+        suspended: "Tạm khóa / Vô hiệu hóa (Inactive)",
+        banned: "Đã khóa (Banned)",
+      };
+      setToastMessage(`Đã cập nhật trạng thái của "${userDetail.name}" thành "${statusLabels[newStatus]}"`);
+    } catch (err: any) {
+      console.error("Lỗi cập nhật trạng thái tài khoản:", err);
+      const errMsg = err?.response?.data?.message || err?.message || "Không thể cập nhật trạng thái tài khoản.";
+      setToastMessage(`Lỗi: ${errMsg}`);
+    } finally {
+      setTimeout(() => setToastMessage(null), 3500);
+    }
   };
 
   const getRoleBadge = (role: UserRole) => {
@@ -263,8 +278,8 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                   userDetail.status === "active"
                     ? "bg-emerald-500"
                     : userDetail.status === "suspended"
-                    ? "bg-amber-500"
-                    : "bg-rose-500"
+                      ? "bg-amber-500"
+                      : "bg-rose-500"
                 )}
               />
             </div>
@@ -494,11 +509,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                         learningStats.monthlyVideosLimit === "unlimited"
                           ? "100%"
                           : `${Math.min(
-                              100,
-                              (learningStats.monthlyVideosUsed /
-                                (learningStats.monthlyVideosLimit as number)) *
-                                100
-                            )}%`,
+                            100,
+                            (learningStats.monthlyVideosUsed /
+                              (learningStats.monthlyVideosLimit as number)) *
+                            100
+                          )}%`,
                     }}
                   />
                 </div>
@@ -525,11 +540,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                         learningStats.aiQueriesLimit === "unlimited"
                           ? "100%"
                           : `${Math.min(
-                              100,
-                              (learningStats.aiQueriesUsedToday /
-                                (learningStats.aiQueriesLimit as number)) *
-                                100
-                            )}%`,
+                            100,
+                            (learningStats.aiQueriesUsedToday /
+                              (learningStats.aiQueriesLimit as number)) *
+                            100
+                          )}%`,
                     }}
                   />
                 </div>
@@ -556,11 +571,11 @@ export default function AdminUserDetailPage({ params }: { params?: { userId?: st
                         learningStats.srsCardsLimit === "unlimited"
                           ? "100%"
                           : `${Math.min(
-                              100,
-                              (learningStats.srsCardsCount /
-                                (learningStats.srsCardsLimit as number)) *
-                                100
-                            )}%`,
+                            100,
+                            (learningStats.srsCardsCount /
+                              (learningStats.srsCardsLimit as number)) *
+                            100
+                          )}%`,
                     }}
                   />
                 </div>

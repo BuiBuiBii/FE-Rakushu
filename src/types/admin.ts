@@ -10,6 +10,16 @@ export interface UserRoleItem {
   name: string;
 }
 
+export interface RoleItemResponse {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface UserItemResponse {
   id: string;
   fullName: string;
@@ -81,6 +91,23 @@ export interface UserDetailResponse {
   role?: UserRoleItem;
   profile?: UserProfileDetail;
 }
+
+export interface CreateUserRequest {
+  fullName: string;
+  email: string;
+  password: string;
+  roleId: string;
+}
+
+export type CreateUserResponse = UserDetailResponse | UserItemResponse | { message?: string; id?: string };
+
+export type ApiUserStatus = "Active" | "Inactive" | "Banned";
+
+export interface UpdateUserStatusRequest {
+  status: ApiUserStatus | string;
+}
+
+export type UpdateUserStatusResponse = any;
 
 
 
