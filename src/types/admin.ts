@@ -20,6 +20,14 @@ export interface RoleItemResponse {
   updatedAt?: string;
 }
 
+export interface UpdateRoleRequest {
+  name: string;
+  isActive: boolean;
+  description: string;
+}
+
+export type UpdateRoleResponse = RoleItemResponse | { message?: string; [key: string]: any };
+
 export interface UserItemResponse {
   id: string;
   fullName: string;

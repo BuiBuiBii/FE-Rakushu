@@ -8,6 +8,8 @@ import {
   RoleItemResponse,
   UpdateUserStatusRequest,
   UpdateUserStatusResponse,
+  UpdateRoleRequest,
+  UpdateRoleResponse,
 } from "@/types/admin";
 
 export const adminApi = {
@@ -61,6 +63,18 @@ export const adminApi = {
       `/api/users/users/${id}/status`,
       payload
     );
+    return response.data;
+  },
+
+  /**
+   * 6. PUT /api/roles/{id}
+   * Cập nhật thông tin vai trò trong hệ thống (name, isActive, description)
+   */
+  updateRole: async (
+    id: string,
+    payload: UpdateRoleRequest
+  ): Promise<UpdateRoleResponse> => {
+    const response = await axiosClient.put<UpdateRoleResponse>(`/api/roles/${id}`, payload);
     return response.data;
   },
 };
