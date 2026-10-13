@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
   RefreshCw,
   Download,
@@ -16,7 +16,13 @@ import { ReportKpiCards } from "@/components/curator/report-kpi-cards";
 import { ReportFilterBar } from "@/components/curator/report-filter-bar";
 import { ReportList } from "@/components/curator/report-list";
 import { ReportInspectionModal } from "@/components/curator/report-inspection-modal";
-import { MOCK_SUBTITLE_REPORTS, INITIAL_REPORT_METRICS } from "@/services/curator-reports-mock-data";
+import {
+  MOCK_SUBTITLE_REPORTS,
+  INITIAL_REPORT_METRICS,
+  loadReportsFromStorage,
+  saveReportsToStorage,
+  updateReportInStorage,
+} from "@/services/curator-reports-mock-data";
 import { SubtitleReport, ReportMetrics, ReportFilterState } from "@/types/curator";
 
 const PRIORITY_WEIGHT = {
@@ -35,9 +41,12 @@ const DEFAULT_FILTER_STATE: ReportFilterState = {
 };
 
 function CuratorReportsContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const videoIdParam = searchParams?.get("videoId") || null;
   const reportIdParam = searchParams?.get("reportId") || null;
+  const acceptedParam = searchParams?.get("accepted") || null;
+  const rejectedParam = searchParams?.get("rejected") || null;
 
   const [reports, setReports] = useState<SubtitleReport[]>(MOCK_SUBTITLE_REPORTS);
   const [metrics, setMetrics] = useState<ReportMetrics>(INITIAL_REPORT_METRICS);
@@ -56,22 +65,38 @@ function CuratorReportsContent() {
   // Selected report for inspection modal (Part 4)
   const [inspectedReport, setInspectedReport] = useState<SubtitleReport | null>(null);
 
+  // Load latest reports from storage on mount
+  useEffect(() => {
+    const stored = loadReportsFromStorage();
+    setReports(stored);
+    const pending = stored.filter((r) => r.status === "pending").length;
+    const accepted = stored.filter((r) => r.status === "accepted").length;
+    const rejected = stored.filter((r) => r.status === "rejected").length;
+    const urgent = stored.filter((r) => r.priority === "urgent" && r.status === "pending").length;
+    setMetrics((prev) => ({
+      ...prev,
+      pendingCount: pending,
+      acceptedCount: accepted,
+      rejectedCount: rejected,
+      urgentCount: urgent,
+    }));
+  }, []);
+
+  // Show toast when returning from detail page
+  useEffect(() => {
+    if (acceptedParam) {
+      showToast("✓ Đã tiếp thu & cập nhật thành công phụ đề vào video!");
+    } else if (rejectedParam) {
+      showToast("Đã lưu quyết định từ chối báo cáo phụ đề.");
+    }
+  }, [acceptedParam, rejectedParam]);
+
   // Sync videoId from searchParams if changed
   useEffect(() => {
     if (videoIdParam) {
       setActiveVideoFilter(videoIdParam);
     }
   }, [videoIdParam]);
-
-  // Deep-link: auto-inspect report if reportId is passed
-  useEffect(() => {
-    if (reportIdParam) {
-      const target = reports.find((r) => r.id === reportIdParam);
-      if (target) {
-        setInspectedReport(target);
-      }
-    }
-  }, [reportIdParam, reports]);
 
   const showToast = (msg: string) => {
     setFeedbackToast(msg);
@@ -84,8 +109,8 @@ function CuratorReportsContent() {
     setIsRefreshing(true);
     setTimeout(() => {
       setIsRefreshing(false);
-      setReports(MOCK_SUBTITLE_REPORTS);
-      setMetrics(INITIAL_REPORT_METRICS);
+      const stored = loadReportsFromStorage();
+      setReports(stored);
       showToast("Đã đồng bộ danh sách báo cáo phụ đề mới nhất từ học viên!");
     }, 600);
   };
@@ -104,7 +129,7 @@ function CuratorReportsContent() {
   };
 
   const handleInspectReport = (report: SubtitleReport) => {
-    setInspectedReport(report);
+    router.push(`/curator/reports/${report.id}`);
   };
 
   // Handle Accept & Update Subtitle (Part 4)

@@ -372,13 +372,13 @@ export function ReportList({
                     <ExternalLink className="w-3.5 h-3.5" />
                   </Link>
 
-                  <button
-                    onClick={() => onInspectReport(report)}
+                  <Link
+                    href={`/curator/reports/${report.id}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-sm shadow-[#5B8267]/20 transition-all duration-150 min-h-[34px]"
                   >
                     <span>Thẩm định</span>
                     <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -523,13 +523,13 @@ export function ReportList({
                         <ExternalLink className="w-3.5 h-3.5" />
                       </Link>
 
-                      <button
-                        onClick={() => onInspectReport(report)}
+                      <Link
+                        href={`/curator/reports/${report.id}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-sm transition-all"
                       >
                         <span>Thẩm định</span>
                         <ArrowRight className="w-3 h-3" />
-                      </button>
+                      </Link>
                     </div>
                   </td>
                 </tr>
