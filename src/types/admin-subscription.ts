@@ -1,3 +1,5 @@
+import { PlanEntitlement } from "./plan";
+
 export type CycleType = "monthly" | "yearly";
 
 export interface BillingCycleOption {
@@ -25,15 +27,20 @@ export interface TierUsageLimits {
 
 export interface AdminSubscriptionTier {
   id: string;
+  code?: string;
   name: string;
+  japaneseName?: string;
   packageType?: string;
   description: string;
   badge?: string;
   isPopular: boolean;
   isActive: boolean;
+  price?: number;
   currency: string;
+  billingCycle?: string;
   billingCycles: BillingCycleOption[];
   features: TierFeatureItem[];
+  entitlements?: PlanEntitlement[];
   limits: TierUsageLimits;
   updatedAt: string;
 }
