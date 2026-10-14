@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Bot, Edit3, Check, X, Camera } from "lucide-react";
+import React, { useState, useRef } from "react";
+import { Bot, Edit3, Check, X, Camera, Upload } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ interface ProfileHeaderProps {
   onDraftNameChange?: (name: string) => void;
   onDraftBioChange?: (bio: string) => void;
   onAvatarChange?: () => void;
+  onAvatarFileSelect?: (file: File) => void;
   onStartEdit?: () => void;
   onSaveEdit?: () => void;
   onCancelEdit?: () => void;
@@ -144,12 +145,23 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onDraftNameChange,
   onDraftBioChange,
   onAvatarChange,
+  onAvatarFileSelect,
   onStartEdit,
   onSaveEdit,
   onCancelEdit,
   onOpenEditModal,
   onSelectSubscriptionTab,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && onAvatarFileSelect) {
+      onAvatarFileSelect(file);
+    }
+    if (e.target) e.target.value = "";
+  };
+
   // Trạng thái điểm danh tuần: T2 -> T6 đã điểm danh, T7 & CN chưa
   const [checkedDays] = useState<{ [key: string]: boolean }>({
     mon: true,
@@ -246,6 +258,15 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
         {/* Cột trái: Avatar + Level badge + Nút chỉnh sửa dưới avatar */}
         <div className="flex flex-col items-center gap-2.5 shrink-0 mx-auto md:mx-0">
+          {/* Input file ẩn để chọn ảnh đại diện từ máy tính */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/jpg,image/webp"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+
           <div className="relative group">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800 relative">
               <img
@@ -256,12 +277,12 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               {isEditing && (
                 <button
                   type="button"
-                  onClick={onAvatarChange}
-                  className="absolute inset-0 bg-black/45 hover:bg-black/60 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer"
-                  title="Bấm để đổi ảnh đại diện mẫu"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute inset-0 bg-black/50 hover:bg-black/65 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer backdrop-blur-[1px]"
+                  title="Bấm để tải ảnh đại diện từ máy tính"
                 >
-                  <Camera className="w-5 h-5" />
-                  <span className="text-[10px] font-extrabold tracking-wide">Đổi ảnh</span>
+                  <Upload className="w-5 h-5 text-emerald-300" />
+                  <span className="text-[10px] font-extrabold tracking-wide">Tải ảnh</span>
                 </button>
               )}
             </div>
@@ -275,8 +296,32 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             </div>
           </div>
 
-          {/* Nút Chỉnh sửa hồ sơ đặt ngay dưới Avatar */}
-          {!isEditing && (
+          {/* Khi đang chỉnh sửa: Cung cấp nút Tải ảnh từ máy và nút Đổi ảnh mẫu */}
+          {isEditing ? (
+            <div className="flex flex-col items-center gap-1 w-full">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white font-bold text-[11px] shadow-xs transition-all active:scale-95 cursor-pointer"
+                title="Chọn file hình ảnh từ thiết bị của bạn"
+              >
+                <Upload className="w-3 h-3" />
+                <span>Tải ảnh lên</span>
+              </button>
+
+              {onAvatarChange && (
+                <button
+                  type="button"
+                  onClick={onAvatarChange}
+                  className="text-[10px] text-slate-500 dark:text-slate-400 hover:text-[#5B8267] dark:hover:text-emerald-400 underline font-medium transition-colors cursor-pointer"
+                  title="Chọn ảnh mẫu ngẫu nhiên"
+                >
+                  Chọn ảnh mẫu
+                </button>
+              )}
+            </div>
+          ) : (
+            /* Nút Chỉnh sửa hồ sơ đặt ngay dưới Avatar khi ở chế độ xem */
             <button
               type="button"
               onClick={onStartEdit || onOpenEditModal}
