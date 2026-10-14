@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   X,
   Check,
@@ -15,6 +15,11 @@ import {
   Clapperboard,
   Mic,
   Briefcase,
+  Upload,
+  Camera,
+  Trash2,
+  AlertCircle,
+  Image as ImageIcon,
 } from "lucide-react";
 import { UserProfile, JLPTLevel } from "@/types/profile";
 
@@ -127,6 +132,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     profile.interests || ["anime", "vlog", "culture", "news", "music"]
   );
 
+  // File upload state & ref
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const toggleInterest = (id: string) => {
@@ -143,6 +153,47 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     }
   };
 
+  const handleTriggerUpload = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadError(null);
+
+    // Kiểm tra định dạng hình ảnh hợp lệ
+    if (!file.type.startsWith("image/")) {
+      setUploadError("Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, JPEG, WebP)!");
+      return;
+    }
+
+    // Giới hạn dung lượng tối đa 5MB
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError("Dung lượng ảnh tối đa 5MB. Vui lòng chọn ảnh nhẹ hơn!");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setAvatar(reader.result);
+        setUploadedFileName(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveUploadedAvatar = () => {
+    setAvatar(profile.avatar || AVATAR_OPTIONS[0]);
+    setUploadedFileName(null);
+    setUploadError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSave({
@@ -155,6 +206,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     });
     onClose();
   };
+
+  const isCustomUploaded = Boolean(avatar && (avatar.startsWith("data:") || uploadedFileName));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -227,31 +280,106 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
             {/* TAB 1: THÔNG TIN CHUNG */}
             {activeTab === "general" && (
               <div className="space-y-4 animate-in fade-in duration-150">
-                {/* Avatar selector */}
-                <div className="space-y-2">
-                  <label className="font-bold text-slate-700 dark:text-slate-300">
-                    Ảnh đại diện
-                  </label>
-                  <div className="flex items-center gap-3">
-                    {AVATAR_OPTIONS.map((imgUrl, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setAvatar(imgUrl)}
-                        className={`relative w-12 h-12 rounded-full overflow-hidden border-2 transition-all ${
-                          avatar === imgUrl
-                            ? "border-[#5B8267] ring-2 ring-[#5B8267]/30 scale-105"
-                            : "border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100"
-                        }`}
-                      >
-                        <img src={imgUrl} alt="" className="w-full h-full object-cover" />
-                        {avatar === imgUrl && (
-                          <div className="absolute inset-0 bg-[#5B8267]/30 flex items-center justify-center">
-                            <Check className="w-4 h-4 text-white stroke-[3]" />
-                          </div>
+                {/* Input file ẩn */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+
+                {/* Avatar selector & File upload */}
+                <div className="space-y-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <Camera className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>Ảnh đại diện</span>
+                    </label>
+                    <span className="text-[11px] text-slate-400">
+                      Tải file từ máy hoặc chọn mẫu
+                    </span>
+                  </div>
+
+                  {/* Vùng tải file từ máy tính */}
+                  <div className="flex items-center gap-3.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] transition-all">
+                    <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-[#5B8267] shrink-0 bg-slate-100 dark:bg-slate-800 shadow-sm">
+                      <img
+                        src={avatar}
+                        alt="Avatar preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <button
+                          type="button"
+                          onClick={handleTriggerUpload}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Tải ảnh từ máy tính</span>
+                        </button>
+
+                        {isCustomUploaded && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveUploadedAvatar}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium text-xs transition-colors"
+                            title="Xóa ảnh vừa tải lên"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Đặt lại</span>
+                          </button>
                         )}
-                      </button>
-                    ))}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {uploadedFileName
+                          ? `Đã chọn: ${uploadedFileName}`
+                          : "Hỗ trợ PNG, JPG, JPEG, WebP (Tối đa 5MB)"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Thông báo lỗi khi upload */}
+                  {uploadError && (
+                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{uploadError}</span>
+                    </div>
+                  )}
+
+                  {/* Hoặc chọn avatar mẫu */}
+                  <div className="pt-2">
+                    <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-2">
+                      Hoặc chọn nhanh ảnh đại diện mẫu có sẵn:
+                    </label>
+                    <div className="flex items-center gap-3">
+                      {AVATAR_OPTIONS.map((imgUrl, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            setAvatar(imgUrl);
+                            setUploadedFileName(null);
+                            setUploadError(null);
+                          }}
+                          className={`relative w-11 h-11 rounded-full overflow-hidden border-2 transition-all ${
+                            avatar === imgUrl
+                              ? "border-[#5B8267] ring-2 ring-[#5B8267]/30 scale-105"
+                              : "border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100"
+                          }`}
+                        >
+                          <img src={imgUrl} alt="" className="w-full h-full object-cover" />
+                          {avatar === imgUrl && (
+                            <div className="absolute inset-0 bg-[#5B8267]/30 flex items-center justify-center">
+                              <Check className="w-4 h-4 text-white stroke-[3]" />
+                            </div>
+                          )}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
