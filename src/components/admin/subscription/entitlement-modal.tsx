@@ -17,6 +17,7 @@ import {
   UpdateEntitlementRequest,
 } from "@/types/plan";
 import { featureApi } from "@/api/feature.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 interface EntitlementModalProps {
@@ -208,11 +209,10 @@ export function EntitlementModal({
       onClose();
     } catch (err: any) {
       console.error("Lỗi khi lưu quyền lợi:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Đã xảy ra lỗi khi lưu quyền lợi. Vui lòng thử lại.";
+      const errMsg = getApiErrorMessage(
+        err,
+        "Đã xảy ra lỗi khi lưu quyền lợi. Vui lòng thử lại."
+      );
       setErrorMessage(errMsg);
     } finally {
       setIsSubmitting(false);

@@ -32,6 +32,7 @@ import {
   ProficiencyLevelItem,
 } from "@/types/profile";
 import { profileApi, getAccessToken } from "@/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 function CreateProfileContent() {
@@ -252,29 +253,17 @@ function CreateProfileContent() {
       }, 1200);
     } catch (error: unknown) {
       console.error("Lỗi khi tạo hồ sơ chi tiết:", error);
-      let errorMsg = "Có lỗi xảy ra khi tạo hồ sơ. Vui lòng thử lại!";
       const resStatus = (error as { response?: { status?: number } })?.response?.status;
 
-      if (resStatus === 401 || resStatus === 404) {
-        showToast("⚠️ Phiên làm việc đã hết hạn hoặc không tìm thấy người dùng. Vui lòng đăng nhập lại!");
+      if (resStatus === 401) {
+        showToast("⚠️ Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại!");
         setTimeout(() => {
           router.push("/login");
         }, 1500);
         return;
       }
 
-      if (typeof error === "object" && error !== null && "response" in error) {
-        const resData = (error as { response?: { data?: any } }).response?.data;
-        if (resData?.message) {
-          errorMsg = Array.isArray(resData.message) ? resData.message.join(", ") : resData.message;
-        } else if (resData?.error) {
-          errorMsg = typeof resData.error === "string" ? resData.error : JSON.stringify(resData.error);
-        } else if (resData?.title) {
-          errorMsg = resData.title;
-        }
-      } else if (error instanceof Error) {
-        errorMsg = error.message;
-      }
+      const errorMsg = getApiErrorMessage(error, "Có lỗi xảy ra khi tạo hồ sơ. Vui lòng thử lại!");
       showToast(`⚠️ ${errorMsg}`);
     } finally {
       setIsCompleting(false);

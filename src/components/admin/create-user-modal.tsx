@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X, UserPlus, Loader2, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { RoleItemResponse } from "@/types/admin";
 import { adminApi } from "@/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 interface CreateUserModalProps {
   isOpen: boolean;
@@ -96,11 +97,10 @@ export function CreateUserModal({ isOpen, onClose, onSuccess }: CreateUserModalP
       onClose();
     } catch (err: any) {
       console.error("Lỗi tạo tài khoản:", err);
-      const serverMsg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        err?.message ||
-        "Không thể tạo tài khoản. Vui lòng kiểm tra lại thông tin.";
+      const serverMsg = getApiErrorMessage(
+        err,
+        "Không thể tạo tài khoản. Vui lòng kiểm tra lại thông tin."
+      );
       setErrorMessage(serverMsg);
     } finally {
       setIsSubmitting(false);

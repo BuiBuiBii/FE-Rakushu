@@ -129,14 +129,14 @@ export function TierEditModal({
               billingCycle === "Weekly"
                 ? "Hàng tuần"
                 : billingCycle === "Yearly"
-                ? "Hàng năm"
-                : "Hàng tháng",
+                  ? "Hàng năm"
+                  : "Hàng tháng",
             periodSuffix:
               billingCycle === "Weekly"
                 ? "/ tuần"
                 : billingCycle === "Yearly"
-                ? "/ năm"
-                : "/ tháng",
+                  ? "/ năm"
+                  : "/ tháng",
             enabled: true,
             price: Number(price),
           },
@@ -156,9 +156,9 @@ export function TierEditModal({
       console.error("Lỗi khi gửi form gói:", err);
       setErrorMessage(
         err?.response?.data?.detail ||
-          err?.response?.data?.message ||
-          err?.message ||
-          "Đã có lỗi xảy ra khi lưu gói dịch vụ."
+        err?.response?.data?.message ||
+        err?.message ||
+        "Đã có lỗi xảy ra khi lưu gói dịch vụ."
       );
     } finally {
       setIsSubmitting(false);

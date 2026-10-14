@@ -33,6 +33,7 @@ import { PackageDistributionChart } from "@/components/admin/subscription/packag
 import { TopSpendersCard } from "@/components/admin/subscription/top-spenders-card";
 import { TierEditModal } from "@/components/admin/subscription/tier-edit-modal";
 import { FeaturesManager } from "@/components/admin/subscription/features-manager";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 const mapPlanToAdminTier = (plan: PlanItem): AdminSubscriptionTier => {
@@ -190,11 +191,7 @@ export default function AdminSubscriptionsPage() {
         showToast(`Đã cập nhật gói dịch vụ "${savedTier.name}" thành công`);
       } catch (err: any) {
         console.error("Lỗi khi cập nhật gói dịch vụ:", err);
-        const errMsg =
-          err?.response?.data?.detail ||
-          err?.response?.data?.message ||
-          err?.message ||
-          "Không thể cập nhật gói dịch vụ.";
+        const errMsg = getApiErrorMessage(err, "Không thể cập nhật gói dịch vụ.");
         showToast(`Lỗi: ${errMsg}`);
       }
     } else {
@@ -214,11 +211,7 @@ export default function AdminSubscriptionsPage() {
         showToast(`Đã tạo mới gói đăng ký "${savedTier.name}" thành công`);
       } catch (err: any) {
         console.error("Lỗi khi tạo gói dịch vụ:", err);
-        const errMsg =
-          err?.response?.data?.detail ||
-          err?.response?.data?.message ||
-          err?.message ||
-          "Không thể tạo gói dịch vụ.";
+        const errMsg = getApiErrorMessage(err, "Không thể tạo gói dịch vụ.");
         showToast(`Lỗi: ${errMsg}`);
       }
     }
@@ -263,11 +256,7 @@ export default function AdminSubscriptionsPage() {
       );
     } catch (err: any) {
       console.error("Lỗi khi thay đổi trạng thái gói:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể cập nhật trạng thái gói.";
+      const errMsg = getApiErrorMessage(err, "Không thể cập nhật trạng thái gói.");
       showToast(`Lỗi: ${errMsg}`);
     }
   };
@@ -284,11 +273,10 @@ export default function AdminSubscriptionsPage() {
       showToast(`Đã xóa gói dịch vụ "${tier.name}" thành công`);
     } catch (err: any) {
       console.error("Lỗi khi xóa gói dịch vụ:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể xóa gói dịch vụ (có thể gói đang có người đăng ký).";
+      const errMsg = getApiErrorMessage(
+        err,
+        "Không thể xóa gói dịch vụ (có thể gói đang có người đăng ký)."
+      );
       showToast(`Lỗi: ${errMsg}`);
     }
   };
@@ -300,11 +288,7 @@ export default function AdminSubscriptionsPage() {
       showToast("Đã thêm quyền lợi cho gói dịch vụ thành công");
     } catch (err: any) {
       console.error("Lỗi khi thêm quyền lợi:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể thêm quyền lợi.";
+      const errMsg = getApiErrorMessage(err, "Không thể thêm quyền lợi.");
       showToast(`Lỗi: ${errMsg}`);
       throw err;
     }
@@ -321,11 +305,7 @@ export default function AdminSubscriptionsPage() {
       showToast("Đã cập nhật quyền lợi gói dịch vụ thành công");
     } catch (err: any) {
       console.error("Lỗi khi cập nhật quyền lợi:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể cập nhật quyền lợi.";
+      const errMsg = getApiErrorMessage(err, "Không thể cập nhật quyền lợi.");
       showToast(`Lỗi: ${errMsg}`);
       throw err;
     }
@@ -342,11 +322,7 @@ export default function AdminSubscriptionsPage() {
       showToast(`Đã xóa quyền lợi "${featureName}" khỏi gói thành công`);
     } catch (err: any) {
       console.error("Lỗi khi xóa quyền lợi:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể xóa quyền lợi.";
+      const errMsg = getApiErrorMessage(err, "Không thể xóa quyền lợi.");
       showToast(`Lỗi: ${errMsg}`);
       throw err;
     }
@@ -371,11 +347,10 @@ export default function AdminSubscriptionsPage() {
       );
     } catch (err: any) {
       console.error("Lỗi khi thay đổi trạng thái quyền lợi:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể thay đổi trạng thái quyền lợi.";
+      const errMsg = getApiErrorMessage(
+        err,
+        "Không thể thay đổi trạng thái quyền lợi."
+      );
       showToast(`Lỗi: ${errMsg}`);
       throw err;
     }
@@ -389,11 +364,7 @@ export default function AdminSubscriptionsPage() {
       showToast(`Đã tạo tính năng "${payload.name}" thành công`);
     } catch (err: any) {
       console.error("Lỗi khi tạo tính năng:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể tạo tính năng.";
+      const errMsg = getApiErrorMessage(err, "Không thể tạo tính năng.");
       showToast(`Lỗi: ${errMsg}`);
       throw err;
     }
@@ -406,11 +377,7 @@ export default function AdminSubscriptionsPage() {
       showToast(`Đã cập nhật tính năng "${payload.name}" thành công`);
     } catch (err: any) {
       console.error("Lỗi khi cập nhật tính năng:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể cập nhật tính năng.";
+      const errMsg = getApiErrorMessage(err, "Không thể cập nhật tính năng.");
       showToast(`Lỗi: ${errMsg}`);
       throw err;
     }
@@ -428,11 +395,10 @@ export default function AdminSubscriptionsPage() {
       showToast(`Đã xóa tính năng "${feature.name}" thành công`);
     } catch (err: any) {
       console.error("Lỗi khi xóa tính năng:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể xóa tính năng (có thể tính năng đang được sử dụng trong gói).";
+      const errMsg = getApiErrorMessage(
+        err,
+        "Không thể xóa tính năng (có thể tính năng đang được sử dụng trong gói)."
+      );
       showToast(`Lỗi: ${errMsg}`);
     }
   };
@@ -453,11 +419,10 @@ export default function AdminSubscriptionsPage() {
       );
     } catch (err: any) {
       console.error("Lỗi khi thay đổi trạng thái tính năng:", err);
-      const errMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể thay đổi trạng thái tính năng.";
+      const errMsg = getApiErrorMessage(
+        err,
+        "Không thể thay đổi trạng thái tính năng."
+      );
       showToast(`Lỗi: ${errMsg}`);
     }
   };

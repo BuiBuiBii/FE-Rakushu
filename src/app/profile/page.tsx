@@ -15,6 +15,7 @@ import {
 import { UserProfile, JLPTLevel, LearnerProfileResponse, CreateProfileRequest } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { profileApi, subscriptionApi } from "@/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { Loader2 } from "lucide-react";
 
 const INITIAL_EMPTY_PROFILE: UserProfile = {
@@ -188,15 +189,7 @@ export default function ProfilePage() {
       triggerToast("🎉 Hồ sơ học viên đã được cập nhật thành công!");
     } catch (err: unknown) {
       console.error("Lỗi khi lưu hồ sơ:", err);
-      let errorMsg = "Cập nhật hồ sơ thất bại. Vui lòng thử lại!";
-      if (
-        typeof err === "object" &&
-        err !== null &&
-        "response" in err &&
-        typeof (err as { response: { data?: { message?: string } } }).response?.data?.message === "string"
-      ) {
-        errorMsg = (err as { response: { data: { message: string } } }).response.data.message;
-      }
+      const errorMsg = getApiErrorMessage(err, "Cập nhật hồ sơ thất bại. Vui lòng thử lại!");
       triggerToast(`⚠️ ${errorMsg}`);
     } finally {
       setIsSaving(false);
