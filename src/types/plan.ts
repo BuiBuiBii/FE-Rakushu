@@ -13,7 +13,7 @@ export interface PlanEntitlement {
   isEnabled: boolean;
   limitUnit: string; // "Video" | "Chat" | "Quiz" | "Character"
   limitValue: number;
-  limitPeriod: string; // "Total" | "Monthly" | "Weekly" | "Daily"
+  limitPeriod: string; // "Total" | "Day"
   feature: PlanFeature;
 }
 
@@ -36,3 +36,57 @@ export interface PlansResponse {
   items?: PlanItem[];
   [key: string]: unknown;
 }
+
+export interface CreatePlanRequest {
+  code: string;
+  name: string;
+  japaneseName?: string;
+  price: number;
+  currency: string;
+  billingCycle: string;
+  isActive: boolean;
+  description?: string;
+}
+
+export type CreatePlanResponse = PlanItem | { message?: string; id?: string };
+
+export interface UpdatePlanRequest {
+  name: string;
+  japaneseName?: string;
+  price: number;
+  currency: string;
+  billingCycle: string;
+  isActive: boolean;
+  description?: string;
+}
+
+export type UpdatePlanResponse = PlanItem | { message?: string; id?: string };
+
+export interface CreateEntitlementRequest {
+  featureId: string;
+  isEnabled: boolean;
+  limitUnit: string;
+  limitValue: number;
+  limitPeriod: string;
+}
+
+export interface UpdateEntitlementRequest {
+  isEnabled: boolean;
+  limitUnit: string;
+  limitValue: number;
+  limitPeriod: string;
+}
+
+export interface CreateFeatureRequest {
+  code: string;
+  name: string;
+  isActive: boolean;
+  description?: string;
+}
+
+export interface UpdateFeatureRequest {
+  name: string;
+  isActive: boolean;
+  description?: string;
+}
+

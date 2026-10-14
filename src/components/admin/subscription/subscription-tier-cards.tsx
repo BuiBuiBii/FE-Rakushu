@@ -9,15 +9,23 @@ import {
   Power,
   ChevronDown,
   ChevronUp,
-  Layers,
-  Bot,
-  Video,
   Eye,
   EyeOff,
   Sliders,
+  Trash2,
+  Plus,
+  Loader2,
+  ShieldCheck,
+  ShieldAlert,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { AdminSubscriptionTier, TierFeatureItem } from "@/types/admin-subscription";
+import { AdminSubscriptionTier } from "@/types/admin-subscription";
+import {
+  PlanEntitlement,
+  CreateEntitlementRequest,
+  UpdateEntitlementRequest,
+} from "@/types/plan";
+import { EntitlementModal } from "./entitlement-modal";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +34,19 @@ interface SubscriptionTierCardsProps {
   onEditTier: (tier: AdminSubscriptionTier) => void;
   onDuplicateTier: (tier: AdminSubscriptionTier) => void;
   onToggleActiveTier: (tierId: string) => void;
+  onDeleteTier?: (tier: AdminSubscriptionTier) => void;
+  onAddEntitlement?: (planId: string, payload: CreateEntitlementRequest) => Promise<void>;
+  onUpdateEntitlement?: (
+    planId: string,
+    entitlementId: string,
+    payload: UpdateEntitlementRequest
+  ) => Promise<void>;
+  onDeleteEntitlement?: (
+    planId: string,
+    entitlementId: string,
+    featureName: string
+  ) => Promise<void>;
+  onToggleEntitlement?: (planId: string, entitlement: PlanEntitlement) => Promise<void>;
 }
 
 export function SubscriptionTierCards({
@@ -33,9 +54,31 @@ export function SubscriptionTierCards({
   onEditTier,
   onDuplicateTier,
   onToggleActiveTier,
+  onDeleteTier,
+  onAddEntitlement,
+  onUpdateEntitlement,
+  onDeleteEntitlement,
+  onToggleEntitlement,
 }: SubscriptionTierCardsProps) {
   // All package rows are collapsed by default
   const [expandedTierIds, setExpandedTierIds] = useState<Record<string, boolean>>({});
+
+  // Entitlement Modal State
+  const [entitlementModalState, setEntitlementModalState] = useState<{
+    isOpen: boolean;
+    planId: string;
+    planName: string;
+    entitlement: PlanEntitlement | null;
+    existingFeatureIds: string[];
+  }>({
+    isOpen: false,
+    planId: "",
+    planName: "",
+    entitlement: null,
+    existingFeatureIds: [],
+  });
+
+  const [togglingEntitlementId, setTogglingEntitlementId] = useState<string | null>(null);
 
   const toggleExpand = (tierId: string) => {
     setExpandedTierIds((prev) => ({
@@ -48,29 +91,98 @@ export function SubscriptionTierCards({
     return new Intl.NumberFormat("vi-VN").format(price) + " " + currency;
   };
 
-  // Helper to get limit display text for a feature
-  const getFeatureLimitText = (feature: TierFeatureItem, tier: AdminSubscriptionTier): string => {
-    if (feature.limit) return feature.limit;
+  const handleOpenAddEntitlement = (tier: AdminSubscriptionTier) => {
+    const existingIds = (tier.entitlements || [])
+      .map((e) => e.feature?.id)
+      .filter(Boolean) as string[];
 
-    // Fallback derivation based on text pattern or tier.limits
-    const lowerText = feature.text.toLowerCase();
-    if (lowerText.includes("video")) {
-      return tier.limits.maxVideosPerMonth === "unlimited"
-        ? "Không giới hạn / tháng"
-        : `${tier.limits.maxVideosPerMonth} video / tháng`;
-    }
-    if (lowerText.includes("ai") || lowerText.includes("trợ lý")) {
-      return tier.limits.aiQuestionsPerDay === "unlimited"
-        ? "Không giới hạn / ngày"
-        : `${tier.limits.aiQuestionsPerDay} câu hỏi / ngày`;
-    }
-    if (lowerText.includes("flashcard") || lowerText.includes("thẻ") || lowerText.includes("srs")) {
-      return tier.limits.srsCardsLimit === "unlimited"
-        ? "Không giới hạn"
-        : `Tối đa ${tier.limits.srsCardsLimit} thẻ`;
-    }
+    setEntitlementModalState({
+      isOpen: true,
+      planId: tier.id,
+      planName: tier.name,
+      entitlement: null,
+      existingFeatureIds: existingIds,
+    });
+  };
 
-    return "Có sẵn";
+  const handleOpenEditEntitlement = (tier: AdminSubscriptionTier, entitlement: PlanEntitlement) => {
+    const existingIds = (tier.entitlements || [])
+      .map((e) => e.feature?.id)
+      .filter(Boolean) as string[];
+
+    setEntitlementModalState({
+      isOpen: true,
+      planId: tier.id,
+      planName: tier.name,
+      entitlement,
+      existingFeatureIds: existingIds,
+    });
+  };
+
+  const handleSaveEntitlement = async (
+    payload: CreateEntitlementRequest | UpdateEntitlementRequest,
+    entitlementId?: string
+  ) => {
+    if (entitlementId) {
+      if (onUpdateEntitlement) {
+        await onUpdateEntitlement(
+          entitlementModalState.planId,
+          entitlementId,
+          payload as UpdateEntitlementRequest
+        );
+      }
+    } else {
+      if (onAddEntitlement) {
+        await onAddEntitlement(
+          entitlementModalState.planId,
+          payload as CreateEntitlementRequest
+        );
+      }
+    }
+  };
+
+  const handleDeleteEntitlementClick = async (
+    planId: string,
+    entitlement: PlanEntitlement
+  ) => {
+    const featureName = entitlement.feature?.name || entitlement.limitUnit || "quyền lợi này";
+    const confirmed = window.confirm(
+      `Bạn có chắc chắn muốn xóa quyền lợi "${featureName}" khỏi gói dịch vụ này không?`
+    );
+    if (!confirmed) return;
+
+    if (onDeleteEntitlement) {
+      await onDeleteEntitlement(planId, entitlement.id, featureName);
+    }
+  };
+
+  const handleToggleEntitlementClick = async (
+    planId: string,
+    entitlement: PlanEntitlement
+  ) => {
+    if (!onToggleEntitlement) return;
+    try {
+      setTogglingEntitlementId(entitlement.id);
+      await onToggleEntitlement(planId, entitlement);
+    } finally {
+      setTogglingEntitlementId(null);
+    }
+  };
+
+  // Helper to format limit text
+  const formatEntitlementLimit = (e: PlanEntitlement): string => {
+    if (e.limitValue === 0) {
+      return "Không giới hạn";
+    }
+    const pLower = (e.limitPeriod || "").toLowerCase();
+    const periodLabel =
+      pLower === "day" || pLower === "daily"
+        ? "/ ngày"
+        : pLower === "total"
+        ? "tổng cộng"
+        : `(${e.limitPeriod})`;
+
+    return `${e.limitValue.toLocaleString()} ${e.limitUnit} ${periodLabel}`;
   };
 
   return (
@@ -80,10 +192,8 @@ export function SubscriptionTierCards({
         const monthlyCycle = tier.billingCycles.find((c) => c.cycle === "monthly" && c.enabled);
         const yearlyCycle = tier.billingCycles.find((c) => c.cycle === "yearly" && c.enabled);
 
-        // Show all features that are not explicitly disabled
-        const visibleFeatures = tier.features.filter(
-          (f) => f.isEnabled !== false
-        );
+        const entitlements = tier.entitlements || [];
+        const totalEntitlements = entitlements.length;
 
         return (
           <div
@@ -110,7 +220,7 @@ export function SubscriptionTierCards({
                         ? "bg-[#5B8267]/10 text-[#5B8267] border-[#5B8267]/30 dark:bg-[#5B8267]/20 dark:text-emerald-400"
                         : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
                     )}
-                    title={isExpanded ? "Thu gọn tính năng" : "Xem chi tiết tính năng & giới hạn"}
+                    title={isExpanded ? "Thu gọn quyền lợi" : "Xem chi tiết quyền lợi & hạn mức"}
                     aria-expanded={isExpanded}
                   >
                     {isExpanded ? (
@@ -132,6 +242,12 @@ export function SubscriptionTierCards({
                       {tier.badge && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30">
                           {tier.badge}
+                        </span>
+                      )}
+
+                      {tier.code && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          {tier.code}
                         </span>
                       )}
 
@@ -207,7 +323,7 @@ export function SubscriptionTierCards({
                     className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors shadow-sm"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
-                    <span>Chỉnh sửa gói</span>
+                    <span>Sửa gói</span>
                   </button>
 
                   {/* Duplicate button */}
@@ -218,6 +334,17 @@ export function SubscriptionTierCards({
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
+
+                  {/* Delete button */}
+                  {onDeleteTier && (
+                    <button
+                      onClick={() => onDeleteTier(tier)}
+                      title="Xóa gói dịch vụ"
+                      className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
                   {/* Show/Hide Features Toggle Button */}
                   <button
@@ -237,7 +364,7 @@ export function SubscriptionTierCards({
                     ) : (
                       <>
                         <Eye className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400" />
-                        <span>Xem tính năng ({visibleFeatures.length})</span>
+                        <span>Quyền lợi ({totalEntitlements})</span>
                       </>
                     )}
                   </button>
@@ -245,7 +372,7 @@ export function SubscriptionTierCards({
               </div>
             </div>
 
-            {/* Expanded Section: Features & Usage Limits Table */}
+            {/* Expanded Section: Entitlements Management Table */}
             <AnimatePresence initial={false}>
               {isExpanded && (
                 <motion.div
@@ -257,79 +384,170 @@ export function SubscriptionTierCards({
                 >
                   <div className="p-4 sm:p-5">
                     {/* Header bar of the table */}
-                    <div className="flex items-center justify-between mb-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
                       <div className="flex items-center gap-2">
                         <Sliders className="w-4 h-4 text-[#5B8267] dark:text-emerald-400" />
                         <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
-                          Danh sách tính năng & giới hạn sử dụng
+                          Quyền lợi & Hạn mức tính năng (Entitlements)
                         </h4>
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                          {totalEntitlements}
+                        </span>
                       </div>
-                      <span className="text-[11px] text-slate-400">
-                        Tổng cộng {visibleFeatures.length} quyền lợi
-                      </span>
+
+                      {/* Add Entitlement Button */}
+                      <button
+                        onClick={() => handleOpenAddEntitlement(tier)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors shadow-sm self-start sm:self-auto"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>Thêm quyền lợi</span>
+                      </button>
                     </div>
 
-                    {/* Features and Limits Table */}
+                    {/* Entitlements Table */}
                     <div className="bg-white dark:bg-[#151f2b] rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
                       {/* Table Column Titles */}
                       <div className="grid grid-cols-12 bg-slate-100/70 dark:bg-slate-800/50 px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200/80 dark:border-slate-800">
-                        <div className="col-span-8 sm:col-span-8 flex items-center gap-1.5">
-                          <span>Tính năng / Quyền lợi</span>
+                        <div className="col-span-12 sm:col-span-5 flex items-center gap-1.5">
+                          <span>Tính năng</span>
                         </div>
-                        <div className="col-span-4 sm:col-span-4 text-right sm:text-left flex items-center justify-end sm:justify-start">
-                          <span>Giới hạn sử dụng</span>
+                        <div className="col-span-6 sm:col-span-3 flex items-center">
+                          <span>Hạn mức & Chu kỳ</span>
+                        </div>
+                        <div className="col-span-3 sm:col-span-2 flex items-center justify-center">
+                          <span>Trạng thái</span>
+                        </div>
+                        <div className="col-span-3 sm:col-span-2 text-right flex items-center justify-end">
+                          <span>Thao tác</span>
                         </div>
                       </div>
 
-                      {/* Feature rows */}
-                      {visibleFeatures.length === 0 ? (
-                        <div className="p-6 text-center text-xs text-slate-400 italic">
-                          Chưa có tính năng nào được cấu hình cho gói này
+                      {/* Rows */}
+                      {entitlements.length === 0 ? (
+                        <div className="p-8 text-center space-y-3">
+                          <div className="w-10 h-10 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                            <Sliders className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              Chưa có quyền lợi tính năng nào được cấu hình cho gói này
+                            </p>
+                            <p className="text-[11px] text-slate-400 mt-0.5">
+                              Thêm quyền lợi để cấp hạn mức video, chat AI, trắc nghiệm cho học viên gói {tier.name}.
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => handleOpenAddEntitlement(tier)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Thêm quyền lợi đầu tiên</span>
+                          </button>
                         </div>
                       ) : (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                          {visibleFeatures.map((f, idx) => {
-                            const limitText = getFeatureLimitText(f, tier);
+                          {entitlements.map((ent, idx) => {
+                            const isToggling = togglingEntitlementId === ent.id;
+                            const limitDisplay = formatEntitlementLimit(ent);
+                            const isUnlimited = ent.limitValue === 0;
 
                             return (
                               <div
-                                key={f.id || idx}
-                                className="grid grid-cols-12 px-4 py-3 items-center hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                                key={ent.id || idx}
+                                className={cn(
+                                  "grid grid-cols-12 px-4 py-3 items-center hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors gap-y-2 sm:gap-y-0",
+                                  !ent.isEnabled && "opacity-60 bg-slate-50/40 dark:bg-slate-900/30"
+                                )}
                               >
-                                {/* Left Column: Feature name & checkmark */}
-                                <div className="col-span-8 sm:col-span-8 flex items-center gap-2.5 pr-2">
-                                  <div className="w-5 h-5 rounded-md bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center shrink-0">
-                                    <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 stroke-[2.5]" />
+                                {/* Column 1: Feature name & Code & Description */}
+                                <div className="col-span-12 sm:col-span-5 flex items-start gap-2.5 pr-2">
+                                  <div
+                                    className={cn(
+                                      "w-6 h-6 rounded-md flex items-center justify-center shrink-0 mt-0.5",
+                                      ent.isEnabled
+                                        ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-400"
+                                        : "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                                    )}
+                                  >
+                                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                                   </div>
+
                                   <div className="min-w-0">
-                                    <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
-                                      {f.text}
-                                    </span>
-                                    {f.isHighlighted && (
-                                      <span className="ml-2 inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/70 dark:border-amber-800/40">
-                                        Nổi bật
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                        {ent.feature?.name || "Tính năng"}
                                       </span>
+                                      {ent.feature?.code && (
+                                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20">
+                                          {ent.feature.code}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {ent.feature?.description && (
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                        {ent.feature.description}
+                                      </p>
                                     )}
                                   </div>
                                 </div>
 
-                                {/* Right Column: Limit badge/text */}
-                                <div className="col-span-4 sm:col-span-4 flex items-center justify-end sm:justify-start">
+                                {/* Column 2: Limit badge / text */}
+                                <div className="col-span-6 sm:col-span-3 flex items-center">
                                   <span
                                     className={cn(
                                       "inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-mono font-semibold",
-                                      limitText.toLowerCase().includes("không giới hạn") ||
-                                        limitText.toLowerCase().includes("vô hạn") ||
-                                        limitText.toLowerCase().includes("đầy đủ")
+                                      isUnlimited
                                         ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50"
-                                        : limitText.toLowerCase().includes("có sẵn") ||
-                                          limitText.toLowerCase().includes("tiêu chuẩn")
-                                        ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                                         : "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50"
                                     )}
                                   >
-                                    {limitText}
+                                    {limitDisplay}
                                   </span>
+                                </div>
+
+                                {/* Column 3: Status Toggle Switch */}
+                                <div className="col-span-3 sm:col-span-2 flex items-center justify-center">
+                                  <button
+                                    onClick={() => handleToggleEntitlementClick(tier.id, ent)}
+                                    disabled={isToggling}
+                                    title={ent.isEnabled ? "Nhấn để tạm tắt quyền lợi" : "Nhấn để kích hoạt"}
+                                    className={cn(
+                                      "inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold transition-all border",
+                                      ent.isEnabled
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100"
+                                        : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:bg-slate-200"
+                                    )}
+                                  >
+                                    {isToggling ? (
+                                      <Loader2 className="w-3 h-3 animate-spin text-slate-500" />
+                                    ) : ent.isEnabled ? (
+                                      <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                    ) : (
+                                      <ShieldAlert className="w-3 h-3 text-slate-400" />
+                                    )}
+                                    <span>{ent.isEnabled ? "Bật" : "Tắt"}</span>
+                                  </button>
+                                </div>
+
+                                {/* Column 4: Edit & Delete actions */}
+                                <div className="col-span-3 sm:col-span-2 flex items-center justify-end gap-1.5">
+                                  <button
+                                    onClick={() => handleOpenEditEntitlement(tier, ent)}
+                                    title="Chỉnh sửa hạn mức quyền lợi"
+                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  <button
+                                    onClick={() => handleDeleteEntitlementClick(tier.id, ent)}
+                                    title="Xóa quyền lợi này khỏi gói"
+                                    className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/50 text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
                                 </div>
                               </div>
                             );
@@ -344,6 +562,19 @@ export function SubscriptionTierCards({
           </div>
         );
       })}
+
+      {/* Entitlement Add / Edit Modal */}
+      <EntitlementModal
+        isOpen={entitlementModalState.isOpen}
+        planId={entitlementModalState.planId}
+        planName={entitlementModalState.planName}
+        entitlement={entitlementModalState.entitlement}
+        existingFeatureIds={entitlementModalState.existingFeatureIds}
+        onClose={() =>
+          setEntitlementModalState((prev) => ({ ...prev, isOpen: false }))
+        }
+        onSave={handleSaveEntitlement}
+      />
     </div>
   );
 }
