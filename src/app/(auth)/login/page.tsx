@@ -7,7 +7,7 @@ import { Eye, EyeOff, Moon, Sun, AlertCircle } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { authApi, profileApi, getAccessToken } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
-import { AxiosError } from "axios";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 /**
  * Trích xuất an toàn payload từ JWT token
@@ -147,12 +147,10 @@ export default function LoginPage() {
       const targetUrl = await determineRedirectUrl(loginRes);
       router.push(targetUrl);
     } catch (err: unknown) {
-      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
-      const msg =
-        axiosError.response?.data?.message ||
-        axiosError.response?.data?.title ||
-        axiosError.response?.data?.error ||
-        "Email hoặc mật khẩu không chính xác. Vui lòng thử lại!";
+      const msg = getApiErrorMessage(
+        err,
+        "Email hoặc mật khẩu không chính xác. Vui lòng thử lại!"
+      );
       setErrorMessage(msg);
     } finally {
       setIsLoading(false);

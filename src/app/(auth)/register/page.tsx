@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Moon, Sun, AlertCircle } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { authApi } from "@/api";
-import { AxiosError } from "axios";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -88,12 +88,10 @@ export default function RegisterPage() {
         `/verify-email?email=${encodeURIComponent(email.trim())}&name=${encodeURIComponent(name.trim())}`
       );
     } catch (err: unknown) {
-      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
-      const msg =
-        axiosError.response?.data?.message ||
-        axiosError.response?.data?.title ||
-        axiosError.response?.data?.error ||
-        "Đăng ký không thành công. Vui lòng kiểm tra lại thông tin hoặc thử lại sau!";
+      const msg = getApiErrorMessage(
+        err,
+        "Đăng ký không thành công. Vui lòng kiểm tra lại thông tin hoặc thử lại sau!"
+      );
       setErrorMessage(msg);
     } finally {
       setIsLoading(false);
