@@ -5,8 +5,81 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Moon, Sun, AlertCircle } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
-import { authApi, getAccessToken } from "@/api";
+import { authApi, profileApi, getAccessToken } from "@/api";
+import { LearnerProfileResponse } from "@/types/profile";
 import { AxiosError } from "axios";
+
+/**
+ * Trích xuất an toàn payload từ JWT token
+ */
+function decodeJwtPayload(token: string): Record<string, any> | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join("")
+    );
+    return JSON.parse(jsonPayload);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Xác định trang đích dựa trên vai trò (Role) của người dùng:
+ * - Admin -> /admin
+ * - Curator -> /curator/videos
+ * - Learner / Khác -> /video_library
+ */
+async function determineRedirectUrl(loginResponse?: any): Promise<string> {
+  const token = getAccessToken();
+
+  // 1. Kiểm tra role từ loginResponse (nếu có user object)
+  const user = loginResponse?.user || loginResponse?.data?.user || loginResponse?.data;
+  let role =
+    user?.role?.code ||
+    user?.role?.name ||
+    (typeof user?.role === "string" ? user.role : "") ||
+    loginResponse?.role ||
+    "";
+
+  // 2. Nếu chưa tìm thấy role trong response, giải mã claims từ token JWT
+  if (!role && token) {
+    const payload = decodeJwtPayload(token);
+    if (payload) {
+      role =
+        payload.role ||
+        payload.Role ||
+        payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] ||
+        (Array.isArray(payload.roles) ? payload.roles[0] : "") ||
+        "";
+    }
+  }
+
+  // 3. Nếu vẫn chưa có, gọi profileApi.getProfile() để lấy profile chính xác từ máy chủ
+  if (!role && token) {
+    try {
+      const profile = await profileApi.getProfile<LearnerProfileResponse>();
+      role = profile?.role?.code || profile?.role?.name || (profile as any)?.role || "";
+    } catch {
+      // Bỏ qua lỗi fallback
+    }
+  }
+
+  const normalized = String(role).toLowerCase();
+  if (normalized.includes("admin")) {
+    return "/admin";
+  }
+  if (normalized.includes("curator")) {
+    return "/curator/videos";
+  }
+  return "/video_library";
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,10 +96,12 @@ export default function LoginPage() {
       const isDarkMode = document.documentElement.classList.contains("dark");
       setIsDark(isDarkMode);
 
-      // Nếu người dùng đã đăng nhập trước đó -> tự động vào thẳng kho video
+      // Nếu người dùng đã đăng nhập trước đó -> điều hướng đến đúng phân hệ theo vai trò
       const token = getAccessToken();
       if (token) {
-        router.replace("/video_library");
+        determineRedirectUrl().then((targetUrl) => {
+          router.replace(targetUrl);
+        });
       }
     }
   }, [router]);
@@ -63,13 +138,14 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      await authApi.login({
+      const loginRes = await authApi.login({
         email: email.trim(),
         password,
       });
 
-      // Đăng nhập thành công -> chuyển sang Kho Video
-      router.push("/video_library");
+      // Đăng nhập thành công -> chuyển sang phân hệ tương ứng với vai trò của tài khoản
+      const targetUrl = await determineRedirectUrl(loginRes);
+      router.push(targetUrl);
     } catch (err: unknown) {
       const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
       const msg =
