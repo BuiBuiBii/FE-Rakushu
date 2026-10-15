@@ -85,6 +85,8 @@ function PaymentCheckoutContent() {
 
   // Payment processing states
   const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
+  const [isCancelling, setIsCancelling] = useState<boolean>(false);
+  const [isRetrying, setIsRetrying] = useState<boolean>(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [currentPaymentId, setCurrentPaymentId] = useState<string | null>(() => {
     if (typeof window !== "undefined") {
@@ -420,14 +422,15 @@ function PaymentCheckoutContent() {
             ""
           ).toLowerCase();
 
-          // Nếu backend thông báo Payment đã expired hoặc không hợp lệ:
+          // Nếu backend thông báo Payment đã expired, cancelled hoặc không hợp lệ:
           // Xóa và tạo một Payment mới sạch sẽ
           if (
             errDetail.includes("expire") ||
+            errDetail.includes("cancel") ||
             errDetail.includes("invalid") ||
             createTxErr.response?.status === 400
           ) {
-            console.log("Payment đã expired hoặc không hợp lệ, tự động tạo mới Payment...");
+            console.log("Payment đã expired/cancelled hoặc không hợp lệ, tự động tạo mới Payment...");
             paymentId = await paymentApi.createPayment({ planId: selectedPlan.id });
             setCurrentPaymentId(paymentId);
             if (typeof window !== "undefined") {
@@ -517,6 +520,96 @@ function PaymentCheckoutContent() {
     } else {
       // Phương thức khác nếu chưa kết nối cổng
       setPaymentError("Phương thức này đang bảo trì. Vui lòng chọn cổng thanh toán VNPay.");
+    }
+  };
+
+  // Cancel current active payment
+  const handleCancelPayment = async () => {
+    if (isCancelling) return;
+
+    const confirmed = window.confirm("Bạn có chắc chắn muốn hủy phiên thanh toán này?");
+    if (!confirmed) return;
+
+    setIsCancelling(true);
+    try {
+      let paymentId =
+        currentPaymentId ||
+        (typeof window !== "undefined"
+          ? localStorage.getItem("rakushu_active_payment_id")
+          : null);
+
+      if (!paymentId) {
+        try {
+          const subData = await subscriptionApi.getMySubscriptions();
+          const pendingSub = subData.items?.find((s) => {
+            const sStatus = (s.status || "").toLowerCase();
+            const pStatus = (s.payment?.status || "").toLowerCase();
+            return (
+              s.payment?.id &&
+              (sStatus === "pending" ||
+                pStatus === "pending" ||
+                pStatus === "inprocess")
+            );
+          });
+          if (pendingSub?.payment?.id) {
+            paymentId = pendingSub.payment.id;
+          }
+        } catch (subErr) {
+          console.warn("Không thể tra cứu pending subscription:", subErr);
+        }
+      }
+
+      if (paymentId) {
+        console.log("Đang gọi cancelPayment cho paymentId:", paymentId);
+        try {
+          await paymentApi.cancelPayment({ paymentId });
+          console.log("Đã hủy payment thành công trên backend.");
+        } catch (cancelErr: any) {
+          console.warn(
+            "Backend cancelPayment warning (có thể đã bị hủy trước đó):",
+            cancelErr?.response?.data || cancelErr
+          );
+        }
+      }
+    } catch (err) {
+      console.error("Lỗi khi hủy thanh toán:", err);
+    } finally {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("rakushu_active_payment_id");
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+      setCurrentPaymentId(null);
+      setCompletedOrder(null);
+      setPaymentError(null);
+      setIsProcessingPayment(false);
+      setIsRetrying(false);
+      setIsCancelling(false);
+      setDirection(-1);
+      setCurrentStep("payment");
+    }
+  };
+
+  // Retry transaction cleanly
+  const handleRetryTransaction = async () => {
+    if (isRetrying) return;
+    setIsRetrying(true);
+    setPaymentError(null);
+
+    // Xóa ngay vnp_* query params để không trigger lại failure effect
+    if (typeof window !== "undefined") {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+
+    setCompletedOrder(null);
+    setDirection(-1);
+    setCurrentStep("payment");
+
+    try {
+      await handleProceedToPayment();
+    } catch (err) {
+      console.error("Lỗi khi thanh toán lại:", err);
+    } finally {
+      setIsRetrying(false);
     }
   };
 
@@ -658,6 +751,8 @@ function PaymentCheckoutContent() {
                     onBillingCycleChange={setBillingCycle}
                     onApplyVoucher={setAppliedVoucher}
                     plans={plans}
+                    onCancelOrder={currentPaymentId ? handleCancelPayment : undefined}
+                    isCancelling={isCancelling}
                   />
                 </div>
               </motion.div>
@@ -679,14 +774,10 @@ function PaymentCheckoutContent() {
                   ) : (
                     <CheckoutFailureView
                       orderSummary={completedOrder}
-                      onRetry={() => {
-                        setDirection(-1);
-                        setCurrentStep("payment");
-                        // Tự động kết nối lại cổng VNPay
-                        setTimeout(() => {
-                          handleProceedToPayment();
-                        }, 150);
-                      }}
+                      onRetry={handleRetryTransaction}
+                      onCancel={handleCancelPayment}
+                      isRetrying={isRetrying}
+                      isCancelling={isCancelling}
                     />
                   )
                 ) : (
