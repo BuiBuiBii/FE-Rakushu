@@ -62,6 +62,15 @@ export const paymentApi = {
   },
 
   /**
+   * Lấy danh sách lịch sử giao dịch / thanh toán của người dùng hiện tại
+   * GET /api/payments/me
+   */
+  getMyPayments: async (params?: Record<string, any>): Promise<any> => {
+    const response = await axiosClient.get("/api/payments/me", { params });
+    return response.data?.data || response.data;
+  },
+
+  /**
    * Hủy phiên thanh toán (Cancels the specified payment)
    * PATCH /api/payments/status/cancelled
    * Body: { paymentId: string }
