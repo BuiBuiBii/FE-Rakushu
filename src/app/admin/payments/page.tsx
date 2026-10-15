@@ -1,0 +1,862 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
+import {
+  Receipt,
+  Search,
+  ArrowUpDown,
+  CheckCircle2,
+  Clock,
+  RotateCcw,
+  XCircle,
+  AlertCircle,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Eye,
+  ExternalLink,
+  Copy,
+  Check,
+  CreditCard,
+  User,
+  Package,
+  Calendar,
+  X,
+  Download,
+  Filter,
+  TrendingUp,
+} from "lucide-react";
+import {
+  AdminPaymentItem,
+  AdminPaymentsResponse,
+  TransactionItem,
+} from "@/types/payment";
+import { paymentApi } from "@/api/payment.api";
+
+export default function AdminPaymentsPage() {
+  const [mounted, setMounted] = useState<boolean>(false);
+  const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
+  const [pageNumber, setPageNumber] = useState<number>(1);
+  const [pageSize] = useState<number>(10);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [hasPreviousPage, setHasPreviousPage] = useState<boolean>(false);
+  const [hasNextPage, setHasNextPage] = useState<boolean>(false);
+
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"date_desc" | "date_asc" | "amount_desc">("date_desc");
+  const [isSortOpen, setIsSortOpen] = useState<boolean>(false);
+
+  // Detail Modal State
+  const [selectedPayment, setSelectedPayment] = useState<AdminPaymentItem | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    if (selectedPayment) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [selectedPayment]);
+
+  // Fetch payments from backend
+  const fetchPayments = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await paymentApi.getAllPayments({
+        pageNumber,
+        pageSize,
+        status: statusFilter !== "all" ? statusFilter : undefined,
+        search: searchQuery.trim() || undefined,
+      });
+
+      const items = res?.items || [];
+      setPayments(items);
+      setPageNumber(res?.pageNumber || 1);
+      setTotalPages(res?.totalPages || 1);
+      setTotalCount(res?.totalCount || items.length);
+      setHasPreviousPage(Boolean(res?.hasPreviousPage));
+      setHasNextPage(Boolean(res?.hasNextPage));
+    } catch (err: any) {
+      console.error("Failed to load admin payments:", err);
+      setError("Không thể kết nối đến máy chủ để tải lịch sử thanh toán. Vui lòng thử lại.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [pageNumber, pageSize, statusFilter, searchQuery]);
+
+  useEffect(() => {
+    fetchPayments();
+  }, [fetchPayments]);
+
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const renderStatusBadge = (status?: string) => {
+    const s = (status || "").toLowerCase();
+    if (s === "completed" || s === "success" || s === "paid") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          Thành công
+        </span>
+      );
+    }
+    if (s === "pending" || s === "processing") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/40">
+          <Clock className="w-3.5 h-3.5" />
+          Đang xử lý
+        </span>
+      );
+    }
+    if (s === "cancelled" || s === "canceled") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/40">
+          <XCircle className="w-3.5 h-3.5" />
+          Đã hủy
+        </span>
+      );
+    }
+    if (s === "expired") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+          <RotateCcw className="w-3.5 h-3.5" />
+          Hết hạn
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+        <AlertCircle className="w-3.5 h-3.5" />
+        {status || "Chưa xác định"}
+      </span>
+    );
+  };
+
+  // Sort
+  const sortedPayments = [...payments].sort((a, b) => {
+    if (sortBy === "amount_desc") {
+      return b.amount - a.amount;
+    }
+    if (sortBy === "date_asc") {
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  // Calculate local quick KPIs
+  const totalRevenue = payments
+    .filter((i) => {
+      const s = (i.status || "").toLowerCase();
+      return s === "completed" || s === "success" || s === "paid";
+    })
+    .reduce((sum, i) => sum + (i.amount || 0), 0);
+
+  const completedCount = payments.filter((i) => {
+    const s = (i.status || "").toLowerCase();
+    return s === "completed" || s === "success" || s === "paid";
+  }).length;
+
+  const pendingCount = payments.filter((i) => {
+    const s = (i.status || "").toLowerCase();
+    return s === "pending" || s === "processing";
+  }).length;
+
+  // Export CSV
+  const handleExportCsv = () => {
+    if (payments.length === 0) {
+      alert("Không có dữ liệu đơn hàng để xuất CSV.");
+      return;
+    }
+
+    const headers = [
+      "Mã đơn",
+      "Gói học",
+      "Học viên",
+      "Email",
+      "Số tiền",
+      "Tiền tệ",
+      "Trạng thái",
+      "Thời gian tạo",
+    ];
+    const rows = payments.map((p) => [
+      `"${p.id}"`,
+      `"${p.plan?.name || p.plan?.code || ""}"`,
+      `"${p.user?.fullName || ""}"`,
+      `"${p.user?.email || ""}"`,
+      `"${p.amount || 0}"`,
+      `"${p.currency || "VND"}"`,
+      `"${p.status || ""}"`,
+      `"${p.createdAt || ""}"`,
+    ]);
+
+    const csvContent =
+      "data:text/csv;charset=utf-8,\uFEFF" +
+      [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute(
+      "download",
+      `lich_su_thanh_toan_${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="space-y-6 pb-12 animate-fadeIn max-w-[1400px] mx-auto">
+      {/* 1. Page Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-sm">
+              <Receipt className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Lịch sử thanh toán & Đơn hàng
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                Quản lý toàn bộ giao dịch thanh toán của học viên qua cổng VNPay
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={fetchPayments}
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
+            <span>Làm mới</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <span>Xuất CSV</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Top Metric KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Total Revenue */}
+        <div className="rounded-3xl bg-gradient-to-br from-[#5B8267] via-[#4d7258] to-[#3a5843] p-5 text-white shadow-lg shadow-[#5B8267]/20 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-white/80">Doanh thu trang này</span>
+            <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4 text-white" />
+            </div>
+          </div>
+          <div className="my-3">
+            <div className="text-2xl font-black tracking-tight">
+              {new Intl.NumberFormat("vi-VN", {
+                style: "currency",
+                currency: "VND",
+              }).format(totalRevenue)}
+            </div>
+          </div>
+          <div className="text-[11px] text-white/70">
+            Từ các đơn đã thanh toán thành công
+          </div>
+        </div>
+
+        {/* KPI 2: Total Orders */}
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">Tổng số đơn hàng</span>
+            <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center">
+              <Receipt className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="my-3">
+            <div className="text-2xl font-black text-slate-900 dark:text-white">
+              {totalCount.toLocaleString("vi-VN")}
+            </div>
+          </div>
+          <div className="text-[11px] text-slate-400">
+            Toàn bộ phiên thanh toán hệ thống
+          </div>
+        </div>
+
+        {/* KPI 3: Completed Orders */}
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">Đơn thành công</span>
+            <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="my-3">
+            <div className="text-2xl font-black text-[#5B8267] dark:text-emerald-400">
+              {completedCount}
+            </div>
+          </div>
+          <div className="text-[11px] text-slate-400">
+            Gói học đã được kích hoạt
+          </div>
+        </div>
+
+        {/* KPI 4: Pending / Failed */}
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">Đang chờ xử lý</span>
+            <div className="w-9 h-9 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center">
+              <Clock className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="my-3">
+            <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
+              {pendingCount}
+            </div>
+          </div>
+          <div className="text-[11px] text-slate-400">
+            Chờ học viên hoàn tất tại VNPay
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Main Data Card: Filter Bar + Table */}
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 sm:p-6 shadow-sm">
+        {/* Controls Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+          {/* Status Tabs */}
+          <div className="flex items-center bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl text-xs font-medium overflow-x-auto no-scrollbar">
+            {[
+              { id: "all", label: "Tất cả đơn" },
+              { id: "completed", label: "Thành công" },
+              { id: "pending", label: "Đang chờ" },
+              { id: "cancelled", label: "Đã hủy" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.id);
+                  setPageNumber(1);
+                }}
+                className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all ${
+                  statusFilter === tab.id
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold"
+                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Search Box */}
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm mã đơn, gói, học viên..."
+                className="w-full pl-9 pr-4 py-2 text-xs rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
+              />
+            </div>
+
+            {/* Sort Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsSortOpen(!isSortOpen)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                <span>
+                  {sortBy === "date_desc"
+                    ? "Mới nhất"
+                    : sortBy === "amount_desc"
+                    ? "Giá trị cao"
+                    : "Cũ nhất"}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                    isSortOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {isSortOpen && (
+                <div className="absolute right-0 mt-1.5 w-40 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-20">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortBy("date_desc");
+                      setIsSortOpen(false);
+                    }}
+                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${
+                      sortBy === "date_desc"
+                        ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    Mới nhất
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortBy("amount_desc");
+                      setIsSortOpen(false);
+                    }}
+                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${
+                      sortBy === "amount_desc"
+                        ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    Giá trị cao nhất
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortBy("date_asc");
+                      setIsSortOpen(false);
+                    }}
+                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${
+                      sortBy === "date_asc"
+                        ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    Cũ nhất
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Error Alert */}
+        {error && (
+          <div className="mb-4 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchPayments}
+              className="font-semibold underline hover:text-amber-900 ml-2"
+            >
+              Thử lại
+            </button>
+          </div>
+        )}
+
+        {/* Payments Table */}
+        <div className="overflow-x-auto -mx-5 sm:-mx-6">
+          <table className="w-full text-left border-collapse min-w-[880px]">
+            <thead>
+              <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                <th className="py-3 px-6">Gói học</th>
+                <th className="py-3 px-4">Mã thanh toán</th>
+                <th className="py-3 px-4">Thời gian</th>
+                <th className="py-3 px-4">Học viên</th>
+                <th className="py-3 px-4">Chu kỳ</th>
+                <th className="py-3 px-4">Trạng thái</th>
+                <th className="py-3 px-4">Cổng</th>
+                <th className="py-3 px-6 text-right">Tổng tiền</th>
+                <th className="py-3 px-6 text-center">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={9} className="py-16 text-center text-slate-400">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <RefreshCw className="w-6 h-6 animate-spin text-[#5B8267]" />
+                      <span className="font-medium text-xs">Đang tải lịch sử thanh toán...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : sortedPayments.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-16 text-center text-slate-400">
+                    <Receipt className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
+                    Không tìm thấy dữ liệu đơn hàng nào phù hợp.
+                  </td>
+                </tr>
+              ) : (
+                sortedPayments.map((payment) => {
+                  const planName = payment.plan?.name || payment.plan?.code || "Gói học";
+                  const customerName = payment.user?.fullName || "Chưa cập nhật";
+                  const customerEmail = payment.user?.email || "Không có email";
+                  const dateStr = payment.createdAt
+                    ? new Date(payment.createdAt).toLocaleDateString("vi-VN", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "---";
+                  const formattedAmount = new Intl.NumberFormat("vi-VN", {
+                    style: "currency",
+                    currency: payment.currency || "VND",
+                  }).format(payment.amount);
+
+                  const activeTxn = payment.transactions?.[0];
+
+                  return (
+                    <tr
+                      key={payment.id}
+                      className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                    >
+                      {/* Plan */}
+                      <td className="py-4 px-6 font-semibold text-slate-900 dark:text-white">
+                        <div className="flex items-center gap-2">
+                          <span>{planName}</span>
+                          {payment.plan?.code && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 uppercase">
+                              {payment.plan.code}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Payment ID */}
+                      <td className="py-4 px-4 font-mono text-slate-500 dark:text-slate-400 text-[11px]">
+                        <div className="flex items-center gap-1.5">
+                          <span title={payment.id}>{payment.id.slice(0, 8)}...</span>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(payment.id, payment.id)}
+                            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                            title="Sao chép ID"
+                          >
+                            {copiedId === payment.id ? (
+                              <Check className="w-3 h-3 text-[#5B8267]" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
+                      </td>
+
+                      {/* Date */}
+                      <td className="py-4 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {dateStr}
+                      </td>
+
+                      {/* Learner */}
+                      <td className="py-4 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center font-bold text-[10px]">
+                            {customerName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="font-medium text-slate-800 dark:text-slate-200 max-w-[140px] truncate">
+                              {customerName}
+                            </div>
+                            <div className="text-[11px] text-slate-400 max-w-[140px] truncate">
+                              {customerEmail}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Billing Cycle */}
+                      <td className="py-4 px-4 text-slate-600 dark:text-slate-300">
+                        {payment.plan?.billingCycle === "Monthly"
+                          ? "Hàng tháng"
+                          : payment.plan?.billingCycle === "Yearly"
+                          ? "Hàng năm"
+                          : payment.plan?.billingCycle || "Theo tháng"}
+                      </td>
+
+                      {/* Status */}
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        {renderStatusBadge(payment.status)}
+                      </td>
+
+                      {/* Gateway */}
+                      <td className="py-4 px-4 text-slate-600 dark:text-slate-300 font-mono text-[11px]">
+                        {activeTxn?.provider || "VNPAY"}
+                      </td>
+
+                      {/* Amount */}
+                      <td className="py-4 px-6 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                        {formattedAmount}
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-4 px-6 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPayment(payment)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-[#5B8267]/10 dark:bg-slate-800 dark:hover:bg-emerald-950/40 text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-emerald-400 font-semibold transition-colors"
+                          title="Xem chi tiết giao dịch"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Chi tiết</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
+          <div>
+            Trang <span className="font-semibold text-slate-800 dark:text-slate-200">{pageNumber}</span> /{" "}
+            <span className="font-semibold text-slate-800 dark:text-slate-200">{totalPages || 1}</span> (Tổng cộng{" "}
+            <span className="font-semibold text-slate-800 dark:text-slate-200">{totalCount}</span> giao dịch)
+          </div>
+
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            <button
+              type="button"
+              disabled={!hasPreviousPage || pageNumber <= 1 || isLoading}
+              onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed font-medium"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Trang trước</span>
+            </button>
+            <button
+              type="button"
+              disabled={!hasNextPage || pageNumber >= totalPages || isLoading}
+              onClick={() => setPageNumber((p) => p + 1)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed font-medium"
+            >
+              <span>Trang sau</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Payment & Transaction Details Modal */}
+      {mounted &&
+        selectedPayment &&
+        createPortal(
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedPayment(null);
+            }}
+            className="fixed inset-0 z-[9999] w-screen h-screen bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-fadeIn"
+          >
+            <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7">
+              {/* Header */}
+              <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                      Chi tiết đơn thanh toán
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      ID: {selectedPayment.id}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPayment(null)}
+                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="py-5 space-y-5 text-xs">
+                {/* Status and Amount Banner */}
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] text-slate-400 font-medium">Trạng thái thanh toán</div>
+                    <div className="mt-1">{renderStatusBadge(selectedPayment.status)}</div>
+                  </div>
+                  <div className="sm:text-right">
+                    <div className="text-[11px] text-slate-400 font-medium">Tổng số tiền</div>
+                    <div className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+                      {new Intl.NumberFormat("vi-VN", {
+                        style: "currency",
+                        currency: selectedPayment.currency || "VND",
+                      }).format(selectedPayment.amount)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Learner & Plan Details */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* User Info */}
+                  <div className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-2">
+                    <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200 text-xs">
+                      <User className="w-4 h-4 text-[#5B8267]" />
+                      <span>Thông tin học viên</span>
+                    </div>
+                    <div className="text-slate-600 dark:text-slate-400 space-y-1 pt-1">
+                      <div>
+                        <span className="text-slate-400">Họ và tên:</span>{" "}
+                        <strong className="text-slate-800 dark:text-slate-200">
+                          {selectedPayment.user?.fullName || "Chưa cập nhật"}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Email:</span>{" "}
+                        <span className="font-mono">{selectedPayment.user?.email || "Không có"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">User ID:</span>{" "}
+                        <span className="font-mono text-[10px]">{selectedPayment.user?.id}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Plan Info */}
+                  <div className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-2">
+                    <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200 text-xs">
+                      <Package className="w-4 h-4 text-[#5B8267]" />
+                      <span>Thông tin gói học</span>
+                    </div>
+                    <div className="text-slate-600 dark:text-slate-400 space-y-1 pt-1">
+                      <div>
+                        <span className="text-slate-400">Tên gói:</span>{" "}
+                        <strong className="text-slate-800 dark:text-slate-200">
+                          {selectedPayment.plan?.name || selectedPayment.plan?.code || "N/A"}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Mã gói:</span>{" "}
+                        <span className="font-mono uppercase font-bold text-[#5B8267]">
+                          {selectedPayment.plan?.code}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Chu kỳ:</span>{" "}
+                        <span>{selectedPayment.plan?.billingCycle || "Hàng tháng"}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Transactions List */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-[#5B8267]" />
+                      <span>Lịch sử các phiên giao dịch VNPay ({selectedPayment.transactions?.length || 0})</span>
+                    </h4>
+                  </div>
+
+                  {(!selectedPayment.transactions || selectedPayment.transactions.length === 0) ? (
+                    <div className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800 text-center text-slate-400">
+                      Chưa có giao dịch chi tiết nào được ghi nhận cho đơn này.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {selectedPayment.transactions.map((txn: TransactionItem, idx: number) => (
+                        <div
+                          key={txn.id || idx}
+                          className="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
+                              {txn.provider} • TxnRef: {txn.txnRef || "N/A"}
+                            </span>
+                            {renderStatusBadge(txn.status)}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-500">
+                            <div>
+                              <span>Mã GD VNPay (transactionNo): </span>
+                              <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+                                {txn.transactionNo || "Chưa có (Sandbox/Đang chờ)"}
+                              </span>
+                            </div>
+                            <div>
+                              <span>Số tiền: </span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                {new Intl.NumberFormat("vi-VN", {
+                                  style: "currency",
+                                  currency: txn.currency || "VND",
+                                }).format(txn.amount)}
+                              </span>
+                            </div>
+                            <div>
+                              <span>Thời gian tạo: </span>
+                              <span>{txn.createdAt ? new Date(txn.createdAt).toLocaleString("vi-VN") : "---"}</span>
+                            </div>
+                            <div>
+                              <span>Hết hạn lúc: </span>
+                              <span>{txn.expiredAt ? new Date(txn.expiredAt).toLocaleString("vi-VN") : "---"}</span>
+                            </div>
+                          </div>
+
+                          {txn.url && (
+                            <div className="pt-1">
+                              <a
+                                href={txn.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5B8267] hover:underline"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>Mở cổng thanh toán VNPay Sandbox</span>
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPayment(null)}
+                  className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold transition-colors"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}

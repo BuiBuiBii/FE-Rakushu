@@ -5,6 +5,8 @@ import {
   CreateTransactionRequest,
   TransactionItem,
   PaymentDetailResponse,
+  AdminPaymentsResponse,
+  GetAdminPaymentsParams,
 } from "@/types/payment";
 
 export const paymentApi = {
@@ -81,5 +83,16 @@ export const paymentApi = {
       data
     );
     return response.data;
+  },
+
+  /**
+   * Lấy danh sách thanh toán của toàn bộ hệ thống (Admin)
+   * GET /api/payments
+   */
+  getAllPayments: async (
+    params?: GetAdminPaymentsParams
+  ): Promise<AdminPaymentsResponse> => {
+    const response = await axiosClient.get("/api/payments", { params });
+    return response.data?.data || response.data;
   },
 };

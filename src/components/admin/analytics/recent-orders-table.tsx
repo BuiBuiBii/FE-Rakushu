@@ -123,11 +123,10 @@ export function RecentOrdersTable() {
                     setSortBy("date");
                     setIsSortOpen(false);
                   }}
-                  className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${
-                    sortBy === "date"
+                  className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${sortBy === "date"
                       ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
                       : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                  }`}
+                    }`}
                 >
                   Mới nhất
                 </button>
@@ -137,11 +136,10 @@ export function RecentOrdersTable() {
                     setSortBy("amount");
                     setIsSortOpen(false);
                   }}
-                  className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${
-                    sortBy === "amount"
+                  className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${sortBy === "amount"
                       ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
                       : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                  }`}
+                    }`}
                 >
                   Giá trị cao nhất
                 </button>
@@ -187,9 +185,8 @@ export function RecentOrdersTable() {
                 return (
                   <tr
                     key={order.id}
-                    className={`transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${
-                      isChecked ? "bg-[#5B8267]/5" : ""
-                    }`}
+                    className={`transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${isChecked ? "bg-[#5B8267]/5" : ""
+                      }`}
                   >
                     <td className="py-4 px-6">
                       <input

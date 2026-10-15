@@ -91,3 +91,50 @@ export interface PaymentDetailResponse {
   updatedAt?: string;
   transactions?: TransactionItem[];
 }
+
+export interface AdminPaymentUser {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+export interface AdminPaymentPlan {
+  id: string;
+  code: string;
+  name: string;
+  japaneseName: string;
+  price: number;
+  currency: string;
+  billingCycle: string;
+  isActive: boolean;
+  description: string;
+}
+
+export interface AdminPaymentItem {
+  id: string;
+  user?: AdminPaymentUser;
+  plan?: AdminPaymentPlan;
+  amount: number;
+  currency: string;
+  status: string;
+  expiredAt: string;
+  createdAt: string;
+  updatedAt: string;
+  transactions?: TransactionItem[];
+}
+
+export interface AdminPaymentsResponse {
+  items: AdminPaymentItem[];
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+export interface GetAdminPaymentsParams {
+  pageNumber?: number;
+  pageSize?: number;
+  status?: string;
+  search?: string;
+}
