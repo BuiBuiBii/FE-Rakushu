@@ -3,6 +3,8 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
+import { LogoIcon } from "@/components/ui/logo";
+
 interface SidebarHeaderProps {
   isCollapsed: boolean;
   onToggleCollapse: () => void;
@@ -18,11 +20,11 @@ export function SidebarHeader({
       <button
         type="button"
         onClick={onToggleCollapse}
-        className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25 hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+        className="w-11 h-11 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0 p-0.5"
         title={isCollapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
         aria-label="Thanh điều hướng"
       >
-        楽
+        <LogoIcon className="w-10 h-10" />
       </button>
 
       {/* Brand Title & Subtitle (Trượt mở mượt mà, không rớt dòng) */}

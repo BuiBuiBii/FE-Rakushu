@@ -39,4 +39,6 @@ next-env.d.ts
 /rakushu-ai-service/
 /tài liệu/
 /extracted_images/
+/.agents/
+GEMINI.md
 

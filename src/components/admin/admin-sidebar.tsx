@@ -13,6 +13,7 @@ import {
   Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { LogoIcon } from "@/components/ui/logo";
 
 export function AdminSidebar() {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -70,8 +71,8 @@ export function AdminSidebar() {
         {isCollapsed ? (
           <div className="flex flex-col items-center gap-3 w-full">
             {/* Centered Logo */}
-            <div className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25">
-              楽
+            <div className="w-11 h-11 flex items-center justify-center shrink-0 p-0.5">
+              <LogoIcon className="w-10 h-10" />
             </div>
             {/* Centered Expand Button */}
             <button
@@ -88,8 +89,8 @@ export function AdminSidebar() {
         ) : (
           <div className="flex items-center justify-between pb-3">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25 shrink-0">
-                楽
+              <div className="w-11 h-11 flex items-center justify-center shrink-0 p-0.5">
+                <LogoIcon className="w-10 h-10" />
               </div>
               <div className="flex flex-col">
                 <span className="text-base font-extrabold text-white tracking-tight leading-snug">

@@ -12,6 +12,11 @@ const hanken = Hanken_Grotesk({
 export const metadata: Metadata = {
   title: "Học qua video | 楽習 Rakushu - Japanese Immersion",
   description: "Nền tảng thụ đắc tiếng Nhật qua video tương tác thông minh, Furigana và SRS",
+  icons: {
+    icon: "/logo-light.svg",
+    shortcut: "/logo-light.svg",
+    apple: "/logo-light.svg",
+  },
 };
 
 export default function RootLayout({

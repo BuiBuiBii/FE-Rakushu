@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   Layers,
   ListVideo,
-  BookOpen,
   Tv,
   BrainCircuit,
   AlertCircle,
@@ -40,20 +39,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
   {
     id: "srs-hub",
     label: "Ôn tập SRS (SM-2)",
-    subtitle: "Chọn từ & Thuật toán",
+    subtitle: "Trung tâm Ôn tập",
     href: "/srs",
     icon: BrainCircuit,
     badge: {
       text: "8 CẦN ÔN",
       variant: "circle",
     },
-  },
-  {
-    id: "flashcards",
-    label: "Flashcards Studio",
-    subtitle: "Video Immersion",
-    href: "/srs/flashcards",
-    icon: BookOpen,
   },
   {
     id: "practice_video",
@@ -88,11 +80,7 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
             );
           }
           if (item.href === "/srs") {
-            // Only active for /srs and /srs/quiz (direct review flow), NOT /srs/flashcards
-            return pathname === "/srs" || pathname.startsWith("/srs/quiz");
-          }
-          if (item.href === "/srs/flashcards") {
-            return pathname === "/srs/flashcards" || pathname.startsWith("/srs/flashcards/");
+            return pathname === "/srs" || pathname.startsWith("/srs/");
           }
           return pathname === item.href || pathname.startsWith(item.href + "/");
         })();

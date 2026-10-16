@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 190" fill="none">
+  <!-- Icon -->
+  <g transform="matrix(0.791667 0 0 0.791667 0 0)">
+    <circle cx="120" cy="120" r="76" stroke="#FF88AA" stroke-width="18" stroke-linecap="round" stroke-dasharray="64 413.5" transform="matrix(0.104528 -0.994522 0.994522 0.104528 -11.886 226.799)"/>
+    <circle cx="120" cy="120" r="76" stroke="#FFD21A" stroke-width="18" stroke-linecap="round" stroke-dasharray="64 413.5" transform="matrix(0.978148 -0.207912 0.207912 0.978148 -22.3271 27.5717)"/>
+    <circle cx="120" cy="120" r="76" stroke="#84D15A" stroke-width="18" stroke-linecap="round" stroke-dasharray="64 413.5" transform="matrix(0.5 0.866025 -0.866025 0.5 163.923 -43.923)"/>
+    <circle cx="120" cy="120" r="76" stroke="#7FA8E6" stroke-width="18" stroke-linecap="round" stroke-dasharray="64 413.5" transform="matrix(-0.669131 0.743145 -0.743145 -0.669131 289.473 111.118)"/>
+    <circle cx="120" cy="120" r="76" stroke="#C75BFF" stroke-width="18" stroke-linecap="round" stroke-dasharray="64 413.5" transform="matrix(-0.913545 -0.406737 0.406737 -0.913545 180.817 278.434)"/>
+    <path d="M106 96 L106 144 L148 120 Z" fill="#1B2A5E"/>
+  </g>
+  <!-- Brand Name -->
+  <text x="210" y="115" fill="#1B2A5E" font-family="'Zen Maru Gothic', 'Hanken Grotesk', system-ui, sans-serif" font-size="64" font-weight="700" letter-spacing="1">Rakushu</text>
+  <!-- Subtitle -->
+  <text x="214" y="145" fill="#3F4F85" font-family="'Zen Kaku Gothic New', 'Noto Sans JP', system-ui, sans-serif" font-size="18" font-weight="500" letter-spacing="3">動画で日本語習得</text>
+</svg>

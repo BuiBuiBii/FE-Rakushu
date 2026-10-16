@@ -1,41 +1,41 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ArrowLeft, BrainCircuit } from "lucide-react";
 import { FlashcardDeckSidebar } from "@/components/srs/flashcards/flashcard-deck-sidebar";
 import { ImmersionVideoStudio } from "@/components/srs/flashcards/immersion-video-studio";
 import { FlashcardKeyboardShortcuts } from "@/components/srs/flashcards/flashcard-keyboard-shortcuts";
-import { MOCK_IMMERSION_FLASHCARDS, MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
+import { MOCK_IMMERSION_FLASHCARDS, getImmersionFlashcardsForWordIds } from "@/services/srs-data";
 import { ImmersionFlashcard, SM2Grade } from "@/types/srs";
 
 function SrsFlashcardsContent() {
   const searchParams = useSearchParams();
   const wordsParam = searchParams.get("words");
+  const statusParam = searchParams.get("status");
+  const titleParam = searchParams.get("title");
 
-  // Filter initial deck if specific words were selected from /srs
+  // Filter initial deck with 100% exact card matching for the requested words
   const initialDeck = useMemo(() => {
     if (!wordsParam) return MOCK_IMMERSION_FLASHCARDS;
     const selectedIds = wordsParam.split(",").map((s) => s.trim());
-    const matchedSavedWords = MOCK_SAVED_SRS_WORDS.filter((w) =>
-      selectedIds.includes(w.id)
-    );
-    const matchedFlashcardIds = matchedSavedWords
-      .map((w) => w.flashcardId)
-      .filter(Boolean);
-
-    const filtered = MOCK_IMMERSION_FLASHCARDS.filter(
-      (fc) =>
-        matchedFlashcardIds.includes(fc.id) ||
-        matchedSavedWords.some((sw) => sw.word === fc.word)
-    );
-
-    return filtered.length > 0 ? filtered : MOCK_IMMERSION_FLASHCARDS;
+    return getImmersionFlashcardsForWordIds(selectedIds);
   }, [wordsParam]);
 
   const [deck, setDeck] = useState<ImmersionFlashcard[]>(initialDeck);
   const [selectedCardId, setSelectedCardId] = useState<string>(
     initialDeck[0]?.id || MOCK_IMMERSION_FLASHCARDS[0]?.id || ""
   );
+
+  // Sync state whenever URL wordsParam changes
+  useEffect(() => {
+    setDeck(initialDeck);
+    if (initialDeck.length > 0) {
+      setSelectedCardId(initialDeck[0].id);
+    }
+  }, [initialDeck]);
+
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
   const [shortcutsEnabled, setShortcutsEnabled] = useState<boolean>(true);
@@ -147,6 +147,60 @@ function SrsFlashcardsContent() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-100/70 dark:bg-slate-950 font-sans">
+      {/* 0. Top Bar: Back to SRS Hub & Mode Switch */}
+      <header className="px-4 sm:px-6 lg:px-8 py-2.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between z-20">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/srs"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Trung tâm Ôn tập SRS</span>
+          </Link>
+          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Immersion Flashcard Studio
+          </span>
+
+          {/* Active Status Badge if selected */}
+          {titleParam && (
+            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+              statusParam === "overdue"
+                ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+                : statusParam === "dueToday"
+                ? "bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                : statusParam === "weak"
+                ? "bg-pink-100 dark:bg-pink-950/70 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800"
+                : statusParam === "learning"
+                ? "bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                : statusParam === "mastered"
+                ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                : "bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800"
+            }`}>
+              <span>Chế độ: {titleParam} ({deck.length} từ)</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-mono text-slate-500 hidden sm:inline">
+            Thẻ <strong className="text-slate-900 dark:text-white font-bold">{currentIndex + 1}</strong> / {deck.length} ({completedCount} đã duyệt)
+          </span>
+
+          <Link
+            href={
+              wordsParam
+                ? `/srs/quiz?words=${wordsParam}${statusParam ? `&status=${statusParam}` : ""}${titleParam ? `&title=${encodeURIComponent(titleParam)}` : ""}`
+                : "/srs/quiz"
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] transition-colors border border-[#5B8267]/20"
+          >
+            <BrainCircuit className="w-3.5 h-3.5" />
+            <span>Chuyển sang làm Quiz</span>
+          </Link>
+        </div>
+      </header>
+
       {/* 1. Main 2-Column Content Studio */}
       <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col lg:flex-row gap-5 items-stretch">
         {/* Left Column: Cards Sidebar */}

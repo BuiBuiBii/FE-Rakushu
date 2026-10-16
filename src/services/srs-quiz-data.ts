@@ -1,4 +1,5 @@
 import { SrsQuizQuestion, SM2ItemState } from "@/types/srs";
+import { MOCK_SAVED_SRS_WORDS } from "./srs-data";
 
 /**
  * Real SM-2 Spaced Repetition Algorithm Implementation
@@ -433,4 +434,115 @@ export const MOCK_SMART_QUIZ_QUESTIONS: SrsQuizQuestion[] = [
     },
   },
 ];
+
+/**
+ * Resolves or dynamically generates smart quiz questions for the selected words.
+ * Guarantees 100% exact alignment with any active SRS group (Overdue, Due Today, etc.)
+ */
+export function getQuizQuestionsForWordIds(ids?: string[] | null): SrsQuizQuestion[] {
+  if (!ids || ids.length === 0) {
+    return MOCK_SMART_QUIZ_QUESTIONS;
+  }
+
+  const cleanIds = ids.map((id) => id.trim()).filter(Boolean);
+  const resultQuestions: SrsQuizQuestion[] = [];
+
+  // Pool of alternate definitions for generating natural, authentic distractors
+  const allMeanings = MOCK_SAVED_SRS_WORDS.map((w) => w.meaning);
+
+  cleanIds.forEach((id, index) => {
+    // 1. Try matching by question ID (e.g. "quiz-1")
+    const existingById = MOCK_SMART_QUIZ_QUESTIONS.find((q) => q.id === id);
+    if (existingById && !resultQuestions.some((rq) => rq.id === existingById.id)) {
+      resultQuestions.push(existingById);
+      return;
+    }
+
+    // 2. Try matching by SavedSrsWord (e.g. "word-2")
+    const savedWord = MOCK_SAVED_SRS_WORDS.find((w) => w.id === id || w.word === id);
+    if (!savedWord) return;
+
+    // Check if an existing question matches this word
+    const matchedExisting = MOCK_SMART_QUIZ_QUESTIONS.find(
+      (q) => q.kanjiWord === savedWord.word || (savedWord.quizQuestionId && q.id === savedWord.quizQuestionId)
+    );
+
+    if (matchedExisting && !resultQuestions.some((rq) => rq.id === matchedExisting.id)) {
+      resultQuestions.push(matchedExisting);
+      return;
+    }
+
+    // 3. Synthesize a dedicated smart quiz question for this word
+    const distractors = allMeanings
+      .filter((m) => m !== savedWord.meaning)
+      .slice((index * 3) % (allMeanings.length - 3), (index * 3) % (allMeanings.length - 3) + 3);
+
+    const generatedQuestion: SrsQuizQuestion = {
+      id: `quiz-gen-${savedWord.id}`,
+      title: `Trích đoạn Video: ${savedWord.videoTitle}`,
+      question: `Trong phân cảnh tại thời điểm ${savedWord.timestamp}, từ / cụm từ「${savedWord.word}」(${savedWord.reading}) mang ý nghĩa và sắc thái nào?`,
+      kanjiWord: savedWord.word,
+      reading: savedWord.reading,
+      originType: savedWord.savedOrigin,
+      originContext: {
+        videoId: savedWord.videoId,
+        videoTitle: savedWord.videoTitle,
+        timestamp: savedWord.timestamp,
+        savedText: `「${savedWord.word}」`,
+        videoThumbnail: savedWord.videoThumbnail,
+      },
+      options: [
+        {
+          id: "opt-1",
+          text: savedWord.meaning,
+          subText: `Sắc thái chuẩn xác theo ngữ cảnh (${savedWord.tags[0] || "JLPT"})`,
+        },
+        {
+          id: "opt-2",
+          text: distractors[0] || "Hành động có chủ đích từ trước",
+          subText: "Phương án gây nhiễu",
+        },
+        {
+          id: "opt-3",
+          text: distractors[1] || "Trạng thái tâm lý phân vân, do dự",
+          subText: "Phương án gây nhiễu",
+        },
+        {
+          id: "opt-4",
+          text: distractors[2] || "Lời khuyên nhủ trang trọng trong giao tiếp",
+          subText: "Phương án gây nhiễu",
+        },
+      ],
+      correctOptionId: "opt-1",
+      adaptiveFeedback: {
+        correctTitle: `Chính xác! Nắm rất vững từ vựng「${savedWord.word}」.`,
+        correctExplanation: `「${savedWord.word}」(${savedWord.reading}) có nghĩa là: "${savedWord.meaning}". Từ vựng này thường xuyên xuất hiện trong các đoạn hội thoại thực tế của người bản xứ.`,
+        wrongExplanation: `Hãy lưu ý ngữ cảnh xuất hiện của từ trong video. Đáp án chính xác là: "${savedWord.meaning}".`,
+        nativeProTip: `Gợi ý thực chiến: Hãy nghe kỹ phát âm và sắc thái cảm xúc của nhân vật tại mốc ${savedWord.timestamp} để khắc sâu vào phản xạ nghe - nói!`,
+        usageExampleJp: `「${savedWord.word}」`,
+        usageExampleVi: savedWord.meaning,
+      },
+      itemFlashcard: {
+        word: savedWord.word,
+        reading: savedWord.reading,
+        romaji: savedWord.romaji,
+        meaning: savedWord.meaning,
+        partOfSpeech: savedWord.tags[0] || "Từ vựng",
+        jlptLevel: savedWord.tags.find((t) => t.startsWith("N")) || "N3",
+        tags: savedWord.tags,
+        exampleSentenceJp: `「${savedWord.word}」`,
+        exampleSentenceVi: savedWord.meaning,
+        videoTitle: savedWord.videoTitle,
+        timestamp: savedWord.timestamp,
+        videoThumbnail: savedWord.videoThumbnail,
+      },
+      sm2State: savedWord.sm2State,
+    };
+
+    resultQuestions.push(generatedQuestion);
+  });
+
+  return resultQuestions.length > 0 ? resultQuestions : MOCK_SMART_QUIZ_QUESTIONS;
+}
+
 
