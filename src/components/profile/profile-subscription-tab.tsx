@@ -131,30 +131,57 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
   return (
     <div className="w-full space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300 font-sans">
-      {/* 1. Header Title */}
-      <div className="space-y-1">
-        <h2 className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-neutral-100 tracking-tight">
-          AI &amp; Gói đăng ký
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-          Gói học, hạn mức AI và thông tin thanh toán của bạn.
-        </p>
+      {/* 1. Header Title & Nút Đăng ký gói mới */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-neutral-100 tracking-tight">
+            AI &amp; Gói đăng ký
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            Gói học, hạn mức AI và thông tin thanh toán của bạn.
+          </p>
+        </div>
+
+        {activeSubscription && (
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {activeSubscription.status?.toLowerCase() === "active" && (
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(true)}
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all shadow-2xs cursor-pointer active:scale-95"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Hủy gói hiện tại</span>
+              </button>
+            )}
+            <Link
+              href="/subscription"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 bg-white dark:bg-neutral-800 text-xs font-semibold text-[#2D3436] dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-all shadow-2xs group"
+            >
+              <span>Đăng ký gói mới</span>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] group-hover:translate-x-0.5 transition-transform" />
+            </Link>
+          </div>
+        )}
       </div>
 
       {isLoading ? (
         /* Loading Skeleton */
         <div className="space-y-6 animate-pulse">
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs space-y-5">
-            <div className="flex justify-between items-center">
+          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
               <div className="space-y-2">
-                <div className="h-3.5 w-24 bg-slate-200 dark:bg-neutral-800 rounded" />
-                <div className="h-7 w-48 bg-slate-200 dark:bg-neutral-800 rounded-lg" />
+                <div className="h-3.5 w-20 bg-slate-200 dark:bg-neutral-800 rounded" />
+                <div className="h-7 w-36 bg-slate-200 dark:bg-neutral-800 rounded-lg" />
               </div>
-              <div className="h-9 w-28 bg-slate-200 dark:bg-neutral-800 rounded-xl" />
-            </div>
-            <div className="border-t border-slate-100 dark:border-neutral-800 pt-5 flex justify-between">
-              <div className="h-6 w-32 bg-slate-200 dark:bg-neutral-800 rounded" />
-              <div className="h-6 w-32 bg-slate-200 dark:bg-neutral-800 rounded" />
+              <div className="space-y-2 md:text-center">
+                <div className="h-3.5 w-24 bg-slate-200 dark:bg-neutral-800 rounded md:mx-auto" />
+                <div className="h-7 w-28 bg-slate-200 dark:bg-neutral-800 rounded-lg md:mx-auto" />
+              </div>
+              <div className="space-y-2 md:text-right">
+                <div className="h-3.5 w-24 bg-slate-200 dark:bg-neutral-800 rounded md:ml-auto" />
+                <div className="h-7 w-28 bg-slate-200 dark:bg-neutral-800 rounded-lg md:ml-auto" />
+              </div>
             </div>
           </div>
 
@@ -169,15 +196,15 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         </div>
       ) : activeSubscription ? (
         <>
-          {/* 2. CARD 1: Gói hiện tại */}
+          {/* 2. CARD 1: Gói hiện tại - Gộp chung 1 dòng: Gói (trái) - Giá (giữa) - Hạn sử dụng (phải) */}
           <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs">
-            {/* Top Row: Plan Name + Status + Button Quản lý gói */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
+              {/* Cột 1 (Trái): Tên gói + Trạng thái */}
               <div>
                 <div className="text-xs text-slate-400 dark:text-slate-500 mb-1 font-normal">
                   Gói hiện tại
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 flex-wrap">
                   <h3 className="text-xl sm:text-2xl font-bold text-[#2D3436] dark:text-white tracking-tight">
                     {plan?.name || "Gói học viên"}
                     {plan?.japaneseName && (
@@ -204,57 +231,32 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                       {activeSubscription.status === "Active"
                         ? "Đang hoạt động"
                         : activeSubscription.status === "Cancelled" || activeSubscription.status === "Canceled"
-                        ? "Đã hủy"
-                        : activeSubscription.status}
+                          ? "Đã hủy"
+                          : activeSubscription.status}
                     </span>
                   </span>
                 </div>
               </div>
 
-              {activeSubscription.status?.toLowerCase() === "active" ? (
-                <button
-                  type="button"
-                  onClick={() => setShowCancelModal(true)}
-                  className="inline-flex items-center gap-1 self-start sm:self-auto px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all shadow-2xs cursor-pointer active:scale-95"
-                >
-                  <XCircle className="w-3.5 h-3.5" />
-                  <span>Hủy gói hiện tại</span>
-                </button>
-              ) : (
-                <Link
-                  href="/subscription"
-                  className="inline-flex items-center gap-1 self-start sm:self-auto px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 bg-white dark:bg-neutral-800 text-xs font-semibold text-[#2D3436] dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-all shadow-2xs group"
-                >
-                  <span>Đăng ký gói mới</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] group-hover:translate-x-0.5 transition-transform" />
-                </Link>
-              )}
-            </div>
-
-            {/* Divider */}
-            <div className="border-t border-slate-100 dark:border-neutral-800 my-6" />
-
-            {/* Bottom Row: Thanh toán bên trái, Hạn sử dụng góc bên phải */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 text-xs">
-              {/* Bên trái: Mức giá */}
-              <div>
-                <span className="text-slate-400 dark:text-slate-500 block">
+              {/* Cột 2 (Giữa): Giá gói đăng ký */}
+              <div className="md:text-center">
+                <span className="text-xs text-slate-400 dark:text-slate-500 block">
                   Giá gói đăng ký
                 </span>
-                <div className="flex items-baseline gap-1 mt-1.5">
+                <div className="flex items-baseline md:justify-center gap-1 mt-1">
                   <span className="text-2xl sm:text-3xl font-bold text-[#2D3436] dark:text-white">
                     {formattedPrice}
                   </span>
-                  <span className="text-slate-400 font-normal">{cycleText}</span>
+                  <span className="text-slate-400 font-normal text-xs">{cycleText}</span>
                 </div>
               </div>
 
-              {/* Góc bên phải: Hạn sử dụng */}
-              <div className="sm:text-right">
-                <span className="text-slate-400 dark:text-slate-500 block">
+              {/* Cột 3 (Phải): Hạn sử dụng chu kỳ */}
+              <div className="md:text-right">
+                <span className="text-xs text-slate-400 dark:text-slate-500 block">
                   Hạn sử dụng chu kỳ
                 </span>
-                <div className="text-2xl sm:text-3xl font-bold text-[#2D3436] dark:text-white mt-1.5">
+                <div className="text-2xl sm:text-3xl font-bold text-[#2D3436] dark:text-white mt-1">
                   {formattedEndDate}
                 </div>
               </div>
