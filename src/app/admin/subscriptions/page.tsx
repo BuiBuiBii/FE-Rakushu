@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Loader2,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { AdminSubscriptionTier } from "@/types/admin-subscription";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/services/admin-subscription-data";
 import { planApi } from "@/api/plan.api";
 import { featureApi } from "@/api/feature.api";
+import { subscriptionApi } from "@/api/subscription.api";
 import {
   PlanItem,
   PlanEntitlement,
@@ -33,6 +35,7 @@ import { PackageDistributionChart } from "@/components/admin/subscription/packag
 import { TopSpendersCard } from "@/components/admin/subscription/top-spenders-card";
 import { TierEditModal } from "@/components/admin/subscription/tier-edit-modal";
 import { FeaturesManager } from "@/components/admin/subscription/features-manager";
+import { LearnerSubscriptionsManager } from "@/components/admin/subscription/learner-subscriptions-manager";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
@@ -95,9 +98,10 @@ const mapPlanToAdminTier = (plan: PlanItem): AdminSubscriptionTier => {
 };
 
 export default function AdminSubscriptionsPage() {
-  const [activeMainTab, setActiveMainTab] = useState<"plans" | "features">("plans");
+  const [activeMainTab, setActiveMainTab] = useState<"plans" | "features" | "subscriptions">("plans");
   const [tiers, setTiers] = useState<AdminSubscriptionTier[]>(INITIAL_SUBSCRIPTION_TIERS);
   const [features, setFeatures] = useState<PlanFeature[]>([]);
+  const [subscriptionsCount, setSubscriptionsCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingFeatures, setIsLoadingFeatures] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -132,9 +136,21 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
+  const fetchSubscriptionsCount = async () => {
+    try {
+      const res = await subscriptionApi.getAllSubscriptions({ pageNumber: 1, pageSize: 1 });
+      if (typeof res?.totalCount === "number") {
+        setSubscriptionsCount(res.totalCount);
+      }
+    } catch (err) {
+      // Non-blocking
+    }
+  };
+
   useEffect(() => {
     fetchPlans();
     fetchFeatures();
+    fetchSubscriptionsCount();
   }, []);
 
   // Live stats
@@ -444,20 +460,26 @@ export default function AdminSubscriptionsPage() {
             <div className="p-2 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
               {activeMainTab === "plans" ? (
                 <CreditCard className="w-6 h-6" />
-              ) : (
+              ) : activeMainTab === "features" ? (
                 <Sparkles className="w-6 h-6" />
+              ) : (
+                <Users className="w-6 h-6" />
               )}
             </div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               {activeMainTab === "plans"
                 ? "Quản lý gói đăng ký & bảng giá"
-                : "Quản lý tính năng hệ thống"}
+                : activeMainTab === "features"
+                ? "Quản lý tính năng hệ thống"
+                : "Quản lý thuê bao học viên (Subscriptions)"}
             </h1>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {activeMainTab === "plans"
               ? "Định nghĩa, điều chỉnh mức giá, chu kỳ thanh toán và phân bổ quyền lợi cho từng gói dịch vụ."
-              : "Danh mục các tính năng, bài học, trợ lý AI và công cụ học tập khả dụng trên Rakushu."}
+              : activeMainTab === "features"
+              ? "Danh mục các tính năng, bài học, trợ lý AI và công cụ học tập khả dụng trên Rakushu."
+              : "Theo dõi danh sách học viên đang đăng ký gói, trạng thái thuê bao, chu kỳ và hạn sử dụng."}
           </p>
         </div>
 
@@ -473,53 +495,90 @@ export default function AdminSubscriptionsPage() {
         )}
       </div>
 
-      {/* Main Tab Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <button
-          onClick={() => setActiveMainTab("plans")}
-          className={cn(
-            "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all",
-            activeMainTab === "plans"
-              ? "bg-[#5B8267] text-white shadow-sm shadow-[#5B8267]/20"
-              : "bg-white dark:bg-[#151f2b] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
-          )}
-        >
-          <CreditCard className="w-4 h-4" />
-          <span>Gói dịch vụ & Bảng giá</span>
-          <span
+      {/* Main Tab Navigation (styled like ProfileNavTabs) */}
+      <div className="w-full border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-6 sm:gap-8 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setActiveMainTab("plans")}
             className={cn(
-              "ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold",
+              "pb-3 pt-1 text-xs sm:text-sm font-medium transition-colors relative flex items-center gap-2 cursor-pointer select-none whitespace-nowrap",
               activeMainTab === "plans"
-                ? "bg-white/20 text-white"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                ? "text-[#5B8267] font-semibold dark:text-[#7ba989]"
+                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             )}
           >
-            {tiers.length}
-          </span>
-        </button>
+            <CreditCard className="w-4 h-4 shrink-0" />
+            <span>Gói dịch vụ & Bảng giá</span>
+            <span
+              className={cn(
+                "px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-medium rounded-full border transition-colors",
+                activeMainTab === "plans"
+                  ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700"
+              )}
+            >
+              {tiers.length}
+            </span>
+            {activeMainTab === "plans" && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
+            )}
+          </button>
 
-        <button
-          onClick={() => setActiveMainTab("features")}
-          className={cn(
-            "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all",
-            activeMainTab === "features"
-              ? "bg-[#5B8267] text-white shadow-sm shadow-[#5B8267]/20"
-              : "bg-white dark:bg-[#151f2b] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
-          )}
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>Tính năng hệ thống (Features)</span>
-          <span
+          <button
+            type="button"
+            onClick={() => setActiveMainTab("features")}
             className={cn(
-              "ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold",
+              "pb-3 pt-1 text-xs sm:text-sm font-medium transition-colors relative flex items-center gap-2 cursor-pointer select-none whitespace-nowrap",
               activeMainTab === "features"
-                ? "bg-white/20 text-white"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                ? "text-[#5B8267] font-semibold dark:text-[#7ba989]"
+                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             )}
           >
-            {features.length}
-          </span>
-        </button>
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>Tính năng hệ thống (Features)</span>
+            <span
+              className={cn(
+                "px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-medium rounded-full border transition-colors",
+                activeMainTab === "features"
+                  ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700"
+              )}
+            >
+              {features.length}
+            </span>
+            {activeMainTab === "features" && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveMainTab("subscriptions")}
+            className={cn(
+              "pb-3 pt-1 text-xs sm:text-sm font-medium transition-colors relative flex items-center gap-2 cursor-pointer select-none whitespace-nowrap",
+              activeMainTab === "subscriptions"
+                ? "text-[#5B8267] font-semibold dark:text-[#7ba989]"
+                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+            )}
+          >
+            <Users className="w-4 h-4 shrink-0" />
+            <span>Thuê bao học viên (Subscriptions)</span>
+            <span
+              className={cn(
+                "px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-medium rounded-full border transition-colors",
+                activeMainTab === "subscriptions"
+                  ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700"
+              )}
+            >
+              {subscriptionsCount}
+            </span>
+            {activeMainTab === "subscriptions" && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Tab 1: Plans Content */}
@@ -614,7 +673,7 @@ export default function AdminSubscriptionsPage() {
             onSave={handleSaveTier}
           />
         </>
-      ) : (
+      ) : activeMainTab === "features" ? (
         /* Tab 2: System Features Management */
         <FeaturesManager
           features={features}
@@ -624,6 +683,11 @@ export default function AdminSubscriptionsPage() {
           onUpdateFeature={handleUpdateFeature}
           onDeleteFeature={handleDeleteFeature}
           onToggleActiveFeature={handleToggleActiveFeature}
+        />
+      ) : (
+        /* Tab 3: Learner Subscriptions Management */
+        <LearnerSubscriptionsManager
+          onTotalCountChange={setSubscriptionsCount}
         />
       )}
     </div>

@@ -45,4 +45,26 @@ export const subscriptionApi = {
     const response = await axiosClient.patch(`/api/subscriptions/${id}/status`, payload);
     return response.data;
   },
+
+  /**
+   * 3. GET /api/subscriptions (Admin)
+   * Lấy danh sách thuê bao của tất cả học viên
+   */
+  getAllSubscriptions: async (
+    params?: import("@/types/subscription-api").AdminSubscriptionsQueryParams
+  ): Promise<SubscriptionsResponse> => {
+    const response = await axiosClient.get<SubscriptionsResponse>("/api/subscriptions", {
+      params,
+    });
+    return response.data;
+  },
+
+  /**
+   * 4. GET /api/subscriptions/{id} (Admin)
+   * Lấy thông tin chi tiết một gói thuê bao học viên
+   */
+  getSubscriptionById: async (id: string): Promise<SubscriptionItem> => {
+    const response = await axiosClient.get<SubscriptionItem>(`/api/subscriptions/${id}`);
+    return response.data;
+  },
 };

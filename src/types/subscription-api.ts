@@ -46,7 +46,7 @@ export interface SubscriptionItem {
   startAt: string;
   endAt: string;
   plan: PlanItem;
-  subscriptionUsages: SubscriptionUsageItem[];
+  subscriptionUsages?: SubscriptionUsageItem[];
   user: SubscriptionUserInfo;
   payment?: SubscriptionPaymentInfo;
 }
@@ -60,6 +60,15 @@ export interface SubscriptionsResponse {
   hasNextPage: boolean;
 }
 
+export interface AdminSubscriptionsQueryParams {
+  pageNumber?: number;
+  pageSize?: number;
+  search?: string;
+  status?: string;
+  planId?: string;
+}
+
 export interface UpdateSubscriptionStatusRequest {
   status: string;
 }
+
