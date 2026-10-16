@@ -15,6 +15,8 @@ import {
 import { UserProfile, JLPTLevel, LearnerProfileResponse, CreateProfileRequest } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { profileApi, subscriptionApi } from "@/api";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { EditProfileModal } from "@/components/profile/edit-profile-modal";
 import { Loader2 } from "lucide-react";
 
 const INITIAL_EMPTY_PROFILE: UserProfile = {
@@ -47,6 +49,7 @@ export default function ProfilePage() {
 
   // Trạng thái chỉnh sửa trực tiếp trên trang (mặc định: tĩnh hoàn toàn)
   const [isEditing, setIsEditing] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   // Trạng thái mật khẩu tài khoản (hiển thị che giấu bảo mật)
   const [currentPassword] = useState("••••••••••••");
@@ -102,10 +105,15 @@ export default function ProfilePage() {
 
         const realLevel = (data.profile?.level?.code as JLPTLevel) || "N5";
 
+        const storedCustomAvatar =
+          typeof window !== "undefined"
+            ? localStorage.getItem("rakushu_custom_avatar")
+            : null;
+
         const realProfile: UserProfile = {
           name: data.fullName || "Học viên Rakushu",
           email: data.email || "",
-          avatar: data.profile?.avatar || AVATAR_OPTIONS[0],
+          avatar: storedCustomAvatar || data.profile?.avatar || AVATAR_OPTIONS[0],
           bio:
             (data.profile?.bio as string) ||
             (data.profile?.dailyLearningMinutes
@@ -170,6 +178,15 @@ export default function ProfilePage() {
 
     setIsSaving(true);
     try {
+      // Lưu ảnh custom vào localStorage nếu có
+      if (
+        draftProfile.avatar &&
+        typeof window !== "undefined" &&
+        draftProfile.avatar.startsWith("data:")
+      ) {
+        localStorage.setItem("rakushu_custom_avatar", draftProfile.avatar);
+      }
+
       // Cập nhật thông tin hồ sơ lên Backend qua API PUT /api/profile
       const payload: Partial<CreateProfileRequest> = {
         levelCode: draftProfile.currentLevel,
@@ -185,21 +202,75 @@ export default function ProfilePage() {
       await profileApi.updateProfile(payload);
       setProfile({ ...draftProfile });
       setIsEditing(false);
-      triggerToast("🎉 Hồ sơ học viên đã được cập nhật thành công!");
+      triggerToast("🎉 Hồ sơ học viên và ảnh đại diện đã được cập nhật thành công!");
     } catch (err: unknown) {
       console.error("Lỗi khi lưu hồ sơ:", err);
-      let errorMsg = "Cập nhật hồ sơ thất bại. Vui lòng thử lại!";
-      if (
-        typeof err === "object" &&
-        err !== null &&
-        "response" in err &&
-        typeof (err as { response: { data?: { message?: string } } }).response?.data?.message === "string"
-      ) {
-        errorMsg = (err as { response: { data: { message: string } } }).response.data.message;
-      }
+      const errorMsg = getApiErrorMessage(err, "Cập nhật hồ sơ thất bại. Vui lòng thử lại!");
       triggerToast(`⚠️ ${errorMsg}`);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Xử lý khi người dùng chọn file ảnh từ máy tính (qua ProfileHeader)
+  const handleAvatarFileSelect = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      triggerToast("Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, JPEG, WebP)!");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      triggerToast("Dung lượng ảnh tối đa 5MB. Vui lòng chọn ảnh nhẹ hơn!");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        const newAvatarUrl = reader.result;
+        setDraftProfile((prev) => ({
+          ...prev,
+          avatar: newAvatarUrl,
+        }));
+        if (typeof window !== "undefined") {
+          localStorage.setItem("rakushu_custom_avatar", newAvatarUrl);
+        }
+        triggerToast("Đã tải ảnh đại diện từ máy tính lên! Nhấn 'Lưu thay đổi' để hoàn tất.");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Xử lý lưu từ Modal Chỉnh sửa hồ sơ (EditProfileModal)
+  const handleModalSave = async (updated: Partial<UserProfile>) => {
+    try {
+      if (
+        updated.avatar &&
+        typeof window !== "undefined" &&
+        updated.avatar.startsWith("data:")
+      ) {
+        localStorage.setItem("rakushu_custom_avatar", updated.avatar);
+      }
+
+      setProfile((prev) => ({ ...prev, ...updated }));
+      setDraftProfile((prev) => ({ ...prev, ...updated }));
+
+      const payload: Partial<CreateProfileRequest> = {
+        levelCode: updated.currentLevel || profile.currentLevel,
+        avatarKey: updated.avatar,
+        interests: (updated.interests || profile.interests || []).map((code, index) => ({
+          categoryCode: code,
+          priority: index + 1,
+        })),
+        dailyLearningMinutes: 20,
+        sessionDurationMinutes: 10,
+      };
+
+      await profileApi.updateProfile(payload);
+      triggerToast("🎉 Đã lưu thông tin hồ sơ và ảnh đại diện thành công!");
+    } catch (err: unknown) {
+      console.error("Lỗi khi lưu từ modal:", err);
+      const errorMsg = getApiErrorMessage(err, "Không thể cập nhật hồ sơ.");
+      triggerToast(`⚠️ ${errorMsg}`);
     }
   };
 
@@ -277,9 +348,11 @@ export default function ProfilePage() {
         onDraftNameChange={handleDraftNameChange}
         onDraftBioChange={handleDraftBioChange}
         onAvatarChange={handleCycleAvatar}
+        onAvatarFileSelect={handleAvatarFileSelect}
         onStartEdit={handleStartEdit}
         onSaveEdit={handleSaveEdit}
         onCancelEdit={handleCancelEdit}
+        onOpenEditModal={() => setIsEditModalOpen(true)}
         onSelectSubscriptionTab={() => setActiveTab("subscription")}
       />
 
@@ -346,6 +419,14 @@ export default function ProfilePage() {
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* Edit Profile Modal hỗ trợ tải file ảnh từ máy */}
+      <EditProfileModal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        profile={profile}
+        onSave={handleModalSave}
+      />
     </div>
   );
 }

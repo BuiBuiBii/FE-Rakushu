@@ -20,7 +20,7 @@ import {
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { cn } from "@/lib/utils";
 import { authApi } from "@/api";
-import { AxiosError } from "axios";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { Logo } from "@/components/ui/logo";
 
 function VerifyEmailContent() {
@@ -79,12 +79,10 @@ function VerifyEmailContent() {
         setCanResend(false);
       } catch (err: unknown) {
         console.error("Lỗi khi tự động gửi mã xác thực khởi tạo:", err);
-        const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
-        const msg =
-          axiosError.response?.data?.message ||
-          axiosError.response?.data?.title ||
-          axiosError.response?.data?.error ||
-          "Không thể gửi mã xác thực. Vui lòng bấm Gửi lại mã.";
+        const msg = getApiErrorMessage(
+          err,
+          "Không thể gửi mã xác thực. Vui lòng bấm Gửi lại mã."
+        );
         showToast(msg);
         setCanResend(true);
         setResendCooldown(0);
@@ -250,12 +248,10 @@ function VerifyEmailContent() {
         router.push(`/create-profile?email=${encodeURIComponent(email)}${nameParam}`);
       }, 1200);
     } catch (err: unknown) {
-      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
-      const msg =
-        axiosError.response?.data?.message ||
-        axiosError.response?.data?.title ||
-        axiosError.response?.data?.error ||
-        "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng thử lại.";
+      const msg = getApiErrorMessage(
+        err,
+        "Mã xác thực không chính xác hoặc đã hết hạn. Vui lòng thử lại."
+      );
       setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
@@ -279,12 +275,10 @@ function VerifyEmailContent() {
       showToast(`Mã xác thực mới đã được gửi tới: ${email}`);
     } catch (err: unknown) {
       setCanResend(true);
-      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
-      const msg =
-        axiosError.response?.data?.message ||
-        axiosError.response?.data?.title ||
-        axiosError.response?.data?.error ||
-        "Không thể gửi lại mã xác thực. Vui lòng thử lại sau!";
+      const msg = getApiErrorMessage(
+        err,
+        "Không thể gửi lại mã xác thực. Vui lòng thử lại sau!"
+      );
       showToast(msg);
     }
   };
@@ -310,12 +304,10 @@ function VerifyEmailContent() {
       showToast(`Đã gửi mã xác thực mới đến: ${newEmail}`);
     } catch (err: unknown) {
       setCanResend(true);
-      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
-      const msg =
-        axiosError.response?.data?.message ||
-        axiosError.response?.data?.title ||
-        axiosError.response?.data?.error ||
-        "Không thể gửi mã xác thực tới email mới.";
+      const msg = getApiErrorMessage(
+        err,
+        "Không thể gửi mã xác thực tới email mới."
+      );
       showToast(msg);
     }
   };

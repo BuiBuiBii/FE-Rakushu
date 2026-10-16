@@ -4,36 +4,29 @@ import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   X,
-  Plus,
-  Trash2,
+  CreditCard,
   Check,
-  Sparkles,
+  AlertCircle,
+  Loader2,
   Calendar,
-  Layers,
-  Coins,
-  ArrowRight,
-  ArrowLeft,
-  Tag,
-  Sliders,
-  CheckCircle2,
+  Sparkles,
 } from "lucide-react";
-import {
-  AdminSubscriptionTier,
-  BillingCycleOption,
-  TierFeatureItem,
-  CycleType,
-} from "@/types/admin-subscription";
-import { cn } from "@/lib/utils";
+import { AdminSubscriptionTier } from "@/types/admin-subscription";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { cn } from "@/lib/utils";
 
 interface TierEditModalProps {
   isOpen: boolean;
-  tier: AdminSubscriptionTier | null; // null means creating a new tier
+  tier: AdminSubscriptionTier | null; // null = tạo mới
   onClose: () => void;
-  onSave: (tier: AdminSubscriptionTier) => void;
+  onSave: (tier: AdminSubscriptionTier) => Promise<void> | void;
 }
 
-type WizardStep = 1 | 2 | 3;
+const BILLING_CYCLE_OPTIONS = [
+  { value: "Weekly", label: "Hàng tuần (Weekly)", desc: "Tính phí mỗi tuần một lần" },
+  { value: "Monthly", label: "Hàng tháng (Monthly)", desc: "Tính phí mỗi tháng một lần" },
+  { value: "Yearly", label: "Hàng năm (Yearly)", desc: "Tính phí một lần cho cả năm" },
+];
 
 export function TierEditModal({
   isOpen,
@@ -42,901 +35,360 @@ export function TierEditModal({
   onSave,
 }: TierEditModalProps) {
   const [mounted, setMounted] = useState<boolean>(false);
-  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Form states - Step 1: Name & Type of Package
-  const [id, setId] = useState<string>("");
+  // Form states mapping directly to POST /api/plans & PUT /api/plans/{id}
+  const [code, setCode] = useState<string>("");
   const [name, setName] = useState<string>("");
-  const [packageType, setPackageType] = useState<string>("pro");
-  const [description, setDescription] = useState<string>("");
-  const [badge, setBadge] = useState<string>("");
-  const [isPopular, setIsPopular] = useState<boolean>(false);
+  const [japaneseName, setJapaneseName] = useState<string>("");
+  const [price, setPrice] = useState<number>(0);
+  const [currency, setCurrency] = useState<string>("VND");
+  const [billingCycle, setBillingCycle] = useState<string>("Monthly");
   const [isActive, setIsActive] = useState<boolean>(true);
-
-  // Form states - Step 2: Features & Limits
-  const [features, setFeatures] = useState<TierFeatureItem[]>([]);
-  const [newFeatureText, setNewFeatureText] = useState<string>("");
-  const [maxVideos, setMaxVideos] = useState<string>("20");
-  const [aiQuestions, setAiQuestions] = useState<string>("15");
-  const [srsCards, setSrsCards] = useState<string>("50");
-
-  // Form states - Step 3: Pricing
-  const [currency, setCurrency] = useState<string>("₫");
-  const [billingCycles, setBillingCycles] = useState<BillingCycleOption[]>([]);
+  const [description, setDescription] = useState<string>("");
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (tier) {
-      setId(tier.id);
-      setName(tier.name);
-      setPackageType(tier.packageType || "standard");
-      setDescription(tier.description);
-      setBadge(tier.badge || "");
-      setIsPopular(tier.isPopular);
-      setIsActive(tier.isActive);
-      setCurrency(tier.currency || "₫");
-      setBillingCycles(JSON.parse(JSON.stringify(tier.billingCycles)));
-      setFeatures(JSON.parse(JSON.stringify(tier.features)));
-      setMaxVideos(
-        tier.limits.maxVideosPerMonth === "unlimited"
-          ? "unlimited"
-          : String(tier.limits.maxVideosPerMonth)
-      );
-      setAiQuestions(
-        tier.limits.aiQuestionsPerDay === "unlimited"
-          ? "unlimited"
-          : String(tier.limits.aiQuestionsPerDay)
-      );
-      setSrsCards(
-        tier.limits.srsCardsLimit === "unlimited"
-          ? "unlimited"
-          : String(tier.limits.srsCardsLimit)
-      );
-    } else {
-      // Default initial states when creating a new package
-      const randomId = "tier_" + Date.now().toString(36);
-      setId(randomId);
-      setName("");
-      setPackageType("standard");
-      setDescription("");
-      setBadge("");
-      setIsPopular(false);
-      setIsActive(true);
-      setCurrency("₫");
-      setBillingCycles([
-        {
-          cycle: "monthly",
-          label: "Hàng tháng",
-          periodSuffix: "/ tháng",
-          enabled: true,
-          price: 190000,
-        },
-        {
-          cycle: "yearly",
-          label: "Hàng năm",
-          periodSuffix: "/ tháng",
-          enabled: true,
-          price: 142000,
-          discountPercentage: 25,
-        },
-      ]);
-      setFeatures([
-        { id: "f1", text: "Xem video bài học chất lượng cao", isHighlighted: false },
-        { id: "f2", text: "Tra cứu từ điển và Furigana thời gian thực", isHighlighted: true },
-        { id: "f3", text: "Ôn tập Flashcard SRS thông minh", isHighlighted: false },
-      ]);
-      setMaxVideos("20");
-      setAiQuestions("15");
-      setSrsCards("50");
+    if (isOpen) {
+      setErrorMessage(null);
+      setIsSubmitting(false);
+
+      if (tier) {
+        // Edit Mode
+        setCode(tier.code || tier.packageType || "");
+        setName(tier.name || "");
+        setJapaneseName(tier.japaneseName || tier.badge || "");
+        setPrice(tier.price ?? tier.billingCycles?.[0]?.price ?? 0);
+        setCurrency(tier.currency === "₫" ? "VND" : tier.currency || "VND");
+        setBillingCycle(tier.billingCycle || "Monthly");
+        setIsActive(tier.isActive ?? true);
+        setDescription(tier.description || "");
+      } else {
+        // Create Mode
+        setCode("");
+        setName("");
+        setJapaneseName("");
+        setPrice(0);
+        setCurrency("VND");
+        setBillingCycle("Monthly");
+        setIsActive(true);
+        setDescription("");
+      }
     }
-    setCurrentStep(1);
   }, [tier, isOpen]);
 
   if (!isOpen || !mounted) return null;
 
-  // Handlers for Features
-  const handleAddFeature = () => {
-    if (!newFeatureText.trim()) return;
-    setFeatures((prev) => [
-      ...prev,
-      {
-        id: "f_" + Date.now().toString(36),
-        text: newFeatureText.trim(),
-        isEnabled: true,
-        isHighlighted: true,
-      },
-    ]);
-    setNewFeatureText("");
+  const formatPriceVND = (value: number) => {
+    return new Intl.NumberFormat("vi-VN").format(value) + " " + currency;
   };
 
-  const handleRemoveFeature = (featureId: string) => {
-    setFeatures((prev) => prev.filter((f) => f.id !== featureId));
-  };
-
-  const handleToggleGreenTick = (featureId: string) => {
-    setFeatures((prev) =>
-      prev.map((f) => {
-        if (f.id === featureId) {
-          const isCurrentlyTicked =
-            f.isEnabled !== undefined ? f.isEnabled : (f.isHighlighted ?? true);
-          const nextVal = !isCurrentlyTicked;
-          return {
-            ...f,
-            isEnabled: nextVal,
-            isHighlighted: nextVal,
-          };
-        }
-        return f;
-      })
-    );
-  };
-
-  const handleFeatureTextChange = (featureId: string, newText: string) => {
-    setFeatures((prev) =>
-      prev.map((f) => (f.id === featureId ? { ...f, text: newText } : f))
-    );
-  };
-
-  // Handlers for Pricing & Billing Cycles
-  const handleUpdateCyclePrice = (cycle: CycleType, price: number) => {
-    setBillingCycles((prev) =>
-      prev.map((c) =>
-        c.cycle === cycle ? { ...c, price: Math.max(0, price) } : c
-      )
-    );
-  };
-
-  const handleUpdateCycleDiscount = (cycle: CycleType, discount: number) => {
-    setBillingCycles((prev) =>
-      prev.map((c) =>
-        c.cycle === cycle
-          ? { ...c, discountPercentage: Math.max(0, Math.min(100, discount)) }
-          : c
-      )
-    );
-  };
-
-  const handleToggleCycleEnabled = (cycle: CycleType) => {
-    setBillingCycles((prev) =>
-      prev.map((c) => (c.cycle === cycle ? { ...c, enabled: !c.enabled } : c))
-    );
-  };
-
-  // Validation before going to next step
-  const handleNextFromStep1 = () => {
-    if (!name.trim()) {
-      alert("Vui lòng nhập tên gói đăng ký");
-      return;
-    }
-    setCurrentStep(2);
-  };
-
-  const handleNextFromStep2 = () => {
-    if (features.length === 0) {
-      if (!confirm("Gói chưa có tính năng nào. Bạn có muốn tiếp tục?")) {
-        return;
-      }
-    }
-    setCurrentStep(3);
-  };
-
-  // Final submit handler
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      alert("Vui lòng nhập tên gói đăng ký");
-      setCurrentStep(1);
+
+    if (!tier && !code.trim()) {
+      setErrorMessage("Vui lòng nhập Mã gói (Code).");
       return;
     }
 
-    const updatedTier: AdminSubscriptionTier = {
-      id: id || "tier_" + Date.now(),
-      name: name.trim(),
-      packageType,
-      description: description.trim(),
-      badge: badge.trim() || undefined,
-      isPopular,
-      isActive,
-      currency,
-      billingCycles,
-      features,
-      limits: {
-        maxVideosPerMonth:
-          maxVideos === "unlimited" ? "unlimited" : Number(maxVideos) || 0,
-        aiQuestionsPerDay:
-          aiQuestions === "unlimited" ? "unlimited" : Number(aiQuestions) || 0,
-        srsCardsLimit:
-          srsCards === "unlimited" ? "unlimited" : Number(srsCards) || 0,
-      },
-      updatedAt: new Date().toISOString().split("T")[0],
-    };
+    if (!name.trim()) {
+      setErrorMessage("Vui lòng nhập Tên gói.");
+      return;
+    }
 
-    onSave(updatedTier);
-    onClose();
+    if (price < 0) {
+      setErrorMessage("Giá gói không được nhỏ hơn 0.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setErrorMessage(null);
+
+      const savedTier: AdminSubscriptionTier = {
+        id: tier?.id || "",
+        code: (code || tier?.code || name).toUpperCase().replace(/\s+/g, "_"),
+        name: name.trim(),
+        japaneseName: japaneseName.trim(),
+        badge: japaneseName.trim() || undefined,
+        packageType: (code || tier?.code || name).toUpperCase().replace(/\s+/g, "_"),
+        description: description.trim(),
+        isPopular: tier?.isPopular ?? false,
+        isActive,
+        price: Number(price),
+        currency,
+        billingCycle,
+        billingCycles: [
+          {
+            cycle: billingCycle.toLowerCase() === "yearly" ? "yearly" : "monthly",
+            label:
+              billingCycle === "Weekly"
+                ? "Hàng tuần"
+                : billingCycle === "Yearly"
+                  ? "Hàng năm"
+                  : "Hàng tháng",
+            periodSuffix:
+              billingCycle === "Weekly"
+                ? "/ tuần"
+                : billingCycle === "Yearly"
+                  ? "/ năm"
+                  : "/ tháng",
+            enabled: true,
+            price: Number(price),
+          },
+        ],
+        features: tier?.features || [],
+        limits: tier?.limits || {
+          maxVideosPerMonth: "unlimited",
+          aiQuestionsPerDay: "unlimited",
+          srsCardsLimit: "unlimited",
+        },
+        updatedAt: new Date().toISOString().split("T")[0],
+      };
+
+      await onSave(savedTier);
+      onClose();
+    } catch (err: any) {
+      console.error("Lỗi khi gửi form gói:", err);
+      setErrorMessage(
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Đã có lỗi xảy ra khi lưu gói dịch vụ."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
-
-  const steps = [
-    { number: 1, label: "Tên & Loại gói", sublabel: "Thông tin cơ bản" },
-    { number: 2, label: "Tính năng & Hạn mức", sublabel: "Quyền lợi học viên" },
-    { number: 3, label: "Thiết lập giá", sublabel: "Chu kỳ & Chi phí" },
-  ];
-
-  const packageTypeOptions = [
-    {
-      id: "free",
-      name: "Gói Dùng thử / Miễn phí",
-      desc: "Trải nghiệm học cơ bản không tốn phí",
-    },
-    {
-      id: "standard",
-      name: "Gói Cơ bản (Standard)",
-      desc: "Phù hợp học viên mới bắt đầu lộ trình",
-    },
-    {
-      id: "pro",
-      name: "Gói Immersion Pro (Nổi bật)",
-      desc: "Học nghiêm túc với đầy đủ Trợ lý AI",
-    },
-    {
-      id: "enterprise",
-      name: "Gói Chuyên sâu / Doanh nghiệp",
-      desc: "Luyện phát âm cao độ, Sensei & thi JLPT",
-    },
-  ];
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] w-screen h-screen bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
-      <div className="relative w-full max-w-2xl bg-white dark:bg-[#121c27] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh] animate-scaleUp">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
+      <div className="bg-white dark:bg-[#151f2b] rounded-3xl w-full max-w-2xl max-h-[92vh] shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400">
-              <Coins className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/15 flex items-center justify-center text-[#5B8267] dark:text-emerald-400">
+              <CreditCard className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-800 dark:text-white">
-                {tier ? `Chỉnh sửa: ${tier.name}` : "Tạo gói đăng ký mới"}
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                {tier ? "Chỉnh sửa gói dịch vụ" : "Tạo gói đăng ký mới"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {tier
-                  ? "Cập nhật thông tin gói, quyền lợi học viên và bảng giá dịch vụ"
-                  : "Làm theo 3 bước: Tên & Loại gói → Tính năng & Hạn mức → Thiết lập giá"}
+                  ? `Cập nhật thông tin chi tiết gói ${tier.name}`
+                  : "Điền các thông tin gói cước để tạo mới theo API hệ thống"}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Navigation Bar: Section Tabs (Edit mode) vs 3-Step Wizard (Create mode) */}
-        {tier ? (
-          /* EDIT MODE: Direct Section Tabs without step numbers */
-          <div className="px-6 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f2b]/70 shrink-0">
-            <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80">
-              <button
-                type="button"
-                onClick={() => setCurrentStep(1)}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all",
-                  currentStep === 1
-                    ? "bg-white dark:bg-[#16212e] text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-              >
-                <Tag className="w-3.5 h-3.5" />
-                <span>Thông tin gói</span>
-              </button>
+        {/* Modal Form Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+          {errorMessage && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
-              <button
-                type="button"
-                onClick={() => setCurrentStep(2)}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all",
-                  currentStep === 2
-                    ? "bg-white dark:bg-[#16212e] text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Tính năng & Hạn mức</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-300 font-bold">
-                  {features.length}
-                </span>
-              </button>
+          {/* Code & Name Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Code (Only required/editable on Create) */}
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
+                Mã gói (Code) {!tier && <span className="text-rose-500">*</span>}
+              </label>
+              <input
+                type="text"
+                disabled={!!tier}
+                required={!tier}
+                placeholder="VD: HAJIME, STANDARD, PRO..."
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s+/g, "_"))}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#16212e] text-xs font-mono font-bold uppercase text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 disabled:opacity-60 disabled:cursor-not-allowed"
+              />
+              <p className="text-[10px] text-slate-400 mt-1">
+                {tier
+                  ? "Mã gói không thể thay đổi sau khi tạo."
+                  : "Mã định danh duy nhất (chữ hoa, không dấu cách)."}
+              </p>
+            </div>
 
-              <button
-                type="button"
-                onClick={() => setCurrentStep(3)}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all",
-                  currentStep === 3
-                    ? "bg-white dark:bg-[#16212e] text-[#5B8267] dark:text-emerald-400 shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>Bảng giá & Chu kỳ</span>
-              </button>
+            {/* Name */}
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
+                Tên gói (Name) <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="VD: Hajime, Gói Cơ Bản, Gói Chuyên Sâu..."
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+              />
             </div>
           </div>
-        ) : (
-          /* CREATE MODE: 3-Step Wizard with Step Numbers */
-          <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#151f2b]/60 shrink-0">
-            <div className="grid grid-cols-3 gap-2">
-              {steps.map((s) => {
-                const isCurrent = currentStep === s.number;
-                const isDone = currentStep > s.number;
 
-                return (
-                  <button
-                    key={s.number}
-                    type="button"
-                    onClick={() => {
-                      if (s.number === 1) setCurrentStep(1);
-                      if (s.number === 2 && name.trim()) setCurrentStep(2);
-                      if (s.number === 3 && name.trim()) setCurrentStep(3);
-                    }}
-                    className={cn(
-                      "flex items-center gap-2.5 p-2 rounded-xl text-left transition-all",
-                      isCurrent
-                        ? "bg-white dark:bg-[#1a2636] border border-[#5B8267]/40 shadow-sm"
-                        : isDone
-                        ? "bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-600 dark:text-slate-400"
-                        : "text-slate-400 dark:text-slate-500"
-                    )}
-                  >
-                    <div
+          {/* Japanese Name */}
+          <div>
+            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
+              Tên tiếng Nhật (Japanese Name)
+            </label>
+            <input
+              type="text"
+              placeholder="VD: 初め, 標準, 上級..."
+              value={japaneseName}
+              onChange={(e) => setJapaneseName(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+            />
+            <p className="text-[10px] text-slate-400 mt-1">
+              Hiển thị dạng huy hiệu Kanji bên cạnh tên gói cước (VD: 初め).
+            </p>
+          </div>
+
+          {/* Price, Currency & Billing Cycle */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800">
+            {/* Price (7 cols) */}
+            <div className="sm:col-span-7">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
+                Giá gói (Price) <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  required
+                  value={price}
+                  onChange={(e) => setPrice(Number(e.target.value))}
+                  className="w-full pl-3.5 pr-14 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] text-sm font-mono font-black text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+                />
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                  {currency}
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-[#5B8267] dark:text-emerald-400 mt-1.5">
+                {price === 0 ? "Gói miễn phí (0 VND)" : `Bằng chữ: ${formatPriceVND(price)}`}
+              </p>
+            </div>
+
+            {/* Currency (5 cols) */}
+            <div className="sm:col-span-5">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
+                Tiền tệ (Currency)
+              </label>
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+              >
+                <option value="VND">VND (Việt Nam Đồng)</option>
+                <option value="USD">USD (Đô la Mỹ)</option>
+                <option value="JPY">JPY (Yên Nhật)</option>
+              </select>
+            </div>
+
+            {/* Billing Cycle Row */}
+            <div className="sm:col-span-12 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2 uppercase tracking-wider">
+                Chu kỳ thanh toán (Billing Cycle) <span className="text-rose-500">*</span>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {BILLING_CYCLE_OPTIONS.map((opt) => {
+                  const isSelected = billingCycle.toLowerCase() === opt.value.toLowerCase();
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setBillingCycle(opt.value)}
                       className={cn(
-                        "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors",
-                        isCurrent
-                          ? "bg-[#5B8267] text-white"
-                          : isDone
-                          ? "bg-emerald-100 text-[#5B8267] dark:bg-emerald-900/50 dark:text-emerald-300"
-                          : "bg-slate-200 dark:bg-slate-800 text-slate-500"
+                        "p-3 rounded-xl border text-left transition-all",
+                        isSelected
+                          ? "border-[#5B8267] bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-[#5B8267]/20"
+                          : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] hover:border-slate-300"
                       )}
                     >
-                      {isDone ? <Check className="w-3.5 h-3.5" /> : s.number}
-                    </div>
-                    <div className="min-w-0 hidden sm:block">
-                      <p
-                        className={cn(
-                          "text-xs font-bold truncate",
-                          isCurrent
-                            ? "text-[#5B8267] dark:text-emerald-400"
-                            : "text-slate-700 dark:text-slate-300"
-                        )}
-                      >
-                        {s.label}
-                      </p>
-                      <p className="text-[10px] text-slate-400 truncate">{s.sublabel}</p>
-                    </div>
-                  </button>
-                );
-              })}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800 dark:text-white">
+                          {opt.label}
+                        </span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-[#5B8267]" />}
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1">{opt.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        )}
 
-        {/* Form Body - Step Content */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* STEP 1: FIRST NAME THE PACKAGE & TYPE OF PACKAGE */}
-          {currentStep === 1 && (
-            <div className="space-y-5 animate-fadeIn">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <Tag className="w-4 h-4 text-[#5B8267]" />
-                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  {tier ? "Thông tin gói & Loại gói dịch vụ" : "Bước 1: Tên gói & Loại gói dịch vụ"}
-                </h4>
-              </div>
+          {/* Description */}
+          <div>
+            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5 uppercase tracking-wider">
+              Mô tả chi tiết gói (Description)
+            </label>
+            <RichTextEditor
+              value={description}
+              onChange={setDescription}
+              placeholder="Mô tả mục tiêu người học, giá trị cốt lõi của gói..."
+              minHeight="100px"
+            />
+          </div>
 
-              {/* Package Name */}
+          {/* IsActive Toggle */}
+          <div className="pt-1">
+            <label className="flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#111923] cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+              <input
+                type="checkbox"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267]"
+              />
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
-                  Tên gói đăng ký *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="VD: Gói Immersion Pro, Gói Cơ Bản, Gói Chuyên Sâu..."
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#16212e] text-sm text-slate-800 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                />
-              </div>
-
-              {/* Type of Package */}
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-2">
-                  Chọn loại gói (Package Type) *
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {packageTypeOptions.map((type) => {
-                    const isSelected = packageType === type.id;
-                    return (
-                      <button
-                        key={type.id}
-                        type="button"
-                        onClick={() => setPackageType(type.id)}
-                        className={cn(
-                          "p-3 rounded-2xl border text-left transition-all",
-                          isSelected
-                            ? "border-[#5B8267] ring-2 ring-[#5B8267]/20 bg-emerald-50/30 dark:bg-emerald-950/20"
-                            : "border-slate-200 dark:border-slate-800 bg-white dark:bg-[#16212e] hover:border-slate-300"
-                        )}
-                      >
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs font-bold text-slate-800 dark:text-white">
-                            {type.name}
-                          </p>
-                          {isSelected && (
-                            <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0" />
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                          {type.desc}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Short Description */}
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
-                  Mô tả chi tiết về gói
-                </label>
-                <RichTextEditor
-                  value={description}
-                  onChange={setDescription}
-                  placeholder="Mô tả mục tiêu người học, giá trị cốt lõi của gói..."
-                  minHeight="95px"
-                  compact
-                />
-              </div>
-
-              {/* Badge text */}
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
-                  Huy hiệu / Tag nổi bật (Tùy chọn)
-                </label>
-                <input
-                  type="text"
-                  placeholder="VD: Phổ biến nhất, Tiết kiệm 25%, Mới..."
-                  value={badge}
-                  onChange={(e) => setBadge(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#16212e] text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
-                />
-              </div>
-
-              {/* Toggles */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <input
-                    type="checkbox"
-                    checked={isPopular}
-                    onChange={(e) => setIsPopular(e.target.checked)}
-                    className="w-4 h-4 text-[#5B8267] rounded border-slate-300 focus:ring-[#5B8267]"
-                  />
-                  <div>
-                    <p className="text-xs font-bold text-slate-800 dark:text-white">
-                      Đặt làm gói khuyến nghị chính (Popular)
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Gói này sẽ được phóng to nhẹ và gắn viền nổi bật trên bảng giá
-                    </p>
-                  </div>
-                </label>
-
-                <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <input
-                    type="checkbox"
-                    checked={isActive}
-                    onChange={(e) => setIsActive(e.target.checked)}
-                    className="w-4 h-4 text-[#5B8267] rounded border-slate-300 focus:ring-[#5B8267]"
-                  />
-                  <div>
-                    <p className="text-xs font-bold text-slate-800 dark:text-white">
-                      Kích hoạt hiển thị cho học viên (Publish)
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Hiển thị gói này cho học viên chọn mua trên trang bảng giá
-                    </p>
-                  </div>
-                </label>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2: SECOND ADD THE FEATURE AND LIMIT OF THAT PACKAGE */}
-          {currentStep === 2 && (
-            <div className="space-y-6 animate-fadeIn">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <Layers className="w-4 h-4 text-[#5B8267]" />
-                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  {tier ? "Tính năng & Thiết lập hạn mức (Limits)" : "Bước 2: Thêm tính năng & Thiết lập hạn mức (Limits)"}
-                </h4>
-              </div>
-
-              {/* Add feature input */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    Thêm tính năng / Quyền lợi ({features.length})
-                  </label>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Bấm ô tích xanh để bật hiển thị tính năng (nếu không có tích xanh, quyền lợi sẽ không hiển thị trên mô tả gói)
-                  </span>
-                </div>
-
-                <div className="flex gap-2 mb-3">
-                  <input
-                    type="text"
-                    placeholder="Nhập tính năng mới (VD: Xem video không giới hạn, Trợ lý AI 24/7...)"
-                    value={newFeatureText}
-                    onChange={(e) => setNewFeatureText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddFeature();
-                      }
-                    }}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#16212e] text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddFeature}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#476852] transition-colors shrink-0 shadow-sm"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Thêm
-                  </button>
-                </div>
-
-                {/* Features List */}
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  {features.length === 0 ? (
-                    <div className="p-4 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 text-xs">
-                      Chưa có tính năng nào. Hãy nhập vào ô phía trên để thêm.
-                    </div>
-                  ) : (
-                    features.map((feat) => {
-                      const isTicked =
-                        feat.isEnabled !== undefined
-                          ? feat.isEnabled
-                          : (feat.isHighlighted ?? true);
-
-                      return (
-                        <div
-                          key={feat.id}
-                          className={cn(
-                            "flex items-center gap-2.5 p-2.5 rounded-xl border transition-all",
-                            isTicked
-                              ? "border-[#5B8267]/40 bg-emerald-50/20 dark:bg-emerald-950/10"
-                              : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 opacity-60"
-                          )}
-                        >
-                          {/* Green Tick Button */}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleGreenTick(feat.id)}
-                            title={
-                              isTicked
-                                ? "Tích xanh: Đang hiển thị trên mô tả gói (bấm để ẩn)"
-                                : "Chưa có tích xanh: Không hiển thị trên mô tả gói (bấm để bật)"
-                            }
-                            className={cn(
-                              "w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-all cursor-pointer",
-                              isTicked
-                                ? "bg-[#5B8267] text-white shadow-sm shadow-[#5B8267]/20 hover:bg-[#476852]"
-                                : "border-2 border-slate-300 dark:border-slate-600 hover:border-[#5B8267] bg-white dark:bg-[#16212e]"
-                            )}
-                          >
-                            {isTicked && <Check className="w-4 h-4 stroke-[2.5]" />}
-                          </button>
-
-                          <input
-                            type="text"
-                            value={feat.text}
-                            onChange={(e) =>
-                              handleFeatureTextChange(feat.id, e.target.value)
-                            }
-                            className={cn(
-                              "flex-1 bg-transparent text-xs focus:outline-none transition-colors",
-                              isTicked
-                                ? "text-slate-800 dark:text-white font-medium"
-                                : "text-slate-400 dark:text-slate-500 italic"
-                            )}
-                          />
-
-                          {!isTicked && (
-                            <span className="text-[10px] text-slate-400 bg-slate-200/60 dark:bg-slate-800 px-2 py-0.5 rounded-md shrink-0">
-                              Không hiển thị
-                            </span>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveFeature(feat.id)}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors shrink-0"
-                            title="Xóa quyền lợi này"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* Core Limits of that package */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2 mb-3">
-                  <Sliders className="w-4 h-4 text-[#5B8267]" />
-                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    Hạn mức tài nguyên của gói (Limits)
-                  </h4>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#16212e] border border-slate-200/80 dark:border-slate-800">
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                      Video học / tháng
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="unlimited hoặc số"
-                      value={maxVideos}
-                      onChange={(e) => setMaxVideos(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111923] text-xs font-mono text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
-                    />
-                    <span className="text-[10px] text-slate-400 mt-1 block">
-                      VD: 20 hoặc unlimited
-                    </span>
-                  </div>
-
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#16212e] border border-slate-200/80 dark:border-slate-800">
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                      Hỏi trợ lý AI / ngày
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="unlimited hoặc số"
-                      value={aiQuestions}
-                      onChange={(e) => setAiQuestions(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111923] text-xs font-mono text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
-                    />
-                    <span className="text-[10px] text-slate-400 mt-1 block">
-                      VD: 15 hoặc unlimited
-                    </span>
-                  </div>
-
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#16212e] border border-slate-200/80 dark:border-slate-800">
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-                      Thẻ Flashcard SRS
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="unlimited hoặc số"
-                      value={srsCards}
-                      onChange={(e) => setSrsCards(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111923] text-xs font-mono text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
-                    />
-                    <span className="text-[10px] text-slate-400 mt-1 block">
-                      VD: 50 hoặc unlimited
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: FINALLY PUT THE PRICE FOR IT */}
-          {currentStep === 3 && (
-            <div className="space-y-6 animate-fadeIn">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <Calendar className="w-4 h-4 text-[#5B8267]" />
-                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  {tier ? "Thiết lập bảng giá & Chu kỳ thanh toán" : "Bước 3: Thiết lập bảng giá & Chu kỳ thanh toán"}
-                </h4>
-              </div>
-
-              {/* Billing Cycles: Monthly and Yearly */}
-              <div className="space-y-3">
-                {billingCycles.map((cycle) => (
-                  <div
-                    key={cycle.cycle}
-                    className={cn(
-                      "p-4 rounded-2xl border transition-all space-y-3",
-                      cycle.enabled
-                        ? "border-[#5B8267]/40 bg-emerald-50/20 dark:bg-emerald-950/10"
-                        : "border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 opacity-75"
-                    )}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <input
-                          type="checkbox"
-                          id={`cycle-toggle-${cycle.cycle}`}
-                          checked={cycle.enabled}
-                          onChange={() => handleToggleCycleEnabled(cycle.cycle)}
-                          className="w-4 h-4 text-[#5B8267] rounded border-slate-300 focus:ring-[#5B8267] cursor-pointer"
-                        />
-                        <label
-                          htmlFor={`cycle-toggle-${cycle.cycle}`}
-                          className="text-sm font-bold text-slate-800 dark:text-white cursor-pointer"
-                        >
-                          Chu kỳ {cycle.label}
-                        </label>
-                      </div>
-                      <span
-                        className={cn(
-                          "px-2 py-0.5 rounded text-[11px] font-semibold",
-                          cycle.enabled
-                            ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400"
-                            : "bg-slate-200 dark:bg-slate-800 text-slate-500"
-                        )}
-                      >
-                        {cycle.enabled ? "Đang áp dụng" : "Tạm tắt"}
-                      </span>
-                    </div>
-
-                    {cycle.enabled && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800">
-                        {/* Price input */}
-                        <div>
-                          <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
-                            Mức giá ({cycle.periodSuffix})
-                          </label>
-                          <div className="relative">
-                            <input
-                              type="number"
-                              min={0}
-                              step={1000}
-                              value={cycle.price}
-                              onChange={(e) =>
-                                handleUpdateCyclePrice(
-                                  cycle.cycle,
-                                  Number(e.target.value)
-                                )
-                              }
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] text-sm text-slate-800 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                            />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold">
-                              {currency}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Yearly Discount */}
-                        {cycle.cycle === "yearly" && (
-                          <div>
-                            <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
-                              % Giảm giá khuyến mãi theo năm
-                            </label>
-                            <div className="relative">
-                              <input
-                                type="number"
-                                min={0}
-                                max={100}
-                                value={cycle.discountPercentage || 0}
-                                onChange={(e) =>
-                                  handleUpdateCycleDiscount(
-                                    cycle.cycle,
-                                    Number(e.target.value)
-                                  )
-                                }
-                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16212e] text-sm text-slate-800 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                              />
-                              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold">
-                                %
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Price Summary Preview */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#151f2b] border border-slate-200 dark:border-slate-800">
-                <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                  Tóm tắt gói: {name || "(Chưa đặt tên)"}
+                <p className="text-xs font-bold text-slate-800 dark:text-white">
+                  Kích hoạt gói dịch vụ (isActive)
                 </p>
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                  <span>Số quyền lợi đã cấu hình:</span>
-                  <span className="font-bold text-[#5B8267] dark:text-emerald-400">
-                    {features.length} quyền lợi
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  <span>Hạn mức video:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {maxVideos === "unlimited" ? "Không giới hạn" : `${maxVideos} video/tháng`}
-                  </span>
-                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Khi bật, học viên có thể nhìn thấy và đăng ký gói dịch vụ này trên hệ thống
+                </p>
               </div>
-            </div>
-          )}
+            </label>
+          </div>
 
-          {/* Footer Action Buttons */}
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+          {/* Modal Footer */}
+          <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Hủy
             </button>
-
-            {tier ? (
-              /* EDIT MODE: Direct Save Changes button without wizard step constraints */
-              <div className="flex items-center gap-3">
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 px-6 py-2.5 text-sm font-bold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-md shadow-[#5B8267]/25 active:scale-98 transition-all"
-                >
-                  <Check className="w-4 h-4 stroke-[2.5]" />
-                  <span>Lưu thay đổi</span>
-                </button>
-              </div>
-            ) : (
-              /* CREATE MODE: Guided 3-Step Wizard Navigation */
-              <div className="flex items-center gap-3">
-                {currentStep > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep((prev) => (prev - 1) as WizardStep)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                    Quay lại
-                  </button>
-                )}
-
-                {currentStep === 1 && (
-                  <button
-                    type="button"
-                    onClick={handleNextFromStep1}
-                    className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
-                  >
-                    <span>Tiếp tục: Tính năng & Hạn mức</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-
-                {currentStep === 2 && (
-                  <button
-                    type="button"
-                    onClick={handleNextFromStep2}
-                    className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
-                  >
-                    <span>Tiếp tục: Thiết lập giá</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-
-                {currentStep === 3 && (
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476852] shadow-sm shadow-[#5B8267]/20 transition-all"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>Tạo gói mới</span>
-                  </button>
-                )}
-              </div>
-            )}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#476852] text-white transition-all flex items-center gap-2 shadow-sm shadow-[#5B8267]/25 disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Check className="w-4 h-4" />
+              )}
+              <span>{tier ? "Lưu thay đổi" : "Tạo gói đăng ký"}</span>
+            </button>
           </div>
         </form>
       </div>

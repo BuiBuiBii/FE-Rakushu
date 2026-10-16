@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Tag, Check, X, ShieldCheck, ChevronDown, Lock } from "lucide-react";
+import { Tag, Check, X, ShieldCheck, ChevronDown, Lock, Loader2, Trash2 } from "lucide-react";
 import { PricingPlan, BillingCycle } from "@/types/subscription";
 import { VoucherCode } from "@/types/payment";
 import { AVAILABLE_VOUCHERS, formatVND } from "@/services/payment-data";
@@ -17,6 +17,8 @@ interface OrderSummarySidebarProps {
   onApplyVoucher: (voucher: VoucherCode | null) => void;
   isLocked?: boolean;
   plans?: PricingPlan[];
+  onCancelOrder?: () => void;
+  isCancelling?: boolean;
 }
 
 export function OrderSummarySidebar({
@@ -28,6 +30,8 @@ export function OrderSummarySidebar({
   onApplyVoucher,
   isLocked = false,
   plans = PRICING_PLANS,
+  onCancelOrder,
+  isCancelling = false,
 }: OrderSummarySidebarProps) {
   const [isEnteringCode, setIsEnteringCode] = useState(false);
   const [voucherInput, setVoucherInput] = useState("");
@@ -358,6 +362,22 @@ export function OrderSummarySidebar({
           </span>
         </div>
       </div>
+
+      {onCancelOrder && (
+        <button
+          type="button"
+          onClick={onCancelOrder}
+          disabled={isCancelling}
+          className="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-neutral-700 hover:border-rose-300 dark:hover:border-rose-900 bg-white dark:bg-neutral-800 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+        >
+          {isCancelling ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+          ) : (
+            <Trash2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-500" />
+          )}
+          <span>{isCancelling ? "Đang hủy đơn hàng..." : "Hủy phiên thanh toán"}</span>
+        </button>
+      )}
 
       {/* Trust reassurance */}
       <div className="pt-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-neutral-800">

@@ -14,10 +14,10 @@ import {
   X,
   ShieldCheck,
 } from "lucide-react";
-import { AxiosError } from "axios";
 import { UserProfile } from "@/types/profile";
 import { cn } from "@/lib/utils";
 import { authApi } from "@/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 interface ProfilePrivacyTabProps {
   profile: UserProfile;
@@ -126,12 +126,10 @@ export const ProfilePrivacyTab: React.FC<ProfilePrivacyTabProps> = ({
         setChangePasswordSuccess(false);
       }, 1200);
     } catch (err: unknown) {
-      const axiosError = err as AxiosError<{ message?: string; title?: string; error?: string }>;
-      const msg =
-        axiosError.response?.data?.message ||
-        axiosError.response?.data?.title ||
-        axiosError.response?.data?.error ||
-        "Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu hiện tại!";
+      const msg = getApiErrorMessage(
+        err,
+        "Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu hiện tại!"
+      );
       setChangePasswordError(msg);
     } finally {
       setIsChangingPassword(false);

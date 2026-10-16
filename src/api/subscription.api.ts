@@ -45,4 +45,52 @@ export const subscriptionApi = {
     const response = await axiosClient.patch(`/api/subscriptions/${id}/status`, payload);
     return response.data;
   },
+
+  /**
+   * 3. GET /api/subscriptions (Admin)
+   * Lấy danh sách thuê bao của tất cả học viên
+   */
+  getAllSubscriptions: async (
+    params?: import("@/types/subscription-api").AdminSubscriptionsQueryParams
+  ): Promise<SubscriptionsResponse> => {
+    // Backend không có danh sách pending cho thuê bao -> trả về danh sách rỗng (null / empty)
+    if (params?.status?.toLowerCase() === "pending") {
+      return {
+        items: [],
+        pageNumber: 1,
+        totalPages: 0,
+        totalCount: 0,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      };
+    }
+
+    try {
+      const response = await axiosClient.get<SubscriptionsResponse>("/api/subscriptions", {
+        params,
+      });
+      return response.data;
+    } catch (err: any) {
+      if (err?.response?.status === 400 || err?.response?.status === 404) {
+        return {
+          items: [],
+          pageNumber: 1,
+          totalPages: 0,
+          totalCount: 0,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        };
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * 4. GET /api/subscriptions/{id} (Admin)
+   * Lấy thông tin chi tiết một gói thuê bao học viên
+   */
+  getSubscriptionById: async (id: string): Promise<SubscriptionItem> => {
+    const response = await axiosClient.get<SubscriptionItem>(`/api/subscriptions/${id}`);
+    return response.data;
+  },
 };

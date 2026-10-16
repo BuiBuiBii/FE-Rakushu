@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X, ShieldCheck, Loader2, AlertCircle, Edit3 } from "lucide-react";
 import { RoleItemResponse } from "@/types/admin";
 import { adminApi } from "@/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 interface EditRoleModalProps {
@@ -92,11 +93,10 @@ export function EditRoleModal({ isOpen, onClose, onSuccess }: EditRoleModalProps
       await fetchRoles();
     } catch (err: any) {
       console.error("Lỗi cập nhật vai trò:", err);
-      const serverMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể cập nhật thông tin vai trò.";
+      const serverMsg = getApiErrorMessage(
+        err,
+        "Không thể cập nhật thông tin vai trò."
+      );
       setErrorMessage(serverMsg);
     } finally {
       setIsSubmitting(false);
