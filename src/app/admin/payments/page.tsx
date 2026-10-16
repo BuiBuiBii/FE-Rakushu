@@ -15,7 +15,6 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
-  Eye,
   ExternalLink,
   Copy,
   Check,
@@ -55,6 +54,7 @@ export default function AdminPaymentsPage() {
 
   // Detail Modal State
   const [selectedPayment, setSelectedPayment] = useState<AdminPaymentItem | null>(null);
+  const [isFetchingDetail, setIsFetchingDetail] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,6 +72,30 @@ export default function AdminPaymentsPage() {
       document.body.style.overflow = "";
     };
   }, [selectedPayment]);
+
+  // Fetch single payment fresh details via GET /api/payments/{id}
+  const handleOpenDetail = async (payment: AdminPaymentItem) => {
+    setSelectedPayment(payment);
+    setIsFetchingDetail(true);
+    try {
+      const detail = await paymentApi.getPaymentById(payment.id);
+      if (detail && detail.id) {
+        setSelectedPayment(detail);
+      }
+    } catch (err) {
+      console.warn("Could not fetch detail from GET /api/payments/{id}:", err);
+    } finally {
+      setIsFetchingDetail(false);
+    }
+  };
+
+  const renderBillingCycle = (cycle?: string) => {
+    const c = (cycle || "").toLowerCase();
+    if (c === "weekly") return "Hàng tuần";
+    if (c === "monthly") return "Hàng tháng";
+    if (c === "yearly") return "Hàng năm";
+    return cycle || "Theo chu kỳ";
+  };
 
   // Fetch payments from backend
   const fetchPayments = useCallback(async () => {
@@ -112,7 +136,7 @@ export default function AdminPaymentsPage() {
 
   const renderStatusBadge = (status?: string) => {
     const s = (status || "").toLowerCase();
-    if (s === "completed" || s === "success" || s === "paid") {
+    if (s === "completed" || s === "success" || s === "paid" || s === "successful") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40">
           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -157,10 +181,12 @@ export default function AdminPaymentsPage() {
     if (sortBy === "amount_desc") {
       return b.amount - a.amount;
     }
+    const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
     if (sortBy === "date_asc") {
-      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      return timeA - timeB;
     }
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    return timeB - timeA;
   });
 
   // Calculate local quick KPIs
@@ -363,11 +389,10 @@ export default function AdminPaymentsPage() {
                   setStatusFilter(tab.id);
                   setPageNumber(1);
                 }}
-                className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all ${
-                  statusFilter === tab.id
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
+                className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all ${statusFilter === tab.id
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold"
+                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  }`}
               >
                 {tab.label}
               </button>
@@ -399,13 +424,12 @@ export default function AdminPaymentsPage() {
                   {sortBy === "date_desc"
                     ? "Mới nhất"
                     : sortBy === "amount_desc"
-                    ? "Giá trị cao"
-                    : "Cũ nhất"}
+                      ? "Giá trị cao"
+                      : "Cũ nhất"}
                 </span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                    isSortOpen ? "rotate-180" : ""
-                  }`}
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isSortOpen ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 
@@ -417,11 +441,10 @@ export default function AdminPaymentsPage() {
                       setSortBy("date_desc");
                       setIsSortOpen(false);
                     }}
-                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${
-                      sortBy === "date_desc"
-                        ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
-                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    }`}
+                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${sortBy === "date_desc"
+                      ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      }`}
                   >
                     Mới nhất
                   </button>
@@ -431,11 +454,10 @@ export default function AdminPaymentsPage() {
                       setSortBy("amount_desc");
                       setIsSortOpen(false);
                     }}
-                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${
-                      sortBy === "amount_desc"
-                        ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
-                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    }`}
+                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${sortBy === "amount_desc"
+                      ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      }`}
                   >
                     Giá trị cao nhất
                   </button>
@@ -445,11 +467,10 @@ export default function AdminPaymentsPage() {
                       setSortBy("date_asc");
                       setIsSortOpen(false);
                     }}
-                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${
-                      sortBy === "date_asc"
-                        ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
-                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    }`}
+                    className={`w-full text-left px-3.5 py-2 text-xs transition-colors ${sortBy === "date_asc"
+                      ? "font-semibold text-[#5B8267] bg-[#5B8267]/10"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      }`}
                   >
                     Cũ nhất
                   </button>
@@ -478,7 +499,7 @@ export default function AdminPaymentsPage() {
 
         {/* Payments Table */}
         <div className="overflow-x-auto -mx-5 sm:-mx-6">
-          <table className="w-full text-left border-collapse min-w-[880px]">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                 <th className="py-3 px-6">Gói học</th>
@@ -489,13 +510,12 @@ export default function AdminPaymentsPage() {
                 <th className="py-3 px-4">Trạng thái</th>
                 <th className="py-3 px-4">Cổng</th>
                 <th className="py-3 px-6 text-right">Tổng tiền</th>
-                <th className="py-3 px-6 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
               {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="py-16 text-center text-slate-400">
+                  <td colSpan={8} className="py-16 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <RefreshCw className="w-6 h-6 animate-spin text-[#5B8267]" />
                       <span className="font-medium text-xs">Đang tải lịch sử thanh toán...</span>
@@ -504,7 +524,7 @@ export default function AdminPaymentsPage() {
                 </tr>
               ) : sortedPayments.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-16 text-center text-slate-400">
+                  <td colSpan={8} className="py-16 text-center text-slate-400">
                     <Receipt className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
                     Không tìm thấy dữ liệu đơn hàng nào phù hợp.
                   </td>
@@ -516,12 +536,12 @@ export default function AdminPaymentsPage() {
                   const customerEmail = payment.user?.email || "Không có email";
                   const dateStr = payment.createdAt
                     ? new Date(payment.createdAt).toLocaleDateString("vi-VN", {
-                        day: "2-digit",
-                        month: "2-digit",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
                     : "---";
                   const formattedAmount = new Intl.NumberFormat("vi-VN", {
                     style: "currency",
@@ -533,12 +553,16 @@ export default function AdminPaymentsPage() {
                   return (
                     <tr
                       key={payment.id}
-                      className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                      onClick={() => handleOpenDetail(payment)}
+                      className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer group select-none"
+                      title="Nhấp để xem chi tiết đơn thanh toán"
                     >
                       {/* Plan */}
                       <td className="py-4 px-6 font-semibold text-slate-900 dark:text-white">
                         <div className="flex items-center gap-2">
-                          <span>{planName}</span>
+                          <span className="group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                            {planName}
+                          </span>
                           {payment.plan?.code && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400 uppercase">
                               {payment.plan.code}
@@ -553,8 +577,11 @@ export default function AdminPaymentsPage() {
                           <span title={payment.id}>{payment.id.slice(0, 8)}...</span>
                           <button
                             type="button"
-                            onClick={() => copyToClipboard(payment.id, payment.id)}
-                            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              copyToClipboard(payment.id, payment.id);
+                            }}
+                            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded"
                             title="Sao chép ID"
                           >
                             {copiedId === payment.id ? (
@@ -590,11 +617,7 @@ export default function AdminPaymentsPage() {
 
                       {/* Billing Cycle */}
                       <td className="py-4 px-4 text-slate-600 dark:text-slate-300">
-                        {payment.plan?.billingCycle === "Monthly"
-                          ? "Hàng tháng"
-                          : payment.plan?.billingCycle === "Yearly"
-                          ? "Hàng năm"
-                          : payment.plan?.billingCycle || "Theo tháng"}
+                        {renderBillingCycle(payment.plan?.billingCycle)}
                       </td>
 
                       {/* Status */}
@@ -610,19 +633,6 @@ export default function AdminPaymentsPage() {
                       {/* Amount */}
                       <td className="py-4 px-6 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">
                         {formattedAmount}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-4 px-6 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedPayment(payment)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-[#5B8267]/10 dark:bg-slate-800 dark:hover:bg-emerald-950/40 text-slate-600 hover:text-[#5B8267] dark:text-slate-300 dark:hover:text-emerald-400 font-semibold transition-colors"
-                          title="Xem chi tiết giao dịch"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Chi tiết</span>
-                        </button>
                       </td>
                     </tr>
                   );
@@ -681,9 +691,14 @@ export default function AdminPaymentsPage() {
                     <CreditCard className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                      Chi tiết đơn thanh toán
-                    </h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                        Chi tiết đơn thanh toán
+                      </h3>
+                      {isFetchingDetail && (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#5B8267]" />
+                      )}
+                    </div>
                     <p className="text-xs text-slate-400">
                       ID: {selectedPayment.id}
                     </p>
@@ -755,6 +770,11 @@ export default function AdminPaymentsPage() {
                         <strong className="text-slate-800 dark:text-slate-200">
                           {selectedPayment.plan?.name || selectedPayment.plan?.code || "N/A"}
                         </strong>
+                        {selectedPayment.plan?.japaneseName && (
+                          <span className="ml-1.5 text-xs text-[#5B8267] font-semibold">
+                            ({selectedPayment.plan.japaneseName})
+                          </span>
+                        )}
                       </div>
                       <div>
                         <span className="text-slate-400">Mã gói:</span>{" "}
@@ -764,8 +784,13 @@ export default function AdminPaymentsPage() {
                       </div>
                       <div>
                         <span className="text-slate-400">Chu kỳ:</span>{" "}
-                        <span>{selectedPayment.plan?.billingCycle || "Hàng tháng"}</span>
+                        <span>{renderBillingCycle(selectedPayment.plan?.billingCycle)}</span>
                       </div>
+                      {selectedPayment.plan?.description && (
+                        <div className="pt-1 text-[11px] text-slate-500 italic line-clamp-2">
+                          "{selectedPayment.plan.description}"
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -822,6 +847,24 @@ export default function AdminPaymentsPage() {
                               <span>{txn.expiredAt ? new Date(txn.expiredAt).toLocaleString("vi-VN") : "---"}</span>
                             </div>
                           </div>
+
+                          {/* Raw Response Payload from Payment Gateway */}
+                          {txn.rawResponsePayload && (
+                            <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
+                              <span className="text-[10px] font-semibold text-slate-400 block mb-1">
+                                Phản hồi cổng thanh toán (rawResponsePayload):
+                              </span>
+                              <pre className="p-2 rounded-xl bg-slate-900 text-emerald-400 font-mono text-[10px] overflow-x-auto whitespace-pre-wrap">
+                                {(() => {
+                                  try {
+                                    return JSON.stringify(JSON.parse(txn.rawResponsePayload), null, 2);
+                                  } catch {
+                                    return txn.rawResponsePayload;
+                                  }
+                                })()}
+                              </pre>
+                            </div>
+                          )}
 
                           {txn.url && (
                             <div className="pt-1">

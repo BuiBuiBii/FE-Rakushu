@@ -74,24 +74,6 @@ export interface TransactionItem {
   updatedAt?: string;
 }
 
-export interface PaymentDetailResponse {
-  id: string;
-  amount: number;
-  currency: string;
-  status: string;
-  planId?: string;
-  plan?: {
-    id: string;
-    code: string;
-    name: string;
-    [key: string]: any;
-  };
-  expiredAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  transactions?: TransactionItem[];
-}
-
 export interface AdminPaymentUser {
   id: string;
   fullName: string;
@@ -102,26 +84,31 @@ export interface AdminPaymentPlan {
   id: string;
   code: string;
   name: string;
-  japaneseName: string;
-  price: number;
-  currency: string;
-  billingCycle: string;
-  isActive: boolean;
-  description: string;
+  japaneseName?: string;
+  price?: number;
+  currency?: string;
+  billingCycle?: string;
+  isActive?: boolean;
+  description?: string;
+  [key: string]: any;
 }
 
-export interface AdminPaymentItem {
+export interface PaymentDetailResponse {
   id: string;
   user?: AdminPaymentUser;
+  planId?: string;
   plan?: AdminPaymentPlan;
   amount: number;
   currency: string;
   status: string;
-  expiredAt: string;
-  createdAt: string;
-  updatedAt: string;
+  expiredAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
   transactions?: TransactionItem[];
 }
+
+export type AdminPaymentItem = PaymentDetailResponse;
+
 
 export interface AdminPaymentsResponse {
   items: AdminPaymentItem[];
