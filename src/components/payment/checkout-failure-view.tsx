@@ -12,6 +12,8 @@ import {
   CreditCard,
   ArrowLeft,
   Clock,
+  Loader2,
+  Trash2,
 } from "lucide-react";
 import { PaymentOrderSummary } from "@/types/payment";
 import { formatVND } from "@/services/payment-data";
@@ -19,11 +21,17 @@ import { formatVND } from "@/services/payment-data";
 interface CheckoutFailureViewProps {
   orderSummary: PaymentOrderSummary;
   onRetry: () => void;
+  onCancel?: () => void;
+  isRetrying?: boolean;
+  isCancelling?: boolean;
 }
 
 export function CheckoutFailureView({
   orderSummary,
   onRetry,
+  onCancel,
+  isRetrying = false,
+  isCancelling = false,
 }: CheckoutFailureViewProps) {
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -154,11 +162,33 @@ export function CheckoutFailureView({
           <button
             type="button"
             onClick={onRetry}
-            className="w-full sm:flex-1 py-3.5 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+            disabled={isRetrying || isCancelling}
+            className="w-full sm:flex-1 py-3.5 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-60"
           >
-            <RotateCcw className="w-4 h-4" />
-            <span>Thanh toán lại qua VNPay</span>
+            {isRetrying ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <RotateCcw className="w-4 h-4" />
+            )}
+            <span>{isRetrying ? "Đang chuẩn bị cổng VNPay..." : "Thanh toán lại qua VNPay"}</span>
           </button>
+
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isRetrying || isCancelling}
+              className="w-full sm:w-auto py-3.5 px-5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 font-bold text-xs hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              title="Hủy phiên thanh toán hiện tại"
+            >
+              {isCancelling ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              <span>{isCancelling ? "Đang hủy đơn..." : "Hủy đơn hàng này"}</span>
+            </button>
+          )}
 
           <Link
             href="/subscription"

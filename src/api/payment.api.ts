@@ -5,6 +5,8 @@ import {
   CreateTransactionRequest,
   TransactionItem,
   PaymentDetailResponse,
+  AdminPaymentsResponse,
+  GetAdminPaymentsParams,
 } from "@/types/payment";
 
 export const paymentApi = {
@@ -62,6 +64,15 @@ export const paymentApi = {
   },
 
   /**
+   * Lấy danh sách lịch sử giao dịch / thanh toán của người dùng hiện tại
+   * GET /api/payments/me
+   */
+  getMyPayments: async (params?: Record<string, any>): Promise<any> => {
+    const response = await axiosClient.get("/api/payments/me", { params });
+    return response.data?.data || response.data;
+  },
+
+  /**
    * Hủy phiên thanh toán (Cancels the specified payment)
    * PATCH /api/payments/status/cancelled
    * Body: { paymentId: string }
@@ -72,5 +83,42 @@ export const paymentApi = {
       data
     );
     return response.data;
+  },
+
+  /**
+   * Lấy danh sách thanh toán của toàn bộ hệ thống (Admin)
+   * GET /api/payments
+   */
+  getAllPayments: async (
+    params?: GetAdminPaymentsParams
+  ): Promise<AdminPaymentsResponse> => {
+    // Backend không có danh sách pending cho thanh toán -> trả về danh sách rỗng (null / empty)
+    if (params?.status?.toLowerCase() === "pending") {
+      return {
+        items: [],
+        pageNumber: 1,
+        totalPages: 0,
+        totalCount: 0,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      };
+    }
+
+    try {
+      const response = await axiosClient.get("/api/payments", { params });
+      return response.data?.data || response.data;
+    } catch (err: any) {
+      if (err?.response?.status === 400 || err?.response?.status === 404) {
+        return {
+          items: [],
+          pageNumber: 1,
+          totalPages: 0,
+          totalCount: 0,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        };
+      }
+      throw err;
+    }
   },
 };

@@ -11,6 +11,7 @@ import {
   CreditCard,
   BarChart3,
   Activity,
+  Receipt,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,14 @@ export function AdminSidebar() {
       isActive:
         pathname === "/admin" ||
         pathname.startsWith("/admin/analytics"),
+    },
+    {
+      id: "payments",
+      label: "Lịch sử thanh toán",
+      shortLabel: "Thanh toán",
+      href: "/admin/payments",
+      icon: Receipt,
+      isActive: pathname.startsWith("/admin/payments"),
     },
     {
       id: "subscriptions",

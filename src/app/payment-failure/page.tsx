@@ -8,8 +8,11 @@ function PaymentFailureRedirect() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    const query = searchParams.toString();
-    router.replace(`/payment${query ? `?${query}` : ""}`);
+    const params = new URLSearchParams(searchParams.toString());
+    if (!params.get("vnp_ResponseCode")) {
+      params.set("vnp_ResponseCode", "99");
+    }
+    router.replace(`/payment?${params.toString()}`);
   }, [router, searchParams]);
 
   return (

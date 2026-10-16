@@ -8,10 +8,8 @@ import {
   Mic,
   RotateCw,
   ChevronRight,
-  ShieldCheck,
   Receipt,
   X,
-  CheckCircle2,
   Sparkles,
   Layers,
   XCircle,
@@ -38,8 +36,6 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Modal states
-  const [showBenefitsModal, setShowBenefitsModal] = useState(false);
-  const [showInvoicesModal, setShowInvoicesModal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
 
@@ -367,36 +363,11 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             </div>
           </div>
 
-          {/* 4. CARD 3: Action Links (Quyền lợi & Hóa đơn) */}
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 divide-y divide-slate-100 dark:divide-neutral-800 shadow-xs overflow-hidden">
-            {/* Row 1: Xem chi tiết quyền lợi gói */}
-            <button
-              type="button"
-              onClick={() => setShowBenefitsModal(true)}
-              className="w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-neutral-800/40 transition-colors group cursor-pointer"
-            >
-              <div className="flex items-center gap-3.5">
-                <ShieldCheck className="w-5 h-5 text-slate-500 dark:text-slate-400 group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors shrink-0" />
-                <div>
-                  <h4 className="text-sm font-bold text-[#2D3436] dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors">
-                    Chi tiết quyền lợi gói {plan?.name}
-                  </h4>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                    {plan?.description || "Xem các quyền lợi và tính năng đi kèm."}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors shrink-0">
-                <span>Xem quyền lợi</span>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] group-hover:translate-x-0.5 transition-transform" />
-              </div>
-            </button>
-
-            {/* Row 2: Hóa đơn & giao dịch */}
-            <button
-              type="button"
-              onClick={() => setShowInvoicesModal(true)}
+          {/* 4. CARD 3: Lịch sử đăng ký & giao dịch */}
+          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 shadow-xs overflow-hidden">
+            {/* Hóa đơn & giao dịch (Chuyển trang riêng biệt, không dùng popup) */}
+            <Link
+              href="/profile/invoices"
               className="w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-neutral-800/40 transition-colors group cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
@@ -406,16 +377,16 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                     Lịch sử đăng ký &amp; giao dịch
                   </h4>
                   <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                    Xem các gói đã đăng ký và trạng thái thanh toán.
+                    Xem toàn bộ lịch sử thanh toán, hóa đơn và cổng VNPay trên trang riêng.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 group-hover:text-[#2E90D9] dark:group-hover:text-[#5ab1ed] transition-colors shrink-0">
-                <span>Xem hóa đơn</span>
+                <span>Xem trang lịch sử</span>
                 <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#2E90D9] group-hover:translate-x-0.5 transition-transform" />
               </div>
-            </button>
+            </Link>
           </div>
         </>
       ) : (
@@ -444,139 +415,9 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         </div>
       )}
 
-      {/* 5. MODAL: XEM QUYỀN LỢI GÓI HIỆN TẠI */}
-      {showBenefitsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#1E2421] border border-slate-200 dark:border-neutral-800 p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-neutral-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-5 h-5 text-[#5B8267]" />
-                <h3 className="text-base font-bold text-[#2D3436] dark:text-white">
-                  Đặc quyền gói {plan?.name}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowBenefitsModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <ul className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
-              {plan?.entitlements && plan.entitlements.length > 0 ? (
-                plan.entitlements.map((ent) => {
-                  const limit = ent.limitValue ? `${ent.limitValue} ${ent.limitUnit || ""}`.trim() : "";
-                  const period = ent.limitPeriod && ent.limitPeriod !== "Total" ? `/${ent.limitPeriod}` : "";
-                  const featName = ent.feature?.name || ent.feature?.code || "Tính năng";
-                  return (
-                    <li key={ent.id} className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
-                      <span className="leading-relaxed">
-                        <strong>{featName}</strong>: {limit ? `${limit} ${period}` : "Không giới hạn"}
-                        {ent.feature?.description && ` – ${ent.feature.description}`}
-                      </span>
-                    </li>
-                  );
-                })
-              ) : (
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
-                  <span className="leading-relaxed">
-                    Xem và học video tương tác phụ đề song ngữ Nhật - Việt
-                  </span>
-                </li>
-              )}
-            </ul>
 
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowBenefitsModal(false)}
-                className="px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* 6. MODAL: XEM LỊCH SỬ GÓI ĐĂNG KÝ & THANH TOÁN */}
-      {showInvoicesModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#1E2421] border border-slate-200 dark:border-neutral-800 p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-neutral-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <Receipt className="w-5 h-5 text-[#2E90D9]" />
-                <h3 className="text-base font-bold text-[#2D3436] dark:text-white">
-                  Lịch sử đăng ký &amp; hóa đơn
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowInvoicesModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-neutral-800 text-xs max-h-80 overflow-y-auto">
-              {subscriptions.map((sub) => {
-                const subPlan = sub.plan;
-                const payment = sub.payment;
-                const startDate = new Date(sub.startAt).toLocaleDateString("vi-VN");
-                const priceText =
-                  payment && payment.amount !== undefined
-                    ? `${payment.amount.toLocaleString("vi-VN")} ₫`
-                    : subPlan?.price !== undefined
-                      ? `${subPlan.price.toLocaleString("vi-VN")} ₫`
-                      : "0 ₫";
-
-                return (
-                  <div key={sub.id} className="py-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-bold text-[#2D3436] dark:text-white">
-                        {subPlan?.name || "Gói học viên"}
-                      </div>
-                      <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                        {startDate} · {subPlan?.billingCycle || "Monthly"}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="font-bold text-[#2D3436] dark:text-white">
-                        {priceText}
-                      </span>
-                      <span
-                        className={cn(
-                          "block text-[10px] font-bold",
-                          sub.status === "Active"
-                            ? "text-[#5B8267]"
-                            : "text-slate-400"
-                        )}
-                      >
-                        {sub.status === "Active" ? "Đang hoạt động" : sub.status}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowInvoicesModal(false)}
-                className="px-4 py-2 rounded-xl bg-[#2E90D9] hover:bg-[#257ab8] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 7. MODAL: XÁC NHẬN HỦY GÓI (PATCH /api/subscriptions/{id}/status) */}
       {showCancelModal && (
