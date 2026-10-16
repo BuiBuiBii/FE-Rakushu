@@ -101,6 +101,19 @@ export default function AdminPaymentsPage() {
   const fetchPayments = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+
+    // Hệ thống hiện tại không có danh sách pending cho thanh toán -> trả về danh sách rỗng (null / empty)
+    if (statusFilter === "pending") {
+      setPayments([]);
+      setPageNumber(1);
+      setTotalPages(1);
+      setTotalCount(0);
+      setHasPreviousPage(false);
+      setHasNextPage(false);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const res = await paymentApi.getAllPayments({
         pageNumber,
@@ -117,8 +130,17 @@ export default function AdminPaymentsPage() {
       setHasPreviousPage(Boolean(res?.hasPreviousPage));
       setHasNextPage(Boolean(res?.hasNextPage));
     } catch (err: any) {
-      console.error("Failed to load admin payments:", err);
-      setError("Không thể kết nối đến máy chủ để tải lịch sử thanh toán. Vui lòng thử lại.");
+      if (err?.response?.status === 400 || err?.response?.status === 404) {
+        setPayments([]);
+        setPageNumber(1);
+        setTotalPages(1);
+        setTotalCount(0);
+        setHasPreviousPage(false);
+        setHasNextPage(false);
+      } else {
+        console.error("Failed to load admin payments:", err);
+        setError("Không thể kết nối đến máy chủ để tải lịch sử thanh toán. Vui lòng thử lại.");
+      }
     } finally {
       setIsLoading(false);
     }

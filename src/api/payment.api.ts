@@ -92,7 +92,33 @@ export const paymentApi = {
   getAllPayments: async (
     params?: GetAdminPaymentsParams
   ): Promise<AdminPaymentsResponse> => {
-    const response = await axiosClient.get("/api/payments", { params });
-    return response.data?.data || response.data;
+    // Backend không có danh sách pending cho thanh toán -> trả về danh sách rỗng (null / empty)
+    if (params?.status?.toLowerCase() === "pending") {
+      return {
+        items: [],
+        pageNumber: 1,
+        totalPages: 0,
+        totalCount: 0,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      };
+    }
+
+    try {
+      const response = await axiosClient.get("/api/payments", { params });
+      return response.data?.data || response.data;
+    } catch (err: any) {
+      if (err?.response?.status === 400 || err?.response?.status === 404) {
+        return {
+          items: [],
+          pageNumber: 1,
+          totalPages: 0,
+          totalCount: 0,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        };
+      }
+      throw err;
+    }
   },
 };

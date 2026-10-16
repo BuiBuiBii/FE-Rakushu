@@ -53,10 +53,36 @@ export const subscriptionApi = {
   getAllSubscriptions: async (
     params?: import("@/types/subscription-api").AdminSubscriptionsQueryParams
   ): Promise<SubscriptionsResponse> => {
-    const response = await axiosClient.get<SubscriptionsResponse>("/api/subscriptions", {
-      params,
-    });
-    return response.data;
+    // Backend không có danh sách pending cho thuê bao -> trả về danh sách rỗng (null / empty)
+    if (params?.status?.toLowerCase() === "pending") {
+      return {
+        items: [],
+        pageNumber: 1,
+        totalPages: 0,
+        totalCount: 0,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      };
+    }
+
+    try {
+      const response = await axiosClient.get<SubscriptionsResponse>("/api/subscriptions", {
+        params,
+      });
+      return response.data;
+    } catch (err: any) {
+      if (err?.response?.status === 400 || err?.response?.status === 404) {
+        return {
+          items: [],
+          pageNumber: 1,
+          totalPages: 0,
+          totalCount: 0,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        };
+      }
+      throw err;
+    }
   },
 
   /**

@@ -70,6 +70,22 @@ export function LearnerSubscriptionsManager({
   const fetchSubscriptions = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+
+    // Hệ thống hiện tại không có danh sách pending cho thuê bao -> trả về danh sách rỗng (null / empty)
+    if (statusFilter === "pending") {
+      setSubscriptions([]);
+      setPageNumber(1);
+      setTotalPages(1);
+      setTotalCount(0);
+      setHasPreviousPage(false);
+      setHasNextPage(false);
+      if (onTotalCountChange) {
+        onTotalCountChange(0);
+      }
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const res = await subscriptionApi.getAllSubscriptions({
         pageNumber,
@@ -90,8 +106,20 @@ export function LearnerSubscriptionsManager({
         onTotalCountChange(count);
       }
     } catch (err: any) {
-      console.error("Lỗi khi tải danh sách thuê bao học viên:", err);
-      setError("Không thể tải danh sách thuê bao từ máy chủ. Vui lòng thử lại.");
+      if (err?.response?.status === 400 || err?.response?.status === 404) {
+        setSubscriptions([]);
+        setPageNumber(1);
+        setTotalPages(1);
+        setTotalCount(0);
+        setHasPreviousPage(false);
+        setHasNextPage(false);
+        if (onTotalCountChange) {
+          onTotalCountChange(0);
+        }
+      } else {
+        console.error("Lỗi khi tải danh sách thuê bao học viên:", err);
+        setError("Không thể tải danh sách thuê bao từ máy chủ. Vui lòng thử lại.");
+      }
     } finally {
       setIsLoading(false);
     }
