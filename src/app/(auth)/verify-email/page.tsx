@@ -21,6 +21,7 @@ import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { cn } from "@/lib/utils";
 import { authApi } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { Logo } from "@/components/ui/logo";
 
 function VerifyEmailContent() {
   const router = useRouter();
@@ -318,24 +319,7 @@ function VerifyEmailContent() {
         <div className="max-w-[460px] w-full mx-auto py-4">
           {/* Logo Rakushu */}
           <div className="mb-8">
-            <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-sm ring-4 ring-[#E8A33D]/20 transition-transform group-hover:scale-105">
-                <span className="font-bold tracking-tight text-lg">e楽</span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[#5B8267] font-extrabold text-2xl tracking-tight leading-tight">
-                  Rakushu
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-slate-400 font-medium tracking-wide uppercase">
-                    Shadowing &amp; Japanese
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#E8A33D]/15 text-[#E8A33D] font-bold text-[9px]">
-                    PRO
-                  </span>
-                </div>
-              </div>
-            </Link>
+            <Logo href="/" badge="PRO" size="lg" />
           </div>
 
           {/* Icon Hộp thư & Xác thực */}

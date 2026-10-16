@@ -16,6 +16,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { LogoIcon } from "@/components/ui/logo";
 
 export function CuratorSidebar() {
   // Mặc định thu gọn để tối ưu không gian hiển thị thẻ từ vựng
@@ -129,11 +130,11 @@ export function CuratorSidebar() {
             <button
               type="button"
               onClick={() => setIsPinned((prev) => !prev)}
-              className="w-11 h-11 rounded-2xl bg-[#5B8267] flex items-center justify-center text-white text-xl font-bold shadow-md shadow-[#5B8267]/25 hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+              className="w-11 h-11 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0 p-0.5"
               title={isExpanded ? "Thu gọn thanh điều hướng" : "Mở rộng & ghim thanh điều hướng"}
               aria-label="Thanh điều hướng"
             >
-              楽
+              <LogoIcon className="w-10 h-10" />
             </button>
 
             {/* Brand Title & Role Badge (Trượt mở mượt mà, không rớt dòng) */}

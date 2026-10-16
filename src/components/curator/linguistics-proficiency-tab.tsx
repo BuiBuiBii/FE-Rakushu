@@ -180,6 +180,158 @@ export const LEVEL_THEMES: Record<JlptLevel, LevelThemeConfig> = {
   },
 };
 
+// ─── Official JLPT vs CEFR Concordance Mapping (The Japan Foundation & JEES) ──
+// Exactly matching official research mapping:
+// N5 (80 pass mark) -> A1 (Pink #FF7FA7)
+// N4 (90 pass mark) -> A2 (Yellow #FFCC00)
+// N3 (95 pass mark) -> A2 (95-104 Yellow), B1 (104-180 Green #66CC44)
+// N2 (90 pass mark) -> B1 (90-112 Green), B2 (112-180 Blue #66A3E0)
+// N1 (100 pass mark) -> B2 (100-142 Blue), C1 (142-180 Purple #B84DFF)
+
+export interface CefrSegmentDef {
+  cefr: "A1" | "A2" | "B1" | "B2" | "C1";
+  label: string;
+  minScore: number;
+  maxScore: number;
+  bgColor: string;
+  textColor: string;
+  badgeBg: string;
+  badgeText: string;
+}
+
+export interface JlptCefrColumnDef {
+  level: JlptLevel;
+  passMark: number;
+  passMarkLabel: string;
+  intermediateScoreText?: string;
+  intermediateScoreValue?: number;
+  segments: CefrSegmentDef[];
+}
+
+export const JLPT_CEFR_COLUMNS: Record<JlptLevel, JlptCefrColumnDef> = {
+  N5: {
+    level: "N5",
+    passMark: 80,
+    passMarkLabel: "80",
+    segments: [
+      {
+        cefr: "A1",
+        label: "A1",
+        minScore: 80,
+        maxScore: 180,
+        bgColor: "bg-[#FF7FA7] dark:bg-[#fb7185]",
+        textColor: "text-slate-900 font-extrabold",
+        badgeBg: "bg-[#FF7FA7]/20",
+        badgeText: "text-rose-700 dark:text-rose-300",
+      },
+    ],
+  },
+  N4: {
+    level: "N4",
+    passMark: 90,
+    passMarkLabel: "90",
+    segments: [
+      {
+        cefr: "A2",
+        label: "A2",
+        minScore: 90,
+        maxScore: 180,
+        bgColor: "bg-[#FFCC00] dark:bg-[#facc15]",
+        textColor: "text-slate-900 font-extrabold",
+        badgeBg: "bg-[#FFCC00]/20",
+        badgeText: "text-amber-700 dark:text-amber-300",
+      },
+    ],
+  },
+  N3: {
+    level: "N3",
+    passMark: 95,
+    passMarkLabel: "95",
+    intermediateScoreText: "104 / 103",
+    intermediateScoreValue: 104,
+    segments: [
+      {
+        cefr: "A2",
+        label: "A2",
+        minScore: 95,
+        maxScore: 104,
+        bgColor: "bg-[#FFCC00] dark:bg-[#facc15]",
+        textColor: "text-slate-900 font-bold",
+        badgeBg: "bg-[#FFCC00]/20",
+        badgeText: "text-amber-700 dark:text-amber-300",
+      },
+      {
+        cefr: "B1",
+        label: "B1",
+        minScore: 104,
+        maxScore: 180,
+        bgColor: "bg-[#66CC44] dark:bg-[#4ade80]",
+        textColor: "text-slate-900 font-extrabold",
+        badgeBg: "bg-[#66CC44]/20",
+        badgeText: "text-emerald-700 dark:text-emerald-300",
+      },
+    ],
+  },
+  N2: {
+    level: "N2",
+    passMark: 90,
+    passMarkLabel: "90",
+    intermediateScoreText: "112 / 111",
+    intermediateScoreValue: 112,
+    segments: [
+      {
+        cefr: "B1",
+        label: "B1",
+        minScore: 90,
+        maxScore: 112,
+        bgColor: "bg-[#66CC44] dark:bg-[#4ade80]",
+        textColor: "text-slate-900 font-bold",
+        badgeBg: "bg-[#66CC44]/20",
+        badgeText: "text-emerald-700 dark:text-emerald-300",
+      },
+      {
+        cefr: "B2",
+        label: "B2",
+        minScore: 112,
+        maxScore: 180,
+        bgColor: "bg-[#66A3E0] dark:bg-[#38bdf8]",
+        textColor: "text-slate-900 font-extrabold",
+        badgeBg: "bg-[#66A3E0]/20",
+        badgeText: "text-sky-700 dark:text-sky-300",
+      },
+    ],
+  },
+  N1: {
+    level: "N1",
+    passMark: 100,
+    passMarkLabel: "100",
+    intermediateScoreText: "142 / 141",
+    intermediateScoreValue: 142,
+    segments: [
+      {
+        cefr: "B2",
+        label: "B2",
+        minScore: 100,
+        maxScore: 142,
+        bgColor: "bg-[#66A3E0] dark:bg-[#38bdf8]",
+        textColor: "text-slate-900 font-bold",
+        badgeBg: "bg-[#66A3E0]/20",
+        badgeText: "text-sky-700 dark:text-sky-300",
+      },
+      {
+        cefr: "C1",
+        label: "C1",
+        minScore: 142,
+        maxScore: 180,
+        bgColor: "bg-[#B84DFF] dark:bg-[#a855f7]",
+        textColor: "text-white font-extrabold",
+        badgeBg: "bg-[#B84DFF]/20",
+        badgeText: "text-purple-700 dark:text-purple-300",
+      },
+    ],
+  },
+};
+
 // ─── Initial Mock Data with Learner Metrics (Immersion Hours & Shadowing) ─────
 
 const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
@@ -786,24 +938,28 @@ export const LinguisticsProficiencyTab: React.FC = () => {
         </div>
       </div>
 
-      {/* ── SECTION 1: Interactive HTML Progression Graph ───────────────────── */}
-      {/* Thoroughly designed interactive ladder: N5 (Hồng) -> N4 (Vàng) -> N3 (Xanh lá) -> N2 (Xanh biển) -> N1 (Tím) */}
-      <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#5B8267]" />
-              Đồ thị Lộ trình Năng lực JLPT (Linguistic Progression Graph)
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Rê chuột (Hover) hoặc Bấm (Click) vào từng bậc cấp độ bên dưới để xem hồ sơ năng lực chi tiết
-            </p>
+      {/* ── SECTION 1: Interactive JLPT & CEFR Progression Graph ─────────────── */}
+      {/* Recreated faithfully according to official Japan Foundation & JEES research chart */}
+      <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#5B8267]/10 flex items-center justify-center text-[#5B8267] shrink-0">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                Đồ thị Lộ trình Năng lực JLPT &amp; Tương đương CEFR (Linguistic Progression Graph)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Mô hình chuẩn hóa đối chiếu giữa thang điểm JLPT (0 - 180) và khung năng lực ngoại ngữ CEFR (A1 - C1). Bấm hoặc rê chuột vào từng cột để xem hồ sơ năng lực chi tiết.
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-            <span>Đang ghim:</span>
+          <div className="flex items-center gap-2 text-xs font-mono self-start sm:self-auto shrink-0">
+            <span className="text-slate-400">Đang ghim:</span>
             <span
-              className={`px-2 py-0.5 rounded font-bold border ${activeTheme.badgeBg} ${activeTheme.badgeText} ${activeTheme.badgeBorder}`}
+              className={`px-2.5 py-1 rounded-md font-bold border ${activeTheme.badgeBg} ${activeTheme.badgeText} ${activeTheme.badgeBorder}`}
             >
               JLPT {activeLevel.jlptLevel} • {activeTheme.colorName}
             </span>
@@ -813,118 +969,213 @@ export const LinguisticsProficiencyTab: React.FC = () => {
           </div>
         </div>
 
-        {/* ── Visual Progression Track: 5 Stepped Cards ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 pt-2">
-          {levels.map((lvl) => {
-            const theme = LEVEL_THEMES[lvl.jlptLevel];
-            const isPinned = pinnedLevelId === lvl.id;
-            const isHovered = hoveredLevelId === lvl.id;
-            const isActive = activeLevel.id === lvl.id;
+        {/* ── Visual Vertical Stacked Bar Chart (Official CEFR Concordance Scale) ── */}
+        <div className="pt-2 pb-1 overflow-x-auto no-scrollbar">
+          <div className="min-w-[680px]">
+            {/* Top Score scale label */}
+            <div className="flex items-center justify-between text-xs font-mono font-bold text-slate-500 dark:text-slate-400 mb-2 px-1">
+              <span className="flex items-center gap-1.5">
+                <Award className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Score (Thang điểm: 0 - 180)</span>
+              </span>
+              <span className="text-[11px] text-slate-400 font-sans font-normal italic">
+                * Thang điểm tối đa mỗi cấp độ là 180 điểm • Điểm đỗ thể hiện bằng thẻ đỏ [Score]
+              </span>
+            </div>
 
-            return (
-              <div
-                key={lvl.id}
-                onMouseEnter={() => setHoveredLevelId(lvl.id)}
-                onMouseLeave={() => setHoveredLevelId(null)}
-                onClick={() => {
-                  setPinnedLevelId(lvl.id);
-                  showToast(`Đã ghim hiển thị cấp độ JLPT ${lvl.jlptLevel}`);
-                }}
-                className={`relative rounded-xl border p-4 cursor-pointer transition-all duration-200 select-none flex flex-col justify-between ${
-                  theme.cardBg
-                } ${
-                  isActive
-                    ? `${theme.activeGlow} ${theme.activeRing} scale-[1.02] z-10 bg-white dark:bg-[#1a2530]`
-                    : `${theme.cardBorder} hover:border-slate-400 dark:hover:border-slate-600 hover:shadow-md opacity-90 hover:opacity-100`
-                }`}
-              >
-                {/* Pin / Inspect indicator badge */}
-                <div className="flex items-center justify-between gap-1 mb-3">
-                  <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Bậc {theme.stepNumber}/5
-                  </span>
-                  {isPinned ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                      <Pin className="w-2.5 h-2.5 fill-current" />
-                      Đã ghim
-                    </span>
-                  ) : isHovered ? (
-                    <span className="text-[10px] font-medium text-slate-400 italic">
-                      Xem lướt
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-slate-400">Click ghim</span>
-                  )}
-                </div>
+            {/* 5 Column Grid */}
+            <div className="grid grid-cols-5 gap-3.5 sm:gap-5 pt-3 pb-3">
+              {levels.map((lvl) => {
+                const theme = LEVEL_THEMES[lvl.jlptLevel];
+                const colData = JLPT_CEFR_COLUMNS[lvl.jlptLevel];
+                const isPinned = pinnedLevelId === lvl.id;
+                const isHovered = hoveredLevelId === lvl.id;
+                const isActive = activeLevel.id === lvl.id;
 
-                {/* Level Title & Japanese Tag */}
-                <div className="space-y-1 mb-4">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="text-2xl font-black font-mono tracking-tight"
-                      style={{ color: theme.hex }}
-                    >
-                      {lvl.jlptLevel}
-                    </span>
-                    <span className="text-xs font-japanese font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200">
-                      {theme.milestoneJa}
-                    </span>
-                  </div>
-                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
-                    {theme.milestoneLabel}
-                  </div>
-                </div>
+                return (
+                  <div
+                    key={lvl.id}
+                    onMouseEnter={() => setHoveredLevelId(lvl.id)}
+                    onMouseLeave={() => setHoveredLevelId(null)}
+                    onClick={() => {
+                      setPinnedLevelId(lvl.id);
+                      showToast(`Đã ghim hiển thị cấp độ JLPT ${lvl.jlptLevel}`);
+                    }}
+                    className={`group flex flex-col cursor-pointer transition-all duration-200 select-none ${
+                      isActive ? "scale-[1.02]" : "opacity-95 hover:opacity-100"
+                    }`}
+                  >
+                    {/* Top 180 indicator */}
+                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 font-bold mb-1.5 px-0.5">
+                      <span className="text-[9px] text-slate-400 uppercase tracking-wider font-sans">
+                        Tối đa
+                      </span>
+                      <span className="text-slate-700 dark:text-slate-200 font-bold">180</span>
+                    </div>
 
-                {/* Core Benchmark Chips */}
-                <div className="space-y-1.5 text-[11px] font-mono border-t border-black/5 dark:border-white/10 pt-2.5 mb-3 text-slate-600 dark:text-slate-300">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400 text-[10px]">Từ vựng:</span>
-                    <span className="font-bold">~{lvl.targetVocabCount.toLocaleString()}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400 text-[10px]">Hán tự:</span>
-                    <span className="font-bold">~{lvl.targetKanjiCount.toLocaleString()}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400 text-[10px]">Giờ học:</span>
-                    <span className="font-bold">{lvl.requiredImmersionHours || 150}h</span>
-                  </div>
-                </div>
-
-                {/* Progress mastery gauge bar */}
-                <div className="space-y-1 pt-1">
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                    <span>Mức độ làm chủ</span>
-                    <span>{theme.progressPercent}%</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                    {/* The Stacked Bar Pillar */}
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${theme.barColor}`}
-                      style={{ width: `${theme.progressPercent}%` }}
-                    />
+                      className={`relative w-full h-[320px] sm:h-[350px] rounded-xl overflow-hidden flex flex-col-reverse shadow-sm border transition-all duration-200 ${
+                        isActive
+                          ? "ring-2 ring-[#5B8267] ring-offset-2 dark:ring-offset-[#151f28] shadow-md border-transparent"
+                          : "border-slate-300 dark:border-slate-700 hover:border-slate-400 group-hover:shadow"
+                      }`}
+                    >
+                      {/* Gray Bottom: 0 -> passMark (CEFR Not Indicated) */}
+                      <div
+                        className="w-full bg-[#CBD5E1] dark:bg-slate-700/80 flex flex-col items-center justify-center p-1.5 text-center transition-all duration-200"
+                        style={{ height: `${(colData.passMark / 180) * 100}%` }}
+                      >
+                        <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-200 leading-tight">
+                          CEFR<br />Not Indicated
+                        </span>
+                        <span className="text-[9px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
+                          (&lt; {colData.passMark}đ)
+                        </span>
+                      </div>
+
+                      {/* Pass Mark Tag (Red Arrow Badge with white text) */}
+                      <div
+                        className="absolute left-0 right-0 z-20 pointer-events-none flex items-center justify-between px-1"
+                        style={{
+                          bottom: `calc(${((colData.passMark) / 180) * 100}% - 11px)`,
+                        }}
+                      >
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#EF4444] text-white shadow-sm ring-1 ring-white/30">
+                          <span>{colData.passMark}</span>
+                          <span className="text-[8px] font-normal opacity-90">đỗ</span>
+                        </span>
+                        <div className="flex-1 border-t border-dashed border-red-500/80 mx-1" />
+                      </div>
+
+                      {/* Upper CEFR Segments */}
+                      {colData.segments.map((seg, idx) => {
+                        const segHeightPercent = ((seg.maxScore - seg.minScore) / 180) * 100;
+                        return (
+                          <div
+                            key={seg.cefr + idx}
+                            className={`w-full ${seg.bgColor} ${seg.textColor} flex flex-col items-center justify-center relative transition-all duration-150 hover:brightness-105 border-b border-black/5 dark:border-white/10`}
+                            style={{ height: `${segHeightPercent}%` }}
+                            title={`${lvl.jlptLevel}: ${seg.minScore} - ${seg.maxScore} điểm -> CEFR ${seg.cefr}`}
+                          >
+                            <span className="text-base sm:text-xl font-black font-sans tracking-tight drop-shadow-sm">
+                              {seg.label}
+                            </span>
+
+                            {segHeightPercent > 18 && (
+                              <span className="text-[9px] opacity-75 font-mono font-semibold">
+                                {seg.minScore}-{seg.maxScore}đ
+                              </span>
+                            )}
+
+                            {/* Intermediate score label on right edge if present */}
+                            {colData.intermediateScoreText && idx === 0 && colData.segments.length > 1 && (
+                              <div className="absolute -top-3.5 right-1 z-20 px-1 py-0.2 rounded text-[9px] font-mono font-bold bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-slate-200 shadow-sm border border-slate-300 dark:border-slate-700 pointer-events-none">
+                                {colData.intermediateScoreText}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Below Bar: JLPT Level Name, Milestone & Benchmarks */}
+                    <div className="pt-3 text-center space-y-1.5">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <span
+                          className="text-xl sm:text-2xl font-black font-mono tracking-tight"
+                          style={{ color: theme.hex }}
+                        >
+                          {lvl.jlptLevel}
+                        </span>
+                        {isPinned && (
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="Đang ghim" />
+                        )}
+                      </div>
+
+                      <div className="inline-block px-2 py-0.5 rounded-full text-[11px] font-japanese font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                        {theme.milestoneJa}
+                      </div>
+
+                      <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 line-clamp-1">
+                        {theme.milestoneLabel}
+                      </div>
+
+                      {/* Quick Meta Stats */}
+                      <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-[10px] font-mono text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
+                        <span>~{lvl.targetVocabCount}t</span>
+                        <span>•</span>
+                        <span>{lvl.requiredImmersionHours || 150}h</span>
+                      </div>
+
+                      {/* Active Pill */}
+                      <div className="pt-0.5">
+                        {isPinned ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                            <Pin className="w-2.5 h-2.5 fill-current" />
+                            Đã ghim
+                          </span>
+                        ) : isHovered ? (
+                          <span className="text-[10px] text-slate-400 italic">Đang xem lướt</span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300">
+                            Bấm chọn
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          </div>
         </div>
 
-        {/* Progression Bridge Hint */}
-        <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 px-1">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" /> N5 (Sơ cấp nhập môn)
-            <ArrowRight className="w-3 h-3 text-slate-400" />
-            <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> N4
-            <ArrowRight className="w-3 h-3 text-slate-400" />
-            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> N3
-            <ArrowRight className="w-3 h-3 text-slate-400" />
-            <span className="w-2 h-2 rounded-full bg-sky-500 inline-block" /> N2
-            <ArrowRight className="w-3 h-3 text-slate-400" />
-            <span className="w-2 h-2 rounded-full bg-purple-500 inline-block" /> N1 (Bản ngữ chuyên sâu)
-          </span>
-          <span className="italic hidden md:inline">
-            * Màu sắc: N5 Hồng • N4 Vàng • N3 Xanh lá • N2 Xanh biển • N1 Tím
-          </span>
+        {/* ── Official Concordance Footer & CEFR Color Legend ── */}
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            {/* Red Pass Mark explanation matching the reference image */}
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#EF4444] text-white shadow-sm">
+                Score
+              </span>
+              <span className="text-slate-700 dark:text-slate-300 font-medium">
+                indicates the overall pass mark for each level of JLPT (Điểm chuẩn tối thiểu để đỗ từng cấp độ JLPT).
+              </span>
+            </div>
+
+            {/* CEFR Color Badges matching user reference image */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] text-slate-400 font-medium">Khung CEFR:</span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[#FF7FA7]/20 text-[#be123c] dark:text-rose-300 border border-[#FF7FA7]/40">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#FF7FA7]" /> A1 (N5)
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[#FFCC00]/20 text-[#b45309] dark:text-amber-300 border border-[#FFCC00]/40">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#FFCC00]" /> A2 (N4 &amp; N3)
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[#66CC44]/20 text-[#15803d] dark:text-emerald-300 border border-[#66CC44]/40">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#66CC44]" /> B1 (N3 &amp; N2)
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[#66A3E0]/20 text-[#0369a1] dark:text-sky-300 border border-[#66A3E0]/40">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#66A3E0]" /> B2 (N2 &amp; N1)
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[#B84DFF]/20 text-[#7e22ce] dark:text-purple-300 border border-[#B84DFF]/40">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#B84DFF]" /> C1 (N1)
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                <span className="w-2.5 h-2.5 rounded-sm bg-slate-400" /> CEFR Not Indicated (&lt; Điểm đỗ)
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-slate-400">
+            <span className="italic">
+              * Dữ liệu đối chiếu theo nghiên cứu chính thức của The Japan Foundation &amp; Japan Educational Exchanges and Services (JEES).
+            </span>
+            <span className="font-mono text-[#5B8267] dark:text-[#7ba989] font-medium hidden sm:inline">
+              Bấm vào bất kỳ cột nào để đồng bộ hồ sơ năng lực bên dưới ↓
+            </span>
+          </div>
         </div>
       </div>
 

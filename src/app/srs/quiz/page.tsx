@@ -5,12 +5,14 @@ import { useSearchParams } from "next/navigation";
 import {
   MOCK_SMART_QUIZ_QUESTIONS,
   calculateSM2NextReview,
+  getQuizQuestionsForWordIds,
 } from "@/services/srs-quiz-data";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
+import { AdaptiveFeedbackPanel } from "@/components/srs/quiz/adaptive-feedback-panel";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,16 +21,33 @@ type HistoryItem = QuizSessionResult["updatedQuestions"][number];
 function SrsQuizContent() {
   const searchParams = useSearchParams();
   const wordsParam = searchParams.get("words");
+  const statusParam = searchParams.get("status");
+  const titleParam = searchParams.get("title");
+  const modeParam = (searchParams.get("mode") as "exam" | "practice") || "exam";
+  const feedbackParam =
+    (searchParams.get("feedback") as "instant" | "end") ||
+    (modeParam === "exam" ? "end" : "instant");
 
-  // State: Questions in current session
-  const [questions, setQuestions] = useState<SrsQuizQuestion[]>(() => {
+  const isInstantPractice = modeParam === "practice" && feedbackParam === "instant";
+
+  // State: Questions in current session, resolved with 100% exact matching
+  const initialQuestions = React.useMemo(() => {
     if (!wordsParam) return MOCK_SMART_QUIZ_QUESTIONS;
-    const requestedIds = wordsParam.split(",");
-    const filtered = MOCK_SMART_QUIZ_QUESTIONS.filter((q: SrsQuizQuestion) =>
-      requestedIds.includes(q.id)
-    );
-    return filtered.length > 0 ? filtered : MOCK_SMART_QUIZ_QUESTIONS;
-  });
+    const requestedIds = wordsParam.split(",").map((s) => s.trim());
+    return getQuizQuestionsForWordIds(requestedIds);
+  }, [wordsParam]);
+
+  const [questions, setQuestions] = useState<SrsQuizQuestion[]>(initialQuestions);
+
+  // Sync state whenever URL wordsParam changes
+  useEffect(() => {
+    setQuestions(initialQuestions);
+    setCurrentIndex(0);
+    setSelectedOptionId(null);
+    setAnswers({});
+    setHistoryMap({});
+    setIsCompleted(false);
+  }, [initialQuestions]);
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -45,8 +64,53 @@ function SrsQuizContent() {
 
   // Handle Option Click during test taking
   const handleSelectOption = (optionId: string) => {
-    setSelectedOptionId(optionId);
-    setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
+    if (!currentQuestion) return;
+
+    if (isInstantPractice) {
+      // In Instant Feedback Practice: lock answer and reveal feedback immediately
+      if (historyMap[currentQuestion.id]) return;
+
+      const isCorrect = optionId === currentQuestion.correctOptionId;
+      const previousRetention = currentQuestion.sm2State.retentionScore;
+      const sm2Result = calculateSM2NextReview(currentQuestion.sm2State, isCorrect ? 5 : 1);
+
+      const updatedSm2 = {
+        repetitions: sm2Result.repetition,
+        easeFactor: sm2Result.easeFactor,
+        intervalDays: sm2Result.intervalDays,
+        retentionScore: sm2Result.retentionScore,
+        lastReviewedDate: new Date().toISOString().split("T")[0],
+      };
+
+      const updatedQuestion: SrsQuizQuestion = {
+        ...currentQuestion,
+        sm2State: updatedSm2,
+      };
+
+      setQuestions((prev) =>
+        prev.map((q, idx) => (idx === currentIndex ? updatedQuestion : q))
+      );
+
+      const newHistoryItem: HistoryItem = {
+        question: updatedQuestion,
+        userSelectedId: optionId,
+        isCorrect,
+        previousRetention,
+        newRetention: sm2Result.retentionScore,
+        newIntervalDays: sm2Result.intervalDays,
+      };
+
+      setHistoryMap((prev) => ({
+        ...prev,
+        [currentQuestion.id]: newHistoryItem,
+      }));
+      setSelectedOptionId(optionId);
+      setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
+    } else {
+      // In Exam or End-Feedback Practice: save selection quietly
+      setSelectedOptionId(optionId);
+      setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
+    }
   };
 
   // Freely navigate to ANY question (answered, current, or unanswered)
@@ -68,8 +132,8 @@ function SrsQuizContent() {
 
     let nextHistoryMap = { ...historyMap };
 
-    // If an answer is selected, calculate SM-2 and record history
-    if (selectedOptionId) {
+    // If an answer is selected in exam/end-feedback, calculate SM-2 and record history now
+    if (!isInstantPractice && selectedOptionId && !nextHistoryMap[currentQuestion.id]) {
       const isCorrect = selectedOptionId === currentQuestion.correctOptionId;
       const previousRetention = currentQuestion.sm2State.retentionScore;
 
@@ -194,6 +258,11 @@ function SrsQuizContent() {
         <QuizHeader
           currentIndex={currentIndex}
           totalQuestions={questions.length}
+          title={titleParam || undefined}
+          statusKey={statusParam || undefined}
+          wordsParam={wordsParam || undefined}
+          mode={modeParam}
+          feedback={feedbackParam}
         />
       )}
 
@@ -286,7 +355,7 @@ function SrsQuizContent() {
               </div>
             </div>
 
-            {/* CỘT PHẢI (Right Column - 8 cols): LÀM QUIZ (Ngữ cảnh & Câu hỏi trắc nghiệm) */}
+            {/* CỘT PHẢI (Right Column - 8 cols): LÀM / ÔN QUIZ (Ngữ cảnh & Câu hỏi trắc nghiệm) */}
             <div className="lg:col-span-8 xl:col-span-8 space-y-5">
               {/* Origin & Dialogue */}
               <QuizOriginCard
@@ -298,14 +367,52 @@ function SrsQuizContent() {
               <QuizQuestionCard
                 question={currentQuestion}
                 selectedOptionId={selectedOptionId}
-                isAnswered={false}
+                isAnswered={isInstantPractice && !!historyMap[currentQuestion.id]}
                 onSelectOption={handleSelectOption}
               />
+
+              {/* Instant Adaptive Feedback Panel (Only in Ôn Quiz with Instant Feedback) */}
+              {isInstantPractice && historyMap[currentQuestion.id] && (
+                <AdaptiveFeedbackPanel
+                  key={`instant-feedback-${currentQuestion.id}`}
+                  question={currentQuestion}
+                  isCorrect={historyMap[currentQuestion.id].isCorrect}
+                  previousRetention={historyMap[currentQuestion.id].previousRetention}
+                  newRetention={historyMap[currentQuestion.id].newRetention}
+                  newIntervalDays={historyMap[currentQuestion.id].newIntervalDays}
+                  userSelectedOptionId={historyMap[currentQuestion.id].userSelectedId}
+                  onNextQuestion={handleConfirmAndNext}
+                  isLastQuestion={isLastQuestion && isAllAnswered}
+                  nextButtonLabel={
+                    isLastQuestion && isAllAnswered
+                      ? "Hoàn thành & Xem tổng kết →"
+                      : "Câu tiếp theo →"
+                  }
+                />
+              )}
 
               {/* Action Bar: Next Question / Submit (Always Clickable) */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs flex items-center justify-between gap-3">
                 <div className="text-xs text-slate-500">
-                  {selectedOptionId ? (
+                  {isInstantPractice ? (
+                    historyMap[currentQuestion.id] ? (
+                      historyMap[currentQuestion.id].isCorrect ? (
+                        <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
+                          Đã trả lời đúng! Xem giải thích hoặc nhấn Enter để tiếp tục
+                        </span>
+                      ) : (
+                        <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                          Đã trả lời (Cần củng cố). Xem phân tích AI hoặc nhấn Enter để tiếp tục
+                        </span>
+                      )
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500">
+                        Chưa chọn đáp án (chọn 1 đáp án để xem giải thích ngay, hoặc bỏ qua)
+                      </span>
+                    )
+                  ) : selectedOptionId ? (
                     <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
                       Đã chọn đáp án (Nhấn Enter để tiếp tục)

@@ -30,11 +30,15 @@ export const clearAuthTokens = (): void => {
   localStorage.removeItem(REFRESH_TOKEN_KEY);
 };
 
+export const API_BASE_URL: string = (
+  process.env.NEXT_PUBLIC_API_BASE_URL || ""
+).replace(/\/+$/, "");
+
 /**
  * Axios Client Instance
  */
 export const axiosClient: AxiosInstance = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_BASE_URL || "",
+  baseURL: API_BASE_URL,
   timeout: 30000,
   headers: {
     "Content-Type": "application/json",
@@ -76,7 +80,7 @@ axiosClient.interceptors.response.use(
         try {
           // Gọi API refresh token
           const res = await axios.post(
-            `${process.env.NEXT_PUBLIC_API_BASE_URL || ""}/api/auth/refresh-token`,
+            `${API_BASE_URL}/api/auth/refresh-token`,
             { refreshToken },
             {
               headers: { "Content-Type": "application/json" },
