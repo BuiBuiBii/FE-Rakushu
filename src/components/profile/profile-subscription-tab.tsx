@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
   Bot,
@@ -8,13 +8,18 @@ import {
   Mic,
   RotateCw,
   ChevronRight,
-  Receipt,
   X,
   Sparkles,
   Layers,
   XCircle,
   AlertTriangle,
   Loader2,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Package,
+  FileText,
+  ShieldCheck,
 } from "lucide-react";
 import { subscriptionApi } from "@/api";
 import { SubscriptionItem, SubscriptionUsageItem } from "@/types/subscription-api";
@@ -34,6 +39,10 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
   const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
   const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [selectedDayKey, setSelectedDayKey] = useState<string>("auto");
+
+  // Filter state
+  const [subFilter, setSubFilter] = useState<string>("all");
 
   // Modal states
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -128,6 +137,374 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
   // Danh sách hạn mức AI & tính năng từ subscriptionUsages
   const usages: SubscriptionUsageItem[] = activeSubscription?.subscriptionUsages || [];
+
+  // Helper định dạng tiền tệ
+  const formatMoney = (amount?: number, currency = "VND") => {
+    if (amount === undefined || amount === null) return "0 ₫";
+    return new Intl.NumberFormat("vi-VN", {
+      style: "currency",
+      currency: currency || "VND",
+    }).format(amount);
+  };
+
+  // Helper định dạng ngày giờ
+  const formatDateTime = (dateStr?: string) => {
+    if (!dateStr) return "---";
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr) return "---";
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+    } catch {
+      return dateStr;
+    }
+  };
+
+  // Render badge trạng thái gói thuê bao
+  const renderStatusBadge = (status?: string) => {
+    const s = (status || "").toLowerCase();
+    if (s === "active") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] shrink-0" />
+          <span>Đang hoạt động</span>
+        </span>
+      );
+    }
+    if (s === "canceled" || s === "cancelled") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-900/40">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+          <span>Đã hủy</span>
+        </span>
+      );
+    }
+    if (s === "expired") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-neutral-700">
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+          <span>Hết hạn</span>
+        </span>
+      );
+    }
+    if (s === "completed") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200/60 dark:border-blue-900/40">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+          <span>Hoàn thành</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-neutral-700">
+        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+        <span>{status || "Chưa rõ"}</span>
+      </span>
+    );
+  };
+
+  // Render badge trạng thái thanh toán
+  const renderPaymentStatusBadge = (status?: string) => {
+    const s = (status || "").toLowerCase();
+    if (s === "completed" || s === "success" || s === "paid") {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Thành công</span>
+        </span>
+      );
+    }
+    if (s === "pending" || s === "processing") {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span>Chờ thanh toán</span>
+        </span>
+      );
+    }
+    if (s === "failed" || s === "canceled" || s === "cancelled") {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+          <XCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>Đã hủy / Lỗi</span>
+        </span>
+      );
+    }
+    return (
+      <span className="text-xs text-slate-500 font-medium">
+        {status || "---"}
+      </span>
+    );
+  };
+
+  // Lọc danh sách gói theo subFilter
+  const filteredSubscriptions = useMemo(() => {
+    return subscriptions.filter((sub) => {
+      if (subFilter === "all") return true;
+      const s = (sub.status || "").toLowerCase();
+      if (subFilter === "active") return s === "active";
+      if (subFilter === "canceled") return s === "canceled" || s === "cancelled";
+      if (subFilter === "expired") return s === "expired";
+      if (subFilter === "completed") return s === "completed";
+      return true;
+    });
+  }, [subscriptions, subFilter]);
+
+  // Helper render icon tính năng theo loại
+  const renderFeatureIcon = (nameOrCode: string, color: string) => {
+    const s = (nameOrCode || "").toUpperCase();
+    if (s.includes("VIDEO")) {
+      return <Video className="w-4 h-4 shrink-0" style={{ color }} />;
+    }
+    if (s.includes("QUIZ")) {
+      return <Sparkles className="w-4 h-4 shrink-0" style={{ color }} />;
+    }
+    if (
+      s.includes("CHARACTER") ||
+      s.includes("SHADOWING") ||
+      s.includes("PRONUNCIATION") ||
+      s.includes("TALK")
+    ) {
+      return <Mic className="w-4 h-4 shrink-0" style={{ color }} />;
+    }
+    return <Bot className="w-4 h-4 shrink-0" style={{ color }} />;
+  };
+
+  // Helper lấy màu đồng bộ theo tính năng
+  const getFeatureColor = (nameOrCode: string, index: number) => {
+    const s = (nameOrCode || "").toUpperCase();
+    if (s.includes("VIDEO")) return "#E8A33D";
+    if (s.includes("QUIZ")) return "#2E90D9";
+    if (s.includes("CHAT") || s.includes("AI")) return "#5B8267";
+    if (
+      s.includes("CHARACTER") ||
+      s.includes("SHADOWING") ||
+      s.includes("PRONUNCIATION") ||
+      s.includes("TALK")
+    ) {
+      return "#8E44AD";
+    }
+    return BRAND_COLORS[index % BRAND_COLORS.length];
+  };
+
+  const formatYMD = (d: Date): string => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  // Chia và nhóm các usages theo ngày (đảm bảo mỗi ngày chỉ có tối đa 1 bản ghi cho mỗi feature, tách các bản ghi trùng ra ngày khác)
+  const dayGroups = useMemo(() => {
+    if (!usages || usages.length === 0) return [];
+
+    // 1. Nhóm các usages theo feature
+    const featureMap = new Map<string, SubscriptionUsageItem[]>();
+    usages.forEach((u) => {
+      const featKey = (
+        u.feature?.code ||
+        u.feature?.name ||
+        u.feature?.id ||
+        "FEATURE"
+      ).toUpperCase();
+      const list = featureMap.get(featKey) || [];
+      list.push(u);
+      featureMap.set(featKey, list);
+    });
+
+    // 2. Sắp xếp các bản ghi trong từng feature:
+    // - Bản ghi active / hôm nay (chưa hết hạn, hoặc usedValue === 0) xếp trước (index 0)
+    // - Các bản ghi đã qua / đã dùng xếp sau (index 1, 2, ...)
+    featureMap.forEach((items) => {
+      items.sort((a, b) => {
+        // a) isExpired: unexpired lên trước
+        if (a.isExpired !== b.isExpired) {
+          return a.isExpired ? 1 : -1;
+        }
+
+        // b) Date: mới nhất lên trước
+        const dateA = new Date(
+          a.periodEnd || a.periodStart || a.updatedAt || a.createdAt || 0
+        ).getTime();
+        const dateB = new Date(
+          b.periodEnd || b.periodStart || b.updatedAt || b.createdAt || 0
+        ).getTime();
+        if (dateA !== dateB) {
+          return dateB - dateA;
+        }
+
+        // c) Nếu cùng ngày: bản ghi chưa dùng / reset quota (hôm nay) lên trước
+        if ((a.usedValue === 0) !== (b.usedValue === 0)) {
+          return a.usedValue === 0 ? -1 : 1;
+        }
+
+        return 0;
+      });
+    });
+
+    // 3. Xác định số lượng ngày tối đa (dựa trên số lượng bản ghi của feature có nhiều bản ghi nhất)
+    let maxDays = 1;
+    featureMap.forEach((items) => {
+      if (items.length > maxDays) {
+        maxDays = items.length;
+      }
+    });
+
+    // 4. Phân bổ các bản ghi vào từng bucket ngày (mỗi ngày có tối đa 1 bản ghi của mỗi feature)
+    const buckets: SubscriptionUsageItem[][] = Array.from(
+      { length: maxDays },
+      () => []
+    );
+
+    featureMap.forEach((items) => {
+      items.forEach((item, idx) => {
+        if (buckets[idx]) {
+          buckets[idx].push(item);
+        } else {
+          buckets[buckets.length - 1].push(item);
+        }
+      });
+    });
+
+    // 5. Gán ngày cho từng bucket:
+    // Bucket 0: Nếu có nhiều hơn 1 ngày -> Gán là Hôm nay (today)
+    // Bucket 1..n: Gán theo date từ API (periodStart / createdAt / periodEnd), nếu trùng ngày với bucket trước thì lùi ngày
+    const now = new Date();
+    const todayStart = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime();
+
+    const daysOfWeek = [
+      "Chủ nhật",
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy",
+    ];
+
+    const resultDays: Array<{
+      dateKey: string;
+      dateLabel: string;
+      shortDateLabel: string;
+      relativeLabel: string;
+      isToday: boolean;
+      isYesterday: boolean;
+      isPast: boolean;
+      items: SubscriptionUsageItem[];
+      totalUsed: number;
+      totalMax: number;
+    }> = [];
+
+    const usedDateKeys = new Set<string>();
+
+    buckets.forEach((bucketItems, bIdx) => {
+      if (bucketItems.length === 0) return;
+
+      let targetDate: Date;
+
+      if (bIdx === 0 && maxDays > 1) {
+        // Bucket 0 là ngày hiện tại (Hôm nay)
+        targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      } else {
+        // Lấy ngày từ API của item trong bucket
+        const firstItem = bucketItems[0];
+        const rawDate =
+          firstItem.periodStart || firstItem.createdAt || firstItem.periodEnd;
+        let d = rawDate ? new Date(rawDate) : null;
+        if (!d || isNaN(d.getTime())) {
+          d = new Date(todayStart - bIdx * 86400000);
+        } else {
+          d = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        }
+
+        // Nếu ngày này trùng với Hôm nay (khi bIdx > 0) hoặc đã được dùng ở bucket trước
+        let key = formatYMD(d);
+        if (key === formatYMD(now) || usedDateKeys.has(key)) {
+          // Lùi về ngày trước đó
+          const prevDayTime = todayStart - Math.max(1, bIdx) * 86400000;
+          d = new Date(prevDayTime);
+        }
+
+        targetDate = d;
+      }
+
+      const year = targetDate.getFullYear();
+      const month = targetDate.getMonth() + 1;
+      const day = targetDate.getDate();
+      const dateKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      usedDateKeys.add(dateKey);
+
+      const dateTime = targetDate.getTime();
+      const isToday = dateTime === todayStart;
+      const isYesterday = dateTime === todayStart - 86400000;
+      const isPast = dateTime < todayStart;
+
+      const dayName = daysOfWeek[targetDate.getDay()];
+      const formatted = `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
+      const shortFormatted = `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}`;
+
+      const relativeLabel = isToday ? "Hôm nay" : isYesterday ? "Hôm qua" : "";
+
+      resultDays.push({
+        dateKey,
+        dateLabel: `${dayName}, ${formatted}`,
+        shortDateLabel: `${dayName}, ${shortFormatted}`,
+        relativeLabel,
+        isToday,
+        isYesterday,
+        isPast,
+        items: bucketItems,
+        totalUsed: bucketItems.reduce((sum, i) => sum + (i.usedValue || 0), 0),
+        totalMax: bucketItems.reduce((sum, i) => sum + (i.maxValue || 0), 0),
+      });
+    });
+
+    // Sắp xếp ngày mới nhất lên đầu
+    resultDays.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+
+    return resultDays;
+  }, [usages]);
+
+  // Xác định ngày đang được chọn hiển thị
+  const effectiveSelectedDay = useMemo(() => {
+    if (selectedDayKey === "all") return "all";
+    if (selectedDayKey !== "auto" && dayGroups.some((g) => g.dateKey === selectedDayKey)) {
+      return selectedDayKey;
+    }
+    // Mặc định chọn hôm nay nếu có, hoặc ngày đầu tiên (mới nhất)
+    const todayGroup = dayGroups.find((g) => g.isToday);
+    if (todayGroup) return todayGroup.dateKey;
+    return dayGroups[0]?.dateKey || "all";
+  }, [selectedDayKey, dayGroups]);
+
+  const currentDayGroup = useMemo(() => {
+    if (effectiveSelectedDay === "all") return null;
+    return dayGroups.find((g) => g.dateKey === effectiveSelectedDay) || dayGroups[0] || null;
+  }, [effectiveSelectedDay, dayGroups]);
 
   return (
     <div className="w-full space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300 font-sans">
@@ -283,80 +660,272 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
               </div>
             </div>
 
-            {/* Table layout of limits */}
-            <div className="overflow-x-auto">
-              <div className="min-w-[620px]">
-                {/* Table Header */}
-                <div className="grid grid-cols-12 gap-4 pb-3 border-b border-slate-100 dark:border-neutral-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  <div className="col-span-5 sm:col-span-4">Tính năng</div>
-                  <div className="col-span-3 text-right">Đã dùng / Hạn mức</div>
-                  <div className="col-span-2 sm:col-span-3">Mức sử dụng</div>
-                  <div className="col-span-2 text-right">Còn lại</div>
-                </div>
-
-                {/* Table Rows */}
-                <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
-                  {usages.length > 0 ? (
-                    usages.map((item, idx) => {
-                      const color = BRAND_COLORS[idx % BRAND_COLORS.length];
-                      const maxVal = item.maxValue || 0;
-                      const usedVal = item.usedValue || 0;
-                      const remaining = Math.max(0, maxVal - usedVal);
-                      const percentage =
-                        maxVal > 0 ? Math.min(100, Math.round((usedVal / maxVal) * 100)) : 0;
-
-                      return (
-                        <div
-                          key={item.id}
-                          className="grid grid-cols-12 gap-4 py-4 items-center text-xs"
-                        >
-                          {/* Col 1: Tên tính năng */}
-                          <div className="col-span-5 sm:col-span-4 flex items-center gap-2.5">
-                            <Bot
-                              className="w-4 h-4 shrink-0 transition-colors"
-                              style={{ color }}
-                            />
-                            <span className="font-bold text-[#2D3436] dark:text-neutral-100">
-                              {item.feature?.name || item.feature?.code || "Tính năng"}
-                            </span>
-                          </div>
-
-                          {/* Col 2: Đã dùng / Hạn mức */}
-                          <div className="col-span-3 text-right font-medium text-slate-500 dark:text-slate-400">
-                            <strong className="text-[#2D3436] dark:text-white font-bold">
-                              {usedVal}
-                            </strong>{" "}
-                            / {maxVal > 0 ? maxVal : "Không giới hạn"}
-                          </div>
-
-                          {/* Col 3: Mức sử dụng (Progress bar) */}
-                          <div className="col-span-2 sm:col-span-3 flex items-center">
-                            <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
-                              <div
-                                className="h-full rounded-full transition-all duration-700"
-                                style={{
-                                  backgroundColor: color,
-                                  width: `${percentage}%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-
-                          {/* Col 4: Còn lại */}
-                          <div className="col-span-2 text-right font-medium text-slate-500 dark:text-slate-400">
-                            {maxVal > 0 ? `Còn ${remaining}` : "Không giới hạn"}
-                          </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className="py-6 text-center text-xs text-slate-400">
-                      Chưa ghi nhận hạn mức sử dụng nào cho gói này.
-                    </div>
+            {/* 1. Thanh chọn ngày (Day Selector Navigation) */}
+            {dayGroups.length > 0 && (
+              <div className="space-y-2.5 pb-1">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Hạn mức theo từng ngày:</span>
+                  </span>
+                  {dayGroups.length > 1 && (
+                    <span className="text-[11px] text-slate-400">
+                      {dayGroups.length} ngày được ghi nhận
+                    </span>
                   )}
                 </div>
+
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+                  {dayGroups.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDayKey("all")}
+                      className={cn(
+                        "px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer font-medium",
+                        selectedDayKey === "all"
+                          ? "bg-[#5B8267] text-white shadow-xs font-semibold"
+                          : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-neutral-700"
+                      )}
+                    >
+                      Tất cả các ngày ({dayGroups.length})
+                    </button>
+                  )}
+
+                  {dayGroups.map((group) => {
+                    const isSelected = selectedDayKey !== "all" && effectiveSelectedDay === group.dateKey;
+                    return (
+                      <button
+                        key={group.dateKey}
+                        type="button"
+                        onClick={() => setSelectedDayKey(group.dateKey)}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5",
+                          isSelected
+                            ? "bg-[#5B8267] text-white shadow-xs font-semibold"
+                            : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-neutral-700 font-medium"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "w-1.5 h-1.5 rounded-full shrink-0",
+                            isSelected
+                              ? "bg-white"
+                              : group.isToday
+                                ? "bg-[#5B8267]"
+                                : "bg-slate-400"
+                          )}
+                        />
+                        <span>{group.shortDateLabel}</span>
+                        {group.relativeLabel && (
+                          <span
+                            className={cn(
+                              "text-[10px] px-1.5 py-0.2 rounded-md font-semibold",
+                              isSelected
+                                ? "bg-white/20 text-white"
+                                : group.isToday
+                                  ? "bg-emerald-100 text-[#5B8267] dark:bg-emerald-950/80 dark:text-emerald-300"
+                                  : "bg-slate-200 text-slate-600 dark:bg-neutral-700 dark:text-slate-300"
+                            )}
+                          >
+                            {group.relativeLabel}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* 2. Hiển thị bảng hạn mức theo ngày */}
+            {dayGroups.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-neutral-800 rounded-xl">
+                Chưa ghi nhận hạn mức sử dụng nào cho gói này.
+              </div>
+            ) : selectedDayKey === "all" ? (
+              /* Hiển thị tất cả các ngày, mỗi ngày là một khối riêng */
+              <div className="space-y-6 divide-y divide-slate-100 dark:divide-neutral-800">
+                {dayGroups.map((group, gIdx) => (
+                  <div key={group.dateKey} className={cn("space-y-3", gIdx > 0 && "pt-6")}>
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-neutral-800/60 border border-slate-100 dark:border-neutral-800 text-xs">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="w-4 h-4 text-[#5B8267]" />
+                        <span className="font-bold text-[#2D3436] dark:text-white">
+                          {group.dateLabel}
+                        </span>
+                        {group.isToday ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-[#5B8267] dark:bg-emerald-950/80 dark:text-emerald-300">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267]" />
+                            <span>Hôm nay (Đang áp dụng)</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-neutral-700 text-slate-600 dark:text-slate-300">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                            <span>Đã kết thúc chu kỳ ngày</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-slate-500 dark:text-slate-400 text-xs">
+                        Tổng dùng:{" "}
+                        <strong className="text-slate-800 dark:text-white font-bold">
+                          {group.totalUsed}
+                        </strong>{" "}
+                        lượt
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <div className="min-w-[620px]">
+                        <div className="grid grid-cols-12 gap-4 pb-3 border-b border-slate-100 dark:border-neutral-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                          <div className="col-span-5 sm:col-span-4">Tính năng</div>
+                          <div className="col-span-3 text-right">Đã dùng / Hạn mức</div>
+                          <div className="col-span-2 sm:col-span-3">Mức sử dụng</div>
+                          <div className="col-span-2 text-right">Còn lại</div>
+                        </div>
+
+                        <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
+                          {group.items.map((item, idx) => {
+                            const featName = item.feature?.name || item.feature?.code || "Tính năng";
+                            const color = getFeatureColor(featName, idx);
+                            const maxVal = item.maxValue || 0;
+                            const usedVal = item.usedValue || 0;
+                            const remaining = Math.max(0, maxVal - usedVal);
+                            const percentage =
+                              maxVal > 0 ? Math.min(100, Math.round((usedVal / maxVal) * 100)) : 0;
+
+                            return (
+                              <div
+                                key={item.id || `${group.dateKey}-${idx}`}
+                                className="grid grid-cols-12 gap-4 py-3.5 items-center text-xs"
+                              >
+                                <div className="col-span-5 sm:col-span-4 flex items-center gap-2.5">
+                                  {renderFeatureIcon(featName, color)}
+                                  <span className="font-bold text-[#2D3436] dark:text-neutral-100">
+                                    {featName}
+                                  </span>
+                                </div>
+                                <div className="col-span-3 text-right font-medium text-slate-500 dark:text-slate-400">
+                                  <strong className="text-[#2D3436] dark:text-white font-bold">
+                                    {usedVal}
+                                  </strong>{" "}
+                                  / {maxVal > 0 ? maxVal : "Không giới hạn"}
+                                </div>
+                                <div className="col-span-2 sm:col-span-3 flex items-center">
+                                  <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full transition-all duration-700"
+                                      style={{
+                                        backgroundColor: color,
+                                        width: `${percentage}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                                <div className="col-span-2 text-right font-medium text-slate-500 dark:text-slate-400">
+                                  {maxVal > 0 ? `Còn ${remaining}` : "Không giới hạn"}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : currentDayGroup ? (
+              /* Hiển thị một ngày được chọn cụ thể (Mặc định là Hôm nay) */
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/90 dark:bg-neutral-800/60 border border-slate-100 dark:border-neutral-800 text-xs">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <Calendar className="w-4 h-4 text-[#5B8267]" />
+                    <span className="font-bold text-[#2D3436] dark:text-white text-sm">
+                      {currentDayGroup.dateLabel}
+                    </span>
+                    {currentDayGroup.isToday ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/70 text-[#5B8267] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267]" />
+                        <span>Hôm nay (Đang áp dụng)</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-neutral-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-neutral-600">
+                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                        <span>Đã kết thúc chu kỳ ngày</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="text-slate-500 dark:text-slate-400 text-xs font-medium">
+                    Tổng sử dụng trong ngày:{" "}
+                    <strong className="text-[#2D3436] dark:text-white font-bold">
+                      {currentDayGroup.totalUsed}
+                    </strong>{" "}
+                    lượt
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <div className="min-w-[620px]">
+                    <div className="grid grid-cols-12 gap-4 pb-3 border-b border-slate-100 dark:border-neutral-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                      <div className="col-span-5 sm:col-span-4">Tính năng</div>
+                      <div className="col-span-3 text-right">Đã dùng / Hạn mức</div>
+                      <div className="col-span-2 sm:col-span-3">Mức sử dụng</div>
+                      <div className="col-span-2 text-right">Còn lại</div>
+                    </div>
+
+                    <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
+                      {currentDayGroup.items.map((item, idx) => {
+                        const featName = item.feature?.name || item.feature?.code || "Tính năng";
+                        const color = getFeatureColor(featName, idx);
+                        const maxVal = item.maxValue || 0;
+                        const usedVal = item.usedValue || 0;
+                        const remaining = Math.max(0, maxVal - usedVal);
+                        const percentage =
+                          maxVal > 0 ? Math.min(100, Math.round((usedVal / maxVal) * 100)) : 0;
+
+                        return (
+                          <div
+                            key={item.id || `${currentDayGroup.dateKey}-${idx}`}
+                            className="grid grid-cols-12 gap-4 py-3.5 items-center text-xs"
+                          >
+                            <div className="col-span-5 sm:col-span-4 flex items-center gap-2.5">
+                              {renderFeatureIcon(featName, color)}
+                              <span className="font-bold text-[#2D3436] dark:text-neutral-100">
+                                {featName}
+                              </span>
+                            </div>
+
+                            <div className="col-span-3 text-right font-medium text-slate-500 dark:text-slate-400">
+                              <strong className="text-[#2D3436] dark:text-white font-bold">
+                                {usedVal}
+                              </strong>{" "}
+                              / {maxVal > 0 ? maxVal : "Không giới hạn"}
+                            </div>
+
+                            <div className="col-span-2 sm:col-span-3 flex items-center">
+                              <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all duration-700"
+                                  style={{
+                                    backgroundColor: color,
+                                    width: `${percentage}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="col-span-2 text-right font-medium text-slate-500 dark:text-slate-400">
+                              {maxVal > 0 ? `Còn ${remaining}` : "Không giới hạn"}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
             {/* Footer info note */}
             <div className="pt-4 border-t border-slate-100 dark:border-neutral-800 text-xs text-slate-400 leading-relaxed space-y-0.5">
@@ -365,30 +934,142 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             </div>
           </div>
 
-          {/* 4. CARD 3: Lịch sử đăng ký & giao dịch */}
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 shadow-xs overflow-hidden">
-            {/* Hóa đơn & giao dịch (Chuyển trang riêng biệt, không dùng popup) */}
-            <Link
-              href="/profile/invoices"
-              className="w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-neutral-800/40 transition-colors group cursor-pointer"
-            >
-              <div className="flex items-center gap-3.5">
-                <Receipt className="w-5 h-5 text-slate-500 dark:text-slate-400 group-hover:text-[#2E90D9] dark:group-hover:text-[#5ab1ed] transition-colors shrink-0" />
-                <div>
-                  <h4 className="text-sm font-bold text-[#2D3436] dark:text-white group-hover:text-[#2E90D9] dark:group-hover:text-[#5ab1ed] transition-colors">
-                    Lịch sử đăng ký &amp; giao dịch
-                  </h4>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                    Xem toàn bộ lịch sử thanh toán, hóa đơn và cổng VNPay trên trang riêng.
-                  </p>
+          {/* 4. CARD 3: DANH SÁCH CÁC GÓI ĐÃ MUA & THÔNG TIN PAYMENT */}
+          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs space-y-5">
+            {/* Card 3 Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-neutral-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Package className="w-5 h-5 text-[#5B8267]" />
+                  <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-white">
+                    Các gói đăng ký đã mua
+                  </h3>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-300">
+                    {subscriptions.length} gói
+                  </span>
                 </div>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                  Xem tất cả gói học bạn đã mua, trạng thái sử dụng. Bấm vào gói để xem chi tiết thông tin thanh toán (payment).
+                </p>
               </div>
+            </div>
 
-              <div className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 group-hover:text-[#2E90D9] dark:group-hover:text-[#5ab1ed] transition-colors shrink-0">
-                <span>Xem trang lịch sử</span>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#2E90D9] group-hover:translate-x-0.5 transition-transform" />
+            {/* Filter Tabs nếu có từ 2 gói trở lên */}
+            {subscriptions.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+                {[
+                  { id: "all", label: `Tất cả (${subscriptions.length})` },
+                  {
+                    id: "active",
+                    label: `Đang hoạt động (${subscriptions.filter((s) => s.status?.toLowerCase() === "active").length})`,
+                  },
+                  {
+                    id: "canceled",
+                    label: `Đã hủy (${subscriptions.filter((s) => s.status?.toLowerCase() === "canceled" || s.status?.toLowerCase() === "cancelled").length})`,
+                  },
+                  {
+                    id: "expired",
+                    label: `Hết hạn (${subscriptions.filter((s) => s.status?.toLowerCase() === "expired").length})`,
+                  },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSubFilter(tab.id)}
+                    className={cn(
+                      "px-3 py-1.5 rounded-xl font-medium whitespace-nowrap transition-all cursor-pointer",
+                      subFilter === tab.id
+                        ? "bg-[#5B8267] text-white shadow-xs font-semibold"
+                        : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-neutral-700"
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-            </Link>
+            )}
+
+            {/* Danh sách các gói đăng ký */}
+            <div className="space-y-3.5">
+              {filteredSubscriptions.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-neutral-800 rounded-xl">
+                  Không tìm thấy gói đăng ký nào phù hợp với bộ lọc đã chọn.
+                </div>
+              ) : (
+                filteredSubscriptions.map((sub, index) => {
+                  const subPlan = sub.plan;
+                  const price = sub.payment?.amount ?? subPlan?.price;
+                  const currency = sub.payment?.currency ?? subPlan?.currency ?? "VND";
+                  const detailUrl = `/profile/payments/${sub.payment?.id || sub.id}`;
+
+                  return (
+                    <Link
+                      key={sub.id || index}
+                      href={detailUrl}
+                      className="group block rounded-2xl border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-[#1A201D] hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-md transition-all overflow-hidden cursor-pointer"
+                    >
+                      <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        {/* Cột 1: Thông tin gói & trạng thái */}
+                        <div className="space-y-1.5 min-w-[220px]">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <h4 className="text-base font-bold text-[#2D3436] dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors">
+                              {subPlan?.name || subPlan?.code || "Gói học viên"}
+                              {subPlan?.japaneseName && (
+                                <span className="text-xs font-normal text-slate-400 ml-1.5 font-japanese">
+                                  ({subPlan.japaneseName})
+                                </span>
+                              )}
+                            </h4>
+                            {renderStatusBadge(sub.status)}
+                          </div>
+
+                          <div className="text-xs text-slate-400 dark:text-slate-500 flex flex-wrap items-center gap-2">
+                            <span>
+                              Chu kỳ:{" "}
+                              <strong className="text-slate-600 dark:text-slate-300 font-medium">
+                                {subPlan?.billingCycle === "Monthly"
+                                  ? "Hàng tháng"
+                                  : subPlan?.billingCycle === "Yearly"
+                                    ? "Hàng năm"
+                                    : subPlan?.billingCycle || "Theo chu kỳ"}
+                              </strong>
+                            </span>
+                            <span>•</span>
+                            <span>
+                              Thời hạn: {formatDate(sub.startAt)} → {formatDate(sub.endAt)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Cột 2: Tóm tắt thanh toán nhanh */}
+                        <div className="flex items-center gap-4 text-xs">
+                          <div className="bg-slate-50 dark:bg-neutral-800/60 px-3.5 py-2 rounded-xl border border-slate-100 dark:border-neutral-800 space-y-0.5 min-w-[130px]">
+                            <span className="text-[11px] text-slate-400 block">
+                              Số tiền thanh toán
+                            </span>
+                            <span className="text-sm font-bold text-[#2D3436] dark:text-white">
+                              {formatMoney(price, currency)}
+                            </span>
+                          </div>
+
+                          <div className="hidden sm:block space-y-1">
+                            <span className="text-[11px] text-slate-400 block">
+                              Trạng thái thanh toán
+                            </span>
+                            {renderPaymentStatusBadge(sub.payment?.status)}
+                          </div>
+                        </div>
+
+                        {/* Cột 3: Mũi tên điều hướng trực tiếp */}
+                        <div className="hidden sm:flex items-center self-center shrink-0 pl-2 text-slate-300 dark:text-neutral-600 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                          <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })
+              )}
+            </div>
           </div>
         </>
       ) : (
@@ -479,6 +1160,8 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
           </div>
         </div>
       )}
+
+
     </div>
   );
 };
