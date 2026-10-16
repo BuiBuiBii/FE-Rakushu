@@ -1,1 +1,5 @@
-export { default } from "../invoices/page";
+import { redirect } from "next/navigation";
+
+export default function PaymentsPage() {
+  redirect("/profile?tab=subscription");
+}
