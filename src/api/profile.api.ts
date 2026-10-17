@@ -112,7 +112,7 @@ export const profileApi = {
       interests: resolvedInterests,
       avatarKey:
         typeof data.avatarKey === "string" &&
-        data.avatarKey.length <= 150 &&
+        data.avatarKey.trim() !== "" &&
         !data.avatarKey.startsWith("data:")
           ? data.avatarKey
           : "default_avatar",
@@ -177,7 +177,7 @@ export const profileApi = {
       interests: resolvedInterests,
       avatarKey:
         typeof d.avatarKey === "string" &&
-        d.avatarKey.length <= 150 &&
+        d.avatarKey.trim() !== "" &&
         !d.avatarKey.startsWith("data:")
           ? d.avatarKey
           : "default_avatar",

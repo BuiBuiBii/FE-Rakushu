@@ -27,7 +27,7 @@ interface EditProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   profile: UserProfile;
-  onSave: (updatedProfile: Partial<UserProfile>) => void;
+  onSave: (updatedProfile: Partial<UserProfile> & { avatarFile?: File }) => void;
 }
 
 const AVATAR_OPTIONS = [
@@ -134,6 +134,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   // File upload state & ref
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -175,11 +176,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       return;
     }
 
+    setUploadedFile(file);
+    setUploadedFileName(file.name);
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setAvatar(reader.result);
-        setUploadedFileName(file.name);
       }
     };
     reader.readAsDataURL(file);
@@ -187,6 +190,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   const handleRemoveUploadedAvatar = () => {
     setAvatar(profile.avatar || AVATAR_OPTIONS[0]);
+    setUploadedFile(null);
     setUploadedFileName(null);
     setUploadError(null);
     if (fileInputRef.current) {
@@ -203,6 +207,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       jlptTarget: currentLevel,
       avatar,
       interests,
+      avatarFile: uploadedFile || undefined,
     });
     onClose();
   };
@@ -362,6 +367,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           type="button"
                           onClick={() => {
                             setAvatar(imgUrl);
+                            setUploadedFile(null);
                             setUploadedFileName(null);
                             setUploadError(null);
                           }}
