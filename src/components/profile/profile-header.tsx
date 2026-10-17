@@ -21,15 +21,58 @@ interface ProfileHeaderProps {
   onCancelEdit?: () => void;
   onOpenEditModal?: () => void;
   onSelectSubscriptionTab?: () => void;
+  isLoading?: boolean;
 }
+
+export const ProfileHeaderSkeleton: React.FC = () => {
+  return (
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#5B8267]/10 via-[#2E90D9]/10 to-[#E8A33D]/10 dark:from-slate-850 dark:via-slate-850 dark:to-slate-900 border border-[#5B8267]/20 dark:border-slate-750 p-6 sm:p-8 shadow-xs animate-pulse">
+      {/* Decorative ambient blurred orbs in the 3 core brand colors */}
+      <div className="absolute -top-14 -right-14 w-52 h-52 bg-[#5B8267]/15 dark:bg-[#5B8267]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
+      <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
+
+      {/* Góc trên cùng bên phải: Badge Subscription Skeleton */}
+      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
+        <div className="h-6 w-16 rounded-full bg-slate-200/90 dark:bg-slate-700/90" />
+      </div>
+
+      <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
+        {/* Cột trái: Avatar + Level badge + Nút chỉnh sửa Skeleton */}
+        <div className="flex flex-col items-center gap-2.5 shrink-0 mx-auto md:mx-0">
+          <div className="relative">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-slate-200 dark:bg-slate-700 border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/30" />
+            <div className="absolute -bottom-1 -right-1 w-8 h-6 rounded-full bg-slate-300 dark:bg-slate-600 border-2 border-white dark:border-slate-800" />
+          </div>
+
+          <div className="h-7 w-28 rounded-full bg-slate-200/90 dark:bg-slate-700/90 mt-1" />
+        </div>
+
+        {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Giới thiệu Skeleton */}
+        <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-center md:text-left">
+            <div className="space-y-2.5 flex-1 pt-1">
+              <div className="h-7 sm:h-8 w-48 sm:w-64 bg-slate-200 dark:bg-slate-700 rounded-xl mx-auto md:mx-0" />
+              <div className="space-y-1.5 pt-1 max-w-xl mx-auto md:mx-0">
+                <div className="h-3.5 sm:h-4 w-full bg-slate-200/70 dark:bg-slate-700/70 rounded-md" />
+                <div className="h-3.5 sm:h-4 w-4/5 bg-slate-200/70 dark:bg-slate-700/70 rounded-md" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   profile,
   activeSubscription,
   isEditing = false,
-  draftName = profile.name,
-  draftBio = profile.bio,
-  draftAvatar = profile.avatar,
+  isLoading = false,
+  draftName = profile?.name,
+  draftBio = profile?.bio,
+  draftAvatar = profile?.avatar,
   onDraftNameChange,
   onDraftBioChange,
   onAvatarChange,
@@ -40,6 +83,10 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onOpenEditModal,
   onSelectSubscriptionTab,
 }) => {
+  if (isLoading || !profile?.name) {
+    return <ProfileHeaderSkeleton />;
+  }
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

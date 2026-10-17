@@ -9,13 +9,31 @@ interface NavTabsProps {
   searchQuery?: string;
   onSearch?: (query: string) => void;
   onImportClick?: () => void;
+  isLoading?: boolean;
 }
 
 export function NavTabs({
   searchQuery = "",
   onSearch,
   onImportClick,
+  isLoading,
 }: NavTabsProps) {
+  if (isLoading) {
+    return (
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-1 animate-pulse">
+        {/* Thanh Search Skeleton */}
+        <div className="relative flex-1 max-w-full sm:max-w-xl md:max-w-2xl lg:max-w-3xl">
+          <div className="w-full h-10 sm:h-10.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60" />
+        </div>
+
+        {/* Nút Import video Skeleton */}
+        <div className="shrink-0 flex items-center justify-end">
+          <div className="w-32 sm:w-36 h-10 sm:h-10.5 rounded-full bg-slate-200 dark:bg-slate-800" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-1">
       {/* Thanh Search nằm bên trái dưới góc của tab thể loại - kéo dài rộng rãi */}
