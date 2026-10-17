@@ -20,7 +20,7 @@ import { EditProfileModal } from "@/components/profile/edit-profile-modal";
 import { Loader2 } from "lucide-react";
 
 const INITIAL_EMPTY_PROFILE: UserProfile = {
-  name: "Đang tải hồ sơ...",
+  name: "",
   avatar: AVATAR_OPTIONS[0],
   bio: "",
   currentLevel: "N5",
@@ -339,6 +339,7 @@ export default function ProfilePage() {
     <div className="w-full space-y-7 pb-12">
       {/* 1. Profile Header Banner: hiển thị tĩnh ban đầu, sửa trực tiếp khi ấn Chỉnh sửa */}
       <ProfileHeader
+        isLoading={isLoading}
         profile={profile}
         activeSubscription={activeSubscription}
         isEditing={isEditing}
@@ -358,6 +359,7 @@ export default function ProfilePage() {
 
       {/* 2. Profile Navigation Tabs: Profile | Subscription | Privacy */}
       <ProfileNavTabs
+        isLoading={isLoading}
         activeTab={activeTab}
         onTabChange={setActiveTab}
       />
@@ -367,6 +369,7 @@ export default function ProfilePage() {
         <div className="space-y-6">
           {/* Mục 1: Trình độ hiện tại JLPT (N5 → N1) */}
           <TargetLevelBarChart
+            isLoading={isLoading}
             currentLevel={isEditing ? draftProfile.currentLevel : profile.currentLevel}
             totalImmersionHours={profile.totalImmersionHours}
             totalVocabLearned={profile.totalVocabLearned || 3420}
@@ -377,6 +380,7 @@ export default function ProfilePage() {
 
           {/* Mục 2: Sở thích nội dung (bên trái) & Video / Series theo thể loại (bên phải) */}
           <ContentCategoryInterests
+            isLoading={isLoading}
             isEditing={isEditing}
             selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
             onToggleInterest={handleToggleInterest}
@@ -385,6 +389,7 @@ export default function ProfilePage() {
 
           {/* Mục 4: Video đã xem gần đây (Recently Watched) */}
           <RecentlyWatchedVideos
+            isLoading={isLoading}
             videos={recentVideos}
             totalImmersionHours={profile.totalImmersionHours}
           />

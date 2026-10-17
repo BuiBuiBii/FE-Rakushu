@@ -21,9 +21,29 @@ const TABS: TabItem[] = [
 interface ProfileNavTabsProps {
   activeTab: ProfileTabId;
   onTabChange: (tab: ProfileTabId) => void;
+  isLoading?: boolean;
 }
 
-export function ProfileNavTabs({ activeTab, onTabChange }: ProfileNavTabsProps) {
+export function ProfileNavTabs({
+  activeTab,
+  onTabChange,
+  isLoading,
+}: ProfileNavTabsProps) {
+  if (isLoading) {
+    return (
+      <div className="w-full border-b border-slate-200 dark:border-slate-800 animate-pulse">
+        <div className="grid grid-cols-3 w-full">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="pb-3 pt-1 flex items-center justify-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700" />
+              <div className="h-4 w-16 sm:w-20 rounded bg-slate-200 dark:bg-slate-700" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full border-b border-slate-200 dark:border-slate-800">
       <div className="grid grid-cols-3 w-full">

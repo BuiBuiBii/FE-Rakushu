@@ -34,6 +34,7 @@ interface TargetLevelBarChartProps {
   currentTargetLevel?: JLPTLevel;
   onSelectTargetLevel?: (level: JLPTLevel) => void;
   isEditing?: boolean;
+  isLoading?: boolean;
 }
 
 export interface LevelColorConfig {
@@ -132,6 +133,58 @@ const BASE_MILESTONES = [
   },
 ];
 
+export const TargetLevelBarChartSkeleton: React.FC = () => {
+  return (
+    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm space-y-6 animate-pulse">
+      {/* 1. Header Section Skeleton */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-700" />
+            <div className="h-6 w-48 bg-slate-200 dark:bg-slate-700 rounded-lg" />
+            <div className="h-6 w-24 rounded-full bg-slate-200 dark:bg-slate-700" />
+          </div>
+          <div className="h-3.5 w-72 bg-slate-100 dark:bg-slate-800 rounded-md" />
+        </div>
+
+        {/* Legend pills skeleton */}
+        <div className="flex items-center gap-2">
+          {["N5", "N4", "N3", "N2", "N1"].map((lvl) => (
+            <div key={lvl} className="h-6 w-11 rounded-md bg-slate-100 dark:bg-slate-800" />
+          ))}
+        </div>
+      </div>
+
+      {/* 2. Main Bar Chart Area Skeleton */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pt-2">
+        {/* Bars */}
+        <div className="lg:col-span-8 flex flex-col justify-end pt-8 pb-2">
+          <div className="h-56 md:h-64 w-full flex items-end justify-between gap-3 md:gap-5 px-3 md:px-6 border-b-2 border-slate-300 dark:border-slate-700">
+            {[28, 46, 64, 82, 100].map((h, i) => (
+              <div key={i} className="flex-1 flex flex-col items-center justify-end h-full">
+                <div
+                  style={{ height: `${h}%` }}
+                  className="w-full max-w-[56px] rounded-t-xl bg-slate-200 dark:bg-slate-700 mx-auto"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right side summary cards skeleton */}
+        <div className="lg:col-span-4 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 space-y-3">
+          <div className="h-5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="space-y-2 pt-1">
+            <div className="h-12 w-full rounded-xl bg-slate-200/70 dark:bg-slate-700/70" />
+            <div className="h-12 w-full rounded-xl bg-slate-200/70 dark:bg-slate-700/70" />
+            <div className="h-12 w-full rounded-xl bg-slate-200/70 dark:bg-slate-700/70" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
   currentLevel = "N2",
   totalImmersionHours = 348,
@@ -141,7 +194,11 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
   onSelectCurrentLevel,
   onSelectTargetLevel,
   isEditing = false,
+  isLoading = false,
 }) => {
+  if (isLoading) {
+    return <TargetLevelBarChartSkeleton />;
+  }
   const activeCurrentLevel = currentLevel || currentTargetLevel || "N2";
   const [activeHoverLevel, setActiveHoverLevel] = useState<JLPTLevel | null>(
     activeCurrentLevel
