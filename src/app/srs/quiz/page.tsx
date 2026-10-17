@@ -58,7 +58,10 @@ function SrsQuizContent() {
   const currentQuestion = questions[currentIndex];
 
   // Number of answered questions
-  const answeredCount = Object.keys(historyMap).length;
+  const answeredCount = Math.max(
+    Object.keys(historyMap).length,
+    Object.keys(answers).length
+  );
   const isAllAnswered = answeredCount === questions.length;
   const isLastQuestion = currentIndex === questions.length - 1;
 
@@ -174,11 +177,44 @@ function SrsQuizContent() {
       setHistoryMap(nextHistoryMap);
     }
 
+    const completeSession = (histMap: Record<string, HistoryItem>) => {
+      const finalMap = { ...histMap };
+      if (!isInstantPractice) {
+        questions.forEach((q, idx) => {
+          const selectedId = answers[idx] || (idx === currentIndex ? selectedOptionId : null);
+          if (selectedId && !finalMap[q.id]) {
+            const isCorrect = selectedId === q.correctOptionId;
+            const previousRetention = q.sm2State.retentionScore;
+            const sm2Result = calculateSM2NextReview(q.sm2State, isCorrect ? 5 : 1);
+            finalMap[q.id] = {
+              question: {
+                ...q,
+                sm2State: {
+                  repetitions: sm2Result.repetition,
+                  easeFactor: sm2Result.easeFactor,
+                  intervalDays: sm2Result.intervalDays,
+                  retentionScore: sm2Result.retentionScore,
+                  lastReviewedDate: new Date().toISOString().split("T")[0],
+                },
+              },
+              userSelectedId: selectedId,
+              isCorrect,
+              previousRetention,
+              newRetention: sm2Result.retentionScore,
+              newIntervalDays: sm2Result.intervalDays,
+            };
+          }
+        });
+      }
+      setHistoryMap(finalMap);
+      setIsCompleted(true);
+    };
+
     const nextAnsweredCount = Object.keys(nextHistoryMap).length;
 
     // If all questions are answered and on last question, finish
     if (nextAnsweredCount === questions.length && isLastQuestion) {
-      setIsCompleted(true);
+      completeSession(nextHistoryMap);
       return;
     }
 
@@ -194,7 +230,9 @@ function SrsQuizContent() {
       setSelectedOptionId(nextSavedOption);
     } else {
       // If at end of questions, jump to the first unanswered question if any remain
-      const firstUnansweredIdx = questions.findIndex((q) => !nextHistoryMap[q.id]);
+      const firstUnansweredIdx = questions.findIndex(
+        (q, idx) => !nextHistoryMap[q.id] && answers[idx] === undefined
+      );
       if (firstUnansweredIdx !== -1) {
         setCurrentIndex(firstUnansweredIdx);
         const nextQ = questions[firstUnansweredIdx];
@@ -204,7 +242,7 @@ function SrsQuizContent() {
           null;
         setSelectedOptionId(nextSavedOption);
       } else {
-        setIsCompleted(true);
+        completeSession(nextHistoryMap);
       }
     }
   };
@@ -272,12 +310,12 @@ function SrsQuizContent() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* CỘT TRÁI (Left Column - 4 cols, sticky): TIẾN ĐỘ CÂU HỎI */}
             <div className="lg:col-span-4 xl:col-span-4 lg:sticky lg:top-4 space-y-4">
-              {/* Question Progress Tracker Card */}
+              {/* Question Progress Tracker Card (Bảng câu hỏi) */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                      Tiến độ câu hỏi
+                      Bảng câu hỏi
                     </h3>
                     <div className="text-lg font-black text-slate-800 dark:text-slate-100 mt-0.5">
                       Câu {currentIndex + 1}{" "}
@@ -301,11 +339,15 @@ function SrsQuizContent() {
                   />
                 </div>
 
-                {/* Numbered Question Pills */}
-                <div className="flex items-center gap-2 pt-1">
+                {/* Numbered Question Grid Table */}
+                <div className="grid grid-cols-6 gap-2 pt-1 max-h-[280px] overflow-y-auto pr-0.5">
                   {questions.map((q, qIdx) => {
                     const isCurrent = qIdx === currentIndex;
-                    const isAnswered = !!historyMap[q.id];
+                    const historyItem = historyMap[q.id];
+                    const isAnswered = isInstantPractice
+                      ? !!historyItem
+                      : (answers[qIdx] !== undefined || !!historyItem);
+                    const isCorrect = isInstantPractice ? historyItem?.isCorrect : undefined;
 
                     return (
                       <button
@@ -316,22 +358,57 @@ function SrsQuizContent() {
                           isCurrent
                             ? `Câu ${qIdx + 1} (Đang làm)`
                             : isAnswered
-                            ? `Chuyển sang câu ${qIdx + 1} (Đã làm)`
-                            : `Chuyển sang câu ${qIdx + 1} (Chưa làm)`
+                            ? isInstantPractice
+                              ? `Câu ${qIdx + 1} (${isCorrect ? "Đúng" : "Chưa đúng"})`
+                              : `Câu ${qIdx + 1} (Đã trả lời)`
+                            : `Câu ${qIdx + 1} (Chưa làm)`
                         }
                         className={cn(
-                          "flex-1 h-9 rounded-xl text-xs font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95",
+                          "h-10 rounded-xl text-xs font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 border",
                           isCurrent
-                            ? "bg-[#5B8267] text-white shadow-sm ring-2 ring-[#5B8267]/30 scale-105"
+                            ? "bg-[#5B8267] text-white border-[#5B8267] shadow-sm ring-2 ring-[#5B8267]/30 scale-105 z-10 font-black"
                             : isAnswered
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
-                            : "bg-slate-50 text-slate-600 border border-slate-200/70 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300"
+                            ? isInstantPractice
+                              ? isCorrect
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                                : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                            : "bg-slate-50 text-slate-600 border border-slate-200/80 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300"
                         )}
                       >
                         {qIdx + 1}
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Legend / Chú thích trạng thái bảng câu hỏi */}
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-md bg-[#5B8267]" />
+                    <span>Đang làm</span>
+                  </div>
+                  {isInstantPractice ? (
+                    <>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-md bg-emerald-500" />
+                        <span>Đúng</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-md bg-rose-500" />
+                        <span>Sai</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-md bg-emerald-500" />
+                      <span>Đã chọn</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-md bg-slate-200 dark:bg-slate-700" />
+                    <span>Chưa làm</span>
+                  </div>
                 </div>
               </div>
 
