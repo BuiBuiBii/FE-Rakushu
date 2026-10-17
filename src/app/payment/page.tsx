@@ -88,12 +88,7 @@ function PaymentCheckoutContent() {
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
   const [isRetrying, setIsRetrying] = useState<boolean>(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
-  const [currentPaymentId, setCurrentPaymentId] = useState<string | null>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("rakushu_active_payment_id");
-    }
-    return null;
-  });
+  const [currentPaymentId, setCurrentPaymentId] = useState<string | null>(null);
 
   // Plans list & loading (Loaded dynamically from API)
   const [plans, setPlans] = useState<PricingPlan[]>([]);
@@ -231,9 +226,6 @@ function PaymentCheckoutContent() {
       .padStart(2, "0")}/${expiryDate.getFullYear()}`;
 
     if (vnpResponseCode === "00") {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("rakushu_active_payment_id");
-      }
       setCurrentPaymentId(null);
 
       setCompletedOrder({
@@ -311,9 +303,7 @@ function PaymentCheckoutContent() {
 
       setIsProcessingPayment(true);
       try {
-        let paymentId: string | null =
-          currentPaymentId ||
-          (typeof window !== "undefined" ? localStorage.getItem("rakushu_active_payment_id") : null);
+        let paymentId: string | null = currentPaymentId;
 
         // 1. Kiểm tra trạng thái paymentId: chỉ reset khi payment thực sự đã kết thúc/hết hạn trên backend hoặc khác gói
         if (paymentId) {
@@ -340,9 +330,6 @@ function PaymentCheckoutContent() {
               );
               paymentId = null;
               setCurrentPaymentId(null);
-              if (typeof window !== "undefined") {
-                localStorage.removeItem("rakushu_active_payment_id");
-              }
             } else {
               console.log("Payment vẫn giữ trạng thái Pending, tiếp tục sử dụng để tạo transaction mới:", paymentId);
             }
@@ -350,13 +337,10 @@ function PaymentCheckoutContent() {
             console.warn("Không thể kiểm tra paymentId cũ, reset để tạo mới:", checkErr);
             paymentId = null;
             setCurrentPaymentId(null);
-            if (typeof window !== "undefined") {
-              localStorage.removeItem("rakushu_active_payment_id");
-            }
           }
         }
 
-        // 2. Nếu chưa có paymentId (hoặc đã hết hạn), thử tạo mới hoặc lấy lại đơn đang Pending
+        // 2. Nếu chưa có paymentId (hoặc đã hết hạn), thử tạo mới hoặc lấy lại đơn đang Pending từ server
         if (!paymentId) {
           try {
             console.log("Calling createPayment for planId:", selectedPlan.id);
@@ -369,7 +353,7 @@ function PaymentCheckoutContent() {
               errData?.errorCode === "PAYMENT.SOME_PAYMENT_IN_PROCESS" ||
               errData?.detail?.includes("already in process")
             ) {
-              console.log("Phát hiện đơn đang Pending trên tài khoản. Đang lấy paymentId để tiếp tục...");
+              console.log("Phát hiện đơn đang Pending trên tài khoản. Đang lấy paymentId từ server để tiếp tục...");
               try {
                 const subData = await subscriptionApi.getMySubscriptions();
                 const pendingSub = subData.items?.find((s) => {
@@ -387,7 +371,7 @@ function PaymentCheckoutContent() {
                 });
                 if (pendingSub?.payment?.id) {
                   paymentId = pendingSub.payment.id;
-                  console.log("Lấy được paymentId đang Pending:", paymentId);
+                  console.log("Lấy được paymentId đang Pending từ server:", paymentId);
                 }
               } catch (subErr) {
                 console.warn("Không thể tra cứu subscriptions/me:", subErr);
@@ -405,9 +389,6 @@ function PaymentCheckoutContent() {
         }
 
         setCurrentPaymentId(paymentId);
-        if (typeof window !== "undefined") {
-          localStorage.setItem("rakushu_active_payment_id", paymentId);
-        }
 
         // 3. Tạo một Transaction mới cho Payment này
         let createdTxRes: any = null;
@@ -433,9 +414,6 @@ function PaymentCheckoutContent() {
             console.log("Payment đã expired/cancelled hoặc không hợp lệ, tự động tạo mới Payment...");
             paymentId = await paymentApi.createPayment({ planId: selectedPlan.id });
             setCurrentPaymentId(paymentId);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("rakushu_active_payment_id", paymentId);
-            }
             createdTxRes = await paymentApi.createTransaction(paymentId, { provider: "VNPAY" });
             console.log("New transaction response after recreation:", createdTxRes);
           } else {
@@ -532,11 +510,7 @@ function PaymentCheckoutContent() {
 
     setIsCancelling(true);
     try {
-      let paymentId =
-        currentPaymentId ||
-        (typeof window !== "undefined"
-          ? localStorage.getItem("rakushu_active_payment_id")
-          : null);
+      let paymentId = currentPaymentId;
 
       if (!paymentId) {
         try {
@@ -575,7 +549,6 @@ function PaymentCheckoutContent() {
       console.error("Lỗi khi hủy thanh toán:", err);
     } finally {
       if (typeof window !== "undefined") {
-        localStorage.removeItem("rakushu_active_payment_id");
         window.history.replaceState({}, "", window.location.pathname);
       }
       setCurrentPaymentId(null);

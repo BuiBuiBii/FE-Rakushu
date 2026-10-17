@@ -196,9 +196,6 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
   isEditing = false,
   isLoading = false,
 }) => {
-  if (isLoading) {
-    return <TargetLevelBarChartSkeleton />;
-  }
   const activeCurrentLevel = currentLevel || currentTargetLevel || "N2";
   const [activeHoverLevel, setActiveHoverLevel] = useState<JLPTLevel | null>(
     activeCurrentLevel
@@ -211,6 +208,10 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
     }, 100);
     return () => clearTimeout(timer);
   }, []);
+
+  if (isLoading) {
+    return <TargetLevelBarChartSkeleton />;
+  }
 
   const handleSelectLevel = (lvl: JLPTLevel) => {
     setActiveHoverLevel(lvl);

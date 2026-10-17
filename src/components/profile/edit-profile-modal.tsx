@@ -27,7 +27,7 @@ interface EditProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   profile: UserProfile;
-  onSave: (updatedProfile: Partial<UserProfile>) => void;
+  onSave: (updatedProfile: Partial<UserProfile> & { avatarFile?: File }) => void;
 }
 
 const AVATAR_OPTIONS = [
@@ -131,9 +131,16 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const [interests, setInterests] = useState<string[]>(
     profile.interests || ["anime", "vlog", "culture", "news", "music"]
   );
+  const [dailyLearningMinutes] = useState<number>(
+    profile.dailyLearningMinutes || 20
+  );
+  const [sessionDurationMinutes] = useState<number>(
+    profile.sessionDurationMinutes || 10
+  );
 
   // File upload state & ref
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -175,11 +182,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       return;
     }
 
+    setUploadedFile(file);
+    setUploadedFileName(file.name);
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setAvatar(reader.result);
-        setUploadedFileName(file.name);
       }
     };
     reader.readAsDataURL(file);
@@ -187,6 +196,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   const handleRemoveUploadedAvatar = () => {
     setAvatar(profile.avatar || AVATAR_OPTIONS[0]);
+    setUploadedFile(null);
     setUploadedFileName(null);
     setUploadError(null);
     if (fileInputRef.current) {
@@ -203,6 +213,9 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       jlptTarget: currentLevel,
       avatar,
       interests,
+      dailyLearningMinutes,
+      sessionDurationMinutes,
+      avatarFile: uploadedFile || undefined,
     });
     onClose();
   };
@@ -308,6 +321,9 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         src={avatar}
                         alt="Avatar preview"
                         className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = AVATAR_OPTIONS[0];
+                        }}
                       />
                     </div>
 
@@ -362,6 +378,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           type="button"
                           onClick={() => {
                             setAvatar(imgUrl);
+                            setUploadedFile(null);
                             setUploadedFileName(null);
                             setUploadError(null);
                           }}
@@ -418,19 +435,6 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       </button>
                     ))}
                   </div>
-                </div>
-
-                {/* Learning Goal / Bio */}
-                <div className="space-y-1.5">
-                  <label className="font-bold text-slate-700 dark:text-slate-300">
-                    Mục tiêu & Châm ngôn học tập
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white font-medium focus:border-[#5B8267] focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all leading-relaxed"
-                  />
                 </div>
               </div>
             )}

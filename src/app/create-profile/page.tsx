@@ -19,6 +19,9 @@ import {
   Layers,
   GraduationCap,
   Upload,
+  Loader2,
+  WifiOff,
+  AlertTriangle,
 } from "lucide-react";
 import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
 import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
@@ -31,7 +34,7 @@ import {
   ContentCategoryItem,
   ProficiencyLevelItem,
 } from "@/types/profile";
-import { profileApi, getAccessToken } from "@/api";
+import { profileApi, storageApi, getAccessToken } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
@@ -39,12 +42,33 @@ function CreateProfileContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Lấy email từ query param hoặc profile thực tế
-  const [email, setEmail] = useState<string>(() => searchParams.get("email") || "");
+  // Trạng thái mount phía client (chống lỗi Hydration mismatch giữa Server và Client)
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  // Lấy email & tên từ query param hoặc profile thực tế
+  const [email, setEmail] = useState<string>("");
+  const [name, setName] = useState<string>("");
 
   // State thông tin hồ sơ tân thủ
-  const [name, setName] = useState<string>(() => searchParams.get("name") || searchParams.get("fullName") || "");
   const [avatarUrl, setAvatarUrl] = useState<string>(AVATAR_OPTIONS[0]);
+  const [avatarKey, setAvatarKey] = useState<string>("");
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
+  const [selectedAvatarFile, setSelectedAvatarFile] = useState<File | null>(null);
+
+  // Trạng thái đã hoàn tất tạo hồ sơ (mặc định false trên cả SSR & CSR initial render)
+  const [isAlreadyCompleted, setIsAlreadyCompleted] = useState<boolean>(false);
+
+  // Trạng thái kết nối mạng Internet
+  const [isOnline, setIsOnline] = useState<boolean>(true);
+
+  // Kiểm tra mount và lấy params từ URL
+  useEffect(() => {
+    setIsMounted(true);
+    const emailParam = searchParams.get("email");
+    if (emailParam) setEmail(emailParam);
+    const nameParam = searchParams.get("name") || searchParams.get("fullName");
+    if (nameParam) setName(nameParam);
+  }, [searchParams]);
 
   // Master data từ API
   const [levels, setLevels] = useState<ProficiencyLevelItem[]>([]);
@@ -56,16 +80,36 @@ function CreateProfileContent() {
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [isLoadingMasterData, setIsLoadingMasterData] = useState<boolean>(true);
 
+  // Lắng nghe sự kiện mất mạng / có mạng trở lại
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      showToast("Đã khôi phục kết nối mạng Internet! 🟢");
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      showToast("⚠️ Mất kết nối Internet! Vui lòng kiểm tra lại đường truyền.");
+    };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
   // Guard chống duplicate request khi render hoặc React StrictMode
   const hasInitializedRef = useRef(false);
 
-  // Khởi tạo toàn bộ dữ liệu (Master Data & User Profile) duy nhất 1 lần
+  // Khởi tạo toàn bộ dữ liệu (Master Data & User Profile) duy nhất 1 lần từ Backend API
   useEffect(() => {
     if (hasInitializedRef.current) return;
     hasInitializedRef.current = true;
 
     const initializePageData = async () => {
       try {
+        setIsLoadingMasterData(true);
         const token = getAccessToken();
         const promises: [
           Promise<ProficiencyLevelItem[]>,
@@ -84,11 +128,31 @@ function CreateProfileContent() {
         setLevels(levelsRes);
         setCategories(catsRes);
 
-        // Nạp thông tin user profile nếu đã có
+        // Nạp và kiểm tra trạng thái hồ sơ trực tiếp từ Backend API
         if (userProfile) {
           if (userProfile.fullName) setName((prev) => prev || userProfile.fullName);
           if (userProfile.email) setEmail((prev) => prev || userProfile.email);
-          if (userProfile.profile?.avatar) setAvatarUrl(userProfile.profile.avatar);
+
+          // Kiểm tra xem hồ sơ đã hoàn tất trên Backend chưa (có profile.id và profile.level)
+          const isFinished = Boolean(
+            userProfile.profile?.id &&
+            (userProfile.profile?.level?.id || userProfile.profile?.level?.code)
+          );
+
+          if (isFinished) {
+            setIsAlreadyCompleted(true);
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem("rakushu_toast_notice", "Bạn đã tạo hồ sơ học viên rồi!");
+            }
+            router.replace("/video_library");
+            return;
+          }
+
+          // Nếu đã có thông tin sẵn từ API, đưa trực tiếp vào state
+          if (userProfile.profile?.avatar) {
+            setAvatarUrl(userProfile.profile.avatar);
+            setAvatarKey(userProfile.profile.avatar);
+          }
           if (userProfile.profile?.level?.id) {
             setSelectedLevelId(userProfile.profile.level.id);
             if (userProfile.profile.level.code) {
@@ -101,23 +165,23 @@ function CreateProfileContent() {
               .filter(Boolean) as string[];
             if (interestIds.length > 0) setSelectedInterests(interestIds);
           }
-        } else {
-          // Mặc định chọn level N5 nếu chưa có levelId
-          const defaultLevel = levelsRes.find((l) => l.code === "N5") || levelsRes[0];
-          if (defaultLevel) {
-            setSelectedLevelId((prev) => prev || defaultLevel.id);
-            setCurrentLevel((prev) => prev || (defaultLevel.code as JLPTLevel));
-          }
+        }
+
+        // Mặc định chọn level N5 nếu chưa có levelId
+        const defaultLevel = levelsRes.find((l) => l.code === "N5") || levelsRes[0];
+        if (defaultLevel) {
+          setSelectedLevelId((prev) => prev || defaultLevel.id);
+          setCurrentLevel((prev) => prev || (defaultLevel.code as JLPTLevel));
         }
       } catch (err) {
-        console.error("Lỗi khi nạp dữ liệu khởi tạo:", err);
+        console.error("Lỗi khi tải dữ liệu khởi tạo hồ sơ:", err);
       } finally {
         setIsLoadingMasterData(false);
       }
     };
 
     initializePageData();
-  }, []);
+  }, [router]);
 
   // Ref cho input file upload ảnh đại diện
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -138,12 +202,12 @@ function CreateProfileContent() {
     fileInputRef.current?.click();
   };
 
-  // Xử lý khi người dùng chọn file ảnh từ máy tính
-  const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Xử lý khi người dùng chọn file ảnh từ máy tính theo quy trình 4 bước Presigned URL S3
+  const handleAvatarFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Kiểm tra định dạng hình ảnh hợp lệ
+    // Bước 1: Lấy thông tin từ file người dùng chọn trên trình duyệt (file.name, file.type)
     if (!file.type.startsWith("image/")) {
       showToast("Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, JPEG, WebP)!");
       return;
@@ -155,14 +219,26 @@ function CreateProfileContent() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setAvatarUrl(reader.result);
-        showToast("Đã tải ảnh đại diện lên thành công! 🎉");
-      }
-    };
-    reader.readAsDataURL(file);
+    setSelectedAvatarFile(file);
+    const previewUrl = URL.createObjectURL(file);
+    setAvatarUrl(previewUrl);
+    setIsUploadingAvatar(true);
+    showToast("⏳ Đang xin Presigned URL và tải ảnh lên Amazon S3...");
+
+    try {
+      // Bước 2 & 3: Đẩy trực tiếp file gốc lên S3 qua Presigned URL
+      const { key } = await storageApi.uploadFile(file);
+      setAvatarKey(key);
+
+      showToast("🎉 Tải ảnh đại diện lên Amazon S3 thành công!");
+    } catch (err: unknown) {
+      console.error("Lỗi khi tải ảnh lên S3:", err);
+      const errorMsg = getApiErrorMessage(err, "Không thể tải ảnh lên S3. Vui lòng thử lại!");
+      showToast(`⚠️ ${errorMsg}`);
+    } finally {
+      setIsUploadingAvatar(false);
+      if (e.target) e.target.value = "";
+    }
   };
 
   // Chọn trình độ JLPT
@@ -186,6 +262,12 @@ function CreateProfileContent() {
 
   // Hoàn tất tạo profile và chuyển vào ứng dụng
   const handleCompleteProfile = async () => {
+    // Kiểm tra kết nối mạng (phòng trường hợp mất mạng)
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      showToast("⚠️ Thiết bị đang mất mạng. Vui lòng kiểm tra lại kết nối Internet!");
+      return;
+    }
+
     if (!name.trim()) {
       showToast("Vui lòng nhập họ và tên của bạn!");
       return;
@@ -219,7 +301,22 @@ function CreateProfileContent() {
     setIsCompleting(true);
 
     try {
-      // Chuẩn bị payload chuẩn 100% ID thật từ backend
+      let finalAvatarKey = avatarKey;
+
+      // Nếu có file vừa chọn nhưng chưa upload xong key
+      if (selectedAvatarFile && !finalAvatarKey) {
+        showToast("⏳ Đang hoàn tất tải ảnh lên S3...");
+        const { key } = await storageApi.uploadFile(selectedAvatarFile);
+        finalAvatarKey = key;
+        setAvatarKey(key);
+      }
+
+      if (!finalAvatarKey) {
+        finalAvatarKey =
+          avatarUrl && !avatarUrl.startsWith("data:") ? avatarUrl : "default_avatar";
+      }
+
+      // Bước 4: Gọi API tạo hồ sơ với avatarKey lưu vào cơ sở dữ liệu Rakushu
       const payload: CreateProfileRequest = {
         levelId: finalLevelId,
         dailyLearningMinutes: 20,
@@ -228,8 +325,7 @@ function CreateProfileContent() {
           contentCategoryId,
           priority: index + 1,
         })),
-        avatarKey:
-          avatarUrl && !avatarUrl.startsWith("data:") ? avatarUrl : "default_avatar",
+        avatarKey: finalAvatarKey,
       };
 
       try {
@@ -245,12 +341,21 @@ function CreateProfileContent() {
         }
       }
 
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("rakushu_create_profile_draft");
+        localStorage.removeItem("rakushu_custom_avatar");
+        localStorage.removeItem("rakushu_avatar_key");
+        localStorage.removeItem("rakushu_profile_created");
+        window.dispatchEvent(new Event("rakushu_profile_updated"));
+      }
+
+      setIsAlreadyCompleted(true);
       showToast("🎉 Chúc mừng! Hồ sơ học tập Rakushu của bạn đã được khởi tạo thành công!");
 
       // Lưu vào hệ thống và chuyển đến kho video
       setTimeout(() => {
         router.push("/video_library");
-      }, 1200);
+      }, 1500);
     } catch (error: unknown) {
       console.error("Lỗi khi tạo hồ sơ chi tiết:", error);
       const resStatus = (error as { response?: { status?: number } })?.response?.status;
@@ -270,8 +375,57 @@ function CreateProfileContent() {
     }
   };
 
+  // Chờ mount phía client để tránh lỗi Hydration mismatch giữa Server và Client
+  if (!isMounted) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center text-xs text-slate-400">
+        <span className="w-4 h-4 border-2 border-[#5B8267] border-t-transparent rounded-full animate-spin mr-2" />
+        <span>Đang tải thông tin...</span>
+      </div>
+    );
+  }
+
+  // Khi người dùng đã có hồ sơ, tự động chuyển hướng sang Kho Video
+  if (isAlreadyCompleted) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center gap-3 bg-white dark:bg-slate-950 text-slate-500 dark:text-slate-400 text-xs font-semibold">
+        <Loader2 className="w-6 h-6 animate-spin text-[#5B8267]" />
+        <span>Bạn đã tạo hồ sơ học viên rồi! Đang chuyển hướng sang Kho Video...</span>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full space-y-7 pb-24 animate-in fade-in duration-300">
+      {/* Cảnh báo mất kết nối mạng Internet */}
+      {!isOnline && (
+        <div className="p-4 rounded-2xl bg-amber-500 text-white shadow-md flex items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
+          <div className="flex items-center gap-2.5">
+            <WifiOff className="w-5 h-5 shrink-0 animate-pulse text-amber-100" />
+            <div>
+              <p className="font-extrabold">Đang mất kết nối Internet!</p>
+              <p className="text-[11px] text-amber-100">
+                Các lựa chọn của bạn (Trình độ, Sở thích, Avatar) đã được lưu tạm trên máy. Khi có mạng trở lại, vui lòng nhấn &apos;Hoàn tất tạo hồ sơ&apos;.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (navigator.onLine) {
+                setIsOnline(true);
+                showToast("Đã kết nối lại Internet!");
+              } else {
+                showToast("⚠️ Vẫn chưa có kết nối mạng. Vui lòng kiểm tra lại đường truyền!");
+              }
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs shrink-0 cursor-pointer hover:bg-slate-100 active:scale-95 transition-all"
+          >
+            Kiểm tra mạng
+          </button>
+        </div>
+      )}
+
       {/* 1. Stepper / Onboarding Progress Banner */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -348,11 +502,18 @@ function CreateProfileContent() {
                 <button
                   type="button"
                   onClick={handleTriggerUpload}
-                  className="absolute inset-0 bg-black/45 hover:bg-black/60 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer opacity-90 hover:opacity-100"
+                  disabled={isUploadingAvatar}
+                  className="absolute inset-0 bg-black/45 hover:bg-black/60 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer opacity-90 hover:opacity-100 disabled:cursor-not-allowed"
                   title="Bấm để tải ảnh đại diện từ máy tính"
                 >
-                  <Camera className="w-5 h-5" />
-                  <span className="text-[10px] font-extrabold tracking-wide">Tải ảnh</span>
+                  {isUploadingAvatar ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-white" />
+                  ) : (
+                    <Camera className="w-5 h-5" />
+                  )}
+                  <span className="text-[10px] font-extrabold tracking-wide">
+                    {isUploadingAvatar ? "Đang tải..." : "Tải ảnh"}
+                  </span>
                 </button>
               </div>
 
@@ -369,12 +530,41 @@ function CreateProfileContent() {
             <button
               type="button"
               onClick={handleTriggerUpload}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold border border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95"
+              disabled={isUploadingAvatar}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold border border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               title="Chọn file hình ảnh từ thiết bị của bạn"
             >
-              <Upload className="w-3 h-3 text-[#5B8267]" />
-              <span>Tải ảnh lên</span>
+              {isUploadingAvatar ? (
+                <Loader2 className="w-3 h-3 animate-spin text-[#5B8267]" />
+              ) : (
+                <Upload className="w-3 h-3 text-[#5B8267]" />
+              )}
+              <span>{isUploadingAvatar ? "Đang tải lên S3..." : "Tải ảnh từ máy"}</span>
             </button>
+
+            {/* Danh sách avatar mẫu */}
+            <div className="flex items-center gap-1.5 mt-1" title="Hoặc chọn nhanh ảnh đại diện mẫu">
+              {AVATAR_OPTIONS.map((opt, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setAvatarUrl(opt);
+                    setAvatarKey(opt);
+                    setSelectedAvatarFile(null);
+                  }}
+                  className={cn(
+                    "w-6 h-6 rounded-full overflow-hidden border transition-all cursor-pointer",
+                    avatarUrl === opt
+                      ? "ring-2 ring-[#5B8267] border-white scale-110 shadow-xs"
+                      : "opacity-60 hover:opacity-100 border-slate-300 dark:border-slate-600"
+                  )}
+                  title={`Chọn avatar mẫu ${idx + 1}`}
+                >
+                  <img src={opt} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Cột phải: Họ và tên học viên (Mặc định lấy từ tài khoản đã đăng ký) */}

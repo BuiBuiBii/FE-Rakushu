@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "@/components/sidebar/sidebar";
-import { getAccessToken } from "@/api";
+import { getAccessToken, profileApi } from "@/api";
+import { LearnerProfileResponse } from "@/types/profile";
+import { ArrowRight, AlertTriangle } from "lucide-react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -26,6 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 3. State kiểm tra xác thực (Bảo đảm Server và Client initial render giống nhau 100%, tránh hydration mismatch)
   const [isMounted, setIsMounted] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [hasIncompleteProfile, setHasIncompleteProfile] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -39,6 +43,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setIsAuthenticated(true);
     }
   }, [pathname, isPublicPage, router]);
+
+  // Kiểm tra trạng thái hồ sơ học viên: nếu chưa hoàn tất (do mất mạng hoặc gián đoạn) thì hiển thị nút quay lại
+  useEffect(() => {
+    if (isPublicPage || !isAuthenticated) return;
+
+    let isSubscribed = true;
+
+    const checkProfileCompletion = async () => {
+      try {
+        const data = await profileApi.getProfile<LearnerProfileResponse>();
+        if (!isSubscribed) return;
+
+        const isCompleted = Boolean(data?.profile?.id && data.profile?.level);
+        setHasIncompleteProfile(!isCompleted);
+      } catch {
+        if (isSubscribed) setHasIncompleteProfile(false);
+      }
+    };
+
+    checkProfileCompletion();
+
+    const handleProfileUpdated = () => {
+      if (isSubscribed) setHasIncompleteProfile(false);
+    };
+
+    window.addEventListener("rakushu_profile_updated", handleProfileUpdated);
+    return () => {
+      isSubscribed = false;
+      window.removeEventListener("rakushu_profile_updated", handleProfileUpdated);
+    };
+  }, [isAuthenticated, isPublicPage, pathname]);
 
   // Phân hệ Quản trị viên & Curator
   if (isAdminOrCurator) {
@@ -69,14 +104,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Banner nhắc nhở hoàn tất tạo hồ sơ (khi mất mạng hoặc gián đoạn trước đó)
+  const renderIncompleteProfileBanner = () => {
+    if (!hasIncompleteProfile || pathname.startsWith("/create-profile")) return null;
+    return (
+      <div className="bg-gradient-to-r from-amber-500 via-[#E8A33D] to-[#5B8267] text-white px-4 py-2.5 shadow-md flex items-center justify-between gap-3 text-xs shrink-0 z-40 animate-in fade-in slide-in-from-top-2 duration-300">
+        <div className="flex items-center gap-2 min-w-0">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-white" />
+          <div className="truncate">
+            <span className="font-extrabold">Bạn chưa hoàn tất tạo hồ sơ học viên</span>
+            <span className="hidden sm:inline font-medium opacity-90"> (do gián đoạn kết nối hoặc chưa lưu).</span>
+            <span className="hidden md:inline font-medium opacity-90"> Hãy hoàn tất ngay để Rakushu tối ưu lộ trình!</span>
+          </div>
+        </div>
+        <Link
+          href="/create-profile"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-extrabold text-xs shadow-xs transition-transform active:scale-95 shrink-0 ml-auto cursor-pointer"
+        >
+          <span>Quay lại tạo hồ sơ</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      </div>
+    );
+  };
+
   // 4. Trang xem Video: Cần Sidebar + Khung Full màn hình tràn viền, tắt scroll ngoài
   if (pathname.startsWith("/watch")) {
     return (
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <main className="flex-1 min-w-0 h-screen overflow-hidden p-0 bg-[#f8fafc]">
-          {children}
-        </main>
+      <div className="flex flex-col h-screen overflow-hidden">
+        {renderIncompleteProfileBanner()}
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          <Sidebar />
+          <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-[#f8fafc]">
+            {children}
+          </main>
+        </div>
       </div>
     );
   }
@@ -84,22 +146,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 5. Flashcards Studio: Cần Sidebar + Khung tràn viền cho 2-column immersion studio
   if (pathname.startsWith("/srs/flashcards")) {
     return (
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <main className="flex-1 min-w-0 h-screen overflow-y-auto p-0 bg-slate-100/70 dark:bg-slate-950">
-          {children}
-        </main>
+      <div className="flex flex-col h-screen overflow-hidden">
+        {renderIncompleteProfileBanner()}
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          <Sidebar />
+          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-slate-100/70 dark:bg-slate-950">
+            {children}
+          </main>
+        </div>
       </div>
     );
   }
 
   // 6. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại:
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar />
-      <main className="flex-1 min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-y-auto scroll-smooth">
-        {children}
-      </main>
+    <div className="flex flex-col h-screen overflow-hidden">
+      {renderIncompleteProfileBanner()}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        <Sidebar />
+        <main className="flex-1 min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-y-auto scroll-smooth">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

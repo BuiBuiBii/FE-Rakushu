@@ -4,6 +4,9 @@ import React, { useRef } from "react";
 import { Edit3, Check, X, Upload } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
+import { AVATAR_OPTIONS } from "@/services/profile-data";
+import { CATEGORIES_WITH_CONTENT } from "./create-profile-interests-section";
+import { isCategorySelected } from "./content-category-interests";
 
 interface ProfileHeaderProps {
   profile: UserProfile;
@@ -12,6 +15,7 @@ interface ProfileHeaderProps {
   draftName?: string;
   draftBio?: string;
   draftAvatar?: string;
+  selectedInterests?: string[];
   onDraftNameChange?: (name: string) => void;
   onDraftBioChange?: (bio: string) => void;
   onAvatarChange?: () => void;
@@ -48,14 +52,15 @@ export const ProfileHeaderSkeleton: React.FC = () => {
           <div className="h-7 w-28 rounded-full bg-slate-200/90 dark:bg-slate-700/90 mt-1" />
         </div>
 
-        {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Giới thiệu Skeleton */}
+        {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Badges Skeleton */}
         <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-center md:text-left">
             <div className="space-y-2.5 flex-1 pt-1">
               <div className="h-7 sm:h-8 w-48 sm:w-64 bg-slate-200 dark:bg-slate-700 rounded-xl mx-auto md:mx-0" />
-              <div className="space-y-1.5 pt-1 max-w-xl mx-auto md:mx-0">
-                <div className="h-3.5 sm:h-4 w-full bg-slate-200/70 dark:bg-slate-700/70 rounded-md" />
-                <div className="h-3.5 sm:h-4 w-4/5 bg-slate-200/70 dark:bg-slate-700/70 rounded-md" />
+              <div className="flex flex-wrap items-center gap-2 pt-1 justify-center md:justify-start">
+                <div className="h-6 w-28 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
+                <div className="h-6 w-32 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
+                <div className="h-6 w-24 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
               </div>
             </div>
           </div>
@@ -73,6 +78,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   draftName = profile?.name,
   draftBio = profile?.bio,
   draftAvatar = profile?.avatar,
+  selectedInterests,
   onDraftNameChange,
   onDraftBioChange,
   onAvatarChange,
@@ -83,11 +89,18 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onOpenEditModal,
   onSelectSubscriptionTab,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const currentInterests = selectedInterests || profile?.interests || [];
+  const matchedCategories = React.useMemo(() => {
+    return CATEGORIES_WITH_CONTENT.filter((cat) =>
+      isCategorySelected(cat, currentInterests)
+    );
+  }, [currentInterests]);
+
   if (isLoading || !profile?.name) {
     return <ProfileHeaderSkeleton />;
   }
-
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -139,6 +152,9 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 src={isEditing ? draftAvatar : profile.avatar}
                 alt={profile.name}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = AVATAR_OPTIONS[0];
+                }}
               />
               {isEditing && (
                 <button
@@ -200,12 +216,12 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           )}
         </div>
 
-        {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Giới thiệu */}
+        {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Badges thể loại nội dung */}
         <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
-          {/* Hàng trên: Họ tên, Giới thiệu + Nút Lưu/Hủy khi edit */}
+          {/* Hàng trên: Họ tên & Badges thể loại nội dung đã chọn */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-center md:text-left">
             {isEditing ? (
-              <div className="space-y-2.5 flex-1 w-full">
+              <div className="space-y-3 flex-1 w-full">
                 <div className="sm:pr-44">
                   <label className="text-[11px] font-bold text-[#5B8267] flex items-center gap-1 mb-1 justify-center md:justify-start">
                     <Edit3 className="w-3 h-3" />
@@ -220,27 +236,78 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                   />
                 </div>
 
-                <div className="w-full">
-                  <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
-                    Mục tiêu học tập &amp; Giới thiệu bản thân
+                {/* Badges thể loại nội dung */}
+                <div className="w-full space-y-1.5 text-left">
+                  <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block text-center md:text-left">
+                    Sở thích nội dung đã chọn ({matchedCategories.length})
                   </label>
-                  <textarea
-                    rows={2}
-                    value={draftBio}
-                    onChange={(e) => onDraftBioChange?.(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border-2 border-slate-300 dark:border-slate-700 focus:border-[#5B8267] bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-xs resize-none leading-relaxed"
-                    placeholder="Nhập mục tiêu học tập (ví dụ: Đạt JLPT N2 vào tháng 12)..."
-                  />
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5 justify-center md:justify-start">
+                    {matchedCategories.length > 0 ? (
+                      matchedCategories.map((cat) => (
+                        <span
+                          key={cat.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border shadow-2xs select-none"
+                          style={{
+                            backgroundColor: `${cat.badgeColor}18`,
+                            borderColor: `${cat.badgeColor}35`,
+                            color: cat.badgeColor,
+                          }}
+                        >
+                          <span className="text-sm leading-none">{cat.icon}</span>
+                          <span className="font-japanese font-black">{cat.nameJa}</span>
+                          <span className="text-[11px] font-medium opacity-85">({cat.nameVi})</span>
+                          <span
+                            className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold text-white shadow-2xs ml-0.5"
+                            style={{ backgroundColor: cat.badgeColor }}
+                          >
+                            #{cat.code}
+                          </span>
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-slate-400 italic">Chưa chọn thể loại nào</span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 italic pt-0.5 text-center md:text-left">
+                    💡 Bạn có thể chọn hoặc bỏ chọn thể loại trực tiếp ở mục &quot;Sở thích nội dung học tập&quot; bên dưới.
+                  </p>
                 </div>
               </div>
             ) : (
-              <div className="space-y-1.5 flex-1 pt-1">
+              <div className="space-y-2.5 flex-1 pt-1">
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                   {profile.name}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-medium leading-relaxed max-w-full">
-                  {profile.bio}
-                </p>
+
+                {/* Badges thể loại nội dung đã chọn */}
+                <div className="flex flex-wrap items-center gap-2 pt-0.5 justify-center md:justify-start">
+                  {matchedCategories.length > 0 ? (
+                    matchedCategories.map((cat) => (
+                      <span
+                        key={cat.id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border shadow-2xs transition-all hover:scale-105 select-none"
+                        style={{
+                          backgroundColor: `${cat.badgeColor}15`,
+                          borderColor: `${cat.badgeColor}35`,
+                          color: cat.badgeColor,
+                        }}
+                        title={`${cat.nameVi} - ${cat.description}`}
+                      >
+                        <span className="text-sm leading-none">{cat.icon}</span>
+                        <span className="font-japanese font-black">{cat.nameJa}</span>
+                        <span className="text-[11px] font-medium opacity-85">({cat.nameVi})</span>
+                        <span
+                          className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold text-white shadow-2xs ml-0.5"
+                          style={{ backgroundColor: cat.badgeColor }}
+                        >
+                          #{cat.code}
+                        </span>
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-xs text-slate-400 italic">Chưa chọn thể loại nội dung học tập</span>
+                  )}
+                </div>
               </div>
             )}
           </div>
