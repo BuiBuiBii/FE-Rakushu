@@ -22,6 +22,7 @@ interface CategoryFilterBarProps {
   activeTab?: DiscoveryTab;
   onTabChange?: (tab: DiscoveryTab) => void;
   onImportClick?: () => void;
+  isLoading?: boolean;
 }
 
 export function CategoryFilterBar({
@@ -30,7 +31,33 @@ export function CategoryFilterBar({
   onSelectCategory,
   activeTab = "library",
   onTabChange,
+  isLoading,
 }: CategoryFilterBarProps) {
+  if (isLoading) {
+    return (
+      <div className="w-full flex items-center justify-between gap-3.5 py-1 animate-pulse">
+        {/* Category Filter Chips Skeleton (Bên trái) */}
+        <div className="flex-1 overflow-x-auto no-scrollbar py-1 -my-1">
+          <div className="flex items-center gap-2.5 min-w-max">
+            {["w-20", "w-24", "w-22", "w-26", "w-16", "w-20", "w-32"].map((w, idx) => (
+              <div
+                key={idx}
+                className={cn(
+                  "h-8.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60",
+                  w
+                )}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* 3 tabs Skeleton (Bên phải cùng) */}
+        <div className="shrink-0">
+          <div className="h-9 w-60 sm:w-64 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60" />
+        </div>
+      </div>
+    );
+  }
   const tabs: { id: DiscoveryTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "library", label: "Thư viện", icon: Bookmark },
     { id: "explore", label: "Khám phá", icon: Compass },

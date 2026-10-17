@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 interface StreakBannerProps {
   data?: DetailedStreakData;
+  isLoading?: boolean;
 }
 
 const BRAND_COLORS = [
@@ -69,9 +70,10 @@ const DEFAULT_DAYS_LIST = [
   { key: "sun", label: "Sun", completed: false },
 ];
 
-export function StreakBanner({ data }: StreakBannerProps) {
+export function StreakBanner({ data, isLoading }: StreakBannerProps) {
   const daysList = data?.daysList || DEFAULT_DAYS_LIST;
   const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
+  const [internalLoading, setInternalLoading] = useState<boolean>(true);
 
   useEffect(() => {
     let isMounted = true;
@@ -80,28 +82,111 @@ export function StreakBanner({ data }: StreakBannerProps) {
       .then((sub) => {
         if (isMounted && sub) setActiveSubscription(sub);
       })
-      .catch((err) => console.error("Lỗi khi tải gói đăng ký trong StreakBanner:", err));
+      .catch((err) => console.error("Lỗi khi tải gói đăng ký trong StreakBanner:", err))
+      .finally(() => {
+        if (isMounted) setInternalLoading(false);
+      });
     return () => {
       isMounted = false;
     };
   }, []);
 
+  const isSkeleton = isLoading !== undefined ? isLoading : internalLoading;
+
   const usages = activeSubscription?.subscriptionUsages || [];
+
+  // Lọc và loại bỏ các tính năng trùng lặp, chỉ giữ lại bản ghi đang áp dụng / mới nhất cho từng tính năng
+  const activeMetricsUsages = React.useMemo(() => {
+    if (!usages || usages.length === 0) return [];
+
+    const featureMap = new Map<string, typeof usages>();
+    usages.forEach((u) => {
+      const featKey = (
+        u.feature?.code ||
+        u.feature?.name ||
+        u.feature?.id ||
+        "FEATURE"
+      ).toUpperCase();
+      const list = featureMap.get(featKey) || [];
+      list.push(u);
+      featureMap.set(featKey, list);
+    });
+
+    const now = new Date().getTime();
+    const result: typeof usages = [];
+
+    featureMap.forEach((items) => {
+      items.sort((a, b) => {
+        // 1. Bản ghi chưa hết hạn (isExpired = false) lên trước
+        if (a.isExpired !== b.isExpired) {
+          return a.isExpired ? 1 : -1;
+        }
+
+        // 2. Bản ghi đang nằm trong khoảng thời gian chu kỳ hiện tại
+        const startA = a.periodStart ? new Date(a.periodStart).getTime() : 0;
+        const endA = a.periodEnd ? new Date(a.periodEnd).getTime() : Infinity;
+        const inRangeA = startA <= now && now <= endA;
+
+        const startB = b.periodStart ? new Date(b.periodStart).getTime() : 0;
+        const endB = b.periodEnd ? new Date(b.periodEnd).getTime() : Infinity;
+        const inRangeB = startB <= now && now <= endB;
+
+        if (inRangeA !== inRangeB) {
+          return inRangeA ? -1 : 1;
+        }
+
+        // 3. Thời gian mới nhất lên trước
+        const dateA = new Date(
+          a.periodEnd || a.periodStart || a.updatedAt || a.createdAt || 0
+        ).getTime();
+        const dateB = new Date(
+          b.periodEnd || b.periodStart || b.updatedAt || b.createdAt || 0
+        ).getTime();
+        return dateB - dateA;
+      });
+
+      // Chỉ lấy đúng 1 bản ghi đang áp dụng tốt nhất cho tính năng này
+      if (items[0]) {
+        result.push(items[0]);
+      }
+    });
+
+    return result;
+  }, [usages]);
+
   const metrics =
-    usages.length > 0
-      ? usages.map((usage, idx) => {
+    activeMetricsUsages.length > 0
+      ? activeMetricsUsages.map((usage, idx) => {
           const title =
             usage.feature?.name || usage.feature?.code || "Tính năng AI";
           const used = usage.usedValue || 0;
           const total = usage.maxValue || 0;
           const percentage =
             total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
-          const color = BRAND_COLORS[idx % BRAND_COLORS.length];
+
+          // Gán màu sắc đặc trưng theo loại tính năng
+          let color = BRAND_COLORS[idx % BRAND_COLORS.length];
+          const codeUpper = (usage.feature?.code || "").toUpperCase();
+          const nameUpper = (usage.feature?.name || "").toUpperCase();
+          if (codeUpper.includes("VIDEO") || nameUpper.includes("VIDEO")) {
+            color = "#E8A33D";
+          } else if (codeUpper.includes("QUIZ") || nameUpper.includes("QUIZ")) {
+            color = "#2E90D9";
+          } else if (
+            codeUpper.includes("CHAT") ||
+            codeUpper.includes("AI") ||
+            nameUpper.includes("AI")
+          ) {
+            color = "#5B8267";
+          } else if (
+            codeUpper.includes("SHADOWING") ||
+            nameUpper.includes("SHADOWING")
+          ) {
+            color = "#8E44AD";
+          }
 
           // Xác định đơn vị (unit)
           let unitText = "lượt";
-          const codeUpper = (usage.feature?.code || "").toUpperCase();
-          const nameUpper = (usage.feature?.name || "").toUpperCase();
           if (codeUpper.includes("VIDEO") || nameUpper.includes("VIDEO")) {
             unitText = "video";
           } else if (
@@ -153,29 +238,37 @@ export function StreakBanner({ data }: StreakBannerProps) {
             <h2 className="text-xl md:text-2xl font-black tracking-tight text-[#2d3436] dark:text-white">
               AI Usage Track
             </h2>
-            <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-              {periodText}
-            </p>
+            {isSkeleton ? (
+              <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mt-1" />
+            ) : (
+              <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                {periodText}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Weekday Calendar Checkmarks (Mon - Sun) - Kéo dài sang bên trái, giãn đều cân đối đẹp mắt */}
+        {/* Weekday Calendar Checkmarks (Mon - Sun) */}
         <div className="flex-1 max-w-full sm:max-w-xl md:max-w-2xl flex items-center justify-between ml-4 sm:ml-8 md:ml-12">
           {daysList.map((day) => (
             <div key={day.key} className="flex flex-col items-center gap-1.5 flex-1 min-w-0">
               <div
                 className={cn(
                   "w-8.5 h-8.5 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center text-xs font-bold transition-all shrink-0 select-none",
-                  day.completed
+                  isSkeleton
+                    ? "bg-slate-100 dark:bg-slate-800 animate-pulse border border-slate-200/50 dark:border-slate-700/50 text-transparent"
+                    : day.completed
                     ? "bg-rose-500 text-white shadow-xs shadow-rose-200 dark:shadow-none hover:scale-105"
                     : "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-400"
                 )}
-                title={day.completed ? `Đã hoàn thành ${day.label}` : `Chưa hoàn thành ${day.label}`}
+                title={!isSkeleton ? (day.completed ? `Đã hoàn thành ${day.label}` : `Chưa hoàn thành ${day.label}`) : undefined}
               >
-                {day.completed ? (
-                  <Check className="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[3]" />
-                ) : (
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+                {!isSkeleton && (
+                  day.completed ? (
+                    <Check className="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[3]" />
+                  ) : (
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+                  )
                 )}
               </div>
               <span className="text-[10px] sm:text-[11px] md:text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-tight text-center">
@@ -186,8 +279,24 @@ export function StreakBanner({ data }: StreakBannerProps) {
         </div>
       </div>
 
-      {/* 2. AI Quotas Circle Graphs (Cuộn chuột ngang để xem tất cả chức năng) */}
-      <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 overflow-x-auto pb-2 pt-0.5 scrollbar-thin">
+      {/* 2. AI Quotas Circle Graphs */}
+      {isSkeleton ? (
+        <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 overflow-x-auto pb-2 pt-0.5 scrollbar-thin">
+          {[1, 2, 3].map((key) => (
+            <div
+              key={key}
+              className="flex items-center gap-3.5 p-3.5 sm:p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-2xs min-w-[240px] sm:min-w-[260px] md:min-w-[280px] shrink-0 animate-pulse"
+            >
+              <div className="w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-800 rounded" />
+                <div className="h-2.5 w-36 bg-slate-100 dark:bg-slate-800/60 rounded" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 overflow-x-auto pb-2 pt-0.5 scrollbar-thin">
         {metrics.map((quota) => {
           const radius = 23;
           const circumference = 2 * Math.PI * radius;
@@ -257,6 +366,7 @@ export function StreakBanner({ data }: StreakBannerProps) {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

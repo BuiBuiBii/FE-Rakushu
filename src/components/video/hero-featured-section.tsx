@@ -4,18 +4,75 @@ import React from "react";
 import Link from "next/link";
 import { Play, Sparkles } from "lucide-react";
 import { HeroVideoData, VideoItem } from "@/types/discovery";
-import { VideoCard } from "@/components/video/video-card";
+import { VideoCard, VideoCardSkeleton } from "@/components/video/video-card";
 import { cn } from "@/lib/utils";
 
 interface HeroFeaturedSectionProps {
-  heroVideo: HeroVideoData;
-  recommendedVideos: VideoItem[];
+  heroVideo?: HeroVideoData;
+  recommendedVideos?: VideoItem[];
+  isLoading?: boolean;
+}
+
+export function HeroFeaturedSectionSkeleton() {
+  return (
+    <div className="w-full space-y-4 animate-pulse">
+      {/* 1. Big Top Video Card Skeleton */}
+      <div className="w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6 items-center">
+          {/* Cột trái */}
+          <div className="lg:col-span-5 flex flex-col justify-center space-y-6 my-auto">
+            <div className="space-y-3">
+              <div className="h-8 sm:h-10 bg-slate-200 dark:bg-slate-800 rounded-xl w-3/4" />
+              <div className="h-8 sm:h-10 bg-slate-200 dark:bg-slate-800 rounded-xl w-1/2" />
+              <div className="h-3.5 bg-slate-100 dark:bg-slate-800/60 rounded-md w-full mt-2" />
+              <div className="h-3.5 bg-slate-100 dark:bg-slate-800/60 rounded-md w-4/5" />
+            </div>
+
+            <div className="space-y-4 pt-1">
+              <div className="h-11 w-44 rounded-full bg-slate-200 dark:bg-slate-800" />
+              <div className="flex items-center gap-3 pt-2">
+                <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800/60 rounded" />
+                <div className="h-3 w-20 bg-slate-100 dark:bg-slate-800/60 rounded" />
+                <div className="h-3 w-20 bg-slate-100 dark:bg-slate-800/60 rounded" />
+              </div>
+            </div>
+          </div>
+
+          {/* Cột phải: Video aspect-ratio Skeleton */}
+          <div className="lg:col-span-7">
+            <div className="relative w-full aspect-video rounded-2xl bg-slate-200 dark:bg-slate-800 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-full bg-slate-300 dark:bg-slate-700" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. 3 Video đề xuất Skeleton */}
+      <div className="space-y-3 pt-1">
+        <div className="flex items-center justify-between px-1">
+          <div className="h-4 w-52 bg-slate-200 dark:bg-slate-800 rounded" />
+          <div className="h-3 w-32 bg-slate-100 dark:bg-slate-800/60 rounded" />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <VideoCardSkeleton />
+          <VideoCardSkeleton />
+          <VideoCardSkeleton />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function HeroFeaturedSection({
   heroVideo,
-  recommendedVideos,
+  recommendedVideos = [],
+  isLoading,
 }: HeroFeaturedSectionProps) {
+  if (isLoading || !heroVideo) {
+    return <HeroFeaturedSectionSkeleton />;
+  }
+
   return (
     <div className="w-full space-y-4">
       {/* 1. Big Top Video Card (Layout theo ảnh tham khảo: Giới thiệu cốt lõi bên trái, Video & Phụ đề tiếng Nhật bên phải) */}

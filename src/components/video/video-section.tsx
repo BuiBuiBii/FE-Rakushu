@@ -4,14 +4,41 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Headphones } from "lucide-react";
 import { VideoSection as VideoSectionType } from "@/types/discovery";
-import { VideoCard } from "@/components/video/video-card";
+import { VideoCard, VideoCardSkeleton } from "@/components/video/video-card";
 import { cn } from "@/lib/utils";
 
 interface VideoSectionProps {
-  section: VideoSectionType;
+  section?: VideoSectionType;
+  isLoading?: boolean;
 }
 
-export function VideoSection({ section }: VideoSectionProps) {
+export function VideoSectionSkeleton() {
+  return (
+    <section className="space-y-3.5 animate-pulse">
+      {/* Section Header Skeleton */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-800" />
+          <div className="h-6 w-44 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+        </div>
+        <div className="h-4 w-20 bg-slate-100 dark:bg-slate-800/60 rounded" />
+      </div>
+
+      {/* Video Grid (4 columns) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <VideoCardSkeleton />
+        <VideoCardSkeleton />
+        <VideoCardSkeleton />
+        <VideoCardSkeleton />
+      </div>
+    </section>
+  );
+}
+
+export function VideoSection({ section, isLoading }: VideoSectionProps) {
+  if (isLoading || !section) {
+    return <VideoSectionSkeleton />;
+  }
   const getHeaderIcon = (iconType: VideoSectionType["iconType"]) => {
     switch (iconType) {
       case "beginner":
