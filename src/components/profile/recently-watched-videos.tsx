@@ -15,12 +15,46 @@ import { RecentlyWatchedVideo } from "@/types/profile";
 interface RecentlyWatchedVideosProps {
   videos: RecentlyWatchedVideo[];
   totalImmersionHours: number;
+  isLoading?: boolean;
 }
+
+export const RecentlyWatchedVideosSkeleton: React.FC = () => {
+  return (
+    <section className="space-y-4 animate-pulse">
+      {/* 1. Header skeleton */}
+      <div className="flex items-end justify-between">
+        <div className="space-y-1">
+          <div className="h-6 w-48 bg-slate-200 dark:bg-slate-700 rounded-lg" />
+          <div className="h-3.5 w-36 bg-slate-100 dark:bg-slate-800 rounded-md" />
+        </div>
+        <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded" />
+      </div>
+
+      {/* 2. Video Grid skeleton */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 shadow-xs space-y-2.5"
+          >
+            <div className="w-full aspect-video rounded-xl bg-slate-200 dark:bg-slate-700" />
+            <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-700 rounded" />
+            <div className="h-3 w-1/2 bg-slate-100 dark:bg-slate-800 rounded" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
 
 export const RecentlyWatchedVideos: React.FC<RecentlyWatchedVideosProps> = ({
   videos,
   totalImmersionHours,
+  isLoading = false,
 }) => {
+  if (isLoading) {
+    return <RecentlyWatchedVideosSkeleton />;
+  }
   return (
     <section className="space-y-4">
       {/* 1. Header with stats and link */}

@@ -24,7 +24,46 @@ interface ContentCategoryInterestsProps {
   selectedInterestIds?: string[];
   onToggleInterest?: (interestId: string) => void;
   onStartEdit?: () => void;
+  isLoading?: boolean;
 }
+
+export const ContentCategoryInterestsSkeleton: React.FC = () => {
+  return (
+    <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm space-y-6 animate-pulse">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-700" />
+            <div className="h-6 w-52 bg-slate-200 dark:bg-slate-700 rounded-lg" />
+          </div>
+          <div className="h-3.5 w-80 bg-slate-100 dark:bg-slate-800 rounded-md" />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Cột trái: Chip thể loại skeleton */}
+        <div className="lg:col-span-5 space-y-2.5">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-14 w-full rounded-2xl bg-slate-100 dark:bg-slate-800/60" />
+          ))}
+        </div>
+
+        {/* Cột phải: Video cards skeleton */}
+        <div className="lg:col-span-7 rounded-2xl p-4 bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="h-5 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {[1, 2].map((i) => (
+              <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-800 p-2 space-y-2 bg-white dark:bg-slate-900">
+                <div className="aspect-video w-full rounded-lg bg-slate-200 dark:bg-slate-700" />
+                <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-700 rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 // Kiểm tra xem một thể loại có được người dùng lựa chọn hay không
 export const isCategorySelected = (cat: CategoryItem, selectedIds: string[]) => {
@@ -44,7 +83,11 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
   selectedInterestIds = [],
   onToggleInterest,
   onStartEdit,
+  isLoading = false,
 }) => {
+  if (isLoading) {
+    return <ContentCategoryInterestsSkeleton />;
+  }
   // Lọc các thể loại mà người dùng ĐÃ CHỌN trong hồ sơ
   const userSelectedCategories = React.useMemo(() => {
     return CATEGORIES_WITH_CONTENT.filter((cat) =>

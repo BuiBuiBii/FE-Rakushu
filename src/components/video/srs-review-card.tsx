@@ -7,9 +7,10 @@ import { SavedVocabularyItem } from "@/types/discovery";
 
 interface SrsReviewCardProps {
   items?: SavedVocabularyItem[];
+  isLoading?: boolean;
 }
 
-export function SrsReviewCard({ items = [] }: SrsReviewCardProps) {
+export function SrsReviewCard({ items = [], isLoading }: SrsReviewCardProps) {
   // Split items into 2 rows and duplicate for smooth continuous marquee
   const { row1Items, row2Items } = useMemo(() => {
     if (!items || items.length === 0) return { row1Items: [], row2Items: [] };
@@ -29,12 +30,12 @@ export function SrsReviewCard({ items = [] }: SrsReviewCardProps) {
   }, [items]);
 
   return (
-    <div className="w-full h-full bg-white border border-slate-200/90 rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between gap-5 transition-all overflow-hidden">
+    <div className="w-full h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm flex flex-col justify-between gap-5 transition-all overflow-hidden">
       {/* 1. Header: Ôn tập từ vựng SRS bên trái + Nút Review Now màu vàng ở góc trên bên phải */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 shrink-0">
           <Bookmark className="w-4 h-4 text-[#E8A33D] fill-[#E8A33D]" />
-          <h3 className="text-base font-extrabold text-[#2d3436] tracking-tight">
+          <h3 className="text-base font-extrabold text-[#2d3436] dark:text-white tracking-tight">
             Ôn tập từ vựng SRS
           </h3>
         </div>
@@ -49,43 +50,66 @@ export function SrsReviewCard({ items = [] }: SrsReviewCardProps) {
         </Link>
       </div>
 
-      {/* 2. 2 Hàng thẻ từ vựng lướt mượt mà không bị cụt chữ (Right to Left) */}
+      {/* 2. 2 Hàng thẻ từ vựng lướt mượt mà không bị cụt chữ (Right to Left) hoặc Skeleton */}
       <div className="relative w-full overflow-hidden my-auto py-2 space-y-2.5 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
-        {/* Row 1 */}
-        {row1Items.length > 0 && (
-          <div className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing">
-            {row1Items.map((item, idx) => (
-              <div
-                key={`r1-${item.id}-${idx}`}
-                className="h-12 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
-                title={`${item.word} 【${item.reading}】`}
-              >
-                <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
-                  {item.word}
-                </p>
-              </div>
-            ))}
+        {isLoading ? (
+          <div className="space-y-2.5 animate-pulse">
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div
+                  key={`sk-r1-${i}`}
+                  className="h-12 sm:h-14 w-20 sm:w-24 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50"
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-2.5 overflow-hidden pl-6">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div
+                  key={`sk-r2-${i}`}
+                  className="h-12 sm:h-14 w-20 sm:w-24 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50"
+                />
+              ))}
+            </div>
           </div>
-        )}
+        ) : (
+          <>
+            {/* Row 1 */}
+            {row1Items.length > 0 && (
+              <div className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing">
+                {row1Items.map((item, idx) => (
+                  <div
+                    key={`r1-${item.id}-${idx}`}
+                    className="h-12 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
+                    title={`${item.word} 【${item.reading}】`}
+                  >
+                    <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
+                      {item.word}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
 
-        {/* Row 2 */}
-        {row2Items.length > 0 && (
-          <div
-            className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing"
-            style={{ animationDuration: "28s" }}
-          >
-            {row2Items.map((item, idx) => (
+            {/* Row 2 */}
+            {row2Items.length > 0 && (
               <div
-                key={`r2-${item.id}-${idx}`}
-                className="h-12 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
-                title={`${item.word} 【${item.reading}】`}
+                className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing"
+                style={{ animationDuration: "28s" }}
               >
-                <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
-                  {item.word}
-                </p>
+                {row2Items.map((item, idx) => (
+                  <div
+                    key={`r2-${item.id}-${idx}`}
+                    className="h-12 sm:h-14 px-3.5 sm:px-4 min-w-[72px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
+                    title={`${item.word} 【${item.reading}】`}
+                  >
+                    <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
+                      {item.word}
+                    </p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
       </div>
     </div>

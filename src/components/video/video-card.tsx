@@ -6,10 +6,31 @@ import { VideoItem } from "@/types/discovery";
 import { TagBadge } from "@/components/ui/badge";
 
 interface VideoCardProps {
-  video: VideoItem;
+  video?: VideoItem;
+  isLoading?: boolean;
 }
 
-export function VideoCard({ video }: VideoCardProps) {
+export function VideoCardSkeleton() {
+  return (
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 shadow-2xs animate-pulse">
+      {/* 16:9 Thumbnail skeleton */}
+      <div className="relative aspect-video w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
+
+      {/* Card Info skeleton */}
+      <div className="pt-2.5 px-0.5 pb-1 flex flex-col gap-2">
+        <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded-md w-4/5" />
+        <div className="h-3 bg-slate-100 dark:bg-slate-800/60 rounded-md w-1/2" />
+        <div className="h-5 bg-slate-100 dark:bg-slate-800/60 rounded-md w-16 mt-0.5" />
+      </div>
+    </div>
+  );
+}
+
+export function VideoCard({ video, isLoading }: VideoCardProps) {
+  if (isLoading || !video) {
+    return <VideoCardSkeleton />;
+  }
+
   return (
     <Link
       href={`/watch/${video.id}`}
