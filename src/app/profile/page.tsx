@@ -34,6 +34,8 @@ const INITIAL_EMPTY_PROFILE: UserProfile = {
   joinedDate: "Mới tham gia",
   interests: ["ENTERTAINMENT", "LEARNING"],
   subscriptionPlan: "Tài khoản Tiêu chuẩn",
+  dailyLearningMinutes: 20,
+  sessionDurationMinutes: 10,
 };
 
 export default function ProfilePage() {
@@ -140,6 +142,8 @@ export default function ProfilePage() {
             : "Mới tham gia",
           interests: realInterests,
           subscriptionPlan: (data.profile?.subscriptionPlan as string) || "Tài khoản Tiêu chuẩn",
+          dailyLearningMinutes: data.profile?.dailyLearningMinutes ?? 20,
+          sessionDurationMinutes: data.profile?.sessionDurationMinutes ?? 10,
         };
 
         setProfile(realProfile);
@@ -196,8 +200,8 @@ export default function ProfilePage() {
           categoryCode: code,
           priority: index + 1,
         })),
-        dailyLearningMinutes: 20,
-        sessionDurationMinutes: 10,
+        dailyLearningMinutes: draftProfile.dailyLearningMinutes || 20,
+        sessionDurationMinutes: draftProfile.sessionDurationMinutes || 10,
       };
 
       await profileApi.updateProfile(payload);
@@ -271,8 +275,8 @@ export default function ProfilePage() {
           categoryCode: code,
           priority: index + 1,
         })),
-        dailyLearningMinutes: 20,
-        sessionDurationMinutes: 10,
+        dailyLearningMinutes: draftProfile.dailyLearningMinutes || profile.dailyLearningMinutes || 20,
+        sessionDurationMinutes: draftProfile.sessionDurationMinutes || profile.sessionDurationMinutes || 10,
       };
 
       await profileApi.updateProfile(payload);
@@ -335,8 +339,8 @@ export default function ProfilePage() {
           categoryCode: code,
           priority: index + 1,
         })),
-        dailyLearningMinutes: 20,
-        sessionDurationMinutes: 10,
+        dailyLearningMinutes: updated.dailyLearningMinutes || draftProfile.dailyLearningMinutes || profile.dailyLearningMinutes || 20,
+        sessionDurationMinutes: updated.sessionDurationMinutes || draftProfile.sessionDurationMinutes || profile.sessionDurationMinutes || 10,
       };
 
       await profileApi.updateProfile(payload);
@@ -447,6 +451,7 @@ export default function ProfilePage() {
         draftName={draftProfile.name}
         draftBio={draftProfile.bio}
         draftAvatar={draftProfile.avatar}
+        selectedInterests={isEditing ? draftProfile.interests : profile.interests}
         onDraftNameChange={handleDraftNameChange}
         onDraftBioChange={handleDraftBioChange}
         onAvatarChange={handleCycleAvatar}
@@ -479,11 +484,19 @@ export default function ProfilePage() {
             onSelectCurrentLevel={handleUpdateCurrentLevel}
           />
 
-          {/* Mục 2: Sở thích nội dung (bên trái) & Video / Series theo thể loại (bên phải) */}
+          {/* Mục 2: Sở thích nội dung học tập */}
           <ContentCategoryInterests
             isLoading={isLoading}
             isEditing={isEditing}
             selectedInterestIds={isEditing ? draftProfile.interests : profile.interests}
+            dailyLearningMinutes={isEditing ? draftProfile.dailyLearningMinutes : profile.dailyLearningMinutes}
+            sessionDurationMinutes={isEditing ? draftProfile.sessionDurationMinutes : profile.sessionDurationMinutes}
+            onDailyLearningMinutesChange={(mins) =>
+              setDraftProfile((prev) => ({ ...prev, dailyLearningMinutes: mins }))
+            }
+            onSessionDurationMinutesChange={(mins) =>
+              setDraftProfile((prev) => ({ ...prev, sessionDurationMinutes: mins }))
+            }
             onToggleInterest={handleToggleInterest}
             onStartEdit={handleStartEdit}
           />

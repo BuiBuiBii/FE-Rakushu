@@ -131,6 +131,12 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const [interests, setInterests] = useState<string[]>(
     profile.interests || ["anime", "vlog", "culture", "news", "music"]
   );
+  const [dailyLearningMinutes] = useState<number>(
+    profile.dailyLearningMinutes || 20
+  );
+  const [sessionDurationMinutes] = useState<number>(
+    profile.sessionDurationMinutes || 10
+  );
 
   // File upload state & ref
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -207,6 +213,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       jlptTarget: currentLevel,
       avatar,
       interests,
+      dailyLearningMinutes,
+      sessionDurationMinutes,
       avatarFile: uploadedFile || undefined,
     });
     onClose();
@@ -427,19 +435,6 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       </button>
                     ))}
                   </div>
-                </div>
-
-                {/* Learning Goal / Bio */}
-                <div className="space-y-1.5">
-                  <label className="font-bold text-slate-700 dark:text-slate-300">
-                    Mục tiêu & Châm ngôn học tập
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white font-medium focus:border-[#5B8267] focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all leading-relaxed"
-                  />
                 </div>
               </div>
             )}

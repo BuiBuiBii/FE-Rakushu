@@ -24,6 +24,8 @@ export interface UserProfile {
   email?: string;
   interests?: string[]; // IDs of genres the user is interested in, e.g. ["anime", "vlog", "culture"]
   subscriptionPlan?: string; // e.g. "Immersion Pro"
+  dailyLearningMinutes?: number;
+  sessionDurationMinutes?: number;
 }
 
 export interface GenreWatchStat {
