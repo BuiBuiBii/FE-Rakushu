@@ -35,7 +35,24 @@ export default function VideoDiscoveryPage() {
     level: string;
     avatarUrl?: string;
   } | null>(null);
+  // Trạng thái tải dữ liệu
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Toast thông báo từ điều hướng (ví dụ: đã tạo profile)
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const notice = sessionStorage.getItem("rakushu_toast_notice");
+      if (notice) {
+        setToastMessage(notice);
+        sessionStorage.removeItem("rakushu_toast_notice");
+        const timer = setTimeout(() => {
+          setToastMessage(null);
+        }, 4000);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -172,6 +189,14 @@ export default function VideoDiscoveryPage() {
         onClose={() => setIsImportModalOpen(false)}
         onSubmit={handleImportSubmit}
       />
+
+      {/* Toast thông báo */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-ping" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
     </div>
   );
 }

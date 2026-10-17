@@ -20,6 +20,8 @@ import {
   GraduationCap,
   Upload,
   Loader2,
+  WifiOff,
+  AlertTriangle,
 } from "lucide-react";
 import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
 import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
@@ -40,15 +42,39 @@ function CreateProfileContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Lấy email từ query param hoặc profile thực tế
-  const [email, setEmail] = useState<string>(() => searchParams.get("email") || "");
+  // Trạng thái mount phía client (chống lỗi Hydration mismatch giữa Server và Client)
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  // Lấy email & tên từ query param hoặc profile thực tế
+  const [email, setEmail] = useState<string>("");
+  const [name, setName] = useState<string>("");
 
   // State thông tin hồ sơ tân thủ
-  const [name, setName] = useState<string>(() => searchParams.get("name") || searchParams.get("fullName") || "");
   const [avatarUrl, setAvatarUrl] = useState<string>(AVATAR_OPTIONS[0]);
   const [avatarKey, setAvatarKey] = useState<string>("");
   const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
   const [selectedAvatarFile, setSelectedAvatarFile] = useState<File | null>(null);
+
+  // Trạng thái đã hoàn tất tạo hồ sơ (mặc định false trên cả SSR & CSR initial render)
+  const [isAlreadyCompleted, setIsAlreadyCompleted] = useState<boolean>(false);
+
+  // Trạng thái kết nối mạng Internet
+  const [isOnline, setIsOnline] = useState<boolean>(true);
+
+  // Kiểm tra mounted và cờ hoàn tất hồ sơ an toàn sau khi mount trên trình duyệt
+  useEffect(() => {
+    setIsMounted(true);
+    const emailParam = searchParams.get("email");
+    if (emailParam) setEmail(emailParam);
+    const nameParam = searchParams.get("name") || searchParams.get("fullName");
+    if (nameParam) setName(nameParam);
+
+    if (typeof window !== "undefined" && localStorage.getItem("rakushu_profile_created") === "true") {
+      setIsAlreadyCompleted(true);
+      sessionStorage.setItem("rakushu_toast_notice", "Bạn đã tạo hồ sơ học viên rồi!");
+      router.replace("/video_library");
+    }
+  }, [router, searchParams]);
 
   // Master data từ API
   const [levels, setLevels] = useState<ProficiencyLevelItem[]>([]);
@@ -59,6 +85,56 @@ function CreateProfileContent() {
   const [currentLevel, setCurrentLevel] = useState<JLPTLevel>("N5");
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [isLoadingMasterData, setIsLoadingMasterData] = useState<boolean>(true);
+
+  // Lắng nghe sự kiện mất mạng / có mạng trở lại
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      showToast("Đã khôi phục kết nối mạng Internet! 🟢");
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      showToast("⚠️ Mất kết nối Internet! Mọi lựa chọn của bạn đã được lưu tạm trên máy.");
+    };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  // Tự động lưu bản nháp vào localStorage phòng khi mất mạng hoặc tải lại trang
+  useEffect(() => {
+    if (isAlreadyCompleted || isLoadingMasterData) return;
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(
+          "rakushu_create_profile_draft",
+          JSON.stringify({
+            currentLevel,
+            selectedLevelId,
+            selectedInterests,
+            name,
+            avatarUrl,
+            avatarKey,
+          })
+        );
+      } catch {
+        // ignore
+      }
+    }
+  }, [
+    currentLevel,
+    selectedLevelId,
+    selectedInterests,
+    name,
+    avatarUrl,
+    avatarKey,
+    isAlreadyCompleted,
+    isLoadingMasterData,
+  ]);
 
   // Guard chống duplicate request khi render hoặc React StrictMode
   const hasInitializedRef = useRef(false);
@@ -108,7 +184,60 @@ function CreateProfileContent() {
               .filter(Boolean) as string[];
             if (interestIds.length > 0) setSelectedInterests(interestIds);
           }
+
+          // Kiểm tra xem hồ sơ đã hoàn tất chưa (có profile.id và profile.level)
+          const isFinished = Boolean(
+            (userProfile.profile?.id && userProfile.profile?.level?.id) ||
+            (userProfile.profile?.level && userProfile.profile?.interests && userProfile.profile.interests.length > 0) ||
+            (typeof window !== "undefined" && localStorage.getItem("rakushu_profile_created") === "true")
+          );
+
+          if (isFinished) {
+            setIsAlreadyCompleted(true);
+            if (typeof window !== "undefined") {
+              localStorage.setItem("rakushu_profile_created", "true");
+              sessionStorage.setItem("rakushu_toast_notice", "Bạn đã tạo hồ sơ học viên rồi!");
+            }
+            router.replace("/video_library");
+            return;
+          } else {
+            // Nếu chưa hoàn tất, khôi phục từ bản nháp lưu tạm do mất mạng trước đó (nếu có)
+            if (typeof window !== "undefined") {
+              const savedDraft = localStorage.getItem("rakushu_create_profile_draft");
+              if (savedDraft) {
+                try {
+                  const parsed = JSON.parse(savedDraft);
+                  if (parsed.currentLevel) setCurrentLevel(parsed.currentLevel);
+                  if (parsed.selectedLevelId) setSelectedLevelId(parsed.selectedLevelId);
+                  if (parsed.selectedInterests?.length > 0) setSelectedInterests(parsed.selectedInterests);
+                  if (parsed.name) setName(parsed.name);
+                  if (parsed.avatarUrl) setAvatarUrl(parsed.avatarUrl);
+                  if (parsed.avatarKey) setAvatarKey(parsed.avatarKey);
+                } catch {
+                  // ignore
+                }
+              }
+            }
+          }
         } else {
+          // Khôi phục từ bản nháp lưu tạm nếu có
+          if (typeof window !== "undefined") {
+            const savedDraft = localStorage.getItem("rakushu_create_profile_draft");
+            if (savedDraft) {
+              try {
+                const parsed = JSON.parse(savedDraft);
+                if (parsed.currentLevel) setCurrentLevel(parsed.currentLevel);
+                if (parsed.selectedLevelId) setSelectedLevelId(parsed.selectedLevelId);
+                if (parsed.selectedInterests?.length > 0) setSelectedInterests(parsed.selectedInterests);
+                if (parsed.name) setName(parsed.name);
+                if (parsed.avatarUrl) setAvatarUrl(parsed.avatarUrl);
+                if (parsed.avatarKey) setAvatarKey(parsed.avatarKey);
+              } catch {
+                // ignore
+              }
+            }
+          }
+
           // Mặc định chọn level N5 nếu chưa có levelId
           const defaultLevel = levelsRes.find((l) => l.code === "N5") || levelsRes[0];
           if (defaultLevel) {
@@ -175,7 +304,10 @@ function CreateProfileContent() {
       setAvatarKey(key);
 
       if (typeof window !== "undefined") {
-        localStorage.setItem("rakushu_custom_avatar", previewUrl);
+        const stored = localStorage.getItem("rakushu_custom_avatar");
+        if (stored && (stored.startsWith("blob:") || stored.startsWith("data:"))) {
+          localStorage.removeItem("rakushu_custom_avatar");
+        }
         localStorage.setItem("rakushu_avatar_key", key);
       }
 
@@ -211,6 +343,12 @@ function CreateProfileContent() {
 
   // Hoàn tất tạo profile và chuyển vào ứng dụng
   const handleCompleteProfile = async () => {
+    // Kiểm tra kết nối mạng (phòng trường hợp mất mạng)
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      showToast("⚠️ Thiết bị đang mất mạng. Vui lòng kiểm tra lại kết nối Internet!");
+      return;
+    }
+
     if (!name.trim()) {
       showToast("Vui lòng nhập họ và tên của bạn!");
       return;
@@ -285,18 +423,26 @@ function CreateProfileContent() {
       }
 
       if (typeof window !== "undefined") {
-        localStorage.setItem("rakushu_custom_avatar", avatarUrl);
+        localStorage.setItem("rakushu_profile_created", "true");
+        localStorage.removeItem("rakushu_create_profile_draft");
+        if (avatarUrl && !avatarUrl.startsWith("blob:") && !avatarUrl.startsWith("data:")) {
+          localStorage.setItem("rakushu_custom_avatar", avatarUrl);
+        } else {
+          localStorage.removeItem("rakushu_custom_avatar");
+        }
         if (finalAvatarKey) {
           localStorage.setItem("rakushu_avatar_key", finalAvatarKey);
         }
+        window.dispatchEvent(new Event("rakushu_profile_updated"));
       }
 
+      setIsAlreadyCompleted(true);
       showToast("🎉 Chúc mừng! Hồ sơ học tập Rakushu của bạn đã được khởi tạo thành công!");
 
       // Lưu vào hệ thống và chuyển đến kho video
       setTimeout(() => {
         router.push("/video_library");
-      }, 1200);
+      }, 1500);
     } catch (error: unknown) {
       console.error("Lỗi khi tạo hồ sơ chi tiết:", error);
       const resStatus = (error as { response?: { status?: number } })?.response?.status;
@@ -316,8 +462,57 @@ function CreateProfileContent() {
     }
   };
 
+  // Chờ mount phía client để tránh lỗi Hydration mismatch giữa Server và Client
+  if (!isMounted) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center text-xs text-slate-400">
+        <span className="w-4 h-4 border-2 border-[#5B8267] border-t-transparent rounded-full animate-spin mr-2" />
+        <span>Đang tải thông tin...</span>
+      </div>
+    );
+  }
+
+  // Khi người dùng đã có hồ sơ, tự động chuyển hướng sang Kho Video
+  if (isAlreadyCompleted) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center gap-3 bg-white dark:bg-slate-950 text-slate-500 dark:text-slate-400 text-xs font-semibold">
+        <Loader2 className="w-6 h-6 animate-spin text-[#5B8267]" />
+        <span>Bạn đã tạo hồ sơ học viên rồi! Đang chuyển hướng sang Kho Video...</span>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full space-y-7 pb-24 animate-in fade-in duration-300">
+      {/* Cảnh báo mất kết nối mạng Internet */}
+      {!isOnline && (
+        <div className="p-4 rounded-2xl bg-amber-500 text-white shadow-md flex items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
+          <div className="flex items-center gap-2.5">
+            <WifiOff className="w-5 h-5 shrink-0 animate-pulse text-amber-100" />
+            <div>
+              <p className="font-extrabold">Đang mất kết nối Internet!</p>
+              <p className="text-[11px] text-amber-100">
+                Các lựa chọn của bạn (Trình độ, Sở thích, Avatar) đã được lưu tạm trên máy. Khi có mạng trở lại, vui lòng nhấn &apos;Hoàn tất tạo hồ sơ&apos;.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (navigator.onLine) {
+                setIsOnline(true);
+                showToast("Đã kết nối lại Internet!");
+              } else {
+                showToast("⚠️ Vẫn chưa có kết nối mạng. Vui lòng kiểm tra lại đường truyền!");
+              }
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-white text-slate-900 font-bold text-xs shrink-0 cursor-pointer hover:bg-slate-100 active:scale-95 transition-all"
+          >
+            Kiểm tra mạng
+          </button>
+        </div>
+      )}
+
       {/* 1. Stepper / Onboarding Progress Banner */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

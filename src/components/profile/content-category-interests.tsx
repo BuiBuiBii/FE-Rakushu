@@ -85,9 +85,6 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
   onStartEdit,
   isLoading = false,
 }) => {
-  if (isLoading) {
-    return <ContentCategoryInterestsSkeleton />;
-  }
   // Lọc các thể loại mà người dùng ĐÃ CHỌN trong hồ sơ
   const userSelectedCategories = React.useMemo(() => {
     return CATEGORIES_WITH_CONTENT.filter((cat) =>
@@ -115,6 +112,10 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
 
   // Tab chuyển đổi giữa Video bài học và Series tuyển chọn ở cột phải
   const [contentTypeTab, setContentTypeTab] = useState<"videos" | "series">("videos");
+
+  if (isLoading) {
+    return <ContentCategoryInterestsSkeleton />;
+  }
 
   // Dữ liệu thể loại đang được chọn
   const activeCategory =

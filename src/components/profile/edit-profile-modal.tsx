@@ -313,6 +313,9 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         src={avatar}
                         alt="Avatar preview"
                         className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = AVATAR_OPTIONS[0];
+                        }}
                       />
                     </div>
 

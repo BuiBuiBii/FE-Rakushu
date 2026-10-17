@@ -105,15 +105,22 @@ export default function ProfilePage() {
 
         const realLevel = (data.profile?.level?.code as JLPTLevel) || "N5";
 
-        const storedCustomAvatar =
-          typeof window !== "undefined"
-            ? localStorage.getItem("rakushu_custom_avatar")
-            : null;
+        // Tự động dọn dẹp blob URL tạm hoặc data URL không hợp lệ còn lưu trong localStorage
+        let storedCustomAvatar: string | null = null;
+        if (typeof window !== "undefined") {
+          const raw = localStorage.getItem("rakushu_custom_avatar");
+          if (raw && (raw.startsWith("blob:") || raw.startsWith("data:"))) {
+            localStorage.removeItem("rakushu_custom_avatar");
+          } else {
+            storedCustomAvatar = raw;
+          }
+        }
 
         const realProfile: UserProfile = {
           name: data.fullName || "Học viên Rakushu",
           email: data.email || "",
-          avatar: storedCustomAvatar || data.profile?.avatar || AVATAR_OPTIONS[0],
+          // Ưu tiên ảnh đại diện thực tế từ backend database (data.profile?.avatar), tránh dùng blob URL tạm bị lỗi khi reload
+          avatar: data.profile?.avatar || storedCustomAvatar || AVATAR_OPTIONS[0],
           bio:
             (data.profile?.bio as string) ||
             (data.profile?.dailyLearningMinutes
@@ -194,8 +201,27 @@ export default function ProfilePage() {
       };
 
       await profileApi.updateProfile(payload);
-      setProfile({ ...draftProfile });
+
+      // Đồng bộ ảnh đại diện thực tế từ server
+      try {
+        const freshProfile = await profileApi.getProfile<LearnerProfileResponse>();
+        if (freshProfile?.profile?.avatar) {
+          setProfile({ ...draftProfile, avatar: freshProfile.profile.avatar });
+          setDraftProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
+          if (typeof window !== "undefined") {
+            localStorage.setItem("rakushu_custom_avatar", freshProfile.profile.avatar);
+          }
+        } else {
+          setProfile({ ...draftProfile });
+        }
+      } catch {
+        setProfile({ ...draftProfile });
+      }
+
       setIsEditing(false);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("rakushu_profile_updated"));
+      }
       triggerToast("🎉 Hồ sơ học viên và ảnh đại diện đã được cập nhật thành công!");
     } catch (err: unknown) {
       console.error("Lỗi khi lưu hồ sơ:", err);
@@ -251,9 +277,28 @@ export default function ProfilePage() {
 
       await profileApi.updateProfile(payload);
 
+      // Lấy dữ liệu hồ sơ mới nhất từ máy chủ để lấy URL avatar chính thức và bền vững từ S3/backend
+      try {
+        const freshProfile = await profileApi.getProfile<LearnerProfileResponse>();
+        if (freshProfile?.profile?.avatar) {
+          setProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
+          setDraftProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
+          if (typeof window !== "undefined") {
+            localStorage.setItem("rakushu_custom_avatar", freshProfile.profile.avatar);
+          }
+        }
+      } catch {
+        // Fallback giữ nguyên preview tạm nếu getProfile có độ trễ
+      }
+
       if (typeof window !== "undefined") {
-        localStorage.setItem("rakushu_custom_avatar", previewUrl);
+        // Đảm bảo không lưu blob: URL vào localStorage tránh lỗi ERR_FILE_NOT_FOUND khi reload
+        const currentStored = localStorage.getItem("rakushu_custom_avatar");
+        if (currentStored && currentStored.startsWith("blob:")) {
+          localStorage.removeItem("rakushu_custom_avatar");
+        }
         localStorage.setItem("rakushu_avatar_key", key);
+        window.dispatchEvent(new Event("rakushu_profile_updated"));
       }
 
       triggerToast("🎉 Đã hoàn tất 4 bước: Tải ảnh lên S3 và cập nhật ảnh đại diện thành công!");
@@ -279,10 +324,6 @@ export default function ProfilePage() {
         }
       }
 
-      if (updated.avatar && typeof window !== "undefined") {
-        localStorage.setItem("rakushu_custom_avatar", updated.avatar);
-      }
-
       setProfile((prev) => ({ ...prev, ...updated }));
       setDraftProfile((prev) => ({ ...prev, ...updated }));
 
@@ -299,6 +340,33 @@ export default function ProfilePage() {
       };
 
       await profileApi.updateProfile(payload);
+
+      // Đồng bộ ảnh đại diện thực tế từ server
+      try {
+        const freshProfile = await profileApi.getProfile<LearnerProfileResponse>();
+        if (freshProfile?.profile?.avatar) {
+          setProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
+          setDraftProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
+          if (typeof window !== "undefined") {
+            localStorage.setItem("rakushu_custom_avatar", freshProfile.profile.avatar);
+          }
+        } else if (
+          updated.avatar &&
+          !updated.avatar.startsWith("blob:") &&
+          !updated.avatar.startsWith("data:")
+        ) {
+          if (typeof window !== "undefined") {
+            localStorage.setItem("rakushu_custom_avatar", updated.avatar);
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("rakushu_profile_updated"));
+      }
+
       triggerToast("🎉 Đã lưu thông tin hồ sơ và ảnh đại diện thành công!");
     } catch (err: unknown) {
       console.error("Lỗi khi lưu từ modal:", err);

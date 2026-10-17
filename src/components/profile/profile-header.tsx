@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import { Edit3, Check, X, Upload } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
+import { AVATAR_OPTIONS } from "@/services/profile-data";
 
 interface ProfileHeaderProps {
   profile: UserProfile;
@@ -83,11 +84,11 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onOpenEditModal,
   onSelectSubscriptionTab,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   if (isLoading || !profile?.name) {
     return <ProfileHeaderSkeleton />;
   }
-
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -139,6 +140,9 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 src={isEditing ? draftAvatar : profile.avatar}
                 alt={profile.name}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = AVATAR_OPTIONS[0];
+                }}
               />
               {isEditing && (
                 <button
