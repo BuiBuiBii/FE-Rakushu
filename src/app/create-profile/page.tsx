@@ -61,20 +61,14 @@ function CreateProfileContent() {
   // Trạng thái kết nối mạng Internet
   const [isOnline, setIsOnline] = useState<boolean>(true);
 
-  // Kiểm tra mounted và cờ hoàn tất hồ sơ an toàn sau khi mount trên trình duyệt
+  // Kiểm tra mount và lấy params từ URL
   useEffect(() => {
     setIsMounted(true);
     const emailParam = searchParams.get("email");
     if (emailParam) setEmail(emailParam);
     const nameParam = searchParams.get("name") || searchParams.get("fullName");
     if (nameParam) setName(nameParam);
-
-    if (typeof window !== "undefined" && localStorage.getItem("rakushu_profile_created") === "true") {
-      setIsAlreadyCompleted(true);
-      sessionStorage.setItem("rakushu_toast_notice", "Bạn đã tạo hồ sơ học viên rồi!");
-      router.replace("/video_library");
-    }
-  }, [router, searchParams]);
+  }, [searchParams]);
 
   // Master data từ API
   const [levels, setLevels] = useState<ProficiencyLevelItem[]>([]);
@@ -94,7 +88,7 @@ function CreateProfileContent() {
     };
     const handleOffline = () => {
       setIsOnline(false);
-      showToast("⚠️ Mất kết nối Internet! Mọi lựa chọn của bạn đã được lưu tạm trên máy.");
+      showToast("⚠️ Mất kết nối Internet! Vui lòng kiểm tra lại đường truyền.");
     };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
@@ -105,47 +99,17 @@ function CreateProfileContent() {
     };
   }, []);
 
-  // Tự động lưu bản nháp vào localStorage phòng khi mất mạng hoặc tải lại trang
-  useEffect(() => {
-    if (isAlreadyCompleted || isLoadingMasterData) return;
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem(
-          "rakushu_create_profile_draft",
-          JSON.stringify({
-            currentLevel,
-            selectedLevelId,
-            selectedInterests,
-            name,
-            avatarUrl,
-            avatarKey,
-          })
-        );
-      } catch {
-        // ignore
-      }
-    }
-  }, [
-    currentLevel,
-    selectedLevelId,
-    selectedInterests,
-    name,
-    avatarUrl,
-    avatarKey,
-    isAlreadyCompleted,
-    isLoadingMasterData,
-  ]);
-
   // Guard chống duplicate request khi render hoặc React StrictMode
   const hasInitializedRef = useRef(false);
 
-  // Khởi tạo toàn bộ dữ liệu (Master Data & User Profile) duy nhất 1 lần
+  // Khởi tạo toàn bộ dữ liệu (Master Data & User Profile) duy nhất 1 lần từ Backend API
   useEffect(() => {
     if (hasInitializedRef.current) return;
     hasInitializedRef.current = true;
 
     const initializePageData = async () => {
       try {
+        setIsLoadingMasterData(true);
         const token = getAccessToken();
         const promises: [
           Promise<ProficiencyLevelItem[]>,
@@ -164,10 +128,27 @@ function CreateProfileContent() {
         setLevels(levelsRes);
         setCategories(catsRes);
 
-        // Nạp thông tin user profile nếu đã có
+        // Nạp và kiểm tra trạng thái hồ sơ trực tiếp từ Backend API
         if (userProfile) {
           if (userProfile.fullName) setName((prev) => prev || userProfile.fullName);
           if (userProfile.email) setEmail((prev) => prev || userProfile.email);
+
+          // Kiểm tra xem hồ sơ đã hoàn tất trên Backend chưa (có profile.id và profile.level)
+          const isFinished = Boolean(
+            userProfile.profile?.id &&
+            (userProfile.profile?.level?.id || userProfile.profile?.level?.code)
+          );
+
+          if (isFinished) {
+            setIsAlreadyCompleted(true);
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem("rakushu_toast_notice", "Bạn đã tạo hồ sơ học viên rồi!");
+            }
+            router.replace("/video_library");
+            return;
+          }
+
+          // Nếu đã có thông tin sẵn từ API, đưa trực tiếp vào state
           if (userProfile.profile?.avatar) {
             setAvatarUrl(userProfile.profile.avatar);
             setAvatarKey(userProfile.profile.avatar);
@@ -184,76 +165,23 @@ function CreateProfileContent() {
               .filter(Boolean) as string[];
             if (interestIds.length > 0) setSelectedInterests(interestIds);
           }
+        }
 
-          // Kiểm tra xem hồ sơ đã hoàn tất chưa (có profile.id và profile.level)
-          const isFinished = Boolean(
-            (userProfile.profile?.id && userProfile.profile?.level?.id) ||
-            (userProfile.profile?.level && userProfile.profile?.interests && userProfile.profile.interests.length > 0) ||
-            (typeof window !== "undefined" && localStorage.getItem("rakushu_profile_created") === "true")
-          );
-
-          if (isFinished) {
-            setIsAlreadyCompleted(true);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("rakushu_profile_created", "true");
-              sessionStorage.setItem("rakushu_toast_notice", "Bạn đã tạo hồ sơ học viên rồi!");
-            }
-            router.replace("/video_library");
-            return;
-          } else {
-            // Nếu chưa hoàn tất, khôi phục từ bản nháp lưu tạm do mất mạng trước đó (nếu có)
-            if (typeof window !== "undefined") {
-              const savedDraft = localStorage.getItem("rakushu_create_profile_draft");
-              if (savedDraft) {
-                try {
-                  const parsed = JSON.parse(savedDraft);
-                  if (parsed.currentLevel) setCurrentLevel(parsed.currentLevel);
-                  if (parsed.selectedLevelId) setSelectedLevelId(parsed.selectedLevelId);
-                  if (parsed.selectedInterests?.length > 0) setSelectedInterests(parsed.selectedInterests);
-                  if (parsed.name) setName(parsed.name);
-                  if (parsed.avatarUrl) setAvatarUrl(parsed.avatarUrl);
-                  if (parsed.avatarKey) setAvatarKey(parsed.avatarKey);
-                } catch {
-                  // ignore
-                }
-              }
-            }
-          }
-        } else {
-          // Khôi phục từ bản nháp lưu tạm nếu có
-          if (typeof window !== "undefined") {
-            const savedDraft = localStorage.getItem("rakushu_create_profile_draft");
-            if (savedDraft) {
-              try {
-                const parsed = JSON.parse(savedDraft);
-                if (parsed.currentLevel) setCurrentLevel(parsed.currentLevel);
-                if (parsed.selectedLevelId) setSelectedLevelId(parsed.selectedLevelId);
-                if (parsed.selectedInterests?.length > 0) setSelectedInterests(parsed.selectedInterests);
-                if (parsed.name) setName(parsed.name);
-                if (parsed.avatarUrl) setAvatarUrl(parsed.avatarUrl);
-                if (parsed.avatarKey) setAvatarKey(parsed.avatarKey);
-              } catch {
-                // ignore
-              }
-            }
-          }
-
-          // Mặc định chọn level N5 nếu chưa có levelId
-          const defaultLevel = levelsRes.find((l) => l.code === "N5") || levelsRes[0];
-          if (defaultLevel) {
-            setSelectedLevelId((prev) => prev || defaultLevel.id);
-            setCurrentLevel((prev) => prev || (defaultLevel.code as JLPTLevel));
-          }
+        // Mặc định chọn level N5 nếu chưa có levelId
+        const defaultLevel = levelsRes.find((l) => l.code === "N5") || levelsRes[0];
+        if (defaultLevel) {
+          setSelectedLevelId((prev) => prev || defaultLevel.id);
+          setCurrentLevel((prev) => prev || (defaultLevel.code as JLPTLevel));
         }
       } catch (err) {
-        console.error("Lỗi khi nạp dữ liệu khởi tạo:", err);
+        console.error("Lỗi khi tải dữ liệu khởi tạo hồ sơ:", err);
       } finally {
         setIsLoadingMasterData(false);
       }
     };
 
     initializePageData();
-  }, []);
+  }, [router]);
 
   // Ref cho input file upload ảnh đại diện
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -298,18 +226,9 @@ function CreateProfileContent() {
     showToast("⏳ Đang xin Presigned URL và tải ảnh lên Amazon S3...");
 
     try {
-      // Bước 2: Gọi POST /api/presigned-url với { fileName, contentType } để xin Presigned URL và Key
-      // Bước 3: Đẩy trực tiếp file gốc lên S3 qua PUT presignUrl với header Content-Type (không Authorization)
+      // Bước 2 & 3: Đẩy trực tiếp file gốc lên S3 qua Presigned URL
       const { key } = await storageApi.uploadFile(file);
       setAvatarKey(key);
-
-      if (typeof window !== "undefined") {
-        const stored = localStorage.getItem("rakushu_custom_avatar");
-        if (stored && (stored.startsWith("blob:") || stored.startsWith("data:"))) {
-          localStorage.removeItem("rakushu_custom_avatar");
-        }
-        localStorage.setItem("rakushu_avatar_key", key);
-      }
 
       showToast("🎉 Tải ảnh đại diện lên Amazon S3 thành công!");
     } catch (err: unknown) {
@@ -423,16 +342,10 @@ function CreateProfileContent() {
       }
 
       if (typeof window !== "undefined") {
-        localStorage.setItem("rakushu_profile_created", "true");
         localStorage.removeItem("rakushu_create_profile_draft");
-        if (avatarUrl && !avatarUrl.startsWith("blob:") && !avatarUrl.startsWith("data:")) {
-          localStorage.setItem("rakushu_custom_avatar", avatarUrl);
-        } else {
-          localStorage.removeItem("rakushu_custom_avatar");
-        }
-        if (finalAvatarKey) {
-          localStorage.setItem("rakushu_avatar_key", finalAvatarKey);
-        }
+        localStorage.removeItem("rakushu_custom_avatar");
+        localStorage.removeItem("rakushu_avatar_key");
+        localStorage.removeItem("rakushu_profile_created");
         window.dispatchEvent(new Event("rakushu_profile_updated"));
       }
 

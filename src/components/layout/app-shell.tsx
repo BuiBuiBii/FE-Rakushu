@@ -52,31 +52,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     const checkProfileCompletion = async () => {
       try {
-        const cached =
-          typeof window !== "undefined" &&
-          localStorage.getItem("rakushu_profile_created") === "true";
-        if (cached) {
-          if (isSubscribed) setHasIncompleteProfile(false);
-          return;
-        }
-
         const data = await profileApi.getProfile<LearnerProfileResponse>();
         if (!isSubscribed) return;
 
         const isCompleted = Boolean(data?.profile?.id && data.profile?.level);
-        if (isCompleted) {
-          if (typeof window !== "undefined") {
-            localStorage.setItem("rakushu_profile_created", "true");
-          }
-          setHasIncompleteProfile(false);
-        } else {
-          setHasIncompleteProfile(true);
-        }
+        setHasIncompleteProfile(!isCompleted);
       } catch {
-        const cached =
-          typeof window !== "undefined" &&
-          localStorage.getItem("rakushu_profile_created") === "true";
-        if (isSubscribed) setHasIncompleteProfile(!cached);
+        if (isSubscribed) setHasIncompleteProfile(false);
       }
     };
 
