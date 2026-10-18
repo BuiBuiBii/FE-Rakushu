@@ -136,60 +136,44 @@ export default function SrsUnifiedHubPage() {
   const handleOpenFlashcardRadial = useCallback(() => {
     setIsQuizExpanded(false);
     setIsFlashcardExpanded(true);
-    scrollToCardCenter(flashcardCardRef.current);
-    setTimeout(() => scrollToCardCenter(flashcardCardRef.current), 50);
-    setTimeout(() => scrollToCardCenter(flashcardCardRef.current), 150);
-  }, [scrollToCardCenter]);
+  }, []);
 
   // Smoothly collapse Flashcard view back to overview
   const handleCloseFlashcardRadial = useCallback((e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setIsFlashcardExpanded(false);
-    scrollToCardCenter(flashcardCardRef.current);
-    setTimeout(() => scrollToCardCenter(flashcardCardRef.current), 50);
-    setTimeout(() => scrollToCardCenter(flashcardCardRef.current), 150);
-  }, [scrollToCardCenter]);
+  }, []);
 
   // Smoothly open Quiz radial arena (closes Flashcard radial if open)
   const handleOpenQuizRadial = useCallback(() => {
     setIsFlashcardExpanded(false);
     setIsQuizExpanded(true);
-    scrollToCardCenter(quizCardRef.current);
-    setTimeout(() => scrollToCardCenter(quizCardRef.current), 50);
-    setTimeout(() => scrollToCardCenter(quizCardRef.current), 150);
-  }, [scrollToCardCenter]);
+  }, []);
 
   // Smoothly collapse Quiz view back to overview
   const handleCloseQuizRadial = useCallback((e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setIsQuizExpanded(false);
-    scrollToCardCenter(quizCardRef.current);
-    setTimeout(() => scrollToCardCenter(quizCardRef.current), 50);
-    setTimeout(() => scrollToCardCenter(quizCardRef.current), 150);
-  }, [scrollToCardCenter]);
+  }, []);
 
-  // Ensure centering trigger when expanded state changes
+  // Ensure centering trigger when expanded state changes, only if not already visible
   useEffect(() => {
-    if (isFlashcardExpanded) {
-      scrollToCardCenter(flashcardCardRef.current);
-      const t1 = setTimeout(() => scrollToCardCenter(flashcardCardRef.current), 60);
-      const t2 = setTimeout(() => scrollToCardCenter(flashcardCardRef.current), 200);
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-      };
+    if (isFlashcardExpanded && flashcardCardRef.current) {
+      const rect = flashcardCardRef.current.getBoundingClientRect();
+      const isInViewport = rect.top >= 60 && rect.bottom <= window.innerHeight - 60;
+      if (!isInViewport) {
+        scrollToCardCenter(flashcardCardRef.current);
+      }
     }
   }, [isFlashcardExpanded, scrollToCardCenter]);
 
   useEffect(() => {
-    if (isQuizExpanded) {
-      scrollToCardCenter(quizCardRef.current);
-      const t1 = setTimeout(() => scrollToCardCenter(quizCardRef.current), 60);
-      const t2 = setTimeout(() => scrollToCardCenter(quizCardRef.current), 200);
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-      };
+    if (isQuizExpanded && quizCardRef.current) {
+      const rect = quizCardRef.current.getBoundingClientRect();
+      const isInViewport = rect.top >= 60 && rect.bottom <= window.innerHeight - 60;
+      if (!isInViewport) {
+        scrollToCardCenter(quizCardRef.current);
+      }
     }
   }, [isQuizExpanded, scrollToCardCenter]);
 
@@ -984,16 +968,16 @@ export default function SrsUnifiedHubPage() {
             onClick={() => {
               if (!isQuizExpanded) handleOpenQuizRadial();
             }}
-            className={`group relative bg-white dark:bg-slate-900 border-2 rounded-3xl shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between h-[660px] min-h-[660px] max-h-[660px] overflow-hidden ${
+            className={`group relative bg-white dark:bg-slate-900 border-2 rounded-3xl shadow-sm hover:shadow-xl transition-[border-color,box-shadow] duration-200 flex flex-col justify-between h-[660px] min-h-[660px] max-h-[660px] overflow-hidden p-0 ${
               isQuizExpanded
-                ? "p-0 border-emerald-500 ring-2 ring-emerald-500/20 shadow-lg cursor-default"
-                : "p-6 sm:p-7 border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 cursor-pointer"
+                ? "border-emerald-500 ring-2 ring-emerald-500/20 shadow-lg cursor-default"
+                : "border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 cursor-pointer"
             }`}
           >
             {/* Top Accent Ribbon */}
-            <div className="absolute top-0 inset-x-8 h-1 bg-gradient-to-r from-transparent via-emerald-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-full" />
+            <div className="absolute top-0 inset-x-8 h-1 bg-gradient-to-r from-transparent via-emerald-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-full z-10" />
 
-            <AnimatePresence mode="wait">
+            <AnimatePresence>
               {!isQuizExpanded ? (
                 // ── Normal Card View (Equal Height 660px with Rich Info) ──
                 <motion.div
@@ -1001,8 +985,8 @@ export default function SrsUnifiedHubPage() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-4 sm:space-y-5 flex flex-col justify-between h-full"
+                  transition={{ duration: 0.15 }}
+                  className="p-6 sm:p-7 space-y-4 sm:space-y-5 flex flex-col justify-between h-full w-full"
                 >
                   <div className="space-y-3.5">
                     {/* Header: Icon & Badges */}
@@ -1154,9 +1138,9 @@ export default function SrsUnifiedHubPage() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.25 }}
+                  transition={{ duration: 0.15 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="relative w-full h-full min-h-[660px] overflow-hidden select-none"
+                  className="relative w-full h-full min-h-[660px] overflow-hidden select-none bg-slate-900"
                 >
                   {/* ── NỬA TRÊN (Tam giác ABC - Top-Right): LỰA CHỌN 1 • LÀM QUIZ ── */}
                   <div
