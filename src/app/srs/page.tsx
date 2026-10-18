@@ -100,28 +100,9 @@ export default function SrsUnifiedHubPage() {
   const flashcardCardRef = useRef<HTMLDivElement>(null);
   const quizCardRef = useRef<HTMLDivElement>(null);
 
-  // Scroll any card smoothly into the exact vertical center of the scroll container (<main>)
+  // Scroll any card smoothly into the center when explicitly triggered (e.g. from bottom bar)
   const scrollToCardCenter = useCallback((cardElement: HTMLElement | null) => {
     if (!cardElement) return;
-
-    // 1. Locate the scroll container in AppShell (<main>)
-    const mainContainer = cardElement.closest("main") || document.querySelector("main");
-    if (mainContainer) {
-      const cardRect = cardElement.getBoundingClientRect();
-      const containerRect = mainContainer.getBoundingClientRect();
-      const currentScroll = mainContainer.scrollTop;
-
-      // Calculate where mainContainer.scrollTop needs to be so card is vertically centered in mainContainer:
-      const cardCenterInContainer = (cardRect.top - containerRect.top) + (cardRect.height / 2);
-      const targetScroll = currentScroll + cardCenterInContainer - (mainContainer.clientHeight / 2);
-
-      mainContainer.scrollTo({
-        top: Math.max(0, targetScroll),
-        behavior: "smooth",
-      });
-    }
-
-    // 2. Also execute standard scrollIntoView as fallback for window / document
     try {
       cardElement.scrollIntoView({
         behavior: "smooth",
@@ -155,27 +136,6 @@ export default function SrsUnifiedHubPage() {
     if (e) e.stopPropagation();
     setIsQuizExpanded(false);
   }, []);
-
-  // Ensure centering trigger when expanded state changes, only if not already visible
-  useEffect(() => {
-    if (isFlashcardExpanded && flashcardCardRef.current) {
-      const rect = flashcardCardRef.current.getBoundingClientRect();
-      const isInViewport = rect.top >= 60 && rect.bottom <= window.innerHeight - 60;
-      if (!isInViewport) {
-        scrollToCardCenter(flashcardCardRef.current);
-      }
-    }
-  }, [isFlashcardExpanded, scrollToCardCenter]);
-
-  useEffect(() => {
-    if (isQuizExpanded && quizCardRef.current) {
-      const rect = quizCardRef.current.getBoundingClientRect();
-      const isInViewport = rect.top >= 60 && rect.bottom <= window.innerHeight - 60;
-      if (!isInViewport) {
-        scrollToCardCenter(quizCardRef.current);
-      }
-    }
-  }, [isQuizExpanded, scrollToCardCenter]);
 
   // Group words into the 6 specific status categories
   const statusGroups = useMemo(() => {
@@ -376,7 +336,6 @@ export default function SrsUnifiedHubPage() {
     setIsFlashcardExpanded(false);
     setIsQuizExpanded(true);
     scrollToCardCenter(quizCardRef.current);
-    setTimeout(() => scrollToCardCenter(quizCardRef.current), 50);
   }, [scrollToCardCenter]);
 
   const activeCount = selectedWordIds.length > 0 ? selectedWordIds.length : stats.dueCount;
@@ -587,7 +546,7 @@ export default function SrsUnifiedHubPage() {
             onClick={() => {
               if (!isFlashcardExpanded) handleOpenFlashcardRadial();
             }}
-            className={`group relative bg-white dark:bg-slate-900 border-2 rounded-3xl p-6 sm:p-7 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between h-[660px] min-h-[660px] max-h-[660px] overflow-hidden ${
+            className={`group relative bg-white dark:bg-slate-900 border-2 rounded-3xl p-6 sm:p-7 shadow-sm hover:shadow-xl transition-[border-color,box-shadow] duration-200 flex flex-col justify-between h-[660px] min-h-[660px] max-h-[660px] overflow-hidden ${
               isFlashcardExpanded
                 ? "border-[#5B8267] ring-2 ring-[#5B8267]/20 shadow-lg cursor-default"
                 : "border-slate-200 dark:border-slate-800 hover:border-[#5B8267] dark:hover:border-[#5B8267] cursor-pointer"
@@ -596,7 +555,7 @@ export default function SrsUnifiedHubPage() {
             {/* Top Accent Ribbon */}
             <div className="absolute top-0 inset-x-8 h-1 bg-gradient-to-r from-transparent via-[#5B8267] to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-full" />
 
-            <AnimatePresence mode="wait">
+            <AnimatePresence>
               {!isFlashcardExpanded ? (
                 // ── Normal Card View (Equal Height min-h-[580px] sm:min-h-[660px] with Rich Info) ──
                 <motion.div
@@ -968,10 +927,10 @@ export default function SrsUnifiedHubPage() {
             onClick={() => {
               if (!isQuizExpanded) handleOpenQuizRadial();
             }}
-            className={`group relative bg-white dark:bg-slate-900 border-2 rounded-3xl shadow-sm hover:shadow-xl transition-[border-color,box-shadow] duration-200 h-[660px] min-h-[660px] max-h-[660px] overflow-hidden p-0 ${
+            className={`group relative border-2 rounded-3xl shadow-sm hover:shadow-xl transition-[border-color,box-shadow] duration-200 h-[660px] min-h-[660px] max-h-[660px] overflow-hidden p-0 ${
               isQuizExpanded
-                ? "border-emerald-500 ring-2 ring-emerald-500/20 shadow-lg cursor-default"
-                : "border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 cursor-pointer"
+                ? "bg-slate-900 border-emerald-500 ring-2 ring-emerald-500/20 shadow-lg cursor-default"
+                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 cursor-pointer"
             }`}
           >
             {/* Top Accent Ribbon */}
