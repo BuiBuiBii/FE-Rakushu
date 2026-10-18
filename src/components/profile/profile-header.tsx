@@ -30,12 +30,7 @@ interface ProfileHeaderProps {
 
 export const ProfileHeaderSkeleton: React.FC = () => {
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#5B8267]/10 via-[#2E90D9]/10 to-[#E8A33D]/10 dark:from-slate-850 dark:via-slate-850 dark:to-slate-900 border border-[#5B8267]/20 dark:border-slate-750 p-6 sm:p-8 shadow-xs animate-pulse">
-      {/* Decorative ambient blurred orbs in the 3 core brand colors */}
-      <div className="absolute -top-14 -right-14 w-52 h-52 bg-[#5B8267]/15 dark:bg-[#5B8267]/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
-      <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-800 p-6 sm:p-8 shadow-sm animate-pulse">
       {/* Góc trên cùng bên phải: Badge Subscription Skeleton */}
       <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
         <div className="h-6 w-16 rounded-full bg-slate-200/90 dark:bg-slate-700/90" />
@@ -52,15 +47,21 @@ export const ProfileHeaderSkeleton: React.FC = () => {
           <div className="h-7 w-28 rounded-full bg-slate-200/90 dark:bg-slate-700/90 mt-1" />
         </div>
 
+        {/* Đường kẻ phân cách kế bên Avatar */}
+        <div className="w-full md:w-px h-px md:h-auto md:self-stretch bg-slate-200 dark:bg-slate-800 shrink-0" />
+
         {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Badges Skeleton */}
         <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-center md:text-left">
-            <div className="space-y-2.5 flex-1 pt-1">
+            <div className="space-y-3 flex-1 pt-1">
               <div className="h-7 sm:h-8 w-48 sm:w-64 bg-slate-200 dark:bg-slate-700 rounded-xl mx-auto md:mx-0" />
-              <div className="flex flex-wrap items-center gap-2 pt-1 justify-center md:justify-start">
-                <div className="h-6 w-28 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
-                <div className="h-6 w-32 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
-                <div className="h-6 w-24 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
+              <div className="w-full pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-md mx-auto md:mx-0" />
+                <div className="flex flex-wrap items-center gap-2 justify-center md:justify-start">
+                  <div className="h-6 w-28 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
+                  <div className="h-6 w-32 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
+                  <div className="h-6 w-24 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
+                </div>
               </div>
             </div>
           </div>
@@ -116,12 +117,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     "PRO";
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#5B8267]/10 via-[#2E90D9]/10 to-[#E8A33D]/10 dark:from-slate-850 dark:via-slate-850 dark:to-slate-900 border border-[#5B8267]/20 dark:border-slate-750 p-6 sm:p-8 shadow-xs">
-      {/* Decorative ambient blurred orbs in the 3 core brand colors */}
-      <div className="absolute -top-14 -right-14 w-52 h-52 bg-[#5B8267]/15 dark:bg-[#5B8267]/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
-      <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
       {/* Góc trên cùng bên phải: Badge Subscription */}
       <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
         <button
@@ -216,6 +212,9 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           )}
         </div>
 
+        {/* Đường kẻ phân cách kế bên Avatar */}
+        <div className="w-full md:w-px h-px md:h-auto md:self-stretch bg-slate-200 dark:bg-slate-800 shrink-0" />
+
         {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Badges thể loại nội dung */}
         <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
           {/* Hàng trên: Họ tên & Badges thể loại nội dung đã chọn */}
@@ -236,30 +235,24 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                   />
                 </div>
 
-                {/* Badges thể loại nội dung */}
-                <div className="w-full space-y-1.5 text-left">
-                  <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block text-center md:text-left">
-                    Sở thích nội dung đã chọn ({matchedCategories.length})
-                  </label>
+                {/* Đường kẻ riêng để chữ Sở thích và để các badge ở dưới */}
+                <div className="w-full pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-left">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-200 text-center md:text-left">
+                    Sở thích
+                  </h3>
                   <div className="flex flex-wrap items-center gap-2 pt-0.5 justify-center md:justify-start">
                     {matchedCategories.length > 0 ? (
                       matchedCategories.map((cat) => (
                         <span
                           key={cat.id}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border shadow-2xs select-none"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-white shadow-xs select-none"
                           style={{
-                            backgroundColor: `${cat.badgeColor}18`,
-                            borderColor: `${cat.badgeColor}35`,
-                            color: cat.badgeColor,
+                            backgroundColor: cat.badgeColor,
                           }}
                         >
                           <span className="text-sm leading-none">{cat.icon}</span>
                           <span className="font-japanese font-black">{cat.nameJa}</span>
-                          <span className="text-[11px] font-medium opacity-85">({cat.nameVi})</span>
-                          <span
-                            className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold text-white shadow-2xs ml-0.5"
-                            style={{ backgroundColor: cat.badgeColor }}
-                          >
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-white/25 text-white shadow-2xs ml-0.5">
                             #{cat.code}
                           </span>
                         </span>
@@ -274,39 +267,40 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="space-y-2.5 flex-1 pt-1">
+              <div className="space-y-3 flex-1 pt-1">
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                   {profile.name}
                 </h1>
 
-                {/* Badges thể loại nội dung đã chọn */}
-                <div className="flex flex-wrap items-center gap-2 pt-0.5 justify-center md:justify-start">
-                  {matchedCategories.length > 0 ? (
-                    matchedCategories.map((cat) => (
-                      <span
-                        key={cat.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border shadow-2xs transition-all hover:scale-105 select-none"
-                        style={{
-                          backgroundColor: `${cat.badgeColor}15`,
-                          borderColor: `${cat.badgeColor}35`,
-                          color: cat.badgeColor,
-                        }}
-                        title={`${cat.nameVi} - ${cat.description}`}
-                      >
-                        <span className="text-sm leading-none">{cat.icon}</span>
-                        <span className="font-japanese font-black">{cat.nameJa}</span>
-                        <span className="text-[11px] font-medium opacity-85">({cat.nameVi})</span>
+                {/* Đường kẻ riêng để chữ Sở thích và để các badge ở dưới */}
+                <div className="w-full pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-200 text-center md:text-left">
+                    Sở thích
+                  </h3>
+
+                  {/* Badges thể loại nội dung đã chọn */}
+                  <div className="flex flex-wrap items-center gap-2 justify-center md:justify-start">
+                    {matchedCategories.length > 0 ? (
+                      matchedCategories.map((cat) => (
                         <span
-                          className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold text-white shadow-2xs ml-0.5"
-                          style={{ backgroundColor: cat.badgeColor }}
+                          key={cat.id}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-white shadow-xs transition-all hover:scale-105 select-none"
+                          style={{
+                            backgroundColor: cat.badgeColor,
+                          }}
+                          title={`${cat.nameVi} - ${cat.description}`}
                         >
-                          #{cat.code}
+                          <span className="text-sm leading-none">{cat.icon}</span>
+                          <span className="font-japanese font-black">{cat.nameJa}</span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-white/25 text-white shadow-2xs ml-0.5">
+                            #{cat.code}
+                          </span>
                         </span>
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-xs text-slate-400 italic">Chưa chọn thể loại nội dung học tập</span>
-                  )}
+                      ))
+                    ) : (
+                      <span className="text-xs text-slate-400 italic">Chưa chọn thể loại nội dung học tập</span>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
