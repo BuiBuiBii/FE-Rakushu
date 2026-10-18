@@ -1,0 +1,74 @@
+export interface VideoContentCategory {
+  id: string;
+  slug: string;
+  code: string;
+  name: string;
+  japaneseName: string;
+  description: string;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VideoSeries {
+  id: string;
+  userId: string;
+  slug: string;
+  name: string;
+  japaneseName: string;
+  thumbnailKey: string;
+  description: string;
+  displayOrder: number;
+  sourceType: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VideoLearner {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+export interface VideoMediaAsset {
+  id: string;
+  storageKey: string;
+  contentType: string;
+  mediaType: string;
+}
+
+export interface LearnerVideoItem {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  duration?: string;
+  contentCategory?: VideoContentCategory | null;
+  series?: VideoSeries | null;
+  sortOrder?: number;
+  sourceType: string;
+  sourceUrl?: string;
+  status: string; // "Draft" | "Pending" | "Approved" | "Rejected" | "Published" | "Processing"
+  learner?: VideoLearner | null;
+  mediaAssets?: VideoMediaAsset[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface GetLearnerVideosResponse {
+  items: LearnerVideoItem[];
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+export interface GetLearnerVideosParams {
+  pageNumber?: number;
+  pageSize?: number;
+  status?: string;
+  search?: string;
+}

@@ -7,4 +7,5 @@ export * from "./payment.api";
 export * from "./admin.api";
 export * from "./feature.api";
 export * from "./storage.api";
+export * from "./video.api";
 
