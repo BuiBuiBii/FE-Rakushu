@@ -290,7 +290,7 @@ function SrsQuizContent() {
   const progressPercent = Math.round((answeredCount / questions.length) * 100);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-20 pt-2 animate-in fade-in duration-300">
+    <div className="max-w-7xl mx-auto space-y-3.5 pt-1 animate-in fade-in duration-300">
       {/* 1. Top Header Navigation (Only during active quiz) */}
       {!isCompleted && currentQuestion && (
         <QuizHeader
@@ -306,12 +306,12 @@ function SrsQuizContent() {
 
       {/* 2. Main Quiz Taking Experience */}
       {!isCompleted && currentQuestion ? (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* CỘT TRÁI (Left Column - 4 cols, sticky): TIẾN ĐỘ CÂU HỎI */}
-            <div className="lg:col-span-4 xl:col-span-4 lg:sticky lg:top-4 space-y-4">
+        <div className="space-y-3.5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+            {/* CỘT TRÁI (Left Column - 4 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG (Kéo dài bằng ngang bên phải) */}
+            <div className="lg:col-span-4 xl:col-span-4 flex flex-col justify-between space-y-3.5 h-full">
               {/* Question Progress Tracker Card (Bảng câu hỏi) */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 shadow-2xs space-y-4">
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-4.5 shadow-2xs flex-1 flex flex-col justify-between space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -339,8 +339,8 @@ function SrsQuizContent() {
                   />
                 </div>
 
-                {/* Numbered Question Grid Table */}
-                <div className="grid grid-cols-6 gap-2 pt-1 max-h-[280px] overflow-y-auto pr-0.5">
+                {/* Numbered Question Grid Table (Thêm px-2 py-1.5 để không bị che khuất ô 1, 7, 13, 19 khi active) */}
+                <div className="grid grid-cols-6 gap-2 px-2 py-1.5 max-h-[280px] overflow-y-auto">
                   {questions.map((q, qIdx) => {
                     const isCurrent = qIdx === currentIndex;
                     const historyItem = historyMap[q.id];
@@ -383,7 +383,7 @@ function SrsQuizContent() {
                 </div>
 
                 {/* Legend / Chú thích trạng thái bảng câu hỏi */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-auto">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-md bg-[#5B8267]" />
                     <span>Đang làm</span>
@@ -413,11 +413,11 @@ function SrsQuizContent() {
               </div>
 
               {/* Thẻ chuyển sang câu tiếp theo / Hoàn thành (Cột trái sticky không cần cuộn) */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-3">
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-2xs space-y-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleConfirmAndNext}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] transition-all cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-xl font-bold text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <span>
                     {isLastQuestion && isAllAnswered
@@ -460,7 +460,7 @@ function SrsQuizContent() {
               </div>
 
               {/* Phím tắt nhanh hỗ trợ ở cột trái */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs space-y-2 text-xs text-slate-500 dark:text-slate-400 shrink-0">
                 <span className="font-bold text-slate-600 dark:text-slate-300 block text-[11px] uppercase tracking-wider">
                   Phím tắt nhanh:
                 </span>
@@ -480,7 +480,7 @@ function SrsQuizContent() {
             </div>
 
             {/* CỘT PHẢI (Right Column - 8 cols): LÀM / ÔN QUIZ (Ngữ cảnh & Câu hỏi trắc nghiệm) */}
-            <div className="lg:col-span-8 xl:col-span-8 space-y-5">
+            <div className="lg:col-span-8 xl:col-span-8 flex flex-col space-y-3.5 h-full">
               {/* Origin & Dialogue */}
               <QuizOriginCard
                 originType={currentQuestion.originType}

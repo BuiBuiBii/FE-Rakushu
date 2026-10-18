@@ -52,7 +52,7 @@ export function QuizQuestionCard({
   const letterLabels = ["A", "B", "C", "D"];
 
   return (
-    <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-sm space-y-6">
+    <div className="rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4.5 sm:p-5.5 shadow-sm space-y-4 sm:space-y-4.5 flex-1 min-h-0 flex flex-col justify-between">
       {/* Category Title & Kanji Focus */}
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full">
@@ -73,12 +73,12 @@ export function QuizQuestionCard({
       </div>
 
       {/* Main Question Text */}
-      <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-relaxed">
+      <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
         {question.question}
       </div>
 
       {/* Options List */}
-      <div className="grid grid-cols-1 gap-3 pt-2">
+      <div className="grid grid-cols-1 gap-2.5 pt-1">
         {question.options.map((option, idx) => {
           const isSelected = selectedOptionId === option.id;
           const isCorrect = option.id === question.correctOptionId;
@@ -109,7 +109,7 @@ export function QuizQuestionCard({
               disabled={isAnswered}
               onClick={() => onSelectOption(option.id)}
               className={cn(
-                "w-full text-left p-4 rounded-2xl border transition-all duration-200 flex items-start gap-3.5 group relative",
+                "w-full text-left p-3 sm:p-3.5 rounded-xl border transition-all duration-200 flex items-start gap-3 group relative",
                 optionStyle
               )}
             >
