@@ -113,11 +113,14 @@ export default function SrsUnifiedHubPage() {
     }
   }, []);
 
-  // Smoothly open Flashcard radial arena (closes Quiz radial if open)
+  // Smoothly open Flashcard radial arena (closes Quiz radial if open) and scroll down into view
   const handleOpenFlashcardRadial = useCallback(() => {
     setIsQuizExpanded(false);
     setIsFlashcardExpanded(true);
-  }, []);
+    requestAnimationFrame(() => {
+      scrollToCardCenter(flashcardCardRef.current);
+    });
+  }, [scrollToCardCenter]);
 
   // Smoothly collapse Flashcard view back to overview
   const handleCloseFlashcardRadial = useCallback((e?: React.MouseEvent) => {
@@ -125,12 +128,15 @@ export default function SrsUnifiedHubPage() {
     setIsFlashcardExpanded(false);
   }, []);
 
-  // Smoothly open Quiz radial arena (closes Flashcard radial if open)
+  // Smoothly open Quiz radial arena (closes Flashcard radial if open) and scroll down into view
   const handleOpenQuizRadial = useCallback(() => {
     setIsFlashcardExpanded(false);
     setIsQuizExpanded(true);
     setIsSelectingPracticeMode(false);
-  }, []);
+    requestAnimationFrame(() => {
+      scrollToCardCenter(quizCardRef.current);
+    });
+  }, [scrollToCardCenter]);
 
   // Smoothly collapse Quiz view back to overview
   const handleCloseQuizRadial = useCallback((e?: React.MouseEvent) => {
