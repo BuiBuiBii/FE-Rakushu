@@ -129,12 +129,14 @@ export default function SrsUnifiedHubPage() {
   const handleOpenQuizRadial = useCallback(() => {
     setIsFlashcardExpanded(false);
     setIsQuizExpanded(true);
+    setIsSelectingPracticeMode(false);
   }, []);
 
   // Smoothly collapse Quiz view back to overview
   const handleCloseQuizRadial = useCallback((e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setIsQuizExpanded(false);
+    setIsSelectingPracticeMode(false);
   }, []);
 
   // Group words into the 6 specific status categories
@@ -179,6 +181,7 @@ export default function SrsUnifiedHubPage() {
   // Selected category group inside the expanded Quiz Card (No circles, direct 2 choices)
   const [selectedQuizGroupKey, setSelectedQuizGroupKey] = useState<string>("all");
   const [practiceFeedbackMode, setPracticeFeedbackMode] = useState<"instant" | "end">("instant");
+  const [isSelectingPracticeMode, setIsSelectingPracticeMode] = useState<boolean>(false);
 
   // Resolved word group based on selected category in Quiz
   const currentQuizGroup = useMemo(() => {
@@ -1106,8 +1109,8 @@ export default function SrsUnifiedHubPage() {
                     <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
                     {/* Content positioned in upper-right area */}
-                    <div className="absolute top-0 right-0 w-[85%] sm:w-[75%] h-[72%] p-5 sm:p-7 flex flex-col items-end text-right justify-between select-none">
-                      <div className="space-y-2 max-w-[270px] sm:max-w-[320px] pt-1">
+                    <div className="absolute top-0 right-0 w-[85%] sm:w-[75%] h-[50%] p-5 sm:p-6 pt-6 sm:pt-7 flex flex-col items-end text-right justify-between select-none">
+                      <div className="space-y-1.5 max-w-[270px] sm:max-w-[320px]">
                         <div className="flex items-center gap-2 justify-end">
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-emerald-500/25 text-emerald-300 border border-emerald-400/30">
                             LỰA CHỌN 1
@@ -1125,7 +1128,7 @@ export default function SrsUnifiedHubPage() {
                           Làm trọn vẹn toàn bộ các câu hỏi không gián đoạn. Điểm số, xếp hạng và giải thích AI hiển thị khi hoàn thành.
                         </p>
 
-                        <div className="text-[11px] text-emerald-400/90 font-semibold pt-1">
+                        <div className="text-[11px] text-emerald-400/90 font-semibold pt-0.5">
                           ⚡ Thi liên tục • Phản xạ nhanh • Tổng kết cuối bài
                         </div>
                       </div>
@@ -1140,7 +1143,7 @@ export default function SrsUnifiedHubPage() {
                             currentQuizGroup.title
                           );
                         }}
-                        className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-[#5B8267] hover:from-emerald-500 hover:to-[#4a6b54] text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-emerald-950/40 transition-all group-hover/choice1:scale-105 active:scale-95 cursor-pointer"
+                        className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-[#5B8267] hover:from-emerald-500 hover:to-[#4a6b54] text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-emerald-950/40 transition-all group-hover/choice1:scale-105 active:scale-95 cursor-pointer mt-1"
                       >
                         <span>Vào Làm Quiz</span>
                         <ArrowRight className="w-4 h-4" />
@@ -1151,93 +1154,129 @@ export default function SrsUnifiedHubPage() {
                   {/* ── NỬA DƯỚI (Tam giác ADC - Bottom-Left): LỰA CHỌN 2 • ÔN QUIZ ── */}
                   <div
                     style={{ clipPath: "polygon(0 0, 0 100%, 100% 100%)" }}
-                    onClick={() =>
-                      handleStartPracticeMode(
-                        currentQuizGroup.words,
-                        currentQuizGroup.id,
-                        currentQuizGroup.title,
-                        practiceFeedbackMode
-                      )
-                    }
+                    onClick={() => {
+                      if (!isSelectingPracticeMode) {
+                        setIsSelectingPracticeMode(true);
+                      }
+                    }}
                     className="absolute inset-0 bg-gradient-to-tr from-[#2d4432] via-[#466950] to-[#5B8267] text-white cursor-pointer group/choice2 transition-all duration-300 hover:brightness-110 active:brightness-95"
                   >
                     {/* Background Subtle Accent */}
                     <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
 
-                    {/* Content positioned in lower-left area */}
-                    <div className="absolute bottom-0 left-0 w-[85%] sm:w-[75%] h-[72%] p-5 sm:p-7 flex flex-col items-start text-left justify-between select-none">
-                      <div className="space-y-2 max-w-[270px] sm:max-w-[320px]">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-white shrink-0">
-                            <Sparkles className="w-4 h-4" />
+                    {/* Content positioned in lower-left area (adjusted to h-[50%] so text is completely visible and not clipped) */}
+                    <div className="absolute bottom-0 left-0 w-[85%] sm:w-[80%] h-[50%] p-5 sm:p-6 pb-6 sm:pb-7 flex flex-col items-start text-left justify-between select-none">
+                      {!isSelectingPracticeMode ? (
+                        // ── Sub-view 1: Overview of Ôn Quiz ──
+                        <>
+                          <div className="space-y-1.5 max-w-[260px] sm:max-w-[290px]">
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-white shrink-0">
+                                <Sparkles className="w-4 h-4" />
+                              </div>
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-white/20 text-white border border-white/30">
+                                LỰA CHỌN 2
+                              </span>
+                            </div>
+
+                            <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight group-hover/choice2:text-emerald-200 transition-colors">
+                              Ôn Quiz
+                            </h3>
+
+                            <p className="text-xs sm:text-[13px] text-emerald-50 leading-relaxed">
+                              Vừa làm vừa củng cố kiến thức với gợi ý ngữ cảnh và giải thích ngữ pháp chi tiết.
+                            </p>
+
+                            <div className="text-[11px] text-emerald-200/90 font-semibold pt-0.5">
+                              💡 Học chậm chắc • Xem giải thích chi tiết
+                            </div>
                           </div>
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-white/20 text-white border border-white/30">
-                            LỰA CHỌN 2
-                          </span>
-                        </div>
 
-                        <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight group-hover/choice2:text-emerald-200 transition-colors">
-                          Ôn Quiz
-                        </h3>
-
-                        <p className="text-xs sm:text-[13px] text-emerald-50 leading-relaxed">
-                          Vừa làm vừa củng cố kiến thức với phân tích ngữ pháp, gợi ý phản xạ người bản xứ và xem lại trích đoạn video.
-                        </p>
-
-                        {/* 2 Sub-options for Ôn Quiz */}
-                        <div className="pt-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-white/80 block mb-1">
-                            Thời điểm hiện đáp án:
-                          </span>
-                          <div className="inline-flex p-1 rounded-xl bg-black/25 backdrop-blur-xs border border-white/20">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setIsSelectingPracticeMode(true);
+                            }}
+                            className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-white hover:bg-slate-100 text-[#5B8267] font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-black/20 transition-all group-hover/choice2:scale-105 active:scale-95 cursor-pointer mt-1"
+                          >
+                            <span>Chọn kiểu Ôn Quiz</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+                        </>
+                      ) : (
+                        // ── Sub-view 2: Select Feedback Timing Options ──
+                        <div className="w-full max-w-[280px] sm:max-w-[320px] space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200 flex items-center gap-1.5">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              Thời điểm hiện đáp án:
+                            </span>
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setPracticeFeedbackMode("instant");
+                                setIsSelectingPracticeMode(false);
                               }}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer ${
-                                practiceFeedbackMode === "instant"
-                                  ? "bg-white text-[#5B8267] shadow-xs"
-                                  : "text-white/80 hover:text-white"
-                              }`}
+                              className="text-[10px] font-bold text-white/80 hover:text-white underline cursor-pointer"
                             >
-                              ⚡ Đáp án từng câu
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPracticeFeedbackMode("end");
-                              }}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer ${
-                                practiceFeedbackMode === "end"
-                                  ? "bg-white text-[#5B8267] shadow-xs"
-                                  : "text-white/80 hover:text-white"
-                              }`}
-                            >
-                              📋 Đáp án ở cuối
+                              ← Quay lại
                             </button>
                           </div>
-                        </div>
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleStartPracticeMode(
-                            currentQuizGroup.words,
-                            currentQuizGroup.id,
-                            currentQuizGroup.title,
-                            practiceFeedbackMode
-                          );
-                        }}
-                        className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-white hover:bg-slate-100 text-[#5B8267] font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-black/20 transition-all group-hover/choice2:scale-105 active:scale-95 cursor-pointer mt-2"
-                      >
-                        <span>Bắt đầu Ôn Quiz</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
+                          <div className="space-y-1.5">
+                            {/* Option 1: Đáp án từng câu */}
+                            <div
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleStartPracticeMode(
+                                  currentQuizGroup.words,
+                                  currentQuizGroup.id,
+                                  currentQuizGroup.title,
+                                  "instant"
+                                );
+                              }}
+                              className="p-2 sm:p-2.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/20 hover:border-white/50 transition-all cursor-pointer group/opt1 shadow-md text-left"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs sm:text-[13px] font-bold text-white group-hover/opt1:text-emerald-200 flex items-center gap-1.5">
+                                  <span>⚡</span>
+                                  <span>Đáp án từng câu</span>
+                                </span>
+                                <ArrowRight className="w-3 h-3 text-white/60 group-hover/opt1:translate-x-1 group-hover/opt1:text-white transition-all" />
+                              </div>
+                              <p className="text-[10px] text-emerald-100/80 mt-0.5 leading-snug">
+                                Hiện kết quả &amp; giải thích ngữ pháp ngay sau mỗi câu.
+                              </p>
+                            </div>
+
+                            {/* Option 2: Đáp án ở cuối */}
+                            <div
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleStartPracticeMode(
+                                  currentQuizGroup.words,
+                                  currentQuizGroup.id,
+                                  currentQuizGroup.title,
+                                  "end"
+                                );
+                              }}
+                              className="p-2 sm:p-2.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/20 hover:border-white/50 transition-all cursor-pointer group/opt2 shadow-md text-left"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs sm:text-[13px] font-bold text-white group-hover/opt2:text-emerald-200 flex items-center gap-1.5">
+                                  <span>📋</span>
+                                  <span>Đáp án ở cuối bài</span>
+                                </span>
+                                <ArrowRight className="w-3 h-3 text-white/60 group-hover/opt2:translate-x-1 group-hover/opt2:text-white transition-all" />
+                              </div>
+                              <p className="text-[10px] text-emerald-100/80 mt-0.5 leading-snug">
+                                Làm trọn vẹn, xem toàn bộ đáp án &amp; phân tích khi nộp bài.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1253,13 +1292,6 @@ export default function SrsUnifiedHubPage() {
                       strokeDasharray="6 4"
                     />
                   </svg>
-
-                  {/* ── HUY HIỆU TÂM: HOẶC ── */}
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none select-none">
-                    <div className="px-3.5 py-1 rounded-full bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 shadow-2xl text-[10px] font-black uppercase tracking-widest text-slate-800 dark:text-slate-200">
-                      HOẶC
-                    </div>
-                  </div>
 
                   {/* ── NÚT THU GỌN GÓC TRÊN BÊN TRÁI ── */}
                   <button
