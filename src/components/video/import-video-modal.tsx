@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   X,
@@ -15,6 +15,7 @@ import {
 import { VideoFileDropzone } from "@/components/video/video-file-dropzone";
 import { VideoCreationLoader } from "@/components/video/video-creation-loader";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { storageApi } from "@/api";
 
 interface ImportVideoModalProps {
   isOpen: boolean;
@@ -24,6 +25,8 @@ interface ImportVideoModalProps {
     value: string;
     file?: File;
     files?: File[];
+    key?: string;
+    keys?: string[];
     category?: string;
     description?: string;
   }) => void;
@@ -40,51 +43,143 @@ export function ImportVideoModal({
     "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)"
   );
   const [description, setDescription] = useState("");
+
+  // Upload state
   const [isCreating, setIsCreating] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadedBytes, setUploadedBytes] = useState(0);
+  const [totalBytes, setTotalBytes] = useState(0);
+  const [currentFileIndex, setCurrentFileIndex] = useState(0);
+  const [currentFileName, setCurrentFileName] = useState("");
+  const [statusText, setStatusText] = useState("");
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setMounted(true);
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, []);
 
   if (!isOpen || !mounted) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleStartUpload = async () => {
     if (selectedFiles.length === 0) {
       alert("Vui lòng kéo thả hoặc chọn ít nhất một file video từ thiết bị của bạn để tải lên.");
       return;
     }
 
-    // Trigger realistic loading spinner dialog
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setIsCreating(true);
+    setIsSuccess(false);
+    setUploadError(null);
+    setUploadProgress(0);
+    setUploadedBytes(0);
+    setTotalBytes(0);
+    setStatusText("Đang khởi tạo phiên tải lên...");
+
+    try {
+      const uploadedKeys: string[] = [];
+
+      for (let i = 0; i < selectedFiles.length; i++) {
+        const file = selectedFiles[i];
+        setCurrentFileIndex(i);
+        setCurrentFileName(file.name);
+        setTotalBytes(file.size);
+        setUploadedBytes(0);
+        setUploadProgress(0);
+
+        // Tự động phân biệt file lớn (>20MB) dùng Multipart Upload 6 bước, file nhỏ dùng Single Presigned URL
+        const result = await storageApi.smartUploadFile(file, {
+          concurrency: 4,
+          signal: controller.signal,
+          onProgress: (percent, uploaded, total) => {
+            setUploadProgress(percent);
+            setUploadedBytes(uploaded);
+            setTotalBytes(total);
+            setStatusText(
+              percent === 100
+                ? "Đang hoàn tất ghép file trên S3..."
+                : `Đang tải lên các mảnh (${percent}%)...`
+            );
+          },
+        });
+
+        uploadedKeys.push(result.key);
+      }
+
+      setIsSuccess(true);
+      setStatusText("Tải lên S3 thành công!");
+
+      // Chờ hiển thị thông báo thành công trước khi hoàn tất và đóng modal
+      setTimeout(() => {
+        setIsCreating(false);
+        onSubmit?.({
+          type: "upload",
+          value: selectedFiles.map((f) => f.name).join(", "),
+          file: selectedFiles[0],
+          files: selectedFiles,
+          key: uploadedKeys[0],
+          keys: uploadedKeys,
+          category,
+          description,
+        });
+        setSelectedFiles([]);
+        setDescription("");
+        onClose();
+      }, 1200);
+    } catch (err: any) {
+      if (err?.name === "AbortError" || controller.signal.aborted) {
+        setUploadError("Bạn đã hủy phiên tải lên video.");
+      } else {
+        console.error("Lỗi khi tải video lên S3:", err);
+        setUploadError(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Tải video lên S3 thất bại. Vui lòng kiểm tra mạng và thử lại!"
+        );
+      }
+    }
   };
 
-  const handleLoadingComplete = () => {
-    setIsCreating(false);
-    if (selectedFiles.length > 0) {
-      onSubmit?.({
-        type: "upload",
-        value: selectedFiles.map((f) => f.name).join(", "),
-        file: selectedFiles[0],
-        files: selectedFiles,
-        category,
-        description,
-      });
+  const handleCancelUpload = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
     }
-    setSelectedFiles([]);
-    setDescription("");
-    onClose();
+    setIsCreating(false);
+    setUploadError(null);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleStartUpload();
   };
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] w-screen h-screen bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fadeIn">
       <div className="relative w-full max-w-lg bg-[#edf9f4] border border-emerald-200/80 rounded-3xl p-5 sm:p-7 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto no-scrollbar">
-        {/* Loading Spinner Dialog when isCreating */}
+        {/* Loading Spinner & Progress Dialog when isCreating */}
         {isCreating && (
           <VideoCreationLoader
             category={category}
             fileCount={selectedFiles.length}
-            onComplete={handleLoadingComplete}
+            currentFileIndex={currentFileIndex}
+            currentFileName={currentFileName}
+            progress={uploadProgress}
+            uploadedBytes={uploadedBytes}
+            totalBytes={totalBytes}
+            statusText={statusText}
+            isSuccess={isSuccess}
+            error={uploadError}
+            onCancel={handleCancelUpload}
+            onRetry={handleStartUpload}
           />
         )}
 
@@ -93,7 +188,7 @@ export function ImportVideoModal({
           onClick={onClose}
           disabled={isCreating}
           aria-label="Đóng form tải lên video"
-          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition-colors disabled:opacity-30 disabled:pointer-events-none"
+          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>

@@ -110,6 +110,9 @@ export default function VideoDiscoveryPage() {
     type: "url" | "upload";
     value: string;
     file?: File;
+    files?: File[];
+    key?: string;
+    keys?: string[];
     category?: string;
     description?: string;
   }) => {

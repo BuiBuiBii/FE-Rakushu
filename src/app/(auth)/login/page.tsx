@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Moon, Sun, AlertCircle } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
-import { authApi, profileApi, getAccessToken } from "@/api";
+import { authApi, profileApi, getAccessToken, clearAuthTokens } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { Logo } from "@/components/ui/logo";
@@ -97,12 +97,18 @@ export default function LoginPage() {
       const isDarkMode = document.documentElement.classList.contains("dark");
       setIsDark(isDarkMode);
 
-      // Nếu người dùng đã đăng nhập trước đó -> điều hướng đến đúng phân hệ theo vai trò
+      // Nếu người dùng đã đăng nhập trước đó -> kiểm tra hạn token trước khi điều hướng
       const token = getAccessToken();
       if (token) {
-        determineRedirectUrl().then((targetUrl) => {
-          router.replace(targetUrl);
-        });
+        const payload = decodeJwtPayload(token);
+        const isExpired = payload?.exp ? Date.now() >= payload.exp * 1000 : false;
+        if (isExpired) {
+          clearAuthTokens();
+        } else {
+          determineRedirectUrl().then((targetUrl) => {
+            router.replace(targetUrl);
+          });
+        }
       }
     }
   }, [router]);
