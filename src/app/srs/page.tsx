@@ -968,7 +968,7 @@ export default function SrsUnifiedHubPage() {
             onClick={() => {
               if (!isQuizExpanded) handleOpenQuizRadial();
             }}
-            className={`group relative bg-white dark:bg-slate-900 border-2 rounded-3xl shadow-sm hover:shadow-xl transition-[border-color,box-shadow] duration-200 flex flex-col justify-between h-[660px] min-h-[660px] max-h-[660px] overflow-hidden p-0 ${
+            className={`group relative bg-white dark:bg-slate-900 border-2 rounded-3xl shadow-sm hover:shadow-xl transition-[border-color,box-shadow] duration-200 h-[660px] min-h-[660px] max-h-[660px] overflow-hidden p-0 ${
               isQuizExpanded
                 ? "border-emerald-500 ring-2 ring-emerald-500/20 shadow-lg cursor-default"
                 : "border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 cursor-pointer"
@@ -986,7 +986,7 @@ export default function SrsUnifiedHubPage() {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.15 }}
-                  className="p-6 sm:p-7 space-y-4 sm:space-y-5 flex flex-col justify-between h-full w-full"
+                  className="absolute inset-0 p-6 sm:p-7 space-y-4 sm:space-y-5 flex flex-col justify-between h-full w-full bg-white dark:bg-slate-900 z-10"
                 >
                   <div className="space-y-3.5">
                     {/* Header: Icon & Badges */}
@@ -1140,7 +1140,7 @@ export default function SrsUnifiedHubPage() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.15 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="relative w-full h-full min-h-[660px] overflow-hidden select-none bg-slate-900"
+                  className="absolute inset-0 w-full h-full overflow-hidden select-none bg-slate-900 z-20"
                 >
                   {/* ── NỬA TRÊN (Tam giác ABC - Top-Right): LỰA CHỌN 1 • LÀM QUIZ ── */}
                   <div
