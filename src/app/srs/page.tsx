@@ -936,17 +936,11 @@ export default function SrsUnifiedHubPage() {
             {/* Top Accent Ribbon */}
             <div className="absolute top-0 inset-x-8 h-1 bg-gradient-to-r from-transparent via-emerald-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-full z-10" />
 
-            <AnimatePresence>
-              {!isQuizExpanded ? (
-                // ── Normal Card View (Equal Height 660px with Rich Info) ──
-                <motion.div
-                  key="quiz-preview"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15 }}
-                  className="absolute inset-0 p-6 sm:p-7 space-y-4 sm:space-y-5 flex flex-col justify-between h-full w-full bg-white dark:bg-slate-900 z-10"
-                >
+            {!isQuizExpanded ? (
+              // ── Normal Card View (Equal Height 660px with Rich Info) ──
+              <div
+                className="absolute inset-0 p-6 sm:p-7 space-y-4 sm:space-y-5 flex flex-col justify-between h-full w-full bg-white dark:bg-slate-900 z-10"
+              >
                   <div className="space-y-3.5">
                     {/* Header: Icon & Badges */}
                     <div className="flex items-center justify-between">
@@ -1089,15 +1083,10 @@ export default function SrsUnifiedHubPage() {
                       <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </button>
                   </div>
-                </motion.div>
+                </div>
               ) : (
                 // ── Expanded View: 2 Choices Split Diagonally (LÀM QUIZ vs ÔN QUIZ) ──
-                <motion.div
-                  key="quiz-expanded"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15 }}
+                <div
                   onClick={(e) => e.stopPropagation()}
                   className="absolute inset-0 w-full h-full overflow-hidden select-none bg-slate-900 z-20"
                 >
@@ -1282,9 +1271,8 @@ export default function SrsUnifiedHubPage() {
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>Thu gọn</span>
                   </button>
-                </motion.div>
+                </div>
               )}
-            </AnimatePresence>
           </div>
         </div>
       </div>
