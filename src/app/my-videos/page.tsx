@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -16,6 +16,8 @@ import {
   Loader2,
   AlertTriangle,
   RotateCw,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { VideoStatusCard } from "@/components/video-management/video-status-card";
 import { ImportVideoModal } from "@/components/video/import-video-modal";
@@ -26,14 +28,141 @@ import {
 import {
   ImportedVideo,
   VideoFilterTab,
+  VideoProcessingStatus,
 } from "@/types/video-management";
+import { videoApi } from "@/api";
+import { LearnerVideoItem } from "@/types/video-api";
+
+function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
+  const thumbnailAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+
+  const rawThumbnail = thumbnailAsset?.storageKey || item.series?.thumbnailKey || "";
+  let thumbnail =
+    "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+  if (rawThumbnail.startsWith("http://") || rawThumbnail.startsWith("https://")) {
+    thumbnail = rawThumbnail;
+  }
+
+  let mappedStatus: VideoProcessingStatus = "pending_review";
+  const statusLower = item.status?.toLowerCase() || "";
+  if (["approved", "published", "completed", "ready"].includes(statusLower)) {
+    mappedStatus = "approved";
+  } else if (["rejected", "declined"].includes(statusLower)) {
+    mappedStatus = "rejected";
+  } else if (["processing", "encoding", "analyzing"].includes(statusLower)) {
+    mappedStatus = "processing";
+  } else if (["canceled", "cancelled"].includes(statusLower)) {
+    mappedStatus = "canceled";
+  } else {
+    mappedStatus = "pending_review";
+  }
+
+  const categoryName = item.contentCategory
+    ? item.contentCategory.name
+    : "Chưa phân loại";
+
+  const importedDate = item.createdAt
+    ? new Date(item.createdAt).toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      })
+    : "Mới đây";
+
+  const isUrl =
+    item.sourceType?.toLowerCase() === "url" ||
+    Boolean(item.sourceUrl && (item.sourceUrl.includes("youtube") || item.sourceUrl.includes("http")));
+
+  return {
+    id: item.id,
+    requestId: item.slug
+      ? `REQ-${item.slug.slice(0, 8).toUpperCase()}`
+      : `REQ-${item.id.slice(0, 8).toUpperCase()}`,
+    title: item.title || "Video không có tiêu đề",
+    japaneseTitle: item.contentCategory?.japaneseName || item.series?.japaneseName || undefined,
+    sourceUrl: item.sourceUrl,
+    sourceType: isUrl ? "url" : "upload",
+    fileName: !isUrl ? item.title : undefined,
+    thumbnail,
+    duration: item.duration || undefined,
+    category: categoryName,
+    description: item.description,
+    status: mappedStatus,
+    importedAt: importedDate,
+    processingStage:
+      mappedStatus === "pending_review"
+        ? "Đang chờ Curator kiểm tra & phê duyệt"
+        : mappedStatus === "approved"
+        ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+        : mappedStatus === "rejected"
+        ? "Yêu cầu bị từ chối kiểm duyệt"
+        : undefined,
+  };
+}
 
 export default function MyVideosPage() {
-  const [videos, setVideos] = useState<ImportedVideo[]>(MOCK_IMPORTED_VIDEOS);
+  const [videos, setVideos] = useState<ImportedVideo[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [pagination, setPagination] = useState({
+    pageNumber: 1,
+    totalPages: 1,
+    totalCount: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+
   const [statusFilter, setStatusFilter] = useState<VideoFilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  const fetchVideos = useCallback(async (page: number = 1, showRefreshSpinner = false) => {
+    if (showRefreshSpinner) {
+      setIsRefreshing(true);
+    } else {
+      setIsLoading(true);
+    }
+    setApiError(null);
+
+    try {
+      const data = await videoApi.getMyVideos({ pageNumber: page });
+      if (data && Array.isArray(data.items)) {
+        if (data.items.length > 0) {
+          const mapped = data.items.map(mapLearnerVideoToImportedVideo);
+          setVideos(mapped);
+        } else {
+          setVideos([]);
+        }
+        setPagination({
+          pageNumber: data.pageNumber || page,
+          totalPages: data.totalPages || 1,
+          totalCount: data.totalCount || 0,
+          hasNextPage: data.hasNextPage || false,
+          hasPreviousPage: data.hasPreviousPage || false,
+        });
+      } else {
+        setVideos([]);
+      }
+    } catch (err: any) {
+      console.error("Lỗi khi tải video từ /api/videos/me:", err);
+      setApiError("Không thể tải danh sách video từ server. Đang hiển thị dữ liệu mẫu dự phòng.");
+      // Fallback to mock data so UI remains interactive if server is not yet online
+      setVideos(MOCK_IMPORTED_VIDEOS);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchVideos(1);
+  }, [fetchVideos]);
 
   // Compute live stats
   const stats = useMemo(() => calculateVideoManagementStats(videos), [videos]);
@@ -214,15 +343,27 @@ export default function MyVideosPage() {
           </p>
         </div>
 
-        {/* Right CTA: Import video button */}
-        <button
-          type="button"
-          onClick={() => setIsImportModalOpen(true)}
-          className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-2 active:scale-98 transition-all shrink-0 cursor-pointer"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>Nhập video mới</span>
-        </button>
+        {/* Right CTA: Refresh and Import video button */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => fetchVideos(pagination.pageNumber, true)}
+            disabled={isLoading || isRefreshing}
+            title="Làm mới danh sách video"
+            className="h-11 w-11 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
+          >
+            <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsImportModalOpen(true)}
+            className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-2 active:scale-98 transition-all shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Nhập video mới</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Search Bar & Filter Controls */}
@@ -309,18 +450,83 @@ export default function MyVideosPage() {
         </div>
       </div>
 
+      {/* Thông báo lỗi nếu có */}
+      {apiError && (
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+            <span>{apiError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchVideos(pagination.pageNumber)}
+            className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition-all shrink-0 flex items-center gap-1 cursor-pointer active:scale-95"
+          >
+            <RotateCw className="w-3 h-3" />
+            <span>Thử lại</span>
+          </button>
+        </div>
+      )}
+
       {/* 4. List of Imported Videos */}
-      {filteredVideos.length > 0 ? (
+      {isLoading ? (
         <div className="space-y-4">
-          {filteredVideos.map((video) => (
-            <VideoStatusCard
-              key={video.id}
-              video={video}
-              onCancel={handleCancel}
-              onRetry={handleRetry}
-              onDelete={handleDelete}
-            />
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-2xs animate-pulse flex flex-col md:flex-row gap-4 sm:gap-5 items-start"
+            >
+              <div className="w-full md:w-56 lg:w-64 aspect-video rounded-2xl bg-slate-200 dark:bg-slate-800 shrink-0" />
+              <div className="flex-1 space-y-3 w-full py-1">
+                <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded-xl w-3/4" />
+                <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded-lg w-1/3" />
+                <div className="h-10 bg-slate-100 dark:bg-slate-800 rounded-xl w-full" />
+              </div>
+            </div>
           ))}
+        </div>
+      ) : filteredVideos.length > 0 ? (
+        <div className="space-y-4">
+          <div className="space-y-4">
+            {filteredVideos.map((video) => (
+              <VideoStatusCard
+                key={video.id}
+                video={video}
+                onCancel={handleCancel}
+                onRetry={handleRetry}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+
+          {/* Phân trang khi có nhiều hơn 1 trang */}
+          {pagination.totalPages > 1 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+              <span>
+                Tổng cộng {pagination.totalCount} video (Trang {pagination.pageNumber} / {pagination.totalPages})
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!pagination.hasPreviousPage || isLoading}
+                  onClick={() => fetchVideos(pagination.pageNumber - 1)}
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 disabled:opacity-40 disabled:cursor-not-allowed font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Trang trước</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!pagination.hasNextPage || isLoading}
+                  onClick={() => fetchVideos(pagination.pageNumber + 1)}
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 disabled:opacity-40 disabled:cursor-not-allowed font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95"
+                >
+                  <span>Trang sau</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         /* Empty State */
