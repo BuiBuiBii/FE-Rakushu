@@ -412,6 +412,53 @@ function SrsQuizContent() {
                 </div>
               </div>
 
+              {/* Thẻ chuyển sang câu tiếp theo / Hoàn thành (Cột trái sticky không cần cuộn) */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-3">
+                <button
+                  type="button"
+                  onClick={handleConfirmAndNext}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <span>
+                    {isLastQuestion && isAllAnswered
+                      ? "Hoàn thành & Xem kết quả"
+                      : "Câu tiếp theo"}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+
+                <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
+                  {isInstantPractice ? (
+                    historyMap[currentQuestion.id] ? (
+                      historyMap[currentQuestion.id].isCorrect ? (
+                        <span className="text-[#5B8267] dark:text-emerald-400 font-bold inline-flex items-center gap-1.5 justify-center">
+                          <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse shrink-0" />
+                          Đã trả lời đúng! Nhấn Enter để tiếp tục
+                        </span>
+                      ) : (
+                        <span className="text-amber-600 dark:text-amber-400 font-bold inline-flex items-center gap-1.5 justify-center">
+                          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                          Cần củng cố. Nhấn Enter để tiếp tục
+                        </span>
+                      )
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500">
+                        Chưa chọn đáp án (chọn đáp án hoặc bấm để bỏ qua câu)
+                      </span>
+                    )
+                  ) : selectedOptionId ? (
+                    <span className="text-[#5B8267] dark:text-emerald-400 font-bold inline-flex items-center gap-1.5 justify-center">
+                      <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse shrink-0" />
+                      Đã chọn đáp án (Nhấn Enter để tiếp tục)
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 dark:text-slate-500">
+                      Chưa chọn đáp án (có thể bấm để bỏ qua câu)
+                    </span>
+                  )}
+                </div>
+              </div>
+
               {/* Phím tắt nhanh hỗ trợ ở cột trái */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
                 <span className="font-bold text-slate-600 dark:text-slate-300 block text-[11px] uppercase tracking-wider">
@@ -468,52 +515,7 @@ function SrsQuizContent() {
                 />
               )}
 
-              {/* Action Bar: Next Question / Submit (Always Clickable) */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs flex items-center justify-between gap-3">
-                <div className="text-xs text-slate-500">
-                  {isInstantPractice ? (
-                    historyMap[currentQuestion.id] ? (
-                      historyMap[currentQuestion.id].isCorrect ? (
-                        <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
-                          Đã trả lời đúng! Xem giải thích hoặc nhấn Enter để tiếp tục
-                        </span>
-                      ) : (
-                        <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                          Đã trả lời (Cần củng cố). Xem phân tích AI hoặc nhấn Enter để tiếp tục
-                        </span>
-                      )
-                    ) : (
-                      <span className="text-slate-400 dark:text-slate-500">
-                        Chưa chọn đáp án (chọn 1 đáp án để xem giải thích ngay, hoặc bỏ qua)
-                      </span>
-                    )
-                  ) : selectedOptionId ? (
-                    <span className="text-[#5B8267] dark:text-emerald-400 font-bold flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse" />
-                      Đã chọn đáp án (Nhấn Enter để tiếp tục)
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 dark:text-slate-500">
-                      Chưa chọn đáp án (có thể bấm để bỏ qua câu)
-                    </span>
-                  )}
-                </div>
 
-                <button
-                  type="button"
-                  onClick={handleConfirmAndNext}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  <span>
-                    {isLastQuestion && isAllAnswered
-                      ? "Hoàn thành & Xem kết quả"
-                      : "Câu tiếp theo"}
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
             </div>
           </div>
         </div>

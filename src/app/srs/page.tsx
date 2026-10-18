@@ -738,15 +738,6 @@ export default function SrsUnifiedHubPage() {
                       </p>
                     </div>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleCloseFlashcardRadial}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Thu gọn</span>
-                  </button>
                 </div>
 
                 {/* ── CLOCKWISE RADIAL BLOOM ARENA (TRUE GEOMETRIC CIRCLE) ── */}
@@ -1118,9 +1109,6 @@ export default function SrsUnifiedHubPage() {
                     <div className="absolute top-0 right-0 w-[85%] sm:w-[75%] h-[50%] p-5 sm:p-6 pt-6 sm:pt-7 flex flex-col items-end text-right justify-between select-none">
                       <div className="space-y-1.5 max-w-[270px] sm:max-w-[320px]">
                         <div className="flex items-center gap-2 justify-end">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-emerald-500/25 text-emerald-300 border border-emerald-400/30">
-                            LỰA CHỌN 1
-                          </span>
                           <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-emerald-400 shrink-0">
                             <BrainCircuit className="w-4 h-4" />
                           </div>
@@ -1180,9 +1168,6 @@ export default function SrsUnifiedHubPage() {
                               <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0">
                                 <Sparkles className="w-3.5 h-3.5" />
                               </div>
-                              <span className="px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider bg-white/20 text-white border border-white/30">
-                                LỰA CHỌN 2
-                              </span>
                             </div>
 
                             <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight group-hover/choice2:text-emerald-200 transition-colors">
@@ -1295,16 +1280,7 @@ export default function SrsUnifiedHubPage() {
                     />
                   </svg>
 
-                  {/* ── NÚT THU GỌN GÓC TRÊN BÊN TRÁI ── */}
-                  <button
-                    type="button"
-                    onClick={handleCloseQuizRadial}
-                    className="absolute top-4 left-4 z-40 px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 text-xs font-bold shadow-md hover:bg-white dark:hover:bg-slate-900 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-                    title="Thu gọn thẻ Quiz"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Thu gọn</span>
-                  </button>
+
                 </div>
               )}
           </div>
