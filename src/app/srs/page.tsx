@@ -1164,8 +1164,8 @@ export default function SrsUnifiedHubPage() {
                     {/* Background Subtle Accent */}
                     <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
 
-                    {/* Content positioned in lower-left area (lowered to h-[42%] sm:h-[40%] and justify-end so text is never clipped by diagonal) */}
-                    <div className="absolute bottom-0 left-0 w-[85%] sm:w-[80%] h-[42%] sm:h-[40%] p-5 sm:p-6 pb-6 sm:pb-7 flex flex-col items-start text-left justify-end select-none">
+                    {/* Content positioned in lower-left area (balanced vertically in center: bottom-8 sm:bottom-12, not too high and not too low) */}
+                    <div className="absolute bottom-8 sm:bottom-12 left-0 w-[85%] sm:w-[80%] p-5 sm:p-6 flex flex-col items-start text-left select-none">
                       {!isSelectingPracticeMode ? (
                         // ── Sub-view 1: Overview of Ôn Quiz ──
                         <div className="space-y-2 max-w-[250px] sm:max-w-[275px]">
