@@ -348,18 +348,29 @@ export const storageApi = {
   },
 
   /**
-   * Tự động nhận diện dung lượng file để chọn giải pháp upload tối ưu:
-   * - File <= 20MB: Upload đơn (Single Presigned URL)
-   * - File > 20MB: Upload đa phần (Multipart Upload với chunking & concurrency)
+   * Tự động nhận diện loại file và dung lượng để chọn giải pháp upload tối ưu:
+   * - Đối với video (dù dung lượng nhỏ hay lớn): Luôn luôn xử lý qua Multipart Upload
+   *   để kích hoạt pipeline xử lý và chuyển mã video (transcode) trên máy chủ.
+   * - Đối với các tệp tin khác (ảnh bìa, tài liệu,...):
+   *     + Dung lượng <= 20MB: Upload đơn (Single Presigned URL)
+   *     + Dung lượng > 20MB: Upload đa phần (Multipart Upload với chunking)
    */
   smartUploadFile: async (
     file: File,
     options?: MultipartUploadOptions
   ): Promise<UploadFileResult> => {
+    // Nhận diện file video qua MIME type hoặc đuôi mở rộng
+    const isVideo =
+      file.type.startsWith("video/") ||
+      /\.(mp4|mkv|mov|webm|avi|flv|wmv|m4v|3gp|ts)$/i.test(file.name);
+
     const MULTIPART_THRESHOLD = 20 * 1024 * 1024; // 20MB
-    if (file.size > MULTIPART_THRESHOLD) {
+
+    // Đối với tệp video: Luôn xử lý qua Multipart dù nhỏ hay lớn
+    if (isVideo || file.size > MULTIPART_THRESHOLD) {
       return storageApi.uploadLargeFileMultipart(file, options);
     }
+
     return storageApi.uploadFile(file);
   },
 };

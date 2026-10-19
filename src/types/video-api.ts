@@ -73,6 +73,12 @@ export interface GetLearnerVideosParams {
   search?: string;
 }
 
+export type VideoSourceType =
+  | "Curated"
+  | "UploadedByLearner"
+  | "ImportedFromExternal"
+  | string;
+
 export interface CreateVideoRequest {
   slug?: string;
   title: string;
@@ -81,8 +87,9 @@ export interface CreateVideoRequest {
   contentCategoryId?: string;
   seriesId?: string;
   sortOrder?: number;
-  sourceType?: string;
+  sourceType?: VideoSourceType;
   sourceUrl?: string;
   storageKeyOfVideo?: string;
   storageKeyOfThumbnail?: string;
 }
+

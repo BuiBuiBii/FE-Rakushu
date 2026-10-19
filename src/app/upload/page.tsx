@@ -60,6 +60,111 @@ function toSlug(str: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+function formatToTimeSpan(dur: string): string {
+  const clean = (dur || "").trim();
+  if (!clean) return "00:00:00";
+  const parts = clean.split(":").map((p) => parseInt(p, 10) || 0);
+  if (parts.length === 1) {
+    const s = parts[0];
+    const hours = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const secs = s % 60;
+    return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+  if (parts.length === 2) {
+    // mm:ss -> hh:mm:ss (Ví dụ: 03:49 -> 00:03:49)
+    const [m, s] = parts;
+    const hours = Math.floor(m / 60);
+    const mins = m % 60;
+    return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  }
+  if (parts.length >= 3) {
+    const [h, m, s] = parts;
+    return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  }
+  return "00:00:00";
+}
+
+function parseApiError(err: any): string {
+  if (!err) return "Đã xảy ra lỗi không xác định.";
+
+  const response = err.response;
+  if (!response) {
+    return err.message || "Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối mạng!";
+  }
+
+  const status = response.status;
+  const statusText = response.statusText || "";
+  const data = response.data;
+
+  const header = `[HTTP ${status}${statusText ? ` - ${statusText}` : ""}]`;
+
+  if (!data) {
+    return `${header}: Máy chủ không trả về thông điệp chi tiết.`;
+  }
+
+  if (typeof data === "string" && data.trim()) {
+    return `${header}: ${data.trim()}`;
+  }
+
+  if (Array.isArray(data)) {
+    const list = data.map((item) => {
+      if (typeof item === "string") return `• ${item}`;
+      if (item && typeof item === "object") {
+        return `• ${item.description || item.message || item.error || JSON.stringify(item)}`;
+      }
+      return `• ${String(item)}`;
+    });
+    return `${header} Chi tiết các lỗi:\n\n${list.join("\n")}`;
+  }
+
+  if (typeof data === "object") {
+    // 1. Kiểm tra ASP.NET ValidationProblemDetails (errors dictionary: { Field: ["error 1", "error 2"] })
+    if (data.errors) {
+      if (typeof data.errors === "object" && !Array.isArray(data.errors)) {
+        const errorLines: string[] = [];
+        for (const [field, msgs] of Object.entries(data.errors)) {
+          if (Array.isArray(msgs)) {
+            errorLines.push(`• Trường '${field}': ${msgs.join("; ")}`);
+          } else if (typeof msgs === "string") {
+            errorLines.push(`• Trường '${field}': ${msgs}`);
+          } else {
+            errorLines.push(`• Trường '${field}': ${JSON.stringify(msgs)}`);
+          }
+        }
+        if (errorLines.length > 0) {
+          const titleMsg = data.title || "Dữ liệu gửi lên máy chủ không hợp lệ:";
+          return `${header}: ${titleMsg}\n\n${errorLines.join("\n")}`;
+        }
+      } else if (Array.isArray(data.errors)) {
+        const errorLines = data.errors.map((msg: any) => `• ${typeof msg === "string" ? msg : JSON.stringify(msg)}`);
+        return `${header}: ${data.title || "Dữ liệu không hợp lệ:"}\n\n${errorLines.join("\n")}`;
+      }
+    }
+
+    // 2. detail / message / title
+    const mainMsg = data.detail || data.message || data.title;
+    if (mainMsg && typeof mainMsg === "string") {
+      const otherKeys = Object.keys(data).filter(
+        (k) => !["type", "status", "traceId", "detail", "message", "title"].includes(k)
+      );
+      if (otherKeys.length > 0) {
+        const extra = otherKeys.map((k) => `• ${k}: ${JSON.stringify(data[k])}`).join("\n");
+        return `${header}: ${mainMsg}\n\nChi tiết:\n${extra}`;
+      }
+      return `${header}: ${mainMsg}`;
+    }
+
+    try {
+      return `${header}:\n${JSON.stringify(data, null, 2)}`;
+    } catch {
+      // ignore
+    }
+  }
+
+  return `${header}: Yêu cầu không hợp lệ (Bad Request).`;
+}
+
 const FALLBACK_CATEGORIES: ContentCategoryItem[] = [
   { id: "e1e2d832-8495-46aa-a39c-535dbe1c9001", code: "ENTERTAINMENT", name: "Anime & Giải trí", japaneseName: "アニメ・娯楽" },
   { id: "e1e2d832-8495-46aa-a39c-535dbe1c9002", code: "LEARNING", name: "Học tập & Tin tức NHK", japaneseName: "学習・NHKニュース" },
@@ -70,11 +175,9 @@ const FALLBACK_CATEGORIES: ContentCategoryItem[] = [
 ];
 
 const SOURCE_TYPES = [
-  { value: "Upload", label: "Tải lên trực tiếp (Learner Upload)" },
-  { value: "YouTube", label: "YouTube" },
-  { value: "NHK", label: "NHK News / Radio" },
-  { value: "Podcast", label: "Podcast / Audio Nhật" },
-  { value: "Other", label: "Khác" },
+  { value: "UploadedByLearner", label: "Tải lên trực tiếp bởi học viên (UploadedByLearner)" },
+  { value: "ImportedFromExternal", label: "Nhập từ nguồn bên ngoài (ImportedFromExternal - YouTube, URL...)" },
+  { value: "Curated", label: "Nội dung tuyển chọn (Curated)" },
 ];
 
 function extractVideoDuration(file: File): Promise<string> {
@@ -86,26 +189,20 @@ function extractVideoDuration(file: File): Promise<string> {
         window.URL.revokeObjectURL(video.src);
         const totalSecs = Math.round(video.duration);
         if (isNaN(totalSecs) || totalSecs <= 0) {
-          resolve("00:00");
+          resolve("00:00:00");
           return;
         }
         const hours = Math.floor(totalSecs / 3600);
         const mins = Math.floor((totalSecs % 3600) / 60);
         const secs = totalSecs % 60;
-        if (hours > 0) {
-          resolve(
-            `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
-          );
-        } else {
-          resolve(
-            `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
-          );
-        }
+        resolve(
+          `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
+        );
       };
-      video.onerror = () => resolve("00:00");
+      video.onerror = () => resolve("00:00:00");
       video.src = URL.createObjectURL(file);
     } catch {
-      resolve("00:00");
+      resolve("00:00:00");
     }
   });
 }
@@ -139,11 +236,11 @@ function UploadDetailsContent() {
   const [slug, setSlug] = useState<string>("");
   const [isSlugEditedManually, setIsSlugEditedManually] = useState<boolean>(false);
   const [description, setDescription] = useState<string>("");
-  const [duration, setDuration] = useState<string>("00:00");
+  const [duration, setDuration] = useState<string>("00:00:00");
   const [contentCategoryId, setContentCategoryId] = useState<string>("");
   const [seriesId, setSeriesId] = useState<string>("");
   const [sortOrder, setSortOrder] = useState<number>(0);
-  const [sourceType, setSourceType] = useState<string>("Upload");
+  const [sourceType, setSourceType] = useState<string>("UploadedByLearner");
   const [sourceUrl, setSourceUrl] = useState<string>("");
   const [thumbnailKey, setThumbnailKey] = useState<string>("");
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>("");
@@ -328,9 +425,9 @@ function UploadDetailsContent() {
     setTotalBytes(file.size);
     setStatusText("Đang khởi tạo phiên tải lên...");
 
-    // Tự động đo thời lượng video
+    // Tự động đo thời lượng video (định dạng hh:mm:ss)
     extractVideoDuration(file).then((dur) => {
-      if (dur && dur !== "00:00") {
+      if (dur && dur !== "00:00:00" && dur !== "00:00") {
         setDuration(dur);
       }
     });
@@ -498,19 +595,50 @@ function UploadDetailsContent() {
     setIsSubmitting(true);
     setSubmitError(null);
 
+    // Chuẩn hóa và làm sạch dữ liệu trước khi gửi để tránh lỗi 400 Bad Request
+    const formattedDuration = formatToTimeSpan(duration);
+    const finalThumbnailKey = (thumbnailKey && thumbnailKey.trim()) || videoKey; // Fallback sang videoKey nếu chưa upload ảnh bìa
+    const cleanDescription = description.trim() || title.trim();
+    const cleanSlug = (slug.trim() || toSlug(title)).toLowerCase();
+
+    // Xác thực GUID cho seriesId và contentCategoryId nếu có
+    const guidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+    const validSeriesId = seriesId.trim() && guidRegex.test(seriesId.trim()) ? seriesId.trim() : undefined;
+    const finalCategoryId = contentCategoryId.trim() && guidRegex.test(contentCategoryId.trim())
+      ? contentCategoryId.trim()
+      : (contentCategoryId.trim() || (categories.length > 0 ? categories[0].id : FALLBACK_CATEGORIES[0].id));
+
+    // Chuẩn hóa sourceType theo đúng enum backend VideoSource:
+    // Curated = 1, UploadedByLearner = 2, ImportedFromExternal = 3
+    let finalSourceType = sourceType;
+    if (sourceType === "Upload" || sourceType === "upload" || !sourceType) {
+      finalSourceType = "UploadedByLearner";
+    } else if (
+      sourceType === "YouTube" ||
+      sourceType === "NHK" ||
+      sourceType === "Podcast" ||
+      sourceType === "Other" ||
+      sourceType === "External" ||
+      sourceType === "url"
+    ) {
+      finalSourceType = "ImportedFromExternal";
+    }
+
     const payload: CreateVideoRequest = {
       title: title.trim(),
-      slug: slug.trim() || toSlug(title),
-      description: description.trim(),
-      duration: duration.trim() || "00:00",
-      contentCategoryId: contentCategoryId || undefined,
-      seriesId: seriesId.trim() || undefined,
+      slug: cleanSlug,
+      description: cleanDescription,
+      duration: formattedDuration,
+      contentCategoryId: finalCategoryId,
+      seriesId: validSeriesId,
       sortOrder: Number(sortOrder) || 0,
-      sourceType: sourceType || "Upload",
+      sourceType: finalSourceType,
       sourceUrl: sourceUrl.trim() || undefined,
       storageKeyOfVideo: videoKey,
-      storageKeyOfThumbnail: thumbnailKey || undefined,
+      storageKeyOfThumbnail: finalThumbnailKey,
     };
+
+    console.log("Submitting CreateVideoRequest payload:", payload);
 
     try {
       await videoApi.createVideo(payload);
@@ -523,13 +651,9 @@ function UploadDetailsContent() {
       }, 1200);
     } catch (err: any) {
       console.error("Lỗi khi gọi POST /api/videos:", err);
-      const errMsg =
-        err?.response?.data?.message ||
-        err?.response?.data?.title ||
-        err?.message ||
-        "Đăng tải video thất bại. Vui lòng kiểm tra lại thông tin!";
-      setSubmitError(errMsg);
-      alert(`Đăng tải thất bại: ${errMsg}`);
+      const detailedErrorMsg = parseApiError(err);
+      setSubmitError(detailedErrorMsg);
+      alert(`Đăng tải video thất bại!\n\n${detailedErrorMsg}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -1382,12 +1506,17 @@ function UploadDetailsContent() {
                   </div>
 
                   {submitError && (
-                    <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-3 text-xs">
-                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                      <div>
-                        <strong className="block font-bold">Không thể gửi video:</strong>
-                        <span>{submitError}</span>
+                    <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 space-y-2 text-xs">
+                      <div className="flex items-center gap-2 font-bold text-rose-700">
+                        <AlertCircle className="w-5 h-5 shrink-0" />
+                        <span>Không thể gửi video (Lỗi từ máy chủ):</span>
                       </div>
+                      <div className="p-3 bg-white/90 rounded-xl border border-rose-200 text-rose-950 font-mono text-[11px] whitespace-pre-wrap leading-relaxed overflow-x-auto shadow-inner">
+                        {submitError}
+                      </div>
+                      <p className="text-[11px] text-rose-600 italic">
+                        💡 Vui lòng quay lại bước 2 để điều chỉnh các trường thông tin được liệt kê ở trên rồi thử lại.
+                      </p>
                     </div>
                   )}
 
@@ -1426,7 +1555,7 @@ function UploadDetailsContent() {
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                           <span className="text-slate-500 text-[11px] block font-semibold">Thời lượng (duration):</span>
                           <span className="font-mono text-slate-900 font-bold block mt-0.5">
-                            {duration || "00:00"}
+                            {formatToTimeSpan(duration)}
                           </span>
                         </div>
                       </div>
@@ -1451,7 +1580,7 @@ function UploadDetailsContent() {
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                           <span className="text-slate-500 text-[11px] block font-semibold">Nguồn (sourceType):</span>
                           <p className="font-bold text-slate-900 mt-0.5 truncate">
-                            {sourceType}
+                            {SOURCE_TYPES.find((s) => s.value === sourceType)?.label || sourceType}
                           </p>
                         </div>
 
