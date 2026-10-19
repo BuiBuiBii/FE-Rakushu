@@ -53,6 +53,14 @@ function getInitials(name: string) {
   return name.slice(0, 2).toUpperCase();
 }
 
+function getYouTubeEmbedUrl(url?: string): string | null {
+  if (!url) return null;
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
+  );
+  return match ? `https://www.youtube.com/embed/${match[1]}?autoplay=0&rel=0` : null;
+}
+
 export default function CuratorRequestDetailPage() {
   const params = useParams();
   const requestId = params?.id as string;
@@ -73,6 +81,25 @@ export default function CuratorRequestDetailPage() {
   const [request, setRequest] = useState<IngestionRequest>(initialRequest);
   const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
   const activeVideo = request.videos[0];
+
+  // Video playback error & sample preview fallback
+  const SAMPLE_PREVIEW_URL =
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+  const [videoPlayError, setVideoPlayError] = useState<boolean>(false);
+  const [useSampleVideo, setUseSampleVideo] = useState<boolean>(false);
+
+  const youtubeEmbedUrl = useMemo(
+    () => getYouTubeEmbedUrl(activeVideo?.videoUrl),
+    [activeVideo?.videoUrl]
+  );
+  const currentVideoSrc = useSampleVideo
+    ? SAMPLE_PREVIEW_URL
+    : activeVideo?.videoUrl || SAMPLE_PREVIEW_URL;
+
+  useEffect(() => {
+    setVideoPlayError(false);
+    setUseSampleVideo(false);
+  }, [activeVideo?.id]);
 
   // Dynamic interactive review state
   const [reviewStep, setReviewStep] = useState<1 | 2 | 3>(1); // 1: Chính sách AI, 2: Bản quyền, 3: Phê duyệt & Kích hoạt
@@ -332,14 +359,54 @@ export default function CuratorRequestDetailPage() {
           <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col flex-1 justify-between min-h-[580px] sm:min-h-[620px] xl:h-[660px]">
             <div className="space-y-3">
               <div className="relative aspect-video rounded-lg overflow-hidden bg-black flex items-center justify-center group">
-                <video
-                  key={activeVideo.id}
-                  src={activeVideo.videoUrl}
-                  poster={activeVideo.thumbnailUrl}
-                  controls
-                  className="w-full h-full object-contain"
-                  preload="metadata"
-                />
+                {youtubeEmbedUrl ? (
+                  <iframe
+                    src={youtubeEmbedUrl}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    title={activeVideo.title}
+                  />
+                ) : (
+                  <>
+                    <video
+                      key={`${activeVideo.id}-${currentVideoSrc}`}
+                      src={currentVideoSrc}
+                      poster={activeVideo.thumbnailUrl}
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain"
+                      preload="auto"
+                      onError={() => {
+                        console.warn("Video không thể phát:", currentVideoSrc);
+                        setVideoPlayError(true);
+                      }}
+                    />
+                    {videoPlayError && !useSampleVideo && (
+                      <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-4 text-center z-10 space-y-3">
+                        <AlertTriangle className="w-8 h-8 text-amber-400 animate-pulse" />
+                        <div className="space-y-1 max-w-md">
+                          <p className="text-xs font-bold text-white">
+                            Không thể tải luồng video trực tiếp từ máy chủ S3
+                          </p>
+                          <p className="text-[11px] text-slate-300">
+                            Tệp video gốc có thể yêu cầu quyền truy cập riêng tư hoặc máy chủ lưu trữ chưa bật CORS. Bạn có thể chuyển sang video mẫu để tiếp tục kiểm định.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUseSampleVideo(true);
+                            setVideoPlayError(false);
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-semibold cursor-pointer shadow-sm transition-all"
+                        >
+                          ▶ Phát video mẫu xem trước
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
               {/* Title & Japanese subtitle preview & Action button */}

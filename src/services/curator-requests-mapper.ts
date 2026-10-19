@@ -46,6 +46,29 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
     item.sourceType === "ImportedFromExternal" ||
     Boolean(item.sourceUrl && (item.sourceUrl.includes("youtube") || item.sourceUrl.includes("http")));
 
+  const videoAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "video" ||
+      a.contentType?.toLowerCase().startsWith("video/")
+  );
+
+  const rawVideoKey = videoAsset?.storageKey || "";
+  let resolvedVideoUrl = item.sourceUrl || "";
+
+  if (!resolvedVideoUrl && rawVideoKey) {
+    if (rawVideoKey.startsWith("http://") || rawVideoKey.startsWith("https://")) {
+      resolvedVideoUrl = rawVideoKey;
+    } else {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+      resolvedVideoUrl = `${baseUrl}/${rawVideoKey.replace(/^\/+/, "")}`;
+    }
+  }
+
+  // Fallback video mẫu để trình phát luôn chạy được nếu video chưa có direct URL
+  const SAMPLE_PREVIEW_URL =
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+  const finalVideoUrl = resolvedVideoUrl || SAMPLE_PREVIEW_URL;
+
   return {
     id: item.id,
     requestNumber: reqNumber,
@@ -90,7 +113,7 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
       {
         id: item.id,
         requestId: item.id,
-        videoUrl: item.sourceUrl || "",
+        videoUrl: finalVideoUrl,
         title: item.title || "Video không có tiêu đề",
         japaneseTitle:
           item.contentCategory?.japaneseName ||

@@ -54,10 +54,21 @@ function toSlug(str: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[đĐ]/g, "d")
-    .replace(/([^0-9a-z-\s])/g, "")
-    .replace(/\s+/g, "-")
+    .replace(/[_\s]+/g, "-")
+    .replace(/([^0-9a-z-])/g, "")
     .replace(/-+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function generateVideoSlug(titleStr: string, fullNameStr?: string): string {
+  const baseTitleSlug = toSlug(titleStr || "");
+  const userSlug = toSlug(fullNameStr || "");
+
+  if (!baseTitleSlug) return "";
+  if (userSlug) {
+    return `${userSlug}/${baseTitleSlug}`;
+  }
+  return baseTitleSlug;
 }
 
 function formatToTimeSpan(dur: string): string {
@@ -233,8 +244,10 @@ function UploadDetailsContent() {
 
   // Form states mapping theo đúng schema POST /api/videos
   const [title, setTitle] = useState<string>("");
-  const [slug, setSlug] = useState<string>("");
+  const [videoSlug, setVideoSlug] = useState<string>("");
   const [isSlugEditedManually, setIsSlugEditedManually] = useState<boolean>(false);
+  const [userFullName, setUserFullName] = useState<string>("");
+  const [userSlug, setUserSlug] = useState<string>("");
   const [description, setDescription] = useState<string>("");
   const [duration, setDuration] = useState<string>("00:00:00");
   const [contentCategoryId, setContentCategoryId] = useState<string>("");
@@ -312,6 +325,28 @@ function UploadDetailsContent() {
     };
   }, []);
 
+  // Tải thông tin người dùng từ Profile API để lấy full name cố định
+  useEffect(() => {
+    let isMounted = true;
+    const fetchUserProfile = async () => {
+      try {
+        const res = await profileApi.getProfile<any>();
+        if (!isMounted || !res) return;
+        const name = res.fullName || res.name || (res.email ? res.email.split("@")[0] : "");
+        if (name) {
+          setUserFullName(name);
+          setUserSlug(toSlug(name));
+        }
+      } catch (err) {
+        console.warn("Không thể tải thông tin người dùng cho slug:", err);
+      }
+    };
+    fetchUserProfile();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   useEffect(() => {
     return () => {
       if (abortControllerRef.current) {
@@ -332,7 +367,7 @@ function UploadDetailsContent() {
         setFileName(qName);
         const cleanName = qName.replace(/\.[^/.]+$/, "");
         setTitle(cleanName);
-        setSlug(toSlug(cleanName));
+        setVideoSlug(toSlug(cleanName));
       }
       if (qSize) setFileSize(parseInt(qSize, 10) || 0);
       setActiveStep(2);
@@ -341,7 +376,7 @@ function UploadDetailsContent() {
       setFileName("");
       setFileSize(0);
       setTitle("");
-      setSlug("");
+      setVideoSlug("");
       setDescription("");
       setDuration("00:00");
       setThumbnailKey("");
@@ -357,11 +392,11 @@ function UploadDetailsContent() {
     }
   }, [searchParams]);
 
-  // Tự động sinh slug khi title thay đổi nếu người dùng chưa sửa slug thủ công
+  // Tự động sinh videoSlug khi title thay đổi nếu người dùng chưa sửa slug thủ công
   const handleTitleChange = (val: string) => {
     setTitle(val);
     if (!isSlugEditedManually) {
-      setSlug(toSlug(val));
+      setVideoSlug(toSlug(val));
     }
   };
 
@@ -432,7 +467,7 @@ function UploadDetailsContent() {
 
     const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
     setTitle(cleanTitle);
-    setSlug(toSlug(cleanTitle));
+    setVideoSlug(toSlug(cleanTitle));
 
     // Đo thời lượng video cục bộ
     extractVideoDuration(file).then((dur) => {
@@ -622,7 +657,9 @@ function UploadDetailsContent() {
       const formattedDuration = formatToTimeSpan(duration);
       const finalThumbnailKey = (activeThumbnailKey && activeThumbnailKey.trim()) || activeVideoKey;
       const cleanDescription = description.trim() || title.trim();
-      const cleanSlug = (slug.trim() || toSlug(title)).toLowerCase();
+      const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
+      const currentUserSlug = (userSlug || toSlug(userFullName) || "user").toLowerCase();
+      const cleanSlug = `${currentUserSlug}/${currentVideoSlug}`;
 
       // Xác thực GUID cho seriesId và contentCategoryId nếu có
       const guidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -1224,30 +1261,41 @@ function UploadDetailsContent() {
                         type="button"
                         onClick={() => {
                           setIsSlugEditedManually(false);
-                          setSlug(toSlug(title));
+                          setVideoSlug(toSlug(title));
                         }}
                         className="text-[11px] text-[#5B8267] hover:underline font-semibold"
                       >
                         Tự động sinh từ tiêu đề
                       </button>
                     </div>
-                    <div className="flex items-center gap-1 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-                      <span className="text-xs text-slate-400 font-mono select-none">
+                    <div className="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                      <span className="text-xs text-slate-400 font-mono select-none whitespace-nowrap">
                         rakushu.jp/video/
                       </span>
+                      {/* Tên người dùng làm xám, không thể sửa, mặc định lấy full name của user */}
+                      <span
+                        className="inline-flex items-center text-xs font-mono font-medium text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded border border-slate-300/70 select-none cursor-not-allowed whitespace-nowrap"
+                        title="Tên người dùng cố định theo họ tên tài khoản của bạn"
+                      >
+                        {userSlug || "user"}
+                      </span>
+                      <span className="text-xs text-slate-400 font-mono select-none font-bold">
+                        /
+                      </span>
+                      {/* Chỉ cho phép nhập/sửa slug của video */}
                       <input
                         type="text"
-                        value={slug}
+                        value={videoSlug}
                         onChange={(e) => {
                           setIsSlugEditedManually(true);
-                          setSlug(e.target.value);
+                          setVideoSlug(toSlug(e.target.value));
                         }}
-                        placeholder="duong-dan-bai-hoc-slug"
-                        className="w-full bg-transparent text-xs font-mono font-medium text-slate-800 focus:outline-none"
+                        placeholder="ten-video-slug"
+                        className="w-full bg-transparent text-xs font-mono font-medium text-slate-800 focus:outline-none placeholder:text-slate-400"
                       />
                     </div>
                     <span className="text-[11px] text-slate-400 block">
-                      Slug định danh duy nhất cho đường dẫn xem video của bạn.
+                      Tên người dùng được cố định để tránh trùng lặp. Bạn chỉ cần tùy chỉnh đường dẫn cho video bài học.
                     </span>
                   </div>
 
@@ -1611,7 +1659,7 @@ function UploadDetailsContent() {
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                           <span className="text-slate-500 text-[11px] block font-semibold">Định danh URL (slug):</span>
                           <span className="font-mono text-slate-900 font-bold block mt-0.5 truncate">
-                            {slug || toSlug(title)}
+                            {`${userSlug || toSlug(userFullName) || "user"}/${videoSlug || toSlug(title)}`}
                           </span>
                         </div>
 
