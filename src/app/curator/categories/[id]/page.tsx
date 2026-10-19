@@ -38,8 +38,10 @@ import {
   loadCategoriesFromStorage,
   getCategoryByIdOrCode,
   updateCategoryInStorage,
+  mapBackendCategoryToWithPolicies,
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
+import { contentCategoryApi } from "@/api";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 
 // ─── Color & Icon Presets (Synchronized with new/page.tsx) ───────────────────
@@ -134,31 +136,93 @@ export default function CategoryDetailPage() {
     setTimeout(() => setToastMsg(null), 3500);
   };
 
-  // ── Load Category by Identifier ──
+  // ── Load Category by Identifier (GET /api/content-categories/{id}) ──
   useEffect(() => {
     if (!categoryIdentifier) return;
-    setIsLoading(true);
+    let isCancelled = false;
 
-    const found = getCategoryByIdOrCode(categoryIdentifier);
-    if (found) {
-      setCategory(found);
-      setCode(found.code);
-      setNameJa(found.nameJa);
-      setNameVi(found.nameVi);
-      setDescription(found.description || "");
-      setBadgeColor(found.badgeColor || "#5B8267");
-      setIcon(found.icon || "🎬");
-      setStatus(found.status || "active");
-      setPolicies(found.policies || []);
-      // Infer linguistic domain based on prompt/name
-      if (found.code === "news") setLinguisticDomain("formal");
-      else if (found.code === "business") setLinguisticDomain("business");
-      else if (found.code === "vlog") setLinguisticDomain("casual");
-      else setLinguisticDomain("media");
-    } else {
-      setCategory(null);
+    async function loadData() {
+      setIsLoading(true);
+      const localCache = loadCategoriesFromStorage();
+      const localFound = getCategoryByIdOrCode(categoryIdentifier);
+
+      try {
+        // 1. Try GET /api/content-categories/{id}
+        const apiData = await contentCategoryApi.getById(categoryIdentifier);
+        if (!isCancelled && apiData && apiData.id) {
+          const merged = mapBackendCategoryToWithPolicies(apiData, localCache);
+          setCategory(merged);
+          setCode(merged.code);
+          setNameJa(merged.nameJa);
+          setNameVi(merged.nameVi);
+          setDescription(merged.description || "");
+          setBadgeColor(merged.badgeColor || "#5B8267");
+          setIcon(merged.icon || "🎬");
+          setStatus(merged.status || "active");
+          setPolicies(merged.policies || []);
+          if (merged.code === "news") setLinguisticDomain("formal");
+          else if (merged.code === "business") setLinguisticDomain("business");
+          else if (merged.code === "vlog") setLinguisticDomain("casual");
+          else setLinguisticDomain("media");
+          setIsLoading(false);
+          return;
+        }
+      } catch (err) {
+        console.warn(`GET /api/content-categories/${categoryIdentifier} failed, checking slug/storage fallback:`, err);
+        // 2. If ID lookup failed (e.g. identifier was a slug), try getBySlug
+        try {
+          const slugData = await contentCategoryApi.getBySlug(categoryIdentifier);
+          if (!isCancelled && slugData && slugData.id) {
+            const merged = mapBackendCategoryToWithPolicies(slugData, localCache);
+            setCategory(merged);
+            setCode(merged.code);
+            setNameJa(merged.nameJa);
+            setNameVi(merged.nameVi);
+            setDescription(merged.description || "");
+            setBadgeColor(merged.badgeColor || "#5B8267");
+            setIcon(merged.icon || "🎬");
+            setStatus(merged.status || "active");
+            setPolicies(merged.policies || []);
+            if (merged.code === "news") setLinguisticDomain("formal");
+            else if (merged.code === "business") setLinguisticDomain("business");
+            else if (merged.code === "vlog") setLinguisticDomain("casual");
+            else setLinguisticDomain("media");
+            setIsLoading(false);
+            return;
+          }
+        } catch {
+          // Ignore slug error, fallback to local storage
+        }
+      }
+
+      // 3. Fallback to local storage
+      if (!isCancelled) {
+        if (localFound) {
+          setCategory(localFound);
+          setCode(localFound.code);
+          setNameJa(localFound.nameJa);
+          setNameVi(localFound.nameVi);
+          setDescription(localFound.description || "");
+          setBadgeColor(localFound.badgeColor || "#5B8267");
+          setIcon(localFound.icon || "🎬");
+          setStatus(localFound.status || "active");
+          setPolicies(localFound.policies || []);
+          if (localFound.code === "news") setLinguisticDomain("formal");
+          else if (localFound.code === "business") setLinguisticDomain("business");
+          else if (localFound.code === "vlog") setLinguisticDomain("casual");
+          else setLinguisticDomain("media");
+        } else {
+          setCategory(null);
+        }
+        setIsLoading(false);
+      }
     }
-    setIsLoading(false);
+
+    loadData();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [categoryIdentifier]);
 
   const handleCopySlug = () => {
