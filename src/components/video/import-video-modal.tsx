@@ -218,8 +218,8 @@ export function ImportVideoModal({
   };
 
   const modalContent = (
-    <div className="fixed inset-0 z-[9999] w-screen h-screen bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fadeIn">
-      <div className="relative w-full max-w-4xl bg-[#1f1f1f] border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col text-white transition-all">
+    <div className="fixed inset-0 z-[9999] w-screen h-screen bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fadeIn">
+      <div className="relative w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col text-slate-900 transition-all">
         {/* Input file ẩn */}
         <input
           ref={fileInputRef}
@@ -230,21 +230,21 @@ export function ImportVideoModal({
         />
 
         {/* 1. Modal Header: Logo Rakushu + Tiêu đề + Trợ giúp & Đóng */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 shrink-0">
           <div className="flex items-center gap-3">
-            {/* Thay logo YouTube sang Logo của Rakushu */}
+            {/* Logo Rakushu */}
             <div className="w-7 h-7 shrink-0">
               <LogoIcon className="w-full h-full" />
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
               Tải video lên
             </h2>
           </div>
 
-          <div className="flex items-center gap-2 text-zinc-400">
+          <div className="flex items-center gap-2 text-slate-400">
             <button
               type="button"
-              className="p-1.5 rounded-full hover:bg-zinc-800 hover:text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-full hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
               title="Trợ giúp"
             >
               <HelpCircle className="w-5 h-5" />
@@ -254,26 +254,26 @@ export function ImportVideoModal({
               onClick={onClose}
               disabled={isUploading}
               aria-label="Đóng"
-              className="p-1.5 rounded-full hover:bg-zinc-800 hover:text-white transition-colors cursor-pointer disabled:opacity-40"
+              className="p-1.5 rounded-full hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer disabled:opacity-40"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* 2. Modal Body: Giao diện chuẩn YouTube Studio (không điền thông tin lên) */}
+        {/* 2. Modal Body */}
         <div className="p-6 sm:p-10">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             {/* Cột trái: Hướng dẫn các bước */}
             <div className="md:col-span-5 space-y-5">
               <div>
-                <span className="text-xs font-bold text-sky-400 uppercase tracking-widest block mb-2">
+                <span className="text-xs font-bold text-sky-600 uppercase tracking-widest block mb-2">
                   Bắt đầu sáng tạo
                 </span>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight mb-2.5">
+                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight mb-2.5">
                   Chia sẻ video của bạn
                 </h3>
-                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
                   Thêm tệp video để bắt đầu. Bạn có thể bổ sung thông tin và chọn người xem ở bước tiếp theo.
                 </p>
               </div>
@@ -281,14 +281,14 @@ export function ImportVideoModal({
               <div className="space-y-4 pt-1">
                 {/* Step 01 */}
                 <div className="flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-full border border-sky-400 text-sky-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-full border border-sky-500 text-sky-600 bg-sky-50 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                     01
                   </div>
                   <div>
-                    <strong className="text-sm font-bold text-white block">
+                    <strong className="text-sm font-bold text-slate-900 block">
                       Chọn video
                     </strong>
-                    <span className="text-xs text-zinc-400 block mt-0.5">
+                    <span className="text-xs text-slate-500 block mt-0.5">
                       Tải một tệp từ thiết bị của bạn.
                     </span>
                   </div>
@@ -296,14 +296,14 @@ export function ImportVideoModal({
 
                 {/* Step 02 */}
                 <div className="flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-full border border-zinc-700 text-zinc-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-full border border-slate-300 text-slate-400 bg-slate-50 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                     02
                   </div>
                   <div>
-                    <strong className="text-sm font-bold text-zinc-300 block">
+                    <strong className="text-sm font-bold text-slate-700 block">
                       Thêm chi tiết
                     </strong>
-                    <span className="text-xs text-zinc-500 block mt-0.5">
+                    <span className="text-xs text-slate-400 block mt-0.5">
                       Đặt tiêu đề và mô tả dễ tìm.
                     </span>
                   </div>
@@ -311,14 +311,14 @@ export function ImportVideoModal({
 
                 {/* Step 03 */}
                 <div className="flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-full border border-zinc-700 text-zinc-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-full border border-slate-300 text-slate-400 bg-slate-50 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                     03
                   </div>
                   <div>
-                    <strong className="text-sm font-bold text-zinc-300 block">
+                    <strong className="text-sm font-bold text-slate-700 block">
                       Chọn người xem
                     </strong>
-                    <span className="text-xs text-zinc-500 block mt-0.5">
+                    <span className="text-xs text-slate-400 block mt-0.5">
                       Video mới bắt đầu ở chế độ riêng tư.
                     </span>
                   </div>
@@ -334,32 +334,32 @@ export function ImportVideoModal({
                 onDrop={handleDrop}
                 className={`relative border-2 border-dashed rounded-2xl p-8 sm:p-12 flex flex-col items-center justify-center text-center transition-all ${
                   isDragging
-                    ? "border-sky-500 bg-sky-500/10 scale-[1.01]"
-                    : "border-zinc-700/80 hover:border-zinc-600 bg-[#161616]/70"
+                    ? "border-sky-500 bg-sky-50/70 scale-[1.01]"
+                    : "border-slate-300 hover:border-slate-400 bg-slate-50/80 hover:bg-slate-50"
                 }`}
               >
                 {isUploading ? (
                   /* Trạng thái đang tải lên */
                   <div className="w-full max-w-sm space-y-4 py-4 animate-fadeIn">
-                    <div className="w-20 h-20 rounded-full bg-zinc-800/90 flex items-center justify-center text-sky-400 mx-auto shadow-inner relative">
+                    <div className="w-20 h-20 rounded-full bg-slate-100 flex items-center justify-center text-sky-500 mx-auto shadow-inner relative">
                       {isCompleted ? (
-                        <CheckCircle2 className="w-10 h-10 text-emerald-400 animate-in zoom-in-75 duration-200" />
+                        <CheckCircle2 className="w-10 h-10 text-emerald-500 animate-in zoom-in-75 duration-200" />
                       ) : (
-                        <Loader2 className="w-9 h-9 animate-spin text-sky-400" />
+                        <Loader2 className="w-9 h-9 animate-spin text-sky-500" />
                       )}
                     </div>
 
                     <div className="space-y-1">
-                      <h4 className="text-sm sm:text-base font-bold text-white truncate px-2">
+                      <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate px-2">
                         {selectedFile?.name}
                       </h4>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-slate-500">
                         {formatBytes(uploadedBytes)} / {formatBytes(totalBytes)} ({uploadProgress}%)
                       </p>
                     </div>
 
                     {/* Thanh Progress Bar */}
-                    <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
                       <div
                         className={`h-full transition-all duration-300 rounded-full ${
                           isCompleted ? "bg-emerald-500" : "bg-gradient-to-r from-sky-500 to-[#5B8267]"
@@ -368,12 +368,12 @@ export function ImportVideoModal({
                       />
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-zinc-400 pt-1">
-                      <span className="font-medium text-emerald-400">{statusText}</span>
+                    <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                      <span className="font-medium text-emerald-600">{statusText}</span>
                       <button
                         type="button"
                         onClick={handleCancelUpload}
-                        className="text-xs text-rose-400 hover:underline cursor-pointer"
+                        className="text-xs text-rose-500 hover:underline cursor-pointer"
                       >
                         Hủy tải lên
                       </button>
@@ -382,11 +382,11 @@ export function ImportVideoModal({
                 ) : uploadError ? (
                   /* Trạng thái lỗi tải lên */
                   <div className="w-full max-w-sm space-y-3 py-4 animate-fadeIn">
-                    <div className="w-16 h-16 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto">
+                    <div className="w-16 h-16 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-500 mx-auto">
                       <AlertCircle className="w-8 h-8" />
                     </div>
-                    <h4 className="text-sm font-bold text-white">Tải lên thất bại</h4>
-                    <p className="text-xs text-rose-400 px-2">{uploadError}</p>
+                    <h4 className="text-sm font-bold text-slate-900">Tải lên thất bại</h4>
+                    <p className="text-xs text-rose-600 px-2">{uploadError}</p>
                     <div className="flex items-center justify-center gap-3 pt-2">
                       <button
                         type="button"
@@ -402,7 +402,7 @@ export function ImportVideoModal({
                           setUploadError(null);
                           setSelectedFile(null);
                         }}
-                        className="px-4 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300 transition-all cursor-pointer"
+                        className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition-all cursor-pointer"
                       >
                         Chọn tệp khác
                       </button>
@@ -411,21 +411,21 @@ export function ImportVideoModal({
                 ) : (
                   /* Trạng thái ban đầu: Kéo thả và Chọn tệp */
                   <>
-                    <div className="w-24 h-24 rounded-full bg-zinc-800/80 flex items-center justify-center text-zinc-300 mb-6 shadow-inner">
-                      <Upload className="w-9 h-9 text-zinc-300" strokeWidth={2.2} />
+                    <div className="w-24 h-24 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 mb-6 shadow-xs">
+                      <Upload className="w-9 h-9 text-slate-600" strokeWidth={2.2} />
                     </div>
 
-                    <h4 className="text-base sm:text-lg font-bold text-white mb-1.5">
+                    <h4 className="text-base sm:text-lg font-bold text-slate-900 mb-1.5">
                       Kéo và thả video vào đây
                     </h4>
-                    <p className="text-xs text-zinc-400 mb-6 max-w-xs">
+                    <p className="text-xs text-slate-500 mb-6 max-w-xs">
                       Tệp vẫn nằm trên thiết bị cho đến khi bạn tải lên.
                     </p>
 
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-6 py-2.5 rounded-full bg-white text-zinc-950 font-bold text-xs sm:text-sm hover:bg-zinc-200 transition-all active:scale-95 cursor-pointer shadow-md"
+                      className="px-6 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer shadow-md"
                     >
                       Chọn tệp
                     </button>
@@ -437,20 +437,20 @@ export function ImportVideoModal({
         </div>
 
         {/* 3. Modal Footer: Điều khoản dịch vụ & Trạng thái */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-6 sm:px-8 py-3.5 border-t border-zinc-800/80 text-[11px] text-zinc-500 bg-[#1a1a1a]/40">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-6 sm:px-8 py-3.5 border-t border-slate-200 text-[11px] text-slate-500 bg-slate-50/60">
           <div>
             Khi tải video lên, bạn xác nhận rằng nội dung tuân thủ{" "}
-            <a href="#" className="text-sky-400 hover:underline">
+            <a href="#" className="text-sky-600 hover:underline font-medium">
               Điều khoản dịch vụ
             </a>{" "}
             và{" "}
-            <a href="#" className="text-sky-400 hover:underline">
+            <a href="#" className="text-sky-600 hover:underline font-medium">
               Nguyên tắc cộng đồng
             </a>
             .
           </div>
 
-          <div className="text-zinc-400 font-mono shrink-0">
+          <div className="text-slate-500 font-mono shrink-0">
             {selectedFile ? selectedFile.name : "Chưa có tệp được chọn"}
           </div>
         </div>
