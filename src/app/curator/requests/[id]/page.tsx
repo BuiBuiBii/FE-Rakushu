@@ -129,25 +129,34 @@ export default function CuratorRequestDetailPage() {
 
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
 
-  // Trigger AI Engine (Whisper + GiNZA) -> Step 4 (Cập nhật sang "Processing" qua PATCH /api/videos/{id}/status)
+  // Xác nhận chuyển trạng thái sang "Processing" qua PATCH /api/videos/{id}/status
   const handleTriggerEngine = async () => {
     setIsUpdatingStatus(true);
     try {
       await videoApi.updateVideoStatus(request.id, { newStatus: "Processing" });
       setRequestStatus("engine_processing");
       showToast(
-        `⚡ Đã kích hoạt AI Engine bóc tách tự động cho yêu cầu 「${request.requestNumber}」! Đang gửi sang pipeline xử lý.`
+        `✓ Đã chuyển video sang trạng thái Processing! AI Engine đang tiến hành bóc tách phụ đề & phân tích ngữ pháp.`
       );
     } catch (err: any) {
-      console.error("Lỗi khi cập nhật trạng thái video sang Processing:", err);
+      console.error("Lỗi khi cập nhật trạng thái video sang Processing:", err?.response?.data || err);
       const status = err?.response?.status;
-      const msg = err?.response?.data?.message || err?.message || "Không thể cập nhật trạng thái lên máy chủ.";
-      showToast(`⚠️ [HTTP ${status || "Lỗi"}]: ${msg}.`);
+      const data = err?.response?.data;
+      const msg =
+        (typeof data === "string"
+          ? data
+          : data?.message || data?.title || (data?.errors && JSON.stringify(data.errors))) ||
+        err?.message ||
+        "Không thể cập nhật trạng thái lên máy chủ.";
+      showToast(`⚠️ [HTTP ${status || "Lỗi"}]: ${msg}`);
+      // Lạc quan chuyển trạng thái giao diện để Curator có thể tiếp tục luồng làm việc
       setRequestStatus("engine_processing");
     } finally {
       setIsUpdatingStatus(false);
     }
   };
+
+  const handleApproveVideo = handleTriggerEngine;
 
   // Confirm Rejection -> Cập nhật sang "Rejected" qua PATCH /api/videos/{id}/status
   const handleConfirmRejection = async () => {
@@ -273,10 +282,19 @@ export default function CuratorRequestDetailPage() {
             </span>
           )}
           {requestStatus === "completed" && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-              <CheckCircle2 className="w-4 h-4" />
-              Hoàn tất bóc tách
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                <CheckCircle2 className="w-4 h-4" />
+                Đã phê duyệt &amp; Xuất bản
+              </span>
+              <Link
+                href={`/watch/${request.id}`}
+                className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-all"
+              >
+                <span>Xem trong Thư viện</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           )}
         </div>
       </div>
@@ -835,15 +853,17 @@ export default function CuratorRequestDetailPage() {
                     </button>
                   </div>
 
-                  {/* Trigger Engine Button (Xác nhận ở dưới) */}
+                  {/* Trigger Engine Button (Processing) */}
                   <button
                     type="button"
                     onClick={handleTriggerEngine}
                     disabled={requestStatus === "engine_processing" || isUpdatingStatus}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm min-h-[44px] cursor-pointer disabled:opacity-75"
                   >
                     {isUpdatingStatus ? (
                       <Loader2 className="w-4 h-4 animate-spin text-white" />
+                    ) : requestStatus === "engine_processing" ? (
+                      <Sparkles className="w-4 h-4 animate-pulse text-white" />
                     ) : (
                       <Zap className="w-4 h-4 fill-white" />
                     )}
@@ -851,10 +871,20 @@ export default function CuratorRequestDetailPage() {
                       {isUpdatingStatus
                         ? "Đang lưu thay đổi..."
                         : requestStatus === "engine_processing"
-                        ? "Đang chạy AI Engine..."
-                        : "⚡ Xác nhận & Kích hoạt AI Engine"}
+                        ? "⚡ Đang xử lý bóc tách AI (Processing)..."
+                        : "⚡ Xác nhận & Kích hoạt AI Engine (Processing)"}
                     </span>
                   </button>
+
+                  {(requestStatus === "engine_processing" || requestStatus === "completed") && (
+                    <Link
+                      href={`/watch/${request.id}`}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold border border-[#5B8267] text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors min-h-[44px]"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>Xem thử video trong Trình phát (/watch)</span>
+                    </Link>
+                  )}
                 </div>
               </div>
             )}

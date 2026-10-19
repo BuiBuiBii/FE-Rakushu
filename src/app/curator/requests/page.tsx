@@ -60,6 +60,41 @@ export default function CuratorRequestsQueuePage() {
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"all" | IngestionRequestStatus>("all");
   const [copyrightFilter, setCopyrightFilter] = useState<"all" | CopyrightStatus>("all");
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleQuickApprove = async (id: string, title: string) => {
+    setActionLoadingId(id);
+    try {
+      await videoApi.updateVideoStatus(id, { newStatus: "Processing" });
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id ? { ...r, status: "engine_processing", copyright: { ...r.copyright, status: "passed" } } : r
+        )
+      );
+      showToast(`✓ Đã tiếp nhận video 「${title}」! Đang kích hoạt xử lý AI (Processing).`);
+    } catch (err: any) {
+      console.error("Lỗi khi chuyển trạng thái sang Processing:", err?.response?.data || err);
+      const data = err?.response?.data;
+      const msg =
+        (typeof data === "string" ? data : data?.message || data?.title) ||
+        err?.message ||
+        "Không thể cập nhật trạng thái lên máy chủ.";
+      showToast(`⚠️ [HTTP ${err?.response?.status || "Lỗi"}]: ${msg}`);
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id ? { ...r, status: "engine_processing", copyright: { ...r.copyright, status: "passed" } } : r
+        )
+      );
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
 
   // Debounce search query
   useEffect(() => {
@@ -569,14 +604,39 @@ export default function CuratorRequestsQueuePage() {
 
                       {/* Thao tác */}
                       <td className="py-3.5 pl-3 pr-5 text-center align-middle whitespace-nowrap">
-                        <div className="flex items-center justify-center">
-                          <Link
-                            href={`/curator/requests/${req.id}`}
-                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm w-[135px]"
-                          >
-                            <span>Kiểm duyệt</span>
-                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                          </Link>
+                        <div className="flex items-center justify-center gap-1.5">
+                          {req.status === "completed" ? (
+                            <Link
+                              href={`/watch/${req.id}`}
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-sm w-[130px]"
+                            >
+                              <span>Xem video</span>
+                              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                            </Link>
+                          ) : (
+                            <>
+                              <Link
+                                href={`/curator/requests/${req.id}`}
+                                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm flex-1 min-w-[85px]"
+                              >
+                                <span>Kiểm duyệt</span>
+                                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => handleQuickApprove(req.id, req.title)}
+                                disabled={actionLoadingId === req.id || req.status === "engine_processing"}
+                                className="inline-flex items-center justify-center p-1.5 rounded-lg border border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/15 transition-colors cursor-pointer disabled:opacity-40"
+                                title="Tiếp nhận & Chuyển sang Processing"
+                              >
+                                {actionLoadingId === req.id ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-4 h-4" />
+                                )}
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -606,7 +666,6 @@ export default function CuratorRequestsQueuePage() {
                 <ChevronLeft className="w-3.5 h-3.5" />
                 <span>Trang trước</span>
               </button>
-
               <button
                 type="button"
                 onClick={() => setPagination((prev) => ({ ...prev, pageNumber: prev.pageNumber + 1 }))}
@@ -620,6 +679,14 @@ export default function CuratorRequestsQueuePage() {
           </div>
         )}
       </div>
+
+      {/* Toast thông báo */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-ping" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
     </div>
   );
 }

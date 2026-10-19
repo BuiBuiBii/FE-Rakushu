@@ -9,6 +9,8 @@ import { VideoPlayer } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { cn } from "@/lib/utils";
+import { videoApi } from "@/api";
+import { LearnerVideoItem } from "@/types/video-api";
 
 interface WatchPageProps {
   params: {
@@ -23,8 +25,50 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2"); // Default active: 05:34
   const [selectedToken, setSelectedToken] = useState<WordToken | null>(null);
   const [activeTab, setActiveTab] = useState<WatchTabType>("transcript");
+  const [realVideo, setRealVideo] = useState<LearnerVideoItem | null>(null);
 
-  const video = MOCK_WATCH_VIDEO;
+  // Fetch real video from backend API if available
+  useEffect(() => {
+    let isMounted = true;
+    if (params.videoId && params.videoId !== "vid-01") {
+      videoApi
+        .getVideoById(params.videoId)
+        .then((res) => {
+          if (isMounted && res) {
+            setRealVideo(res);
+          }
+        })
+        .catch((err) => {
+          console.warn("Không thể tải chi tiết video từ API:", err);
+        });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [params.videoId]);
+
+  const video = useMemo(() => {
+    if (!realVideo) return MOCK_WATCH_VIDEO;
+
+    const thumbAsset = realVideo.mediaAssets?.find(
+      (a) =>
+        a.mediaType?.toLowerCase() === "thumbnail" ||
+        a.contentType?.toLowerCase().startsWith("image/")
+    );
+    const rawThumb = thumbAsset?.storageKey || realVideo.series?.thumbnailKey || "";
+    let thumbnail = MOCK_WATCH_VIDEO.thumbnail;
+    if (rawThumb.startsWith("http://") || rawThumb.startsWith("https://")) {
+      thumbnail = rawThumb;
+    }
+
+    return {
+      ...MOCK_WATCH_VIDEO,
+      id: realVideo.id,
+      title: realVideo.title || MOCK_WATCH_VIDEO.title,
+      duration: realVideo.duration || MOCK_WATCH_VIDEO.duration,
+      thumbnail,
+    };
+  }, [realVideo]);
 
   // Gentle initial skeleton load transition
   useEffect(() => {

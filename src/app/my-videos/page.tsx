@@ -99,11 +99,13 @@ function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
     processingStage:
       mappedStatus === "pending_review"
         ? "Đang chờ Curator kiểm tra & phê duyệt"
-        : mappedStatus === "approved"
-          ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
-          : mappedStatus === "rejected"
-            ? "Yêu cầu bị từ chối kiểm duyệt"
-            : undefined,
+        : mappedStatus === "processing"
+          ? "AI Engine đang xử lý bóc tách phụ đề & ngữ pháp"
+          : mappedStatus === "approved"
+            ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+            : mappedStatus === "rejected"
+              ? "Yêu cầu bị từ chối kiểm duyệt"
+              : undefined,
   };
 }
 
