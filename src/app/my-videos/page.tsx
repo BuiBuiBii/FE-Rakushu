@@ -20,7 +20,6 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { VideoStatusCard } from "@/components/video-management/video-status-card";
-import { ImportVideoModal } from "@/components/video/import-video-modal";
 import {
   MOCK_IMPORTED_VIDEOS,
   calculateVideoManagementStats,
@@ -120,7 +119,6 @@ export default function MyVideosPage() {
   const [statusFilter, setStatusFilter] = useState<VideoFilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const fetchVideos = useCallback(async (page: number = 1, showRefreshSpinner = false) => {
     if (showRefreshSpinner) {
@@ -355,14 +353,13 @@ export default function MyVideosPage() {
             <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsImportModalOpen(true)}
+          <Link
+            href="/upload"
             className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-2 active:scale-98 transition-all shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             <span>Nhập video mới</span>
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -558,23 +555,15 @@ export default function MyVideosPage() {
                 Đặt lại bộ lọc
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setIsImportModalOpen(true)}
-              className="px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-bold shadow-xs active:scale-98 transition-all"
+            <Link
+              href="/upload"
+              className="px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-bold shadow-xs active:scale-98 transition-all inline-block"
             >
               + Nhập video ngay
-            </button>
+            </Link>
           </div>
         </div>
       )}
-
-      {/* 5. Import Video Modal */}
-      <ImportVideoModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onSubmit={handleImportSubmit}
-      />
     </div>
   );
 }

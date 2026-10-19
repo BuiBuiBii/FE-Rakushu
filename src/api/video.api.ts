@@ -58,4 +58,18 @@ export const videoApi = {
     );
     return response.data;
   },
+
+  /**
+   * 5. POST /api/videos (Learner, Curator)
+   * Đăng tải và tạo mới video vào hệ thống
+   */
+  createVideo: async (
+    payload: import("@/types/video-api").CreateVideoRequest
+  ): Promise<LearnerVideoItem> => {
+    const response = await axiosClient.post<LearnerVideoItem>(
+      "/api/videos",
+      payload
+    );
+    return response.data;
+  },
 };

@@ -72,3 +72,17 @@ export interface GetLearnerVideosParams {
   status?: string;
   search?: string;
 }
+
+export interface CreateVideoRequest {
+  slug?: string;
+  title: string;
+  description?: string;
+  duration?: string;
+  contentCategoryId?: string;
+  seriesId?: string;
+  sortOrder?: number;
+  sourceType?: string;
+  sourceUrl?: string;
+  storageKeyOfVideo?: string;
+  storageKeyOfThumbnail?: string;
+}
