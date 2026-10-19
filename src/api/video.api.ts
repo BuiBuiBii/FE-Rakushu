@@ -3,6 +3,8 @@ import {
   GetLearnerVideosResponse,
   GetLearnerVideosParams,
   LearnerVideoItem,
+  UpdateVideoRequest,
+  UpdateVideoStatusRequest,
 } from "@/types/video-api";
 
 export const videoApi = {
@@ -79,6 +81,32 @@ export const videoApi = {
    */
   deleteVideo: async (id: string): Promise<void> => {
     await axiosClient.delete(`/api/videos/${id}`);
+  },
+
+  /**
+   * 7. PUT /api/videos/{id} (Learner, Curator)
+   * Cập nhật thông tin cơ bản của video (Title, Description, ContentCategoryId, SeriesId, SortOrder)
+   */
+  updateVideo: async (
+    id: string,
+    payload: UpdateVideoRequest
+  ): Promise<LearnerVideoItem> => {
+    const response = await axiosClient.put<LearnerVideoItem>(
+      `/api/videos/${id}`,
+      payload
+    );
+    return response.data;
+  },
+
+  /**
+   * 8. PATCH /api/videos/{id}/status (Curator)
+   * Cập nhật trạng thái video (chỉ dành cho Curator). Xác thực chuyển đổi trạng thái hợp lệ.
+   */
+  updateVideoStatus: async (
+    id: string,
+    payload: UpdateVideoStatusRequest
+  ): Promise<void> => {
+    await axiosClient.patch(`/api/videos/${id}/status`, payload);
   },
 };
 

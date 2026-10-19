@@ -20,6 +20,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { VideoStatusCard } from "@/components/video-management/video-status-card";
+import { EditVideoModal } from "@/components/video-management/edit-video-modal";
 import {
   MOCK_IMPORTED_VIDEOS,
   calculateVideoManagementStats,
@@ -66,10 +67,10 @@ function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
 
   const importedDate = item.createdAt
     ? new Date(item.createdAt).toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })
     : "Mới đây";
 
   const isUrl =
@@ -92,14 +93,17 @@ function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
     description: item.description,
     status: mappedStatus,
     importedAt: importedDate,
+    contentCategoryId: item.contentCategory?.id,
+    seriesId: item.series?.id,
+    sortOrder: item.sortOrder || 0,
     processingStage:
       mappedStatus === "pending_review"
         ? "Đang chờ Curator kiểm tra & phê duyệt"
         : mappedStatus === "approved"
-        ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
-        : mappedStatus === "rejected"
-        ? "Yêu cầu bị từ chối kiểm duyệt"
-        : undefined,
+          ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+          : mappedStatus === "rejected"
+            ? "Yêu cầu bị từ chối kiểm duyệt"
+            : undefined,
   };
 }
 
@@ -211,11 +215,43 @@ export default function MyVideosPage() {
   }, [videos, statusFilter, categoryFilter, searchQuery]);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingVideo, setEditingVideo] = useState<ImportedVideo | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
+  };
+
+  const handleEdit = (video: ImportedVideo) => {
+    setEditingVideo(video);
+  };
+
+  const handleEditSuccess = (updated: {
+    id: string;
+    title: string;
+    description?: string;
+    category: string;
+    contentCategoryId?: string;
+    seriesId?: string;
+    sortOrder?: number;
+  }) => {
+    setVideos((prev) =>
+      prev.map((v) =>
+        v.id === updated.id
+          ? {
+            ...v,
+            title: updated.title,
+            description: updated.description,
+            category: updated.category,
+            contentCategoryId: updated.contentCategoryId,
+            seriesId: updated.seriesId,
+            sortOrder: updated.sortOrder,
+          }
+          : v
+      )
+    );
+    showToast("🎉 Đã cập nhật thông tin bài học thành công!");
   };
 
   // Handler: Cancel processing or pending review
@@ -434,8 +470,8 @@ export default function MyVideosPage() {
             type="button"
             onClick={() => setStatusFilter("all")}
             className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${statusFilter === "all"
-                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900"
               }`}
           >
             Tất cả ({stats.total})
@@ -444,8 +480,8 @@ export default function MyVideosPage() {
             type="button"
             onClick={() => setStatusFilter("pending_review")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "pending_review"
-                ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
-                : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
+              ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
+              : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
               }`}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -455,8 +491,8 @@ export default function MyVideosPage() {
             type="button"
             onClick={() => setStatusFilter("approved")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "approved"
-                ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25"
-                : "bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/30 hover:bg-emerald-100"
+              ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25"
+              : "bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/30 hover:bg-emerald-100"
               }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -466,8 +502,8 @@ export default function MyVideosPage() {
             type="button"
             onClick={() => setStatusFilter("rejected")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "rejected"
-                ? "bg-rose-600 text-white shadow-2xs shadow-rose-600/25"
-                : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/30 hover:bg-rose-100"
+              ? "bg-rose-600 text-white shadow-2xs shadow-rose-600/25"
+              : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/30 hover:bg-rose-100"
               }`}
           >
             <XCircle className="w-3.5 h-3.5" />
@@ -521,6 +557,7 @@ export default function MyVideosPage() {
                 onCancel={handleCancel}
                 onRetry={handleRetry}
                 onDelete={handleDelete}
+                onEdit={handleEdit}
                 isDeleting={deletingId === video.id}
               />
             ))}
@@ -594,6 +631,14 @@ export default function MyVideosPage() {
           </div>
         </div>
       )}
+
+      {/* Modal Chỉnh Sửa Thông Tin Video */}
+      <EditVideoModal
+        isOpen={Boolean(editingVideo)}
+        video={editingVideo}
+        onClose={() => setEditingVideo(null)}
+        onSuccess={handleEditSuccess}
+      />
 
       {/* Toast Notification */}
       {toastMessage && (

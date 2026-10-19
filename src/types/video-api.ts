@@ -69,8 +69,12 @@ export interface GetLearnerVideosResponse {
 export interface GetLearnerVideosParams {
   pageNumber?: number;
   pageSize?: number;
+  searchKey?: string;
+  search?: string; // fallback alias
+  contentCategoryId?: string;
+  seriesId?: string;
+  userId?: string;
   status?: string;
-  search?: string;
 }
 
 export type VideoSourceType =
@@ -92,4 +96,27 @@ export interface CreateVideoRequest {
   storageKeyOfVideo?: string;
   storageKeyOfThumbnail?: string;
 }
+
+export interface UpdateVideoRequest {
+  title: string;
+  description?: string;
+  contentCategoryId?: string;
+  seriesId?: string;
+  sortOrder?: number;
+}
+
+export type VideoStatusType =
+  | "Draft"
+  | "Pending"
+  | "Approved"
+  | "Rejected"
+  | "Published"
+  | "Processing"
+  | string;
+
+export interface UpdateVideoStatusRequest {
+  newStatus: VideoStatusType;
+}
+
+
 

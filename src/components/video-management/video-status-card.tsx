@@ -17,6 +17,7 @@ import {
   FileVideo,
   ExternalLink,
   Loader2,
+  Edit3,
 } from "lucide-react";
 import { ImportedVideo } from "@/types/video-management";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
@@ -26,6 +27,7 @@ interface VideoStatusCardProps {
   onCancel?: (id: string) => void;
   onRetry?: (id: string) => void;
   onDelete?: (id: string) => void;
+  onEdit?: (video: ImportedVideo) => void;
   isDeleting?: boolean;
 }
 
@@ -34,6 +36,7 @@ export function VideoStatusCard({
   onCancel,
   onRetry,
   onDelete,
+  onEdit,
   isDeleting = false,
 }: VideoStatusCardProps) {
   const isApproved = video.status === "approved" || video.status === "completed";
@@ -252,6 +255,15 @@ export function VideoStatusCard({
                 <button
                   type="button"
                   disabled={isDeleting}
+                  onClick={() => onEdit?.(video)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Chỉnh sửa thông tin video"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
                   onClick={() => onDelete?.(video.id)}
                   className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
                   title="Xóa video khỏi danh sách"
@@ -272,6 +284,15 @@ export function VideoStatusCard({
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Hủy yêu cầu</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => onEdit?.(video)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Chỉnh sửa thông tin video"
+                >
+                  <Edit3 className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
@@ -301,6 +322,15 @@ export function VideoStatusCard({
                 <button
                   type="button"
                   disabled={isDeleting}
+                  onClick={() => onEdit?.(video)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Chỉnh sửa thông tin video"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
                   onClick={() => onDelete?.(video.id)}
                   className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
                   title="Xóa video bị từ chối này"
@@ -321,6 +351,15 @@ export function VideoStatusCard({
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Thử lại</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => onEdit?.(video)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Chỉnh sửa thông tin video"
+                >
+                  <Edit3 className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
