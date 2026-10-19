@@ -244,6 +244,7 @@ function UploadDetailsContent() {
   const [sourceUrl, setSourceUrl] = useState<string>("");
   const [thumbnailKey, setThumbnailKey] = useState<string>("");
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>("");
+  const [selectedThumbnailFile, setSelectedThumbnailFile] = useState<File | null>(null);
   const [isUploadingThumbnail, setIsUploadingThumbnail] = useState<boolean>(false);
 
   // Additional Learner features
@@ -400,122 +401,116 @@ function UploadDetailsContent() {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(async (blob) => {
+      canvas.toBlob((blob) => {
         if (!blob) return;
         const file = new File([blob], `thumb-${Date.now()}.jpg`, { type: "image/jpeg" });
-        showToast("Đang lưu khung hình video làm ảnh bìa...");
-        await handleThumbnailUpload(file);
+        setSelectedThumbnailFile(file);
+        setThumbnailPreviewUrl(URL.createObjectURL(file));
+        setThumbnailKey("");
+        showToast("Đã trích xuất khung hình video làm ảnh bìa!");
       }, "image/jpeg", 0.92);
     } catch (err) {
       console.warn("Lỗi khi chụp khung hình:", err);
     }
   };
 
-  // Upload video file
-  const uploadVideoFile = async (file: File) => {
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
+  // 1. Khi chọn hoặc kéo thả tệp video ở bước 1:
+  // CHỈ lưu trữ tệp, đọc metadata (tên, dung lượng, thời lượng, tiêu đề),
+  // KHÔNG gọi presignUrl hay multipart upload tại đây!
+  const handleSelectVideoFile = (file: File) => {
+    if (!file.type.startsWith("video/") && !/\.(mp4|mkv|mov|webm|avi)$/i.test(file.name)) {
+      alert("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).");
+      return;
+    }
 
     setSelectedFile(file);
-    setIsUploading(true);
-    setIsCompleted(false);
+    setFileName(file.name);
+    setFileSize(file.size);
+    setVideoKey(""); // Chưa upload S3
     setUploadError(null);
-    setUploadProgress(0);
-    setUploadedBytes(0);
-    setTotalBytes(file.size);
-    setStatusText("Đang khởi tạo phiên tải lên...");
+    setIsCompleted(false);
 
-    // Tự động đo thời lượng video (định dạng hh:mm:ss)
+    const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+    setTitle(cleanTitle);
+    setSlug(toSlug(cleanTitle));
+
+    // Đo thời lượng video cục bộ
     extractVideoDuration(file).then((dur) => {
       if (dur && dur !== "00:00:00" && dur !== "00:00") {
         setDuration(dur);
       }
     });
 
-    try {
-      const result = await storageApi.smartUploadFile(file, {
-        concurrency: 4,
-        signal: controller.signal,
-        onProgress: (percent, uploaded, total) => {
-          setUploadProgress(percent);
-          setUploadedBytes(uploaded);
-          setTotalBytes(total);
-          setStatusText(
-            percent === 100
-              ? "Đang hoàn tất ghép file trên máy chủ..."
-              : `Đang tải lên (${percent}%)...`
-          );
-        },
-      });
-
-      setIsCompleted(true);
-      setStatusText("Tải lên hoàn thành!");
-
-      const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
-      setVideoKey(result.key);
-      setFileName(file.name);
-      setFileSize(file.size);
-      setTitle(cleanTitle);
-      setSlug(toSlug(cleanTitle));
-
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem(
-          "rakushu_uploaded_video",
-          JSON.stringify({
-            key: result.key,
-            name: file.name,
-            size: file.size,
-            type: file.type || "video/mp4",
-          })
-        );
-      }
-
-      showToast("Tải video lên thành công! Đang chuyển sang bước điền thông tin...");
-
-      setTimeout(() => {
-        setIsUploading(false);
-        setActiveStep(2);
-      }, 700);
-    } catch (err: any) {
-      if (err?.name === "AbortError" || controller.signal.aborted) {
-        setUploadError("Bạn đã hủy phiên tải lên video.");
-      } else {
-        console.error("Lỗi khi tải video lên S3:", err);
-        setUploadError(
-          err?.response?.data?.message ||
-          err?.message ||
-          "Tải video thất bại. Vui lòng thử lại!"
-        );
-      }
-      setIsUploading(false);
-    }
+    showToast("Đã chọn video! Đang chuyển sang bước điền thông tin...");
+    setTimeout(() => {
+      setActiveStep(2);
+    }, 400);
   };
 
-  // Upload thumbnail
-  const handleThumbnailUpload = async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      alert("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP).");
-      return;
-    }
-
+  // Tải ảnh bìa lên S3 (Chỉ chạy khi ấn xác nhận ở bước 3)
+  const performUploadThumbnailFile = async (file: File): Promise<string> => {
     setIsUploadingThumbnail(true);
+    setStatusText("Đang tải ảnh bìa lên S3...");
     try {
       const res = await storageApi.smartUploadFile(file);
       setThumbnailKey(res.key);
-      setThumbnailPreviewUrl(URL.createObjectURL(file));
-      showToast("Tải ảnh bìa (Thumbnail) thành công!");
-    } catch (err: any) {
-      console.error("Lỗi khi tải thumbnail lên:", err);
-      alert(err?.response?.data?.message || err?.message || "Tải ảnh bìa thất bại.");
+      return res.key;
     } finally {
       setIsUploadingThumbnail(false);
     }
   };
 
+  // Tải video lên S3 qua Presigned URL & Multipart (Chỉ chạy khi ấn xác nhận ở bước 3)
+  const performUploadVideoFile = async (file: File): Promise<string> => {
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setIsUploading(true);
+    setIsCompleted(false);
+    setUploadError(null);
+    setUploadProgress(0);
+    setUploadedBytes(0);
+    setTotalBytes(file.size);
+    setStatusText("Đang xin URL tải lên và khởi tạo phiên tải (Multipart)...");
+
+    const result = await storageApi.smartUploadFile(file, {
+      concurrency: 4,
+      signal: controller.signal,
+      onProgress: (percent, uploaded, total) => {
+        setUploadProgress(percent);
+        setUploadedBytes(uploaded);
+        setTotalBytes(total);
+        setStatusText(
+          percent === 100
+            ? "Đang hoàn tất ghép các phần trên máy chủ (Complete Multipart)..."
+            : `Đang tải video lên S3 (${percent}%)...`
+        );
+      },
+    });
+
+    setIsCompleted(true);
+    setStatusText("Tải video lên S3 hoàn thành!");
+    setVideoKey(result.key);
+
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem(
+        "rakushu_uploaded_video",
+        JSON.stringify({
+          key: result.key,
+          name: file.name,
+          size: file.size,
+          type: file.type || "video/mp4",
+        })
+      );
+    }
+
+    return result.key;
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      uploadVideoFile(file);
+      handleSelectVideoFile(file);
     }
     if (e.target) e.target.value = "";
   };
@@ -523,7 +518,14 @@ function UploadDetailsContent() {
   const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      handleThumbnailUpload(file);
+      if (!file.type.startsWith("image/")) {
+        alert("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP).");
+        return;
+      }
+      setSelectedThumbnailFile(file);
+      setThumbnailPreviewUrl(URL.createObjectURL(file));
+      setThumbnailKey("");
+      showToast("Đã chọn ảnh bìa!");
     }
     if (e.target) e.target.value = "";
   };
@@ -548,11 +550,7 @@ function UploadDetailsContent() {
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const file = e.dataTransfer.files[0];
-      if (file.type.startsWith("video/") || /\.(mp4|mkv|mov|webm|avi)$/i.test(file.name)) {
-        uploadVideoFile(file);
-      } else {
-        alert("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).");
-      }
+      handleSelectVideoFile(file);
     }
   };
 
@@ -561,15 +559,18 @@ function UploadDetailsContent() {
       abortControllerRef.current.abort();
     }
     setIsUploading(false);
+    setIsSubmitting(false);
     setIsCompleted(false);
-    setSelectedFile(null);
     setUploadProgress(0);
-    setStatusText("");
+    setStatusText("Đã hủy tải lên.");
+    showToast("Đã hủy quá trình tải lên video.");
   };
 
   const handleRetryUpload = () => {
-    if (selectedFile) {
-      uploadVideoFile(selectedFile);
+    if (activeStep === 3) {
+      handleSubmitVideo();
+    } else {
+      setActiveStep(3);
     }
   };
 
@@ -581,66 +582,87 @@ function UploadDetailsContent() {
     setTimeout(() => setCopiedKey(false), 2000);
   };
 
-  // Submit API POST /api/videos
+  // Submit API POST /api/videos:
+  // CHỈ TẠI ĐÂY (khi vào bước 3 và ấn xác nhận), presigned URL và multipart upload mới chạy!
   const handleSubmitVideo = async () => {
-    if (!title.trim()) {
-      alert("Vui lòng nhập tiêu đề cho video của bạn.");
+    if (!selectedFile && !videoKey) {
+      alert("Chưa có tệp video. Vui lòng quay lại bước 1 để chọn video.");
+      setActiveStep(1);
       return;
     }
-    if (!videoKey) {
-      alert("Chưa có thông tin video đã tải lên S3.");
+    if (!title.trim()) {
+      alert("Vui lòng nhập tiêu đề cho video của bạn.");
+      setActiveStep(2);
       return;
     }
 
     setIsSubmitting(true);
     setSubmitError(null);
 
-    // Chuẩn hóa và làm sạch dữ liệu trước khi gửi để tránh lỗi 400 Bad Request
-    const formattedDuration = formatToTimeSpan(duration);
-    const finalThumbnailKey = (thumbnailKey && thumbnailKey.trim()) || videoKey; // Fallback sang videoKey nếu chưa upload ảnh bìa
-    const cleanDescription = description.trim() || title.trim();
-    const cleanSlug = (slug.trim() || toSlug(title)).toLowerCase();
-
-    // Xác thực GUID cho seriesId và contentCategoryId nếu có
-    const guidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-    const validSeriesId = seriesId.trim() && guidRegex.test(seriesId.trim()) ? seriesId.trim() : undefined;
-    const finalCategoryId = contentCategoryId.trim() && guidRegex.test(contentCategoryId.trim())
-      ? contentCategoryId.trim()
-      : (contentCategoryId.trim() || (categories.length > 0 ? categories[0].id : FALLBACK_CATEGORIES[0].id));
-
-    // Chuẩn hóa sourceType theo đúng enum backend VideoSource:
-    // Curated = 1, UploadedByLearner = 2, ImportedFromExternal = 3
-    let finalSourceType = sourceType;
-    if (sourceType === "Upload" || sourceType === "upload" || !sourceType) {
-      finalSourceType = "UploadedByLearner";
-    } else if (
-      sourceType === "YouTube" ||
-      sourceType === "NHK" ||
-      sourceType === "Podcast" ||
-      sourceType === "Other" ||
-      sourceType === "External" ||
-      sourceType === "url"
-    ) {
-      finalSourceType = "ImportedFromExternal";
-    }
-
-    const payload: CreateVideoRequest = {
-      title: title.trim(),
-      slug: cleanSlug,
-      description: cleanDescription,
-      duration: formattedDuration,
-      contentCategoryId: finalCategoryId,
-      seriesId: validSeriesId,
-      sortOrder: Number(sortOrder) || 0,
-      sourceType: finalSourceType,
-      sourceUrl: sourceUrl.trim() || undefined,
-      storageKeyOfVideo: videoKey,
-      storageKeyOfThumbnail: finalThumbnailKey,
-    };
-
-    console.log("Submitting CreateVideoRequest payload:", payload);
+    let activeVideoKey = videoKey;
+    let activeThumbnailKey = thumbnailKey;
 
     try {
+      // 1. Tải thumbnail lên S3 nếu người dùng đã chọn ảnh bìa mới
+      if (selectedThumbnailFile && !activeThumbnailKey) {
+        activeThumbnailKey = await performUploadThumbnailFile(selectedThumbnailFile);
+      }
+
+      // 2. Tải video lên S3 qua Presigned URL / Multipart nếu chưa upload
+      if (!activeVideoKey && selectedFile) {
+        activeVideoKey = await performUploadVideoFile(selectedFile);
+      }
+
+      if (!activeVideoKey) {
+        throw new Error("Không lấy được khóa lưu trữ (storage key) của video sau khi tải lên.");
+      }
+
+      // 3. Chuẩn hóa và làm sạch dữ liệu trước khi gửi để tránh lỗi 400 Bad Request
+      setStatusText("Đang tạo video bài học và gửi kiểm duyệt...");
+      const formattedDuration = formatToTimeSpan(duration);
+      const finalThumbnailKey = (activeThumbnailKey && activeThumbnailKey.trim()) || activeVideoKey;
+      const cleanDescription = description.trim() || title.trim();
+      const cleanSlug = (slug.trim() || toSlug(title)).toLowerCase();
+
+      // Xác thực GUID cho seriesId và contentCategoryId nếu có
+      const guidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+      const validSeriesId = seriesId.trim() && guidRegex.test(seriesId.trim()) ? seriesId.trim() : undefined;
+      const finalCategoryId = contentCategoryId.trim() && guidRegex.test(contentCategoryId.trim())
+        ? contentCategoryId.trim()
+        : (contentCategoryId.trim() || (categories.length > 0 ? categories[0].id : FALLBACK_CATEGORIES[0].id));
+
+      // Chuẩn hóa sourceType theo đúng enum backend VideoSource:
+      // Curated = 1, UploadedByLearner = 2, ImportedFromExternal = 3
+      let finalSourceType = sourceType;
+      if (sourceType === "Upload" || sourceType === "upload" || !sourceType) {
+        finalSourceType = "UploadedByLearner";
+      } else if (
+        sourceType === "YouTube" ||
+        sourceType === "NHK" ||
+        sourceType === "Podcast" ||
+        sourceType === "Other" ||
+        sourceType === "External" ||
+        sourceType === "url"
+      ) {
+        finalSourceType = "ImportedFromExternal";
+      }
+
+      const payload: CreateVideoRequest = {
+        title: title.trim(),
+        slug: cleanSlug,
+        description: cleanDescription,
+        duration: formattedDuration,
+        contentCategoryId: finalCategoryId,
+        seriesId: validSeriesId,
+        sortOrder: Number(sortOrder) || 0,
+        sourceType: finalSourceType,
+        sourceUrl: sourceUrl.trim() || undefined,
+        storageKeyOfVideo: activeVideoKey,
+        storageKeyOfThumbnail: finalThumbnailKey,
+      };
+
+      console.log("Submitting CreateVideoRequest payload:", payload);
+
       await videoApi.createVideo(payload);
       showToast("🎉 Đăng tải và gửi video kiểm duyệt thành công!");
       if (typeof window !== "undefined") {
@@ -650,12 +672,18 @@ function UploadDetailsContent() {
         router.push("/my-videos");
       }, 1200);
     } catch (err: any) {
-      console.error("Lỗi khi gọi POST /api/videos:", err);
-      const detailedErrorMsg = parseApiError(err);
-      setSubmitError(detailedErrorMsg);
-      alert(`Đăng tải video thất bại!\n\n${detailedErrorMsg}`);
+      if (err?.name === "AbortError" || abortControllerRef.current?.signal.aborted) {
+        setUploadError("Bạn đã hủy phiên tải lên video.");
+        setStatusText("Đã hủy tải lên.");
+      } else {
+        console.error("Lỗi khi tải video hoặc gọi POST /api/videos:", err);
+        const detailedErrorMsg = parseApiError(err);
+        setSubmitError(detailedErrorMsg);
+        alert(`Đăng tải video thất bại!\n\n${detailedErrorMsg}`);
+      }
     } finally {
       setIsSubmitting(false);
+      setIsUploading(false);
     }
   };
 
@@ -714,7 +742,7 @@ function UploadDetailsContent() {
           )}
 
           {activeStep === 1 ? (
-            videoKey ? (
+            selectedFile || videoKey ? (
               <button
                 type="button"
                 onClick={() => setActiveStep(2)}
@@ -749,7 +777,7 @@ function UploadDetailsContent() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang gửi...</span>
+                  <span>{uploadProgress > 0 && uploadProgress < 100 ? `Đang tải (${uploadProgress}%)...` : "Đang gửi..."}</span>
                 </>
               ) : (
                 <>
@@ -790,7 +818,7 @@ function UploadDetailsContent() {
             >
               {activeStep > 1 ? <Check className="w-3 h-3 stroke-[3]" /> : "1"}
             </span>
-            <span className="truncate">1. Tải video lên</span>
+            <span className="truncate">1. Chọn video</span>
           </button>
 
           <ChevronRight className="w-4 h-4 text-slate-300 shrink-0 hidden sm:block" />
@@ -799,8 +827,8 @@ function UploadDetailsContent() {
           <button
             type="button"
             onClick={() => {
-              if (!videoKey) {
-                showToast("Vui lòng tải tệp video lên trước.");
+              if (!selectedFile && !videoKey) {
+                showToast("Vui lòng chọn tệp video trước.");
                 return;
               }
               setActiveStep(2);
@@ -835,8 +863,8 @@ function UploadDetailsContent() {
           <button
             type="button"
             onClick={() => {
-              if (!videoKey) {
-                showToast("Vui lòng tải tệp video lên trước.");
+              if (!selectedFile && !videoKey) {
+                showToast("Vui lòng chọn tệp video trước.");
                 return;
               }
               if (!title.trim()) {
@@ -1041,6 +1069,40 @@ function UploadDetailsContent() {
                               setSelectedFile(null);
                             }}
                             className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer"
+                          >
+                            Chọn video khác
+                          </button>
+                        </div>
+                      </div>
+                    ) : selectedFile ? (
+                      /* Trạng thái đã chọn tệp: sẵn sàng chuyển sang bước 2 */
+                      <div className="flex flex-col items-center justify-center space-y-4 py-3 animate-fadeIn">
+                        <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shadow-sm">
+                          <FileVideo className="w-8 h-8" />
+                        </div>
+
+                        <div className="space-y-1 text-center max-w-sm px-4">
+                          <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                            {selectedFile.name}
+                          </h4>
+                          <p className="text-xs text-slate-500">
+                            Dung lượng: {formatBytes(selectedFile.size)} • Sẵn sàng điền thông tin
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setActiveStep(2)}
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer"
+                          >
+                            <span>Tiếp tục điền thông tin</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="px-4 py-2.5 rounded-full border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-all cursor-pointer"
                           >
                             Chọn video khác
                           </button>
@@ -1279,14 +1341,15 @@ function UploadDetailsContent() {
                         </span>
                       </div>
 
-                      {thumbnailKey && (
+                      {(thumbnailKey || selectedThumbnailFile || thumbnailPreviewUrl) && (
                         <button
                           type="button"
                           onClick={() => {
                             setThumbnailKey("");
+                            setSelectedThumbnailFile(null);
                             setThumbnailPreviewUrl("");
                           }}
-                          className="text-[11px] text-rose-500 hover:text-rose-700 flex items-center gap-1 font-semibold"
+                          className="text-[11px] text-rose-500 hover:text-rose-700 flex items-center gap-1 font-semibold cursor-pointer"
                         >
                           <X className="w-3 h-3" />
                           <span>Gỡ ảnh bìa</span>
@@ -1304,7 +1367,7 @@ function UploadDetailsContent() {
                         }}
                         className={cn(
                           "aspect-video rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-4 transition-all cursor-pointer text-center",
-                          thumbnailKey
+                          thumbnailKey || selectedThumbnailFile
                             ? "border-[#5B8267]/40 bg-[#5B8267]/5"
                             : "border-slate-300 hover:border-slate-400 bg-slate-50 hover:bg-slate-100/70"
                         )}
@@ -1348,11 +1411,11 @@ function UploadDetailsContent() {
                         <span className="font-bold text-slate-700 text-[11px] uppercase tracking-wider">
                           Trạng thái ảnh bìa:
                         </span>
-                        {thumbnailKey ? (
+                        {thumbnailKey || selectedThumbnailFile ? (
                           <div className="space-y-1.5">
                             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
                               <Check className="w-3.5 h-3.5 stroke-[3]" />
-                              <span>Ảnh bìa đã sẵn sàng</span>
+                              <span>{thumbnailKey ? "Ảnh bìa đã tải lên" : "Ảnh bìa đã chọn"}</span>
                             </div>
                             <p className="text-[11px] text-slate-500">
                               Hình ảnh này sẽ được dùng làm ảnh đại diện cho bài học trên thư viện video.
@@ -1613,14 +1676,14 @@ function UploadDetailsContent() {
                           <span className="text-slate-500 text-[11px] font-semibold">Tệp video bài học:</span>
                           <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
                             <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                            <span>Đã tải lên sẵn sàng</span>
+                            <span>{videoKey ? "Đã lưu trên S3" : "Sẵn sàng tải lên S3"}</span>
                           </span>
                         </div>
 
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
                           <span className="text-slate-500 text-[11px] font-semibold">Ảnh bìa đại diện:</span>
                           <span className="font-bold text-slate-800 text-xs">
-                            {thumbnailKey ? "Ảnh bìa tùy chỉnh" : "Trích xuất từ video"}
+                            {thumbnailKey || selectedThumbnailFile ? "Ảnh bìa tùy chỉnh" : "Trích xuất từ video"}
                           </span>
                         </div>
                       </div>
@@ -1638,7 +1701,7 @@ function UploadDetailsContent() {
                         <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
                           <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                         </div>
-                        <p>Video đã được tải lên và lưu trữ an toàn, sẵn sàng đưa vào pipeline xử lý bài học.</p>
+                        <p>Tệp video và thông tin bài học sẽ được tải lên máy chủ bảo mật và đưa vào pipeline xử lý bài học.</p>
                       </div>
 
                       <div className="flex items-start gap-2.5">
@@ -1656,6 +1719,45 @@ function UploadDetailsContent() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Progress bar thời gian thực khi đang tải lên qua presigned URL / multipart */}
+                  {isSubmitting && (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#5B8267]/40 shadow-md space-y-3 animate-in fade-in duration-200">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#5B8267] shrink-0" />
+                          <span className="text-xs font-bold text-slate-800 truncate">
+                            {statusText || "Đang xử lý tải video lên máy chủ..."}
+                          </span>
+                        </div>
+                        <span className="text-xs font-mono font-bold text-[#5B8267] shrink-0">
+                          {uploadProgress}%
+                        </span>
+                      </div>
+
+                      <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden shadow-inner">
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-500 to-[#5B8267] transition-all duration-300 rounded-full"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>
+                          {uploadedBytes > 0 && totalBytes > 0
+                            ? `${formatBytes(uploadedBytes)} / ${formatBytes(totalBytes)}`
+                            : "Khởi tạo kết nối..."}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCancelUpload}
+                          className="text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
+                        >
+                          Hủy tải lên
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Nút hành động ở bước 3 */}
                   <div className="flex items-center justify-between gap-3 pt-2">
@@ -1677,12 +1779,16 @@ function UploadDetailsContent() {
                       {isSubmitting ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Đang gửi video kiểm duyệt...</span>
+                          <span>
+                            {uploadProgress > 0 && uploadProgress < 100
+                              ? `Đang tải lên S3 (${uploadProgress}%)...`
+                              : statusText || "Đang xử lý..."}
+                          </span>
                         </>
                       ) : (
                         <>
                           <Send className="w-4 h-4" />
-                          <span>Xác nhận &amp; Gửi video kiểm duyệt</span>
+                          <span>Xác nhận &amp; Tải lên gửi kiểm duyệt</span>
                         </>
                       )}
                     </button>
@@ -1701,9 +1807,7 @@ function UploadDetailsContent() {
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
-                    setSelectedFile(file);
-                    setFileName(file.name);
-                    setFileSize(file.size);
+                    handleSelectVideoFile(file);
                     showToast("Đã tải video vào trình phát xem trước!");
                   }
                   if (e.target) e.target.value = "";
