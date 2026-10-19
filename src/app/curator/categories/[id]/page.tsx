@@ -36,12 +36,17 @@ import type {
 } from "@/types/curator";
 import {
   loadCategoriesFromStorage,
+  saveCategoriesToStorage,
   getCategoryByIdOrCode,
   updateCategoryInStorage,
   mapBackendCategoryToWithPolicies,
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
 import { contentCategoryApi } from "@/api";
+import {
+  validateUpdateCategory,
+  type UpdateContentCategoryRequest,
+} from "@/types/content-category";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 
 // ─── Color & Icon Presets (Synchronized with new/page.tsx) ───────────────────
@@ -375,16 +380,33 @@ export default function CategoryDetailPage() {
     showToast("Đã đặt làm chính sách mặc định cho thể loại này!");
   };
 
-  // ── Save Master Category Changes ──
-  const handleSaveCategory = () => {
+  // ── Save Master Category Changes (PUT /api/content-categories/{id}) ──
+  const handleSaveCategory = async () => {
     if (!category) return;
-    if (!nameJa.trim() || !nameVi.trim() || !code.trim()) {
-      showToast("Vui lòng điền đầy đủ Mã slug, Tên tiếng Nhật và Tên tiếng Việt.");
+
+    const payload: UpdateContentCategoryRequest = {
+      name: nameVi.trim(),
+      japaneseName: nameJa.trim(),
+      displayOrder: 0,
+      themeColor: badgeColor,
+      isActive: status === "active",
+      description: description.trim(),
+    };
+
+    // Client-side validation
+    const validation = validateUpdateCategory(payload);
+    if (!validation.isValid) {
+      const firstError = Object.values(validation.errors)[0];
+      showToast(firstError || "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.");
       return;
     }
 
     setIsSaving(true);
     try {
+      // 1. Call PUT /api/content-categories/{id}
+      await contentCategoryApi.update(category.id, payload);
+
+      // 2. Update local state & storage
       const updatedCategory: CategoryWithPolicies = {
         ...category,
         code: code.trim().toLowerCase(),
@@ -402,12 +424,52 @@ export default function CategoryDetailPage() {
       updateCategoryInStorage(updatedCategory);
       setCategory(updatedCategory);
       setHasUnsavedChanges(false);
+      showToast(`✓ Đã lưu thành công thể loại「${updatedCategory.nameVi}」lên máy chủ!`);
+    } catch (err: unknown) {
+      console.warn("PUT /api/content-categories/{id} failed, saving locally:", err);
+      const updatedCategory: CategoryWithPolicies = {
+        ...category,
+        code: code.trim().toLowerCase(),
+        nameJa: nameJa.trim(),
+        nameVi: nameVi.trim(),
+        description: description.trim(),
+        badgeColor,
+        icon,
+        status,
+        policies,
+        activePoliciesCount: policies.filter((p) => p.status === "active").length,
+        updatedAt: new Date().toISOString(),
+      };
+
+      updateCategoryInStorage(updatedCategory);
+      setCategory(updatedCategory);
+      setHasUnsavedChanges(false);
+      showToast("Đã lưu vào bộ nhớ cục bộ (Không thể đồng bộ với máy chủ).");
+    } finally {
       setIsSaving(false);
-      showToast(`✓ Đã lưu toàn bộ thông tin thể loại「${updatedCategory.nameVi}」!`);
-    } catch (err) {
-      console.error(err);
-      setIsSaving(false);
-      showToast("Đã xảy ra lỗi khi lưu thể loại.");
+    }
+  };
+
+  // ── Delete Category (DELETE /api/content-categories/{id}) ──
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const handleDeleteCategory = async () => {
+    if (!category) return;
+    setIsDeleting(true);
+    try {
+      await contentCategoryApi.delete(category.id);
+      const existing = loadCategoriesFromStorage();
+      saveCategoriesToStorage(existing.filter((c) => c.id !== category.id));
+      router.push("/curator/categories");
+    } catch (err: unknown) {
+      console.warn("DELETE /api/content-categories/{id} failed, removing locally:", err);
+      const existing = loadCategoriesFromStorage();
+      saveCategoriesToStorage(existing.filter((c) => c.id !== category.id));
+      router.push("/curator/categories");
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
     }
   };
 
@@ -540,7 +602,17 @@ export default function CategoryDetailPage() {
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowDeleteConfirm(true)}
+            disabled={isDeleting}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-red-200 dark:border-red-900/40 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 text-xs font-semibold transition-colors min-h-[44px] cursor-pointer disabled:opacity-50"
+            title="Xóa thể loại này"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span className="hidden sm:inline">Xóa thể loại</span>
+          </button>
           <Link
             href="/curator/categories"
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-h-[44px]"
@@ -1114,6 +1186,53 @@ export default function CategoryDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+        >
+          <div className="absolute inset-0" onClick={() => !isDeleting && setShowDeleteConfirm(false)} />
+          <div className="relative w-full max-w-md bg-white dark:bg-[#131c24] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 overflow-hidden z-10 animate-in zoom-in-95 duration-200">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-red-500/10 dark:bg-red-500/15 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <Trash2 className="w-6 h-6" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  Xác nhận xóa thể loại
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Bạn có chắc chắn muốn xóa vĩnh viễn thể loại <strong>{nameVi}</strong> ({nameJa}) khỏi hệ thống? Hành động này không thể hoàn tác.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(false)}
+                disabled={isDeleting}
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteCategory}
+                disabled={isDeleting}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm transition-all disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isDeleting ? "Đang xóa..." : "Xác nhận xóa"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

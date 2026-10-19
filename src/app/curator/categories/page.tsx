@@ -44,6 +44,7 @@ import {
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
 import { contentCategoryApi } from "@/api";
+import { validateUpdateCategory } from "@/types/content-category";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 
@@ -982,15 +983,26 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || !nameJa.trim() || !nameVi.trim()) {
-      setErrorMsg("Vui lòng điền đầy đủ Mã định danh (Slug), Tên tiếng Nhật và Tên tiếng Việt.");
-      return;
-    }
     const cleanCode = code.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9_-]/g, "");
     if (!cleanCode) {
       setErrorMsg("Mã định danh Slug không hợp lệ. Vui lòng chỉ sử dụng chữ cái, số và dấu gạch nối.");
       return;
     }
+
+    const validation = validateUpdateCategory({
+      name: nameVi.trim(),
+      japaneseName: nameJa.trim(),
+      themeColor: badgeColor,
+      isActive: status === "active",
+      description: description.trim(),
+    });
+
+    if (!validation.isValid) {
+      const firstError = Object.values(validation.errors)[0];
+      setErrorMsg(firstError || "Vui lòng kiểm tra lại thông tin chỉnh sửa.");
+      return;
+    }
+
     onSubmit({
       code: cleanCode,
       nameJa: nameJa.trim(),
@@ -1708,9 +1720,9 @@ const CategoriesTable: React.FC<{
                   </span>
                 </td>
 
-                {/* Actions: View Detail (Nút màu xanh đồng bộ với trang duyệt video) */}
+                {/* Actions: View Detail & Delete */}
                 <td className="px-4 py-3 text-center whitespace-nowrap">
-                  <div className="flex items-center justify-center">
+                  <div className="flex items-center justify-center gap-1.5">
                     <Link
                       href={`/curator/categories/${cat.id || cat.code}`}
                       className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-all active:scale-[0.98] cursor-pointer"
@@ -1719,6 +1731,14 @@ const CategoriesTable: React.FC<{
                       <Eye className="w-3.5 h-3.5 shrink-0" />
                       <span>Xem chi tiết</span>
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(cat.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                      title="Xóa thể loại này"
+                    >
+                      <Trash2 className="w-4 h-4 shrink-0" />
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -1840,19 +1860,43 @@ function CategoriesContent() {
     setEditingCategory(null);
   };
 
-  const handleEditSubmit = (data: Partial<CategoryWithPolicies>) => {
+  const handleEditSubmit = async (data: Partial<CategoryWithPolicies>) => {
     if (!editingCategory) return;
-    const updated = categories.map((c) =>
-      c.id === editingCategory.id
-        ? { ...c, ...data, updatedAt: new Date().toISOString() }
-        : c
-    );
-    setCategories(updated);
-    saveCategoriesToStorage(updated);
-    if (detailCategory && detailCategory.id === editingCategory.id) {
-      setDetailCategory({ ...detailCategory, ...data, updatedAt: new Date().toISOString() });
+    try {
+      await contentCategoryApi.update(editingCategory.id, {
+        name: data.nameVi || editingCategory.nameVi,
+        japaneseName: data.nameJa || editingCategory.nameJa,
+        displayOrder: 0,
+        themeColor: data.badgeColor || editingCategory.badgeColor,
+        isActive: data.status === "active",
+        description: data.description ?? editingCategory.description ?? "",
+      });
+
+      const updated = categories.map((c) =>
+        c.id === editingCategory.id
+          ? { ...c, ...data, updatedAt: new Date().toISOString() }
+          : c
+      );
+      setCategories(updated);
+      saveCategoriesToStorage(updated);
+      if (detailCategory && detailCategory.id === editingCategory.id) {
+        setDetailCategory({ ...detailCategory, ...data, updatedAt: new Date().toISOString() });
+      }
+      showToast(`✓ Đã cập nhật thành công thể loại 「${data.nameVi || editingCategory.nameVi}」`);
+    } catch (err) {
+      console.warn("PUT /api/content-categories/{id} failed, saving locally:", err);
+      const updated = categories.map((c) =>
+        c.id === editingCategory.id
+          ? { ...c, ...data, updatedAt: new Date().toISOString() }
+          : c
+      );
+      setCategories(updated);
+      saveCategoriesToStorage(updated);
+      if (detailCategory && detailCategory.id === editingCategory.id) {
+        setDetailCategory({ ...detailCategory, ...data, updatedAt: new Date().toISOString() });
+      }
+      showToast(`✓ Đã lưu thay đổi vào bộ nhớ cục bộ`);
     }
-    showToast(`✓ Đã cập nhật thành công thể loại 「${data.nameVi || editingCategory.nameVi}」`);
   };
 
   // Policy management inside category
@@ -1952,18 +1996,32 @@ function CategoriesContent() {
     setDeleteCategory(cat);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteCategory) return;
     const catId = deleteCategory.id;
     const catName = deleteCategory.nameVi;
-    const updated = categories.filter((c) => c.id !== catId);
-    setCategories(updated);
-    saveCategoriesToStorage(updated);
-    if (detailCategory && detailCategory.id === catId) {
-      setDetailCategory(null);
+
+    try {
+      await contentCategoryApi.delete(catId);
+      const updated = categories.filter((c) => c.id !== catId);
+      setCategories(updated);
+      saveCategoriesToStorage(updated);
+      if (detailCategory && detailCategory.id === catId) {
+        setDetailCategory(null);
+      }
+      setDeleteCategory(null);
+      showToast(`✓ Đã xóa thể loại 「${catName}」 khỏi hệ thống`);
+    } catch (err) {
+      console.warn("DELETE /api/content-categories/{id} failed, deleting locally:", err);
+      const updated = categories.filter((c) => c.id !== catId);
+      setCategories(updated);
+      saveCategoriesToStorage(updated);
+      if (detailCategory && detailCategory.id === catId) {
+        setDetailCategory(null);
+      }
+      setDeleteCategory(null);
+      showToast(`✓ Đã xóa thể loại 「${catName}」 khỏi bộ nhớ cục bộ`);
     }
-    setDeleteCategory(null);
-    showToast(`✓ Đã gỡ bỏ thể loại 「${catName}」 thành công`);
   };
 
   const handleCloseDelete = () => {

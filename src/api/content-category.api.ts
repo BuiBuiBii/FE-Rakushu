@@ -1,5 +1,9 @@
 import { axiosClient } from "./axios-client";
-import { ContentCategoryResponse } from "@/types/content-category";
+import {
+  ContentCategoryResponse,
+  CreateContentCategoryRequest,
+  UpdateContentCategoryRequest,
+} from "@/types/content-category";
 
 export const contentCategoryApi = {
   /**
@@ -44,5 +48,42 @@ export const contentCategoryApi = {
       `/api/content-categories/${slug}`
     );
     return response.data;
+  },
+
+  /**
+   * 4. POST /api/content-categories (Curator)
+   * Tạo mới thể loại nội dung
+   */
+  create: async (
+    data: CreateContentCategoryRequest
+  ): Promise<ContentCategoryResponse> => {
+    const response = await axiosClient.post<ContentCategoryResponse>(
+      "/api/content-categories",
+      data
+    );
+    return response.data;
+  },
+
+  /**
+   * 5. PUT /api/content-categories/{id} (Curator)
+   * Cập nhật thông tin thể loại nội dung
+   */
+  update: async (
+    id: string,
+    data: UpdateContentCategoryRequest
+  ): Promise<ContentCategoryResponse> => {
+    const response = await axiosClient.put<ContentCategoryResponse>(
+      `/api/content-categories/${id}`,
+      data
+    );
+    return response.data;
+  },
+
+  /**
+   * 6. DELETE /api/content-categories/{id} (Curator)
+   * Xóa một thể loại nội dung
+   */
+  delete: async (id: string): Promise<void> => {
+    await axiosClient.delete(`/api/content-categories/${id}`);
   },
 };
