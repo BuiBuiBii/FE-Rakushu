@@ -386,8 +386,8 @@ function UploadDetailsContent() {
         console.error("Lỗi khi tải video lên S3:", err);
         setUploadError(
           err?.response?.data?.message ||
-            err?.message ||
-            "Tải video thất bại. Vui lòng thử lại!"
+          err?.message ||
+          "Tải video thất bại. Vui lòng thử lại!"
         );
       }
       setIsUploading(false);
@@ -650,8 +650,8 @@ function UploadDetailsContent() {
               activeStep === 1
                 ? "border-[#5B8267] text-[#5B8267] bg-[#5B8267]/5 font-extrabold"
                 : activeStep > 1
-                ? "border-emerald-500/60 text-slate-700 hover:bg-slate-50"
-                : "border-transparent text-slate-400 hover:text-slate-600 hover:bg-slate-50"
+                  ? "border-emerald-500/60 text-slate-700 hover:bg-slate-50"
+                  : "border-transparent text-slate-400 hover:text-slate-600 hover:bg-slate-50"
             )}
           >
             <span
@@ -660,8 +660,8 @@ function UploadDetailsContent() {
                 activeStep === 1
                   ? "bg-[#5B8267] text-white font-bold shadow-xs"
                   : activeStep > 1
-                  ? "bg-emerald-500 text-white"
-                  : "bg-slate-100 text-slate-500"
+                    ? "bg-emerald-500 text-white"
+                    : "bg-slate-100 text-slate-500"
               )}
             >
               {activeStep > 1 ? <Check className="w-3 h-3 stroke-[3]" /> : "1"}
@@ -686,8 +686,8 @@ function UploadDetailsContent() {
               activeStep === 2
                 ? "border-[#5B8267] text-[#5B8267] bg-[#5B8267]/5 font-extrabold"
                 : activeStep > 2
-                ? "border-emerald-500/60 text-slate-700 hover:bg-slate-50"
-                : "border-transparent text-slate-400 hover:text-slate-600 hover:bg-slate-50"
+                  ? "border-emerald-500/60 text-slate-700 hover:bg-slate-50"
+                  : "border-transparent text-slate-400 hover:text-slate-600 hover:bg-slate-50"
             )}
           >
             <span
@@ -696,8 +696,8 @@ function UploadDetailsContent() {
                 activeStep === 2
                   ? "bg-[#5B8267] text-white font-bold shadow-xs"
                   : activeStep > 2
-                  ? "bg-emerald-500 text-white"
-                  : "bg-slate-100 text-slate-500"
+                    ? "bg-emerald-500 text-white"
+                    : "bg-slate-100 text-slate-500"
               )}
             >
               {activeStep > 2 ? <Check className="w-3 h-3 stroke-[3]" /> : "2"}
@@ -1219,27 +1219,24 @@ function UploadDetailsContent() {
                         )}
                       </div>
 
-                      {/* Thông tin Key S3 Thumbnail */}
+                      {/* Thông tin trạng thái ảnh bìa */}
                       <div className="flex flex-col justify-center space-y-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
                         <span className="font-bold text-slate-700 text-[11px] uppercase tracking-wider">
                           Trạng thái ảnh bìa:
                         </span>
                         {thumbnailKey ? (
                           <div className="space-y-1.5">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
-                              <Check className="w-3 h-3 stroke-[3]" />
-                              <span>Đã lưu trên S3</span>
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              <span>Ảnh bìa đã sẵn sàng</span>
                             </div>
-                            <div className="p-2 rounded-lg bg-white border border-slate-200">
-                              <span className="text-[10px] text-slate-400 block font-semibold">Khóa S3:</span>
-                              <span className="font-mono text-[10px] text-[#5B8267] truncate block font-bold">
-                                {thumbnailKey}
-                              </span>
-                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              Hình ảnh này sẽ được dùng làm ảnh đại diện cho bài học trên thư viện video.
+                            </p>
                           </div>
                         ) : (
                           <p className="text-[11px] text-slate-500 leading-relaxed">
-                            Chưa chọn ảnh bìa riêng. Hệ thống sẽ tự động dùng ảnh mặc định từ bài học video.
+                            Chưa chọn ảnh bìa riêng. Hệ thống sẽ tự động trích xuất ảnh mặc định từ video của bạn.
                           </p>
                         )}
                       </div>
@@ -1481,19 +1478,20 @@ function UploadDetailsContent() {
                         </div>
                       )}
 
-                      {/* Thông tin khóa S3 */}
+                      {/* Trạng thái tệp & hình ảnh */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <span className="text-slate-500 text-[11px] block font-semibold">storageKeyOfVideo:</span>
-                          <span className="font-mono text-[11px] text-[#5B8267] font-bold truncate block mt-0.5">
-                            {videoKey}
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                          <span className="text-slate-500 text-[11px] font-semibold">Tệp video bài học:</span>
+                          <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
+                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                            <span>Đã tải lên sẵn sàng</span>
                           </span>
                         </div>
 
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <span className="text-slate-500 text-[11px] block font-semibold">storageKeyOfThumbnail:</span>
-                          <span className="font-mono text-[11px] text-[#5B8267] font-bold truncate block mt-0.5">
-                            {thumbnailKey || "(Tự động trích từ video)"}
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                          <span className="text-slate-500 text-[11px] font-semibold">Ảnh bìa đại diện:</span>
+                          <span className="font-bold text-slate-800 text-xs">
+                            {thumbnailKey ? "Ảnh bìa tùy chỉnh" : "Trích xuất từ video"}
                           </span>
                         </div>
                       </div>
@@ -1511,7 +1509,7 @@ function UploadDetailsContent() {
                         <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
                           <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                         </div>
-                        <p>Video tải lên đã được lưu trữ an toàn trên Amazon S3 và sẵn sàng đưa vào pipeline xử lý.</p>
+                        <p>Video đã được tải lên và lưu trữ an toàn, sẵn sàng đưa vào pipeline xử lý bài học.</p>
                       </div>
 
                       <div className="flex items-start gap-2.5">
@@ -1689,7 +1687,7 @@ function UploadDetailsContent() {
                         {fileName || "Video bài học"}
                       </span>
                       <p className="text-[10px] text-slate-400 max-w-xs">
-                        Tệp video đã lưu trên S3. Nhấn nút bên dưới để chọn lại tệp cục bộ nếu muốn phát xem trước.
+                        Tệp video đã được tải lên thành công. Nhấn nút bên dưới để chọn lại tệp nếu muốn phát xem trước.
                       </p>
                       <button
                         type="button"
@@ -1708,7 +1706,7 @@ function UploadDetailsContent() {
                   </span>
                 </div>
 
-                {/* Thông tin kỹ thuật & Đường link S3 */}
+                {/* Thông tin bài học & Tệp */}
                 <div className="p-4 sm:p-5 space-y-3.5 text-xs">
                   <div>
                     <span className="text-[11px] text-slate-500 block uppercase tracking-wider font-semibold">
@@ -1717,29 +1715,6 @@ function UploadDetailsContent() {
                     <h4 className="text-sm font-bold text-slate-900 mt-1 line-clamp-2">
                       {title || "Chưa đặt tiêu đề"}
                     </h4>
-                  </div>
-
-                  <div>
-                    <span className="text-[11px] text-slate-500 block uppercase tracking-wider font-semibold">
-                      Đường dẫn tệp trên S3
-                    </span>
-                    <div className="mt-1 flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200">
-                      <span className="font-mono text-[11px] text-[#5B8267] font-semibold truncate">
-                        {videoKey || "Chưa có mã khóa S3"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleCopyKey}
-                        className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-200 transition-colors cursor-pointer shrink-0"
-                        title="Sao chép S3 key"
-                      >
-                        {copiedKey ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    </div>
                   </div>
 
                   <div className="space-y-1.5 pt-1 border-t border-slate-200">
@@ -1776,7 +1751,7 @@ function UploadDetailsContent() {
                       <span>Trạng thái tệp video</span>
                     </div>
                     <p className="text-[10px] text-emerald-600/90">
-                      Tệp video đã được lưu trữ an toàn trên bucket S3 riêng biệt của Rakushu.
+                      Tệp video đã được tải lên và lưu trữ an toàn trên hệ thống của Rakushu.
                     </p>
                   </div>
                 </div>
