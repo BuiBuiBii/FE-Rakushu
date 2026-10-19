@@ -210,19 +210,21 @@ export default function MyVideosPage() {
     });
   }, [videos, statusFilter, categoryFilter, searchQuery]);
 
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
   // Handler: Cancel processing or pending review
   const handleCancel = (id: string) => {
-    setVideos((prev) =>
-      prev.map((v) =>
-        v.id === id
-          ? {
-            ...v,
-            status: "canceled",
-            cancelReason: "Người dùng đã chủ động hủy yêu cầu.",
-          }
-          : v
-      )
-    );
+    const target = videos.find((v) => v.id === id);
+    const videoTitle = target?.title || "yêu cầu này";
+    if (window.confirm(`Bạn có muốn hủy và xóa yêu cầu duyệt "${videoTitle}" không?`)) {
+      handleDelete(id);
+    }
   };
 
   // Handler: Retry rejected video
@@ -243,10 +245,37 @@ export default function MyVideosPage() {
     );
   };
 
-  // Handler: Delete video
-  const handleDelete = (id: string) => {
-    if (confirm("Bạn có chắc chắn muốn xóa video này khỏi danh sách?")) {
+  // Handler: Delete video qua API DELETE /api/videos/{id}
+  const handleDelete = async (id: string) => {
+    const target = videos.find((v) => v.id === id);
+    const videoTitle = target?.title || "video này";
+
+    if (!window.confirm(`Bạn có chắc chắn muốn xóa "${videoTitle}" khỏi hệ thống? Thao tác này không thể hoàn tác.`)) {
+      return;
+    }
+
+    setDeletingId(id);
+    try {
+      await videoApi.deleteVideo(id);
       setVideos((prev) => prev.filter((v) => v.id !== id));
+      setPagination((prev) => ({
+        ...prev,
+        totalCount: Math.max(0, prev.totalCount - 1),
+      }));
+      showToast("🎉 Đã xóa video thành công!");
+    } catch (err: any) {
+      console.error("Lỗi khi xóa video:", err);
+      const status = err?.response?.status;
+      const statusText = err?.response?.statusText || "";
+      const msg =
+        err?.response?.data?.message ||
+        err?.response?.data?.title ||
+        err?.message ||
+        "Xóa video thất bại. Vui lòng kiểm tra lại!";
+      const detailed = status ? `[HTTP ${status}${statusText ? ` - ${statusText}` : ""}]: ${msg}` : msg;
+      alert(`Xóa video thất bại!\n\n${detailed}`);
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -492,6 +521,7 @@ export default function MyVideosPage() {
                 onCancel={handleCancel}
                 onRetry={handleRetry}
                 onDelete={handleDelete}
+                isDeleting={deletingId === video.id}
               />
             ))}
           </div>
@@ -562,6 +592,14 @@ export default function MyVideosPage() {
               + Nhập video ngay
             </Link>
           </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <span>{toastMessage}</span>
         </div>
       )}
     </div>

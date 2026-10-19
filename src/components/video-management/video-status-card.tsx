@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   FileVideo,
   ExternalLink,
+  Loader2,
 } from "lucide-react";
 import { ImportedVideo } from "@/types/video-management";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
@@ -25,6 +26,7 @@ interface VideoStatusCardProps {
   onCancel?: (id: string) => void;
   onRetry?: (id: string) => void;
   onDelete?: (id: string) => void;
+  isDeleting?: boolean;
 }
 
 export function VideoStatusCard({
@@ -32,6 +34,7 @@ export function VideoStatusCard({
   onCancel,
   onRetry,
   onDelete,
+  isDeleting = false,
 }: VideoStatusCardProps) {
   const isApproved = video.status === "approved" || video.status === "completed";
   const isPendingReview = video.status === "pending_review";
@@ -248,11 +251,12 @@ export function VideoStatusCard({
                 </Link>
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => onDelete?.(video.id)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
                   title="Xóa video khỏi danh sách"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
                 </button>
               </>
             )}
@@ -262,11 +266,21 @@ export function VideoStatusCard({
               <>
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => onCancel?.(video.id)}
-                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Hủy yêu cầu</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => onDelete?.(video.id)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Xóa yêu cầu video này"
+                >
+                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
                 </button>
               </>
             )}
@@ -276,8 +290,9 @@ export function VideoStatusCard({
               <>
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => onRetry?.(video.id)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer disabled:opacity-50"
                   title="Chỉnh sửa và gửi lại yêu cầu duyệt"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
@@ -285,11 +300,12 @@ export function VideoStatusCard({
                 </button>
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => onDelete?.(video.id)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
                   title="Xóa video bị từ chối này"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
                 </button>
               </>
             )}
@@ -299,19 +315,21 @@ export function VideoStatusCard({
               <>
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => onRetry?.(video.id)}
-                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#2E90D9] hover:bg-[#257ab8] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer"
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#2E90D9] hover:bg-[#257ab8] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer disabled:opacity-50"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Thử lại</span>
                 </button>
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => onDelete?.(video.id)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
                   title="Xóa video này"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
                 </button>
               </>
             )}

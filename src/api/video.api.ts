@@ -72,4 +72,14 @@ export const videoApi = {
     );
     return response.data;
   },
+
+  /**
+   * 6. DELETE /api/videos/{id} (Learner, Curator)
+   * Xóa video theo ID
+   */
+  deleteVideo: async (id: string): Promise<void> => {
+    await axiosClient.delete(`/api/videos/${id}`);
+  },
 };
+
+
