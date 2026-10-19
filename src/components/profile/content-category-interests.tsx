@@ -81,12 +81,6 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
     );
   }, [selectedInterestIds]);
 
-  // View Mode: nếu đã chọn thì chỉ hiển thị đúng các thể loại đã chọn; nếu chưa chọn thì hiển thị toàn bộ
-  const displayCategories: CategoryItem[] = React.useMemo(() => {
-    if (userSelectedCategories.length > 0) return userSelectedCategories;
-    return CATEGORIES_WITH_CONTENT;
-  }, [userSelectedCategories]);
-
   if (isLoading) {
     return <ContentCategoryInterestsSkeleton />;
   }
@@ -105,9 +99,7 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
                 {isEditing ? "Chỉnh sửa sở thích thể loại" : "Sở thích nội dung học tập"}
               </h3>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                {isEditing
-                  ? `Đã chọn ${userSelectedCategories.length} thể loại`
-                  : `Đã chọn ${userSelectedCategories.length || displayCategories.length} thể loại`}
+                Đã chọn {userSelectedCategories.length} thể loại
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -190,44 +182,82 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
         />
       </div>
       ) : (
-        /* View Mode: Danh sách thể loại sở thích của học viên dạng lưới giống lúc chỉnh sửa */
+        /* View Mode: Hiển thị tất cả thể loại, các phần chưa chọn chuyển sang màu xám nhạt thay vì ẩn đi */
         <div className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
-            {displayCategories.map((cat) => (
-              <div
-                key={cat.id}
-                className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs transition-all flex items-center justify-between gap-3 group select-none"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border shadow-2xs transition-transform group-hover:scale-105"
-                    style={{
-                      backgroundColor: `${cat.badgeColor}18`,
-                      borderColor: `${cat.badgeColor}35`,
-                    }}
-                  >
-                    {cat.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-japanese font-bold text-xs text-slate-900 dark:text-white truncate">
-                      {cat.nameJa}
-                    </div>
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                      {cat.nameVi}
-                    </div>
-                  </div>
-                </div>
+            {CATEGORIES_WITH_CONTENT.map((cat) => {
+              const isSelected = isCategorySelected(cat, selectedInterestIds);
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-2xs whitespace-nowrap"
-                    style={{ backgroundColor: cat.badgeColor }}
-                  >
-                    #{cat.code}
-                  </span>
+              return (
+                <div
+                  key={cat.id}
+                  className={cn(
+                    "p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 select-none",
+                    isSelected
+                      ? "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs hover:shadow-xs group"
+                      : "border-slate-200/60 dark:border-slate-800/50 bg-slate-100/40 dark:bg-slate-800/20 opacity-60"
+                  )}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={cn(
+                        "w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border shadow-2xs transition-transform",
+                        isSelected
+                          ? "group-hover:scale-105"
+                          : "bg-slate-100 dark:bg-slate-800 border-slate-200/60 dark:border-slate-700/50 grayscale opacity-60"
+                      )}
+                      style={
+                        isSelected
+                          ? {
+                              backgroundColor: `${cat.badgeColor}18`,
+                              borderColor: `${cat.badgeColor}35`,
+                            }
+                          : undefined
+                      }
+                    >
+                      {cat.icon}
+                    </div>
+                    <div className="min-w-0">
+                      <div
+                        className={cn(
+                          "font-japanese font-bold text-xs truncate",
+                          isSelected
+                            ? "text-slate-900 dark:text-white"
+                            : "text-slate-400 dark:text-slate-500"
+                        )}
+                      >
+                        {cat.nameJa}
+                      </div>
+                      <div
+                        className={cn(
+                          "text-[11px] font-medium truncate",
+                          isSelected
+                            ? "text-slate-500 dark:text-slate-400"
+                            : "text-slate-400/80 dark:text-slate-600"
+                        )}
+                      >
+                        {cat.nameVi}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isSelected ? (
+                      <span
+                        className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-2xs whitespace-nowrap"
+                        style={{ backgroundColor: cat.badgeColor }}
+                      >
+                        #{cat.code}
+                      </span>
+                    ) : (
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold text-slate-400 dark:text-slate-500 bg-slate-200/70 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 whitespace-nowrap">
+                        #{cat.code}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Biểu đồ Line Chart Nhịp độ học tập (Chế độ xem) */}

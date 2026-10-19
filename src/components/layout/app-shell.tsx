@@ -158,7 +158,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // 6. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại:
+  // 6. Trang Upload video (Studio layout): Cần Sidebar + Khung Full màn hình tràn viền nền sáng #f8fafc, không chừa khoảng trắng
+  if (pathname.startsWith("/upload")) {
+    return (
+      <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc]">
+        {renderIncompleteProfileBanner()}
+        <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc]">
+          <Sidebar />
+          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc]">
+            {children}
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  // 7. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại:
   return (
     <div className="flex flex-col h-screen overflow-hidden">
       {renderIncompleteProfileBanner()}

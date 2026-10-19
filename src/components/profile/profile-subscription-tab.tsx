@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   Loader2,
   Calendar,
+  ChevronDown,
   CheckCircle2,
   Clock,
   Package,
@@ -40,6 +41,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
   const [activeSubscription, setActiveSubscription] = useState<SubscriptionItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedDayKey, setSelectedDayKey] = useState<string>("auto");
+  const [isOlderDaysDropdownOpen, setIsOlderDaysDropdownOpen] = useState<boolean>(false);
 
   // Filter state
   const [subFilter, setSubFilter] = useState<string>("all");
@@ -506,6 +508,19 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     return dayGroups.find((g) => g.dateKey === effectiveSelectedDay) || dayGroups[0] || null;
   }, [effectiveSelectedDay, dayGroups]);
 
+  // Gom các ngày: giữ tối đa 2 ngày gần nhất (Hôm nay, Hôm qua), các ngày cũ hơn gom vào dropdown
+  const { primaryDays, olderDays } = useMemo(() => {
+    return {
+      primaryDays: dayGroups.slice(0, 2),
+      olderDays: dayGroups.slice(2),
+    };
+  }, [dayGroups]);
+
+  const selectedOlderGroup = useMemo(() => {
+    if (selectedDayKey === "all" || olderDays.length === 0) return null;
+    return olderDays.find((g) => g.dateKey === effectiveSelectedDay) || null;
+  }, [selectedDayKey, olderDays, effectiveSelectedDay]);
+
   return (
     <div className="w-full space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300 font-sans">
       {/* 1. Header Title & Nút Đăng ký gói mới */}
@@ -675,29 +690,17 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-                  {dayGroups.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDayKey("all")}
-                      className={cn(
-                        "px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer font-medium",
-                        selectedDayKey === "all"
-                          ? "bg-[#5B8267] text-white shadow-xs font-semibold"
-                          : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-neutral-700"
-                      )}
-                    >
-                      Tất cả các ngày ({dayGroups.length})
-                    </button>
-                  )}
-
-                  {dayGroups.map((group) => {
-                    const isSelected = selectedDayKey !== "all" && effectiveSelectedDay === group.dateKey;
+                <div className="flex flex-wrap items-center gap-2 relative">
+                  {primaryDays.map((group) => {
+                    const isSelected = effectiveSelectedDay === group.dateKey;
                     return (
                       <button
                         key={group.dateKey}
                         type="button"
-                        onClick={() => setSelectedDayKey(group.dateKey)}
+                        onClick={() => {
+                          setSelectedDayKey(group.dateKey);
+                          setIsOlderDaysDropdownOpen(false);
+                        }}
                         className={cn(
                           "px-3.5 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5",
                           isSelected
@@ -733,6 +736,94 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                       </button>
                     );
                   })}
+
+                  {/* Dropdown gom các ngày trước đó */}
+                  {olderDays.length > 0 && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setIsOlderDaysDropdownOpen((prev) => !prev)}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 font-medium",
+                          selectedOlderGroup
+                            ? "bg-[#5B8267] text-white shadow-xs font-semibold"
+                            : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-neutral-700"
+                        )}
+                      >
+                        <Calendar
+                          className={cn(
+                            "w-3.5 h-3.5 shrink-0",
+                            selectedOlderGroup ? "text-white" : "text-slate-400"
+                          )}
+                        />
+                        <span>
+                          {selectedOlderGroup
+                            ? selectedOlderGroup.shortDateLabel
+                            : `Ngày trước đó (${olderDays.length})`}
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            "w-3.5 h-3.5 shrink-0 transition-transform duration-200",
+                            isOlderDaysDropdownOpen && "rotate-180",
+                            selectedOlderGroup ? "text-white" : "text-slate-400"
+                          )}
+                        />
+                      </button>
+
+                      {isOlderDaysDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-40"
+                            onClick={() => setIsOlderDaysDropdownOpen(false)}
+                          />
+                          <div className="absolute left-0 mt-1.5 w-60 max-h-64 overflow-y-auto bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-xl shadow-xl z-50 p-1.5 space-y-1">
+                            <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-neutral-500 border-b border-slate-100 dark:border-neutral-800 flex items-center justify-between">
+                              <span>Lịch sử các ngày trước</span>
+                              <span>{olderDays.length} ngày</span>
+                            </div>
+                            <div className="pt-1 space-y-0.5">
+                              {olderDays.map((group) => {
+                                const isSelected = effectiveSelectedDay === group.dateKey;
+                                return (
+                                  <button
+                                    key={group.dateKey}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedDayKey(group.dateKey);
+                                      setIsOlderDaysDropdownOpen(false);
+                                    }}
+                                    className={cn(
+                                      "w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors flex items-center justify-between cursor-pointer",
+                                      isSelected
+                                        ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-emerald-300 font-semibold"
+                                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-neutral-800"
+                                    )}
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span
+                                        className={cn(
+                                          "w-1.5 h-1.5 rounded-full shrink-0",
+                                          isSelected
+                                            ? "bg-[#5B8267]"
+                                            : "bg-slate-300 dark:bg-neutral-600"
+                                        )}
+                                      />
+                                      <span className="truncate">
+                                        {group.shortDateLabel}
+                                      </span>
+                                    </div>
+                                    <span className="text-[10px] text-slate-400 shrink-0 ml-2">
+                                      {group.totalUsed} lượt
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

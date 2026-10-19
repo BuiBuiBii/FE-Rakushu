@@ -116,12 +116,12 @@ function CreateProfileContent() {
           Promise<ContentCategoryItem[]>,
           Promise<LearnerProfileResponse | null>
         ] = [
-          profileApi.getProficiencyLevels(),
-          profileApi.getContentCategories(),
-          token
-            ? profileApi.getProfile<LearnerProfileResponse>().catch(() => null)
-            : Promise.resolve(null),
-        ];
+            profileApi.getProficiencyLevels(),
+            profileApi.getContentCategories(),
+            token
+              ? profileApi.getProfile<LearnerProfileResponse>().catch(() => null)
+              : Promise.resolve(null),
+          ];
 
         const [levelsRes, catsRes, userProfile] = await Promise.all(promises);
 
