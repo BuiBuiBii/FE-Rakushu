@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   Clock,
   ShieldCheck,
+  Lock,
   ChevronRight,
   Send,
   Link2,
@@ -34,7 +35,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { LogoIcon } from "@/components/ui/logo";
-import { storageApi, videoApi, profileApi } from "@/api";
+import { storageApi, videoApi, profileApi, getAccessToken } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
 import { CreateVideoRequest } from "@/types/video-api";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,42 @@ function generateVideoSlug(titleStr: string, fullNameStr?: string): string {
     return `${userSlug}/${baseTitleSlug}`;
   }
   return baseTitleSlug;
+}
+
+function decodeJwtPayload(token: string): Record<string, any> | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return null;
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join("")
+    );
+    return JSON.parse(jsonPayload);
+  } catch {
+    return null;
+  }
+}
+
+function getUserRoleFromToken(): string {
+  try {
+    const token = getAccessToken();
+    if (!token) return "";
+    const payload = decodeJwtPayload(token);
+    if (!payload) return "";
+    return (
+      payload.role ||
+      payload.Role ||
+      payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] ||
+      (Array.isArray(payload.roles) ? payload.roles[0] : "") ||
+      ""
+    ).toLowerCase();
+  } catch {
+    return "";
+  }
 }
 
 function formatToTimeSpan(dur: string): string {
@@ -254,6 +291,7 @@ function UploadDetailsContent() {
   const [seriesId, setSeriesId] = useState<string>("");
   const [sortOrder, setSortOrder] = useState<number>(0);
   const [sourceType, setSourceType] = useState<string>("UploadedByLearner");
+  const [userRole, setUserRole] = useState<string>("");
   const [sourceUrl, setSourceUrl] = useState<string>("");
   const [thumbnailKey, setThumbnailKey] = useState<string>("");
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>("");
@@ -276,7 +314,6 @@ function UploadDetailsContent() {
   const [videoPlaybackError, setVideoPlaybackError] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(true);
-  const [previewTab, setPreviewTab] = useState<"video" | "thumbnail">("video");
   const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
   const previewFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -325,9 +362,14 @@ function UploadDetailsContent() {
     };
   }, []);
 
-  // Tải thông tin người dùng từ Profile API để lấy full name cố định
+  // Tải thông tin người dùng từ Profile API để lấy full name cố định và role
   useEffect(() => {
     let isMounted = true;
+    const initialRole = getUserRoleFromToken();
+    if (initialRole) {
+      setUserRole(initialRole);
+    }
+
     const fetchUserProfile = async () => {
       try {
         const res = await profileApi.getProfile<any>();
@@ -337,8 +379,19 @@ function UploadDetailsContent() {
           setUserFullName(name);
           setUserSlug(toSlug(name));
         }
+
+        const detectedRole = (
+          res.role?.code ||
+          res.role?.name ||
+          (typeof res.role === "string" ? res.role : "") ||
+          initialRole ||
+          ""
+        ).toLowerCase();
+        if (detectedRole) {
+          setUserRole(detectedRole);
+        }
       } catch (err) {
-        console.warn("Không thể tải thông tin người dùng cho slug:", err);
+        console.warn("Không thể tải thông tin người dùng cho slug/role:", err);
       }
     };
     fetchUserProfile();
@@ -346,6 +399,19 @@ function UploadDetailsContent() {
       isMounted = false;
     };
   }, []);
+
+  // Nếu là learner (hoặc chưa phải curator / admin) thì không hiện mục Curated
+  const isCuratorOrAdmin = userRole.includes("curator") || userRole.includes("admin");
+  const availableSourceTypes = isCuratorOrAdmin
+    ? SOURCE_TYPES
+    : SOURCE_TYPES.filter((st) => st.value !== "Curated");
+
+  // Nếu người dùng là learner nhưng sourceType đang để Curated thì tự chuyển về UploadedByLearner
+  useEffect(() => {
+    if (!isCuratorOrAdmin && sourceType === "Curated") {
+      setSourceType("UploadedByLearner");
+    }
+  }, [isCuratorOrAdmin, sourceType]);
 
   useEffect(() => {
     return () => {
@@ -671,7 +737,9 @@ function UploadDetailsContent() {
       // Chuẩn hóa sourceType theo đúng enum backend VideoSource:
       // Curated = 1, UploadedByLearner = 2, ImportedFromExternal = 3
       let finalSourceType = sourceType;
-      if (sourceType === "Upload" || sourceType === "upload" || !sourceType) {
+      if (!isCuratorOrAdmin && finalSourceType === "Curated") {
+        finalSourceType = "UploadedByLearner";
+      } else if (sourceType === "Upload" || sourceType === "upload" || !sourceType) {
         finalSourceType = "UploadedByLearner";
       } else if (
         sourceType === "YouTube" ||
@@ -1349,21 +1417,34 @@ function UploadDetailsContent() {
                       </span>
                     </div>
 
-                    {/* Thời lượng video */}
+                    {/* Thời lượng video (Khóa không cho chỉnh sửa, tự động đo từ file video) */}
                     <div className="sm:col-span-4 space-y-1.5 p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
-                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
-                        <span>Thời lượng</span>
-                      </span>
-                      <input
-                        type="text"
-                        value={duration}
-                        onChange={(e) => setDuration(e.target.value)}
-                        placeholder="03:45"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
-                      />
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
+                          <span>Thời lượng</span>
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <Lock className="w-2.5 h-2.5 text-slate-400" />
+                          Cố định
+                        </span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={duration}
+                          readOnly
+                          tabIndex={-1}
+                          title="Thời lượng được tự động nhận diện từ tệp video tải lên và không thể chỉnh sửa."
+                          placeholder="00:00:00"
+                          className="w-full bg-slate-100/90 border border-slate-200 rounded-xl pl-3 pr-8 py-2 text-xs font-mono font-bold text-slate-700 cursor-not-allowed select-none focus:outline-none"
+                        />
+                        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                          <Lock className="w-3.5 h-3.5" />
+                        </div>
+                      </div>
                       <span className="text-[10px] text-slate-400 block truncate">
-                        Tự động đọc từ file (mm:ss)
+                        Tự động đọc từ file video tải lên (hh:mm:ss)
                       </span>
                     </div>
                   </div>
@@ -1489,7 +1570,7 @@ function UploadDetailsContent() {
                         onChange={(e) => setSourceType(e.target.value)}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
                       >
-                        {SOURCE_TYPES.map((st) => (
+                        {availableSourceTypes.map((st) => (
                           <option key={st.value} value={st.value}>
                             {st.label}
                           </option>
@@ -1863,41 +1944,14 @@ function UploadDetailsContent() {
               />
 
               <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-                {/* Header chuyển chế độ xem: Video phát thử vs Thumbnail */}
+                {/* Header xem trước video */}
                 <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50/90 border-b border-slate-200">
-                  <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewTab("video")}
-                      className={cn(
-                        "px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1",
-                        previewTab === "video"
-                          ? "bg-white text-slate-900 shadow-2xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      )}
-                    >
-                      <Play className="w-3 h-3 fill-current" />
-                      <span>Xem video</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewTab("thumbnail")}
-                      className={cn(
-                        "px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1",
-                        previewTab === "thumbnail"
-                          ? "bg-white text-slate-900 shadow-2xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      )}
-                    >
-                      <ImageIcon className="w-3 h-3" />
-                      <span>Ảnh bìa</span>
-                      {thumbnailKey && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                      )}
-                    </button>
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <Play className="w-3.5 h-3.5 fill-[#5B8267] text-[#5B8267]" />
+                    <span>Xem video</span>
                   </div>
 
-                  {previewTab === "video" && videoPreviewUrl && !videoPlaybackError && (
+                  {videoPreviewUrl && !videoPlaybackError && (
                     <button
                       type="button"
                       onClick={handleCaptureFrame}
@@ -1910,30 +1964,9 @@ function UploadDetailsContent() {
                   )}
                 </div>
 
-                {/* Vùng phát Video / Thumbnail Preview */}
+                {/* Vùng phát Video Preview */}
                 <div className="aspect-video w-full bg-slate-950 relative flex items-center justify-center border-b border-slate-200 overflow-hidden group">
-                  {previewTab === "thumbnail" ? (
-                    thumbnailPreviewUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={thumbnailPreviewUrl}
-                        alt="Thumbnail preview"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center gap-2 text-slate-400 p-4 text-center">
-                        <ImageIcon className="w-10 h-10 text-slate-500" />
-                        <span className="text-xs font-semibold text-slate-300">Chưa có ảnh bìa riêng</span>
-                        <button
-                          type="button"
-                          onClick={() => thumbnailInputRef.current?.click()}
-                          className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold transition-colors cursor-pointer"
-                        >
-                          Tải ảnh lên ngay
-                        </button>
-                      </div>
-                    )
-                  ) : videoPreviewUrl ? (
+                  {videoPreviewUrl ? (
                     videoPlaybackError ? (
                       <div className="flex flex-col items-center justify-center p-4 text-center text-slate-300 space-y-2">
                         <AlertCircle className="w-9 h-9 text-amber-400" />
@@ -1968,7 +2001,7 @@ function UploadDetailsContent() {
                         {fileName || "Video bài học"}
                       </span>
                       <p className="text-[10px] text-slate-400 max-w-xs">
-                        Tệp video đã được tải lên thành công. Nhấn nút bên dưới để chọn lại tệp nếu muốn phát xem trước.
+                        Tệp video đã được chọn. Nhấn nút bên dưới để chọn lại tệp nếu muốn phát xem trước.
                       </p>
                       <button
                         type="button"
