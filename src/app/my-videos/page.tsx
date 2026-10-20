@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Plus,
@@ -148,6 +149,7 @@ function mapLearnerVideoToImportedVideo(
 }
 
 export default function MyVideosPage() {
+  const router = useRouter();
   const [videos, setVideos] = useState<ImportedVideo[]>([]);
   const [curatorCats, setCuratorCats] = useState<ContentCategoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -304,7 +306,7 @@ export default function MyVideosPage() {
   };
 
   const handleEdit = (video: ImportedVideo) => {
-    setEditingVideo(video);
+    router.push(`/my-videos/${video.id}/edit`);
   };
 
   const handleEditSuccess = (updated: {

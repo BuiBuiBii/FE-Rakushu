@@ -755,8 +755,7 @@ export default function SeriesDetailPage() {
                       <VideoStatusCard
                         video={video}
                         onEdit={(v) => {
-                          setEditingVideo(v);
-                          setIsEditVideoModalOpen(true);
+                          router.push(`/my-videos/${v.id}/edit`);
                         }}
                         onDelete={(id) => setDeletingVideoId(id)}
                       />

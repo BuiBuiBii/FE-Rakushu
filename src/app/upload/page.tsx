@@ -342,6 +342,15 @@ function UploadDetailsContent() {
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState<boolean>(false);
   const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
 
+  // Dropdown Series tùy chỉnh tương tự thể loại nội dung
+  const [isSeriesDropdownOpen, setIsSeriesDropdownOpen] = useState<boolean>(false);
+  const seriesDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  // Series đang được chọn
+  const selectedSeries = useMemo(() => {
+    return mySeries.find((s) => s.id === seriesId) || null;
+  }, [mySeries, seriesId]);
+
   // Thể loại đang được chọn & mã màu curator
   const selectedCategory = useMemo(() => {
     return categories.find((c) => c.id === contentCategoryId) || null;
@@ -351,7 +360,7 @@ function UploadDetailsContent() {
     return selectedCategory ? getCategoryColor(selectedCategory) : "#5B8267";
   }, [selectedCategory]);
 
-  // Click outside để đóng category dropdown
+  // Click outside để đóng category dropdown & series dropdown
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -359,6 +368,12 @@ function UploadDetailsContent() {
         !categoryDropdownRef.current.contains(event.target as Node)
       ) {
         setIsCategoryDropdownOpen(false);
+      }
+      if (
+        seriesDropdownRef.current &&
+        !seriesDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsSeriesDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -594,7 +609,16 @@ function UploadDetailsContent() {
   // KHÔNG gọi presignUrl hay multipart upload tại đây!
   const handleSelectVideoFile = (file: File) => {
     if (!file.type.startsWith("video/") && !/\.(mp4|mkv|mov|webm|avi)$/i.test(file.name)) {
-      alert("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).");
+      setUploadError("Vui lòng chọn định dạng video hợp lệ (MP4, MKV, MOV, WEBM).");
+      return;
+    }
+
+    if (!file.size || file.size <= 0) {
+      setSelectedFile(null);
+      setFileName(file.name);
+      setFileSize(0);
+      setVideoKey("");
+      setUploadError("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Không thể gửi file lên!");
       return;
     }
 
@@ -624,6 +648,9 @@ function UploadDetailsContent() {
 
   // Tải ảnh bìa lên S3 (Chỉ chạy khi ấn xác nhận ở bước 3)
   const performUploadThumbnailFile = async (file: File): Promise<string> => {
+    if (!file || !file.size || file.size <= 0) {
+      throw new Error("Tệp ảnh bìa bị lỗi hoặc có dung lượng bằng 0 byte.");
+    }
     setIsUploadingThumbnail(true);
     setStatusText("Đang tải ảnh bìa lên S3...");
     try {
@@ -637,6 +664,9 @@ function UploadDetailsContent() {
 
   // Tải video lên S3 qua Presigned URL & Multipart (Chỉ chạy khi ấn xác nhận ở bước 3)
   const performUploadVideoFile = async (file: File): Promise<string> => {
+    if (!file || !file.size || file.size <= 0) {
+      throw new Error("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Không thể gửi file lên!");
+    }
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
@@ -693,7 +723,11 @@ function UploadDetailsContent() {
     const file = e.target.files?.[0];
     if (file) {
       if (!file.type.startsWith("image/")) {
-        alert("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP).");
+        setUploadError("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP).");
+        return;
+      }
+      if (!file.size || file.size <= 0) {
+        setUploadError("Tệp ảnh bìa bị lỗi hoặc có dung lượng bằng 0 byte.");
         return;
       }
       setSelectedThumbnailFile(file);
@@ -742,9 +776,25 @@ function UploadDetailsContent() {
 
   const handleRetryUpload = () => {
     if (activeStep === 3) {
+      if (!selectedFile || !selectedFile.size || selectedFile.size <= 0) {
+        setUploadError("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Vui lòng chọn tệp video khác.");
+        setActiveStep(1);
+        return;
+      }
       handleSubmitVideo();
     } else {
-      setActiveStep(3);
+      // Đặt lại lỗi và mở lại hộp thoại chọn tệp tại Bước 1 (không nhảy sang Bước 3)
+      setUploadError(null);
+      setSubmitError(null);
+      setSelectedFile(null);
+      setFileName("");
+      setFileSize(0);
+      setVideoKey("");
+      setActiveStep(1);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+        fileInputRef.current.click();
+      }
     }
   };
 
@@ -769,6 +819,9 @@ function UploadDetailsContent() {
     if (!selectedFile && !videoKey) {
       errs.push("Chưa có tệp video. Vui lòng quay lại bước 1 để chọn video.");
       fieldErrors.video = "Vui lòng chọn tệp video.";
+    } else if (selectedFile && (!selectedFile.size || selectedFile.size <= 0)) {
+      errs.push("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Không thể gửi file lên!");
+      fieldErrors.video = "Tệp video bị lỗi hoặc có dung lượng bằng 0 byte.";
     }
 
     if (!title || !title.trim()) {
@@ -824,8 +877,12 @@ function UploadDetailsContent() {
     const check = validateForm();
     if (!check.isValid) {
       setFormFieldErrors(check.fieldErrors);
-      alert(`⚠️ Vui lòng điền đầy đủ các thông tin bắt buộc trước khi chuyển sang bước xác nhận:\n\n• ${check.firstError}`);
-      showToast(`⚠️ ${check.firstError}`);
+      if (check.fieldErrors.video) {
+        setUploadError(check.fieldErrors.video);
+        setActiveStep(1);
+      } else if (typeof window !== "undefined") {
+        window.scrollTo({ top: 120, behavior: "smooth" });
+      }
       return;
     }
     setFormFieldErrors({});
@@ -839,9 +896,24 @@ function UploadDetailsContent() {
     // Tuyệt đối không cho phép Multipart upload S3 chạy nếu còn thiếu hoặc sai trường thông tin!
     const check = validateForm();
     if (!check.isValid) {
+      setFormFieldErrors(check.fieldErrors);
       setSubmitError(check.firstError);
-      alert(`⚠️ Không thể tải lên! Vui lòng hoàn thành thông tin:\n\n• ${check.firstError}`);
-      setActiveStep(2);
+      if (check.fieldErrors.video) {
+        setUploadError(check.fieldErrors.video);
+        setActiveStep(1);
+      } else {
+        setActiveStep(2);
+        if (typeof window !== "undefined") {
+          window.scrollTo({ top: 120, behavior: "smooth" });
+        }
+      }
+      return;
+    }
+
+    if (selectedFile && (!selectedFile.size || selectedFile.size <= 0)) {
+      setUploadError("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Không thể gửi file lên!");
+      setSubmitError("Tệp video bị lỗi (dung lượng 0 byte). Không thể gửi file lên!");
+      setActiveStep(1);
       return;
     }
 
@@ -944,7 +1016,6 @@ function UploadDetailsContent() {
         const detailedErrorMsg = parseApiError(err);
         setSubmitError(detailedErrorMsg);
         setStatusText("Đăng tải thất bại. Vui lòng kiểm tra lại thông tin.");
-        alert(`Đăng tải video thất bại!\n\n${detailedErrorMsg}`);
       }
     } finally {
       setIsSubmitting(false);
@@ -1321,7 +1392,15 @@ function UploadDetailsContent() {
                             type="button"
                             onClick={() => {
                               setUploadError(null);
+                              setSubmitError(null);
                               setSelectedFile(null);
+                              setFileName("");
+                              setFileSize(0);
+                              setVideoKey("");
+                              if (fileInputRef.current) {
+                                fileInputRef.current.value = "";
+                                fileInputRef.current.click();
+                              }
                             }}
                             className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer"
                           >
@@ -1931,56 +2010,173 @@ function UploadDetailsContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <label className="text-[11px] font-semibold text-slate-600 block">
-                            Chuỗi bài giảng (Series)
+                          <label className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
+                            <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+                            <span>Chuỗi bài giảng (Series)</span>
                           </label>
-                          <Link
-                            href="/my-series"
-                            target="_blank"
-                            className="text-[10px] text-[#5B8267] hover:underline font-bold inline-flex items-center gap-0.5"
-                          >
-                            <span>Quản lý series</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </Link>
-                        </div>
-                        {mySeries.length > 0 ? (
-                          <div className="space-y-1.5">
-                            <select
-                              value={seriesId}
-                              onChange={(e) => setSeriesId(e.target.value)}
-                              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
-                            >
-                              <option value="">-- Không thuộc chuỗi bài (Video lẻ) --</option>
-                              {mySeries.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.name} {s.japaneseName ? `(${s.japaneseName})` : ""}
-                                </option>
-                              ))}
-                            </select>
-                            {seriesId && !mySeries.some((s) => s.id === seriesId) && (
-                              <input
-                                type="text"
-                                value={seriesId}
-                                onChange={(e) => setSeriesId(e.target.value)}
-                                placeholder="Hoặc nhập mã UUID chuỗi bài khác"
-                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-mono text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
-                              />
+                          <div className="flex items-center gap-2">
+                            {isLoadingSeries && (
+                              <span className="text-[10px] text-slate-400 flex items-center gap-1 font-mono">
+                                <Loader2 className="w-3 h-3 animate-spin" /> Đang tải...
+                              </span>
                             )}
+                            <Link
+                              href="/my-series"
+                              target="_blank"
+                              className="text-[10px] text-[#5B8267] hover:underline font-bold inline-flex items-center gap-0.5"
+                            >
+                              <span>Quản lý series</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </Link>
                           </div>
-                        ) : (
-                          <div className="space-y-1">
-                            <input
-                              type="text"
-                              value={seriesId}
-                              onChange={(e) => setSeriesId(e.target.value)}
-                              placeholder={
-                                isLoadingSeries
-                                  ? "Đang tải danh sách series..."
-                                  : "Nhập UUID chuỗi bài (hoặc bấm Quản lý series)"
-                              }
-                              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
+                        </div>
+
+                        {/* Dropdown Series phong cách cover giống Thể loại nội dung */}
+                        <div className="relative" ref={seriesDropdownRef}>
+                          <button
+                            type="button"
+                            onClick={() => setIsSeriesDropdownOpen((prev) => !prev)}
+                            style={
+                              selectedSeries
+                                ? {
+                                    backgroundColor: "#5B826718",
+                                    borderColor: "#5B826760",
+                                    boxShadow: isSeriesDropdownOpen
+                                      ? "0 0 0 3px #5B826730"
+                                      : "0 2px 8px #5B826715",
+                                  }
+                                : undefined
+                            }
+                            className={cn(
+                              "w-full rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none transition-all duration-300 flex items-center justify-between gap-2 text-left cursor-pointer border",
+                              selectedSeries
+                                ? "hover:brightness-95"
+                                : "bg-slate-50 hover:bg-slate-100/70 border-slate-200 text-slate-800",
+                              isSeriesDropdownOpen && !selectedSeries && "ring-2 ring-slate-400 ring-offset-1"
+                            )}
+                          >
+                            {selectedSeries ? (
+                              <div className="flex items-center gap-2 min-w-0 flex-1">
+                                {/* Badge cover màu sắc series */}
+                                <span
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0 bg-[#5B8267] text-white"
+                                >
+                                  <Layers className="w-3 h-3" />
+                                  <span className="truncate max-w-[120px] sm:max-w-[160px]">{selectedSeries.name}</span>
+                                </span>
+
+                                {selectedSeries.japaneseName && (
+                                  <span
+                                    className="text-[11px] font-semibold truncate px-2 py-0.5 rounded-md bg-[#5B8267]/15 text-[#5B8267]"
+                                  >
+                                    ({selectedSeries.japaneseName})
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-slate-500 font-normal truncate">-- Không thuộc chuỗi bài (Video lẻ) --</span>
+                            )}
+                            <ChevronDown
+                              className={cn(
+                                "w-4 h-4 transition-transform duration-200 shrink-0",
+                                isSeriesDropdownOpen && "rotate-180"
+                              )}
+                              style={{ color: selectedSeries ? "#5B8267" : "#94a3b8" }}
                             />
-                          </div>
+                          </button>
+
+                          {isSeriesDropdownOpen && (
+                            <div className="absolute top-full left-0 right-0 mt-1.5 z-40 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-1.5 space-y-1 max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+                              {/* Tùy chọn 0: Video lẻ */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSeriesId("");
+                                  setIsSeriesDropdownOpen(false);
+                                }}
+                                className={cn(
+                                  "w-full rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
+                                  !seriesId
+                                    ? "bg-slate-100 text-slate-900 font-bold border-slate-200 shadow-2xs"
+                                    : "hover:bg-slate-50 text-slate-700"
+                                )}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
+                                  <span className="truncate">-- Không thuộc chuỗi bài (Video lẻ) --</span>
+                                </div>
+                                {!seriesId && <Check className="w-3.5 h-3.5 text-slate-700 shrink-0" />}
+                              </button>
+
+                              {/* Danh sách các series */}
+                              {mySeries.map((s) => {
+                                const isSelected = s.id === seriesId;
+                                return (
+                                  <button
+                                    key={s.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSeriesId(s.id);
+                                      setIsSeriesDropdownOpen(false);
+                                    }}
+                                    style={
+                                      isSelected
+                                        ? {
+                                            backgroundColor: "#5B826718",
+                                            borderColor: "#5B826740",
+                                          }
+                                        : undefined
+                                    }
+                                    className={cn(
+                                      "w-full rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
+                                      isSelected
+                                        ? "shadow-2xs text-[#5B8267]"
+                                        : "hover:bg-slate-50 text-slate-700"
+                                    )}
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                      <span
+                                        className="px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs shrink-0"
+                                        style={{
+                                          backgroundColor: isSelected ? "#5B8267" : "#5B826720",
+                                          color: isSelected ? "#ffffff" : "#5B8267",
+                                        }}
+                                      >
+                                        <Layers className="w-3 h-3" />
+                                        <span className="truncate max-w-[130px] sm:max-w-[170px]">{s.name}</span>
+                                      </span>
+
+                                      {s.japaneseName && (
+                                        <span className="text-[11px] font-japanese font-medium text-slate-500 truncate">
+                                          ({s.japaneseName})
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {isSelected && (
+                                      <Check className="w-3.5 h-3.5 text-[#5B8267] stroke-[2.5] shrink-0" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+
+                              {mySeries.length === 0 && !isLoadingSeries && (
+                                <div className="p-3 text-center text-xs text-slate-400">
+                                  Chưa có chuỗi bài nào. Bạn có thể bấm &quot;Quản lý series&quot; để tạo mới.
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {seriesId && !mySeries.some((s) => s.id === seriesId) && (
+                          <input
+                            type="text"
+                            value={seriesId}
+                            onChange={(e) => setSeriesId(e.target.value)}
+                            placeholder="Hoặc nhập mã UUID chuỗi bài khác"
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-mono text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 mt-1"
+                          />
                         )}
                       </div>
 
