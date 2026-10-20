@@ -60,7 +60,9 @@ export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
     duration: "22:50",
     category: "💼 Kinh doanh (Business Japanese)",
     description: "Bộ quy chuẩn kính ngữ tôn kính ngữ (Sonkeigo) và khiêm nhường ngữ (Kenjougo) chuẩn mực.",
-    status: "pending_review",
+    status: "processing",
+    processingProgress: 72,
+    processingStage: "Whisper AI đang nhận diện phụ đề tiếng Nhật & phân giải Furigana...",
     importedAt: "15 phút trước",
     fileSize: "220 MB",
   },
@@ -120,18 +122,20 @@ export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
 
 export function calculateVideoManagementStats(videos: ImportedVideo[]): VideoManagementStatsData {
   const total = videos.length;
+  const processing = videos.filter((v) => v.status === "processing").length;
   const pendingReview = videos.filter((v) => v.status === "pending_review").length;
   const approved = videos.filter((v) => v.status === "approved" || v.status === "completed").length;
   const rejected = videos.filter((v) => v.status === "rejected").length;
+  const canceled = videos.filter((v) => v.status === "canceled").length;
 
   return {
     total,
+    processing,
     pendingReview,
     approved,
     rejected,
     completed: approved,
-    processing: 0,
-    canceled: 0,
+    canceled,
     uploadingPercentage: 0,
     totalHoursAnalyzed: "3.5 giờ",
   };

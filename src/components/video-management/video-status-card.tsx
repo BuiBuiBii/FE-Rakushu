@@ -43,6 +43,7 @@ export function VideoStatusCard({
   const isPendingReview = video.status === "pending_review";
   const isRejected = video.status === "rejected";
   const isCanceled = video.status === "canceled";
+  const isProcessing = video.status === "processing";
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col md:flex-row gap-4 sm:gap-5 items-start relative group">
@@ -96,6 +97,18 @@ export function VideoStatusCard({
             </div>
           </Link>
         )}
+
+        {/* Overlay Icon for Processing AI */}
+        {isProcessing && (
+          <div className="absolute inset-0 bg-violet-950/35 backdrop-blur-[1px] flex flex-col items-center justify-center text-white gap-1.5 p-2 text-center pointer-events-none">
+            <div className="w-9 h-9 rounded-full bg-violet-600/90 text-white flex items-center justify-center shadow-md border border-violet-300/40">
+              <Sparkles className="w-4 h-4 animate-pulse text-amber-200" />
+            </div>
+            <span className="text-[10px] font-bold text-violet-100 tracking-wide uppercase bg-black/50 px-2 py-0.5 rounded-full">
+              AI Analyzing
+            </span>
+          </div>
+        )}
       </div>
 
       {/* 2. Video Details Content */}
@@ -107,7 +120,14 @@ export function VideoStatusCard({
               {video.category}
             </span>
 
-            {/* Status Pills: Chỉ 3 trạng thái Đang kiểm tra | Đã duyệt | Bị từ chối */}
+            {/* Status Pills */}
+            {isProcessing && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 shadow-2xs animate-pulse">
+                <Sparkles className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                <span>AI đang phân tích</span>
+              </span>
+            )}
+
             {isPendingReview && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8A33D]/15 text-[#9A5C05] dark:text-[#E8A33D] border border-[#E8A33D]/30 shadow-2xs">
                 <Clock className="w-3.5 h-3.5 text-[#E8A33D]" />
@@ -159,6 +179,30 @@ export function VideoStatusCard({
           {video.description && (
             <div className="mt-2 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
               <RichTextViewer content={video.description} compact />
+            </div>
+          )}
+
+          {/* 0. Panel: AI đang phân tích (Processing by Whisper AI Engine) */}
+          {isProcessing && (
+            <div className="mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-violet-50/90 via-indigo-50/80 to-purple-50/90 dark:from-violet-950/30 dark:via-indigo-950/20 dark:to-purple-950/30 border border-violet-200/90 dark:border-violet-800/40 text-xs space-y-2.5">
+              <div className="flex items-center justify-between text-violet-900 dark:text-violet-200 font-bold">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400 animate-pulse" />
+                  <span>AI Engine đang nhận diện &amp; phân tích nội dung</span>
+                </span>
+                <span className="text-[10px] font-mono font-bold text-violet-700 dark:text-violet-300 px-2 py-0.5 rounded-md bg-violet-200/70 dark:bg-violet-900/60">
+                  {video.processingProgress !== undefined ? `${video.processingProgress}%` : "Đang xử lý"}
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-violet-100 dark:bg-violet-900/50 overflow-hidden shadow-inner">
+                <div
+                  className="h-full bg-gradient-to-r from-violet-500 via-indigo-500 to-[#5B8267] rounded-full transition-all duration-500"
+                  style={{ width: `${video.processingProgress ?? 65}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-violet-700 dark:text-violet-300 leading-relaxed">
+                {video.processingStage || "Hệ thống Whisper AI đang bóc tách âm thanh, nhận diện phụ đề tiếng Nhật tự động, phiên âm Furigana và trích xuất điểm ngữ pháp."}
+              </p>
             </div>
           )}
 
@@ -267,6 +311,35 @@ export function VideoStatusCard({
                   onClick={() => onDelete?.(video.id)}
                   className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
                   title="Xóa video khỏi danh sách"
+                >
+                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
+                </button>
+              </>
+            )}
+
+            {/* Nếu đang xử lý AI */}
+            {isProcessing && (
+              <>
+                <div className="min-h-[40px] px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold text-xs inline-flex items-center gap-1.5 select-none shadow-2xs">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-600 dark:text-violet-400" />
+                  <span>AI đang phân tích...</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => onCancel?.(video.id)}
+                  className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Hủy tiến trình"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Hủy</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => onDelete?.(video.id)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Xóa video này"
                 >
                   {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
                 </button>

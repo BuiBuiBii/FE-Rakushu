@@ -180,8 +180,11 @@ export default function MyVideosPage() {
   // Filtered videos according to Moderation Flow (Flow 1: Digestion)
   const filteredVideos = useMemo(() => {
     return videos.filter((video) => {
-      // 1. Status filter: Đang kiểm tra | Đã duyệt | Bị từ chối
+      // 1. Status filter: Đang xử lý AI | Đang kiểm tra | Đã duyệt | Bị từ chối
       if (statusFilter !== "all") {
+        if (statusFilter === "processing" && video.status !== "processing") {
+          return false;
+        }
         if (statusFilter === "pending_review" && video.status !== "pending_review") {
           return false;
         }
@@ -485,6 +488,17 @@ export default function MyVideosPage() {
               }`}
           >
             Tất cả ({stats.total})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("processing")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "processing"
+              ? "bg-violet-600 text-white shadow-2xs shadow-violet-600/25"
+              : "bg-violet-50 dark:bg-violet-950/30 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800/40 hover:bg-violet-100 dark:hover:bg-violet-900/40"
+              }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-violet-500 animate-pulse" />
+            <span>AI đang phân tích ({stats.processing})</span>
           </button>
           <button
             type="button"
