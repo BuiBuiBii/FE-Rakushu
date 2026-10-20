@@ -3,7 +3,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { HeaderSearch } from "@/components/video/header-search";
 import { NavTabs } from "@/components/video/nav-tabs";
-import { ImportVideoModal } from "@/components/video/import-video-modal";
 import { StreakBanner } from "@/components/video/streak-banner";
 import { SrsReviewCard } from "@/components/video/srs-review-card";
 import { CategoryFilterBar } from "@/components/video/category-filter-bar";
@@ -27,7 +26,6 @@ export default function VideoDiscoveryPage() {
   const [activeTab, setActiveTab] = useState<DiscoveryTab>("library");
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
 
   // Lấy dữ liệu người dùng thực tế sau khi đăng nhập
   const [userData, setUserData] = useState<{
@@ -35,7 +33,24 @@ export default function VideoDiscoveryPage() {
     level: string;
     avatarUrl?: string;
   } | null>(null);
+  // Trạng thái tải dữ liệu
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Toast thông báo từ điều hướng (ví dụ: đã tạo profile)
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const notice = sessionStorage.getItem("rakushu_toast_notice");
+      if (notice) {
+        setToastMessage(notice);
+        sessionStorage.removeItem("rakushu_toast_notice");
+        const timer = setTimeout(() => {
+          setToastMessage(null);
+        }, 4000);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -89,16 +104,6 @@ export default function VideoDiscoveryPage() {
     }).filter((section) => section.videos.length > 0);
   }, [searchQuery, activeCategory]);
 
-  const handleImportSubmit = (data: {
-    type: "url" | "upload";
-    value: string;
-    file?: File;
-    category?: string;
-    description?: string;
-  }) => {
-    // Navigate to imported videos management to monitor Whisper AI processing
-    router.push("/my-videos");
-  };
 
   return (
     <div className="space-y-6 pb-16">
@@ -142,7 +147,7 @@ export default function VideoDiscoveryPage() {
         isLoading={isLoading}
         searchQuery={searchQuery}
         onSearch={setSearchQuery}
-        onImportClick={() => setIsImportModalOpen(true)}
+        onImportClick={() => router.push("/upload")}
       />
 
       {/* 7. Discovery Sections (Nhập môn, Ngữ pháp & Đọc, Nghe & Media, Playlist) */}
@@ -166,12 +171,13 @@ export default function VideoDiscoveryPage() {
         )}
       </div>
 
-      {/* 6. Import Video Modal with Blurry Backdrop */}
-      <ImportVideoModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onSubmit={handleImportSubmit}
-      />
+      {/* Toast thông báo */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-ping" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -43,6 +43,8 @@ export const AnalyticsLearningSession: React.FC<AnalyticsLearningSessionProps> =
         <ContentCategoryInterests
           isEditing={isEditing}
           selectedInterestIds={activeInterests}
+          dailyLearningMinutes={profile.dailyLearningMinutes}
+          sessionDurationMinutes={profile.sessionDurationMinutes}
           onToggleInterest={onToggleInterest}
         />
       </div>
