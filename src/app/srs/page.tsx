@@ -96,19 +96,16 @@ export default function SrsUnifiedHubPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isFlashcardExpanded, setIsFlashcardExpanded] = useState<boolean>(false);
   const [isQuizExpanded, setIsQuizExpanded] = useState<boolean>(false);
-  const [isWordListExpanded, setIsWordListExpanded] = useState<boolean>(false);
+  
   const flashcardCardRef = useRef<HTMLDivElement>(null);
   const quizCardRef = useRef<HTMLDivElement>(null);
   const wordListRef = useRef<HTMLDivElement>(null);
 
-  // Scroll down and open Word List Accordion
+  // Scroll down directly to Word List section
   const handleScrollToWordList = useCallback(() => {
-    setIsWordListExpanded(true);
-    requestAnimationFrame(() => {
-      wordListRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+    wordListRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
     });
   }, []);
 
@@ -1311,18 +1308,15 @@ export default function SrsUnifiedHubPage() {
         className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden transition-all duration-300"
       >
         {/* Accordion Toggle Header */}
-        <button
-          type="button"
-          onClick={() => setIsWordListExpanded((prev) => !prev)}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-4 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer group select-none"
-        >
+        {/* ── Sổ tay từ vựng Section Header (Luôn mở) ── */}
+        <div className="p-4 sm:p-5 flex items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
+            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
               <Layers className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors">
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                   Danh mục từ vựng trong sổ tay ôn tập
                 </h3>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
@@ -1333,36 +1327,14 @@ export default function SrsUnifiedHubPage() {
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {isWordListExpanded
-                  ? "Tích chọn các từ vựng cụ thể bên dưới để tùy biến danh sách ôn tập cho Flashcard hoặc Quiz."
-                  : "Bấm để mở rộng bảng danh sách từ vựng, lọc theo 5 trạng thái và tìm kiếm chi tiết."}
+                Tích chọn các từ vựng cụ thể bên dưới để tùy biến danh sách ôn tập cho Flashcard hoặc Quiz.
               </p>
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span className="text-xs font-bold text-slate-500 group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] hidden sm:inline">
-              {isWordListExpanded ? "Thu gọn danh mục" : "Mở rộng danh mục"}
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 group-hover:text-[#5B8267] dark:group-hover:text-white transition-colors">
-              <ChevronDown
-                className={`w-4 h-4 transition-transform duration-300 ${
-                  isWordListExpanded ? "rotate-180" : ""
-                }`}
-              />
-            </div>
-          </div>
-        </button>
-
-        {/* Collapsible Content Area */}
-        <AnimatePresence initial={false}>
-          {isWordListExpanded && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.25, ease: "easeInOut" }}
-              className="border-t border-slate-100 dark:border-slate-800 p-4 sm:p-6 space-y-4"
+        {/* Permanent Word List Content Area (Luôn mở cố định) */}
+        <div className="p-4 sm:p-6 space-y-4"
             >
               {/* Filter Toolbar */}
               <div className="bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
@@ -1593,9 +1565,7 @@ export default function SrsUnifiedHubPage() {
                   </div>
                 </div>
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        </div>
       </div>
     </div>
   );
