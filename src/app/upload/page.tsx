@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, Suspense } from "react";
+import React, { useState, useEffect, useRef, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -33,6 +33,7 @@ import {
   Camera,
   Volume2,
   VolumeX,
+  ChevronDown,
 } from "lucide-react";
 import { LogoIcon } from "@/components/ui/logo";
 import { storageApi, videoApi, profileApi, getAccessToken, seriesApi } from "@/api";
@@ -194,13 +195,41 @@ function parseApiError(err: any): string {
 }
 
 const FALLBACK_CATEGORIES: ContentCategoryItem[] = [
-  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9001", code: "ENTERTAINMENT", name: "Anime & Giải trí", japaneseName: "アニメ・娯楽" },
-  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9002", code: "LEARNING", name: "Học tập & Tin tức NHK", japaneseName: "学習・NHKニュース" },
-  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9003", code: "TRAVEL", name: "Du lịch & Đời sống Nhật", japaneseName: "旅行・生活" },
-  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9004", code: "BUSINESS", name: "Kinh doanh & Công việc", japaneseName: "ビジネス・仕事" },
-  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9005", code: "CULTURE", name: "Văn hóa & Lịch sử Nhật Bản", japaneseName: "伝統文化・歴史" },
-  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9006", code: "DAILY", name: "Giao tiếp đời sống hàng ngày", japaneseName: "日常会話" },
+  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9001", code: "ENTERTAINMENT", name: "Anime & Giải trí", japaneseName: "アニメ・娯楽", themeColor: "#E8A33D" },
+  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9002", code: "LEARNING", name: "Học tập & Tin tức NHK", japaneseName: "学習・NHKニュース", themeColor: "#2E90D9" },
+  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9003", code: "TRAVEL", name: "Du lịch & Đời sống Nhật", japaneseName: "旅行・生活", themeColor: "#10B981" },
+  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9004", code: "BUSINESS", name: "Kinh doanh & Công việc", japaneseName: "ビジネス・仕事", themeColor: "#5B8267" },
+  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9005", code: "CULTURE", name: "Văn hóa & Lịch sử Nhật Bản", japaneseName: "伝統文化・歴史", themeColor: "#E86A92" },
+  { id: "e1e2d832-8495-46aa-a39c-535dbe1c9006", code: "DAILY", name: "Giao tiếp đời sống hàng ngày", japaneseName: "日常会話", themeColor: "#7C3AED" },
 ];
+
+/**
+ * Lấy mã màu thể loại nội dung theo thiết lập của Curator (themeColor / badgeColor)
+ * Kèm bảng màu dự phòng hài hòa nếu thể loại chưa gán màu
+ */
+const getCategoryColor = (category?: ContentCategoryItem | null): string => {
+  if (!category) return "#5B8267";
+  if (category.themeColor && category.themeColor.trim()) return category.themeColor.trim();
+  if (category.badgeColor && category.badgeColor.trim()) return category.badgeColor.trim();
+
+  const palette = [
+    "#5B8267", // Matcha (Xanh lá trà)
+    "#2E90D9", // Aoi (Xanh da trời)
+    "#E8A33D", // Yamabuki (Vàng mật ong)
+    "#E86A92", // Sakura (Hồng hoa anh đào)
+    "#7C3AED", // Kikyou (Tím hoa chuông)
+    "#E11D48", // Akane (Đỏ thắm)
+    "#10B981", // Moegi (Xanh lục bảo)
+    "#0D9488", // Asagi (Xanh ngọc)
+    "#475569", // Sumiiro (Xám than)
+  ];
+  const str = category.code || category.name || category.id || "";
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return palette[Math.abs(hash) % palette.length];
+};
 
 const SOURCE_TYPES = [
   { value: "UploadedByLearner", label: "Tải lên trực tiếp bởi học viên (UploadedByLearner)" },
@@ -308,6 +337,35 @@ function UploadDetailsContent() {
 
   // Active wizard step: 1: Tải file lên, 2: Điền thông tin video, 3: Xác nhận & Gửi kiểm duyệt
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
+
+  // Dropdown thể loại tùy chỉnh có màu sắc curator
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState<boolean>(false);
+  const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  // Thể loại đang được chọn & mã màu curator
+  const selectedCategory = useMemo(() => {
+    return categories.find((c) => c.id === contentCategoryId) || null;
+  }, [categories, contentCategoryId]);
+
+  const selectedCategoryColor = useMemo(() => {
+    return selectedCategory ? getCategoryColor(selectedCategory) : "#5B8267";
+  }, [selectedCategory]);
+
+  // Click outside để đóng category dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        categoryDropdownRef.current &&
+        !categoryDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsCategoryDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -1514,6 +1572,13 @@ function UploadDetailsContent() {
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                     {/* Thể loại */}
                     <div
+                      style={
+                        selectedCategory
+                          ? {
+                              borderColor: `${selectedCategoryColor}40`,
+                            }
+                          : undefined
+                      }
                       className={cn(
                         "sm:col-span-8 space-y-1.5 p-4 rounded-2xl bg-white border shadow-xs transition-all",
                         formFieldErrors.category
@@ -1523,7 +1588,10 @@ function UploadDetailsContent() {
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                          <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
+                          <Tag
+                            className="w-3.5 h-3.5 transition-colors"
+                            style={{ color: selectedCategory ? selectedCategoryColor : "#5B8267" }}
+                          />
                           <span>Thể loại nội dung</span>
                           <span className="text-rose-500 font-extrabold">*</span>
                         </span>
@@ -1533,20 +1601,151 @@ function UploadDetailsContent() {
                           </span>
                         )}
                       </div>
-                      <select
-                        value={contentCategoryId}
-                        onChange={(e) => {
-                          setContentCategoryId(e.target.value);
-                          setFormFieldErrors((prev) => ({ ...prev, category: "" }));
-                        }}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
-                      >
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name} {c.japaneseName ? `(${c.japaneseName})` : ""}
-                          </option>
-                        ))}
-                      </select>
+
+                      {/* Dropdown thể loại cover màu sắc theo category */}
+                      <div className="relative" ref={categoryDropdownRef}>
+                        <button
+                          type="button"
+                          onClick={() => setIsCategoryDropdownOpen((prev) => !prev)}
+                          style={
+                            selectedCategory
+                              ? {
+                                  backgroundColor: `${selectedCategoryColor}18`,
+                                  borderColor: `${selectedCategoryColor}60`,
+                                  boxShadow: isCategoryDropdownOpen
+                                    ? `0 0 0 3px ${selectedCategoryColor}30`
+                                    : `0 2px 8px ${selectedCategoryColor}15`,
+                                }
+                              : undefined
+                          }
+                          className={cn(
+                            "w-full rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:outline-none transition-all duration-300 flex items-center justify-between gap-2 text-left cursor-pointer border",
+                            selectedCategory
+                              ? "hover:brightness-95"
+                              : "bg-slate-50 hover:bg-slate-100/70 border-slate-200 text-slate-800",
+                            isCategoryDropdownOpen && !selectedCategory && "ring-2 ring-slate-400 ring-offset-1"
+                          )}
+                        >
+                          {selectedCategory ? (
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                              {/* Badge cover màu sắc thể loại */}
+                              <span
+                                className="px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0"
+                                style={{
+                                  backgroundColor: selectedCategoryColor,
+                                  color: "#ffffff",
+                                }}
+                              >
+                                <Tag className="w-3 h-3" />
+                                <span>{selectedCategory.name}</span>
+                              </span>
+
+                              {selectedCategory.japaneseName && (
+                                <span
+                                  className="text-[11px] font-semibold truncate px-2 py-0.5 rounded-md"
+                                  style={{
+                                    backgroundColor: `${selectedCategoryColor}22`,
+                                    color: selectedCategoryColor,
+                                  }}
+                                >
+                                  ({selectedCategory.japaneseName})
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 font-normal">-- Chọn thể loại nội dung --</span>
+                          )}
+                          <ChevronDown
+                            className={cn(
+                              "w-4 h-4 transition-transform duration-200 shrink-0",
+                              isCategoryDropdownOpen && "rotate-180"
+                            )}
+                            style={{ color: selectedCategory ? selectedCategoryColor : "#94a3b8" }}
+                          />
+                        </button>
+
+                        {isCategoryDropdownOpen && (
+                          <div className="absolute top-full left-0 right-0 mt-1.5 z-40 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-1.5 space-y-1 max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+                            {categories.map((c) => {
+                              const color = getCategoryColor(c);
+                              const isSelected = c.id === contentCategoryId;
+
+                              return (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setContentCategoryId(c.id);
+                                    setIsCategoryDropdownOpen(false);
+                                    setFormFieldErrors((prev) => ({ ...prev, category: "" }));
+                                  }}
+                                  style={
+                                    isSelected
+                                      ? {
+                                          backgroundColor: `${color}18`,
+                                          borderColor: `${color}40`,
+                                        }
+                                      : undefined
+                                  }
+                                  className={cn(
+                                    "w-full px-3 py-2.5 rounded-xl text-left text-xs flex items-center justify-between gap-2.5 transition-all cursor-pointer group border",
+                                    isSelected
+                                      ? "font-bold shadow-xs"
+                                      : "border-transparent text-slate-700"
+                                  )}
+                                  onMouseEnter={(e) => {
+                                    if (!isSelected) {
+                                      (e.currentTarget as HTMLElement).style.backgroundColor = `${color}12`;
+                                      (e.currentTarget as HTMLElement).style.borderColor = `${color}30`;
+                                    }
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    if (!isSelected) {
+                                      (e.currentTarget as HTMLElement).style.backgroundColor = "transparent";
+                                      (e.currentTarget as HTMLElement).style.borderColor = "transparent";
+                                    }
+                                  }}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <span
+                                      className="w-3.5 h-3.5 rounded-full shrink-0 ring-2 ring-white shadow-xs transition-transform group-hover:scale-110"
+                                      style={{ backgroundColor: color }}
+                                    />
+                                    <span
+                                      className="truncate font-semibold"
+                                      style={isSelected ? { color } : undefined}
+                                    >
+                                      {c.name}
+                                    </span>
+                                    {c.japaneseName && (
+                                      <span
+                                        className="text-[11px] truncate px-1.5 py-0.5 rounded font-medium"
+                                        style={
+                                          isSelected
+                                            ? { backgroundColor: `${color}25`, color }
+                                            : { color: "#64748b" }
+                                        }
+                                      >
+                                        ({c.japaneseName})
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {isSelected && (
+                                    <span
+                                      className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 shadow-xs"
+                                      style={{ backgroundColor: color, color: "#ffffff" }}
+                                    >
+                                      <Check className="w-3 h-3 stroke-[3]" />
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
                       {formFieldErrors.category ? (
                         <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -1948,9 +2147,15 @@ function UploadDetailsContent() {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                           <span className="text-slate-500 text-[11px] block font-semibold">Thể loại:</span>
-                          <p className="font-bold text-slate-900 mt-0.5 truncate">
-                            {categories.find((c) => c.id === contentCategoryId)?.name || contentCategoryId || "Mặc định"}
-                          </p>
+                          <div className="mt-1 flex items-center gap-2 truncate">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs ring-1 ring-white"
+                              style={{ backgroundColor: getCategoryColor(selectedCategory) }}
+                            />
+                            <p className="font-bold text-slate-900 text-xs truncate">
+                              {selectedCategory?.name || contentCategoryId || "Mặc định"}
+                            </p>
+                          </div>
                         </div>
 
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">

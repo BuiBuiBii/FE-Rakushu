@@ -166,6 +166,9 @@ export interface ContentCategoryItem {
   japaneseName?: string;
   description?: string;
   displayOrder?: number;
+  themeColor?: string;
+  badgeColor?: string;
+  icon?: string;
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;

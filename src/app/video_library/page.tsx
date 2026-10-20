@@ -56,15 +56,24 @@ export default function VideoDiscoveryPage() {
 
   useEffect(() => {
     let isMounted = true;
-    const fetchUserData = async () => {
+
+    const initializeData = async () => {
+      let roleCode = "";
       try {
         const res = await profileApi.getProfile<LearnerProfileResponse>();
-        if (!isMounted || !res) return;
-        setUserData({
-          name: res.fullName || "",
-          level: (res.profile?.level?.code as string) || "N5",
-          avatarUrl: res.profile?.avatar,
-        });
+        if (isMounted && res) {
+          setUserData({
+            name: res.fullName || "",
+            level: (res.profile?.level?.code as string) || "N5",
+            avatarUrl: res.profile?.avatar,
+          });
+          roleCode = (
+            res.role?.code ||
+            res.role?.name ||
+            (typeof res.role === "string" ? res.role : "") ||
+            ""
+          ).toLowerCase();
+        }
       } catch (err) {
         // Fallback nhẹ nếu chưa đăng nhập hoặc mạng lag
       } finally {
@@ -72,11 +81,11 @@ export default function VideoDiscoveryPage() {
           setIsLoading(false);
         }
       }
-    };
 
-    const fetchApprovedVideos = async () => {
+      // Tải danh sách video đã duyệt
       try {
         let items: any[] = [];
+        // 1. Luôn ưu tiên endpoint công khai/curated cho tất cả người dùng (Learner & Anonymous)
         try {
           const curatedRes = await videoApi.getCuratedVideos({ pageSize: 20 });
           if (curatedRes?.items?.length) {
@@ -86,23 +95,48 @@ export default function VideoDiscoveryPage() {
           console.warn("getCuratedVideos failed:", e);
         }
 
-        try {
-          const allRes = await videoApi.getAllVideos({ pageSize: 50 });
-          if (allRes?.items?.length) {
-            const approvedFromAll = allRes.items.filter((v) => {
-              const s = (v.status || "").toLowerCase();
-              return ["approved", "published", "completed", "ready"].includes(s);
-            });
-            const existingIds = new Set(items.map((i) => i.id));
-            for (const item of approvedFromAll) {
-              if (!existingIds.has(item.id)) {
-                items.unshift(item);
-                existingIds.add(item.id);
+        // 2. Nếu là Learner: lấy thêm video của chính mình đã được duyệt qua /api/videos/me
+        if (roleCode === "learner") {
+          try {
+            const myRes = await videoApi.getMyVideos({ pageSize: 20 });
+            if (myRes?.items?.length) {
+              const approvedFromMine = myRes.items.filter((v) => {
+                const s = (v.status || "").toLowerCase();
+                return ["approved", "published", "completed", "ready"].includes(s);
+              });
+              const existingIds = new Set(items.map((i) => i.id));
+              for (const item of approvedFromMine) {
+                if (!existingIds.has(item.id)) {
+                  items.unshift(item);
+                  existingIds.add(item.id);
+                }
               }
             }
+          } catch (e) {
+            console.warn("getMyVideos for video_library failed:", e);
           }
-        } catch (e) {
-          console.warn("getAllVideos for video_library failed:", e);
+        }
+
+        // 3. CHỈ gọi getAllVideos (/api/videos) nếu người dùng có vai trò Curator hoặc Admin
+        if (roleCode === "curator" || roleCode === "admin") {
+          try {
+            const allRes = await videoApi.getAllVideos({ pageSize: 50 });
+            if (allRes?.items?.length) {
+              const approvedFromAll = allRes.items.filter((v) => {
+                const s = (v.status || "").toLowerCase();
+                return ["approved", "published", "completed", "ready"].includes(s);
+              });
+              const existingIds = new Set(items.map((i) => i.id));
+              for (const item of approvedFromAll) {
+                if (!existingIds.has(item.id)) {
+                  items.unshift(item);
+                  existingIds.add(item.id);
+                }
+              }
+            }
+          } catch (e) {
+            console.warn("getAllVideos for video_library failed:", e);
+          }
         }
 
         if (!isMounted) return;
@@ -138,8 +172,7 @@ export default function VideoDiscoveryPage() {
       }
     };
 
-    fetchUserData();
-    fetchApprovedVideos();
+    initializeData();
     return () => {
       isMounted = false;
     };
