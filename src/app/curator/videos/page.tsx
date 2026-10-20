@@ -19,6 +19,8 @@ import {
   Eye,
   Subtitles,
   Film,
+  Upload,
+  Plus,
 } from "lucide-react";
 
 // ─── Video Data Contract ──────────────────────────────────────────────────────
@@ -503,6 +505,16 @@ export default function CuratorVideosPage() {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Kiểm định chất lượng nhận diện Whisper ASR, thẩm định phụ đề song ngữ và điều phối xuất bản video học tập
           </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/curator/videos/upload"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all hover:shadow-md hover:ring-2 hover:ring-[#5B8267]/30 active:scale-[0.98]"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Đăng tải video tuyển chọn</span>
+          </Link>
         </div>
       </div>
 

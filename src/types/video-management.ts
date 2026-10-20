@@ -17,6 +17,8 @@ export interface ImportedVideo {
   thumbnail: string;
   duration?: string;
   category: string;
+  categorySlug?: string;
+  categoryColor?: string;
   description?: string;
   status: VideoProcessingStatus;
   processingProgress?: number; // 0 - 100
@@ -29,9 +31,12 @@ export interface ImportedVideo {
   curatorFeedback?: string; // Hướng dẫn hoặc phản hồi từ Curator
   reviewedAt?: string; // Thời gian Curator duyệt/từ chối
   cancelReason?: string;
+  contentCategoryId?: string;
+  seriesId?: string;
+  sortOrder?: number;
 }
 
-export type VideoFilterTab = "all" | "pending_review" | "approved" | "rejected";
+export type VideoFilterTab = "all" | "processing" | "pending_review" | "approved" | "rejected";
 
 export interface VideoManagementFilter {
   status: VideoFilterTab;

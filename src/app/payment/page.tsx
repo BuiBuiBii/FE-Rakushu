@@ -247,6 +247,12 @@ function PaymentCheckoutContent() {
         status: "success",
         responseCode: "00",
       });
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("rakushu_has_active_vip", "true");
+        window.dispatchEvent(new Event("rakushu_subscription_updated"));
+      }
+
       setCurrentStep("confirm");
     } else {
       // Khi giao dịch trên VNPay bị hủy, hết hạn hoặc thất bại:
@@ -630,6 +636,12 @@ function PaymentCheckoutContent() {
 
     setDirection(1);
     setCurrentStep("confirm");
+
+    if (typeof window !== "undefined") {
+      localStorage.setItem("rakushu_has_active_vip", "true");
+      window.dispatchEvent(new Event("rakushu_subscription_updated"));
+    }
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 

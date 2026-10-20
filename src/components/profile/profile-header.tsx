@@ -6,7 +6,15 @@ import { UserProfile } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { AVATAR_OPTIONS } from "@/services/profile-data";
 import { CATEGORIES_WITH_CONTENT } from "./create-profile-interests-section";
-import { isCategorySelected } from "./content-category-interests";
+import {
+  isCategorySelected,
+  getCategoryColor,
+  getCategoryIcon,
+  ProfileCategoryItem,
+} from "./content-category-interests";
+import { profileApi } from "@/api";
+import { ContentCategoryItem } from "@/types/profile";
+import { toSlug } from "@/lib/slug";
 
 interface ProfileHeaderProps {
   profile: UserProfile;
@@ -91,13 +99,60 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onSelectSubscriptionTab,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [curatorCats, setCuratorCats] = React.useState<ContentCategoryItem[]>([]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    profileApi
+      .getContentCategories()
+      .then((cats) => {
+        if (isMounted && Array.isArray(cats) && cats.length > 0) setCuratorCats(cats);
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const currentInterests = selectedInterests || profile?.interests || [];
   const matchedCategories = React.useMemo(() => {
-    return CATEGORIES_WITH_CONTENT.filter((cat) =>
-      isCategorySelected(cat, currentInterests)
-    );
-  }, [currentInterests]);
+    const sourceCats: ProfileCategoryItem[] =
+      curatorCats.length > 0
+        ? curatorCats.map((c) => {
+            const curatedMock = CATEGORIES_WITH_CONTENT.find(
+              (m) =>
+                (c.code && m.code.toUpperCase() === c.code.toUpperCase()) ||
+                (c.name && m.nameVi.toLowerCase() === c.name.toLowerCase())
+            );
+            const color = getCategoryColor(c);
+            return {
+              id: c.id,
+              code: c.code,
+              slug: c.slug || (c.code ? c.code.toLowerCase() : toSlug(c.name || "")),
+              name: c.name,
+              nameJa: c.japaneseName || curatedMock?.nameJa || c.name,
+              nameVi: c.name || curatedMock?.nameVi || "Chưa đặt tên",
+              description: c.description || curatedMock?.description || "",
+              badgeColor: color,
+              themeColor: color,
+              icon: getCategoryIcon(c.code || c.name, c.icon || curatedMock?.icon),
+            };
+          })
+        : CATEGORIES_WITH_CONTENT.map((m) => ({
+            id: m.id,
+            code: m.code,
+            slug: m.code.toLowerCase(),
+            name: m.nameVi,
+            nameJa: m.nameJa,
+            nameVi: m.nameVi,
+            description: m.description,
+            badgeColor: m.badgeColor,
+            themeColor: m.badgeColor,
+            icon: m.icon,
+          }));
+
+    return sourceCats.filter((cat) => isCategorySelected(cat, currentInterests));
+  }, [currentInterests, curatorCats]);
 
   if (isLoading || !profile?.name) {
     return <ProfileHeaderSkeleton />;
@@ -253,7 +308,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                           <span className="text-sm leading-none">{cat.icon}</span>
                           <span className="font-japanese font-black">{cat.nameJa}</span>
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-white/25 text-white shadow-2xs ml-0.5">
-                            #{cat.code}
+                            #{cat.slug || cat.code}
                           </span>
                         </span>
                       ))
@@ -293,7 +348,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                           <span className="text-sm leading-none">{cat.icon}</span>
                           <span className="font-japanese font-black">{cat.nameJa}</span>
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-white/25 text-white shadow-2xs ml-0.5">
-                            #{cat.code}
+                            #{cat.slug || cat.code}
                           </span>
                         </span>
                       ))

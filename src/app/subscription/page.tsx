@@ -12,6 +12,7 @@ import { BillingCycle, PricingPlan } from "@/types/subscription";
 import { PlanItem } from "@/types/plan";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { planApi, subscriptionApi } from "@/api";
+import { isPaidVipSubscription } from "@/components/sidebar/sidebar-vip-card";
 import { cn } from "@/lib/utils";
 
 export default function SubscriptionPage() {
@@ -42,9 +43,15 @@ export default function SubscriptionPage() {
         if (!isMounted) return;
 
         let currentSub: SubscriptionItem | null = null;
-        if (activeSubRes.status === "fulfilled" && activeSubRes.value) {
+        if (activeSubRes.status === "fulfilled") {
           currentSub = activeSubRes.value;
           setActiveSubscription(currentSub);
+
+          if (typeof window !== "undefined") {
+            const isPaid = isPaidVipSubscription(currentSub);
+            localStorage.setItem("rakushu_has_active_vip", isPaid ? "true" : "false");
+            window.dispatchEvent(new Event("rakushu_subscription_updated"));
+          }
         }
 
         if (plansRes.status === "fulfilled" && plansRes.value && plansRes.value.length > 0) {

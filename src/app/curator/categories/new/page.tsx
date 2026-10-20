@@ -29,6 +29,12 @@ import {
   saveCategoriesToStorage,
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
+import { contentCategoryApi } from "@/api";
+import {
+  validateCreateCategory,
+  type CategoryFormErrors,
+  type CreateContentCategoryRequest,
+} from "@/types/content-category";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 
 // ─── Color & Icon Presets ────────────────────────────────────────────────────
@@ -107,7 +113,11 @@ export default function NewCategoryPage() {
   const [knowledgeBases, setKnowledgeBases] = useState<string[]>(["standard", "slang"]);
   const [isAdvancedExpanded, setIsAdvancedExpanded] = useState(false);
 
+  // Additional Core Fields for API
+  const [displayOrder, setDisplayOrder] = useState<number>(0);
+
   // Validation & Submit State
+  const [fieldErrors, setFieldErrors] = useState<CategoryFormErrors>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -125,7 +135,7 @@ export default function NewCategoryPage() {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/đ/g, "d")
-      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/[^a-z0-9_-]+/g, "-")
       .replace(/^-+|-+$/g, "");
     setCode(ascii);
   };
@@ -147,25 +157,46 @@ export default function NewCategoryPage() {
   const isPolicyNameValid = (policyName.trim() || nameVi.trim()).length >= 1;
   const isReadyToSubmit = isSlugValid && isNameJaValid && isNameViValid;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isReadyToSubmit) {
-      setErrorMsg("Vui lòng điền đầy đủ Mã định danh (slug), Tên tiếng Nhật (JA) và Tên tiếng Việt (VI).");
+
+    const payload: CreateContentCategoryRequest = {
+      slug: code.trim().toLowerCase(),
+      code: code.trim().toLowerCase(),
+      name: nameVi.trim(),
+      japaneseName: nameJa.trim(),
+      displayOrder: Number(displayOrder) || 0,
+      themeColor: badgeColor,
+      isActive: status === "active",
+      description: description.trim(),
+    };
+
+    // Client-side validation
+    const validation = validateCreateCategory(payload);
+    if (!validation.isValid) {
+      setFieldErrors(validation.errors);
+      setErrorMsg("Vui lòng kiểm tra lại các trường dữ liệu bị lỗi bên dưới.");
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
+    setFieldErrors({});
     setIsSubmitting(true);
+    setErrorMsg(null);
 
     try {
+      // 1. Call POST /api/content-categories
+      const createdCategory = await contentCategoryApi.create(payload);
+
+      // 2. Prepare linked local policy configuration
       const existing = loadCategoriesFromStorage();
-      const newCategoryId = `c_${Date.now()}`;
+      const categoryId = createdCategory.id || `c_${Date.now()}`;
       const newPolicyId = `p_${Date.now()}`;
 
       const generatedPolicy: ProcessingPolicy = {
         id: newPolicyId,
         name: policyName.trim() || `${nameVi.trim()} Pipeline Mặc định`,
-        categoryId: newCategoryId,
+        categoryId: categoryId,
         asrConfig: {
           modelType,
           temperature,
@@ -186,28 +217,62 @@ export default function NewCategoryPage() {
       };
 
       const newCategory: CategoryWithPolicies = {
-        id: newCategoryId,
-        code: code.trim().toLowerCase(),
-        nameJa: nameJa.trim(),
-        nameVi: nameVi.trim(),
-        description: description.trim(),
-        badgeColor,
+        id: categoryId,
+        code: createdCategory.code || payload.code,
+        nameJa: createdCategory.japaneseName || payload.japaneseName,
+        nameVi: createdCategory.name || payload.name,
+        description: createdCategory.description ?? payload.description ?? "",
+        badgeColor: createdCategory.themeColor || badgeColor,
         icon,
         activePoliciesCount: 1,
         totalVideosCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        status,
+        createdAt: createdCategory.createdAt || new Date().toISOString(),
+        updatedAt: createdCategory.updatedAt || new Date().toISOString(),
+        status: createdCategory.isActive ? "active" : "draft",
         policies: [generatedPolicy],
       };
 
+      // 3. Cache in local storage
       saveCategoriesToStorage([newCategory, ...existing]);
 
-      // Redirect with success indicator
+      // 4. Redirect with success query parameter
       router.push("/curator/categories?created=1");
-    } catch (err) {
-      console.error(err);
-      setErrorMsg("Đã xảy ra lỗi khi tạo thể loại. Vui lòng thử lại.");
+    } catch (err: unknown) {
+      console.error("POST /api/content-categories failed:", err);
+      const axiosError = err as {
+        response?: {
+          data?: {
+            message?: string;
+            title?: string;
+            errors?: Record<string, string[] | string>;
+          };
+        };
+      };
+
+      const serverErrors = axiosError?.response?.data?.errors;
+      if (serverErrors && typeof serverErrors === "object") {
+        const mappedErrors: CategoryFormErrors = {};
+        for (const [key, value] of Object.entries(serverErrors)) {
+          const lowerKey = key.toLowerCase();
+          const msg = Array.isArray(value) ? value.join(", ") : String(value);
+          if (lowerKey.includes("code")) mappedErrors.code = msg;
+          else if (lowerKey.includes("slug")) mappedErrors.slug = msg;
+          else if (lowerKey.includes("japanese")) mappedErrors.japaneseName = msg;
+          else if (lowerKey.includes("name")) mappedErrors.name = msg;
+          else if (lowerKey.includes("display")) mappedErrors.displayOrder = msg;
+          else if (lowerKey.includes("color") || lowerKey.includes("theme")) mappedErrors.themeColor = msg;
+          else if (lowerKey.includes("desc")) mappedErrors.description = msg;
+        }
+        setFieldErrors(mappedErrors);
+      }
+
+      const serverMsg =
+        axiosError?.response?.data?.message ||
+        axiosError?.response?.data?.title ||
+        "Đã xảy ra lỗi khi tạo thể loại trên máy chủ. Vui lòng kiểm tra lại thông tin.";
+      setErrorMsg(serverMsg);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -301,7 +366,7 @@ export default function NewCategoryPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Mã định danh (Slug) <span className="text-red-500">*</span>
+                      Mã định danh (Slug / Code) <span className="text-red-500">*</span>
                     </label>
                     {nameVi && !code && (
                       <button
@@ -318,13 +383,28 @@ export default function NewCategoryPage() {
                     type="text"
                     placeholder="ví dụ: anime, news, vlog..."
                     value={code}
-                    onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                    onChange={(e) => {
+                      setCode(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""));
+                      if (fieldErrors.code) {
+                        setFieldErrors((prev) => ({ ...prev, code: undefined }));
+                      }
+                    }}
+                    className={`w-full px-3 py-2 text-xs rounded-xl border ${
+                      fieldErrors.code
+                        ? "border-red-400 dark:border-red-500 focus:ring-red-400/20"
+                        : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                    } bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2`}
                     required
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">
-                    Dùng làm tiền tố phân loại video: #{code || "slug"}
-                  </span>
+                  {fieldErrors.code ? (
+                    <span className="text-[10px] text-red-500 mt-1 block font-medium">
+                      {fieldErrors.code}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 mt-1 block">
+                      Dùng làm tiền tố phân loại video: #{code || "slug"}
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -335,13 +415,28 @@ export default function NewCategoryPage() {
                     type="text"
                     placeholder="ví dụ: アニメ, ニュース..."
                     value={nameJa}
-                    onChange={(e) => setNameJa(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-japanese rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                    onChange={(e) => {
+                      setNameJa(e.target.value);
+                      if (fieldErrors.japaneseName) {
+                        setFieldErrors((prev) => ({ ...prev, japaneseName: undefined }));
+                      }
+                    }}
+                    className={`w-full px-3 py-2 text-xs font-japanese rounded-xl border ${
+                      fieldErrors.japaneseName
+                        ? "border-red-400 dark:border-red-500 focus:ring-red-400/20"
+                        : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                    } bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
                     required
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">
-                    Font Noto Sans JP, hiển thị cho học viên
-                  </span>
+                  {fieldErrors.japaneseName ? (
+                    <span className="text-[10px] text-red-500 mt-1 block font-medium">
+                      {fieldErrors.japaneseName}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 mt-1 block">
+                      Font Noto Sans JP, hiển thị cho học viên
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -352,13 +447,28 @@ export default function NewCategoryPage() {
                     type="text"
                     placeholder="ví dụ: Anime & Hoạt họa..."
                     value={nameVi}
-                    onChange={(e) => setNameVi(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                    onChange={(e) => {
+                      setNameVi(e.target.value);
+                      if (fieldErrors.name) {
+                        setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                      }
+                    }}
+                    className={`w-full px-3 py-2 text-xs rounded-xl border ${
+                      fieldErrors.name
+                        ? "border-red-400 dark:border-red-500 focus:ring-red-400/20"
+                        : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                    } bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:ring-2`}
                     required
                   />
-                  <span className="text-[10px] text-slate-400 mt-1 block">
-                    Tên hiển thị trên menu &amp; trang quản trị
-                  </span>
+                  {fieldErrors.name ? (
+                    <span className="text-[10px] text-red-500 mt-1 block font-medium">
+                      {fieldErrors.name}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 mt-1 block">
+                      Tên hiển thị trên menu &amp; trang quản trị
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -407,18 +517,24 @@ export default function NewCategoryPage() {
               </div>
 
               {/* Theme Color, Emoji & Status */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                {/* Color Palette */}
+              {/* Theme Color, Emoji, Display Order & Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+                {/* Color Palette (Theme Color) */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                    Màu sắc nhận diện (Badge Theme)
+                    Màu sắc nhận diện (Theme Color)
                   </label>
                   <div className="flex items-center gap-2 flex-wrap">
                     {COLOR_PRESETS.map((p) => (
                       <button
                         key={p.hex}
                         type="button"
-                        onClick={() => setBadgeColor(p.hex)}
+                        onClick={() => {
+                          setBadgeColor(p.hex);
+                          if (fieldErrors.themeColor) {
+                            setFieldErrors((prev) => ({ ...prev, themeColor: undefined }));
+                          }
+                        }}
                         className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
                           badgeColor === p.hex ? "scale-110 ring-2 ring-offset-2 ring-slate-400" : "hover:scale-105"
                         }`}
@@ -431,11 +547,21 @@ export default function NewCategoryPage() {
                     <input
                       type="color"
                       value={badgeColor}
-                      onChange={(e) => setBadgeColor(e.target.value)}
+                      onChange={(e) => {
+                        setBadgeColor(e.target.value);
+                        if (fieldErrors.themeColor) {
+                          setFieldErrors((prev) => ({ ...prev, themeColor: undefined }));
+                        }
+                      }}
                       className="w-7 h-7 rounded-full p-0 border-0 cursor-pointer overflow-hidden bg-transparent"
                       title="Tùy chọn mã màu khác"
                     />
                   </div>
+                  {fieldErrors.themeColor && (
+                    <span className="text-[10px] text-red-500 mt-1 block font-medium">
+                      {fieldErrors.themeColor}
+                    </span>
+                  )}
                 </div>
 
                 {/* Emoji Icon */}
@@ -466,6 +592,38 @@ export default function NewCategoryPage() {
                       title="Nhập emoji tùy chọn"
                     />
                   </div>
+                </div>
+
+                {/* Display Order */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    Thứ tự hiển thị (Order)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={displayOrder}
+                    onChange={(e) => {
+                      setDisplayOrder(parseInt(e.target.value) || 0);
+                      if (fieldErrors.displayOrder) {
+                        setFieldErrors((prev) => ({ ...prev, displayOrder: undefined }));
+                      }
+                    }}
+                    className={`w-full px-3 py-2 text-xs rounded-xl border ${
+                      fieldErrors.displayOrder
+                        ? "border-red-400 dark:border-red-500 focus:ring-red-400/20"
+                        : "border-slate-200 dark:border-slate-700 focus:ring-[#5B8267]/20 focus:border-[#5B8267]"
+                    } bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2`}
+                  />
+                  {fieldErrors.displayOrder ? (
+                    <span className="text-[10px] text-red-500 mt-1 block font-medium">
+                      {fieldErrors.displayOrder}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 mt-1 block">
+                      0 là ưu tiên cao nhất
+                    </span>
+                  )}
                 </div>
 
                 {/* Status */}

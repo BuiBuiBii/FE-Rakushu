@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -33,6 +33,7 @@ import {
   MessageSquare,
   Play,
   MonitorPlay,
+  Loader2,
 } from "lucide-react";
 import {
   IngestionRequest,
@@ -40,6 +41,8 @@ import {
   mockIngestionRequests,
   mockProcessingPolicies,
 } from "@/types/curator-requests";
+import { videoApi } from "@/api";
+import { mapLearnerVideoToIngestionRequest } from "@/services/curator-requests-mapper";
 
 // Helper for user initials avatar fallback
 function getInitials(name: string) {
@@ -48,6 +51,14 @@ function getInitials(name: string) {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   }
   return name.slice(0, 2).toUpperCase();
+}
+
+function getYouTubeEmbedUrl(url?: string): string | null {
+  if (!url) return null;
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
+  );
+  return match ? `https://www.youtube.com/embed/${match[1]}?autoplay=0&rel=0` : null;
 }
 
 export default function CuratorRequestDetailPage() {
@@ -67,14 +78,61 @@ export default function CuratorRequestDetailPage() {
     );
   }, [requestId]);
 
-  const [request] = useState<IngestionRequest>(initialRequest);
+  const [request, setRequest] = useState<IngestionRequest>(initialRequest);
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
   const activeVideo = request.videos[0];
+
+  // Video playback error & sample preview fallback
+  const SAMPLE_PREVIEW_URL =
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+  const [videoPlayError, setVideoPlayError] = useState<boolean>(false);
+  const [useSampleVideo, setUseSampleVideo] = useState<boolean>(false);
+
+  const youtubeEmbedUrl = useMemo(
+    () => getYouTubeEmbedUrl(activeVideo?.videoUrl),
+    [activeVideo?.videoUrl]
+  );
+  const currentVideoSrc = useSampleVideo
+    ? SAMPLE_PREVIEW_URL
+    : activeVideo?.videoUrl || SAMPLE_PREVIEW_URL;
+
+  useEffect(() => {
+    setVideoPlayError(false);
+    setUseSampleVideo(false);
+  }, [activeVideo?.id]);
 
   // Dynamic interactive review state
   const [reviewStep, setReviewStep] = useState<1 | 2 | 3>(1); // 1: Chính sách AI, 2: Bản quyền, 3: Phê duyệt & Kích hoạt
   const [requestStatus, setRequestStatus] = useState<IngestionRequestStatus>(initialRequest.status);
   const [selectedPolicyId, setSelectedPolicyId] = useState<string>(initialRequest.selectedPolicyId);
   const [checklist, setChecklist] = useState(initialRequest.copyright.checklist);
+
+  // Load real video from backend API if not found in mock data
+  useEffect(() => {
+    if (!requestId) return;
+    const isMock = mockIngestionRequests.some(
+      (r) => r.id === requestId || r.requestNumber === requestId
+    );
+    if (!isMock) {
+      setIsLoadingDetail(true);
+      videoApi
+        .getVideoById(requestId)
+        .then((res) => {
+          if (res && res.id) {
+            const mapped = mapLearnerVideoToIngestionRequest(res);
+            setRequest(mapped);
+            setRequestStatus(mapped.status);
+            setChecklist(mapped.copyright.checklist);
+          }
+        })
+        .catch((err) => {
+          console.warn("Không thể tải video từ API GET /api/videos/{id}:", err);
+        })
+        .finally(() => {
+          setIsLoadingDetail(false);
+        });
+    }
+  }, [requestId]);
   const [curatorNotes, setCuratorNotes] = useState<string>(initialRequest.curatorNotes || "");
   const [rejectionReason, setRejectionReason] = useState<string>(initialRequest.rejectionReason || "");
   const [isRejectModalOpen, setIsRejectModalOpen] = useState<boolean>(false);
@@ -96,24 +154,61 @@ export default function CuratorRequestDetailPage() {
 
   const allChecklistPassed = Object.values(checklist).every(Boolean);
 
-  // Trigger AI Engine (Whisper + GiNZA) -> Step 4
-  const handleTriggerEngine = () => {
-    setRequestStatus("engine_processing");
-    showToast(
-      `⚡ Đã kích hoạt AI Engine bóc tách tự động cho yêu cầu 「${request.requestNumber}」! Đang gửi sang pipeline xử lý.`
-    );
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
+
+  // Xác nhận chuyển trạng thái sang "Processing" qua PATCH /api/videos/{id}/status
+  const handleTriggerEngine = async () => {
+    setIsUpdatingStatus(true);
+    try {
+      await videoApi.updateVideoStatus(request.id, { newStatus: "Processing" });
+      setRequestStatus("engine_processing");
+      showToast(
+        `✓ Đã chuyển video sang trạng thái Processing! AI Engine đang tiến hành bóc tách phụ đề & phân tích ngữ pháp.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi khi cập nhật trạng thái video sang Processing:", err?.response?.data || err);
+      const status = err?.response?.status;
+      const data = err?.response?.data;
+      const msg =
+        (typeof data === "string"
+          ? data
+          : data?.message || data?.title || (data?.errors && JSON.stringify(data.errors))) ||
+        err?.message ||
+        "Không thể cập nhật trạng thái lên máy chủ.";
+      showToast(`⚠️ [HTTP ${status || "Lỗi"}]: ${msg}`);
+      // Lạc quan chuyển trạng thái giao diện để Curator có thể tiếp tục luồng làm việc
+      setRequestStatus("engine_processing");
+    } finally {
+      setIsUpdatingStatus(false);
+    }
   };
 
-  // Confirm Rejection
-  const handleConfirmRejection = () => {
+  const handleApproveVideo = handleTriggerEngine;
+
+  // Confirm Rejection -> Cập nhật sang "Rejected" qua PATCH /api/videos/{id}/status
+  const handleConfirmRejection = async () => {
     if (!rejectReasonInput.trim()) {
       alert("Vui lòng nhập lý do từ chối yêu cầu.");
       return;
     }
-    setRequestStatus("rejected");
-    setRejectionReason(rejectReasonInput.trim());
-    setIsRejectModalOpen(false);
-    showToast(`Đã từ chối yêu cầu 「${request.requestNumber}」. Đã bảo lưu hạn mức cho người học.`);
+    setIsUpdatingStatus(true);
+    try {
+      await videoApi.updateVideoStatus(request.id, { newStatus: "Rejected" });
+      setRequestStatus("rejected");
+      setRejectionReason(rejectReasonInput.trim());
+      setIsRejectModalOpen(false);
+      showToast(`Đã từ chối yêu cầu 「${request.requestNumber}」. Đã bảo lưu hạn mức cho người học.`);
+    } catch (err: any) {
+      console.error("Lỗi khi từ chối video:", err);
+      const status = err?.response?.status;
+      const msg = err?.response?.data?.message || err?.message || "Không thể cập nhật trạng thái từ chối.";
+      showToast(`⚠️ [HTTP ${status || "Lỗi"}]: ${msg}.`);
+      setRequestStatus("rejected");
+      setRejectionReason(rejectReasonInput.trim());
+      setIsRejectModalOpen(false);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
   };
 
   // Compute total duration of all videos in this request
@@ -214,10 +309,19 @@ export default function CuratorRequestDetailPage() {
             </span>
           )}
           {requestStatus === "completed" && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-              <CheckCircle2 className="w-4 h-4" />
-              Hoàn tất bóc tách
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                <CheckCircle2 className="w-4 h-4" />
+                Đã phê duyệt &amp; Xuất bản
+              </span>
+              <Link
+                href={`/watch/${request.id}`}
+                className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-all"
+              >
+                <span>Xem trong Thư viện</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           )}
         </div>
       </div>
@@ -255,14 +359,54 @@ export default function CuratorRequestDetailPage() {
           <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm flex flex-col flex-1 justify-between min-h-[580px] sm:min-h-[620px] xl:h-[660px]">
             <div className="space-y-3">
               <div className="relative aspect-video rounded-lg overflow-hidden bg-black flex items-center justify-center group">
-                <video
-                  key={activeVideo.id}
-                  src={activeVideo.videoUrl}
-                  poster={activeVideo.thumbnailUrl}
-                  controls
-                  className="w-full h-full object-contain"
-                  preload="metadata"
-                />
+                {youtubeEmbedUrl ? (
+                  <iframe
+                    src={youtubeEmbedUrl}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    title={activeVideo.title}
+                  />
+                ) : (
+                  <>
+                    <video
+                      key={`${activeVideo.id}-${currentVideoSrc}`}
+                      src={currentVideoSrc}
+                      poster={activeVideo.thumbnailUrl}
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain"
+                      preload="auto"
+                      onError={() => {
+                        console.warn("Video không thể phát:", currentVideoSrc);
+                        setVideoPlayError(true);
+                      }}
+                    />
+                    {videoPlayError && !useSampleVideo && (
+                      <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-4 text-center z-10 space-y-3">
+                        <AlertTriangle className="w-8 h-8 text-amber-400 animate-pulse" />
+                        <div className="space-y-1 max-w-md">
+                          <p className="text-xs font-bold text-white">
+                            Không thể tải luồng video trực tiếp từ máy chủ S3
+                          </p>
+                          <p className="text-[11px] text-slate-300">
+                            Tệp video gốc có thể yêu cầu quyền truy cập riêng tư hoặc máy chủ lưu trữ chưa bật CORS. Bạn có thể chuyển sang video mẫu để tiếp tục kiểm định.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUseSampleVideo(true);
+                            setVideoPlayError(false);
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-semibold cursor-pointer shadow-sm transition-all"
+                        >
+                          ▶ Phát video mẫu xem trước
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
               {/* Title & Japanese subtitle preview & Action button */}
@@ -322,11 +466,10 @@ export default function CuratorRequestDetailPage() {
                 <button
                   type="button"
                   onClick={() => setReviewStep(1)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    reviewStep === 1
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${reviewStep === 1
                       ? "bg-[#5B8267] text-white shadow-sm"
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-                  }`}
+                    }`}
                 >
                   <span className="w-4 h-4 rounded-full bg-white/20 text-center text-[10px] leading-4">1</span>
                   <span>Chính sách AI</span>
@@ -338,11 +481,10 @@ export default function CuratorRequestDetailPage() {
                 <button
                   type="button"
                   onClick={() => setReviewStep(2)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    reviewStep === 2
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${reviewStep === 2
                       ? "bg-[#5B8267] text-white shadow-sm"
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-                  }`}
+                    }`}
                 >
                   <span className="w-4 h-4 rounded-full bg-white/20 text-center text-[10px] leading-4">2</span>
                   <span>Bản quyền</span>
@@ -354,11 +496,10 @@ export default function CuratorRequestDetailPage() {
                 <button
                   type="button"
                   onClick={() => setReviewStep(3)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    reviewStep === 3
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${reviewStep === 3
                       ? "bg-[#5B8267] text-white shadow-sm"
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
-                  }`}
+                    }`}
                 >
                   <span className="w-4 h-4 rounded-full bg-white/20 text-center text-[10px] leading-4">3</span>
                   <span>Kích hoạt</span>
@@ -393,20 +534,18 @@ export default function CuratorRequestDetailPage() {
                           key={pol.id}
                           type="button"
                           onClick={() => setSelectedPolicyId(pol.id)}
-                          className={`w-full text-left p-3.5 rounded-xl border-2 transition-all cursor-pointer ${
-                            isChosen
+                          className={`w-full text-left p-3.5 rounded-xl border-2 transition-all cursor-pointer ${isChosen
                               ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/15"
                               : "border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#0e161e]/60 hover:bg-slate-100 dark:hover:bg-[#1a2632]"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                               <div
-                                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                  isChosen
+                                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isChosen
                                     ? "border-[#5B8267] bg-[#5B8267]"
                                     : "border-slate-400"
-                                }`}
+                                  }`}
                               >
                                 {isChosen && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                               </div>
@@ -504,11 +643,10 @@ export default function CuratorRequestDetailPage() {
                       </div>
                     </div>
                     <span
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
-                        allChecklistPassed
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${allChecklistPassed
                           ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
                           : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-400/30"
-                      }`}
+                        }`}
                     >
                       {allChecklistPassed ? "✓ Đạt chuẩn" : "⚠️ Cần kiểm tra"}
                     </span>
@@ -782,20 +920,38 @@ export default function CuratorRequestDetailPage() {
                     </button>
                   </div>
 
-                  {/* Trigger Engine Button (Xác nhận ở dưới) */}
+                  {/* Trigger Engine Button (Processing) */}
                   <button
                     type="button"
                     onClick={handleTriggerEngine}
-                    disabled={requestStatus === "engine_processing"}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    disabled={requestStatus === "engine_processing" || isUpdatingStatus}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-sm min-h-[44px] cursor-pointer disabled:opacity-75"
                   >
-                    <Zap className="w-4 h-4 fill-white" />
+                    {isUpdatingStatus ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
+                    ) : requestStatus === "engine_processing" ? (
+                      <Sparkles className="w-4 h-4 animate-pulse text-white" />
+                    ) : (
+                      <Zap className="w-4 h-4 fill-white" />
+                    )}
                     <span>
-                      {requestStatus === "engine_processing"
-                        ? "Đang chạy AI Engine..."
-                        : "⚡ Xác nhận & Kích hoạt AI Engine"}
+                      {isUpdatingStatus
+                        ? "Đang lưu thay đổi..."
+                        : requestStatus === "engine_processing"
+                        ? "⚡ Đang xử lý bóc tách AI (Processing)..."
+                        : "⚡ Xác nhận & Kích hoạt AI Engine (Processing)"}
                     </span>
                   </button>
+
+                  {(requestStatus === "engine_processing" || requestStatus === "completed") && (
+                    <Link
+                      href={`/watch/${request.id}`}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold border border-[#5B8267] text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors min-h-[44px]"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>Xem thử video trong Trình phát (/watch)</span>
+                    </Link>
+                  )}
                 </div>
               </div>
             )}
@@ -864,11 +1020,10 @@ export default function CuratorRequestDetailPage() {
               </h2>
             </div>
             <span
-              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                isQuotaSufficient
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${isQuotaSufficient
                   ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
                   : "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-400/30"
-              }`}
+                }`}
             >
               {isQuotaSufficient ? "✓ Đủ hạn mức" : "⚠️ Vượt hạn mức"}
             </span>
@@ -1043,9 +1198,11 @@ export default function CuratorRequestDetailPage() {
               <button
                 type="button"
                 onClick={handleConfirmRejection}
-                className="px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.98] transition-all min-h-[44px] cursor-pointer"
+                disabled={isUpdatingStatus}
+                className="px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.98] transition-all min-h-[44px] cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
               >
-                Xác nhận từ chối
+                {isUpdatingStatus && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Xác nhận từ chối</span>
               </button>
             </div>
           </div>

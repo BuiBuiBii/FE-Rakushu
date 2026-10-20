@@ -1,0 +1,141 @@
+import { IngestionRequest, IngestionRequestStatus } from "@/types/curator-requests";
+import { LearnerVideoItem } from "@/types/video-api";
+
+export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): IngestionRequest {
+  const thumbnailAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+  const rawThumbnail = thumbnailAsset?.storageKey || item.series?.thumbnailKey || "";
+  let thumbnail =
+    "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+  if (rawThumbnail.startsWith("http://") || rawThumbnail.startsWith("https://")) {
+    thumbnail = rawThumbnail;
+  }
+
+  // Parse duration "HH:mm:ss" or "mm:ss"
+  const durStr = item.duration || "00:00:00";
+  const durParts = durStr.split(":").map((p) => parseInt(p, 10) || 0);
+  let durSecs = 0;
+  if (durParts.length === 3) {
+    durSecs = durParts[0] * 3600 + durParts[1] * 60 + durParts[2];
+  } else if (durParts.length === 2) {
+    durSecs = durParts[0] * 60 + durParts[1];
+  }
+
+  // Map backend status to Curator IngestionRequestStatus
+  let mappedStatus: IngestionRequestStatus = "pending_review";
+  const statusLower = (item.status || "").toLowerCase();
+  if (["approved", "completed", "published", "ready"].includes(statusLower)) {
+    mappedStatus = "completed";
+  } else if (["rejected", "declined"].includes(statusLower)) {
+    mappedStatus = "rejected";
+  } else if (["processing", "encoding", "analyzing"].includes(statusLower)) {
+    mappedStatus = "engine_processing";
+  } else {
+    mappedStatus = "pending_review";
+  }
+
+  const reqNumber = item.slug
+    ? `REQ-${item.slug.slice(0, 8).toUpperCase()}`
+    : `REQ-${item.id.slice(0, 8).toUpperCase()}`;
+
+  const isUrl =
+    item.sourceType?.toLowerCase() === "url" ||
+    item.sourceType === "ImportedFromExternal" ||
+    Boolean(item.sourceUrl && (item.sourceUrl.includes("youtube") || item.sourceUrl.includes("http")));
+
+  const videoAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "video" ||
+      a.contentType?.toLowerCase().startsWith("video/")
+  );
+
+  const rawVideoKey = videoAsset?.storageKey || "";
+  let resolvedVideoUrl = item.sourceUrl || "";
+
+  if (!resolvedVideoUrl && rawVideoKey) {
+    if (rawVideoKey.startsWith("http://") || rawVideoKey.startsWith("https://")) {
+      resolvedVideoUrl = rawVideoKey;
+    } else {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+      resolvedVideoUrl = `${baseUrl}/${rawVideoKey.replace(/^\/+/, "")}`;
+    }
+  }
+
+  // Fallback video mẫu để trình phát luôn chạy được nếu video chưa có direct URL
+  const SAMPLE_PREVIEW_URL =
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+  const finalVideoUrl = resolvedVideoUrl || SAMPLE_PREVIEW_URL;
+
+  return {
+    id: item.id,
+    requestNumber: reqNumber,
+    title: item.title || "Video chưa đặt tiêu đề",
+    learner: {
+      id: item.learner?.id || "learner-default",
+      learnerId: item.learner?.id || "learner-default",
+      learnerName: item.learner?.fullName || "Học viên",
+      learnerEmail: item.learner?.email || "learner@rakushu.edu.vn",
+      learnerAvatar: "",
+      packageName: "Gói Hội viên Tiêu chuẩn",
+      packageTier: "Standard",
+      maxVideosPerRequest: 1,
+      remainingMinutes: 120,
+      totalMinutes: 180,
+      usedMinutes: 60,
+      expiresAt: "2026-12-31",
+      status: "active",
+    },
+    status: mappedStatus,
+    copyright: {
+      status:
+        mappedStatus === "completed"
+          ? "passed"
+          : mappedStatus === "rejected"
+          ? "flagged"
+          : "unverified",
+      hasLicenseDeclaration: true,
+      isCommercialAllowed: false,
+      sourcePlatform: isUrl ? "YouTube" : "Direct Upload",
+      originalAuthorOrChannel: item.learner?.fullName,
+      originalSourceUrl: item.sourceUrl,
+      notes: "Nội dung học viên gửi yêu cầu nạp vào kho bài học.",
+      checklist: {
+        personalStudyUse: true,
+        nonCommercialDistribution: true,
+        noHarmfulContent: true,
+        fairUseCompliance: true,
+      },
+    },
+    videos: [
+      {
+        id: item.id,
+        requestId: item.id,
+        videoUrl: finalVideoUrl,
+        title: item.title || "Video không có tiêu đề",
+        japaneseTitle:
+          item.contentCategory?.japaneseName ||
+          item.series?.japaneseName ||
+          undefined,
+        durationSeconds: durSecs,
+        durationFormatted: item.duration || "00:00:00",
+        fileSizeBytes: 64 * 1024 * 1024,
+        fileSizeFormatted: "~64 MB",
+        videoOrder: item.sortOrder || 1,
+        thumbnailUrl: thumbnail,
+        resolution: "1920x1080 (1080p)",
+        fps: 60,
+        codec: "H.264 / AAC",
+        audioChannels: "Stereo -> Mono 16kHz",
+        audioSampleRate: "48.0 kHz",
+        category: item.contentCategory?.name || "Chưa phân loại",
+        description: item.description,
+      },
+    ],
+    selectedPolicyId: "POL-ASR-NLP-ANIME-01",
+    createdAt: item.createdAt || new Date().toISOString(),
+    updatedAt: item.updatedAt || new Date().toISOString(),
+  };
+}

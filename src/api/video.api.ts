@@ -3,6 +3,9 @@ import {
   GetLearnerVideosResponse,
   GetLearnerVideosParams,
   LearnerVideoItem,
+  CreateVideoRequest,
+  UpdateVideoRequest,
+  UpdateVideoStatusRequest,
 } from "@/types/video-api";
 
 export const videoApi = {
@@ -63,13 +66,47 @@ export const videoApi = {
    * 5. POST /api/videos (Learner, Curator)
    * Đăng tải và tạo mới video vào hệ thống
    */
-  createVideo: async (
-    payload: import("@/types/video-api").CreateVideoRequest
+  createVideo: async (payload: CreateVideoRequest): Promise<LearnerVideoItem> => {
+    const response = await axiosClient.post<
+      LearnerVideoItem | { data: LearnerVideoItem }
+    >("/api/videos", payload);
+    const resData: any = (response.data as any)?.data || response.data;
+    return resData as LearnerVideoItem;
+  },
+
+  /**
+   * 6. DELETE /api/videos/{id} (Learner, Curator)
+   * Xóa video theo ID
+   */
+  deleteVideo: async (id: string): Promise<void> => {
+    await axiosClient.delete(`/api/videos/${id}`);
+  },
+
+  /**
+   * 7. PUT /api/videos/{id} (Learner, Curator)
+   * Cập nhật thông tin cơ bản của video (Title, Description, ContentCategoryId, SeriesId, SortOrder)
+   */
+  updateVideo: async (
+    id: string,
+    payload: UpdateVideoRequest
   ): Promise<LearnerVideoItem> => {
-    const response = await axiosClient.post<LearnerVideoItem>(
-      "/api/videos",
+    const response = await axiosClient.put<LearnerVideoItem>(
+      `/api/videos/${id}`,
       payload
     );
     return response.data;
   },
+
+  /**
+   * 8. PATCH /api/videos/{id}/status (Curator)
+   * Cập nhật trạng thái video (chỉ dành cho Curator). Xác thực chuyển đổi trạng thái hợp lệ.
+   */
+  updateVideoStatus: async (
+    id: string,
+    payload: UpdateVideoStatusRequest
+  ): Promise<void> => {
+    await axiosClient.patch(`/api/videos/${id}/status`, payload);
+  },
 };
+
+
