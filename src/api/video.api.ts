@@ -3,6 +3,7 @@ import {
   GetLearnerVideosResponse,
   GetLearnerVideosParams,
   LearnerVideoItem,
+  CreateVideoRequest,
   UpdateVideoRequest,
   UpdateVideoStatusRequest,
 } from "@/types/video-api";
@@ -65,14 +66,12 @@ export const videoApi = {
    * 5. POST /api/videos (Learner, Curator)
    * Đăng tải và tạo mới video vào hệ thống
    */
-  createVideo: async (
-    payload: import("@/types/video-api").CreateVideoRequest
-  ): Promise<LearnerVideoItem> => {
-    const response = await axiosClient.post<LearnerVideoItem>(
-      "/api/videos",
-      payload
-    );
-    return response.data;
+  createVideo: async (payload: CreateVideoRequest): Promise<LearnerVideoItem> => {
+    const response = await axiosClient.post<
+      LearnerVideoItem | { data: LearnerVideoItem }
+    >("/api/videos", payload);
+    const resData: any = (response.data as any)?.data || response.data;
+    return resData as LearnerVideoItem;
   },
 
   /**

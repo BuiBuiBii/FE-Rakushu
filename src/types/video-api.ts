@@ -117,6 +117,84 @@ export type VideoStatusType =
 export interface UpdateVideoStatusRequest {
   newStatus: VideoStatusType;
 }
+export interface VideoFormErrors {
+  title?: string;
+  slug?: string;
+  contentCategoryId?: string;
+  seriesId?: string;
+  sortOrder?: string;
+  duration?: string;
+  videoSource?: string;
+  thumbnail?: string;
+  description?: string;
+  sourceUrl?: string;
+}
+
+export { toVideoSlug } from "@/lib/slug";
 
 
+/**
+ * Validate dữ liệu đầu vào cho yêu cầu POST /api/videos
+ */
+export function validateCreateVideo(data: Partial<CreateVideoRequest>): {
+  isValid: boolean;
+  errors: VideoFormErrors;
+} {
+  const errors: VideoFormErrors = {};
+
+  // 1. Validate title (Bắt buộc)
+  if (!data.title || !data.title.trim()) {
+    errors.title = "Tiêu đề video không được để trống.";
+  } else if (data.title.trim().length < 2) {
+    errors.title = "Tiêu đề video phải có ít nhất 2 ký tự.";
+  } else if (data.title.trim().length > 250) {
+    errors.title = "Tiêu đề video không được vượt quá 250 ký tự.";
+  }
+
+  // 2. Validate slug (Bắt buộc)
+  const effectiveSlug = (data.slug || "").trim();
+  if (!effectiveSlug) {
+    errors.slug = "Đường dẫn định danh (Slug) không được để trống.";
+  } else if (
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(effectiveSlug)
+  ) {
+    errors.slug =
+      "Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).";
+  } else if (effectiveSlug.length > 250) {
+    errors.slug = "Slug không được vượt quá 250 ký tự.";
+  }
+
+  // 3. Nguồn video: Phải có storageKeyOfVideo (nếu tải lên tệp) hoặc sourceUrl (nếu dùng link)
+  if (!data.storageKeyOfVideo?.trim() && !data.sourceUrl?.trim()) {
+    errors.videoSource =
+      "Vui lòng tải lên tệp video hoặc cung cấp liên kết video nguồn.";
+  }
+
+  // 4. Validate sourceUrl nếu có nhập
+  if (data.sourceUrl && data.sourceUrl.trim()) {
+    try {
+      new URL(data.sourceUrl.trim());
+    } catch {
+      errors.sourceUrl = "Đường dẫn liên kết nguồn không đúng định dạng URL.";
+    }
+  }
+
+  // 5. Validate sortOrder (Tùy chọn, mặc định 0)
+  if (data.sortOrder !== undefined && data.sortOrder !== null) {
+    const num = Number(data.sortOrder);
+    if (isNaN(num) || num < 0 || !Number.isInteger(num)) {
+      errors.sortOrder = "Thứ tự sắp xếp phải là số nguyên không âm (≥ 0).";
+    }
+  }
+
+  // 6. Validate description (Tùy chọn)
+  if (data.description && data.description.trim().length > 4000) {
+    errors.description = "Mô tả video không được vượt quá 4000 ký tự.";
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
 

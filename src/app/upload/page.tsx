@@ -40,6 +40,7 @@ import { ContentCategoryItem } from "@/types/profile";
 import { CreateVideoRequest } from "@/types/video-api";
 import { SeriesResponse } from "@/types/series";
 import { cn } from "@/lib/utils";
+import { toSlug, cleanInputSlug, generateVideoSlug } from "@/lib/slug";
 
 function formatBytes(bytes: number, decimals = 1): string {
   if (bytes === 0) return "0 B";
@@ -50,28 +51,6 @@ function formatBytes(bytes: number, decimals = 1): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
-function toSlug(str: string): string {
-  return str
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .replace(/[_\s]+/g, "-")
-    .replace(/([^0-9a-z-])/g, "")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-function generateVideoSlug(titleStr: string, fullNameStr?: string): string {
-  const baseTitleSlug = toSlug(titleStr || "");
-  const userSlug = toSlug(fullNameStr || "");
-
-  if (!baseTitleSlug) return "";
-  if (userSlug) {
-    return `${userSlug}/${baseTitleSlug}`;
-  }
-  return baseTitleSlug;
-}
 
 function decodeJwtPayload(token: string): Record<string, any> | null {
   try {
@@ -1382,13 +1361,15 @@ function UploadDetailsContent() {
                       <span className="text-xs text-slate-400 font-mono select-none font-bold">
                         /
                       </span>
-                      {/* Chỉ cho phép nhập/sửa slug của video */}
                       <input
                         type="text"
                         value={videoSlug}
                         onChange={(e) => {
                           setIsSlugEditedManually(true);
-                          setVideoSlug(toSlug(e.target.value));
+                          setVideoSlug(cleanInputSlug(e.target.value));
+                        }}
+                        onBlur={() => {
+                          setVideoSlug((prev) => prev.replace(/-+$/g, ""));
                         }}
                         placeholder="ten-video-slug"
                         className="w-full bg-transparent text-xs font-mono font-medium text-slate-800 focus:outline-none placeholder:text-slate-400"
