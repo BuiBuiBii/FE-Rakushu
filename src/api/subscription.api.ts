@@ -5,22 +5,46 @@ import {
   UpdateSubscriptionStatusRequest,
 } from "@/types/subscription-api";
 
+// Deduplication in-flight promise & short TTL cache
+let mySubscriptionsPromise: Promise<SubscriptionsResponse> | null = null;
+let cachedSubscriptionsData: { data: SubscriptionsResponse; timestamp: number } | null = null;
+const SUBSCRIPTION_CACHE_TTL_MS = 3000; // 3 giây để chia sẻ giữa các component mount đồng thời
+
 export const subscriptionApi = {
   /**
    * 1. GET /api/subscriptions/me
    * Lấy danh sách gói đăng ký và hạn mức sử dụng của học viên hiện tại
+   * Tự động chống trùng lặp request (Request Deduplication & Cache)
    */
-  getMySubscriptions: async (): Promise<SubscriptionsResponse> => {
-    const response = await axiosClient.get<SubscriptionsResponse>("/api/subscriptions/me");
-    return response.data;
+  getMySubscriptions: async (forceRefresh = false): Promise<SubscriptionsResponse> => {
+    const now = Date.now();
+    if (!forceRefresh && cachedSubscriptionsData && now - cachedSubscriptionsData.timestamp < SUBSCRIPTION_CACHE_TTL_MS) {
+      return cachedSubscriptionsData.data;
+    }
+
+    if (!forceRefresh && mySubscriptionsPromise) {
+      return mySubscriptionsPromise;
+    }
+
+    mySubscriptionsPromise = (async () => {
+      try {
+        const response = await axiosClient.get<SubscriptionsResponse>("/api/subscriptions/me");
+        cachedSubscriptionsData = { data: response.data, timestamp: Date.now() };
+        return response.data;
+      } finally {
+        mySubscriptionsPromise = null;
+      }
+    })();
+
+    return mySubscriptionsPromise;
   },
 
   /**
    * Lấy gói đăng ký đang hoạt động đầu tiên (nếu có)
    */
-  getActiveSubscription: async (): Promise<SubscriptionItem | null> => {
+  getActiveSubscription: async (forceRefresh = false): Promise<SubscriptionItem | null> => {
     try {
-      const data = await subscriptionApi.getMySubscriptions();
+      const data = await subscriptionApi.getMySubscriptions(forceRefresh);
       if (!data || !data.items || data.items.length === 0) return null;
 
       // Ưu tiên gói Active
@@ -35,6 +59,14 @@ export const subscriptionApi = {
   },
 
   /**
+   * Xóa cache khi người dùng vừa thanh toán hoặc cập nhật trạng thái gói
+   */
+  clearCache: () => {
+    cachedSubscriptionsData = null;
+    mySubscriptionsPromise = null;
+  },
+
+  /**
    * 2. PATCH /api/subscriptions/{id}/status
    * Cập nhật trạng thái gói đăng ký (hủy, tạm dừng, kích hoạt lại)
    */
@@ -42,6 +74,7 @@ export const subscriptionApi = {
     id: string,
     payload: UpdateSubscriptionStatusRequest
   ): Promise<any> => {
+    subscriptionApi.clearCache();
     const response = await axiosClient.patch(`/api/subscriptions/${id}/status`, payload);
     return response.data;
   },

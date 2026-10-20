@@ -7,9 +7,12 @@ import {
   ProficiencyLevelItem,
 } from "@/types/profile";
 
-// Cache & deduplication in-flight promises cho Master Data
+// Cache & deduplication in-flight promises cho Master Data & Profile
 let contentCategoriesCache: Promise<ContentCategoryItem[]> | null = null;
 let proficiencyLevelsCache: Promise<ProficiencyLevelItem[]> | null = null;
+let getProfilePromise: Promise<any> | null = null;
+let cachedProfileData: { data: any; timestamp: number } | null = null;
+const PROFILE_CACHE_TTL_MS = 3000;
 
 export const profileApi = {
   /**
@@ -117,6 +120,7 @@ export const profileApi = {
           ? data.avatarKey
           : "default_avatar",
     };
+    profileApi.clearProfileCache();
     const response = await axiosClient.post<T>("/api/profile", payload);
     return response.data;
   },
@@ -124,10 +128,34 @@ export const profileApi = {
   /**
    * 4. GET /api/profile
    * Authenticated User: Lấy thông tin hồ sơ của người dùng hiện tại
+   * Tự động chống trùng lặp request khi nhiều component cùng gọi đồng thời (Deduplication)
    */
-  getProfile: async <T = ProfileResponse>(): Promise<T> => {
-    const response = await axiosClient.get<T>("/api/profile");
-    return response.data;
+  getProfile: async <T = ProfileResponse>(forceRefresh = false): Promise<T> => {
+    const now = Date.now();
+    if (!forceRefresh && cachedProfileData && now - cachedProfileData.timestamp < PROFILE_CACHE_TTL_MS) {
+      return cachedProfileData.data as T;
+    }
+
+    if (!forceRefresh && getProfilePromise) {
+      return getProfilePromise as Promise<T>;
+    }
+
+    getProfilePromise = (async () => {
+      try {
+        const response = await axiosClient.get<T>("/api/profile");
+        cachedProfileData = { data: response.data, timestamp: Date.now() };
+        return response.data;
+      } finally {
+        getProfilePromise = null;
+      }
+    })();
+
+    return getProfilePromise;
+  },
+
+  clearProfileCache: () => {
+    cachedProfileData = null;
+    getProfilePromise = null;
   },
 
   /**
@@ -187,6 +215,7 @@ export const profileApi = {
       payload.levelId = levelId;
     }
 
+    profileApi.clearProfileCache();
     const response = await axiosClient.put<T>("/api/profile", payload);
     return response.data;
   },
