@@ -191,7 +191,7 @@ export function EditVideoModal({
                 Chỉnh sửa thông tin bài học
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Cập nhật thông tin qua endpoint PUT /api/videos/{`{id}`}
+                Cập nhật tiêu đề, mô tả và phân loại bài học
               </p>
             </div>
           </div>

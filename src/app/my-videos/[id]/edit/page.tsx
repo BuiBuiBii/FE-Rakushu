@@ -255,15 +255,15 @@ export default function EditVideoPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-6xl mx-auto py-10 px-4 sm:px-6 lg:px-8 space-y-6 animate-pulse">
-        <div className="h-5 w-40 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-        <div className="h-10 w-96 bg-slate-200 dark:bg-slate-700 rounded-xl" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
-          <div className="lg:col-span-8 space-y-5">
-            <div className="h-44 bg-slate-100 dark:bg-slate-800 rounded-3xl" />
-            <div className="h-60 bg-slate-100 dark:bg-slate-800 rounded-3xl" />
+      <div className="max-w-6xl mx-auto py-2 sm:py-3 px-3 sm:px-6 lg:px-8 space-y-3 animate-pulse">
+        <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-lg" />
+        <div className="h-8 w-72 bg-slate-200 dark:bg-slate-700 rounded-xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+          <div className="lg:col-span-8 space-y-3">
+            <div className="h-36 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
+            <div className="h-36 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
           </div>
-          <div className="lg:col-span-4 h-96 bg-slate-100 dark:bg-slate-800 rounded-3xl" />
+          <div className="lg:col-span-4 h-72 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
         </div>
       </div>
     );
@@ -302,34 +302,31 @@ export default function EditVideoPage() {
     "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80";
 
   return (
-    <div className="max-w-6xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6 animate-in fade-in duration-300 pb-20">
+    <div className="max-w-6xl mx-auto py-2 sm:py-3 px-3 sm:px-6 lg:px-8 space-y-3 animate-in fade-in duration-300">
       {/* 1. Header Navigation & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div className="space-y-1">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div className="space-y-0.5">
           <Link
             href="/my-videos"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#5B8267] transition-colors group"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#5B8267] transition-colors group mb-0.5"
           >
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
             <span>Quay lại Danh sách Video</span>
           </Link>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
               Chỉnh sửa thông tin bài học
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
-              PUT /api/videos/{videoId ? `${videoId.slice(0, 8)}...` : ""}
-            </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Cập nhật tiêu đề, mô tả, thể loại tuyển chọn và thứ tự trong chuỗi bài giảng cá nhân.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/my-videos"
-            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-2xs transition-all"
+            className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-2xs transition-all"
           >
             Hủy bỏ
           </Link>
@@ -337,7 +334,7 @@ export default function EditVideoPage() {
             type="button"
             onClick={handleSubmit}
             disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-2 transition-all cursor-pointer active:scale-98"
+            className="px-4 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-98"
           >
             {isSubmitting ? (
               <>
@@ -346,7 +343,7 @@ export default function EditVideoPage() {
               </>
             ) : (
               <>
-                <Check className="w-4 h-4 stroke-[2.5]" />
+                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span>Lưu thay đổi</span>
               </>
             )}
@@ -356,9 +353,9 @@ export default function EditVideoPage() {
 
       {/* 2. Error Banner (Nếu có) */}
       {errorMsg && (
-        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-3 animate-in fade-in duration-200">
-          <AlertCircle className="w-5 h-5 shrink-0 text-rose-500 mt-0.5" />
-          <div className="space-y-1">
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5 animate-in fade-in duration-200">
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+          <div className="space-y-0.5">
             <span className="font-bold">Không thể lưu thay đổi:</span>
             <p className="whitespace-pre-line leading-relaxed">{errorMsg}</p>
           </div>
@@ -366,22 +363,22 @@ export default function EditVideoPage() {
       )}
 
       {/* 3. Main Form & Preview Grid */}
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Column: Form Controls (8 cols) */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-3">
           {/* Card 1: Thông tin cơ bản */}
-          <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-5">
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-8 h-8 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267]">
-                <Edit3 className="w-4 h-4" />
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <div className="flex items-center gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267]">
+                <Edit3 className="w-3.5 h-3.5" />
               </div>
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
                 Nội dung bài học
               </h2>
             </div>
 
             {/* Tiêu đề bài học */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                 <label className="flex items-center gap-1.5">
                   <span>Tiêu đề bài học (Title)</span>
@@ -397,15 +394,15 @@ export default function EditVideoPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Nhập tiêu đề video bài học..."
-                className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
+                className="w-full px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
               />
-              <span className="text-[11px] text-slate-400 block">
+              <span className="text-[10px] text-slate-400 block">
                 Tiêu đề xúc tích, thể hiện rõ chủ đề chính của bài học tiếng Nhật.
               </span>
             </div>
 
             {/* Mô tả video */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                 <label>Mô tả video (Description)</label>
                 <span className="font-mono text-[11px] text-slate-400">
@@ -413,29 +410,29 @@ export default function EditVideoPage() {
                 </span>
               </div>
               <textarea
-                rows={5}
+                rows={3}
                 maxLength={5000}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Giới thiệu nội dung bài giảng, ngữ pháp trọng tâm hoặc bối cảnh giao tiếp trong video..."
-                className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all resize-none leading-relaxed"
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all resize-none leading-relaxed"
               />
             </div>
           </div>
 
           {/* Card 2: Phân loại & Chuỗi bài giảng */}
-          <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-5">
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-8 h-8 rounded-xl bg-[#2E90D9]/10 dark:bg-[#2E90D9]/20 flex items-center justify-center text-[#2E90D9]">
-                <Tag className="w-4 h-4" />
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <div className="flex items-center gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="w-6 h-6 rounded-lg bg-[#2E90D9]/10 dark:bg-[#2E90D9]/20 flex items-center justify-center text-[#2E90D9]">
+                <Tag className="w-3.5 h-3.5" />
               </div>
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
                 Phân loại & Chuỗi bài giảng
               </h2>
             </div>
 
             {/* 1. Thể loại nội dung - Custom Dropdown */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>Thể loại nội dung (Content Category)</span>
@@ -457,7 +454,7 @@ export default function EditVideoPage() {
                       : undefined
                   }
                   className={cn(
-                    "w-full rounded-2xl px-4 py-3 text-xs font-semibold focus:outline-none transition-all duration-300 flex items-center justify-between gap-2 text-left cursor-pointer border",
+                    "w-full rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none transition-all duration-300 flex items-center justify-between gap-2 text-left cursor-pointer border",
                     selectedCategory
                       ? "hover:brightness-95"
                       : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white",
@@ -467,7 +464,7 @@ export default function EditVideoPage() {
                   {selectedCategory ? (
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <span
-                        className="px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0"
+                        className="px-2.5 py-0.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0"
                         style={{
                           backgroundColor: selectedCategoryColor,
                           color: "#ffffff",
@@ -502,7 +499,7 @@ export default function EditVideoPage() {
                 </button>
 
                 {isCategoryDropdownOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-1.5 z-40 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-1.5 space-y-1 max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+                  <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 p-1.5 space-y-0.5 max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
                     {categories.map((c) => {
                       const color = getCategoryColor(c);
                       const isSelected = c.id === contentCategoryId;
@@ -524,7 +521,7 @@ export default function EditVideoPage() {
                               : undefined
                           }
                           className={cn(
-                            "w-full rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
+                            "w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
                             isSelected
                               ? "shadow-2xs text-[#5B8267] dark:text-emerald-400"
                               : "hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
@@ -561,9 +558,9 @@ export default function EditVideoPage() {
             </div>
 
             {/* 2. Chuỗi bài giảng & Thứ tự hiển thị */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-0.5">
               {/* Chuỗi bài giảng */}
-              <div className="sm:col-span-8 space-y-1.5">
+              <div className="sm:col-span-8 space-y-1">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -595,7 +592,7 @@ export default function EditVideoPage() {
                         : undefined
                     }
                     className={cn(
-                      "w-full rounded-2xl px-4 py-3 text-xs font-semibold focus:outline-none transition-all duration-300 flex items-center justify-between gap-2 text-left cursor-pointer border",
+                      "w-full rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none transition-all duration-300 flex items-center justify-between gap-2 text-left cursor-pointer border",
                       selectedSeries
                         ? "hover:brightness-95"
                         : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white",
@@ -604,7 +601,7 @@ export default function EditVideoPage() {
                   >
                     {selectedSeries ? (
                       <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <span className="px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0 bg-[#5B8267] text-white">
+                        <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0 bg-[#5B8267] text-white">
                           <Layers className="w-3 h-3" />
                           <span className="truncate max-w-[140px] sm:max-w-[200px]">{selectedSeries.name}</span>
                         </span>
@@ -628,7 +625,7 @@ export default function EditVideoPage() {
                   </button>
 
                   {isSeriesDropdownOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-1.5 z-40 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-1.5 space-y-1 max-h-64 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 p-1.5 space-y-0.5 max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
                       <button
                         type="button"
                         onClick={() => {
@@ -636,7 +633,7 @@ export default function EditVideoPage() {
                           setIsSeriesDropdownOpen(false);
                         }}
                         className={cn(
-                          "w-full rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
+                          "w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
                           !seriesId
                             ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold border-slate-200 dark:border-slate-700 shadow-2xs"
                             : "hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
@@ -668,7 +665,7 @@ export default function EditVideoPage() {
                                 : undefined
                             }
                             className={cn(
-                              "w-full rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
+                              "w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
                               isSelected
                                 ? "shadow-2xs text-[#5B8267] dark:text-emerald-400"
                                 : "hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
@@ -709,13 +706,13 @@ export default function EditVideoPage() {
                     value={seriesId}
                     onChange={(e) => setSeriesId(e.target.value)}
                     placeholder="Hoặc nhập mã UUID chuỗi bài khác"
-                    className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 mt-1"
+                    className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-[11px] font-mono text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 mt-1"
                   />
                 )}
               </div>
 
               {/* Thứ tự hiển thị */}
-              <div className="sm:col-span-4 space-y-1.5">
+              <div className="sm:col-span-4 space-y-1">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     Thứ tự hiển thị
@@ -730,46 +727,18 @@ export default function EditVideoPage() {
                     const val = e.target.value === "" ? 1 : parseInt(e.target.value, 10);
                     setSortOrder(isNaN(val) ? 1 : val);
                   }}
-                  className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
+                  className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
                 />
               </div>
             </div>
           </div>
-
-          {/* Bottom Save Action Bar */}
-          <div className="flex items-center justify-between gap-4 pt-2">
-            <Link
-              href="/my-videos"
-              className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-            >
-              ← Quay lại danh sách
-            </Link>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-6 py-2.5 rounded-2xl bg-[#5B8267] hover:bg-[#4d6f57] disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-2 transition-all cursor-pointer active:scale-98"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang lưu thông tin...</span>
-                </>
-              ) : (
-                <>
-                  <Check className="w-4 h-4 stroke-[3]" />
-                  <span>Lưu thay đổi bài học</span>
-                </>
-              )}
-            </button>
-          </div>
         </div>
 
         {/* Right Column: Preview & Details Summary (4 cols) */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 space-y-3">
           {/* Card: Ảnh bìa & Xem trước */}
-          <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-4">
-            <div className="relative aspect-video rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 group">
+          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <div className="relative aspect-video max-h-44 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 group">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={thumbnailSrc}
@@ -791,12 +760,12 @@ export default function EditVideoPage() {
             </div>
 
             {/* Video Meta Info */}
-            <div className="space-y-3 pt-1">
+            <div className="space-y-2 pt-0.5">
               <div>
                 <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400 block mb-0.5">
                   Mã định danh video (UUID):
                 </span>
-                <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <div className="flex items-center justify-between gap-2 p-1.5 px-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
                   <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 truncate select-all">
                     {videoId}
                   </span>
@@ -817,49 +786,49 @@ export default function EditVideoPage() {
                   Trạng thái kiểm duyệt:
                 </span>
                 {isApproved && (
-                  <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-xs space-y-1">
+                  <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-xs space-y-0.5">
                     <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-bold">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Đã được phê duyệt</span>
                     </div>
-                    <p className="text-[11px] text-emerald-600/90 dark:text-emerald-400">
-                      Bài học đã vượt qua thẩm định và sẵn sàng cho học viên luyện nghe & học từ vựng.
+                    <p className="text-[11px] text-emerald-600/90 dark:text-emerald-400 leading-snug">
+                      Bài học đã vượt qua thẩm định và sẵn sàng cho học viên.
                     </p>
                   </div>
                 )}
 
                 {isPendingReview && (
-                  <div className="p-3 rounded-2xl bg-[#E8A33D]/10 border border-[#E8A33D]/30 text-xs space-y-1">
+                  <div className="p-2.5 rounded-xl bg-[#E8A33D]/10 border border-[#E8A33D]/30 text-xs space-y-0.5">
                     <div className="flex items-center gap-1.5 text-[#9A5C05] dark:text-[#E8A33D] font-bold">
-                      <Clock className="w-4 h-4 text-[#E8A33D]" />
+                      <Clock className="w-3.5 h-3.5 text-[#E8A33D]" />
                       <span>Đang chờ duyệt (Pending)</span>
                     </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                      Video đang trong hàng đợi kiểm duyệt chất lượng âm thanh và bản quyền học liệu.
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                      Video đang trong hàng đợi kiểm duyệt chất lượng bài giảng.
                     </p>
                   </div>
                 )}
 
                 {isProcessing && (
-                  <div className="p-3 rounded-2xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 text-xs space-y-1">
+                  <div className="p-2.5 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 text-xs space-y-0.5">
                     <div className="flex items-center gap-1.5 text-violet-700 dark:text-violet-300 font-bold">
-                      <Sparkles className="w-4 h-4 text-violet-600 animate-pulse" />
+                      <Sparkles className="w-3.5 h-3.5 text-violet-600 animate-pulse" />
                       <span>AI đang phân tích phụ đề</span>
                     </div>
-                    <p className="text-[11px] text-violet-600/90 dark:text-violet-400">
-                      Hệ thống đang tự động bóc tách hội thoại, gán Furigana và trích xuất từ vựng JLPT.
+                    <p className="text-[11px] text-violet-600/90 dark:text-violet-400 leading-snug">
+                      Hệ thống đang tự động bóc tách hội thoại, Furigana và từ vựng.
                     </p>
                   </div>
                 )}
 
                 {isRejected && (
-                  <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-xs space-y-1">
+                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-xs space-y-0.5">
                     <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 font-bold">
-                      <AlertTriangle className="w-4 h-4 text-rose-500" />
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
                       <span>Yêu cầu bị từ chối</span>
                     </div>
-                    <p className="text-[11px] text-rose-600 dark:text-rose-400">
-                      Vui lòng chỉnh sửa lại thông tin hoặc bổ sung nguồn hợp lệ theo tiêu chuẩn cộng đồng.
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400 leading-snug">
+                      Vui lòng chỉnh sửa lại thông tin hoặc bổ sung nguồn hợp lệ.
                     </p>
                   </div>
                 )}
