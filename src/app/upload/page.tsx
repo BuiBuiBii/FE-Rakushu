@@ -35,9 +35,10 @@ import {
   VolumeX,
 } from "lucide-react";
 import { LogoIcon } from "@/components/ui/logo";
-import { storageApi, videoApi, profileApi, getAccessToken } from "@/api";
+import { storageApi, videoApi, profileApi, getAccessToken, seriesApi } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
 import { CreateVideoRequest } from "@/types/video-api";
+import { SeriesResponse } from "@/types/series";
 import { cn } from "@/lib/utils";
 
 function formatBytes(bytes: number, decimals = 1): string {
@@ -305,6 +306,10 @@ function UploadDetailsContent() {
   const [categories, setCategories] = useState<ContentCategoryItem[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState<boolean>(false);
 
+  // Series list from API for Learner
+  const [mySeries, setMySeries] = useState<SeriesResponse[]>([]);
+  const [isLoadingSeries, setIsLoadingSeries] = useState<boolean>(false);
+
   // Submit state
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -361,6 +366,33 @@ function UploadDetailsContent() {
       isMounted = false;
     };
   }, []);
+
+  // Tải danh sách Series của tôi từ API để người học chọn nhanh
+  useEffect(() => {
+    let isMounted = true;
+    const loadSeries = async () => {
+      setIsLoadingSeries(true);
+      try {
+        const list = await seriesApi.getMySeries();
+        if (isMounted && Array.isArray(list)) {
+          setMySeries(list);
+          const paramSeriesId = searchParams.get("seriesId");
+          if (paramSeriesId) {
+            setSeriesId(paramSeriesId);
+          }
+        }
+      } catch (err) {
+        console.warn("Không thể tải danh sách series của tôi:", err);
+      } finally {
+        if (isMounted) setIsLoadingSeries(false);
+      }
+    };
+
+    loadSeries();
+    return () => {
+      isMounted = false;
+    };
+  }, [searchParams]);
 
   // Tải thông tin người dùng từ Profile API để lấy full name cố định và role
   useEffect(() => {
@@ -1607,21 +1639,63 @@ function UploadDetailsContent() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                       <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-slate-600 block">
-                          Mã chuỗi bài giảng (Series ID)
-                        </label>
-                        <input
-                          type="text"
-                          value={seriesId}
-                          onChange={(e) => setSeriesId(e.target.value)}
-                          placeholder="Nhập UUID chuỗi bài (nếu có)"
-                          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
-                        />
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-semibold text-slate-600 block">
+                            Chuỗi bài giảng (Series)
+                          </label>
+                          <Link
+                            href="/my-series"
+                            target="_blank"
+                            className="text-[10px] text-[#5B8267] hover:underline font-bold inline-flex items-center gap-0.5"
+                          >
+                            <span>Quản lý series</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </Link>
+                        </div>
+                        {mySeries.length > 0 ? (
+                          <div className="space-y-1.5">
+                            <select
+                              value={seriesId}
+                              onChange={(e) => setSeriesId(e.target.value)}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
+                            >
+                              <option value="">-- Không thuộc chuỗi bài (Video lẻ) --</option>
+                              {mySeries.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name} {s.japaneseName ? `(${s.japaneseName})` : ""}
+                                </option>
+                              ))}
+                            </select>
+                            {seriesId && !mySeries.some((s) => s.id === seriesId) && (
+                              <input
+                                type="text"
+                                value={seriesId}
+                                onChange={(e) => setSeriesId(e.target.value)}
+                                placeholder="Hoặc nhập mã UUID chuỗi bài khác"
+                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-mono text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <input
+                              type="text"
+                              value={seriesId}
+                              onChange={(e) => setSeriesId(e.target.value)}
+                              placeholder={
+                                isLoadingSeries
+                                  ? "Đang tải danh sách series..."
+                                  : "Nhập UUID chuỗi bài (hoặc bấm Quản lý series)"
+                              }
+                              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
+                            />
+                          </div>
+                        )}
                       </div>
 
                       <div className="space-y-1">
                         <label className="text-[11px] font-semibold text-slate-600 block">
-                          Thứ tự sắp xếp (Sort Order)
+                          Thứ tự sắp xếp trong chuỗi (Sort Order)
                         </label>
                         <input
                           type="number"

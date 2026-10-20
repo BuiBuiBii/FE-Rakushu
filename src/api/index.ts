@@ -9,4 +9,4 @@ export * from "./feature.api";
 export * from "./storage.api";
 export * from "./video.api";
 export * from "./content-category.api";
-
+export * from "./series.api";
