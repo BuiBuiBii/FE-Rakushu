@@ -261,7 +261,7 @@ export function AdaptiveFeedbackPanel({
           {/* 1.3 LỊCH SỬ SAI TRONG QUÁ KHỨ (Ký ức AI - Nằm dưới cùng) */}
           {mistakeHistory && (
             <div
-              className={`rounded-2xl border p-4 sm:p-4.5 space-y-2 transition-all ${
+              className={`rounded-2xl border p-4 sm:p-5 space-y-2 transition-all ${
                 isCorrect
                   ? "bg-gradient-to-r from-emerald-50 to-teal-50/60 dark:from-emerald-950/30 dark:to-teal-950/20 border-emerald-200/80 dark:border-emerald-800/60"
                   : "bg-gradient-to-r from-amber-50 to-orange-50/60 dark:from-amber-950/30 dark:to-orange-950/20 border-amber-200/90 dark:border-amber-800/70"
