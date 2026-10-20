@@ -1,16 +1,103 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { subscriptionApi } from "@/api";
+import { SubscriptionItem } from "@/types/subscription-api";
 
 interface SidebarVipCardProps {
   isCollapsed: boolean;
   onUpgrade?: () => void;
 }
 
+export function isPaidVipSubscription(sub: SubscriptionItem | null): boolean {
+  if (!sub) return false;
+
+  const status = (sub.status || "").toLowerCase();
+  // Chỉ tính khi gói đang kích hoạt (Active)
+  if (status !== "active") return false;
+
+  // Kiểm tra thời hạn kết thúc (nếu có endAt)
+  if (sub.endAt) {
+    const end = new Date(sub.endAt).getTime();
+    if (!isNaN(end) && end < Date.now()) {
+      return false; // Đã hết hạn -> trở lại gói miễn phí
+    }
+  }
+
+  // Kiểm tra thông tin gói: nếu là gói miễn phí (price = 0 hoặc code FREE/HAJIME) thì không coi là VIP trả phí
+  if (sub.plan) {
+    const price = typeof sub.plan.price === "number" ? sub.plan.price : 0;
+    const code = (sub.plan.code || "").toLowerCase();
+    const name = (sub.plan.name || "").toLowerCase();
+    const isFree =
+      price === 0 ||
+      code.includes("free") ||
+      code.includes("hajime") ||
+      name.includes("miễn phí");
+
+    if (isFree) {
+      return false;
+    }
+    return true;
+  }
+
+  return true;
+}
+
 export function SidebarVipCard({ isCollapsed, onUpgrade }: SidebarVipCardProps) {
+  const [hasPaidPlan, setHasPaidPlan] = useState<boolean>(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const checkSubscriptionStatus = async () => {
+      // 1. Kiểm tra nhanh qua cache localStorage để phản hồi tức thì
+      const cached = localStorage.getItem("rakushu_has_active_vip");
+      if (cached === "true") {
+        if (isMounted) setHasPaidPlan(true);
+      } else if (cached === "false") {
+        if (isMounted) setHasPaidPlan(false);
+      }
+
+      // 2. Tra cứu dữ liệu thực từ backend API
+      try {
+        const sub = await subscriptionApi.getActiveSubscription();
+        if (!isMounted) return;
+
+        const isPaid = isPaidVipSubscription(sub);
+        setHasPaidPlan(isPaid);
+        localStorage.setItem("rakushu_has_active_vip", isPaid ? "true" : "false");
+      } catch (err) {
+        console.warn("Không thể tra cứu trạng thái VIP của người dùng:", err);
+      }
+    };
+
+    checkSubscriptionStatus();
+
+    // Lắng nghe sự kiện cập nhật gói cước (khi thanh toán thành công, đổi gói...)
+    const handleSubUpdated = () => {
+      checkSubscriptionStatus();
+    };
+
+    window.addEventListener("rakushu_subscription_updated", handleSubUpdated);
+    window.addEventListener("storage", handleSubUpdated);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener("rakushu_subscription_updated", handleSubUpdated);
+      window.removeEventListener("storage", handleSubUpdated);
+    };
+  }, []);
+
+  // Nếu người dùng đã mua gói VIP (đang có gói trả phí active) -> Ẩn hoàn toàn ô này đi
+  // Khi nào dùng gói miễn phí (hết hạn hoặc chưa mua) -> Hiển thị lại bình thường
+  if (hasPaidPlan) {
+    return null;
+  }
+
   return (
     <div className="mt-auto pt-3">
       <div

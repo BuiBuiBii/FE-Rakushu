@@ -292,6 +292,7 @@ function UploadDetailsContent() {
   // Submit state
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
 
   // Video preview player states
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
@@ -472,6 +473,10 @@ function UploadDetailsContent() {
   // Tự động sinh videoSlug khi title thay đổi nếu người dùng chưa sửa slug thủ công
   const handleTitleChange = (val: string) => {
     setTitle(val);
+    setFormFieldErrors((prev) => {
+      if (!prev.title && !prev.slug) return prev;
+      return { ...prev, title: "", slug: !isSlugEditedManually ? "" : prev.slug };
+    });
     if (!isSlugEditedManually) {
       setVideoSlug(toSlug(val));
     }
@@ -694,30 +699,43 @@ function UploadDetailsContent() {
   };
 
   // Kiểm tra tính hợp lệ của toàn bộ thông tin bài học trước khi chuyển bước hoặc tải S3
-  const validateForm = (): { isValid: boolean; firstError: string; errors: string[] } => {
+  const validateForm = (): {
+    isValid: boolean;
+    firstError: string;
+    errors: string[];
+    fieldErrors: Record<string, string>;
+  } => {
     const errs: string[] = [];
+    const fieldErrors: Record<string, string> = {};
 
     if (!selectedFile && !videoKey) {
       errs.push("Chưa có tệp video. Vui lòng quay lại bước 1 để chọn video.");
+      fieldErrors.video = "Vui lòng chọn tệp video.";
     }
 
     if (!title || !title.trim()) {
       errs.push("Tiêu đề video không được để trống.");
+      fieldErrors.title = "Tiêu đề video là bắt buộc (từ 2 đến 150 ký tự).";
     } else if (title.trim().length < 2) {
       errs.push("Tiêu đề video phải có ít nhất 2 ký tự.");
+      fieldErrors.title = "Tiêu đề video phải có ít nhất 2 ký tự.";
     } else if (title.trim().length > 150) {
       errs.push("Tiêu đề video không được vượt quá 150 ký tự.");
+      fieldErrors.title = "Tiêu đề video không được vượt quá 150 ký tự.";
     }
 
     const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
     if (!currentVideoSlug) {
-      errs.push("Đường dẫn định danh (Slug) không được để trống.");
+      errs.push("Đường dẫn slug (URL identifier) không được để trống.");
+      fieldErrors.slug = "Đường dẫn slug là bắt buộc.";
     } else if (!/^[a-z0-9-]+$/.test(currentVideoSlug)) {
       errs.push("Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).");
+      fieldErrors.slug = "Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).";
     }
 
     if (!contentCategoryId || !contentCategoryId.trim()) {
       errs.push("Vui lòng chọn thể loại nội dung cho video.");
+      fieldErrors.category = "Vui lòng chọn thể loại nội dung cho video bài học.";
     }
 
     if (sourceUrl && sourceUrl.trim()) {
@@ -725,19 +743,35 @@ function UploadDetailsContent() {
         new URL(sourceUrl.trim());
       } catch {
         errs.push("Đường dẫn nguồn không đúng định dạng URL hợp lệ.");
+        fieldErrors.sourceUrl = "Đường dẫn nguồn không đúng định dạng URL.";
       }
     }
 
     const sortNum = Number(sortOrder);
-    if (isNaN(sortNum) || sortNum < 0 || !Number.isInteger(sortNum)) {
-      errs.push("Thứ tự sắp xếp phải là số nguyên không âm (≥ 0).");
+    if (isNaN(sortNum) || sortNum <= 0 || !Number.isInteger(sortNum)) {
+      errs.push("Thứ tự sắp xếp (Sort Order) phải là số nguyên lớn hơn 0 (bắt đầu từ số 1 trở lên). Không được để số 0.");
+      fieldErrors.sortOrder = "Thứ tự sắp xếp phải lớn hơn 0 (từ 1 trở lên). Không được để số 0.";
     }
 
     return {
       isValid: errs.length === 0,
       errors: errs,
+      fieldErrors,
       firstError: errs[0] || "",
     };
+  };
+
+  // Chuyển sang Bước 3: BẮT BUỘC ĐIỀN ĐỦ THÔNG TIN MỚI ĐƯỢC CHUYỂN
+  const handleProceedToStep3 = () => {
+    const check = validateForm();
+    if (!check.isValid) {
+      setFormFieldErrors(check.fieldErrors);
+      alert(`⚠️ Vui lòng điền đầy đủ các thông tin bắt buộc trước khi chuyển sang bước xác nhận:\n\n• ${check.firstError}`);
+      showToast(`⚠️ ${check.firstError}`);
+      return;
+    }
+    setFormFieldErrors({});
+    setActiveStep(3);
   };
 
   // Submit API POST /api/videos:
@@ -928,13 +962,7 @@ function UploadDetailsContent() {
           ) : activeStep === 2 ? (
             <button
               type="button"
-              onClick={() => {
-                if (!title.trim()) {
-                  alert("Vui lòng nhập tiêu đề cho video của bạn.");
-                  return;
-                }
-                setActiveStep(3);
-              }}
+              onClick={handleProceedToStep3}
               className="inline-flex items-center gap-1.5 px-5 py-1.5 rounded-full bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-all shadow-xs active:scale-95 cursor-pointer"
             >
               <span>Tiếp theo</span>
@@ -1036,15 +1064,11 @@ function UploadDetailsContent() {
           <button
             type="button"
             onClick={() => {
-              if (!selectedFile && !videoKey) {
-                showToast("Vui lòng chọn tệp video trước.");
-                return;
+              if (activeStep < 3) {
+                handleProceedToStep3();
+              } else {
+                setActiveStep(3);
               }
-              if (!title.trim()) {
-                alert("Vui lòng nhập tiêu đề cho video trước khi chuyển sang bước xác nhận.");
-                return;
-              }
-              setActiveStep(3);
             }}
             className={cn(
               "flex-1 flex items-center justify-center gap-2 sm:gap-2.5 py-2 px-2 sm:px-4 rounded-xl border-b-2 transition-all cursor-pointer text-center",
@@ -1363,7 +1387,14 @@ function UploadDetailsContent() {
                   </div>
 
                   {/* 1. Tiêu đề video (title - bắt buộc) */}
-                  <div className="space-y-1.5 p-4 rounded-2xl bg-white border border-slate-200 focus-within:border-[#5B8267] focus-within:ring-2 focus-within:ring-[#5B8267]/20 transition-all shadow-xs">
+                  <div
+                    className={cn(
+                      "space-y-1.5 p-4 rounded-2xl bg-white border transition-all shadow-xs",
+                      formFieldErrors.title
+                        ? "border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/10"
+                        : "border-slate-200 focus-within:border-[#5B8267] focus-within:ring-2 focus-within:ring-[#5B8267]/20"
+                    )}
+                  >
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                       <span className="flex items-center gap-1.5">
                         <span>Tiêu đề video</span>
@@ -1381,23 +1412,39 @@ function UploadDetailsContent() {
                       placeholder="Thêm tiêu đề mô tả nội dung video của bạn..."
                       className="w-full bg-transparent text-sm sm:text-base font-semibold text-slate-900 focus:outline-none placeholder:text-slate-400"
                     />
-                    <span className="text-[11px] text-slate-500 block">
-                      Tiêu đề rõ ràng giúp học viên dễ dàng tìm thấy và bắt đầu học tập.
-                    </span>
+                    {formFieldErrors.title ? (
+                      <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{formFieldErrors.title}</span>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-500 block">
+                        Tiêu đề rõ ràng giúp học viên dễ dàng tìm thấy và bắt đầu học tập.
+                      </span>
+                    )}
                   </div>
 
                   {/* 2. Đường dẫn định danh (slug) */}
-                  <div className="space-y-1.5 p-4 rounded-2xl bg-white border border-slate-200 focus-within:border-[#5B8267] focus-within:ring-2 focus-within:ring-[#5B8267]/20 transition-all shadow-xs">
+                  <div
+                    className={cn(
+                      "space-y-1.5 p-4 rounded-2xl bg-white border transition-all shadow-xs",
+                      formFieldErrors.slug
+                        ? "border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/10"
+                        : "border-slate-200 focus-within:border-[#5B8267] focus-within:ring-2 focus-within:ring-[#5B8267]/20"
+                    )}
+                  >
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                       <span className="flex items-center gap-1.5">
                         <Link2 className="w-3.5 h-3.5 text-slate-500" />
                         <span>Đường dẫn slug (URL identifier)</span>
+                        <span className="text-rose-500 font-extrabold">*</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => {
                           setIsSlugEditedManually(false);
                           setVideoSlug(toSlug(title));
+                          setFormFieldErrors((prev) => ({ ...prev, slug: "" }));
                         }}
                         className="text-[11px] text-[#5B8267] hover:underline font-semibold"
                       >
@@ -1424,6 +1471,7 @@ function UploadDetailsContent() {
                         onChange={(e) => {
                           setIsSlugEditedManually(true);
                           setVideoSlug(cleanInputSlug(e.target.value));
+                          setFormFieldErrors((prev) => ({ ...prev, slug: "" }));
                         }}
                         onBlur={() => {
                           setVideoSlug((prev) => prev.replace(/-+$/g, ""));
@@ -1432,9 +1480,16 @@ function UploadDetailsContent() {
                         className="w-full bg-transparent text-xs font-mono font-medium text-slate-800 focus:outline-none placeholder:text-slate-400"
                       />
                     </div>
-                    <span className="text-[11px] text-slate-400 block">
-                      Tên người dùng được cố định để tránh trùng lặp. Bạn chỉ cần tùy chỉnh đường dẫn cho video bài học.
-                    </span>
+                    {formFieldErrors.slug ? (
+                      <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{formFieldErrors.slug}</span>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 block">
+                        Tên người dùng được cố định để tránh trùng lặp. Bạn chỉ cần tùy chỉnh đường dẫn cho video bài học.
+                      </span>
+                    )}
                   </div>
 
                   {/* 3. Mô tả video (description) */}
@@ -1458,7 +1513,14 @@ function UploadDetailsContent() {
                   {/* 4. Thể loại nội dung (contentCategoryId) & Thời lượng (duration) */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                     {/* Thể loại */}
-                    <div className="sm:col-span-8 space-y-1.5 p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
+                    <div
+                      className={cn(
+                        "sm:col-span-8 space-y-1.5 p-4 rounded-2xl bg-white border shadow-xs transition-all",
+                        formFieldErrors.category
+                          ? "border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/10"
+                          : "border-slate-200"
+                      )}
+                    >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                           <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -1473,7 +1535,10 @@ function UploadDetailsContent() {
                       </div>
                       <select
                         value={contentCategoryId}
-                        onChange={(e) => setContentCategoryId(e.target.value)}
+                        onChange={(e) => {
+                          setContentCategoryId(e.target.value);
+                          setFormFieldErrors((prev) => ({ ...prev, category: "" }));
+                        }}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
                       >
                         {categories.map((c) => (
@@ -1482,9 +1547,16 @@ function UploadDetailsContent() {
                           </option>
                         ))}
                       </select>
-                      <span className="text-[10px] text-slate-400 block">
-                        Chọn danh mục phù hợp để xuất hiện trong thư viện đề xuất.
-                      </span>
+                      {formFieldErrors.category ? (
+                        <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{formFieldErrors.category}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-slate-400 block">
+                          Chọn danh mục phù hợp để xuất hiện trong thư viện đề xuất.
+                        </span>
+                      )}
                     </div>
 
                     {/* Thời lượng video (Khóa không cho chỉnh sửa, tự động đo từ file video) */}
@@ -1732,16 +1804,40 @@ function UploadDetailsContent() {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-slate-600 block">
-                          Thứ tự sắp xếp trong chuỗi (Sort Order)
-                        </label>
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-semibold text-slate-600 block">
+                            Thứ tự sắp xếp trong chuỗi (Sort Order) <span className="text-rose-500 font-extrabold">*</span>
+                          </label>
+                          <span className="text-[10px] text-slate-400 font-medium">Bắt đầu từ 1</span>
+                        </div>
                         <input
                           type="number"
-                          min={0}
+                          min={1}
                           value={sortOrder}
-                          onChange={(e) => setSortOrder(parseInt(e.target.value, 10) || 0)}
-                          className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
+                          onChange={(e) => {
+                            const val = e.target.value === "" ? 0 : parseInt(e.target.value, 10);
+                            setSortOrder(isNaN(val) ? 0 : val);
+                            if (!isNaN(val) && val > 0) {
+                              setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
+                            }
+                          }}
+                          className={cn(
+                            "w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 transition-all",
+                            formFieldErrors.sortOrder
+                              ? "border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/10"
+                              : "border-slate-200 focus:ring-[#5B8267]/20"
+                          )}
                         />
+                        {formFieldErrors.sortOrder ? (
+                          <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1 mt-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{formFieldErrors.sortOrder}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 block">
+                            Quy định thứ tự bài học trong chuỗi hoặc danh sách phát (phải &gt; 0, không được để số 0).
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1781,14 +1877,7 @@ function UploadDetailsContent() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const check = validateForm();
-                        if (!check.isValid) {
-                          alert(`⚠️ Vui lòng hoàn thành thông tin trước khi tiếp tục:\n\n• ${check.firstError}`);
-                          return;
-                        }
-                        setActiveStep(3);
-                      }}
+                      onClick={handleProceedToStep3}
                       className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B8267] text-white font-bold text-xs hover:bg-[#4a6b54] transition-all shadow-md active:scale-95 cursor-pointer"
                     >
                       <span>Tiếp theo: Xác nhận thông tin</span>

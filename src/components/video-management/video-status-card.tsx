@@ -157,16 +157,11 @@ export function VideoStatusCard({
             )}
           </div>
 
-          {/* Titles & Request Badge */}
-          <div className="flex items-start justify-between gap-2">
+          {/* Title */}
+          <div>
             <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug line-clamp-1 group-hover:text-[#5B8267] transition-colors">
               {video.title}
             </h3>
-            {video.requestId && (
-              <span className="shrink-0 font-mono text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                {video.requestId}
-              </span>
-            )}
           </div>
 
           {video.japaneseTitle && (

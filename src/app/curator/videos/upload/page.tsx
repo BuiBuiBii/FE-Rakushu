@@ -402,7 +402,22 @@ export default function CuratorUploadVideoPage() {
       }
     }
 
+    const sortNum = Number(sortOrder);
+    if (isNaN(sortNum) || sortNum <= 0 || !Number.isInteger(sortNum)) {
+      return { isValid: false, firstError: "Thứ tự sắp xếp (Sort Order) phải là số nguyên lớn hơn 0 (bắt đầu từ số 1 trở lên). Không được để số 0." };
+    }
+
     return { isValid: true, firstError: "" };
+  };
+
+  const handleProceedToStep3 = () => {
+    const check = validateCuratorForm();
+    if (!check.isValid) {
+      alert(`⚠️ Vui lòng hoàn thành thông tin trước khi tiếp tục:\n\n• ${check.firstError}`);
+      showToast(`⚠️ ${check.firstError}`);
+      return;
+    }
+    setActiveStep(3);
   };
 
   // =========================================================================
@@ -564,13 +579,7 @@ export default function CuratorUploadVideoPage() {
           ) : activeStep === 2 ? (
             <button
               type="button"
-              onClick={() => {
-                if (!title.trim()) {
-                  alert("Vui lòng nhập tiêu đề cho video của bạn.");
-                  return;
-                }
-                setActiveStep(3);
-              }}
+              onClick={handleProceedToStep3}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-all shadow-xs active:scale-95 cursor-pointer"
             >
               <span>Tiếp theo</span>
@@ -676,15 +685,11 @@ export default function CuratorUploadVideoPage() {
           <button
             type="button"
             onClick={() => {
-              if (!videoFile) {
-                showToast("Vui lòng chọn tệp video trước.");
-                return;
+              if (activeStep < 3) {
+                handleProceedToStep3();
+              } else {
+                setActiveStep(3);
               }
-              if (!title.trim()) {
-                alert("Vui lòng nhập tiêu đề cho video trước khi chuyển sang bước xác nhận.");
-                return;
-              }
-              setActiveStep(3);
             }}
             className={cn(
               "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border-b-2 transition-all cursor-pointer text-center",
@@ -1019,16 +1024,22 @@ export default function CuratorUploadVideoPage() {
 
                 {/* Số tập sortOrder */}
                 <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Số tập / Thứ tự
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Số tập / Thứ tự (Sort Order) <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[10px] text-slate-400 font-medium">Bắt đầu từ 1</span>
+                  </div>
                   <input
                     type="number"
-                    min="0"
+                    min="1"
                     value={sortOrder}
                     onChange={(e) => setSortOrder(Number(e.target.value))}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30"
                   />
+                  <span className="text-[10px] text-slate-400 block">
+                    Thứ tự sắp xếp video (phải lớn hơn 0, không được để số 0).
+                  </span>
                 </div>
               </div>
 
@@ -1165,14 +1176,7 @@ export default function CuratorUploadVideoPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const check = validateCuratorForm();
-                    if (!check.isValid) {
-                      alert(`⚠️ Vui lòng hoàn thành thông tin trước khi tiếp tục:\n\n• ${check.firstError}`);
-                      return;
-                    }
-                    setActiveStep(3);
-                  }}
+                  onClick={handleProceedToStep3}
                   className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B8267] text-white font-bold text-xs hover:bg-[#4a6b54] transition-all shadow-md active:scale-95 cursor-pointer"
                 >
                   <span>Tiếp theo: Xác nhận thông tin</span>
