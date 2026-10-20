@@ -600,8 +600,7 @@ function UploadDetailsContent() {
       },
     });
 
-    setIsCompleted(true);
-    setStatusText("Tải video lên S3 hoàn thành!");
+    setStatusText("Tải tệp video lên S3 thành công!");
     setVideoKey(result.key);
 
     if (typeof window !== "undefined") {
@@ -694,22 +693,70 @@ function UploadDetailsContent() {
     setTimeout(() => setCopiedKey(false), 2000);
   };
 
+  // Kiểm tra tính hợp lệ của toàn bộ thông tin bài học trước khi chuyển bước hoặc tải S3
+  const validateForm = (): { isValid: boolean; firstError: string; errors: string[] } => {
+    const errs: string[] = [];
+
+    if (!selectedFile && !videoKey) {
+      errs.push("Chưa có tệp video. Vui lòng quay lại bước 1 để chọn video.");
+    }
+
+    if (!title || !title.trim()) {
+      errs.push("Tiêu đề video không được để trống.");
+    } else if (title.trim().length < 2) {
+      errs.push("Tiêu đề video phải có ít nhất 2 ký tự.");
+    } else if (title.trim().length > 150) {
+      errs.push("Tiêu đề video không được vượt quá 150 ký tự.");
+    }
+
+    const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
+    if (!currentVideoSlug) {
+      errs.push("Đường dẫn định danh (Slug) không được để trống.");
+    } else if (!/^[a-z0-9-]+$/.test(currentVideoSlug)) {
+      errs.push("Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).");
+    }
+
+    if (!contentCategoryId || !contentCategoryId.trim()) {
+      errs.push("Vui lòng chọn thể loại nội dung cho video.");
+    }
+
+    if (sourceUrl && sourceUrl.trim()) {
+      try {
+        new URL(sourceUrl.trim());
+      } catch {
+        errs.push("Đường dẫn nguồn không đúng định dạng URL hợp lệ.");
+      }
+    }
+
+    const sortNum = Number(sortOrder);
+    if (isNaN(sortNum) || sortNum < 0 || !Number.isInteger(sortNum)) {
+      errs.push("Thứ tự sắp xếp phải là số nguyên không âm (≥ 0).");
+    }
+
+    return {
+      isValid: errs.length === 0,
+      errors: errs,
+      firstError: errs[0] || "",
+    };
+  };
+
   // Submit API POST /api/videos:
   // CHỈ TẠI ĐÂY (khi vào bước 3 và ấn xác nhận), presigned URL và multipart upload mới chạy!
   const handleSubmitVideo = async () => {
-    if (!selectedFile && !videoKey) {
-      alert("Chưa có tệp video. Vui lòng quay lại bước 1 để chọn video.");
-      setActiveStep(1);
-      return;
-    }
-    if (!title.trim()) {
-      alert("Vui lòng nhập tiêu đề cho video của bạn.");
+    // 0. VALIDATE TOÀN BỘ DỮ LIỆU ĐẦU VÀO TRƯỚC KHI TẢI LÊN S3
+    // Tuyệt đối không cho phép Multipart upload S3 chạy nếu còn thiếu hoặc sai trường thông tin!
+    const check = validateForm();
+    if (!check.isValid) {
+      setSubmitError(check.firstError);
+      alert(`⚠️ Không thể tải lên! Vui lòng hoàn thành thông tin:\n\n• ${check.firstError}`);
       setActiveStep(2);
       return;
     }
 
     setIsSubmitting(true);
+    setIsCompleted(false);
     setSubmitError(null);
+    setUploadError(null);
 
     let activeVideoKey = videoKey;
     let activeThumbnailKey = thumbnailKey;
@@ -717,6 +764,7 @@ function UploadDetailsContent() {
     try {
       // 1. Tải thumbnail lên S3 nếu người dùng đã chọn ảnh bìa mới
       if (selectedThumbnailFile && !activeThumbnailKey) {
+        setStatusText("Đang tải ảnh bìa lên S3...");
         activeThumbnailKey = await performUploadThumbnailFile(selectedThumbnailFile);
       }
 
@@ -780,7 +828,12 @@ function UploadDetailsContent() {
       console.log("Submitting CreateVideoRequest payload:", payload);
 
       await videoApi.createVideo(payload);
+
+      // CHỈ KHI API TẠO BÀI HỌC THÀNH CÔNG THÌ MỚI ĐÁNH DẤU COMPLETE!
+      setIsCompleted(true);
+      setStatusText("Hoàn tất đăng tải video!");
       showToast("🎉 Đăng tải và gửi video kiểm duyệt thành công!");
+
       if (typeof window !== "undefined") {
         sessionStorage.removeItem("rakushu_uploaded_video");
       }
@@ -788,6 +841,9 @@ function UploadDetailsContent() {
         router.push("/my-videos");
       }, 1200);
     } catch (err: any) {
+      // Đảm bảo không để trạng thái complete nếu gặp lỗi!
+      setIsCompleted(false);
+
       if (err?.name === "AbortError" || abortControllerRef.current?.signal.aborted) {
         setUploadError("Bạn đã hủy phiên tải lên video.");
         setStatusText("Đã hủy tải lên.");
@@ -795,6 +851,7 @@ function UploadDetailsContent() {
         console.error("Lỗi khi tải video hoặc gọi POST /api/videos:", err);
         const detailedErrorMsg = parseApiError(err);
         setSubmitError(detailedErrorMsg);
+        setStatusText("Đăng tải thất bại. Vui lòng kiểm tra lại thông tin.");
         alert(`Đăng tải video thất bại!\n\n${detailedErrorMsg}`);
       }
     } finally {
@@ -1725,8 +1782,9 @@ function UploadDetailsContent() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (!title.trim()) {
-                          alert("Vui lòng nhập tiêu đề cho video của bạn.");
+                        const check = validateForm();
+                        if (!check.isValid) {
+                          alert(`⚠️ Vui lòng hoàn thành thông tin trước khi tiếp tục:\n\n• ${check.firstError}`);
                           return;
                         }
                         setActiveStep(3);
@@ -2114,15 +2172,57 @@ function UploadDetailsContent() {
                   </div>
 
                   {/* Trạng thái kiểm tra */}
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs space-y-1">
-                    <div className="flex items-center gap-1.5 text-emerald-700 font-bold text-[11px]">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Trạng thái tệp video</span>
+                  {isCompleted && !submitError ? (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 text-emerald-700 font-bold text-[11px]">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Trạng thái: Đã đăng tải thành công</span>
+                      </div>
+                      <p className="text-[10px] text-emerald-600/90">
+                        Tệp video đã được lưu trữ an toàn và gửi đến đội ngũ kiểm duyệt Rakushu.
+                      </p>
                     </div>
-                    <p className="text-[10px] text-emerald-600/90">
-                      Tệp video đã được tải lên và lưu trữ an toàn trên hệ thống của Rakushu.
-                    </p>
-                  </div>
+                  ) : submitError ? (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 text-rose-700 font-bold text-[11px]">
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        <span>Trạng thái: Chưa hoàn tất (Có lỗi)</span>
+                      </div>
+                      <p className="text-[10px] text-rose-600">
+                        Quá trình tạo bài học thất bại. Vui lòng kiểm tra lại thông tin và thử lại.
+                      </p>
+                    </div>
+                  ) : isSubmitting && isUploading ? (
+                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 text-blue-700 font-bold text-[11px]">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Trạng thái: Đang tải lên S3 ({uploadProgress}%)</span>
+                      </div>
+                      <p className="text-[10px] text-blue-600">
+                        Đang truyền các phần video (Multipart) lên máy chủ lưu trữ...
+                      </p>
+                    </div>
+                  ) : videoKey ? (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 text-amber-700 font-bold text-[11px]">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Trạng thái: Đã lưu S3 - Chờ gửi duyệt</span>
+                      </div>
+                      <p className="text-[10px] text-amber-600">
+                        Tệp đã được lưu tạm trên S3. Nhấn Xác nhận ở Bước 3 để hoàn tất.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 text-slate-700 font-bold text-[11px]">
+                        <FileVideo className="w-3.5 h-3.5 text-[#5B8267]" />
+                        <span>Trạng thái: Tệp cục bộ (Chưa tải lên S3)</span>
+                      </div>
+                      <p className="text-[10px] text-slate-500">
+                        Tệp đã được chọn từ máy của bạn. Video sẽ bắt đầu tải lên khi bạn nhấn Xác nhận ở Bước 3.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

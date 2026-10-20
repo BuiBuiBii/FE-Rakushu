@@ -370,24 +370,50 @@ export default function CuratorUploadVideoPage() {
   };
 
   // =========================================================================
+  // KIỂM TRA TÍNH HỢP LỆ CỦA DỮ LIỆU TRƯỚC KHI CHUYỂN BƯỚC HOẶC UPLOAD S3
+  // =========================================================================
+  const validateCuratorForm = (): { isValid: boolean; firstError: string } => {
+    if (sourceMode === "upload" && !videoFile && !videoStorageKey) {
+      return { isValid: false, firstError: "Chưa có tệp video. Vui lòng quay lại bước 1 để chọn tệp." };
+    }
+
+    if (sourceMode === "external" && !sourceUrl.trim()) {
+      return { isValid: false, firstError: "Vui lòng nhập đường dẫn URL cho video ngoài." };
+    }
+
+    if (!title || !title.trim()) {
+      return { isValid: false, firstError: "Tiêu đề video không được để trống." };
+    } else if (title.trim().length < 2) {
+      return { isValid: false, firstError: "Tiêu đề video phải có ít nhất 2 ký tự." };
+    }
+
+    const currentVideoSlug = (videoSlug.trim() || toVideoSlug(title)).toLowerCase();
+    if (!currentVideoSlug) {
+      return { isValid: false, firstError: "Đường dẫn slug (URL identifier) không được để trống." };
+    } else if (!/^[a-z0-9-]+$/.test(currentVideoSlug)) {
+      return { isValid: false, firstError: "Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-)." };
+    }
+
+    if (sourceMode === "external" && sourceUrl.trim()) {
+      try {
+        new URL(sourceUrl.trim());
+      } catch {
+        return { isValid: false, firstError: "Đường dẫn URL liên kết ngoài không đúng định dạng." };
+      }
+    }
+
+    return { isValid: true, firstError: "" };
+  };
+
+  // =========================================================================
   // SUBMIT CHÍNH THỨC: CHỈ KHI BẤM NÚT XÁC NHẬN TẠI BƯỚC 3,
   // PRESIGNED URL VÀ MULTIPART UPLOAD MỚI THỰC SỰ CHẠY!
   // =========================================================================
   const handleConfirmAndUpload = async () => {
-    if (sourceMode === "upload" && !videoFile && !videoStorageKey) {
-      alert("Chưa có tệp video. Vui lòng quay lại bước 1 để chọn tệp.");
-      setActiveStep(1);
-      return;
-    }
-
-    if (sourceMode === "external" && !sourceUrl.trim()) {
-      alert("Vui lòng nhập đường dẫn URL cho video ngoài.");
-      setActiveStep(1);
-      return;
-    }
-
-    if (!title.trim()) {
-      alert("Vui lòng nhập tiêu đề cho video của bạn.");
+    const check = validateCuratorForm();
+    if (!check.isValid) {
+      setSubmitError(check.firstError);
+      alert(`⚠️ Không thể tải lên! Vui lòng kiểm tra lại thông tin:\n\n• ${check.firstError}`);
       setActiveStep(2);
       return;
     }
@@ -1140,8 +1166,9 @@ export default function CuratorUploadVideoPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!title.trim()) {
-                      alert("Vui lòng nhập tiêu đề cho video của bạn.");
+                    const check = validateCuratorForm();
+                    if (!check.isValid) {
+                      alert(`⚠️ Vui lòng hoàn thành thông tin trước khi tiếp tục:\n\n• ${check.firstError}`);
                       return;
                     }
                     setActiveStep(3);
