@@ -1701,43 +1701,25 @@ function UploadDetailsContent() {
                     </div>
                   </div>
 
-                  {/* 6. Nguồn video (sourceType & sourceUrl) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5 p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
-                      <span className="text-xs font-bold text-slate-800 block">
-                        Nguồn video (Source Type)
-                      </span>
-                      <select
-                        value={sourceType}
-                        onChange={(e) => setSourceType(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
-                      >
-                        {availableSourceTypes.map((st) => (
-                          <option key={st.value} value={st.value}>
-                            {st.label}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-[10px] text-slate-400 block">
-                        Định danh phân loại nguồn cấp của nội dung bài học.
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5 p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
-                      <span className="text-xs font-bold text-slate-800 block">
-                        Đường dẫn nguồn gốc (Source URL)
-                      </span>
-                      <input
-                        type="url"
-                        value={sourceUrl}
-                        onChange={(e) => setSourceUrl(e.target.value)}
-                        placeholder="https://youtube.com/watch?v=... hoặc để trống"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20"
-                      />
-                      <span className="text-[10px] text-slate-400 block">
-                        Tùy chọn: đường link gốc tham khảo nếu có.
-                      </span>
-                    </div>
+                  {/* 6. Nguồn video (sourceType) */}
+                  <div className="space-y-1.5 p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
+                    <span className="text-xs font-bold text-slate-800 block">
+                      Nguồn video (Source Type)
+                    </span>
+                    <select
+                      value={sourceType}
+                      onChange={(e) => setSourceType(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
+                    >
+                      {availableSourceTypes.map((st) => (
+                        <option key={st.value} value={st.value}>
+                          {st.label}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-[10px] text-slate-400 block">
+                      Định danh phân loại nguồn cấp của nội dung bài học.
+                    </span>
                   </div>
 
                   {/* 7. Cài đặt bổ sung (Thứ tự hiển thị & Series ID) */}
@@ -1986,20 +1968,6 @@ function UploadDetailsContent() {
                         </div>
                       </div>
 
-                      {sourceUrl && (
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <span className="text-slate-500 text-[11px] block font-semibold">Đường dẫn nguồn (sourceUrl):</span>
-                          <a
-                            href={sourceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[#5B8267] hover:underline flex items-center gap-1 font-mono text-[11px] mt-0.5 truncate"
-                          >
-                            <span>{sourceUrl}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0" />
-                          </a>
-                        </div>
-                      )}
 
                       {/* Trạng thái tệp & hình ảnh */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

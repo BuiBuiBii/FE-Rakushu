@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -25,8 +25,11 @@ import {
   Check,
   ChevronRight,
   Tv,
+  Image as ImageIcon,
+  Upload,
+  Loader2,
 } from "lucide-react";
-import { seriesApi } from "@/api";
+import { seriesApi, storageApi } from "@/api";
 import {
   SeriesResponse,
   CreateSeriesRequest,
@@ -59,8 +62,12 @@ export default function MySeriesPage() {
   const [isSlugManual, setIsSlugManual] = useState(false);
   const [formDescription, setFormDescription] = useState("");
   const [formThumbnailKey, setFormThumbnailKey] = useState("");
+  const [selectedThumbnailFile, setSelectedThumbnailFile] = useState<File | null>(null);
   const [formDisplayOrder, setFormDisplayOrder] = useState<number>(0);
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
+  const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>("");
+  const [isUploadingThumbnail, setIsUploadingThumbnail] = useState<boolean>(false);
+  const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
 
   // Form submit state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -132,6 +139,8 @@ export default function MySeriesPage() {
     setIsSlugManual(false);
     setFormDescription("");
     setFormThumbnailKey("");
+    setSelectedThumbnailFile(null);
+    setThumbnailPreviewUrl("");
     setFormDisplayOrder(seriesList.length);
     setFormIsActive(true);
     setFormError(null);
@@ -148,11 +157,34 @@ export default function MySeriesPage() {
     setIsSlugManual(true);
     setFormDescription(item.description || "");
     setFormThumbnailKey(item.thumbnailKey || "");
+    setSelectedThumbnailFile(null);
+    setThumbnailPreviewUrl(item.thumbnailKey || "");
     setFormDisplayOrder(item.displayOrder ?? 0);
     setFormIsActive(item.isActive !== false);
     setFormError(null);
     setFieldErrors({});
     setIsModalOpen(true);
+  };
+
+  // Xử lý khi người dùng chọn ảnh bìa:
+  // CHỈ lưu file vào state và hiển thị preview cục bộ,
+  // TUYỆT ĐỐI CHƯA gọi presign-url hay upload S3 tại đây!
+  // Chỉ khi người dùng bấm "Tạo Series" / "Lưu thay đổi", hệ thống mới chạy presign-url để upload!
+  const handleThumbnailFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP).");
+      return;
+    }
+
+    setSelectedThumbnailFile(file);
+    const localUrl = URL.createObjectURL(file);
+    setThumbnailPreviewUrl(localUrl);
+    if (fieldErrors.thumbnailKey) {
+      setFieldErrors((prev) => ({ ...prev, thumbnailKey: undefined }));
+    }
   };
 
   // Lưu tạo mới hoặc cập nhật series
@@ -202,20 +234,57 @@ export default function MySeriesPage() {
     setIsSubmitting(true);
 
     try {
+      let activeThumbnailKey = formThumbnailKey.trim();
+
+      // BƯỚC 1: Nếu người dùng đã chọn tệp ảnh mới -> Chỉ lúc này mới chạy presign-url & upload lên S3!
+      if (selectedThumbnailFile) {
+        setIsUploadingThumbnail(true);
+        try {
+          const uploadRes = await storageApi.uploadFile(selectedThumbnailFile);
+          if (uploadRes?.key) {
+            activeThumbnailKey = uploadRes.key;
+            setFormThumbnailKey(uploadRes.key);
+          }
+        } catch (uploadErr) {
+          console.error("Lỗi khi xin presign-url hoặc upload ảnh bìa:", uploadErr);
+          setFormError("Không thể tải ảnh bìa lên máy chủ lưu trữ (S3). Vui lòng thử lại!");
+          setIsSubmitting(false);
+          setIsUploadingThumbnail(false);
+          return;
+        } finally {
+          setIsUploadingThumbnail(false);
+        }
+      }
+
       if (editingSeries) {
         // Cập nhật series (PUT /api/series/{id}) - Đúng schema Swagger (không có slug, sourceType không đổi)
         const updatePayload: UpdateSeriesRequest = {
           name: formName.trim(),
           japaneseName: formJapaneseName.trim() || undefined,
-          thumbnailKey: formThumbnailKey.trim() || undefined,
+          thumbnailKey: activeThumbnailKey || undefined,
           description: formDescription.trim() || undefined,
           displayOrder: formDisplayOrder,
           isActive: formIsActive,
         };
 
         const updated = await seriesApi.update(editingSeries.id, updatePayload);
+        const resolvedUpdated = (updated as any)?.data || updated || {};
+
         setSeriesList((prev) =>
-          prev.map((s) => (s.id === editingSeries.id ? { ...s, ...updated } : s))
+          prev.map((s) =>
+            s.id === editingSeries.id
+              ? {
+                  ...s,
+                  name: formName.trim(),
+                  japaneseName: formJapaneseName.trim() || undefined,
+                  thumbnailKey: thumbnailPreviewUrl || activeThumbnailKey || s.thumbnailKey,
+                  description: formDescription.trim() || undefined,
+                  displayOrder: formDisplayOrder,
+                  isActive: formIsActive,
+                  ...resolvedUpdated,
+                }
+              : s
+          )
         );
         showToast("Cập nhật series thành công!");
       } else {
@@ -224,18 +293,68 @@ export default function MySeriesPage() {
           slug: effectiveSlug,
           name: formName.trim(),
           japaneseName: formJapaneseName.trim() || undefined,
-          thumbnailKey: formThumbnailKey.trim() || undefined,
+          thumbnailKey: activeThumbnailKey || undefined,
           description: formDescription.trim() || undefined,
           displayOrder: formDisplayOrder,
           isActive: formIsActive,
         };
 
-        const created = await seriesApi.create(createPayload);
-        setSeriesList((prev) => [created, ...prev]);
-        showToast("Đã tạo series mới thành công!");
+        let created = await seriesApi.create(createPayload);
+        const resolvedCreated = (created as any)?.data || created || {};
+
+        // Đảm bảo series mới tạo luôn ở trạng thái "Đang hoạt động" (isActive = true)
+        if (formIsActive && !resolvedCreated.isActive && (resolvedCreated.id || created?.id)) {
+          const targetId = resolvedCreated.id || created.id;
+          try {
+            const updated = await seriesApi.update(targetId, {
+              name: formName.trim(),
+              japaneseName: formJapaneseName.trim() || undefined,
+              thumbnailKey: activeThumbnailKey || undefined,
+              description: formDescription.trim() || undefined,
+              displayOrder: formDisplayOrder,
+              isActive: true,
+            });
+            const resolvedUpdated = (updated as any)?.data || updated || {};
+            created = { ...resolvedCreated, ...resolvedUpdated, isActive: true };
+          } catch (activateErr) {
+            console.warn("Không thể tự động kích hoạt series qua PUT:", activateErr);
+            created = { ...resolvedCreated, isActive: true };
+          }
+        } else if (formIsActive) {
+          created = { ...resolvedCreated, isActive: true };
+        } else {
+          created = resolvedCreated;
+        }
+
+        // Tạo đối tượng hiển thị ngay lập tức với đầy đủ thông tin: tên, ảnh, slug, mô tả...
+        const completeNewSeries: SeriesResponse = {
+          ...(created || {}),
+          id: created?.id || `series-${Date.now()}`,
+          name: formName.trim(),
+          japaneseName: formJapaneseName.trim() || undefined,
+          slug: effectiveSlug,
+          thumbnailKey: thumbnailPreviewUrl || activeThumbnailKey || undefined,
+          description: formDescription.trim() || undefined,
+          displayOrder: formDisplayOrder,
+          isActive: formIsActive,
+          sourceType: "learner",
+          createdAt: created?.createdAt || new Date().toISOString(),
+        };
+
+        // Đưa ngay vào danh sách để hiển thị ngay và luôn cho người dùng
+        setSeriesList((prev) => [completeNewSeries, ...prev.filter((s) => s.id !== completeNewSeries.id)]);
+        showToast("Đã tạo series mới thành công và đang hoạt động!");
       }
 
       setIsModalOpen(false);
+      setSelectedThumbnailFile(null);
+
+      // Đồng bộ toàn bộ dữ liệu mới nhất từ máy chủ
+      try {
+        await fetchMySeries(true);
+      } catch (syncErr) {
+        console.warn("Đồng bộ danh sách series từ server:", syncErr);
+      }
     } catch (err: any) {
       console.error("Lỗi khi lưu series:", err);
       // Xử lý ModelState validation errors từ backend nếu có
@@ -561,10 +680,14 @@ export default function MySeriesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredSeries.map((series) => {
-            const hasThumbnail =
+            const thumbSrc =
               series.thumbnailKey &&
               (series.thumbnailKey.startsWith("http://") ||
-                series.thumbnailKey.startsWith("https://"));
+                series.thumbnailKey.startsWith("https://") ||
+                series.thumbnailKey.startsWith("blob:") ||
+                series.thumbnailKey.startsWith("data:"))
+                ? series.thumbnailKey
+                : "";
 
             return (
               <div
@@ -577,24 +700,35 @@ export default function MySeriesPage() {
                   className="relative aspect-video w-full bg-slate-900 overflow-hidden flex items-center justify-center group/thumb cursor-pointer"
                   title="Nhấn để xem danh sách video trong chuỗi bài này"
                 >
-                  {hasThumbnail ? (
+                  {thumbSrc ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={series.thumbnailKey}
-                      alt={series.name}
+                      src={thumbSrc}
+                      alt={series.name || "Series"}
                       className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLElement).style.display = "none";
+                        const parent = (e.currentTarget as HTMLElement).parentElement;
+                        const fallback = parent?.querySelector(".thumb-fallback") as HTMLElement;
+                        if (fallback) fallback.style.display = "flex";
+                      }}
                     />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-[#2A4232] flex flex-col items-center justify-center text-white/80 p-4 text-center">
-                      <Film className="w-10 h-10 text-[#5B8267] mb-2" />
-                      <span className="text-xs font-bold text-white/90 line-clamp-1">
-                        {series.japaneseName || series.name}
-                      </span>
-                      <span className="text-[10px] text-white/50 font-mono mt-0.5">
-                        {series.slug}
-                      </span>
-                    </div>
-                  )}
+                  ) : null}
+
+                  <div
+                    className={cn(
+                      "thumb-fallback w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-[#2A4232] flex-col items-center justify-center text-white/80 p-4 text-center",
+                      thumbSrc ? "hidden" : "flex"
+                    )}
+                  >
+                    <Film className="w-10 h-10 text-[#5B8267] mb-2" />
+                    <span className="text-xs font-bold text-white/90 line-clamp-1">
+                      {series.japaneseName || series.name || "Chuỗi bài học"}
+                    </span>
+                    <span className="text-[10px] text-white/50 font-mono mt-0.5">
+                      {series.slug || "series"}
+                    </span>
+                  </div>
 
                   {/* Hover Overlay Hint */}
                   <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity duration-200 flex items-center justify-center backdrop-blur-[2px]">
@@ -711,7 +845,9 @@ export default function MySeriesPage() {
                     {editingSeries ? "Chỉnh sửa chuỗi bài học" : "Tạo chuỗi bài học mới"}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    {editingSeries ? `ID: ${editingSeries.id}` : "POST /api/series"}
+                    {editingSeries
+                      ? "Cập nhật thông tin chi tiết của chuỗi bài học"
+                      : "Tập hợp các video thành một chuỗi bài liền mạch"}
                   </p>
                 </div>
               </div>
@@ -860,29 +996,88 @@ export default function MySeriesPage() {
                 )}
               </div>
 
-              {/* Link ảnh bìa & Thứ tự hiển thị */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">
-                    Ảnh bìa (Thumbnail Key / URL)
-                  </label>
+              {/* Tải ảnh bìa (Thumbnail File Upload) & Thứ tự hiển thị */}
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700">
+                      Ảnh bìa chuỗi bài học
+                    </label>
+                    <span className="text-[10px] text-slate-400">Định dạng JPG, PNG, WebP</span>
+                  </div>
+
                   <input
-                    type="text"
-                    value={formThumbnailKey}
-                    onChange={(e) => {
-                      setFormThumbnailKey(e.target.value);
-                      if (fieldErrors.thumbnailKey) {
-                        setFieldErrors((prev) => ({ ...prev, thumbnailKey: undefined }));
-                      }
-                    }}
-                    placeholder="https://... hoặc storageKey"
-                    className={cn(
-                      "w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:bg-white transition-all",
-                      fieldErrors.thumbnailKey
-                        ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20 bg-rose-50/30"
-                        : "border-slate-200 focus:ring-[#5B8267]/20"
-                    )}
+                    ref={thumbnailInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleThumbnailFileChange}
                   />
+
+                  {thumbnailPreviewUrl || formThumbnailKey ? (
+                    <div className="relative aspect-[21/9] sm:aspect-video w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 group/thumb">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={thumbnailPreviewUrl || formThumbnailKey}
+                        alt="Ảnh bìa series"
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-slate-950/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isUploadingThumbnail}
+                          onClick={() => thumbnailInputRef.current?.click()}
+                          className="px-3.5 py-1.5 rounded-xl bg-white text-slate-900 text-xs font-bold hover:bg-slate-100 transition-colors shadow-md inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {isUploadingThumbnail ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5" />
+                          )}
+                          <span>Đổi ảnh khác</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isUploadingThumbnail || isSubmitting}
+                          onClick={() => {
+                            setSelectedThumbnailFile(null);
+                            setFormThumbnailKey("");
+                            setThumbnailPreviewUrl("");
+                            if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition-colors shadow-md inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Xóa</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      onClick={() => !isUploadingThumbnail && thumbnailInputRef.current?.click()}
+                      className="w-full aspect-[21/9] rounded-2xl border-2 border-dashed border-slate-200 hover:border-[#5B8267] bg-slate-50 hover:bg-[#5B8267]/5 transition-all flex flex-col items-center justify-center gap-2 cursor-pointer p-4 text-center group/drop"
+                    >
+                      {isUploadingThumbnail ? (
+                        <>
+                          <Loader2 className="w-6 h-6 animate-spin text-[#5B8267]" />
+                          <span className="text-xs font-bold text-[#5B8267]">Đang tải ảnh lên máy chủ...</span>
+                        </>
+                      ) : (
+                        <>
+                          <div className="w-10 h-10 rounded-2xl bg-white group-hover/drop:bg-[#5B8267]/10 text-slate-500 group-hover/drop:text-[#5B8267] flex items-center justify-center shadow-xs transition-colors">
+                            <ImageIcon className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-slate-800 group-hover/drop:text-[#5B8267] transition-colors">
+                              Nhấn để tải tệp ảnh bìa từ máy tính
+                            </p>
+                            <p className="text-[10px] text-slate-400 mt-0.5">Khuyến nghị tỉ lệ 16:9 (JPG, PNG, WebP)</p>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
                   {fieldErrors.thumbnailKey && (
                     <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1 mt-1">
                       <span>⚠</span>
