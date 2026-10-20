@@ -30,10 +30,31 @@ import {
   VideoFilterTab,
   VideoProcessingStatus,
 } from "@/types/video-management";
-import { videoApi } from "@/api";
+import { videoApi, profileApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
+import { ContentCategoryItem } from "@/types/profile";
+import { toSlug } from "@/lib/slug";
 
-function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
+function getCategoryCuratorColor(cat?: any): string {
+  if (!cat) return "#5B8267";
+  if (cat.themeColor && cat.themeColor.trim()) return cat.themeColor.trim();
+  if (cat.badgeColor && cat.badgeColor.trim()) return cat.badgeColor.trim();
+
+  const palette = [
+    "#5B8267", "#2E90D9", "#E8A33D", "#E86A92", "#7C3AED", "#E11D48", "#10B981", "#0D9488", "#475569"
+  ];
+  const str = cat.slug || cat.code || cat.name || cat.id || "";
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return palette[Math.abs(hash) % palette.length];
+}
+
+function mapLearnerVideoToImportedVideo(
+  item: LearnerVideoItem,
+  curatorCats: ContentCategoryItem[] = []
+): ImportedVideo {
   const thumbnailAsset = item.mediaAssets?.find(
     (a) =>
       a.mediaType?.toLowerCase() === "thumbnail" ||
@@ -61,9 +82,24 @@ function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
     mappedStatus = "pending_review";
   }
 
+  const matchedCat = curatorCats.find(
+    (c) =>
+      c.id === item.contentCategory?.id ||
+      (c.slug && c.slug === item.contentCategory?.slug) ||
+      (c.code && c.code === item.contentCategory?.code) ||
+      (c.name && c.name === item.contentCategory?.name)
+  );
+
   const categoryName = item.contentCategory
     ? item.contentCategory.name
-    : "Chưa phân loại";
+    : (matchedCat ? matchedCat.name : "Chưa phân loại");
+
+  const categorySlug =
+    item.contentCategory?.slug ||
+    matchedCat?.slug ||
+    (categoryName !== "Chưa phân loại" ? toSlug(categoryName) : undefined);
+
+  const categoryColor = getCategoryCuratorColor(matchedCat || item.contentCategory);
 
   const importedDate = item.createdAt
     ? new Date(item.createdAt).toLocaleDateString("vi-VN", {
@@ -90,6 +126,8 @@ function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
     thumbnail,
     duration: item.duration || undefined,
     category: categoryName,
+    categorySlug,
+    categoryColor,
     description: item.description,
     status: mappedStatus,
     importedAt: importedDate,
@@ -111,6 +149,7 @@ function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
 
 export default function MyVideosPage() {
   const [videos, setVideos] = useState<ImportedVideo[]>([]);
+  const [curatorCats, setCuratorCats] = useState<ContentCategoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -126,6 +165,17 @@ export default function MyVideosPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
+  useEffect(() => {
+    profileApi
+      .getContentCategories()
+      .then((cats) => {
+        if (Array.isArray(cats) && cats.length > 0) {
+          setCuratorCats(cats);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const fetchVideos = useCallback(async (page: number = 1, showRefreshSpinner = false) => {
     if (showRefreshSpinner) {
       setIsRefreshing(true);
@@ -138,7 +188,9 @@ export default function MyVideosPage() {
       const data = await videoApi.getMyVideos({ pageNumber: page });
       if (data && Array.isArray(data.items)) {
         if (data.items.length > 0) {
-          const mapped = data.items.map(mapLearnerVideoToImportedVideo);
+          const mapped = data.items.map((item) =>
+            mapLearnerVideoToImportedVideo(item, curatorCats)
+          );
           setVideos(mapped);
         } else {
           setVideos([]);
@@ -162,7 +214,30 @@ export default function MyVideosPage() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [curatorCats]);
+
+  useEffect(() => {
+    if (curatorCats.length > 0) {
+      setVideos((prev) =>
+        prev.map((v) => {
+          const matched = curatorCats.find(
+            (c) =>
+              c.id === v.contentCategoryId ||
+              c.slug === v.categorySlug ||
+              c.name === v.category
+          );
+          if (matched) {
+            return {
+              ...v,
+              categorySlug: matched.slug || v.categorySlug || toSlug(v.category),
+              categoryColor: getCategoryCuratorColor(matched),
+            };
+          }
+          return v;
+        })
+      );
+    }
+  }, [curatorCats]);
 
   useEffect(() => {
     fetchVideos(1);

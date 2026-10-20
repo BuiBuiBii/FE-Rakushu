@@ -116,71 +116,71 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
         <div className="space-y-4">
           {/* Edit Mode: Chọn thể loại trực tiếp */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
-          {CATEGORIES_WITH_CONTENT.map((cat) => {
-            const isSelected = isCategorySelected(cat, selectedInterestIds);
-            return (
-              <div
-                key={cat.id}
-                onClick={() => onToggleInterest?.(cat.code)}
-                className={cn(
-                  "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 group select-none active:scale-98",
-                  isSelected
-                    ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 ring-2 ring-[#5B8267]/30 shadow-xs"
-                    : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
-                )}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border shadow-2xs"
-                    style={{
-                      backgroundColor: `${cat.badgeColor}18`,
-                      borderColor: `${cat.badgeColor}35`,
-                    }}
-                  >
-                    {cat.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-japanese font-bold text-xs text-slate-900 dark:text-white truncate">
-                      {cat.nameJa}
+            {CATEGORIES_WITH_CONTENT.map((cat) => {
+              const isSelected = isCategorySelected(cat, selectedInterestIds);
+              return (
+                <div
+                  key={cat.id}
+                  onClick={() => onToggleInterest?.(cat.code)}
+                  className={cn(
+                    "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 group select-none active:scale-98",
+                    isSelected
+                      ? "border-[#5B8267] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 ring-2 ring-[#5B8267]/30 shadow-xs"
+                      : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
+                  )}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border shadow-2xs"
+                      style={{
+                        backgroundColor: `${cat.badgeColor}18`,
+                        borderColor: `${cat.badgeColor}35`,
+                      }}
+                    >
+                      {cat.icon}
                     </div>
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                      {cat.nameVi}
+                    <div className="min-w-0">
+                      <div className="font-japanese font-bold text-xs text-slate-900 dark:text-white truncate">
+                        {cat.nameJa}
+                      </div>
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {cat.nameVi}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs whitespace-nowrap"
-                    style={{ backgroundColor: cat.badgeColor }}
-                  >
-                    #{cat.code}
-                  </span>
-                  <div
-                    className={cn(
-                      "w-5 h-5 rounded-full flex items-center justify-center transition-all",
-                      isSelected
-                        ? "bg-[#5B8267] text-white shadow-2xs"
-                        : "border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
-                    )}
-                  >
-                    {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs whitespace-nowrap"
+                      style={{ backgroundColor: cat.badgeColor }}
+                    >
+                      #{cat.code}
+                    </span>
+                    <div
+                      className={cn(
+                        "w-5 h-5 rounded-full flex items-center justify-center transition-all",
+                        isSelected
+                          ? "bg-[#5B8267] text-white shadow-2xs"
+                          : "border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                      )}
+                    >
+                      {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+
+          {/* Biểu đồ Line Chart Nhịp độ học tập (Chế độ chỉnh sửa) */}
+          <LearningTimeLineChart
+            dailyLearningMinutes={dailyLearningMinutes}
+            sessionDurationMinutes={sessionDurationMinutes}
+            isEditing={true}
+            onDailyLearningMinutesChange={onDailyLearningMinutesChange}
+            onSessionDurationMinutesChange={onSessionDurationMinutesChange}
+          />
         </div>
-
-        {/* Biểu đồ Line Chart Nhịp độ học tập (Chế độ chỉnh sửa) */}
-        <LearningTimeLineChart
-          dailyLearningMinutes={dailyLearningMinutes}
-          sessionDurationMinutes={sessionDurationMinutes}
-          isEditing={true}
-          onDailyLearningMinutesChange={onDailyLearningMinutesChange}
-          onSessionDurationMinutesChange={onSessionDurationMinutesChange}
-        />
-      </div>
       ) : (
         /* View Mode: Hiển thị tất cả thể loại, các phần chưa chọn chuyển sang màu xám nhạt thay vì ẩn đi */
         <div className="space-y-5">
@@ -209,9 +209,9 @@ export const ContentCategoryInterests: React.FC<ContentCategoryInterestsProps> =
                       style={
                         isSelected
                           ? {
-                              backgroundColor: `${cat.badgeColor}18`,
-                              borderColor: `${cat.badgeColor}35`,
-                            }
+                            backgroundColor: `${cat.badgeColor}18`,
+                            borderColor: `${cat.badgeColor}35`,
+                          }
                           : undefined
                       }
                     >

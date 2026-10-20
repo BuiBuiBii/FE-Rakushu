@@ -17,6 +17,8 @@ export interface ImportedVideo {
   thumbnail: string;
   duration?: string;
   category: string;
+  categorySlug?: string;
+  categoryColor?: string;
   description?: string;
   status: VideoProcessingStatus;
   processingProgress?: number; // 0 - 100

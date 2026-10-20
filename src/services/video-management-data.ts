@@ -1,4 +1,5 @@
 import { ImportedVideo, VideoManagementStatsData } from "@/types/video-management";
+import { toSlug } from "@/lib/slug";
 
 export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
   {
@@ -175,10 +176,10 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
 
   const importedDate = item.createdAt
     ? new Date(item.createdAt).toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })
     : "Mới đây";
 
   const isUrl =
@@ -198,6 +199,8 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
     thumbnail,
     duration: item.duration || undefined,
     category: categoryName,
+    categorySlug: item.contentCategory?.slug || (categoryName !== "Chưa phân loại" ? toSlug(categoryName) : undefined),
+    categoryColor: (item.contentCategory as any)?.themeColor || (item.contentCategory as any)?.badgeColor || undefined,
     description: item.description,
     status: mappedStatus,
     importedAt: importedDate,

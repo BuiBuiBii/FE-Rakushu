@@ -18,9 +18,11 @@ import {
   ExternalLink,
   Loader2,
   Edit3,
+  Tag,
 } from "lucide-react";
 import { ImportedVideo } from "@/types/video-management";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
+import { toSlug } from "@/lib/slug";
 
 interface VideoStatusCardProps {
   video: ImportedVideo;
@@ -116,9 +118,25 @@ export function VideoStatusCard({
         <div>
           {/* Header Row: Category & Status Badge */}
           <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-            <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
-              {video.category}
-            </span>
+            {/* Category Slug Badge với màu sắc Curator */}
+            {video.category && video.category !== "Chưa phân loại" ? (
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold transition-all shadow-2xs font-mono"
+                style={{
+                  backgroundColor: `${video.categoryColor || "#5B8267"}18`,
+                  color: video.categoryColor || "#5B8267",
+                  border: `1px solid ${video.categoryColor || "#5B8267"}40`,
+                }}
+                title={video.category}
+              >
+                <Tag className="w-3 h-3 shrink-0" />
+                <span>{video.categorySlug || toSlug(video.category)}</span>
+              </span>
+            ) : (
+              <span className="text-xs font-semibold text-slate-400">
+                Chưa phân loại
+              </span>
+            )}
 
             {/* Status Pills */}
             {isProcessing && (

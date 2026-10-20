@@ -5,6 +5,8 @@ export interface VideoContentCategory {
   name: string;
   japaneseName: string;
   description: string;
+  themeColor?: string;
+  badgeColor?: string;
   displayOrder: number;
   isActive: boolean;
   createdAt: string;
