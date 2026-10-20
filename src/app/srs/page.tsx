@@ -25,7 +25,6 @@ import {
   HelpCircle,
   ShieldCheck,
   Compass,
-  ChevronDown,
 } from "lucide-react";
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { SavedSrsWord } from "@/types/srs";
@@ -396,12 +395,14 @@ export default function SrsUnifiedHubPage() {
           <button
             type="button"
             onClick={handleScrollToWordList}
-            className="flex items-center gap-2 bg-white dark:bg-slate-900 hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[#5B8267]/40 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-emerald-400 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
-            title="Bấm để trượt xuống và mở danh mục từ vựng trong sổ tay ôn tập"
+            className="inline-flex items-center gap-2.5 bg-[#5B8267] hover:bg-[#4a6b54] text-white px-4 py-2.5 sm:px-5 sm:py-2.5 rounded-2xl shadow-md shadow-[#5B8267]/25 hover:shadow-lg hover:shadow-[#5B8267]/35 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer font-bold text-xs sm:text-sm group"
+            title="Bấm để trượt xuống xem danh mục từ vựng trong sổ tay ôn tập"
           >
-            <BookOpen className="w-4 h-4 text-[#5B8267] dark:text-emerald-400 group-hover:scale-110 transition-transform" />
-            <span>Mở Sổ tay từ vựng ({words.length} từ)</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] group-hover:translate-y-0.5 transition-all" />
+            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-white group-hover:scale-110 transition-transform shrink-0" />
+            <span>Mở Sổ tay từ vựng</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-white/20 text-white border border-white/20">
+              {words.length} từ
+            </span>
           </button>
         </div>
       </div>
