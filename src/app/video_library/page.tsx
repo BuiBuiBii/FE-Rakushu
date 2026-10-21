@@ -229,20 +229,32 @@ export default function VideoDiscoveryPage() {
         avatarUrl={userData?.avatarUrl}
       />
 
-      {/* 3. Streak Banner & SRS Review Card (Nằm ở trên) */}
+      {/* 2. Top Bento Grid: Hero Video (Trái) + SRS Review & Streak Banner (Phải) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-7 xl:col-span-7 flex">
-          <StreakBanner isLoading={isLoading} data={DETAILED_STREAK_DATA} />
+        {/* Cột trái: Hero Video Card */}
+        <div className="lg:col-span-7 xl:col-span-7 2xl:col-span-7 flex">
+          <HeroFeaturedSection
+            part="hero"
+            isLoading={isLoading}
+            heroVideo={HERO_VIDEO_DATA}
+          />
         </div>
-        <div className="lg:col-span-5 xl:col-span-5 flex">
-          <SrsReviewCard isLoading={isLoading} items={RECENT_SAVED_ITEMS} />
+
+        {/* Cột phải: SRS Review (trên) & Streak Banner (dưới) */}
+        <div className="lg:col-span-5 xl:col-span-5 2xl:col-span-5 flex flex-col gap-5 justify-between">
+          <div className="flex-1 flex">
+            <SrsReviewCard isLoading={isLoading} items={RECENT_SAVED_ITEMS} />
+          </div>
+          <div className="flex-1 flex">
+            <StreakBanner isLoading={isLoading} data={DETAILED_STREAK_DATA} />
+          </div>
         </div>
       </div>
 
-      {/* 4. Hero Section (Nằm ở giữa: Khung video hiện phụ đề tiếng Nhật + 3 video card chuẩn thư viện) */}
+      {/* 3. Video đề xuất dựa trên sở thích của bạn (Nằm dưới Bento Grid) */}
       <HeroFeaturedSection
+        part="recommended"
         isLoading={isLoading}
-        heroVideo={HERO_VIDEO_DATA}
         recommendedVideos={HERO_RECOMMENDED_VIDEOS}
       />
 

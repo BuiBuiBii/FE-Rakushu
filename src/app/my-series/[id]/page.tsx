@@ -430,7 +430,7 @@ export default function SeriesDetailPage() {
 
       {/* 1. Header / Breadcrumbs */}
       <div className="border-b border-slate-200 bg-white sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <Link
               href="/my-series"
@@ -482,7 +482,7 @@ export default function SeriesDetailPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         {/* 2. Loading State */}
         {isLoading ? (
           <div className="p-12 rounded-3xl bg-white border border-slate-200 text-center space-y-3">

@@ -173,14 +173,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // 7. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại:
+  // 7. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại: Mở rộng tràn toàn màn hình, không bị thừa khoảng trắng 2 bên
   return (
-    <div className="flex flex-col h-screen overflow-hidden">
+    <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc]">
       {renderIncompleteProfileBanner()}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc]">
         <Sidebar />
-        <main className="flex-1 min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-y-auto scroll-smooth">
-          {children}
+        <main className="flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-y-auto scroll-smooth bg-[#f8fafc]">
+          <div className="w-full">
+            {children}
+          </div>
         </main>
       </div>
     </div>

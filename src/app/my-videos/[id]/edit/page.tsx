@@ -225,7 +225,7 @@ export default function EditVideoPage() {
 
   if (isLoading) {
     return (
-      <div className="w-full max-w-7xl mx-auto py-3 sm:py-5 px-4 sm:px-6 lg:px-8 space-y-4 animate-pulse">
+      <div className="w-full py-2 sm:py-4 space-y-4 animate-pulse">
         <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-lg" />
         <div className="h-8 w-72 bg-slate-200 dark:bg-slate-700 rounded-xl" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 pt-1">
@@ -272,7 +272,7 @@ export default function EditVideoPage() {
     "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80";
 
   return (
-    <div className="w-full max-w-7xl mx-auto py-3 sm:py-5 px-4 sm:px-6 lg:px-8 space-y-4 animate-in fade-in duration-300">
+    <div className="w-full py-2 sm:py-4 space-y-4 animate-in fade-in duration-300">
       {/* 1. Header Navigation & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-0.5">

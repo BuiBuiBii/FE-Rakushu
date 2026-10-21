@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,6 +17,10 @@ import {
   XCircle,
   Loader2,
   AlertTriangle,
+  AlertCircle,
+  Trash2,
+  X,
+  Info,
   RotateCw,
   ChevronLeft,
   ChevronRight,
@@ -35,6 +40,8 @@ import { videoApi, profileApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
 import { ContentCategoryItem } from "@/types/profile";
 import { toSlug } from "@/lib/slug";
+import { cn } from "@/lib/utils";
+import { parseApiError } from "@/lib/api-error";
 
 function getCategoryCuratorColor(cat?: any): string {
   if (!cat) return "#5B8267";
@@ -298,11 +305,26 @@ export default function MyVideosPage() {
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingVideo, setEditingVideo] = useState<ImportedVideo | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    type?: "success" | "error" | "info";
+  } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    title: string;
+    isCancelReview?: boolean;
+  } | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const showToast = (message: string, type: "success" | "error" | "info" = "success") => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast((curr) => (curr?.message === message ? null : curr));
+    }, 3500);
   };
 
   const handleEdit = (video: ImportedVideo) => {
@@ -333,16 +355,18 @@ export default function MyVideosPage() {
           : v
       )
     );
-    showToast("🎉 Đã cập nhật thông tin bài học thành công!");
+    showToast("🎉 Đã cập nhật thông tin bài học thành công!", "success");
   };
 
-  // Handler: Cancel processing or pending review
+  // Handler: Cancel processing or pending review (mở modal xác nhận thay vì alert/confirm trình duyệt)
   const handleCancel = (id: string) => {
     const target = videos.find((v) => v.id === id);
     const videoTitle = target?.title || "yêu cầu này";
-    if (window.confirm(`Bạn có muốn hủy và xóa yêu cầu duyệt "${videoTitle}" không?`)) {
-      handleDelete(id);
-    }
+    setDeleteTarget({
+      id,
+      title: videoTitle,
+      isCancelReview: true,
+    });
   };
 
   // Handler: Retry rejected video
@@ -361,17 +385,22 @@ export default function MyVideosPage() {
           : v
       )
     );
+    showToast("Đã gửi lại yêu cầu thẩm định bài học!", "info");
   };
 
-  // Handler: Delete video qua API DELETE /api/videos/{id}
-  const handleDelete = async (id: string) => {
+  // Handler: Mở xác nhận xóa video (thay thế window.confirm)
+  const handleDeleteRequest = (id: string) => {
     const target = videos.find((v) => v.id === id);
     const videoTitle = target?.title || "video này";
+    setDeleteTarget({
+      id,
+      title: videoTitle,
+      isCancelReview: false,
+    });
+  };
 
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa "${videoTitle}" khỏi hệ thống? Thao tác này không thể hoàn tác.`)) {
-      return;
-    }
-
+  // Handler: Thực thi xóa video qua API DELETE /api/videos/{id} (thay thế alert bằng toast)
+  const executeDelete = async (id: string) => {
     setDeletingId(id);
     try {
       await videoApi.deleteVideo(id);
@@ -380,18 +409,12 @@ export default function MyVideosPage() {
         ...prev,
         totalCount: Math.max(0, prev.totalCount - 1),
       }));
-      showToast("🎉 Đã xóa video thành công!");
+      setDeleteTarget(null);
+      showToast("🎉 Đã xóa video thành công!", "success");
     } catch (err: any) {
       console.error("Lỗi khi xóa video:", err);
-      const status = err?.response?.status;
-      const statusText = err?.response?.statusText || "";
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.title ||
-        err?.message ||
-        "Xóa video thất bại. Vui lòng kiểm tra lại!";
-      const detailed = status ? `[HTTP ${status}${statusText ? ` - ${statusText}` : ""}]: ${msg}` : msg;
-      alert(`Xóa video thất bại!\n\n${detailed}`);
+      const detailed = parseApiError(err);
+      showToast(detailed || "Xóa video thất bại. Vui lòng kiểm tra lại!", "error");
     } finally {
       setDeletingId(null);
     }
@@ -657,7 +680,7 @@ export default function MyVideosPage() {
                 video={video}
                 onCancel={handleCancel}
                 onRetry={handleRetry}
-                onDelete={handleDelete}
+                onDelete={handleDeleteRequest}
                 onEdit={handleEdit}
                 isDeleting={deletingId === video.id}
               />
@@ -741,12 +764,93 @@ export default function MyVideosPage() {
         onSuccess={handleEditSuccess}
       />
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
+      {/* Modal Xác Nhận Xóa Video (Portal gắn trực tiếp vào document.body để tràn viền 100% không chừa khoảng trống) */}
+      {isMounted && deleteTarget && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/50">
+                <Trash2 className="w-5 h-5 stroke-[2.2]" />
+              </div>
+              <div className="space-y-1 flex-1 min-w-0">
+                <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">
+                  {deleteTarget.isCancelReview ? "Hủy yêu cầu kiểm duyệt?" : "Xác nhận xóa video bài học?"}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Bạn có chắc chắn muốn xóa bài học{" "}
+                  <span className="font-bold text-slate-900 dark:text-white break-words">
+                    &ldquo;{deleteTarget.title}&rdquo;
+                  </span>{" "}
+                  khỏi hệ thống? Thao tác này không thể hoàn tác.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => executeDelete(deleteTarget.id)}
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-rose-600/25 inline-flex items-center gap-2 transition-all cursor-pointer active:scale-98"
+              >
+                {deletingId === deleteTarget.id ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang xóa...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Xác nhận xóa</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Toast Notification Đẹp mắt (Portal gắn trực tiếp vào document.body) */}
+      {isMounted && toast && createPortal(
+        <div
+          className={cn(
+            "fixed bottom-6 right-6 z-[9999] max-w-md px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200 backdrop-blur-md border",
+            toast.type === "error"
+              ? "bg-slate-900/95 text-white border-rose-500/40 shadow-rose-950/20"
+              : toast.type === "info"
+              ? "bg-slate-900/95 text-white border-sky-500/40 shadow-sky-950/20"
+              : "bg-slate-900/95 text-white border-emerald-500/40 shadow-emerald-950/20"
+          )}
+        >
+          {toast.type === "error" && (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          {toast.type === "info" && (
+            <Info className="w-4 h-4 text-sky-400 shrink-0" />
+          )}
+          {(!toast.type || toast.type === "success") && (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
+          <span className="flex-1 leading-snug">{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            title="Đóng"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>,
+        document.body
       )}
     </div>
   );

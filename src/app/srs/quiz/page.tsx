@@ -252,7 +252,7 @@ function SrsQuizContent() {
   const progressPercent = Math.round((answeredCount / questions.length) * 100);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-20 pt-2 animate-in fade-in duration-300">
+    <div className="w-full space-y-6 pb-20 pt-2 animate-in fade-in duration-300">
       {/* 1. Top Header Navigation (Only during active quiz) */}
       {!isCompleted && currentQuestion && (
         <QuizHeader
