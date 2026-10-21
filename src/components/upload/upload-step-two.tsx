@@ -471,7 +471,14 @@ export function UploadStepTwo({
       </div>
 
       {/* 5. Ảnh bìa video (Thumbnail) */}
-      <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-xs">
+      <div
+        className={cn(
+          "p-4 rounded-2xl bg-white border space-y-3 shadow-xs transition-all",
+          formFieldErrors.thumbnail
+            ? "border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/10"
+            : "border-slate-200"
+        )}
+      >
         <input
           ref={thumbnailInputRef}
           type="file"
@@ -485,6 +492,7 @@ export function UploadStepTwo({
             <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <ImageIcon className="w-3.5 h-3.5 text-[#5B8267]" />
               <span>Hình thu nhỏ (Thumbnail)</span>
+              <span className="text-rose-500 font-extrabold">*</span>
             </span>
             <span className="text-[11px] text-slate-500 block mt-0.5">
               Tải lên ảnh bìa bắt mắt để thu hút người học nhấn vào bài học của bạn.
@@ -512,9 +520,11 @@ export function UploadStepTwo({
             }}
             className={cn(
               "aspect-video rounded-xl border-2 border-dashed flex flex-col items-center justify-center p-4 transition-all cursor-pointer text-center",
-              thumbnailKey || selectedThumbnailFile
-                ? "border-[#5B8267]/40 bg-[#5B8267]/5"
-                : "border-slate-300 hover:border-slate-400 bg-slate-50 hover:bg-slate-100/70"
+              formFieldErrors.thumbnail
+                ? "border-rose-400 bg-rose-50/30"
+                : thumbnailKey || selectedThumbnailFile
+                  ? "border-[#5B8267]/40 bg-[#5B8267]/5"
+                  : "border-slate-300 hover:border-slate-400 bg-slate-50 hover:bg-slate-100/70"
             )}
           >
             {isUploadingThumbnail ? (
@@ -567,11 +577,18 @@ export function UploadStepTwo({
               </div>
             ) : (
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Chưa chọn ảnh bìa riêng. Hệ thống sẽ tự động trích xuất ảnh mặc định từ video của bạn.
+                Chưa chọn ảnh bìa. Bạn có thể chọn ảnh từ thiết bị hoặc bấm nút &quot;Lấy ảnh bìa&quot; ở khung xem trước video bên phải.
               </p>
             )}
           </div>
         </div>
+
+        {formFieldErrors.thumbnail && (
+          <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1 pt-0.5">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>{formFieldErrors.thumbnail}</span>
+          </span>
+        )}
       </div>
 
       {/* 6. Nguồn video */}

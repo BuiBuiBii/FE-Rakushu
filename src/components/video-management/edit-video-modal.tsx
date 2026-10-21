@@ -16,6 +16,7 @@ import { ImportedVideo } from "@/types/video-management";
 import { UpdateVideoRequest } from "@/types/video-api";
 import { videoApi, profileApi } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
+import { parseApiError } from "@/lib/api-error";
 
 const FALLBACK_CATEGORIES: ContentCategoryItem[] = [
   { id: "e1e2d832-8495-46aa-a39c-535dbe1c9001", code: "ENTERTAINMENT", name: "Anime & Giải trí", japaneseName: "アニメ・娯楽" },
@@ -41,37 +42,6 @@ interface EditVideoModalProps {
   }) => void;
 }
 
-function parseApiError(err: any): string {
-  if (!err) return "Đã xảy ra lỗi không xác định.";
-  const response = err.response;
-  if (!response) {
-    return err.message || "Không thể kết nối đến máy chủ.";
-  }
-  const status = response.status;
-  const statusText = response.statusText || "";
-  const data = response.data;
-  const header = `[HTTP ${status}${statusText ? ` - ${statusText}` : ""}]:`;
-
-  if (typeof data === "string" && data.trim()) return `${header} ${data.trim()}`;
-  if (data && typeof data === "object") {
-    if (data.errors && typeof data.errors === "object") {
-      const errorLines: string[] = [];
-      for (const [field, msgs] of Object.entries(data.errors)) {
-        if (Array.isArray(msgs)) {
-          errorLines.push(`• ${field}: ${msgs.join("; ")}`);
-        } else if (typeof msgs === "string") {
-          errorLines.push(`• ${field}: ${msgs}`);
-        }
-      }
-      if (errorLines.length > 0) {
-        return `${header} ${data.title || "Dữ liệu không hợp lệ:"}\n${errorLines.join("\n")}`;
-      }
-    }
-    const msg = data.detail || data.message || data.title;
-    if (msg) return `${header} ${msg}`;
-  }
-  return `${header} Cập nhật thông tin video thất bại.`;
-}
 
 export function EditVideoModal({
   isOpen,

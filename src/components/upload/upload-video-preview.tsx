@@ -58,7 +58,7 @@ export function UploadVideoPreview({
   setIsPlaying,
 }: UploadVideoPreviewProps) {
   return (
-    <div className="lg:col-span-5 xl:col-span-4 sticky top-24 space-y-4">
+    <div className="w-full sticky top-24 space-y-4">
       <input
         ref={previewFileInputRef}
         type="file"

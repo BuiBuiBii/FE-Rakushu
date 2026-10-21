@@ -403,6 +403,7 @@ function UploadDetailsContent() {
         setSelectedThumbnailFile(file);
         setThumbnailPreviewUrl(URL.createObjectURL(file));
         setThumbnailKey("");
+        setFormFieldErrors((prev) => ({ ...prev, thumbnail: "" }));
         showToast("Đã trích xuất khung hình video làm ảnh bìa!");
       }, "image/jpeg", 0.92);
     } catch (err) {
@@ -533,6 +534,7 @@ function UploadDetailsContent() {
       setSelectedThumbnailFile(file);
       setThumbnailPreviewUrl(URL.createObjectURL(file));
       setThumbnailKey("");
+      setFormFieldErrors((prev) => ({ ...prev, thumbnail: "" }));
       showToast("Đã chọn ảnh bìa!");
     }
     if (e.target) e.target.value = "";
@@ -637,6 +639,11 @@ function UploadDetailsContent() {
     if (!contentCategoryId || !contentCategoryId.trim()) {
       errs.push("Vui lòng chọn thể loại nội dung cho video.");
       fieldErrors.category = "Vui lòng chọn thể loại nội dung cho video bài học.";
+    }
+
+    if (!thumbnailKey && !selectedThumbnailFile) {
+      errs.push("Vui lòng tải lên ảnh bìa (Thumbnail) hoặc dùng nút 'Lấy ảnh bìa' trên video xem trước.");
+      fieldErrors.thumbnail = "Ảnh bìa là bắt buộc. Vui lòng tải lên ảnh từ máy hoặc nhấn nút 'Lấy ảnh bìa' trên video xem trước.";
     }
 
     if (sourceUrl && sourceUrl.trim()) {
@@ -893,9 +900,9 @@ function UploadDetailsContent() {
             onCancelUpload={handleCancelUpload}
           />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 xl:gap-10 items-start">
             {/* Cột trái: Form bước 2 hoặc xác nhận bước 3 */}
-            <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+            <div className="w-full space-y-6">
               {activeStep === 2 ? (
                 <UploadStepTwo
                   title={title}
@@ -937,6 +944,10 @@ function UploadDetailsContent() {
                     setThumbnailKey("");
                     setSelectedThumbnailFile(null);
                     setThumbnailPreviewUrl("");
+                    setFormFieldErrors((prev) => ({
+                      ...prev,
+                      thumbnail: "Ảnh bìa là bắt buộc. Vui lòng chọn ảnh từ máy hoặc nhấn 'Lấy ảnh bìa' trên video.",
+                    }));
                   }}
                   sourceType={sourceType}
                   onSourceTypeChange={setSourceType}

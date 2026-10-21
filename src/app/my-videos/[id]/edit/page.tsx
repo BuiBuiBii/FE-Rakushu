@@ -30,38 +30,8 @@ import { LearnerVideoItem, UpdateVideoRequest } from "@/types/video-api";
 import { cn } from "@/lib/utils";
 import { toSlug } from "@/lib/slug";
 import { getCategoryColor } from "@/components/profile/content-category-interests";
+import { parseApiError } from "@/lib/api-error";
 
-function parseApiError(err: any): string {
-  if (!err) return "Đã xảy ra lỗi không xác định.";
-  const response = err.response;
-  if (!response) {
-    return err.message || "Không thể kết nối đến máy chủ.";
-  }
-  const status = response.status;
-  const statusText = response.statusText || "";
-  const data = response.data;
-  const header = `[HTTP ${status}${statusText ? ` - ${statusText}` : ""}]:`;
-
-  if (typeof data === "string" && data.trim()) return `${header} ${data.trim()}`;
-  if (data && typeof data === "object") {
-    if (data.errors && typeof data.errors === "object") {
-      const errorLines: string[] = [];
-      for (const [field, msgs] of Object.entries(data.errors)) {
-        if (Array.isArray(msgs)) {
-          errorLines.push(`• ${field}: ${msgs.join("; ")}`);
-        } else if (typeof msgs === "string") {
-          errorLines.push(`• ${field}: ${msgs}`);
-        }
-      }
-      if (errorLines.length > 0) {
-        return `${header} ${data.title || "Dữ liệu không hợp lệ:"}\n${errorLines.join("\n")}`;
-      }
-    }
-    const msg = data.detail || data.message || data.title;
-    if (msg) return `${header} ${msg}`;
-  }
-  return `${header} Cập nhật thông tin video thất bại.`;
-}
 
 export default function EditVideoPage() {
   const params = useParams();
@@ -255,15 +225,15 @@ export default function EditVideoPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-6xl mx-auto py-2 sm:py-3 px-3 sm:px-6 lg:px-8 space-y-3 animate-pulse">
+      <div className="w-full max-w-7xl mx-auto py-3 sm:py-5 px-4 sm:px-6 lg:px-8 space-y-4 animate-pulse">
         <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-lg" />
         <div className="h-8 w-72 bg-slate-200 dark:bg-slate-700 rounded-xl" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
-          <div className="lg:col-span-8 space-y-3">
-            <div className="h-36 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
-            <div className="h-36 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 pt-1">
+          <div className="space-y-4">
+            <div className="h-56 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
+            <div className="h-56 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
           </div>
-          <div className="lg:col-span-4 h-72 bg-slate-100 dark:bg-slate-800 rounded-2xl" />
+          <div className="h-[420px] bg-slate-100 dark:bg-slate-800 rounded-2xl" />
         </div>
       </div>
     );
@@ -302,9 +272,9 @@ export default function EditVideoPage() {
     "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80";
 
   return (
-    <div className="max-w-6xl mx-auto py-2 sm:py-3 px-3 sm:px-6 lg:px-8 space-y-3 animate-in fade-in duration-300">
+    <div className="w-full max-w-7xl mx-auto py-3 sm:py-5 px-4 sm:px-6 lg:px-8 space-y-4 animate-in fade-in duration-300">
       {/* 1. Header Navigation & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-0.5">
           <Link
             href="/my-videos"
@@ -323,10 +293,10 @@ export default function EditVideoPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <Link
             href="/my-videos"
-            className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-2xs transition-all"
+            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-2xs transition-all"
           >
             Hủy bỏ
           </Link>
@@ -334,7 +304,7 @@ export default function EditVideoPage() {
             type="button"
             onClick={handleSubmit}
             disabled={isSubmitting}
-            className="px-4 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-98"
+            className="px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-98"
           >
             {isSubmitting ? (
               <>
@@ -353,7 +323,7 @@ export default function EditVideoPage() {
 
       {/* 2. Error Banner (Nếu có) */}
       {errorMsg && (
-        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5 animate-in fade-in duration-200">
+        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5 animate-in fade-in duration-200">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
           <div className="space-y-0.5">
             <span className="font-bold">Không thể lưu thay đổi:</span>
@@ -362,13 +332,13 @@ export default function EditVideoPage() {
         </div>
       )}
 
-      {/* 3. Main Form & Preview Grid */}
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left Column: Form Controls (8 cols) */}
-        <div className="lg:col-span-8 space-y-3">
+      {/* 3. Main Form & Preview Grid (50 / 50 split) */}
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start">
+        {/* Left Column: Form Controls (50% screen) */}
+        <div className="w-full space-y-4">
           {/* Card 1: Thông tin cơ bản */}
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
-            <div className="flex items-center gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3.5">
+            <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-6 h-6 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267]">
                 <Edit3 className="w-3.5 h-3.5" />
               </div>
@@ -378,7 +348,7 @@ export default function EditVideoPage() {
             </div>
 
             {/* Tiêu đề bài học */}
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                 <label className="flex items-center gap-1.5">
                   <span>Tiêu đề bài học (Title)</span>
@@ -394,15 +364,15 @@ export default function EditVideoPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Nhập tiêu đề video bài học..."
-                className="w-full px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all"
               />
               <span className="text-[10px] text-slate-400 block">
                 Tiêu đề xúc tích, thể hiện rõ chủ đề chính của bài học tiếng Nhật.
               </span>
             </div>
 
-            {/* Mô tả video */}
-            <div className="space-y-1">
+            {/* Mô tả video (Kéo dài form với textarea 6 dòng rộng rãi) */}
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                 <label>Mô tả video (Description)</label>
                 <span className="font-mono text-[11px] text-slate-400">
@@ -410,18 +380,18 @@ export default function EditVideoPage() {
                 </span>
               </div>
               <textarea
-                rows={3}
+                rows={6}
                 maxLength={5000}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Giới thiệu nội dung bài giảng, ngữ pháp trọng tâm hoặc bối cảnh giao tiếp trong video..."
-                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all resize-none leading-relaxed"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:border-[#5B8267] transition-all resize-none leading-relaxed"
               />
             </div>
           </div>
 
           {/* Card 2: Phân loại & Chuỗi bài giảng */}
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3.5">
             <div className="flex items-center gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
               <div className="w-6 h-6 rounded-lg bg-[#2E90D9]/10 dark:bg-[#2E90D9]/20 flex items-center justify-center text-[#2E90D9]">
                 <Tag className="w-3.5 h-3.5" />
@@ -445,12 +415,12 @@ export default function EditVideoPage() {
                   style={
                     selectedCategory
                       ? {
-                          backgroundColor: `${selectedCategoryColor}18`,
-                          borderColor: `${selectedCategoryColor}60`,
-                          boxShadow: isCategoryDropdownOpen
-                            ? `0 0 0 3px ${selectedCategoryColor}30`
-                            : `0 2px 8px ${selectedCategoryColor}15`,
-                        }
+                        backgroundColor: `${selectedCategoryColor}18`,
+                        borderColor: `${selectedCategoryColor}60`,
+                        boxShadow: isCategoryDropdownOpen
+                          ? `0 0 0 3px ${selectedCategoryColor}30`
+                          : `0 2px 8px ${selectedCategoryColor}15`,
+                      }
                       : undefined
                   }
                   className={cn(
@@ -515,9 +485,9 @@ export default function EditVideoPage() {
                           style={
                             isSelected
                               ? {
-                                  backgroundColor: `${color}18`,
-                                  borderColor: `${color}40`,
-                                }
+                                backgroundColor: `${color}18`,
+                                borderColor: `${color}40`,
+                              }
                               : undefined
                           }
                           className={cn(
@@ -583,12 +553,12 @@ export default function EditVideoPage() {
                     style={
                       selectedSeries
                         ? {
-                            backgroundColor: "#5B826718",
-                            borderColor: "#5B826760",
-                            boxShadow: isSeriesDropdownOpen
-                              ? "0 0 0 3px #5B826730"
-                              : "0 2px 8px #5B826715",
-                          }
+                          backgroundColor: "#5B826718",
+                          borderColor: "#5B826760",
+                          boxShadow: isSeriesDropdownOpen
+                            ? "0 0 0 3px #5B826730"
+                            : "0 2px 8px #5B826715",
+                        }
                         : undefined
                     }
                     className={cn(
@@ -659,9 +629,9 @@ export default function EditVideoPage() {
                             style={
                               isSelected
                                 ? {
-                                    backgroundColor: "#5B826718",
-                                    borderColor: "#5B826740",
-                                  }
+                                  backgroundColor: "#5B826718",
+                                  borderColor: "#5B826740",
+                                }
                                 : undefined
                             }
                             className={cn(
@@ -734,11 +704,11 @@ export default function EditVideoPage() {
           </div>
         </div>
 
-        {/* Right Column: Preview & Details Summary (4 cols) */}
-        <div className="lg:col-span-4 space-y-3">
+        {/* Right Column: Preview & Details Summary (50% screen) */}
+        <div className="w-full space-y-4">
           {/* Card: Ảnh bìa & Xem trước */}
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
-            <div className="relative aspect-video max-h-44 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 group">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3.5">
+            <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-200/80 dark:border-slate-700/80 group shadow-sm flex items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={thumbnailSrc}
@@ -747,48 +717,49 @@ export default function EditVideoPage() {
               />
 
               {video?.duration && (
-                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/75 text-white font-mono text-[11px] font-bold backdrop-blur-xs">
-                  {video.duration}
+                <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/80 text-white font-mono text-xs font-bold backdrop-blur-xs flex items-center gap-1.5 shadow-sm">
+                  <Play className="w-3 h-3 fill-white" />
+                  <span>{video.duration}</span>
                 </div>
               )}
 
-              <div className="absolute top-2 left-2">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/60 text-white backdrop-blur-xs">
+              <div className="absolute top-2.5 left-2.5">
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/70 text-white backdrop-blur-xs border border-white/10 shadow-sm">
                   {video?.sourceType === "url" ? "Liên kết URL" : "Tệp tải lên"}
                 </span>
               </div>
             </div>
 
             {/* Video Meta Info */}
-            <div className="space-y-2 pt-0.5">
+            <div className="space-y-3 pt-1">
               <div>
-                <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400 block mb-0.5">
+                <span className="text-[11px] uppercase tracking-wider font-extrabold text-slate-400 block mb-1">
                   Mã định danh video (UUID):
                 </span>
-                <div className="flex items-center justify-between gap-2 p-1.5 px-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
-                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 truncate select-all">
+                <div className="flex items-center justify-between gap-2 p-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                  <span className="font-mono text-xs text-slate-600 dark:text-slate-300 truncate select-all">
                     {videoId}
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyId}
-                    className="p-1 rounded-md text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shrink-0"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shrink-0"
                     title="Sao chép ID"
                   >
-                    {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
 
               {/* Status Box */}
               <div>
-                <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400 block mb-1">
+                <span className="text-[11px] uppercase tracking-wider font-extrabold text-slate-400 block mb-1.5">
                   Trạng thái kiểm duyệt:
                 </span>
                 {isApproved && (
-                  <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-xs space-y-0.5">
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-xs space-y-1">
                     <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-bold">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
                       <span>Đã được phê duyệt</span>
                     </div>
                     <p className="text-[11px] text-emerald-600/90 dark:text-emerald-400 leading-snug">
@@ -798,9 +769,9 @@ export default function EditVideoPage() {
                 )}
 
                 {isPendingReview && (
-                  <div className="p-2.5 rounded-xl bg-[#E8A33D]/10 border border-[#E8A33D]/30 text-xs space-y-0.5">
+                  <div className="p-3 rounded-xl bg-[#E8A33D]/10 border border-[#E8A33D]/30 text-xs space-y-1">
                     <div className="flex items-center gap-1.5 text-[#9A5C05] dark:text-[#E8A33D] font-bold">
-                      <Clock className="w-3.5 h-3.5 text-[#E8A33D]" />
+                      <Clock className="w-4 h-4 text-[#E8A33D]" />
                       <span>Đang chờ duyệt (Pending)</span>
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
@@ -810,9 +781,9 @@ export default function EditVideoPage() {
                 )}
 
                 {isProcessing && (
-                  <div className="p-2.5 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 text-xs space-y-0.5">
+                  <div className="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 text-xs space-y-1">
                     <div className="flex items-center gap-1.5 text-violet-700 dark:text-violet-300 font-bold">
-                      <Sparkles className="w-3.5 h-3.5 text-violet-600 animate-pulse" />
+                      <Sparkles className="w-4 h-4 text-violet-600 animate-pulse" />
                       <span>AI đang phân tích phụ đề</span>
                     </div>
                     <p className="text-[11px] text-violet-600/90 dark:text-violet-400 leading-snug">
@@ -822,9 +793,9 @@ export default function EditVideoPage() {
                 )}
 
                 {isRejected && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-xs space-y-0.5">
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-xs space-y-1">
                     <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 font-bold">
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                      <AlertTriangle className="w-4 h-4 text-rose-500" />
                       <span>Yêu cầu bị từ chối</span>
                     </div>
                     <p className="text-[11px] text-rose-600 dark:text-rose-400 leading-snug">
