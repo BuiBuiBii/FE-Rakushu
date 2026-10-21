@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   Tag,
   Search,
@@ -20,8 +20,16 @@ import {
   Languages,
   FileJson,
   Sparkles,
+  Plus,
+  Trash2,
+  RefreshCw,
+  Loader2,
+  Database,
 } from "lucide-react";
 import type { JapanesePosRecord, UniversalPosTag } from "@/types/curator";
+import { japanesePartOfSpeechApi } from "@/api";
+import type { JapanesePartOfSpeechResponse } from "@/types/japanese-part-of-speech";
+
 
 // ─── UPOS Master List (17 Universal POS Tags) ─────────────────────────────────
 
@@ -358,6 +366,234 @@ const INITIAL_POS_RECORDS: JapanesePosRecord[] = [
   },
 ];
 
+// ─── Helper: Map Backend POS to UI Record ─────────────────────────────────────
+
+const mapBackendToPosRecord = (item: JapanesePartOfSpeechResponse): JapanesePosRecord => {
+  const code = item.code || item.id;
+  const initial = INITIAL_POS_RECORDS.find(
+    (r) =>
+      r.ginzaSudachiCode.toLowerCase() === code.toLowerCase() ||
+      r.id === item.id ||
+      r.tagJa === item.japaneseName ||
+      r.vietnameseName.toLowerCase() === (item.name || "").toLowerCase()
+  );
+
+  return {
+    id: item.id,
+    tagJa: item.japaneseName || initial?.tagJa || code,
+    subCategoryJa: initial?.subCategoryJa || "一般",
+    romaji: initial?.romaji || "",
+    vietnameseName: item.name || initial?.vietnameseName || "",
+    description: item.description || initial?.description || "",
+    uposEquivalent: initial?.uposEquivalent || "NOUN",
+    ginzaSudachiCode: code,
+    exampleTokens: initial?.exampleTokens || [],
+    status: initial?.status || "active",
+  };
+};
+
+// ─── Modal: Create New Japanese POS Record ────────────────────────────────────
+
+interface CreatePosModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: {
+    code: string;
+    name: string;
+    japaneseName: string;
+    description: string;
+    uposEquivalent?: UniversalPosTag;
+  }) => Promise<void>;
+  isSubmitting: boolean;
+}
+
+const CreatePosModal: React.FC<CreatePosModalProps> = ({
+  isOpen,
+  onClose,
+  onSubmit,
+  isSubmitting,
+}) => {
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [japaneseName, setJapaneseName] = useState("");
+  const [description, setDescription] = useState("");
+  const [upos, setUpos] = useState<UniversalPosTag>("NOUN");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCode("");
+      setName("");
+      setJapaneseName("");
+      setDescription("");
+      setUpos("NOUN");
+      setError(null);
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) {
+      setError("Vui lòng nhập mã định danh từ loại (code / ginzaSudachiCode).");
+      return;
+    }
+    if (!japaneseName.trim()) {
+      setError("Vui lòng nhập tên tiếng Nhật (Kanji/Kana).");
+      return;
+    }
+    if (!name.trim()) {
+      setError("Vui lòng nhập tên tiếng Việt của từ loại.");
+      return;
+    }
+    setError(null);
+    try {
+      await onSubmit({
+        code: code.trim(),
+        name: name.trim(),
+        japaneseName: japaneseName.trim(),
+        description: description.trim(),
+        uposEquivalent: upos,
+      });
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Đã có lỗi xảy ra khi tạo thẻ từ loại.");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <Tag className="w-5 h-5 text-[#5B8267]" />
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Thêm Thẻ Từ Loại Tiếng Nhật Mới
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                品詞分類 (Japanese Part of Speech)
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Mã định danh (code) <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                disabled={isSubmitting}
+                placeholder="vd: NOUN-common, VERB-main..."
+                className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Chuẩn UPOS tương đương
+              </label>
+              <select
+                value={upos}
+                onChange={(e) => setUpos(e.target.value as UniversalPosTag)}
+                disabled={isSubmitting}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+              >
+                {UPOS_CATEGORIES.map((u) => (
+                  <option key={u.tag} value={u.tag}>
+                    {u.tag} - {u.nameVi}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Tên tiếng Nhật (tagJa) <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={japaneseName}
+                onChange={(e) => setJapaneseName(e.target.value)}
+                disabled={isSubmitting}
+                placeholder="vd: 名詞, 動詞, 形容詞..."
+                className="w-full text-xs font-japanese px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Tên tiếng Việt <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={isSubmitting}
+                placeholder="vd: Danh từ chung, Động từ..."
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Mô tả chức năng từ loại
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={isSubmitting}
+              placeholder="Mô tả ý nghĩa ngữ pháp, cách sử dụng, vị trí trong câu..."
+              className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white disabled:opacity-50 transition-colors shadow-sm"
+            >
+              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Tạo từ loại</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 // ─── Modal: Edit POS Record ───────────────────────────────────────────────────
 
 interface EditPosModalProps {
@@ -365,9 +601,11 @@ interface EditPosModalProps {
   pos: JapanesePosRecord | null;
   onClose: () => void;
   onSave: (updated: JapanesePosRecord) => void;
+  isSubmitting?: boolean;
 }
 
-const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSave }) => {
+const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSave, isSubmitting }) => {
+
   const [formData, setFormData] = useState<JapanesePosRecord | null>(pos);
   const [newExample, setNewExample] = useState("");
 
@@ -541,15 +779,18 @@ const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSav
             <button
               type="button"
               onClick={onClose}
+              disabled={isSubmitting}
               className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors disabled:opacity-50"
             >
-              Lưu thay đổi
+              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Lưu thay đổi</span>
             </button>
           </div>
         </form>
@@ -557,6 +798,82 @@ const EditPosModal: React.FC<EditPosModalProps> = ({ isOpen, pos, onClose, onSav
     </div>
   );
 };
+
+// ─── Modal: Delete POS Confirmation ───────────────────────────────────────────
+
+interface DeletePosConfirmModalProps {
+  isOpen: boolean;
+  item: JapanesePosRecord | null;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+  isSubmitting: boolean;
+}
+
+const DeletePosConfirmModal: React.FC<DeletePosConfirmModalProps> = ({
+  isOpen,
+  item,
+  onClose,
+  onConfirm,
+  isSubmitting,
+}) => {
+  if (!isOpen || !item) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+            <Trash2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Xóa thẻ từ loại
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Hành động này sẽ xóa thẻ từ loại khỏi cơ sở dữ liệu.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-500">Tiếng Nhật:</span>
+            <span className="font-japanese font-bold text-slate-900 dark:text-white">{item.tagJa}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-500">Tiếng Việt:</span>
+            <span className="text-slate-800 dark:text-slate-200">{item.vietnameseName}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-500">UPOS:</span>
+            <span className="font-mono text-[#5B8267]">{item.uposEquivalent}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 transition-colors shadow-sm"
+          >
+            {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>Xác nhận xóa</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 
 // ─── Modal: Import Master Data for POS Tab ────────────────────────────────────
 
@@ -694,14 +1011,49 @@ export const LinguisticsPosTab: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUposFilter, setSelectedUposFilter] = useState<string>("all");
-  const [editingPos, setEditingPos] = useState<JapanesePosRecord | null>(null);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // API State
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [hasBackendData, setHasBackendData] = useState<boolean>(false);
+
+  // Modals State
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingPos, setEditingPos] = useState<JapanesePosRecord | null>(null);
+  const [deletingPos, setDeletingPos] = useState<JapanesePosRecord | null>(null);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   }, []);
+
+  // Fetch from API
+  const loadPosRecords = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await japanesePartOfSpeechApi.getAll();
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped = data.map(mapBackendToPosRecord);
+        setPosList(mapped);
+        setHasBackendData(true);
+      } else {
+        setPosList(INITIAL_POS_RECORDS);
+        setHasBackendData(false);
+      }
+    } catch (err: unknown) {
+      console.warn("Không thể tải danh sách từ loại từ API, sử dụng dữ liệu cục bộ:", err);
+      setPosList(INITIAL_POS_RECORDS);
+      setHasBackendData(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPosRecords();
+  }, [loadPosRecords]);
 
   const handleExportJson = useCallback(() => {
     const exportData = {
@@ -761,10 +1113,103 @@ export const LinguisticsPosTab: React.FC = () => {
     );
   }, [searchQuery]);
 
-  const handleSaveModal = (updated: JapanesePosRecord) => {
-    setPosList((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-    setEditingPos(null);
-    showToast(`Đã lưu cập nhật thẻ từ loại 「${updated.tagJa}」 (${updated.uposEquivalent})!`);
+  // Handle Edit/Save POS
+  const handleSaveModal = async (updated: JapanesePosRecord) => {
+    setIsSubmitting(true);
+    try {
+      if (!updated.id.startsWith("pos-")) {
+        await japanesePartOfSpeechApi.update(updated.id, {
+          name: updated.vietnameseName,
+          japaneseName: updated.tagJa,
+          description: updated.description,
+        });
+      } else {
+        await japanesePartOfSpeechApi.create({
+          code: updated.ginzaSudachiCode,
+          name: updated.vietnameseName,
+          japaneseName: updated.tagJa,
+          description: updated.description,
+        });
+      }
+      showToast(`Đã lưu cập nhật thẻ từ loại 「${updated.tagJa}」 thành công!`);
+      setEditingPos(null);
+      await loadPosRecords();
+    } catch (err: unknown) {
+      console.error("Lỗi khi cập nhật thẻ từ loại:", err);
+      showToast("Không thể lưu cập nhật thẻ từ loại.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Create POS
+  const handleCreatePos = async (data: {
+    code: string;
+    name: string;
+    japaneseName: string;
+    description: string;
+    uposEquivalent?: UniversalPosTag;
+  }) => {
+    setIsSubmitting(true);
+    try {
+      await japanesePartOfSpeechApi.create({
+        code: data.code,
+        name: data.name,
+        japaneseName: data.japaneseName,
+        description: data.description,
+      });
+      showToast(`Đã tạo mới thẻ từ loại 「${data.japaneseName}」 thành công!`);
+      setIsCreateModalOpen(false);
+      await loadPosRecords();
+    } catch (err: unknown) {
+      console.error("Lỗi khi tạo từ loại:", err);
+      throw err;
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Delete POS
+  const handleDeletePos = async () => {
+    if (!deletingPos) return;
+    setIsSubmitting(true);
+    try {
+      if (!deletingPos.id.startsWith("pos-")) {
+        await japanesePartOfSpeechApi.delete(deletingPos.id);
+      }
+      showToast(`Đã xóa thẻ từ loại 「${deletingPos.tagJa}」 thành công!`);
+      setDeletingPos(null);
+      await loadPosRecords();
+    } catch (err: unknown) {
+      console.error("Lỗi khi xóa từ loại:", err);
+      showToast("Không thể xóa thẻ từ loại này.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Seed standard POS to backend
+  const handleSeedMasterData = async () => {
+    setIsSubmitting(true);
+    try {
+      let created = 0;
+      for (const item of INITIAL_POS_RECORDS) {
+        await japanesePartOfSpeechApi.create({
+          code: item.ginzaSudachiCode,
+          name: item.vietnameseName,
+          japaneseName: item.tagJa,
+          description: item.description,
+        });
+        created++;
+      }
+      showToast(`Đã đồng bộ ${created} thẻ từ loại chuẩn lên máy chủ!`);
+      await loadPosRecords();
+    } catch (err: unknown) {
+      console.error("Lỗi khi đồng bộ từ loại lên máy chủ:", err);
+      showToast("Có lỗi xảy ra trong quá trình đồng bộ lên máy chủ.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleImportSuccess = (imported: JapanesePosRecord[]) => {
@@ -799,8 +1244,27 @@ export const LinguisticsPosTab: React.FC = () => {
           </p>
         </div>
 
-        {/* Tab-level JSON Import/Export Buttons */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        {/* Tab-level Action Buttons */}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
+            title="Thêm thẻ từ loại tiếng Nhật mới"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Thêm từ loại</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadPosRecords}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm disabled:opacity-50"
+            title="Làm mới dữ liệu từ API"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
+            <span>Làm mới</span>
+          </button>
           <button
             type="button"
             onClick={handleExportJson}
@@ -813,17 +1277,46 @@ export const LinguisticsPosTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
             title="Nhập cấu hình Master Data Từ loại từ JSON"
           >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Nhập Master Data</span>
+            <Upload className="w-3.5 h-3.5 text-slate-500" />
+            <span>Nhập JSON</span>
           </button>
         </div>
       </div>
 
+      {/* ── Banner: If Database is empty, allow 1-click seeding ── */}
+      {!hasBackendData && !isLoading && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50">
+          <div className="flex items-start gap-3">
+            <Database className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <p className="font-bold text-amber-900 dark:text-amber-200">
+                Chưa có dữ liệu từ loại trên máy chủ
+              </p>
+              <p className="text-amber-700 dark:text-amber-400 mt-0.5">
+                Hệ thống đang hiển thị 15 thẻ từ loại tiếng Nhật mẫu. Bạn có thể đồng bộ trực tiếp lên máy chủ để kích hoạt lưu trữ API.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleSeedMasterData}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm shrink-0 disabled:opacity-50 transition-colors"
+          >
+            {isSubmitting ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" />
+            )}
+            <span>Đồng bộ 15 thẻ mẫu lên máy chủ</span>
+          </button>
+        </div>
+      )}
+
       {/* ── Sub-view Switcher: Japanese POS vs Universal POS ── */}
-      {/* User requested: "từ loại chia ra 2 univer với japanese" */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-[#151f28] p-3 rounded-xl border border-slate-200 dark:border-slate-800">
         <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
           <button
@@ -905,7 +1398,14 @@ export const LinguisticsPosTab: React.FC = () => {
       {subView === "japanese" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Hiển thị {filteredJapanesePos.length} thẻ từ loại tiếng Nhật</span>
+            {isLoading ? (
+              <div className="flex items-center gap-1.5 text-xs text-[#5B8267]">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Đang tải danh sách từ loại...</span>
+              </div>
+            ) : (
+              <span>Hiển thị {filteredJapanesePos.length} thẻ từ loại tiếng Nhật</span>
+            )}
             <span className="italic">* Phân loại theo UniDic / GiNZA và tự động ánh xạ UPOS</span>
           </div>
 
@@ -928,9 +1428,11 @@ export const LinguisticsPosTab: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <span className="text-xs text-slate-400 font-serif italic">
-                        {item.romaji}
-                      </span>
+                      {item.romaji && (
+                        <span className="text-xs text-slate-400 font-serif italic">
+                          {item.romaji}
+                        </span>
+                      )}
                     </div>
 
                     <span className="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
@@ -946,39 +1448,53 @@ export const LinguisticsPosTab: React.FC = () => {
                     {item.description}
                   </p>
 
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                      Ví dụ tiêu biểu ({item.exampleTokens.length})
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {item.exampleTokens.slice(0, 7).map((tok, i) => (
-                        <span
-                          key={i}
-                          className="px-2 py-0.5 rounded text-xs font-japanese bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800"
-                        >
-                          {tok}
-                        </span>
-                      ))}
-                      {item.exampleTokens.length > 7 && (
-                        <span className="px-1.5 py-0.5 text-[10px] text-slate-400 self-center">
-                          +{item.exampleTokens.length - 7}
-                        </span>
-                      )}
+                  {item.exampleTokens && item.exampleTokens.length > 0 && (
+                    <div className="space-y-1 pt-1">
+                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
+                        Ví dụ tiêu biểu ({item.exampleTokens.length})
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {item.exampleTokens.slice(0, 7).map((tok, i) => (
+                          <span
+                            key={i}
+                            className="px-2 py-0.5 rounded text-xs font-japanese bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800"
+                          >
+                            {tok}
+                          </span>
+                        ))}
+                        {item.exampleTokens.length > 7 && (
+                          <span className="px-1.5 py-0.5 text-[10px] text-slate-400 self-center">
+                            +{item.exampleTokens.length - 7}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
                   <span className="text-[10px] font-mono text-slate-400">
                     Code: {item.ginzaSudachiCode}
                   </span>
-                  <button
-                    onClick={() => setEditingPos(item)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B8267] hover:text-[#4a6b54] transition-colors"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Sửa thẻ</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingPos(item)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors"
+                      title="Chỉnh sửa thẻ từ loại"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Sửa thẻ</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeletingPos(item)}
+                      className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                      title="Xóa thẻ từ loại"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -1057,11 +1573,27 @@ export const LinguisticsPosTab: React.FC = () => {
       )}
 
       {/* ── Modals ── */}
+      <CreatePosModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={handleCreatePos}
+        isSubmitting={isSubmitting}
+      />
+
       <EditPosModal
         isOpen={!!editingPos}
         pos={editingPos}
         onClose={() => setEditingPos(null)}
         onSave={handleSaveModal}
+        isSubmitting={isSubmitting}
+      />
+
+      <DeletePosConfirmModal
+        isOpen={Boolean(deletingPos)}
+        item={deletingPos}
+        onClose={() => setDeletingPos(null)}
+        onConfirm={handleDeletePos}
+        isSubmitting={isSubmitting}
       />
 
       <ImportPosModal
@@ -1072,3 +1604,4 @@ export const LinguisticsPosTab: React.FC = () => {
     </div>
   );
 };
+

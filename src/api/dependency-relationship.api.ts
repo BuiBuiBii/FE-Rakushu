@@ -11,10 +11,20 @@ export const dependencyRelationshipApi = {
      * Lấy danh sách quan hệ phụ thuộc
      */
     getAll: async (): Promise<DependencyRelationshipResponse[]> => {
-        const response = await axiosClient.get<DependencyRelationshipResponse[]>(
+        const response = await axiosClient.get<unknown>(
             "/api/dependency-relationships"
         );
-        return response.data;
+        const data = response.data;
+        if (Array.isArray(data)) return data as DependencyRelationshipResponse[];
+        if (data && typeof data === "object") {
+            if ("items" in data && Array.isArray((data as { items: unknown }).items)) {
+                return (data as { items: DependencyRelationshipResponse[] }).items;
+            }
+            if ("data" in data && Array.isArray((data as { data: unknown }).data)) {
+                return (data as { data: DependencyRelationshipResponse[] }).data;
+            }
+        }
+        return [];
     },
 
     /**

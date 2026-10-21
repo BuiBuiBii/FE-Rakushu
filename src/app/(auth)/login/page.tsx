@@ -152,7 +152,7 @@ export default function LoginPage() {
         <div className="max-w-[460px] w-full mx-auto py-6">
           {/* Brand Logo */}
           <div className="mb-10">
-            <Logo href="/" badge="PRO" size="lg" />
+            <Logo href="/" size="lg" />
           </div>
 
           {/* Title & Subtitle */}

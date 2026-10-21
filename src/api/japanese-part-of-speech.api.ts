@@ -11,10 +11,20 @@ export const japanesePartOfSpeechApi = {
      * Lấy danh sách từ loại tiếng Nhật
      */
     getAll: async (): Promise<JapanesePartOfSpeechResponse[]> => {
-        const response = await axiosClient.get<JapanesePartOfSpeechResponse[]>(
+        const response = await axiosClient.get<unknown>(
             "/api/japanese-parts-of-speech"
         );
-        return response.data;
+        const data = response.data;
+        if (Array.isArray(data)) return data as JapanesePartOfSpeechResponse[];
+        if (data && typeof data === "object") {
+            if ("items" in data && Array.isArray((data as { items: unknown }).items)) {
+                return (data as { items: JapanesePartOfSpeechResponse[] }).items;
+            }
+            if ("data" in data && Array.isArray((data as { data: unknown }).data)) {
+                return (data as { data: JapanesePartOfSpeechResponse[] }).data;
+            }
+        }
+        return [];
     },
 
     /**

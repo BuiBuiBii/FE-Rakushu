@@ -10,3 +10,6 @@ export * from "./storage.api";
 export * from "./video.api";
 export * from "./content-category.api";
 export * from "./series.api";
+export * from "./proficiency-levels.api";
+export * from "./dependency-relationship.api";
+export * from "./japanese-part-of-speech.api";

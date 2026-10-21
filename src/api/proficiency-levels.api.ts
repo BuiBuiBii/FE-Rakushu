@@ -1,5 +1,9 @@
 import { axiosClient } from "./axios-client";
-import { ProficiencyLevelResponse, UpdateProficiencyLevelRequest } from "@/types/proficiency-level";
+import {
+    CreateProficiencyLevelRequest,
+    ProficiencyLevelResponse,
+    UpdateProficiencyLevelRequest,
+} from "@/types/proficiency-level";
 
 export const proficiencyLevelApi = {
     /**
@@ -46,9 +50,10 @@ export const proficiencyLevelApi = {
     delete: async (id: string): Promise<void> => {
         await axiosClient.delete(`/api/proficiency-levels/${id}`);
     },
-    create: async (): Promise<string> => {
+    create: async (data?: CreateProficiencyLevelRequest): Promise<string> => {
         const response = await axiosClient.post<string>(
-            "/api/proficiency-levels"
+            "/api/proficiency-levels",
+            data
         );
         return response.data;
     },
