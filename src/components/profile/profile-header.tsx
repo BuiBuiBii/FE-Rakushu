@@ -66,9 +66,9 @@ export const ProfileHeaderSkeleton: React.FC = () => {
               <div className="w-full pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                 <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-md mx-auto md:mx-0" />
                 <div className="flex flex-wrap items-center gap-2 justify-center md:justify-start">
-                  <div className="h-6 w-28 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
-                  <div className="h-6 w-32 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
+                  <div className="h-6 w-20 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
                   <div className="h-6 w-24 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
+                  <div className="h-6 w-18 bg-slate-200/70 dark:bg-slate-700/70 rounded-xl" />
                 </div>
               </div>
             </div>
@@ -297,21 +297,23 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                   </h3>
                   <div className="flex flex-wrap items-center gap-2 pt-0.5 justify-center md:justify-start">
                     {matchedCategories.length > 0 ? (
-                      matchedCategories.map((cat) => (
-                        <span
-                          key={cat.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-white shadow-xs select-none"
-                          style={{
-                            backgroundColor: cat.badgeColor,
-                          }}
-                        >
-                          <span className="text-sm leading-none">{cat.icon}</span>
-                          <span className="font-japanese font-black">{cat.nameJa}</span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-white/25 text-white shadow-2xs ml-0.5">
-                            #{cat.slug || cat.code}
+                      matchedCategories.map((cat) => {
+                        const slugText = (cat.slug || cat.code || "").startsWith("#")
+                          ? (cat.slug || cat.code)
+                          : `#${cat.slug || cat.code}`;
+                        return (
+                          <span
+                            key={cat.id}
+                            className="inline-flex items-center px-3 py-1 rounded-xl text-xs font-bold text-white shadow-xs select-none"
+                            style={{
+                              backgroundColor: cat.badgeColor,
+                            }}
+                            title={`${cat.nameVi} - ${cat.description}`}
+                          >
+                            {slugText}
                           </span>
-                        </span>
-                      ))
+                        );
+                      })
                     ) : (
                       <span className="text-xs text-slate-400 italic">Chưa chọn thể loại nào</span>
                     )}
@@ -333,25 +335,26 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                     Sở thích
                   </h3>
 
-                  {/* Badges thể loại nội dung đã chọn */}
+                  {/* Badges thể loại nội dung đã chọn: Chỉ hiển thị slug */}
                   <div className="flex flex-wrap items-center gap-2 justify-center md:justify-start">
                     {matchedCategories.length > 0 ? (
-                      matchedCategories.map((cat) => (
-                        <span
-                          key={cat.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-white shadow-xs transition-all hover:scale-105 select-none"
-                          style={{
-                            backgroundColor: cat.badgeColor,
-                          }}
-                          title={`${cat.nameVi} - ${cat.description}`}
-                        >
-                          <span className="text-sm leading-none">{cat.icon}</span>
-                          <span className="font-japanese font-black">{cat.nameJa}</span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-white/25 text-white shadow-2xs ml-0.5">
-                            #{cat.slug || cat.code}
+                      matchedCategories.map((cat) => {
+                        const slugText = (cat.slug || cat.code || "").startsWith("#")
+                          ? (cat.slug || cat.code)
+                          : `#${cat.slug || cat.code}`;
+                        return (
+                          <span
+                            key={cat.id}
+                            className="inline-flex items-center px-3 py-1 rounded-xl text-xs font-bold text-white shadow-xs transition-all hover:scale-105 select-none"
+                            style={{
+                              backgroundColor: cat.badgeColor,
+                            }}
+                            title={`${cat.nameVi} - ${cat.description}`}
+                          >
+                            {slugText}
                           </span>
-                        </span>
-                      ))
+                        );
+                      })
                     ) : (
                       <span className="text-xs text-slate-400 italic">Chưa chọn thể loại nội dung học tập</span>
                     )}

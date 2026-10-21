@@ -43,19 +43,19 @@ export function VideoSection({ section, isLoading }: VideoSectionProps) {
     switch (iconType) {
       case "beginner":
         return (
-          <span className="w-5 h-5 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">
+          <span className="w-5 h-5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 flex items-center justify-center text-xs">
             🔰
           </span>
         );
       case "grammar":
         return (
-          <div className="w-5 h-5 rounded-md bg-sky-100 text-sky-600 flex items-center justify-center">
+          <div className="w-5 h-5 rounded-md bg-sky-100 text-sky-600 dark:bg-sky-950/80 dark:text-sky-300 flex items-center justify-center">
             <BookOpen className="w-3.5 h-3.5" />
           </div>
         );
       case "media":
         return (
-          <div className="w-5 h-5 rounded-md bg-amber-100 text-amber-600 flex items-center justify-center">
+          <div className="w-5 h-5 rounded-md bg-amber-100 text-amber-600 dark:bg-amber-950/80 dark:text-amber-300 flex items-center justify-center">
             <Headphones className="w-3.5 h-3.5" />
           </div>
         );
@@ -69,13 +69,13 @@ export function VideoSection({ section, isLoading }: VideoSectionProps) {
   const getLinkColor = (accent: VideoSectionType["accentColor"]) => {
     switch (accent) {
       case "green":
-        return "text-emerald-600 hover:text-emerald-700";
+        return "text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300";
       case "blue":
-        return "text-sky-600 hover:text-sky-700";
+        return "text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300";
       case "amber":
-        return "text-amber-600 hover:text-amber-700";
+        return "text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300";
       default:
-        return "text-slate-600 hover:text-slate-900";
+        return "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
     }
   };
 
@@ -85,7 +85,7 @@ export function VideoSection({ section, isLoading }: VideoSectionProps) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           {getHeaderIcon(section.iconType)}
-          <h2 className="text-xl font-extrabold tracking-tight text-[#2d3436]">
+          <h2 className="text-xl font-extrabold tracking-tight text-[#2d3436] dark:text-white">
             {section.title}
           </h2>
         </div>

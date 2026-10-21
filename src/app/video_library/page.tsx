@@ -288,7 +288,7 @@ export default function VideoDiscoveryPage() {
             <VideoSection key={section.id} section={section} />
           ))
         ) : (
-          <div className="py-16 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
+          <div className="py-16 text-center text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
             <p className="text-base font-semibold">Không tìm thấy video phù hợp</p>
             <p className="text-xs text-slate-400 mt-1">
               Thử tìm kiếm với từ khóa hoặc danh mục khác.

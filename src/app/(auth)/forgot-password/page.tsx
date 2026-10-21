@@ -2,36 +2,14 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { Send, Moon, Sun, ArrowLeft } from "lucide-react";
+import { Send, ArrowLeft } from "lucide-react";
 import { AuthPreviewPanel } from "@/components/auth/auth-preview-panel";
 import { Logo } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const isDarkMode = document.documentElement.classList.contains("dark");
-      setIsDark(isDarkMode);
-    }
-  }, []);
-
-  const toggleDarkMode = () => {
-    if (typeof window !== "undefined") {
-      const root = document.documentElement;
-      if (root.classList.contains("dark")) {
-        root.classList.remove("dark");
-        root.classList.add("light");
-        setIsDark(false);
-      } else {
-        root.classList.remove("light");
-        root.classList.add("dark");
-        setIsDark(true);
-      }
-    }
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,18 +101,7 @@ export default function ForgotPasswordPage() {
       <AuthPreviewPanel />
 
       {/* Floating Dark/Light Mode Switcher */}
-      <button
-        type="button"
-        aria-label="Chuyển đổi giao diện sáng tối"
-        onClick={toggleDarkMode}
-        className="fixed bottom-6 right-6 p-3 bg-white dark:bg-slate-800 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:scale-105 active:scale-95 transition-all z-50 flex items-center justify-center"
-      >
-        {isDark ? (
-          <Sun className="w-5 h-5 text-amber-400" />
-        ) : (
-          <Moon className="w-5 h-5 text-slate-600" />
-        )}
-      </button>
+      <ThemeToggle />
     </div>
   );
 }
