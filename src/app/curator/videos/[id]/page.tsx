@@ -69,6 +69,8 @@ import {
   Pin,
   BookmarkPlus,
   BookmarkCheck,
+  Mail,
+  GraduationCap,
 } from "lucide-react";
 
 import { CharacterSpeaker, ImitationReadinessStatus, OovCandidate } from "@/types/curator";
@@ -210,6 +212,8 @@ export interface StudioVideo {
   uploaderAvatar?: string;
   uploaderRole?: string;
   uploaderEmail?: string;
+  videoType?: "Curated" | "Learner";
+  seriesName?: string;
   submittedAt: string;
   viewsCount?: number;
   sourceOrigin?: string;
@@ -570,11 +574,11 @@ const MOCK_TRANSCRIPT_STUDIO_CHARACTERS: CharacterSpeaker[] = buildStudioCharact
 const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
   v1: {
     id: "v1",
-    title: "Bài 1 – Giao tiếp thương mại & Chào hỏi đối tác Nhật",
+    title: "Anime Episode 1 – Lời chào mở đầu câu chuyện",
     description: "Bóc tách 20 câu hội thoại chào hỏi, giới thiệu dự án e-learning IT và quy chuẩn kính ngữ Keigo khi tiếp xúc đối tác Nhật Bản.",
     japaneseSnippet: "第1課。初回訪問の挨拶。どうぞよろしくお願いいたします。",
-    category: "Business",
-    proficiency: "N3",
+    category: "Anime",
+    proficiency: "N5",
     status: "pending",
     thumbnailUrl: "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80",
     durationSeconds: 97,
@@ -587,6 +591,8 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
     uploaderRole: "Học viên Premium (N5-N4 Track)",
     uploaderEmail: "tuan.nguyen@rakushu.edu.vn",
     sourceOrigin: "Tải lên tệp cục bộ (Local MP4 Upload)",
+    videoType: "Learner",
+    seriesName: "Anime Shounen Phiêu lưu – Mùa 1",
     viewsCount: 1420,
     submittedAt: "10 phút trước",
     imitationStatus: "ready",
@@ -612,6 +618,8 @@ const MOCK_STUDIO_VIDEOS: Record<string, StudioVideo> = {
     uploaderRole: "Giảng viên / Curator Cộng tác",
     uploaderEmail: "long.tran@rakushu.edu.vn",
     sourceOrigin: "Trích xuất NHK News On-Demand",
+    videoType: "Curated",
+    seriesName: "Bản tin Thời sự NHK Nhật Bản",
     viewsCount: 3890,
     submittedAt: "1 giờ trước",
     cues: [
@@ -2247,78 +2255,82 @@ function CuratorStudioWorkspaceContent() {
         </div>
       </div>
 
-      {/* ── Linguistic & Quality KPI Summary Grid (Chuyển từ tab Bóc tách sang) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Tổng số câu
-          </div>
-          <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-            {linguisticStats.totalCues}
-          </div>
-        </div>
+      {/* ── Video & Learner Information Banner ── */}
+      <div className="mb-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 shadow-xs p-3.5 sm:p-4 space-y-2.5">
+        {/* 1. Dòng 1: FullName Learner - Email - JLPT Level (Chỉ có ở video của Learner, video của Curator không có dòng 1) */}
+        {video.videoType !== "Curated" && (
+          <div className="flex items-center justify-between gap-2.5 flex-wrap pb-2.5 border-b border-slate-100 dark:border-slate-800/70 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap text-slate-700 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                <span className="w-6 h-6 rounded-full bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shrink-0">
+                  <User className="w-3.5 h-3.5" />
+                </span>
+                <span>{video.uploaderName || "Nguyễn Văn Tuấn"}</span>
+              </span>
 
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Cụm Bunsetsu
-          </div>
-          <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-            {linguisticStats.totalBunsetsu}
-          </div>
-        </div>
+              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
 
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Từ tố (Tokens)
-          </div>
-          <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-            {linguisticStats.totalTokens}
-          </div>
-        </div>
+              <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-mono text-xs">
+                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>{video.uploaderEmail || "tuan.nguyen@rakushu.edu.vn"}</span>
+              </span>
 
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Nhân vật / Người nói
-          </div>
-          <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-            {linguisticStats.uniqueSpeakers}
-          </div>
-        </div>
+              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
 
-        {/* Low Confidence Filter Card */}
-        <div
-          onClick={() => setFilterLowConfidenceOnly(!filterLowConfidenceOnly)}
-          className={`p-3.5 rounded-xl border transition-all cursor-pointer ${filterLowConfidenceOnly
-            ? "bg-red-50 dark:bg-red-950/40 border-red-500 ring-2 ring-red-500/20 shadow-xs"
-            : "bg-[#fff5f5] dark:bg-red-950/20 border-red-200 dark:border-red-900/40 hover:border-red-400"
-            }`}
-          title="Bấm để lọc xem riêng các câu có từ dưới 80% độ tin cậy"
-        >
-          <div className="text-[11px] font-medium text-red-600 dark:text-red-400 flex items-center justify-between">
-            <span>Dưới 80% tin cậy</span>
-            {filterLowConfidenceOnly && <Check className="w-3 h-3 text-red-600" />}
-          </div>
-          <div className="text-xl font-bold text-red-600 dark:text-red-400 mt-1">
-            {linguisticStats.lowConfidenceCount}
-          </div>
-        </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-500 dark:text-slate-400 text-xs">Trình độ JLPT:</span>
+                <span className="px-2 py-0.5 rounded-md font-bold text-[11px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                  {video.proficiency || "N5"}
+                </span>
+              </div>
+            </div>
 
-        {/* Missing Timestamp Filter Card */}
-        <div
-          onClick={() => setFilterMissingTimestampOnly(!filterMissingTimestampOnly)}
-          className={`p-3.5 rounded-xl border transition-all cursor-pointer ${filterMissingTimestampOnly
-            ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20 shadow-xs"
-            : "bg-[#fff9f0] dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/40 hover:border-amber-400"
-            }`}
-          title="Bấm để lọc xem riêng các câu có từ thiếu mốc giờ"
-        >
-          <div className="text-[11px] font-medium text-amber-700 dark:text-amber-400 flex items-center justify-between">
-            <span>Thiếu timestamp</span>
-            {filterMissingTimestampOnly && <Check className="w-3 h-3 text-amber-700" />}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center gap-1">
+                <GraduationCap className="w-3 h-3" />
+                Video Học viên (Learner)
+              </span>
+            </div>
           </div>
-          <div className="text-xl font-bold text-amber-700 dark:text-amber-400 mt-1">
-            {linguisticStats.missingTimestampCount}
+        )}
+
+        {/* 2. Dòng 2: Video Title - Video Content category - Series ? (Video Curator sẽ chỉ có 1 dòng này) */}
+        <div className="flex items-center justify-between gap-2.5 flex-wrap text-xs sm:text-sm">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+              <Film className="w-4 h-4 text-[#5B8267] shrink-0" />
+              <span>{video.title}</span>
+            </span>
+
+            <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 dark:text-slate-400 text-xs">Thể loại:</span>
+              <span className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1">
+                <Tag className="w-3 h-3 text-[#5B8267]" />
+                {video.category || "Anime"}
+              </span>
+            </div>
+
+            <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 dark:text-slate-400 text-xs">Chuỗi bài học (Series):</span>
+              <span className="px-2 py-0.5 rounded-md font-semibold text-xs bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/25 flex items-center gap-1">
+                <Layers className="w-3 h-3 text-purple-600 dark:text-purple-400" />
+                {video.seriesName || "Anime Shounen Phiêu lưu – Mùa 1"}
+              </span>
+            </div>
           </div>
+
+          {video.videoType === "Curated" && (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 flex items-center gap-1">
+                <Sparkles className="w-3 h-3" />
+                Nội dung Tuyển chọn (Curated)
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
