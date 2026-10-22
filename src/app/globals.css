@@ -10,6 +10,11 @@
   --font-hanken: 'Hanken Grotesk', sans-serif;
 }
 
+.dark {
+  --background: #020617;
+  --foreground: #f8fafc;
+}
+
 body {
   color: var(--foreground);
   background: var(--background);
@@ -51,6 +56,14 @@ rt {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
 @keyframes fadeIn {

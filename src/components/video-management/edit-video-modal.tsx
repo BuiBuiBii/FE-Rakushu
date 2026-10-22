@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Edit3,
@@ -16,6 +17,7 @@ import { ImportedVideo } from "@/types/video-management";
 import { UpdateVideoRequest } from "@/types/video-api";
 import { videoApi, profileApi } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
+import { parseApiError } from "@/lib/api-error";
 
 const FALLBACK_CATEGORIES: ContentCategoryItem[] = [
   { id: "e1e2d832-8495-46aa-a39c-535dbe1c9001", code: "ENTERTAINMENT", name: "Anime & Giải trí", japaneseName: "アニメ・娯楽" },
@@ -41,37 +43,6 @@ interface EditVideoModalProps {
   }) => void;
 }
 
-function parseApiError(err: any): string {
-  if (!err) return "Đã xảy ra lỗi không xác định.";
-  const response = err.response;
-  if (!response) {
-    return err.message || "Không thể kết nối đến máy chủ.";
-  }
-  const status = response.status;
-  const statusText = response.statusText || "";
-  const data = response.data;
-  const header = `[HTTP ${status}${statusText ? ` - ${statusText}` : ""}]:`;
-
-  if (typeof data === "string" && data.trim()) return `${header} ${data.trim()}`;
-  if (data && typeof data === "object") {
-    if (data.errors && typeof data.errors === "object") {
-      const errorLines: string[] = [];
-      for (const [field, msgs] of Object.entries(data.errors)) {
-        if (Array.isArray(msgs)) {
-          errorLines.push(`• ${field}: ${msgs.join("; ")}`);
-        } else if (typeof msgs === "string") {
-          errorLines.push(`• ${field}: ${msgs}`);
-        }
-      }
-      if (errorLines.length > 0) {
-        return `${header} ${data.title || "Dữ liệu không hợp lệ:"}\n${errorLines.join("\n")}`;
-      }
-    }
-    const msg = data.detail || data.message || data.title;
-    if (msg) return `${header} ${msg}`;
-  }
-  return `${header} Cập nhật thông tin video thất bại.`;
-}
 
 export function EditVideoModal({
   isOpen,
@@ -89,6 +60,11 @@ export function EditVideoModal({
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isClientMounted, setIsClientMounted] = useState(false);
+
+  useEffect(() => {
+    setIsClientMounted(true);
+  }, []);
 
   // Load danh mục khi modal mở
   useEffect(() => {
@@ -177,8 +153,10 @@ export function EditVideoModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+  if (!isOpen || !video || !isClientMounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">
       <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/70 dark:bg-slate-800/50">
@@ -191,7 +169,7 @@ export function EditVideoModal({
                 Chỉnh sửa thông tin bài học
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Cập nhật thông tin qua endpoint PUT /api/videos/{`{id}`}
+                Cập nhật tiêu đề, mô tả và phân loại bài học
               </p>
             </div>
           </div>
@@ -372,6 +350,8 @@ export function EditVideoModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
+

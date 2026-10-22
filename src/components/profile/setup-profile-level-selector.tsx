@@ -179,15 +179,6 @@ export function SetupProfileLevelSelector({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div
-              className="w-8 h-8 rounded-xl flex items-center justify-center font-bold shadow-sm"
-              style={{
-                backgroundColor: activeLevelConfig.lightHex,
-                color: activeLevelConfig.darkHex,
-              }}
-            >
-              <TrendingUp className="w-4 h-4" />
-            </div>
             <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
               1. Chọn trình độ tiếng Nhật khởi điểm (N5 → N1)
             </h3>
@@ -199,10 +190,10 @@ export function SetupProfileLevelSelector({
                 color: activeLevelConfig.darkHex,
               }}
             >
-              <Sparkles className="w-3 h-3" /> Đang chọn: {currentLevel}
+              Đang chọn: {currentLevel}
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 pl-10.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Bấm trực tiếp vào cột trình độ trên biểu đồ để chọn cấp độ khởi điểm. Thông số tối thiểu và chi tiết sẽ hiển thị ngay ở thẻ bên cạnh.
           </p>
         </div>

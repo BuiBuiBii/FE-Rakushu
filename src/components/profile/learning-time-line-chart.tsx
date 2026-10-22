@@ -137,10 +137,7 @@ export const LearningTimeLineChart: React.FC<LearningTimeLineChartProps> = ({
   return (
     <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 md:p-5 shadow-2xs space-y-4 transition-all">
       {/* 1. Header */}
-      <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200/70 dark:border-slate-800">
-        <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/25">
-          <TrendingUp className="w-4 h-4" />
-        </div>
+      <div className="pb-3 border-b border-slate-200/70 dark:border-slate-800">
         <div>
           <h4 className="text-xs md:text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
             Biểu đồ nhịp độ học tập (Learning Rhythm)

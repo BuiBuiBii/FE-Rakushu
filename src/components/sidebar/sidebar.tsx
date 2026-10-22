@@ -2,25 +2,9 @@
 
 import React, { useState } from "react";
 import { SidebarHeader } from "./sidebar-header";
-import { SidebarStreak } from "./sidebar-streak";
 import { SidebarNav } from "./sidebar-nav";
 import { SidebarVipCard } from "./sidebar-vip-card";
-import { SidebarStreak as SidebarStreakType } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
-
-const MOCK_SIDEBAR_STREAK: SidebarStreakType = {
-  daysCount: 7,
-  isActive: true,
-  weeklyDays: [
-    { label: "T2", completed: true },
-    { label: "T3", completed: true },
-    { label: "T4", completed: true },
-    { label: "T5", completed: true },
-    { label: "T6", completed: true },
-    { label: "T7", completed: true },
-    { label: "CN", completed: true },
-  ],
-};
 
 export function Sidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
@@ -65,14 +49,11 @@ export function Sidebar() {
             onToggleCollapse={() => setIsPinned((prev) => !prev)}
           />
 
-          {/* 2. Streak Widget (Chuỗi học tập 7 ngày, T2-CN) */}
-          <SidebarStreak streak={MOCK_SIDEBAR_STREAK} isCollapsed={isCollapsed} />
-
-          {/* 3. Navigation List (Trang chủ, Kho Video, Flashcards...) */}
+          {/* 2. Navigation List (Trang chủ, Kho Video, Flashcards...) */}
           <SidebarNav isCollapsed={isCollapsed} />
         </div>
 
-        {/* 4. Bottom VIP Pro Upgrade Card */}
+        {/* 3. Bottom VIP Pro Upgrade Card */}
         <SidebarVipCard isCollapsed={isCollapsed} />
       </aside>
     </div>

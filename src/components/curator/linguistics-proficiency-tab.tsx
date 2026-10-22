@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
 import {
   GraduationCap,
@@ -25,8 +25,15 @@ import {
   Users,
   Calculator,
   Database,
+  Plus,
+  Trash2,
+  RefreshCw,
+  Loader2,
 } from "lucide-react";
 import type { ProficiencyLevelRecord, JlptLevel } from "@/types/curator";
+import { proficiencyLevelApi } from "@/api";
+import type { ProficiencyLevelResponse } from "@/types/proficiency-level";
+
 
 // ─── Color Themes & Linguistic Metadata per Level ─────────────────────────────
 // User requirements: N5 = Hồng (Pink/Rose), N4 = Vàng (Yellow/Amber),
@@ -452,6 +459,232 @@ const INITIAL_PROFICIENCY_LEVELS: ProficiencyLevelRecord[] = [
   },
 ];
 
+// ─── Helper: Map Backend Proficiency Level to UI Record ───────────────────────
+
+const mapBackendToProficiencyRecord = (item: ProficiencyLevelResponse): ProficiencyLevelRecord => {
+  const code = (item.code || "").toUpperCase() as JlptLevel;
+  const initial = INITIAL_PROFICIENCY_LEVELS.find(
+    (l) => l.jlptLevel.toUpperCase() === code || l.id === item.id
+  );
+
+  return {
+    id: item.id,
+    jlptLevel: (code && ["N5", "N4", "N3", "N2", "N1"].includes(code) ? code : initial?.jlptLevel || "N5") as JlptLevel,
+    cefrEquivalent: initial?.cefrEquivalent || "A1",
+    title: item.name || initial?.title || `Cấp độ ${code}`,
+    descriptionVi: item.description || initial?.descriptionVi || "",
+    descriptionJa: item.japaneseName || initial?.descriptionJa || "",
+    targetVocabCount: initial?.targetVocabCount || 1000,
+    targetKanjiCount: initial?.targetKanjiCount || 100,
+    grammarPointsCount: initial?.grammarPointsCount || 80,
+    recommendedAudioSpeedWpm: initial?.recommendedAudioSpeedWpm || 100,
+    requiredImmersionHours: initial?.requiredImmersionHours || 150,
+    requiredShadowingCount: initial?.requiredShadowingCount || 15,
+    learnerCount: initial?.learnerCount || 0,
+    status: item.isActive === false ? "deprecated" : (initial?.status || "active"),
+    canDoStatements: initial?.canDoStatements || [],
+  };
+};
+
+// ─── Modal: Create New Proficiency Level ──────────────────────────────────────
+
+interface CreateLevelModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: {
+    code: string;
+    name: string;
+    japaneseName?: string;
+    description?: string;
+    sortOrder?: number;
+    isActive?: boolean;
+  }) => Promise<void>;
+  isSubmitting: boolean;
+}
+
+const CreateLevelModal: React.FC<CreateLevelModalProps> = ({
+  isOpen,
+  onClose,
+  onSubmit,
+  isSubmitting,
+}) => {
+  const [code, setCode] = useState<JlptLevel>("N5");
+  const [name, setName] = useState("");
+  const [japaneseName, setJapaneseName] = useState("");
+  const [description, setDescription] = useState("");
+  const [sortOrder, setSortOrder] = useState<number>(1);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCode("N5");
+      setName("");
+      setJapaneseName("");
+      setDescription("");
+      setSortOrder(1);
+      setError(null);
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError("Vui lòng nhập tiêu đề cấp độ.");
+      return;
+    }
+    setError(null);
+    try {
+      await onSubmit({
+        code,
+        name: name.trim(),
+        japaneseName: japaneseName.trim() || undefined,
+        description: description.trim() || undefined,
+        sortOrder,
+        isActive: true,
+      });
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Đã có lỗi xảy ra khi tạo cấp độ.");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <GraduationCap className="w-5 h-5 text-[#5B8267]" />
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Thêm Cấp độ Năng lực Mới
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Tiêu chuẩn năng lực JLPT &amp; CEFR
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Bậc cấp độ (Code) <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={code}
+                onChange={(e) => {
+                  const val = e.target.value as JlptLevel;
+                  setCode(val);
+                  const orderMap: Record<JlptLevel, number> = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+                  setSortOrder(orderMap[val] || 1);
+                }}
+                disabled={isSubmitting}
+                className="w-full text-xs font-mono font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+              >
+                <option value="N5">JLPT N5 (Sơ cấp 1)</option>
+                <option value="N4">JLPT N4 (Sơ cấp 2)</option>
+                <option value="N3">JLPT N3 (Trung cấp 1)</option>
+                <option value="N2">JLPT N2 (Trung cấp 2)</option>
+                <option value="N1">JLPT N1 (Cao cấp)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Thứ tự sắp xếp (Sort Order)
+              </label>
+              <input
+                type="number"
+                value={sortOrder}
+                onChange={(e) => setSortOrder(Number(e.target.value))}
+                disabled={isSubmitting}
+                className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Tiêu đề định vị (Tên tiếng Việt) <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={isSubmitting}
+              placeholder="vd: Sơ cấp nhập môn (Beginner), Trung cấp nâng cao..."
+              className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Tiêu chuẩn năng lực (Tiếng Nhật)
+            </label>
+            <input
+              type="text"
+              value={japaneseName}
+              onChange={(e) => setJapaneseName(e.target.value)}
+              disabled={isSubmitting}
+              placeholder="vd: 初級前半, 中級後半, 上級..."
+              className="w-full text-xs font-japanese px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Mô tả chi tiết năng lực
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={isSubmitting}
+              placeholder="Mô tả mức độ hiểu ngôn ngữ, tốc độ xử lý, khả năng giao tiếp thực tế..."
+              className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white disabled:opacity-50 transition-colors shadow-sm"
+            >
+              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Tạo cấp độ</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 // ─── Modal: Edit Level ────────────────────────────────────────────────────────
 
 interface EditModalProps {
@@ -459,9 +692,11 @@ interface EditModalProps {
   record: ProficiencyLevelRecord | null;
   onClose: () => void;
   onSave: (updated: ProficiencyLevelRecord) => void;
+  isSubmitting?: boolean;
 }
 
-const EditLevelModal: React.FC<EditModalProps> = ({ isOpen, record, onClose, onSave }) => {
+const EditLevelModal: React.FC<EditModalProps> = ({ isOpen, record, onClose, onSave, isSubmitting }) => {
+
   const [formData, setFormData] = useState<ProficiencyLevelRecord | null>(record);
 
   React.useEffect(() => {
@@ -664,15 +899,18 @@ const EditLevelModal: React.FC<EditModalProps> = ({ isOpen, record, onClose, onS
             <button
               type="button"
               onClick={onClose}
+              disabled={isSubmitting}
               className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors disabled:opacity-50"
             >
-              Lưu thay đổi
+              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Lưu thay đổi</span>
             </button>
           </div>
         </form>
@@ -680,6 +918,78 @@ const EditLevelModal: React.FC<EditModalProps> = ({ isOpen, record, onClose, onS
     </div>
   );
 };
+
+// ─── Modal: Delete Level Confirmation ─────────────────────────────────────────
+
+interface DeleteLevelConfirmModalProps {
+  isOpen: boolean;
+  item: ProficiencyLevelRecord | null;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+  isSubmitting: boolean;
+}
+
+const DeleteLevelConfirmModal: React.FC<DeleteLevelConfirmModalProps> = ({
+  isOpen,
+  item,
+  onClose,
+  onConfirm,
+  isSubmitting,
+}) => {
+  if (!isOpen || !item) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+            <Trash2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Xóa cấp độ năng lực
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Hành động này sẽ xóa cấp độ khỏi cơ sở dữ liệu.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-500">Cấp độ:</span>
+            <span className="font-mono font-bold text-[#5B8267]">{item.jlptLevel}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-500">Tiêu đề:</span>
+            <span className="text-slate-800 dark:text-slate-200">{item.title}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 transition-colors shadow-sm"
+          >
+            {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>Xác nhận xóa</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 
 // ─── Modal: Import Master Data for Proficiency Tab ────────────────────────────
 
@@ -823,7 +1133,15 @@ export const LinguisticsProficiencyTab: React.FC = () => {
   const [pinnedLevelId, setPinnedLevelId] = useState<string>("pl-n5");
   const [hoveredLevelId, setHoveredLevelId] = useState<string | null>(null);
 
+  // API State
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [hasBackendData, setHasBackendData] = useState<boolean>(false);
+
+  // Modals State
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<ProficiencyLevelRecord | null>(null);
+  const [deletingLevel, setDeletingLevel] = useState<ProficiencyLevelRecord | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -831,6 +1149,34 @@ export const LinguisticsProficiencyTab: React.FC = () => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   }, []);
+
+  // Fetch from API
+  const loadLevels = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await proficiencyLevelApi.getAll();
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped = data.map(mapBackendToProficiencyRecord);
+        const orderMap: Record<string, number> = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+        mapped.sort((a, b) => (orderMap[a.jlptLevel] || 99) - (orderMap[b.jlptLevel] || 99));
+        setLevels(mapped);
+        setHasBackendData(true);
+      } else {
+        setLevels(INITIAL_PROFICIENCY_LEVELS);
+        setHasBackendData(false);
+      }
+    } catch (err: unknown) {
+      console.warn("Không thể tải cấp độ từ API, dùng dữ liệu mẫu:", err);
+      setLevels(INITIAL_PROFICIENCY_LEVELS);
+      setHasBackendData(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLevels();
+  }, [loadLevels]);
 
   // Active level: if hovered, preview hovered; otherwise fallback to pinned
   const activeLevel = useMemo(() => {
@@ -877,10 +1223,111 @@ export const LinguisticsProficiencyTab: React.FC = () => {
     showToast("Đã xuất tệp Master Data JLPT thành công!");
   }, [levels, totalLearners, showToast]);
 
-  const handleSaveModal = (updated: ProficiencyLevelRecord) => {
-    setLevels((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-    setEditingRecord(null);
-    showToast(`Đã lưu cập nhật tiêu chuẩn JLPT ${updated.jlptLevel}!`);
+  // Handle Edit/Save level
+  const handleSaveModal = async (updated: ProficiencyLevelRecord) => {
+    setIsSubmitting(true);
+    try {
+      if (!updated.id.startsWith("pl-")) {
+        await proficiencyLevelApi.update(updated.id, {
+          name: updated.title,
+          japaneseName: updated.descriptionJa,
+          description: updated.descriptionVi,
+          isActive: updated.status === "active",
+        });
+      } else {
+        await proficiencyLevelApi.create({
+          code: updated.jlptLevel,
+          name: updated.title,
+          japaneseName: updated.descriptionJa,
+          description: updated.descriptionVi,
+          isActive: updated.status === "active",
+        });
+      }
+      showToast(`Đã lưu cập nhật cấp độ JLPT ${updated.jlptLevel}!`);
+      setEditingRecord(null);
+      await loadLevels();
+    } catch (err: unknown) {
+      console.error("Lỗi khi cập nhật cấp độ:", err);
+      showToast("Không thể lưu cập nhật cấp độ này.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Create level
+  const handleCreateLevel = async (data: {
+    code: string;
+    name: string;
+    japaneseName?: string;
+    description?: string;
+    sortOrder?: number;
+    isActive?: boolean;
+  }) => {
+    setIsSubmitting(true);
+    try {
+      await proficiencyLevelApi.create({
+        code: data.code,
+        name: data.name,
+        japaneseName: data.japaneseName,
+        description: data.description,
+        sortOrder: data.sortOrder,
+        isActive: data.isActive,
+      });
+      showToast(`Đã tạo mới cấp độ JLPT ${data.code} thành công!`);
+      setIsCreateModalOpen(false);
+      await loadLevels();
+    } catch (err: unknown) {
+      console.error("Lỗi khi tạo cấp độ:", err);
+      throw err;
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Delete level
+  const handleDeleteLevel = async () => {
+    if (!deletingLevel) return;
+    setIsSubmitting(true);
+    try {
+      if (!deletingLevel.id.startsWith("pl-")) {
+        await proficiencyLevelApi.delete(deletingLevel.id);
+      }
+      showToast(`Đã xóa cấp độ JLPT ${deletingLevel.jlptLevel} thành công!`);
+      setDeletingLevel(null);
+      await loadLevels();
+    } catch (err: unknown) {
+      console.error("Lỗi khi xóa cấp độ:", err);
+      showToast("Không thể xóa cấp độ này.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Seed standard levels to backend
+  const handleSeedMasterData = async () => {
+    setIsSubmitting(true);
+    try {
+      const orderMap: Record<JlptLevel, number> = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+      let count = 0;
+      for (const item of INITIAL_PROFICIENCY_LEVELS) {
+        await proficiencyLevelApi.create({
+          code: item.jlptLevel,
+          name: item.title,
+          japaneseName: item.descriptionJa,
+          description: item.descriptionVi,
+          sortOrder: orderMap[item.jlptLevel] || count + 1,
+          isActive: true,
+        });
+        count++;
+      }
+      showToast(`Đã đồng bộ ${count} cấp độ JLPT chuẩn lên máy chủ!`);
+      await loadLevels();
+    } catch (err: unknown) {
+      console.error("Lỗi khi đồng bộ cấp độ lên máy chủ:", err);
+      showToast("Có lỗi xảy ra trong quá trình đồng bộ lên máy chủ.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleImportSuccess = (imported: ProficiencyLevelRecord[]) => {
@@ -915,8 +1362,27 @@ export const LinguisticsProficiencyTab: React.FC = () => {
           </p>
         </div>
 
-        {/* Tab-level JSON Import/Export Buttons */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        {/* Tab-level Action Buttons */}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
+            title="Thêm cấp độ năng lực mới"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Thêm cấp độ</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadLevels}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm disabled:opacity-50"
+            title="Làm mới dữ liệu từ API"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
+            <span>Làm mới</span>
+          </button>
           <button
             type="button"
             onClick={handleExportJson}
@@ -929,14 +1395,45 @@ export const LinguisticsProficiencyTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
             title="Nhập cấu hình Master Data JLPT từ JSON"
           >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Nhập Master Data</span>
+            <Upload className="w-3.5 h-3.5 text-slate-500" />
+            <span>Nhập JSON</span>
           </button>
         </div>
       </div>
+
+      {/* ── Banner: If Database is empty, allow 1-click seeding ── */}
+      {!hasBackendData && !isLoading && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50">
+          <div className="flex items-start gap-3">
+            <Database className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <p className="font-bold text-amber-900 dark:text-amber-200">
+                Chưa có dữ liệu cấp độ trên máy chủ
+              </p>
+              <p className="text-amber-700 dark:text-amber-400 mt-0.5">
+                Hệ thống đang hiển thị 5 cấp độ chuẩn hóa (N5 - N1) mẫu. Bạn có thể đồng bộ trực tiếp lên máy chủ để kích hoạt lưu trữ API.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleSeedMasterData}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm shrink-0 disabled:opacity-50 transition-colors"
+          >
+            {isSubmitting ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" />
+            )}
+            <span>Đồng bộ 5 cấp độ mẫu lên máy chủ</span>
+          </button>
+        </div>
+      )}
+
 
       {/* ── SECTION 1: Interactive JLPT & CEFR Progression Graph ─────────────── */}
       {/* Recreated faithfully according to official Japan Foundation & JEES research chart */}
@@ -1496,16 +1993,28 @@ export const LinguisticsProficiencyTab: React.FC = () => {
                         <span className="text-[10px] text-slate-400 ml-1">({learnerPercent}%)</span>
                       </td>
                       <td className="py-3.5 px-3 text-center">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingRecord(lvl);
-                          }}
-                          className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
-                          title="Hiệu chỉnh chỉ số cấp độ"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingRecord(lvl);
+                            }}
+                            className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+                            title="Hiệu chỉnh chỉ số cấp độ"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeletingLevel(lvl);
+                            }}
+                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                            title="Xóa cấp độ"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1543,11 +2052,27 @@ export const LinguisticsProficiencyTab: React.FC = () => {
       </div>
 
       {/* ── Modals ── */}
+      <CreateLevelModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={handleCreateLevel}
+        isSubmitting={isSubmitting}
+      />
+
       <EditLevelModal
         isOpen={!!editingRecord}
         record={editingRecord}
         onClose={() => setEditingRecord(null)}
         onSave={handleSaveModal}
+        isSubmitting={isSubmitting}
+      />
+
+      <DeleteLevelConfirmModal
+        isOpen={Boolean(deletingLevel)}
+        item={deletingLevel}
+        onClose={() => setDeletingLevel(null)}
+        onConfirm={handleDeleteLevel}
+        isSubmitting={isSubmitting}
       />
 
       <ImportProficiencyModal
