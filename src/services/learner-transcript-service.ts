@@ -105,62 +105,106 @@ export function mapLearningItemToLearnerUnit(
   };
 }
 
+// ============================================================================
+// METADATA & SPEAKER DICTIONARIES
+// ============================================================================
+export const SPEAKER_MAP: Record<string, { name: string; japaneseName: string; themeColor: string }> = {
+  spk_0: { name: "Người dẫn", japaneseName: "ナレーター", themeColor: "#2E90D9" },
+  spk_1: { name: "Ann (アン)", japaneseName: "アン", themeColor: "#5B8267" },
+  spk_2: { name: "Komaki (小牧)", japaneseName: "小牧", themeColor: "#E8A33D" },
+};
+
+export const EXPRESSION_METADATA: Record<string, { reading: string; jlptLevel: string; sampleSentence?: string }> = {
+  "初回訪問": { reading: "しょかいほうもん", jlptLevel: "N1", sampleSentence: "初回訪問の挨拶を行います。" },
+  "挨拶": { reading: "あいさつ", jlptLevel: "N4", sampleSentence: "朝の挨拶を交わす。" },
+  "PM": { reading: "ピーエム", jlptLevel: "IT", sampleSentence: "プロジェクトのPMを務める。" },
+  "と申します": { reading: "ともうします", jlptLevel: "N4", sampleSentence: "アンと申します。" },
+  "申します": { reading: "もうします", jlptLevel: "N4", sampleSentence: "アンと申します。" },
+  "よろしくお願いいたします": { reading: "よろしくおねがいいたします", jlptLevel: "N3", sampleSentence: "今後ともよろしくお願いいたします。" },
+  "今回": { reading: "こんかい", jlptLevel: "N3", sampleSentence: "今回のプロジェクト責任者です。" },
+  "プロジェクト": { reading: "プロジェクト", jlptLevel: "N3", sampleSentence: "ITプロジェクトを管理する。" },
+  "ましょう": { reading: "ましょう", jlptLevel: "N5", sampleSentence: "一緒に始めましょう。" },
+  "誠にありがとうございます": { reading: "まことにありがとうございます", jlptLevel: "N2", sampleSentence: "ご来社誠にありがとうございます。" },
+  "ご来社くださり": { reading: "ごらいしゃくださり", jlptLevel: "N1", sampleSentence: "弊社にご来社くださり感謝申し上げます。" },
+  "この度は": { reading: "このたびは", jlptLevel: "N2", sampleSentence: "この度はありがとうございます。" },
+  "ております": { reading: "ております", jlptLevel: "N3", sampleSentence: "開発を担当しております。" },
+  "システム開発": { reading: "システムかいはつ", jlptLevel: "N2", sampleSentence: "システム開発プロジェクトを進める。" },
+  "管理する": { reading: "かんりする", jlptLevel: "N3", sampleSentence: "進捗を管理する。" },
+  "関連": { reading: "かんれん", jlptLevel: "N2", sampleSentence: "IT関連の業務に従事する。" },
+  "IT": { reading: "アイティー", jlptLevel: "IT", sampleSentence: "IT部門で働いています。" },
+  "SES": { reading: "エスイーエス", jlptLevel: "IT", sampleSentence: "SES事業を展開する。" },
+  "小牧": { reading: "こまき", jlptLevel: "Proper", sampleSentence: "小牧と申します。" },
+  "担当する": { reading: "たんとうする", jlptLevel: "N3", sampleSentence: "プロジェクトを主に担当する。" },
+  "お客様": { reading: "おきゃくさま", jlptLevel: "N3", sampleSentence: "日本のお客様向けサービス。" },
+  "ことになる": { reading: "ことになる", jlptLevel: "N3", sampleSentence: "PMを務めることになりました。" },
+  "皆さん": { reading: "みなさん", jlptLevel: "N4", sampleSentence: "皆さんとキックオフを行う。" },
+  "キックオフ": { reading: "キックオフ", jlptLevel: "IT", sampleSentence: "プロジェクトのキックオフ会議。" },
+  "参りました": { reading: "まいりました", jlptLevel: "N3", sampleSentence: "ベトナムに参りました。" },
+  "ベトナム": { reading: "ベトナム", jlptLevel: "Proper", sampleSentence: "ベトナムでの開発拠点。" },
+  "し": { reading: "し", jlptLevel: "N4", sampleSentence: "綺麗だし、親切です。" },
+  "前回": { reading: "ぜんかい", jlptLevel: "N3", sampleSentence: "前回訪問した担当者。" },
+  "と申しておりました": { reading: "ともうしておりました", jlptLevel: "N2", sampleSentence: "よろしくと申しておりました。" },
+  "黒田": { reading: "くろだ", jlptLevel: "Proper", sampleSentence: "黒田もよろしくと申しておりました。" },
+  "是非": { reading: "ぜひ", jlptLevel: "N3", sampleSentence: "是非よろしくお願いいたします。" },
+};
+
 /**
- * Khởi tạo 20 câu transcript cho người học (kết hợp với dữ liệu mock-transcript-learning.json)
+ * Khởi tạo 20 câu transcript cho người học (đọc trực tiếp từ mock-transcript-learning.json có sẵn subtitle và learning units)
  */
 export function buildLearnerTranscriptLines(): LearnerTranscriptLine[] {
-  const rawSegments = (mockTranscriptsData as any)?.items || [];
+  const learningLines = (mockLearnerLearningData as any)?.items || (mockTranscriptsData as any)?.items || [];
 
-  return rawSegments.map((segment: any) => {
-    // Tìm các đơn vị học tập từ mock-transcript-learning.json ứng với lineId hoặc lineSequence
-    const matchedItems = MOCK_LEARNING_ITEMS.filter(
-      (it) => it.transcriptLineId === segment.id || it.lineSequence === segment.sequence
-    );
+  return learningLines.map((line: any) => {
+    const spkLabel = line.speaker?.speakerLabel || line.transcriptSpeaker?.speakerLabel || `spk_${line.sequence % 2}`;
+    const spkMeta = SPEAKER_MAP[spkLabel] || {
+      name: line.speaker?.name || line.transcriptSpeaker?.name || spkLabel,
+      japaneseName: line.speaker?.japaneseName || line.transcriptSpeaker?.japaneseName || spkLabel,
+      themeColor: line.speaker?.themeColor || line.transcriptSpeaker?.themeColor || "#5B8267",
+    };
 
-    let learningUnits: LearnerLearningUnit[] = [];
+    const rawUnits = Array.isArray(line.learningUnits) ? line.learningUnits : [];
+    const learningUnits: LearnerLearningUnit[] = rawUnits.map((lu: any) => {
+      const expr = lu.expression || lu.knowledgeUnit?.expression || "";
+      const meta = EXPRESSION_METADATA[expr] || {};
 
-    if (matchedItems.length > 0) {
-      learningUnits = matchedItems.map(mapLearningItemToLearnerUnit);
-    } else if (Array.isArray(segment.learningUnits) && segment.learningUnits.length > 0) {
-      // Fallback từ transcript data nếu có
-      learningUnits = segment.learningUnits.map((lu: any) => ({
-        id: lu.knowledgeUnit?.id || lu.id,
+      return {
+        id: lu.id || lu.knowledgeUnit?.id || `lu-${line.sequence}-${lu.startIndex}`,
         startIndex: lu.startIndex ?? 0,
         endIndex: lu.endIndex ?? 0,
-        collection: lu.knowledgeUnit?.knowledgeCollection?.name || "General Vocabulary",
-        type: lu.knowledgeUnit?.knowledgeType || "Word",
-        expression: lu.knowledgeUnit?.expression || lu.tokenSurface || "",
-        meaning: lu.knowledgeMeaning?.meaning || lu.meaningVi || "",
-        reading: lu.knowledgeUnit?.reading || lu.reading,
-        jlptLevel: lu.knowledgeUnit?.proficiencyLevel || lu.jlptLevel,
-        japaneseMeaning: lu.knowledgeMeaning?.japaneseMeaning,
-        description: lu.knowledgeMeaning?.description,
-        confidence: lu.confidence,
-        detectionMethod: lu.detectionMethod,
-      }));
-    }
+        collection: lu.collection || lu.knowledgeUnit?.knowledgeCollection?.name || "General Vocabulary",
+        type: lu.type || lu.knowledgeUnit?.knowledgeType || "Word",
+        expression: expr,
+        meaning: lu.meaning || lu.knowledgeMeaning?.meaning || "",
+        reading: lu.reading || meta.reading || lu.knowledgeUnit?.reading || expr,
+        jlptLevel: lu.jlptLevel || meta.jlptLevel || lu.knowledgeUnit?.proficiencyLevel || "N3",
+        japaneseMeaning: lu.japaneseMeaning || lu.knowledgeMeaning?.japaneseMeaning,
+        description: lu.description || meta.sampleSentence || lu.knowledgeMeaning?.description,
+        confidence: lu.confidence ?? 0.98,
+        detectionMethod: lu.detectionMethod || "LinguisticRule",
+      };
+    });
 
     return {
-      id: segment.id,
-      sequence: segment.sequence,
-      startTime: segment.startTime,
-      endTime: segment.endTime,
+      id: line.id,
+      sequence: line.sequence,
+      startTime: line.startTime,
+      endTime: line.endTime,
       speaker: {
-        speakerLabel: segment.transcriptSpeaker?.speakerLabel || `spk_${segment.sequence % 2}`,
-        id: segment.transcriptSpeaker?.id || null,
-        name: segment.transcriptSpeaker?.name || null,
-        japaneseName: segment.transcriptSpeaker?.japaneseName || null,
-        themeColor: segment.transcriptSpeaker?.themeColor || null,
-        avatarKey: segment.transcriptSpeaker?.avatarKey || null,
-        description: segment.transcriptSpeaker?.description || null,
+        speakerLabel: spkLabel,
+        id: line.speaker?.id || line.transcriptSpeaker?.id || null,
+        name: spkMeta.name,
+        japaneseName: spkMeta.japaneseName,
+        themeColor: spkMeta.themeColor,
+        avatarKey: line.speaker?.avatarKey || line.transcriptSpeaker?.avatarKey || null,
+        description: line.speaker?.description || line.transcriptSpeaker?.description || null,
       },
-      text: segment.text,
-      subtitle: segment.subtitle
+      text: line.text,
+      subtitle: line.subtitle
         ? {
-            id: segment.subtitle.id,
-            sequence: segment.subtitle.sequence,
-            languageCode: segment.subtitle.languageCode || "VN",
-            text: segment.subtitle.text || "",
+            id: line.subtitle.id,
+            sequence: line.subtitle.sequence,
+            languageCode: line.subtitle.languageCode || "VN",
+            text: line.subtitle.text || "",
           }
         : null,
       learningUnits,
@@ -205,10 +249,25 @@ export function parseSegmentTextWithLearningUnits(
   // Sắp xếp các unit theo thứ tự startIndex tăng dần
   const sortedUnits = [...learningUnits].sort((a, b) => a.startIndex - b.startIndex);
 
+  // Lọc các unit hợp lệ trong phạm vi chuỗi và không bị chồng chéo
+  const validUnits: LearnerLearningUnit[] = [];
+  let lastEnd = 0;
+  for (const unit of sortedUnits) {
+    if (
+      unit.startIndex >= lastEnd &&
+      unit.startIndex < text.length &&
+      unit.endIndex <= text.length &&
+      unit.endIndex > unit.startIndex
+    ) {
+      validUnits.push(unit);
+      lastEnd = unit.endIndex;
+    }
+  }
+
   const chunks: ParsedTextChunk[] = [];
   let currentIndex = 0;
 
-  for (const unit of sortedUnits) {
+  for (const unit of validUnits) {
     // Đoạn text bình thường trước learning unit
     if (unit.startIndex > currentIndex) {
       chunks.push({
@@ -225,7 +284,7 @@ export function parseSegmentTextWithLearningUnits(
       learningUnit: unit,
     });
 
-    currentIndex = Math.max(currentIndex, unit.endIndex);
+    currentIndex = unit.endIndex;
   }
 
   // Đoạn text còn lại sau cùng

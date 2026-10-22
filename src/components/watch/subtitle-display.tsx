@@ -27,10 +27,10 @@ export function SubtitleDisplay({
           isCinematic ? "shadow-2xl border-slate-600/70" : ""
         )}
       >
-        {currentSubtitle.tokens.map((token, index) => {
+        {currentSubtitle.tokens.map((token) => {
           const isSelected = selectedTokenId
             ? token.id === selectedTokenId
-            : index === 0;
+            : false;
           const isLearningUnit = !!token.collection || !!token.meaning;
 
           return (
