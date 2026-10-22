@@ -82,10 +82,6 @@ export default function RegisterPage() {
       {/* Left Column: Register Form */}
       <div className="w-full lg:w-1/2 bg-white dark:bg-slate-900 flex flex-col p-8 sm:p-12 lg:p-16 justify-center">
         <div className="max-w-[460px] w-full mx-auto py-4">
-          {/* Brand Logo */}
-          <div className="mb-8">
-            <Logo href="/" badge="PRO" size="lg" />
-          </div>
 
           {/* Title & Subtitle */}
           <div className="mb-8">

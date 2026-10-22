@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Sparkles, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { JLPTLevel, ContentCategoryItem } from "@/types/profile";
 import { LearningTimeLineChart } from "./learning-time-line-chart";
@@ -585,23 +585,18 @@ export function CreateProfileInterestsSection({
     <div className="bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-300 dark:border-slate-800 p-6 md:p-7 shadow-sm transition-all hover:shadow-md animate-in fade-in slide-in-from-bottom-3 duration-500 space-y-6">
       {/* 1. Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center font-bold shadow-sm">
-            <Sparkles className="w-4 h-4" />
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
+              2. Sở thích nội dung học tập
+            </h3>
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              Đã chọn {selectedCount} thể loại
+            </span>
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
-                2. Sở thích nội dung học tập
-              </h3>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                Đã chọn {selectedCount} thể loại
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Nhấp vào các thể loại bên dưới để chọn hoặc bỏ chọn theo sở thích của bạn
-            </p>
-          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Nhấp vào các thể loại bên dưới để chọn hoặc bỏ chọn theo sở thích của bạn
+          </p>
         </div>
       </div>
 
@@ -637,23 +632,12 @@ export function CreateProfileInterestsSection({
                   : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
               )}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border shadow-2xs group-hover:scale-105 transition-transform"
-                  style={{
-                    backgroundColor: `${cat.badgeColor}18`,
-                    borderColor: `${cat.badgeColor}35`,
-                  }}
-                >
-                  {cat.icon}
+              <div className="min-w-0">
+                <div className="font-japanese font-bold text-xs text-slate-900 dark:text-white truncate">
+                  {cat.nameJa}
                 </div>
-                <div className="min-w-0">
-                  <div className="font-japanese font-bold text-xs text-slate-900 dark:text-white truncate">
-                    {cat.nameJa}
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                    {cat.nameVi}
-                  </div>
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  {cat.nameVi}
                 </div>
               </div>
 
