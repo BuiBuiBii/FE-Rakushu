@@ -52,33 +52,35 @@ export function QuizQuestionCard({
   const letterLabels = ["A", "B", "C", "D"];
 
   return (
-    <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-sm space-y-6">
-      {/* Category Title & Kanji Focus */}
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full">
-          {question.title}
-        </span>
+    <div className="rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 lg:p-6 shadow-sm space-y-3.5 sm:space-y-4 flex-1 min-h-[410px] sm:min-h-[430px] lg:min-h-[445px] flex flex-col justify-between">
+      <div className="space-y-2.5 sm:space-y-3">
+        {/* Category Title & Kanji Focus */}
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
+            {question.title}
+          </span>
 
-        {question.kanjiWord && (
-          <div className="flex items-baseline gap-1.5 text-xs text-slate-400">
-            <span>Từ khóa:</span>
-            <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-              {question.kanjiWord}
-            </span>
-            {question.reading && (
-              <span className="text-xs text-slate-500">({question.reading})</span>
-            )}
-          </div>
-        )}
-      </div>
+          {question.kanjiWord && (
+            <div className="flex items-baseline gap-1.5 text-xs text-slate-400">
+              <span>Từ khóa:</span>
+              <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                {question.kanjiWord}
+              </span>
+              {question.reading && (
+                <span className="text-xs text-slate-500">({question.reading})</span>
+              )}
+            </div>
+          )}
+        </div>
 
-      {/* Main Question Text */}
-      <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-relaxed">
-        {question.question}
+        {/* Main Question Text */}
+        <div className="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white leading-relaxed">
+          {question.question}
+        </div>
       </div>
 
       {/* Options List */}
-      <div className="grid grid-cols-1 gap-3 pt-2">
+      <div className="grid grid-cols-1 gap-2.5 sm:gap-3 pt-1">
         {question.options.map((option, idx) => {
           const isSelected = selectedOptionId === option.id;
           const isCorrect = option.id === question.correctOptionId;
@@ -109,14 +111,14 @@ export function QuizQuestionCard({
               disabled={isAnswered}
               onClick={() => onSelectOption(option.id)}
               className={cn(
-                "w-full text-left p-4 rounded-2xl border transition-all duration-200 flex items-start gap-3.5 group relative",
+                "w-full text-left p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition-all duration-200 flex items-start gap-3 group relative cursor-pointer select-none",
                 optionStyle
               )}
             >
               {/* Option Index / Letter Badge */}
               <div
                 className={cn(
-                  "w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 transition-colors",
+                  "w-7 h-7 sm:w-7.5 sm:h-7.5 rounded-xl flex items-center justify-center text-xs sm:text-sm font-black shrink-0 transition-colors mt-0.5",
                   isAnswered && isCorrect
                     ? "bg-emerald-500 text-white"
                     : isAnswered && isSelected && !isCorrect
@@ -130,12 +132,12 @@ export function QuizQuestionCard({
               </div>
 
               {/* Option Text & Subtext */}
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium leading-snug">
+              <div className="flex-1 min-w-0 pt-0.5">
+                <div className="text-sm sm:text-[15px] font-bold leading-snug">
                   {option.text}
                 </div>
                 {option.subText && (
-                  <div className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                  <div className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 leading-normal">
                     {option.subText}
                   </div>
                 )}
@@ -158,4 +160,3 @@ export function QuizQuestionCard({
     </div>
   );
 }
-
