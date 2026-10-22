@@ -67,8 +67,9 @@ export interface TranscriptSubtitle {
 export interface TranscriptItem {
   id: string;
   sequence: number;
-  type: "pronunciation" | "punctuation";
+  type: "pronunciation" | "punctuation" | "Pronunciation" | "Punctuation" | string;
   surface: string;
+  text?: string;
   confidence: number; // Tỉ lệ tin cậy: 0.0 -> 1.0 (ví dụ 0.68 tương ứng 68%)
   startTime: string | null; // TimeSpan .NET "00:00:01.1490000" hoặc null nếu chưa có
   endTime: string | null; // TimeSpan .NET "00:00:01.3500000" hoặc null nếu chưa có

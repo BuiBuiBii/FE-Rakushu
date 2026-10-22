@@ -45,12 +45,41 @@ export function formatTimeSpanDisplay(timeSpan: string): string {
 }
 
 // ============================================================================
+// ============================================================================
 // MOCK DATA: 20 Segments nạp từ file tĩnh src/data/mock-transcripts.json
 // ============================================================================
+export function normalizeSegmentItem(item: any): TranscriptLineDetail {
+  const rawTranscriptItems = item.transcriptItems || [];
+  const normalizedItems: TranscriptItem[] = rawTranscriptItems
+    .map((it: any) => {
+      const surface = it.surface || it.text || "";
+      const isPunctuation =
+        it.type?.toLowerCase() === "punctuation" ||
+        surface === "。" ||
+        surface === "、" ||
+        surface === "？" ||
+        surface === "！" ||
+        surface === "." ||
+        surface === ",";
+      return {
+        ...it,
+        surface,
+        text: surface,
+        type: isPunctuation ? "punctuation" : (it.type?.toLowerCase() || "pronunciation"),
+        confidence: isPunctuation ? 1.0 : (typeof it.confidence === "number" ? it.confidence : 1.0),
+      };
+    })
+    .sort((a: any, b: any) => (a.sequence || 0) - (b.sequence || 0));
+
+  return {
+    ...item,
+    transcriptItems: normalizedItems,
+  };
+}
+
 const rawData = mockTranscriptsData as any;
-export const MOCK_TRANSCRIPT_ITEMS: TranscriptLineDetail[] = Array.isArray(rawData)
-  ? (rawData as TranscriptLineDetail[])
-  : (rawData?.items as TranscriptLineDetail[]) || [];
+const rawList: any[] = Array.isArray(rawData) ? rawData : rawData?.items || [];
+export const MOCK_TRANSCRIPT_ITEMS: TranscriptLineDetail[] = rawList.map(normalizeSegmentItem);
 
 // In-memory cache for dynamic updates during session
 let runtimeTranscriptItems = [...MOCK_TRANSCRIPT_ITEMS];
@@ -80,7 +109,10 @@ export async function fetchVideoTranscriptDetail(
         throw new Error(`API Error: ${response.status} ${response.statusText}`);
       }
       const data = await response.json();
-      return data as TranscriptDetailResponse;
+      return {
+        ...data,
+        items: (data.items || []).map(normalizeSegmentItem),
+      } as TranscriptDetailResponse;
     } catch (err) {
       console.warn("[curator-transcript-service] API error, falling back to mock:", err);
     }

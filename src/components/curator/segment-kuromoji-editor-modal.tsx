@@ -340,9 +340,18 @@ export function SegmentKuromojiEditorModal({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                   {items.map((it, idx) => {
+                    const surface = it.surface || it.text || "";
+                    const isPunct =
+                      it.type?.toLowerCase() === "punctuation" ||
+                      surface === "。" ||
+                      surface === "、" ||
+                      surface === "？" ||
+                      surface === "！" ||
+                      surface === "." ||
+                      surface === ",";
                     const isMissingTime = !it.startTime || !it.endTime;
-                    const isLowConfidence = it.confidence < 0.8;
-                    const isVeryLowConfidence = it.confidence < 0.7;
+                    const isLowConfidence = !isPunct && typeof it.confidence === "number" && it.confidence < 0.8;
+                    const isVeryLowConfidence = !isPunct && typeof it.confidence === "number" && it.confidence < 0.7;
 
                     return (
                       <div
@@ -352,6 +361,8 @@ export function SegmentKuromojiEditorModal({
                             ? "border-amber-400 bg-amber-50/50 dark:bg-amber-950/20"
                             : isLowConfidence
                             ? "border-red-400 bg-red-50/40 dark:bg-red-950/20"
+                            : isPunct
+                            ? "border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-[#0e1720]/40 opacity-80"
                             : "border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28]"
                         }`}
                       >
@@ -362,22 +373,28 @@ export function SegmentKuromojiEditorModal({
                           </span>
                           <div className="flex items-center gap-1">
                             {/* Confidence Badge */}
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                isVeryLowConfidence
-                                  ? "bg-red-600 text-white"
-                                  : isLowConfidence
-                                  ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
-                                  : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                              }`}
-                              title={
-                                isLowConfidence
-                                  ? "AWS Transcribe nhận diện dưới 80% confidence"
-                                  : "Độ tin cậy tốt"
-                              }
-                            >
-                              {(it.confidence * 100).toFixed(0)}%
-                            </span>
+                            {isPunct ? (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500">
+                                Dấu câu
+                              </span>
+                            ) : (
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  isVeryLowConfidence
+                                    ? "bg-red-600 text-white"
+                                    : isLowConfidence
+                                    ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
+                                    : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                }`}
+                                title={
+                                  isLowConfidence
+                                    ? "AWS Transcribe nhận diện dưới 80% confidence"
+                                    : "Độ tin cậy tốt"
+                                }
+                              >
+                                {(it.confidence * 100).toFixed(0)}%
+                              </span>
+                            )}
 
                             {/* Missing Badge */}
                             {isMissingTime && (
@@ -402,7 +419,7 @@ export function SegmentKuromojiEditorModal({
                                 : "text-slate-900 dark:text-white"
                             }`}
                           >
-                            {it.surface}
+                            {surface}
                           </div>
                         </div>
 

@@ -155,7 +155,10 @@ export function CuratorTranscriptDetailView({
 
       // Filter Low Confidence (< 80%)
       if (filterLowConfidenceOnly) {
-        const hasLow = item.transcriptItems?.some((it) => it.confidence < 0.8);
+        const hasLow = item.transcriptItems?.some((it) => {
+          const isPunct = it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、";
+          return !isPunct && typeof it.confidence === "number" && it.confidence < 0.8;
+        });
         if (!hasLow) return false;
       }
 
@@ -260,7 +263,8 @@ export function CuratorTranscriptDetailView({
       });
 
       item.transcriptItems?.forEach((it) => {
-        if (it.confidence < 0.8) {
+        const isPunct = it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、";
+        if (!isPunct && typeof it.confidence === "number" && it.confidence < 0.8) {
           lowConfidenceCount++;
         }
         if (!it.startTime || !it.endTime) {
@@ -815,7 +819,10 @@ export function CuratorTranscriptDetailView({
 
             {filteredItems.map((line) => {
               const isSelected = selectedSegment?.id === line.id;
-              const hasLowConf = line.transcriptItems?.some((it) => it.confidence < 0.8);
+              const hasLowConf = line.transcriptItems?.some((it) => {
+                const isPunct = it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、";
+                return !isPunct && typeof it.confidence === "number" && it.confidence < 0.8;
+              });
               const hasMissingTs = line.transcriptItems?.some((it) => !it.startTime || !it.endTime);
               const speakerName = line.transcriptSpeaker?.name || line.transcriptSpeaker?.speakerLabel || "Người nói";
               const timeText = hasMissingTs ? "thiếu timestamp" : formatTimeSpanDisplay(line.startTime);
@@ -999,52 +1006,63 @@ export function CuratorTranscriptDetailView({
                       </div>
                       <div className="text-2xl font-bold text-slate-900 dark:text-white font-sans tracking-wide leading-relaxed flex flex-wrap items-center gap-2">
                         {selectedSegment.transcriptItems && selectedSegment.transcriptItems.length > 0 ? (
-                          selectedSegment.transcriptItems.map((item) => {
-                            const isLowConf = item.confidence < 0.8;
-                            const isVeryLow = item.confidence < 0.7;
-                            const isMissing = !item.startTime || !item.endTime;
+                          [...selectedSegment.transcriptItems]
+                            .sort((a, b) => (a.sequence || 0) - (b.sequence || 0))
+                            .map((item) => {
+                              const surface = item.surface || item.text || "";
+                              const isPunct =
+                                item.type?.toLowerCase() === "punctuation" ||
+                                surface === "。" ||
+                                surface === "、" ||
+                                surface === "？" ||
+                                surface === "！" ||
+                                surface === "." ||
+                                surface === ",";
+                              const isLowConf = !isPunct && typeof item.confidence === "number" && item.confidence < 0.8;
+                              const isVeryLow = !isPunct && typeof item.confidence === "number" && item.confidence < 0.7;
+                              const isMissing = !item.startTime || !item.endTime;
 
-                            if (isLowConf) {
-                              return (
-                                <span
-                                  key={item.id}
-                                  onClick={() => setEditingSegmentLine(selectedSegment)}
-                                  className={`group relative inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border-2 transition-all cursor-pointer shadow-xs ${isVeryLow
-                                    ? "border-red-600 bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 ring-2 ring-red-500/30 font-extrabold"
-                                    : "border-red-500 bg-red-50/80 dark:bg-red-950/40 text-red-600 dark:text-red-300 ring-2 ring-red-400/20 font-bold"
-                                    }`}
-                                  title={`AWS Transcribe confidence: ${(item.confidence * 100).toFixed(0)}% (Dưới 80% - Nhấp để sửa bằng Kuromoji)`}
-                                >
-                                  <span>{item.surface}</span>
-                                  <span className="text-[10px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900 text-red-800 dark:text-red-200">
-                                    {(item.confidence * 100).toFixed(0)}%
+                              if (isLowConf) {
+                                return (
+                                  <span
+                                    key={item.id}
+                                    onClick={() => setEditingSegmentLine(selectedSegment)}
+                                    className={`group relative inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border-2 transition-all cursor-pointer shadow-xs ${isVeryLow
+                                      ? "border-red-600 bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 ring-2 ring-red-500/30 font-extrabold"
+                                      : "border-red-500 bg-red-50/80 dark:bg-red-950/40 text-red-600 dark:text-red-300 ring-2 ring-red-400/20 font-bold"
+                                      }`}
+                                    title={`AWS Transcribe confidence: ${(item.confidence * 100).toFixed(0)}% (Dưới 80% - Nhấp để sửa bằng Kuromoji)`}
+                                  >
+                                    <span>{surface}</span>
+                                    <span className="text-[10px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900 text-red-800 dark:text-red-200">
+                                      {(item.confidence * 100).toFixed(0)}%
+                                    </span>
                                   </span>
+                                );
+                              }
+
+                              if (isMissing) {
+                                return (
+                                  <span
+                                    key={item.id}
+                                    onClick={() => setTimestampEnforceLine(selectedSegment)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-dashed border-amber-500 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 font-bold cursor-pointer hover:bg-amber-100"
+                                    title="Từ này chưa có timestamp! Nhấp để gán mốc giờ"
+                                  >
+                                    <span>{surface}</span>
+                                    <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 font-bold">
+                                      [⏱️?]
+                                    </span>
+                                  </span>
+                                );
+                              }
+
+                              return (
+                                <span key={item.id} className="px-0.5 py-0.5">
+                                  {surface}
                                 </span>
                               );
-                            }
-
-                            if (isMissing) {
-                              return (
-                                <span
-                                  key={item.id}
-                                  onClick={() => setTimestampEnforceLine(selectedSegment)}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-dashed border-amber-500 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 font-bold cursor-pointer hover:bg-amber-100"
-                                  title="Từ này chưa có timestamp! Nhấp để gán mốc giờ"
-                                >
-                                  <span>{item.surface}</span>
-                                  <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 font-bold">
-                                    [⏱️?]
-                                  </span>
-                                </span>
-                              );
-                            }
-
-                            return (
-                              <span key={item.id} className="px-0.5 py-0.5">
-                                {item.surface}
-                              </span>
-                            );
-                          })
+                            })
                         ) : (
                           <span>{selectedSegment.text}</span>
                         )}
@@ -1239,43 +1257,62 @@ export function CuratorTranscriptDetailView({
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                      {selectedSegment.transcriptItems?.map((it) => {
-                        const isLow = it.confidence < 0.8;
-                        const isVeryLow = it.confidence < 0.7;
-                        const isMissing = !it.startTime || !it.endTime;
+                      {[...(selectedSegment.transcriptItems || [])]
+                        .sort((a, b) => (a.sequence || 0) - (b.sequence || 0))
+                        .map((it) => {
+                          const surface = it.surface || it.text || "";
+                          const isPunct =
+                            it.type?.toLowerCase() === "punctuation" ||
+                            surface === "。" ||
+                            surface === "、" ||
+                            surface === "？" ||
+                            surface === "！" ||
+                            surface === "." ||
+                            surface === ",";
+                          const isLow = !isPunct && typeof it.confidence === "number" && it.confidence < 0.8;
+                          const isVeryLow = !isPunct && typeof it.confidence === "number" && it.confidence < 0.7;
+                          const isMissing = !it.startTime || !it.endTime;
 
-                        return (
-                          <div
-                            key={it.id}
-                            className={`p-2.5 rounded-xl border flex flex-col justify-between space-y-1.5 text-xs ${isLow
-                              ? "border-red-400 bg-red-50/50 dark:bg-red-950/20"
-                              : isMissing
-                                ? "border-amber-400 bg-amber-50/50 dark:bg-amber-950/20"
-                                : "border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0e1720]"
-                              }`}
-                          >
-                            <div className="flex items-center justify-between text-[10px]">
-                              <span className="font-mono text-slate-400">#{it.sequence}</span>
-                              <span
-                                className={`px-1.5 py-0.5 rounded font-bold ${isVeryLow
-                                  ? "bg-red-600 text-white"
-                                  : isLow
-                                    ? "bg-red-500/20 text-red-600 dark:text-red-400"
-                                    : "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                                  }`}
-                              >
-                                {(it.confidence * 100).toFixed(0)}%
-                              </span>
+                          return (
+                            <div
+                              key={it.id}
+                              className={`p-2.5 rounded-xl border flex flex-col justify-between space-y-1.5 text-xs ${isLow
+                                ? "border-red-400 bg-red-50/50 dark:bg-red-950/20"
+                                : isMissing
+                                  ? "border-amber-400 bg-amber-50/50 dark:bg-amber-950/20"
+                                  : isPunct
+                                    ? "border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-[#0e1720]/40 opacity-80"
+                                    : "border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0e1720]"
+                                }`}
+                            >
+                              <div className="flex items-center justify-between text-[10px]">
+                                <span className="font-mono text-slate-400">#{it.sequence}</span>
+                                {isPunct ? (
+                                  <span className="px-1.5 py-0.5 rounded font-mono text-slate-400 bg-slate-200 dark:bg-slate-800 text-[10px]">
+                                    Dấu câu
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded font-bold ${isVeryLow
+                                      ? "bg-red-600 text-white"
+                                      : isLow
+                                        ? "bg-red-500/20 text-red-600 dark:text-red-400"
+                                        : "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                      }`}
+                                  >
+                                    {(it.confidence * 100).toFixed(0)}%
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-bold text-base text-slate-900 dark:text-white">
+                                {surface}
+                              </div>
+                              <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                {it.startTime ? formatDisplayTime(it.startTime) : "Thiếu mốc"}
+                              </div>
                             </div>
-                            <div className="font-bold text-base text-slate-900 dark:text-white">
-                              {it.surface}
-                            </div>
-                            <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                              {it.startTime ? formatDisplayTime(it.startTime) : "Thiếu mốc"}
-                            </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
                     </div>
                   </div>
                 )}

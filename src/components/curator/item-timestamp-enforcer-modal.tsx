@@ -189,8 +189,17 @@ export function ItemTimestampEnforcerModal({
 
             <div className="space-y-2">
               {items.map((item, idx) => {
+                const surface = item.surface || item.text || "";
+                const isPunct =
+                  item.type?.toLowerCase() === "punctuation" ||
+                  surface === "。" ||
+                  surface === "、" ||
+                  surface === "？" ||
+                  surface === "！" ||
+                  surface === "." ||
+                  surface === ",";
                 const isMissing = !item.startTime || !item.endTime;
-                const isLowConfidence = item.confidence < 0.8;
+                const isLowConfidence = !isPunct && typeof item.confidence === "number" && item.confidence < 0.8;
 
                 return (
                   <div
@@ -216,18 +225,24 @@ export function ItemTimestampEnforcerModal({
                           </div>
                         )}
                         <div className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                          <span>{item.surface}</span>
-                          <span
-                            className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                              item.confidence < 0.7
-                                ? "bg-red-600 text-white"
-                                : item.confidence < 0.8
-                                ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
-                                : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                            }`}
-                          >
-                            {(item.confidence * 100).toFixed(0)}%
-                          </span>
+                          <span>{surface}</span>
+                          {isPunct ? (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500">
+                              Dấu câu
+                            </span>
+                          ) : (
+                            <span
+                              className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                                item.confidence < 0.7
+                                  ? "bg-red-600 text-white"
+                                  : item.confidence < 0.8
+                                  ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
+                                  : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                              }`}
+                            >
+                              {(item.confidence * 100).toFixed(0)}%
+                            </span>
+                          )}
                         </div>
                       </div>
 
