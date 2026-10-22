@@ -10,7 +10,6 @@ import {
   Search,
   Filter,
   Layers,
-  Sparkles,
   Video,
   CheckCircle2,
   Clock,
@@ -592,12 +591,11 @@ export default function MyVideosPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("processing")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "processing"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center cursor-pointer ${statusFilter === "processing"
               ? "bg-violet-600 text-white shadow-2xs shadow-violet-600/25"
               : "bg-violet-50 dark:bg-violet-950/30 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800/40 hover:bg-violet-100 dark:hover:bg-violet-900/40"
               }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-violet-500 animate-pulse" />
             <span>AI đang phân tích ({stats.processing})</span>
           </button>
           <button

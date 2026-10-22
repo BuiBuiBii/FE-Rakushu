@@ -100,15 +100,12 @@ export function VideoStatusCard({
           </Link>
         )}
 
-        {/* Overlay Icon for Processing AI */}
+        {/* Overlay Spinner for Processing AI */}
         {isProcessing && (
-          <div className="absolute inset-0 bg-violet-950/35 backdrop-blur-[1px] flex flex-col items-center justify-center text-white gap-1.5 p-2 text-center pointer-events-none">
-            <div className="w-9 h-9 rounded-full bg-violet-600/90 text-white flex items-center justify-center shadow-md border border-violet-300/40">
-              <Sparkles className="w-4 h-4 animate-pulse text-amber-200" />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center text-white pointer-events-none">
+            <div className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center shadow-lg">
+              <Loader2 className="w-5 h-5 animate-spin text-white" />
             </div>
-            <span className="text-[10px] font-bold text-violet-100 tracking-wide uppercase bg-black/50 px-2 py-0.5 rounded-full">
-              AI Analyzing
-            </span>
           </div>
         )}
       </div>
@@ -140,8 +137,7 @@ export function VideoStatusCard({
 
             {/* Status Pills */}
             {isProcessing && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 shadow-2xs animate-pulse">
-                <Sparkles className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 shadow-2xs">
                 <span>AI đang phân tích</span>
               </span>
             )}
@@ -199,10 +195,7 @@ export function VideoStatusCard({
           {isProcessing && (
             <div className="mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-violet-50/90 via-indigo-50/80 to-purple-50/90 dark:from-violet-950/30 dark:via-indigo-950/20 dark:to-purple-950/30 border border-violet-200/90 dark:border-violet-800/40 text-xs space-y-2.5">
               <div className="flex items-center justify-between text-violet-900 dark:text-violet-200 font-bold">
-                <span className="flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400 animate-pulse" />
-                  <span>AI Engine đang nhận diện &amp; phân tích nội dung</span>
-                </span>
+                <span>AI Engine đang nhận diện &amp; phân tích nội dung</span>
                 <span className="text-[10px] font-mono font-bold text-violet-700 dark:text-violet-300 px-2 py-0.5 rounded-md bg-violet-200/70 dark:bg-violet-900/60">
                   {video.processingProgress !== undefined ? `${video.processingProgress}%` : "Đang xử lý"}
                 </span>
@@ -333,8 +326,7 @@ export function VideoStatusCard({
             {/* Nếu đang xử lý AI */}
             {isProcessing && (
               <>
-                <div className="min-h-[40px] px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold text-xs inline-flex items-center gap-1.5 select-none shadow-2xs">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-600 dark:text-violet-400" />
+                <div className="min-h-[40px] px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold text-xs inline-flex items-center select-none shadow-2xs">
                   <span>AI đang phân tích...</span>
                 </div>
                 <button

@@ -21,7 +21,6 @@ import {
   ShieldCheck,
   AlertTriangle,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import { videoApi, profileApi, seriesApi } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
@@ -289,7 +288,7 @@ export default function EditVideoPage() {
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Cập nhật tiêu đề, mô tả, thể loại tuyển chọn và thứ tự trong chuỗi bài giảng cá nhân.
+            Cập nhật tiêu đề, mô tả, thể loại tuyển chọn và thứ tự trong series cá nhân.
           </p>
         </div>
 
@@ -397,7 +396,7 @@ export default function EditVideoPage() {
                 <Tag className="w-3.5 h-3.5" />
               </div>
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Phân loại & Chuỗi bài giảng
+                Phân loại & Series
               </h2>
             </div>
 
@@ -534,7 +533,7 @@ export default function EditVideoPage() {
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-                    <span>Chuỗi bài giảng (Series)</span>
+                    <span>Series</span>
                   </label>
                   <Link
                     href="/my-series"
@@ -782,8 +781,7 @@ export default function EditVideoPage() {
 
                 {isProcessing && (
                   <div className="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 text-xs space-y-1">
-                    <div className="flex items-center gap-1.5 text-violet-700 dark:text-violet-300 font-bold">
-                      <Sparkles className="w-4 h-4 text-violet-600 animate-pulse" />
+                    <div className="text-violet-700 dark:text-violet-300 font-bold">
                       <span>AI đang phân tích phụ đề</span>
                     </div>
                     <p className="text-[11px] text-violet-600/90 dark:text-violet-400 leading-snug">
