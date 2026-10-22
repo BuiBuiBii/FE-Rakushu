@@ -73,6 +73,7 @@ import {
 
 import { CharacterSpeaker, ImitationReadinessStatus, OovCandidate } from "@/types/curator";
 import { updateStoredOovCandidate } from "@/services/curator-mock-data";
+import { CuratorTranscriptDetailView } from "@/components/curator/curator-transcript-detail-view";
 export type { CharacterSpeaker, ImitationReadinessStatus };
 
 // ─── Data Contracts ──────────────────────────────────────────────────────────
@@ -880,7 +881,7 @@ function CuratorStudioWorkspaceContent() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   // Tab state & Studio Workspace Ref for Auto-scroll
-  const [activeTab, setActiveTab] = useState<"info" | "studio">("info");
+  const [activeTab, setActiveTab] = useState<"info" | "studio" | "transcript">("info");
   const [activeMediaSubTab, setActiveMediaSubTab] = useState<"video" | "audio">("video");
   const [isJsonViewerOpen, setIsJsonViewerOpen] = useState(false);
   const [infoStep, setInfoStep] = useState<1 | 2 | 3>(1);
@@ -1197,14 +1198,19 @@ function CuratorStudioWorkspaceContent() {
     }
   }, [loading, video, timestampParam, cues, showToast]);
 
-  // Auto-scroll to studio when tab=studio query parameter is present
+  // Auto-scroll to studio when tab=studio query parameter is present, or tab=transcript
   useEffect(() => {
-    if (!loading && video && tabParam === "studio" && !hasHandledDeepLink.current) {
-      hasHandledDeepLink.current = true;
-      setActiveTab("studio");
-      setTimeout(() => {
-        studioWorkspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 250);
+    if (!loading && video && !hasHandledDeepLink.current) {
+      if (tabParam === "studio") {
+        hasHandledDeepLink.current = true;
+        setActiveTab("studio");
+        setTimeout(() => {
+          studioWorkspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 250);
+      } else if (tabParam === "transcript") {
+        hasHandledDeepLink.current = true;
+        setActiveTab("transcript");
+      }
     }
   }, [loading, video, tabParam]);
 
@@ -1986,6 +1992,16 @@ function CuratorStudioWorkspaceContent() {
           }`}
         >
           🎬 Kiểm định Phụ đề Studio
+        </button>
+        <button
+          onClick={() => setActiveTab("transcript")}
+          className={`flex-1 sm:flex-none text-sm font-semibold px-6 py-3 border-b-2 rounded-t-xl transition-all min-h-[44px] ${
+            activeTab === "transcript"
+              ? "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] font-bold"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40"
+          }`}
+        >
+          📑 Bóc tách Transcript &amp; Cú pháp AI
         </button>
       </div>
 
@@ -3627,6 +3643,20 @@ function CuratorStudioWorkspaceContent() {
           </div>
         </div>
       </div>
+      )}
+
+      {activeTab === "transcript" && (
+        <div className="animate-in fade-in slide-in-from-bottom-2">
+          <CuratorTranscriptDetailView
+            videoId={video?.id || videoId}
+            videoTitle={video?.title}
+            currentVideoTimeSec={currentTime}
+            onJumpToVideoStudioTime={(sec) => {
+              setActiveTab("studio");
+              seekTo(sec);
+            }}
+          />
+        </div>
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════
