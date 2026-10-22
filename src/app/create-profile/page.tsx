@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense, useRef } from "react";
+import React, { useState, useEffect, Suspense, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -22,9 +22,15 @@ import {
   Loader2,
   WifiOff,
   AlertTriangle,
+  Edit3,
 } from "lucide-react";
 import { SetupProfileLevelSelector } from "@/components/profile/setup-profile-level-selector";
-import { CreateProfileInterestsSection } from "@/components/profile/create-profile-interests-section";
+import {
+  CreateProfileInterestsSection,
+  CATEGORIES_WITH_CONTENT,
+  getCategoryColor,
+  isCategorySelected,
+} from "@/components/profile/create-profile-interests-section";
 import { AVATAR_OPTIONS } from "@/services/profile-data";
 import {
   JLPTLevel,
@@ -37,6 +43,7 @@ import {
 import { profileApi, storageApi, getAccessToken } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import { toSlug } from "@/lib/slug";
 
 function CreateProfileContent() {
   const router = useRouter();
@@ -78,7 +85,41 @@ function CreateProfileContent() {
   const [selectedLevelId, setSelectedLevelId] = useState<string>("");
   const [currentLevel, setCurrentLevel] = useState<JLPTLevel>("N5");
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [dailyLearningMinutes, setDailyLearningMinutes] = useState<number>(20);
+  const [sessionDurationMinutes, setSessionDurationMinutes] = useState<number>(10);
   const [isLoadingMasterData, setIsLoadingMasterData] = useState<boolean>(true);
+
+  // Danh sách các thể loại đã chọn để hiển thị trong Profile Header Banner (giống profile-header.tsx)
+  const matchedCategories = useMemo(() => {
+    if (!categories || categories.length === 0) {
+      return CATEGORIES_WITH_CONTENT.filter((cat) => isCategorySelected(cat, selectedInterests)).map((cat) => ({
+        id: cat.id,
+        code: cat.code,
+        slug: cat.code.toLowerCase(),
+        nameVi: cat.nameVi,
+        description: cat.description,
+        badgeColor: cat.badgeColor,
+      }));
+    }
+    return categories
+      .filter((cat) => isCategorySelected(cat, selectedInterests))
+      .map((cat) => {
+        const curated = CATEGORIES_WITH_CONTENT.find(
+          (m) =>
+            (cat.code && m.code.toUpperCase() === cat.code.toUpperCase()) ||
+            (cat.name && m.nameVi.toLowerCase() === cat.name.toLowerCase())
+        );
+        const color = getCategoryColor(cat);
+        return {
+          id: cat.id,
+          code: cat.code,
+          slug: cat.slug || (cat.code ? cat.code.toLowerCase() : toSlug(cat.name || "")),
+          nameVi: cat.name || curated?.nameVi || "Chưa đặt tên",
+          description: cat.description || curated?.description || "",
+          badgeColor: color,
+        };
+      });
+  }, [categories, selectedInterests]);
 
   // Lắng nghe sự kiện mất mạng / có mạng trở lại
   useEffect(() => {
@@ -202,12 +243,12 @@ function CreateProfileContent() {
     fileInputRef.current?.click();
   };
 
-  // Xử lý khi người dùng chọn file ảnh từ máy tính theo quy trình 4 bước Presigned URL S3
-  const handleAvatarFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Xử lý khi người dùng chọn file ảnh từ máy tính (chỉ xem trước, chỉ xin Presigned URL và tải lên S3 khi nhấn hoàn tất hồ sơ)
+  const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Bước 1: Lấy thông tin từ file người dùng chọn trên trình duyệt (file.name, file.type)
+    // Bước 1: Kiểm tra định dạng ảnh hợp lệ
     if (!file.type.startsWith("image/")) {
       showToast("Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, JPEG, WebP)!");
       return;
@@ -219,26 +260,14 @@ function CreateProfileContent() {
       return;
     }
 
+    // Lưu file để upload khi hoàn tất hồ sơ và tạo URL xem trước tức thì
     setSelectedAvatarFile(file);
     const previewUrl = URL.createObjectURL(file);
     setAvatarUrl(previewUrl);
-    setIsUploadingAvatar(true);
-    showToast("⏳ Đang xin Presigned URL và tải ảnh lên Amazon S3...");
+    setAvatarKey(""); // Xóa avatarKey cũ để đảm bảo sẽ upload file này khi ấn Hoàn tất
+    showToast("Đã chọn ảnh đại diện. Ảnh sẽ được tải lên máy chủ khi bạn hoàn tất hồ sơ!");
 
-    try {
-      // Bước 2 & 3: Đẩy trực tiếp file gốc lên S3 qua Presigned URL
-      const { key } = await storageApi.uploadFile(file);
-      setAvatarKey(key);
-
-      showToast("🎉 Tải ảnh đại diện lên Amazon S3 thành công!");
-    } catch (err: unknown) {
-      console.error("Lỗi khi tải ảnh lên S3:", err);
-      const errorMsg = getApiErrorMessage(err, "Không thể tải ảnh lên S3. Vui lòng thử lại!");
-      showToast(`⚠️ ${errorMsg}`);
-    } finally {
-      setIsUploadingAvatar(false);
-      if (e.target) e.target.value = "";
-    }
+    if (e.target) e.target.value = "";
   };
 
   // Chọn trình độ JLPT
@@ -303,9 +332,9 @@ function CreateProfileContent() {
     try {
       let finalAvatarKey = avatarKey;
 
-      // Nếu có file vừa chọn nhưng chưa upload xong key
-      if (selectedAvatarFile && !finalAvatarKey) {
-        showToast("⏳ Đang hoàn tất tải ảnh lên S3...");
+      // Bước 2 & 3: Chỉ khi người dùng ấn hoàn tất hồ sơ mới xin Presigned URL và đẩy file lên S3
+      if (selectedAvatarFile) {
+        showToast("⏳ Đang xin Presigned URL và tải ảnh lên Amazon S3...");
         const { key } = await storageApi.uploadFile(selectedAvatarFile);
         finalAvatarKey = key;
         setAvatarKey(key);
@@ -313,14 +342,16 @@ function CreateProfileContent() {
 
       if (!finalAvatarKey) {
         finalAvatarKey =
-          avatarUrl && !avatarUrl.startsWith("data:") ? avatarUrl : "default_avatar";
+          avatarUrl && !avatarUrl.startsWith("data:") && !avatarUrl.startsWith("blob:")
+            ? avatarUrl
+            : "default_avatar";
       }
 
       // Bước 4: Gọi API tạo hồ sơ với avatarKey lưu vào cơ sở dữ liệu Rakushu
       const payload: CreateProfileRequest = {
         levelId: finalLevelId,
-        dailyLearningMinutes: 20,
-        sessionDurationMinutes: 10,
+        dailyLearningMinutes: dailyLearningMinutes || 20,
+        sessionDurationMinutes: sessionDurationMinutes || 10,
         interests: selectedInterests.map((contentCategoryId, index) => ({
           contentCategoryId,
           priority: index + 1,
@@ -473,21 +504,26 @@ function CreateProfileContent() {
         </div>
       </div>
 
-      {/* 2. Profile Header Banner - Thiết kế chuẩn theo layout ProfileHeader của Rakushu */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#5B8267]/10 via-[#2E90D9]/10 to-[#E8A33D]/10 dark:from-slate-850 dark:via-slate-850 dark:to-slate-900 border border-[#5B8267]/20 dark:border-slate-750 p-6 sm:p-8 shadow-xs">
-        {/* Decorative ambient blurred orbs */}
-        <div className="absolute -top-14 -right-14 w-52 h-52 bg-[#5B8267]/15 dark:bg-[#5B8267]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-[#2E90D9]/15 dark:bg-[#2E90D9]/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute top-1/2 left-1/3 w-36 h-36 bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none" />
+      {/* 2. Profile Header Banner - Thiết kế chuẩn theo layout ProfileHeader của trang Profile */}
+      <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
+        {/* Góc trên cùng bên phải: Badge Subscription / Plan */}
+        <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
+          <span
+            className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 text-xs font-bold tracking-wider shadow-2xs select-none"
+            title="Gói thành viên tân thủ"
+          >
+            FREE
+          </span>
+        </div>
 
         <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
-          {/* Cột trái: Avatar + Tải ảnh từ máy tính + Badge Level */}
+          {/* Cột trái: Avatar + Level badge + Nút tải ảnh / chọn ảnh mẫu */}
           <div className="flex flex-col items-center gap-2.5 shrink-0 mx-auto md:mx-0">
             {/* Input file ẩn dùng để tải ảnh đại diện */}
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/jpg,image/webp"
               onChange={handleAvatarFileUpload}
               className="hidden"
             />
@@ -496,94 +532,127 @@ function CreateProfileContent() {
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-2 ring-[#5B8267]/40 bg-white dark:bg-slate-800 relative">
                 <img
                   src={avatarUrl}
-                  alt={name}
+                  alt={name || "Học viên"}
                   className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = AVATAR_OPTIONS[0];
+                  }}
                 />
                 <button
                   type="button"
                   onClick={handleTriggerUpload}
-                  disabled={isUploadingAvatar}
-                  className="absolute inset-0 bg-black/45 hover:bg-black/60 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer opacity-90 hover:opacity-100 disabled:cursor-not-allowed"
+                  className="absolute inset-0 bg-black/50 hover:bg-black/65 text-white flex flex-col items-center justify-center gap-1 transition-all cursor-pointer backdrop-blur-[1px]"
                   title="Bấm để tải ảnh đại diện từ máy tính"
                 >
-                  {isUploadingAvatar ? (
-                    <Loader2 className="w-5 h-5 animate-spin text-white" />
-                  ) : (
-                    <Camera className="w-5 h-5" />
-                  )}
+                  <Camera className="w-5 h-5 text-emerald-300" />
                   <span className="text-[10px] font-extrabold tracking-wide">
-                    {isUploadingAvatar ? "Đang tải..." : "Tải ảnh"}
+                    Chọn ảnh
                   </span>
                 </button>
               </div>
 
-              {/* JLPT Level Badge */}
+              {/* JLPT Level Badge - Cam mật ong (#E8A33D) */}
               <div
                 className="absolute -bottom-1 -right-1 px-2.5 py-0.5 rounded-full bg-[#E8A33D] text-white border-2 border-white dark:border-slate-800 font-black text-xs shadow-xs flex items-center gap-1"
-                title={`Trình độ khởi điểm: ${currentLevel}`}
+                title={`Trình độ khởi điểm: JLPT ${currentLevel}`}
               >
                 <span>{currentLevel}</span>
               </div>
             </div>
 
-            {/* Nút tải ảnh lên từ máy tính */}
-            <button
-              type="button"
-              onClick={handleTriggerUpload}
-              disabled={isUploadingAvatar}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 dark:bg-slate-800/95 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold border border-slate-300 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Chọn file hình ảnh từ thiết bị của bạn"
-            >
-              {isUploadingAvatar ? (
-                <Loader2 className="w-3 h-3 animate-spin text-[#5B8267]" />
-              ) : (
-                <Upload className="w-3 h-3 text-[#5B8267]" />
-              )}
-              <span>{isUploadingAvatar ? "Đang tải lên S3..." : "Tải ảnh từ máy"}</span>
-            </button>
+            {/* Cung cấp nút Tải ảnh từ máy và nút chọn ảnh mẫu */}
+            <div className="flex flex-col items-center gap-1.5 w-full">
+              <button
+                type="button"
+                onClick={handleTriggerUpload}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#5B8267] hover:bg-[#4a6b54] text-white font-bold text-[11px] shadow-xs transition-all active:scale-95 cursor-pointer"
+                title="Chọn file hình ảnh từ thiết bị của bạn"
+              >
+                <Upload className="w-3 h-3" />
+                <span>Tải ảnh lên</span>
+              </button>
 
-            {/* Danh sách avatar mẫu */}
-            <div className="flex items-center gap-1.5 mt-1" title="Hoặc chọn nhanh ảnh đại diện mẫu">
-              {AVATAR_OPTIONS.map((opt, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setAvatarUrl(opt);
-                    setAvatarKey(opt);
-                    setSelectedAvatarFile(null);
-                  }}
-                  className={cn(
-                    "w-6 h-6 rounded-full overflow-hidden border transition-all cursor-pointer",
-                    avatarUrl === opt
-                      ? "ring-2 ring-[#5B8267] border-white scale-110 shadow-xs"
-                      : "opacity-60 hover:opacity-100 border-slate-300 dark:border-slate-600"
-                  )}
-                  title={`Chọn avatar mẫu ${idx + 1}`}
-                >
-                  <img src={opt} alt="" className="w-full h-full object-cover" />
-                </button>
-              ))}
+              {/* Danh sách avatar mẫu */}
+              <div className="flex items-center gap-1.5 mt-0.5" title="Hoặc chọn nhanh ảnh đại diện mẫu">
+                {AVATAR_OPTIONS.map((opt, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setAvatarUrl(opt);
+                      setAvatarKey(opt);
+                      setSelectedAvatarFile(null);
+                    }}
+                    className={cn(
+                      "w-6 h-6 rounded-full overflow-hidden border transition-all cursor-pointer",
+                      avatarUrl === opt
+                        ? "ring-2 ring-[#5B8267] border-white scale-110 shadow-xs"
+                        : "opacity-60 hover:opacity-100 border-slate-300 dark:border-slate-600"
+                    )}
+                    title={`Chọn avatar mẫu ${idx + 1}`}
+                  >
+                    <img src={opt} alt="" className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Cột phải: Họ và tên học viên (Mặc định lấy từ tài khoản đã đăng ký) */}
-          <div className="flex-1 min-w-0 w-full flex flex-col justify-center text-center md:text-left py-2">
-            <div className="space-y-1.5 max-w-md mx-auto md:mx-0">
-              <label className="text-xs font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 justify-center md:justify-start">
-                <User className="w-3.5 h-3.5" />
-                <span>Họ và tên học viên</span>
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Nhập họ và tên..."
-                className="w-full sm:w-96 px-4 py-2.5 rounded-2xl border-2 border-[#5B8267]/60 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-xs"
-              />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Tên hiển thị mặc định từ tài khoản đăng ký của bạn.
-              </p>
+          {/* Đường kẻ phân cách kế bên Avatar (chuẩn profile-header.tsx) */}
+          <div className="w-full md:w-px h-px md:h-auto md:self-stretch bg-slate-200 dark:bg-slate-800 shrink-0" />
+
+          {/* Cột phải: Toàn bộ phần bên phải Avatar - Gồm Tên và Badges thể loại nội dung */}
+          <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
+            <div className="space-y-3 flex-1 w-full text-center md:text-left">
+              <div className="sm:pr-24">
+                <label className="text-[11px] font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1 mb-1 justify-center md:justify-start">
+                  <Edit3 className="w-3 h-3" />
+                  <span>Họ và tên học viên</span>
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full sm:w-80 px-3.5 py-1.5 rounded-xl border-2 border-[#5B8267] bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-black text-lg focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 shadow-xs"
+                  placeholder="Nhập họ và tên..."
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Tên hiển thị mặc định từ tài khoản đăng ký của bạn.
+                </p>
+              </div>
+
+              {/* Đường kẻ riêng để chữ Sở thích và để các badge ở dưới */}
+              <div className="w-full pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-left">
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-200 text-center md:text-left">
+                  Sở thích
+                </h3>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5 justify-center md:justify-start">
+                  {matchedCategories.length > 0 ? (
+                    matchedCategories.map((cat) => {
+                      const slugText = (cat.slug || cat.code || "").startsWith("#")
+                        ? (cat.slug || cat.code)
+                        : `#${cat.slug || cat.code}`;
+                      return (
+                        <span
+                          key={cat.id}
+                          className="inline-flex items-center px-3 py-1 rounded-xl text-xs font-bold text-white shadow-xs select-none"
+                          style={{
+                            backgroundColor: cat.badgeColor,
+                          }}
+                          title={`${cat.nameVi} - ${cat.description}`}
+                        >
+                          {slugText}
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <span className="text-xs text-slate-400 italic">Chưa chọn thể loại nào</span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-400 italic pt-0.5 text-center md:text-left">
+                  💡 Bạn có thể chọn hoặc bỏ chọn thể loại trực tiếp ở mục &quot;2. Sở thích nội dung học tập&quot; bên dưới.
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -595,16 +664,20 @@ function CreateProfileContent() {
         onSelectLevel={handleSelectLevel}
       />
 
-      {/* 4. Mục 2: Sở thích nội dung & Video theo thể loại - Thiết kế riêng cho trang tạo Profile */}
+      {/* 4. Mục 2: Sở thích nội dung & Nhịp độ học tập - Thiết kế đồng bộ chuẩn với trang Profile */}
       <CreateProfileInterestsSection
         categories={categories}
         selectedInterests={selectedInterests}
         onToggleInterest={handleToggleInterest}
+        dailyLearningMinutes={dailyLearningMinutes}
+        sessionDurationMinutes={sessionDurationMinutes}
+        onDailyLearningMinutesChange={setDailyLearningMinutes}
+        onSessionDurationMinutesChange={setSessionDurationMinutes}
       />
 
       {/* 5. Sticky Bottom Action Bar - Nút hoàn tất tạo profile */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-3.5 px-4 sm:px-8 shadow-xl">
-        <div className="max-w-7xl mx-auto flex items-center justify-end">
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-3.5 px-4 sm:px-6 lg:px-8 xl:px-10 shadow-xl">
+        <div className="w-full flex items-center justify-end">
           <button
             type="button"
             onClick={handleCompleteProfile}

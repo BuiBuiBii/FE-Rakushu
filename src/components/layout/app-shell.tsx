@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (pathname.startsWith("/create-profile")) {
       return (
         <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
             {children}
           </main>
           <ThemeToggle />
