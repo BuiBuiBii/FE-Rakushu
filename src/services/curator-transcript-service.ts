@@ -248,6 +248,75 @@ export function loadDraftFromLocalStorage(videoId: string): TranscriptLineDetail
 }
 
 /**
+ * Thêm một Segment mới vào danh sách (chèn sau một phân đoạn cụ thể hoặc vào cuối)
+ */
+export async function createTranscriptSegment(
+  segmentData: Omit<TranscriptLineDetail, "id" | "sequence"> & {
+    id?: string;
+    sequence?: number;
+    insertAfterId?: string;
+  }
+): Promise<TranscriptLineDetail> {
+  const newId = segmentData.id || `seg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  let insertIndex = runtimeTranscriptItems.length;
+  if (segmentData.insertAfterId) {
+    const foundIdx = runtimeTranscriptItems.findIndex((it) => it.id === segmentData.insertAfterId);
+    if (foundIdx !== -1) {
+      insertIndex = foundIdx + 1;
+    }
+  }
+
+  const newSegment: TranscriptLineDetail = {
+    id: newId,
+    sequence: insertIndex + 1,
+    startTime: segmentData.startTime,
+    endTime: segmentData.endTime,
+    text: segmentData.text,
+    transcriptSpeaker: segmentData.transcriptSpeaker || {
+      speakerLabel: "spk_0",
+      id: null,
+      name: null,
+      japaneseName: null,
+      themeColor: "#5B8267",
+      avatarKey: null,
+      description: null,
+    },
+    subtitle: segmentData.subtitle || null,
+    learningUnits: segmentData.learningUnits || [],
+    transcriptItems: segmentData.transcriptItems || [],
+    bunsetsus: segmentData.bunsetsus || [],
+  };
+
+  runtimeTranscriptItems.splice(insertIndex, 0, newSegment);
+
+  // Đánh lại sequence theo đúng thứ tự
+  runtimeTranscriptItems = runtimeTranscriptItems.map((item, idx) => ({
+    ...item,
+    sequence: idx + 1,
+  }));
+
+  return runtimeTranscriptItems.find((it) => it.id === newId) || newSegment;
+}
+
+/**
+ * Xoá một Segment khỏi danh sách và đánh số lại sequence
+ */
+export async function deleteTranscriptSegment(lineId: string): Promise<boolean> {
+  const initialLength = runtimeTranscriptItems.length;
+  runtimeTranscriptItems = runtimeTranscriptItems.filter((item) => item.id !== lineId);
+
+  if (runtimeTranscriptItems.length !== initialLength) {
+    runtimeTranscriptItems = runtimeTranscriptItems.map((item, idx) => ({
+      ...item,
+      sequence: idx + 1,
+    }));
+    return true;
+  }
+  return false;
+}
+
+/**
  * Đặt lại dữ liệu về ban đầu (phục vụ test)
  */
 export function resetTranscriptMockData(videoId?: string): void {
@@ -260,3 +329,4 @@ export function resetTranscriptMockData(videoId?: string): void {
     }
   }
 }
+

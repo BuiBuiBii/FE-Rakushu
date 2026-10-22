@@ -33,6 +33,8 @@ import {
   BookmarkPlus,
   AlertTriangle,
   ShieldAlert,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import {
   TranscriptDetailResponse,
@@ -48,13 +50,20 @@ import {
   updateTranscriptSubtitle,
   updateTranscriptSpeaker,
   updateSegmentContent,
+  createTranscriptSegment,
+  deleteTranscriptSegment,
   formatTimeSpanDisplay,
   USE_REAL_BACKEND_API,
   API_BASE_URL,
 } from "@/services/curator-transcript-service";
 import { SegmentKuromojiEditorModal } from "@/components/curator/segment-kuromoji-editor-modal";
 import { ItemTimestampEnforcerModal } from "@/components/curator/item-timestamp-enforcer-modal";
-import { formatDisplayTime } from "@/services/kuromoji-service";
+import { CreateSegmentKuromojiModal } from "@/components/curator/create-segment-kuromoji-modal";
+import {
+  formatDisplayTime,
+  timeSpanToSeconds,
+  secondsToTimeSpan,
+} from "@/services/kuromoji-service";
 
 interface CuratorTranscriptDetailViewProps {
   videoId: string;
@@ -86,6 +95,10 @@ export function CuratorTranscriptDetailView({
   // ─── Modals State ─────────────────────────────────────────────────────────
   const [editingSegmentLine, setEditingSegmentLine] = useState<TranscriptLineDetail | null>(null);
   const [timestampEnforceLine, setTimestampEnforceLine] = useState<TranscriptLineDetail | null>(null);
+  const [isCreateSegmentOpen, setIsCreateSegmentOpen] = useState(false);
+  const [createInsertAfterId, setCreateInsertAfterId] = useState<string | undefined>(undefined);
+  const [createInsertAfterSequence, setCreateInsertAfterSequence] = useState<number | undefined>(undefined);
+  const [deletingSegment, setDeletingSegment] = useState<TranscriptLineDetail | null>(null);
 
   // ─── Inline Edit Subtitle State ───────────────────────────────────────────
   const [editingSubtitleId, setEditingSubtitleId] = useState<string | null>(null);
@@ -327,6 +340,91 @@ export function CuratorTranscriptDetailView({
       showToast("✓ Đã gán đầy đủ Timestamp cho tất cả các từ trong Segment!");
     } catch {
       showToast("Lỗi khi lưu timestamp");
+    }
+  };
+
+  // ─── Create & Delete Segment Handlers ─────────────────────────────────────
+  const handleOpenCreateSegment = (insertAfter?: TranscriptLineDetail) => {
+    setCreateInsertAfterId(insertAfter?.id);
+    setCreateInsertAfterSequence(insertAfter?.sequence);
+    setIsCreateSegmentOpen(true);
+  };
+
+  const handleCreateSegment = async (newSegmentData: {
+    text: string;
+    subtitleText: string;
+    startTime: string;
+    endTime: string;
+    speaker: TranscriptSpeaker;
+    transcriptItems: TranscriptItem[];
+    bunsetsus: TranscriptBunsetsu[];
+    learningUnits: TranscriptLearningUnit[];
+    insertAfterId?: string;
+  }) => {
+    try {
+      const created = await createTranscriptSegment({
+        startTime: newSegmentData.startTime,
+        endTime: newSegmentData.endTime,
+        text: newSegmentData.text,
+        transcriptSpeaker: newSegmentData.speaker,
+        subtitle: newSegmentData.subtitleText
+          ? {
+            id: `sub-${Date.now()}`,
+            sequence: 0,
+            languageCode: "VN",
+            text: newSegmentData.subtitleText,
+          }
+          : null,
+        transcriptItems: newSegmentData.transcriptItems,
+        bunsetsus: newSegmentData.bunsetsus,
+        learningUnits: newSegmentData.learningUnits,
+        insertAfterId: newSegmentData.insertAfterId,
+      });
+
+      setItems((prev) => {
+        let insertIndex = prev.length;
+        if (newSegmentData.insertAfterId) {
+          const idx = prev.findIndex((it) => it.id === newSegmentData.insertAfterId);
+          if (idx !== -1) insertIndex = idx + 1;
+        }
+        const updated = [...prev];
+        updated.splice(insertIndex, 0, created);
+        return updated.map((item, idx) => ({ ...item, sequence: idx + 1 }));
+      });
+
+      setSelectedSegmentId(created.id);
+      setIsCreateSegmentOpen(false);
+      showToast(`✓ Đã thêm phân đoạn #${created.sequence} thành công bằng Kuromoji!`);
+    } catch (err) {
+      console.error("Lỗi tạo phân đoạn:", err);
+      showToast("Lỗi khi thêm phân đoạn mới");
+    }
+  };
+
+  const handleDeleteSegmentConfirm = async () => {
+    if (!deletingSegment) return;
+    try {
+      const segmentToDeleteId = deletingSegment.id;
+      const sequenceNum = deletingSegment.sequence;
+
+      await deleteTranscriptSegment(segmentToDeleteId);
+
+      setItems((prev) => {
+        const remaining = prev.filter((it) => it.id !== segmentToDeleteId);
+        return remaining.map((it, idx) => ({ ...it, sequence: idx + 1 }));
+      });
+
+      // Nếu phân đoạn đang chọn bị xoá, chọn phân đoạn khác
+      if (selectedSegmentId === segmentToDeleteId) {
+        const remaining = items.filter((it) => it.id !== segmentToDeleteId);
+        setSelectedSegmentId(remaining[0]?.id || null);
+      }
+
+      setDeletingSegment(null);
+      showToast(`✓ Đã xoá phân đoạn #${sequenceNum} thành công!`);
+    } catch (err) {
+      console.error("Lỗi xoá phân đoạn:", err);
+      showToast("Lỗi khi xoá phân đoạn");
     }
   };
 
@@ -699,6 +797,22 @@ export function CuratorTranscriptDetailView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* ── LEFT COLUMN: Segment Master List (~38% width) ── */}
           <div className="lg:col-span-5 xl:col-span-4 space-y-2 max-h-[720px] overflow-y-auto pr-1">
+            {/* Action Bar for Segments List: Count + Add Button */}
+            <div className="flex items-center justify-between px-1 pb-1">
+              <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Danh sách câu thoại ({filteredItems.length})
+              </div>
+              <button
+                type="button"
+                onClick={() => handleOpenCreateSegment(selectedSegment || undefined)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#2d5638] text-white hover:bg-[#22442c] transition-all cursor-pointer shadow-2xs"
+                title="Thêm câu thoại mới sử dụng Kuromoji"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm segment</span>
+              </button>
+            </div>
+
             {filteredItems.map((line) => {
               const isSelected = selectedSegment?.id === line.id;
               const hasLowConf = line.transcriptItems?.some((it) => it.confidence < 0.8);
@@ -710,7 +824,7 @@ export function CuratorTranscriptDetailView({
                 <div
                   key={line.id}
                   onClick={() => setSelectedSegmentId(line.id)}
-                  className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 text-left ${isSelected
+                  className={`group p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 text-left ${isSelected
                     ? "border-l-4 border-l-[#2d5638] dark:border-l-[#5B8267] bg-white dark:bg-[#151f28] border-slate-300 dark:border-slate-700 shadow-xs"
                     : "border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-[#151f28]/70 hover:bg-white dark:hover:bg-[#151f28] hover:border-slate-300 dark:hover:border-slate-700"
                     }`}
@@ -734,8 +848,19 @@ export function CuratorTranscriptDetailView({
                     </div>
                   </div>
 
-                  {/* Warning Indicator Dots */}
+                  {/* Warning Indicator Dots & Delete on Hover */}
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeletingSegment(line);
+                      }}
+                      className="p-1 rounded-md text-slate-300 dark:text-slate-600 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 opacity-0 group-hover:opacity-100 transition-all"
+                      title="Xoá câu thoại này"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                     {hasMissingTs && (
                       <span
                         className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"
@@ -745,7 +870,7 @@ export function CuratorTranscriptDetailView({
                     {hasLowConf && (
                       <span
                         className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"
-                        title="Có từ dưới 80% độ tin cậy AWS Transcribe"
+                        title="Có từ dưới 80% độ tin cậy"
                       />
                     )}
                   </div>
@@ -823,8 +948,30 @@ export function CuratorTranscriptDetailView({
                     )}
                   </div>
 
-                  {/* Segment ID */}
-                  <div className="flex items-center gap-2">
+                  {/* Segment Actions & ID */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {/* Insert after button */}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenCreateSegment(selectedSegment)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#5B8267] hover:text-[#5B8267] transition-colors shadow-2xs cursor-pointer"
+                      title="Chèn câu thoại mới ngay sau phân đoạn này"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Chèn sau</span>
+                    </button>
+
+                    {/* Delete Segment Button */}
+                    <button
+                      type="button"
+                      onClick={() => setDeletingSegment(selectedSegment)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-red-200 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/40 transition-colors shadow-2xs cursor-pointer"
+                      title="Xoá câu thoại này"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xoá</span>
+                    </button>
+
                     <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
                       {selectedSegment.id}
                     </span>
@@ -1464,6 +1611,78 @@ export function CuratorTranscriptDetailView({
           onJumpToTime={onJumpToVideoStudioTime}
           currentVideoTimeSec={currentVideoTimeSec}
         />
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          MODAL: CREATE NEW SEGMENT USING KUROMOJI
+      ═══════════════════════════════════════════════════════════════════════ */}
+      {isCreateSegmentOpen && (
+        <CreateSegmentKuromojiModal
+          isOpen={isCreateSegmentOpen}
+          onClose={() => setIsCreateSegmentOpen(false)}
+          onSave={handleCreateSegment}
+          availableSpeakers={availableSpeakers}
+          defaultStartTime={selectedSegment ? selectedSegment.endTime : "00:00:00.0000000"}
+          defaultEndTime={
+            selectedSegment
+              ? secondsToTimeSpan(timeSpanToSeconds(selectedSegment.endTime) + 3)
+              : "00:00:03.0000000"
+          }
+          insertAfterId={createInsertAfterId}
+          insertAfterSequence={createInsertAfterSequence}
+        />
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          MODAL: CONFIRM DELETE SEGMENT
+      ═══════════════════════════════════════════════════════════════════════ */}
+      {deletingSegment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Xác nhận xoá phân đoạn #{deletingSegment.sequence}?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Thao tác này sẽ xoá câu thoại và toàn bộ từ tố, Bunsetsu liên quan.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+              <div className="font-bold text-sm text-slate-900 dark:text-white">
+                {deletingSegment.text}
+              </div>
+              {deletingSegment.subtitle?.text && (
+                <div className="text-slate-500 dark:text-slate-400">
+                  {deletingSegment.subtitle.text}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingSegment(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteSegmentConfirm}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-2xs cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Xác nhận xoá</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
