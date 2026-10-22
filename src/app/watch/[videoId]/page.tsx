@@ -4,13 +4,17 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MOCK_WATCH_VIDEO } from "@/services/watch-data";
-import { WordToken, WatchTabType } from "@/types/watch";
+import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { cn } from "@/lib/utils";
 import { videoApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
+import {
+  fetchLearnerTranscript,
+  mapLearnerTranscriptToSubtitleItems,
+} from "@/services/learner-transcript-service";
 
 interface WatchPageProps {
   params: {
@@ -22,10 +26,11 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isCinematic, setIsCinematic] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2"); // Default active: 05:34
+  const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2");
   const [selectedToken, setSelectedToken] = useState<WordToken | null>(null);
   const [activeTab, setActiveTab] = useState<WatchTabType>("transcript");
   const [realVideo, setRealVideo] = useState<LearnerVideoItem | null>(null);
+  const [transcriptSubtitles, setTranscriptSubtitles] = useState<SubtitleItem[]>([]);
 
   // Fetch real video from backend API if available
   useEffect(() => {
@@ -42,6 +47,31 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           console.warn("Không thể tải chi tiết video từ API:", err);
         });
     }
+    return () => {
+      isMounted = false;
+    };
+  }, [params.videoId]);
+
+  // Fetch Learner Transcript endpoint: GET /api/videos/{videoId}/transcript/learning
+  useEffect(() => {
+    let isMounted = true;
+    fetchLearnerTranscript(params.videoId)
+      .then((res) => {
+        if (isMounted && res.items && res.items.length > 0) {
+          const mapped = mapLearnerTranscriptToSubtitleItems(res.items);
+          setTranscriptSubtitles(mapped);
+          // Ưu tiên chọn câu số 4 (chứa Keigo từ mock-transcript-learning.json) hoặc câu đầu tiên
+          const line4 = mapped.find((s) => s.sequence === 4);
+          if (line4) {
+            setActiveSubtitleId(line4.id);
+          } else if (mapped[0]) {
+            setActiveSubtitleId(mapped[0].id);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn("Không thể tải transcript học tập:", err);
+      });
     return () => {
       isMounted = false;
     };
@@ -70,6 +100,12 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     };
   }, [realVideo]);
 
+  // Danh sách phụ đề đang kích hoạt: Ưu tiên dữ liệu transcript học tập (20 câu kèm đơn vị học tập)
+  const activeSubtitles = useMemo(() => {
+    if (transcriptSubtitles.length > 0) return transcriptSubtitles;
+    return video.subtitles;
+  }, [transcriptSubtitles, video.subtitles]);
+
   // Gentle initial skeleton load transition
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -81,10 +117,10 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   // Currently active subtitle item based on activeSubtitleId
   const currentSubtitle = useMemo(() => {
     return (
-      video.subtitles.find((sub) => sub.id === activeSubtitleId) ||
-      video.subtitles[0]
+      activeSubtitles.find((sub) => sub.id === activeSubtitleId) ||
+      activeSubtitles[0]
     );
-  }, [video.subtitles, activeSubtitleId]);
+  }, [activeSubtitles, activeSubtitleId]);
 
   const handleSeekSubtitle = (timeInSeconds: number, subtitleId: string) => {
     setActiveSubtitleId(subtitleId);
@@ -105,26 +141,26 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         setIsCinematic((prev) => !prev);
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        const currentIndex = video.subtitles.findIndex(
+        const currentIndex = activeSubtitles.findIndex(
           (s) => s.id === activeSubtitleId
         );
-        if (currentIndex < video.subtitles.length - 1) {
-          setActiveSubtitleId(video.subtitles[currentIndex + 1].id);
+        if (currentIndex < activeSubtitles.length - 1) {
+          setActiveSubtitleId(activeSubtitles[currentIndex + 1].id);
         }
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        const currentIndex = video.subtitles.findIndex(
+        const currentIndex = activeSubtitles.findIndex(
           (s) => s.id === activeSubtitleId
         );
         if (currentIndex > 0) {
-          setActiveSubtitleId(video.subtitles[currentIndex - 1].id);
+          setActiveSubtitleId(activeSubtitles[currentIndex - 1].id);
         }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [video.subtitles, activeSubtitleId]);
+  }, [activeSubtitles, activeSubtitleId]);
 
   if (isLoading) {
     return (
@@ -257,12 +293,16 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
         {/* Right Section: Contextual Learning Panel (Behind dark overlay in cinematic mode) */}
         <ContextualPanel
-          subtitles={video.subtitles}
+          subtitles={activeSubtitles}
           activeSubtitleId={activeSubtitleId}
           onSeekSubtitle={handleSeekSubtitle}
           selectedToken={selectedToken}
           activeTab={activeTab}
           onTabChange={setActiveTab}
+          onSelectToken={(token) => {
+            setSelectedToken(token);
+            setActiveTab("notes");
+          }}
         />
       </div>
 

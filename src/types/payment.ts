@@ -1,14 +1,15 @@
 export type PaymentStep = "plan" | "payment" | "confirm";
 
-export type PaymentMethodType = "vnpay" | "vietqr" | "momo";
+export type PaymentMethodType = "vnpay" | "vietqr" | "momo" | "sepay";
 
 export interface PaymentMethodOption {
   id: PaymentMethodType;
   title: string;
   subtitle: string;
   badge?: string;
-  badgeType?: "success" | "neutral";
+  badgeType?: "success" | "neutral" | "warning";
   feeLabel: string;
+  disabled?: boolean;
 }
 
 export interface VoucherCode {

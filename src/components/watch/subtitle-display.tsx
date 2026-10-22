@@ -31,34 +31,43 @@ export function SubtitleDisplay({
           const isSelected = selectedTokenId
             ? token.id === selectedTokenId
             : index === 0;
+          const isLearningUnit = !!token.collection || !!token.meaning;
 
           return (
             <button
               type="button"
               key={token.id}
               onClick={() => onSelectToken?.(token)}
-              className="inline-flex flex-col items-center group cursor-pointer focus:outline-none transition-transform active:scale-95"
-              title={`Nhấp để tra cứu chi tiết "${token.kanji}" ở bảng bên phải`}
+              className="inline-flex flex-col items-center group cursor-pointer focus:outline-none transition-transform active:scale-95 relative"
+              title={
+                token.meaning
+                  ? `[${token.collection || "Từ vựng"}] ${token.kanji}: ${token.meaning}`
+                  : `Nhấp để tra cứu "${token.kanji}"`
+              }
             >
-              {/* Furigana Reading (Aligned Baseline) */}
+              {/* Furigana Reading or Type badge */}
               <span
                 className={cn(
-                  "h-4 flex items-center justify-center font-japanese text-[11px] font-medium tracking-tight mb-0.5 transition-colors select-none",
+                  "h-4 flex items-center justify-center font-japanese text-[10px] font-medium tracking-tight mb-0.5 transition-colors select-none",
                   isSelected
                     ? "text-[#c7dccd] font-semibold"
-                    : "text-slate-300 group-hover:text-[#c7dccd]"
+                    : isLearningUnit
+                      ? "text-emerald-300 group-hover:text-emerald-200 font-semibold"
+                      : "text-slate-300 group-hover:text-[#c7dccd]"
                 )}
               >
-                {token.furigana || "\u00A0"}
+                {token.furigana || (isLearningUnit && token.type ? token.type : "\u00A0")}
               </span>
 
-              {/* Kanji / Japanese Word Text - Gạch chân màu 🟢 Xanh matcha (#5B8267) */}
+              {/* Kanji / Japanese Word Text */}
               <span
                 className={cn(
                   "font-japanese text-xl sm:text-2xl font-bold tracking-wide transition-all pb-1 border-b-2",
                   isSelected
                     ? "text-white border-[#5B8267]"
-                    : "text-white/95 border-transparent hover:border-[#5B8267]/50 group-hover:text-white"
+                    : isLearningUnit
+                      ? "text-white border-b-2 border-dashed border-emerald-400 hover:border-emerald-300"
+                      : "text-white/95 border-transparent hover:border-[#5B8267]/50 group-hover:text-white"
                 )}
               >
                 {token.kanji}

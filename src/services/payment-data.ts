@@ -10,12 +10,13 @@ export const PAYMENT_METHODS: PaymentMethodOption[] = [
     feeLabel: "Miễn phí",
   },
   {
-    id: "momo",
-    title: "Ví điện tử MoMo",
-    subtitle: "Quét mã QR thanh toán nhanh qua ứng dụng Ví MoMo trên điện thoại",
-    badge: "Phổ biến",
+    id: "sepay",
+    title: "Cổng thanh toán SePay",
+    subtitle: "Chuyển khoản ngân hàng tự động quét mã QR qua SePay Open Banking",
+    badge: "Sắp tới",
     badgeType: "neutral",
     feeLabel: "Miễn phí",
+    disabled: true,
   },
 ];
 
