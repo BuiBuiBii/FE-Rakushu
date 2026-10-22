@@ -47,7 +47,10 @@ export function formatTimeSpanDisplay(timeSpan: string): string {
 // ============================================================================
 // MOCK DATA: 20 Segments nạp từ file tĩnh src/data/mock-transcripts.json
 // ============================================================================
-export const MOCK_TRANSCRIPT_ITEMS: TranscriptLineDetail[] = mockTranscriptsData as unknown as TranscriptLineDetail[];
+const rawData = mockTranscriptsData as any;
+export const MOCK_TRANSCRIPT_ITEMS: TranscriptLineDetail[] = Array.isArray(rawData)
+  ? (rawData as TranscriptLineDetail[])
+  : (rawData?.items as TranscriptLineDetail[]) || [];
 
 // In-memory cache for dynamic updates during session
 let runtimeTranscriptItems = [...MOCK_TRANSCRIPT_ITEMS];

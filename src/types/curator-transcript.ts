@@ -81,12 +81,43 @@ export interface TranscriptItem {
  */
 export interface TranscriptLearningUnit {
   id: string;
-  tokenSurface: string;
+  tokenSurface?: string;
   reading?: string;
-  meaningVi: string;
-  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1";
+  meaningVi?: string;
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
   pos?: string;
   isApproved?: boolean;
+  knowledgeUnit?: {
+    id: string;
+    knowledgeType?: string;
+    sourceType?: string;
+    proficiencyLevel?: string;
+    expression?: string;
+    reading?: string;
+    audioKey?: string | null;
+    isActive?: boolean;
+    knowledgeCollection?: {
+      id: string;
+      scope?: string;
+      type?: string;
+      name?: string;
+      description?: string;
+    };
+  };
+  knowledgeMeaning?: {
+    id: string;
+    sortOrder?: number;
+    meaning?: string;
+    japaneseMeaning?: string;
+    description?: string;
+    alternativeMeaningCount?: number;
+    alternativeMeanings?: any[];
+  };
+  startIndex?: number;
+  endIndex?: number;
+  detectionMethod?: string;
+  confidence?: number;
+  isReviewed?: boolean;
 }
 
 /**
