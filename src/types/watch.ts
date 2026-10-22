@@ -1,3 +1,5 @@
+import { LearnerLearningUnit, LearnerSpeaker } from "./learner-transcript";
+
 export interface WordToken {
   id: string;
   kanji: string;
@@ -6,17 +8,24 @@ export interface WordToken {
   meaning?: string;
   partOfSpeech?: string;
   sinoVietnamese?: string; // Âm Hán Việt (e.g. KINH ĐÔ, TRUYỀN THỐNG)
-  jlpt?: string; // Cấp độ JLPT (e.g. N5, N4)
+  jlpt?: string; // Cấp độ JLPT (e.g. N5, N4, N3)
+  collection?: string; // Bộ sưu tập e.g. IT Domain, Business Domain, Keigo
+  type?: string; // e.g. Terminology, Collocation, Grammar, Word
+  japaneseMeaning?: string; // Ý nghĩa tiếng Nhật gốc
+  description?: string; // Mô tả ngữ cảnh chi tiết
 }
 
 export interface SubtitleItem {
   id: string;
+  sequence?: number;
   timestamp: string;
   timeInSeconds: number;
   durationInSeconds?: number;
   tokens: WordToken[];
   japanese: string;
   vietnamese: string;
+  speaker?: LearnerSpeaker;
+  learningUnits?: LearnerLearningUnit[];
 }
 
 export interface VideoDetail {
@@ -30,3 +39,4 @@ export interface VideoDetail {
 }
 
 export type WatchTabType = "notes" | "ai" | "transcript";
+

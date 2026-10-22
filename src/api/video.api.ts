@@ -107,6 +107,15 @@ export const videoApi = {
   ): Promise<void> => {
     await axiosClient.patch(`/api/videos/${id}/status`, payload);
   },
+
+  /**
+   * 9. GET /api/videos/{videoId}/transcript/learning (Learner)
+   * Lấy danh sách các đơn vị học tập (Knowledge Units) được trích xuất từ transcript video dành cho người học
+   */
+  getTranscriptLearning: async (videoId: string): Promise<any> => {
+    const response = await axiosClient.get(`/api/videos/${videoId}/transcript/learning`);
+    return response.data;
+  },
 };
 
 

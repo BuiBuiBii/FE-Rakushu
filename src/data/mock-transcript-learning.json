@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "id": "c21d9361-0ac3-4fc9-af39-e48b170fc516",
+      "transcriptLineId": "c3727cad-f8f0-4242-8499-07aa96768d28",
+      "lineSequence": 4,
+      "startIndex": 3,
+      "endIndex": 15,
+      "detectionMethod": "KnowledgeMatching",
+      "confidence": 1.0,
+      "isReviewed": false,
+      "knowledgeUnit": {
+        "id": "d9ebe071-fbfa-6235-7044-66e59cef3959",
+        "knowledgeType": "Collocation",
+        "sourceType": "Defined",
+        "proficiencyLevel": "N3",
+        "expression": "よろしくお願いいたします",
+        "reading": "よろしくおねがいいたします",
+        "audioKey": null,
+        "isActive": true,
+        "knowledgeCollection": {
+          "id": "30000000-0000-0000-0000-000000000003",
+          "scope": "General",
+          "type": "Mixed",
+          "name": "Keigo (敬語)",
+          "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ."
+        }
+      },
+      "knowledgeMeaning": {
+        "id": "52a9fe16-1d3e-c1c6-a39d-f8a9d48b8d38",
+        "sortOrder": 1,
+        "meaning": "Rất mong nhận được sự giúp đỡ (khiêm nhường)",
+        "japaneseMeaning": "「よろしくお願いします」の丁寧な言い方",
+        "description": "Dạng trang trọng hơn của よろしくお願いします",
+        "alternativeMeaningCount": 1,
+        "alternativeMeanings": []
+      }
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1,
+  "hasNextPage": false,
+  "hasPreviousPage": false
+}
