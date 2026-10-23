@@ -1,24 +1,74 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import React, { useState, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { srsApi } from "@/api/srs.api";
 import {
-  MOCK_SMART_QUIZ_QUESTIONS,
-  calculateSM2NextReview,
-  getQuizQuestionsForWordIds,
-} from "@/services/srs-quiz-data";
+  QuizAttemptDto,
+  CreateQuizAttemptRequest,
+  SubmitQuizAttemptRequest,
+} from "@/types/srs-api";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
-import { AdaptiveFeedbackPanel } from "@/components/srs/quiz/adaptive-feedback-panel";
-import { ArrowRight, Keyboard } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowLeft,
+  Keyboard,
+  Loader2,
+  AlertCircle,
+  RefreshCw,
+  BookOpen,
+  Sparkles,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type HistoryItem = QuizSessionResult["updatedQuestions"][number];
+/**
+ * Chuyển đổi dữ liệu DTO từ Backend sang cấu trúc hiển thị SrsQuizQuestion của giao diện
+ */
+function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[] {
+  return attempt.questions.map((q, idx) => {
+    return {
+      id: q.itemId,
+      title: `Câu hỏi ${q.position || idx + 1}`,
+      question: q.prompt,
+      kanjiWord: q.reading ? `${q.prompt} (${q.reading})` : q.prompt,
+      reading: q.reading || "",
+      originType: "saved_phrase",
+      originContext: {
+        videoId: "immersion-video",
+        videoTitle: "Ngữ cảnh trắc nghiệm SRS",
+        timestamp: "00:00",
+        savedText: q.prompt,
+      },
+      options: q.choices.map((c) => ({
+        id: c.id,
+        text: c.text,
+      })),
+      correctOptionId: "", // Backend sẽ trả về sau khi nộp bài
+      adaptiveFeedback: {
+        correctTitle: "Giải thích từ vựng",
+        correctExplanation: "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
+        wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
+        nativeProTip: "Học từ vựng trong ngữ cảnh câu giúp nhớ lâu hơn.",
+        usageExampleJp: q.prompt,
+        usageExampleVi: q.reading ? `Cách đọc: ${q.reading}` : "",
+      },
+      sm2State: {
+        repetitions: 1,
+        easeFactor: 2.5,
+        intervalDays: 1,
+        retentionScore: 50,
+      },
+    };
+  });
+}
 
 function SrsQuizContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const wordsParam = searchParams.get("words");
   const statusParam = searchParams.get("status");
@@ -28,271 +78,324 @@ function SrsQuizContent() {
     (searchParams.get("feedback") as "instant" | "end") ||
     (modeParam === "exam" ? "end" : "instant");
 
-  const isInstantPractice = modeParam === "practice" && feedbackParam === "instant";
+  // State quản lý bài thi từ API
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<SrsQuizQuestion[]>([]);
+  const [isLoadingQuiz, setIsLoadingQuiz] = useState<boolean>(true);
+  const [quizLoadError, setQuizLoadError] = useState<string | null>(null);
 
-  // State: Questions in current session, resolved with 100% exact matching
-  const initialQuestions = React.useMemo(() => {
-    if (!wordsParam) return MOCK_SMART_QUIZ_QUESTIONS;
-    const requestedIds = wordsParam.split(",").map((s) => s.trim());
-    return getQuizQuestionsForWordIds(requestedIds);
-  }, [wordsParam]);
+  // State tương tác trong bài thi
+  const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<Record<number, string>>({}); // { [index]: choiceId }
 
-  const [questions, setQuestions] = useState<SrsQuizQuestion[]>(initialQuestions);
+  // State nộp bài và tổng kết điểm
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isCompleted, setIsCompleted] = useState<boolean>(false);
+  const [sessionResult, setSessionResult] = useState<QuizSessionResult | null>(null);
 
-  // Sync state whenever URL wordsParam changes
-  useEffect(() => {
-    setQuestions(initialQuestions);
+  // 1. Khởi tạo đề thi Quiz từ Backend qua API 2 (POST /api/srs/quiz-attempts)
+  const initQuizAttempt = useCallback(async () => {
+    setIsLoadingQuiz(true);
+    setQuizLoadError(null);
+    setAttemptId(null);
     setCurrentIndex(0);
     setSelectedOptionId(null);
     setAnswers({});
-    setHistoryMap({});
     setIsCompleted(false);
-  }, [initialQuestions]);
+    setSessionResult(null);
 
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [historyMap, setHistoryMap] = useState<Record<string, HistoryItem>>({});
-  const [isCompleted, setIsCompleted] = useState<boolean>(false);
+    try {
+      let cardIds: string[] = [];
+      if (wordsParam && wordsParam.trim()) {
+        cardIds = wordsParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+
+      // Nếu không có cardIds từ URL, lấy danh sách thẻ active từ API
+      if (cardIds.length === 0) {
+        const activeCards = await srsApi.getActiveCards();
+        cardIds = activeCards.map((c) => c.cardId);
+      }
+
+      if (cardIds.length === 0) {
+        setQuizLoadError(
+          "Bạn chưa có thẻ từ vựng nào để làm Quiz. Hãy quay lại Sổ tay SRS để lưu hoặc chọn từ vựng nhé!"
+        );
+        setIsLoadingQuiz(false);
+        return;
+      }
+
+      const payload: CreateQuizAttemptRequest = {
+        cardIds,
+        attemptMode: modeParam === "exam" ? "SrsReview" : "Practice",
+        questionFormat: "MultipleChoice",
+      };
+
+      const attempt = await srsApi.createQuizAttempt(payload);
+      setAttemptId(attempt.attemptId);
+      const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt);
+      setQuestions(mappedQuestions);
+    } catch (err: any) {
+      console.error("Lỗi khi tạo đề thi Quiz:", err);
+      setQuizLoadError(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Không thể tạo đề thi Quiz từ máy chủ. Vui lòng bấm thử lại!"
+      );
+    } finally {
+      setIsLoadingQuiz(false);
+    }
+  }, [wordsParam, modeParam]);
+
+  useEffect(() => {
+    initQuizAttempt();
+  }, [initQuizAttempt]);
 
   const currentQuestion = questions[currentIndex];
-
-  // Number of answered questions
-  const answeredCount = Math.max(
-    Object.keys(historyMap).length,
-    Object.keys(answers).length
-  );
-  const isAllAnswered = answeredCount === questions.length;
+  const answeredCount = Object.keys(answers).length;
+  const isAllAnswered = questions.length > 0 && answeredCount === questions.length;
   const isLastQuestion = currentIndex === questions.length - 1;
-  const hasFeedback = isInstantPractice && Boolean(currentQuestion && historyMap[currentQuestion.id]);
 
-  // Handle Option Click during test taking
+  // 2. Chọn đáp án
   const handleSelectOption = (optionId: string) => {
-    if (!currentQuestion) return;
-
-    if (isInstantPractice) {
-      // In Instant Feedback Practice: lock answer and reveal feedback immediately
-      if (historyMap[currentQuestion.id]) return;
-
-      const isCorrect = optionId === currentQuestion.correctOptionId;
-      const previousRetention = currentQuestion.sm2State.retentionScore;
-      const sm2Result = calculateSM2NextReview(currentQuestion.sm2State, isCorrect ? 5 : 1);
-
-      const updatedSm2 = {
-        repetitions: sm2Result.repetition,
-        easeFactor: sm2Result.easeFactor,
-        intervalDays: sm2Result.intervalDays,
-        retentionScore: sm2Result.retentionScore,
-        lastReviewedDate: new Date().toISOString().split("T")[0],
-      };
-
-      const updatedQuestion: SrsQuizQuestion = {
-        ...currentQuestion,
-        sm2State: updatedSm2,
-      };
-
-      setQuestions((prev) =>
-        prev.map((q, idx) => (idx === currentIndex ? updatedQuestion : q))
-      );
-
-      const newHistoryItem: HistoryItem = {
-        question: updatedQuestion,
-        userSelectedId: optionId,
-        isCorrect,
-        previousRetention,
-        newRetention: sm2Result.retentionScore,
-        newIntervalDays: sm2Result.intervalDays,
-      };
-
-      setHistoryMap((prev) => ({
-        ...prev,
-        [currentQuestion.id]: newHistoryItem,
-      }));
-      setSelectedOptionId(optionId);
-      setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
-    } else {
-      // In Exam or End-Feedback Practice: save selection quietly
-      setSelectedOptionId(optionId);
-      setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
-    }
+    if (!currentQuestion || isSubmitting) return;
+    setSelectedOptionId(optionId);
+    setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
   };
 
-  // Freely navigate to ANY question (answered, current, or unanswered)
+  // 3. Chuyển câu tự do
   const handleNavigateToQuestion = (targetIndex: number) => {
-    if (targetIndex < 0 || targetIndex >= questions.length || targetIndex === currentIndex) return;
-
-    setCurrentIndex(targetIndex);
-    const targetQ = questions[targetIndex];
-    const savedOption =
-      answers[targetIndex] ||
-      (targetQ ? historyMap[targetQ.id]?.userSelectedId : null) ||
-      null;
-    setSelectedOptionId(savedOption);
-  };
-
-  // Move to Next Question (always clickable whether answered or skipped)
-  const handleConfirmAndNext = () => {
-    if (!currentQuestion) return;
-
-    let nextHistoryMap = { ...historyMap };
-
-    // If an answer is selected in exam/end-feedback, calculate SM-2 and record history now
-    if (!isInstantPractice && selectedOptionId && !nextHistoryMap[currentQuestion.id]) {
-      const isCorrect = selectedOptionId === currentQuestion.correctOptionId;
-      const previousRetention = currentQuestion.sm2State.retentionScore;
-
-      // SM-2 calculation: 5 for correct, 1 for wrong
-      const sm2Result = calculateSM2NextReview(currentQuestion.sm2State, isCorrect ? 5 : 1);
-
-      const updatedSm2 = {
-        repetitions: sm2Result.repetition,
-        easeFactor: sm2Result.easeFactor,
-        intervalDays: sm2Result.intervalDays,
-        retentionScore: sm2Result.retentionScore,
-        lastReviewedDate: new Date().toISOString().split("T")[0],
-      };
-
-      const updatedQuestion: SrsQuizQuestion = {
-        ...currentQuestion,
-        sm2State: updatedSm2,
-      };
-
-      // Update in questions state
-      setQuestions((prev) =>
-        prev.map((q, idx) => (idx === currentIndex ? updatedQuestion : q))
-      );
-
-      const newHistoryItem: HistoryItem = {
-        question: updatedQuestion,
-        userSelectedId: selectedOptionId,
-        isCorrect,
-        previousRetention,
-        newRetention: sm2Result.retentionScore,
-        newIntervalDays: sm2Result.intervalDays,
-      };
-
-      nextHistoryMap = {
-        ...nextHistoryMap,
-        [currentQuestion.id]: newHistoryItem,
-      };
-      setHistoryMap(nextHistoryMap);
-    }
-
-    const completeSession = (histMap: Record<string, HistoryItem>) => {
-      const finalMap = { ...histMap };
-      if (!isInstantPractice) {
-        questions.forEach((q, idx) => {
-          const selectedId = answers[idx] || (idx === currentIndex ? selectedOptionId : null);
-          if (selectedId && !finalMap[q.id]) {
-            const isCorrect = selectedId === q.correctOptionId;
-            const previousRetention = q.sm2State.retentionScore;
-            const sm2Result = calculateSM2NextReview(q.sm2State, isCorrect ? 5 : 1);
-            finalMap[q.id] = {
-              question: {
-                ...q,
-                sm2State: {
-                  repetitions: sm2Result.repetition,
-                  easeFactor: sm2Result.easeFactor,
-                  intervalDays: sm2Result.intervalDays,
-                  retentionScore: sm2Result.retentionScore,
-                  lastReviewedDate: new Date().toISOString().split("T")[0],
-                },
-              },
-              userSelectedId: selectedId,
-              isCorrect,
-              previousRetention,
-              newRetention: sm2Result.retentionScore,
-              newIntervalDays: sm2Result.intervalDays,
-            };
-          }
-        });
-      }
-      setHistoryMap(finalMap);
-      setIsCompleted(true);
-    };
-
-    const nextAnsweredCount = Object.keys(nextHistoryMap).length;
-
-    // If all questions are answered and on last question, finish
-    if (nextAnsweredCount === questions.length && isLastQuestion) {
-      completeSession(nextHistoryMap);
+    if (
+      targetIndex < 0 ||
+      targetIndex >= questions.length ||
+      targetIndex === currentIndex ||
+      isSubmitting
+    ) {
       return;
     }
 
-    // Advance to next question index if within bounds
-    if (currentIndex + 1 < questions.length) {
-      const nextIndex = currentIndex + 1;
-      setCurrentIndex(nextIndex);
-      const nextQ = questions[nextIndex];
-      const nextSavedOption =
-        answers[nextIndex] ||
-        (nextQ ? nextHistoryMap[nextQ.id]?.userSelectedId : null) ||
-        null;
-      setSelectedOptionId(nextSavedOption);
-    } else {
-      // If at end of questions, jump to the first unanswered question if any remain
-      const firstUnansweredIdx = questions.findIndex(
-        (q, idx) => !nextHistoryMap[q.id] && answers[idx] === undefined
+    if (selectedOptionId) {
+      setAnswers((prev) => ({ ...prev, [currentIndex]: selectedOptionId }));
+    }
+
+    setCurrentIndex(targetIndex);
+    setSelectedOptionId(answers[targetIndex] || null);
+  };
+
+  // 4. Nộp bài thi qua API 3 (POST /api/srs/quiz-attempts/{id}/submit)
+  const handleSubmitQuiz = async () => {
+    if (!attemptId || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const submissionAnswers = questions.map((q, idx) => {
+        const chosenId =
+          answers[idx] || (idx === currentIndex ? selectedOptionId : null) || "A";
+        return {
+          itemId: q.id,
+          selectedOptionId: chosenId,
+          elapsedMs: 5000,
+        };
+      });
+
+      const payload: SubmitQuizAttemptRequest = {
+        answers: submissionAnswers,
+      };
+
+      const result = await srsApi.submitQuizAttempt(attemptId, payload);
+
+      // Chuyển đổi dữ liệu kết quả từ Backend sang QuizSessionResult cho component QuizSummary
+      const updatedQuestions = result.results.map((r, idx) => {
+        const q =
+          questions.find((item) => item.id === r.itemId) || questions[idx];
+        const isCorrect = r.isCorrect;
+
+        return {
+          question: {
+            ...q,
+            correctOptionId: r.correctOptionId,
+            adaptiveFeedback: {
+              correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
+              correctExplanation:
+                r.feedback ||
+                (isCorrect
+                  ? "Bạn đã ghi nhớ rất tốt!"
+                  : `Đáp án chính xác là ${r.correctOptionId}.`),
+              wrongExplanation: isCorrect
+                ? ""
+                : `Bạn đã chọn đáp án ${r.selectedOptionId}, nhưng đáp án chính xác là ${r.correctOptionId}.`,
+              nativeProTip: "Hãy luyện tập thêm trong trắc nghiệm và flashcard nhé!",
+              usageExampleJp: q.question,
+              usageExampleVi: q.reading || "",
+            },
+          },
+          userSelectedId: r.selectedOptionId,
+          isCorrect,
+          previousRetention: 50,
+          newRetention: isCorrect ? 85 : 40,
+          newIntervalDays: isCorrect ? 3 : 1,
+        };
+      });
+
+      const totalQ = result.totalQuestions || questions.length;
+      const correctA = result.correctAnswers || 0;
+      const accRate = Math.round((correctA / (totalQ || 1)) * 100);
+
+      setSessionResult({
+        totalQuestions: totalQ,
+        correctCount: correctA,
+        accuracyRate: accRate,
+        xpEarned: correctA * 25 + 20,
+        solidifiedCount: updatedQuestions.filter((u) => u.isCorrect).length,
+        updatedQuestions,
+      });
+
+      setIsCompleted(true);
+    } catch (err: any) {
+      console.error("Lỗi khi nộp bài Quiz:", err);
+      setSubmitError(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Không thể nộp bài thi lên máy chủ. Vui lòng bấm thử lại!"
       );
-      if (firstUnansweredIdx !== -1) {
-        setCurrentIndex(firstUnansweredIdx);
-        const nextQ = questions[firstUnansweredIdx];
-        const nextSavedOption =
-          answers[firstUnansweredIdx] ||
-          (nextQ ? nextHistoryMap[nextQ.id]?.userSelectedId : null) ||
-          null;
-        setSelectedOptionId(nextSavedOption);
-      } else {
-        completeSession(nextHistoryMap);
-      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  // Keyboard shortcut: Press Enter to advance (always active)
+  // 5. Nút Câu tiếp theo / Hoàn thành
+  const handleConfirmAndNext = () => {
+    if (!currentQuestion || isSubmitting) return;
+
+    if (selectedOptionId) {
+      setAnswers((prev) => ({ ...prev, [currentIndex]: selectedOptionId }));
+    }
+
+    // Nếu ở câu cuối cùng ➔ Tiến hành nộp bài chấm điểm
+    if (isLastQuestion) {
+      handleSubmitQuiz();
+      return;
+    }
+
+    // Chuyển sang câu tiếp theo
+    if (currentIndex + 1 < questions.length) {
+      const nextIndex = currentIndex + 1;
+      setCurrentIndex(nextIndex);
+      setSelectedOptionId(answers[nextIndex] || null);
+    }
+  };
+
+  // 6. Phím tắt Enter để chuyển câu nhanh
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && !isCompleted) {
+      if (e.key === "Enter" && !isCompleted && !isLoadingQuiz && !isSubmitting) {
         handleConfirmAndNext();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedOptionId, isCompleted, currentIndex, historyMap, answers, isLastQuestion]);
+  }, [selectedOptionId, isCompleted, isLoadingQuiz, isSubmitting, isLastQuestion]);
 
-  // Restart Quiz
-  const handleRestart = () => {
-    setCurrentIndex(0);
-    setSelectedOptionId(null);
-    setAnswers({});
-    setHistoryMap({});
-    setIsCompleted(false);
-    setQuestions(MOCK_SMART_QUIZ_QUESTIONS);
+  // 7. Làm lại bài thi qua API 4 (POST /api/srs/quiz-attempts/{id}/retry)
+  const handleRestart = async () => {
+    if (!attemptId) {
+      initQuizAttempt();
+      return;
+    }
+
+    setIsLoadingQuiz(true);
+    setQuizLoadError(null);
+    setSubmitError(null);
+
+    try {
+      const newAttempt = await srsApi.retryQuizAttempt(attemptId);
+      setAttemptId(newAttempt.attemptId);
+      const mapped = mapQuizAttemptDtoToQuestions(newAttempt);
+      setQuestions(mapped);
+      setCurrentIndex(0);
+      setSelectedOptionId(null);
+      setAnswers({});
+      setIsCompleted(false);
+      setSessionResult(null);
+    } catch (err: any) {
+      console.error("Lỗi khi retry bài Quiz:", err);
+      // Fallback nếu không retry được thì tạo bài thi mới
+      initQuizAttempt();
+    } finally {
+      setIsLoadingQuiz(false);
+    }
   };
 
-  // Calculate final results for Summary
-  const historyList = questions
-    .map((q) => historyMap[q.id])
-    .filter((item): item is HistoryItem => Boolean(item));
+  const progressPercent =
+    questions.length > 0
+      ? Math.round((answeredCount / questions.length) * 100)
+      : 0;
 
-  const correctCount = historyList.filter((h) => h.isCorrect).length;
-  const accuracyRate = Math.round((correctCount / questions.length) * 100) || 0;
-  const xpEarned = correctCount * 25 + 20;
-  const solidifiedCount = historyList.filter((h) => h.newRetention >= 90).length;
+  // ── MÀN HÌNH TẢI ĐỀ THI (LOADING SKELETON) ──
+  if (isLoadingQuiz) {
+    return (
+      <div className="min-h-[500px] flex flex-col items-center justify-center p-8 space-y-4">
+        <div className="w-14 h-14 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-md shadow-[#5B8267]/20">
+          <Loader2 className="w-7 h-7 animate-spin" />
+        </div>
+        <div className="text-center space-y-1.5 max-w-sm">
+          <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#5B8267]" />
+            AI đang tạo đề thi trắc nghiệm...
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Hệ thống đang chuẩn bị bộ câu hỏi và các phương án gây nhiễu thông minh dựa trên thẻ từ vựng của bạn.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
-  const sessionResult: QuizSessionResult = {
-    totalQuestions: questions.length,
-    correctCount,
-    accuracyRate,
-    xpEarned,
-    solidifiedCount,
-    updatedQuestions: historyList,
-  };
-
-  const progressPercent = Math.round((answeredCount / questions.length) * 100);
+  // ── MÀN HÌNH BÁO LỖI (ERROR STATE) ──
+  if (quizLoadError) {
+    return (
+      <div className="max-w-md mx-auto my-12 p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-5 shadow-sm">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+          <AlertCircle className="w-7 h-7" />
+        </div>
+        <div className="space-y-1.5">
+          <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+            Không thể tải đề thi Quiz
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            {quizLoadError}
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={initQuizAttempt}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md transition-all cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Thử lại</span>
+          </button>
+          <Link
+            href="/srs"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Về Sổ tay SRS</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2.5 sm:space-y-3 pt-0.5 animate-in fade-in duration-300">
-      {/* 1. Top Header Navigation (Only during active quiz) */}
+      {/* 1. Header Navigation */}
       {!isCompleted && currentQuestion && (
         <QuizHeader
           currentIndex={currentIndex}
@@ -305,18 +408,30 @@ function SrsQuizContent() {
         />
       )}
 
+      {/* Thông báo lỗi khi nộp bài thất bại */}
+      {submitError && (
+        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleSubmitQuiz}
+            disabled={isSubmitting}
+            className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 transition-colors"
+          >
+            {isSubmitting ? "Đang gửi..." : "Thử lại"}
+          </button>
+        </div>
+      )}
+
       {/* 2. Main Quiz Taking Experience */}
       {!isCompleted && currentQuestion ? (
         <div className="space-y-3.5">
-          <div className={cn(
-            "grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5",
-            hasFeedback ? "items-start" : "items-stretch"
-          )}>
-            {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG (Sticky, cố định, không bị méo mó khi mở feedback) */}
-            <div className={cn(
-              "lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3",
-              hasFeedback ? "lg:sticky lg:top-2.5 self-start" : "self-stretch"
-            )}>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+            {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG */}
+            <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
               {/* Question Progress Tracker Card (Bảng câu hỏi) */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-2xs space-y-2.5 shrink-0">
                 <div className="flex items-center justify-between">
@@ -346,28 +461,22 @@ function SrsQuizContent() {
                   />
                 </div>
 
-                {/* Numbered Question Grid Table (Các ô nằm gọn hoàn toàn trong thẻ, không tràn viền) */}
+                {/* Numbered Question Grid Table */}
                 <div className="grid grid-cols-6 gap-1.5 sm:gap-2 p-0.5">
                   {questions.map((q, qIdx) => {
                     const isCurrent = qIdx === currentIndex;
-                    const historyItem = historyMap[q.id];
-                    const isAnswered = isInstantPractice
-                      ? !!historyItem
-                      : (answers[qIdx] !== undefined || !!historyItem);
-                    const isCorrect = isInstantPractice ? historyItem?.isCorrect : undefined;
+                    const isAnswered = answers[qIdx] !== undefined;
 
                     return (
                       <button
-                        key={qIdx}
+                        key={q.id || qIdx}
                         type="button"
                         onClick={() => handleNavigateToQuestion(qIdx)}
                         title={
                           isCurrent
                             ? `Câu ${qIdx + 1} (Đang làm)`
                             : isAnswered
-                            ? isInstantPractice
-                              ? `Câu ${qIdx + 1} (${isCorrect ? "Đúng" : "Chưa đúng"})`
-                              : `Câu ${qIdx + 1} (Đã trả lời)`
+                            ? `Câu ${qIdx + 1} (Đã trả lời)`
                             : `Câu ${qIdx + 1} (Chưa làm)`
                         }
                         className={cn(
@@ -375,11 +484,7 @@ function SrsQuizContent() {
                           isCurrent
                             ? "bg-[#5B8267] text-white border-[#5B8267] shadow-sm ring-2 ring-[#5B8267] ring-offset-2 ring-offset-white dark:ring-offset-slate-900 font-black z-10"
                             : isAnswered
-                            ? isInstantPractice
-                              ? isCorrect
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
-                                : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60"
-                              : "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
                             : "bg-slate-50 text-slate-600 border border-slate-200/80 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300"
                         )}
                       >
@@ -389,29 +494,16 @@ function SrsQuizContent() {
                   })}
                 </div>
 
-                {/* Legend / Chú thích trạng thái bảng câu hỏi */}
+                {/* Legend */}
                 <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-md bg-[#5B8267]" />
                     <span>Đang làm</span>
                   </div>
-                  {isInstantPractice ? (
-                    <>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-md bg-emerald-500" />
-                        <span>Đúng</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-md bg-rose-500" />
-                        <span>Sai</span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-md bg-emerald-500" />
-                      <span>Đã chọn</span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-md bg-emerald-500" />
+                    <span>Đã chọn</span>
+                  </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-md bg-slate-200 dark:bg-slate-700" />
                     <span>Chưa làm</span>
@@ -419,41 +511,33 @@ function SrsQuizContent() {
                 </div>
               </div>
 
-              {/* Thẻ chuyển sang câu tiếp theo / Hoàn thành (Cột trái sticky không cần cuộn) */}
+              {/* Action Button: Chuyển câu / Nộp bài */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs space-y-2 shrink-0">
                 <button
                   type="button"
                   onClick={handleConfirmAndNext}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] transition-all cursor-pointer"
+                  disabled={isSubmitting}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
                 >
-                  <span>
-                    {isLastQuestion && isAllAnswered
-                      ? "Hoàn thành & Xem kết quả"
-                      : "Câu tiếp theo"}
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Đang nộp bài & chấm điểm...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {isLastQuestion
+                          ? "Hoàn thành & Xem kết quả"
+                          : "Câu tiếp theo"}
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
 
                 <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
-                  {isInstantPractice ? (
-                    historyMap[currentQuestion.id] ? (
-                      historyMap[currentQuestion.id].isCorrect ? (
-                        <span className="text-[#5B8267] dark:text-emerald-400 font-bold inline-flex items-center gap-1.5 justify-center">
-                          <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse shrink-0" />
-                          Đã trả lời đúng! Nhấn Enter để tiếp tục
-                        </span>
-                      ) : (
-                        <span className="text-amber-600 dark:text-amber-400 font-bold inline-flex items-center gap-1.5 justify-center">
-                          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
-                          Cần củng cố. Nhấn Enter để tiếp tục
-                        </span>
-                      )
-                    ) : (
-                      <span className="text-slate-400 dark:text-slate-500">
-                        Chưa chọn đáp án (chọn đáp án hoặc bấm để bỏ qua câu)
-                      </span>
-                    )
-                  ) : selectedOptionId ? (
+                  {selectedOptionId ? (
                     <span className="text-[#5B8267] dark:text-emerald-400 font-bold inline-flex items-center gap-1.5 justify-center">
                       <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse shrink-0" />
                       Đã chọn đáp án (Nhấn Enter để tiếp tục)
@@ -466,7 +550,7 @@ function SrsQuizContent() {
                 </div>
               </div>
 
-              {/* Phím tắt nhanh hỗ trợ ở cột trái */}
+              {/* Keyboard Shortcuts Guide */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs flex-1 min-h-[120px] sm:min-h-[135px] flex flex-col justify-between text-xs text-slate-500 dark:text-slate-400">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-2">
                   <span className="font-bold text-slate-700 dark:text-slate-200 text-[11px] uppercase tracking-wider flex items-center gap-1.5">
@@ -506,12 +590,9 @@ function SrsQuizContent() {
               </div>
             </div>
 
-            {/* CỘT PHẢI (Right Column - 7 cols): LÀM / ÔN QUIZ (Ngữ cảnh & Câu hỏi trắc nghiệm) */}
-            <div className={cn(
-              "lg:col-span-7 xl:col-span-7 flex flex-col space-y-2.5 sm:space-y-3",
-              !hasFeedback && "self-stretch"
-            )}>
-              {/* Origin & Dialogue */}
+            {/* CỘT PHẢI (Right Column - 7 cols): NỘI DUNG CÂU HỎI TRẮC NGHIỆM */}
+            <div className="lg:col-span-7 xl:col-span-7 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
+              {/* Origin & Dialogue Context */}
               <QuizOriginCard
                 originType={currentQuestion.originType}
                 context={currentQuestion.originContext}
@@ -521,37 +602,17 @@ function SrsQuizContent() {
               <QuizQuestionCard
                 question={currentQuestion}
                 selectedOptionId={selectedOptionId}
-                isAnswered={isInstantPractice && !!historyMap[currentQuestion.id]}
+                isAnswered={false}
                 onSelectOption={handleSelectOption}
               />
-
-              {/* Instant Adaptive Feedback Panel (Only in Ôn Quiz with Instant Feedback) */}
-              {isInstantPractice && historyMap[currentQuestion.id] && (
-                <AdaptiveFeedbackPanel
-                  key={`instant-feedback-${currentQuestion.id}`}
-                  question={currentQuestion}
-                  isCorrect={historyMap[currentQuestion.id].isCorrect}
-                  previousRetention={historyMap[currentQuestion.id].previousRetention}
-                  newRetention={historyMap[currentQuestion.id].newRetention}
-                  newIntervalDays={historyMap[currentQuestion.id].newIntervalDays}
-                  userSelectedOptionId={historyMap[currentQuestion.id].userSelectedId}
-                  onNextQuestion={handleConfirmAndNext}
-                  isLastQuestion={isLastQuestion && isAllAnswered}
-                  nextButtonLabel={
-                    isLastQuestion && isAllAnswered
-                      ? "Hoàn thành & Xem tổng kết →"
-                      : "Câu tiếp theo →"
-                  }
-                />
-              )}
-
-
             </div>
           </div>
         </div>
       ) : (
-        /* 3. Quiz Summary with 2-Column Interactive Review */
-        <QuizSummary result={sessionResult} onRestart={handleRestart} />
+        /* 3. Quiz Summary with Score, Ranking & AI Feedback */
+        sessionResult && (
+          <QuizSummary result={sessionResult} onRestart={handleRestart} />
+        )
       )}
     </div>
   );
