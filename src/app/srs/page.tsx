@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import toast, { Toaster } from "react-hot-toast";
 import {
   ArrowLeft,
   ArrowRight,
@@ -231,7 +232,6 @@ export default function SrsUnifiedHubPage() {
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
   const [isMounted, setIsMounted] = useState<boolean>(false);
-  const [quizWarning, setQuizWarning] = useState<string | null>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -518,15 +518,17 @@ export default function SrsUnifiedHubPage() {
     }
 
     if (targetWords.length === 0) {
-      router.push(`/srs/flashcards`);
+      toast.error("Bạn chưa có từ vựng nào trong danh sách để ôn Flashcard!", {
+        id: "srs-flashcards-empty",
+      });
       return;
     }
     router.push(`/srs/flashcards?words=${targetWords.map((w) => w.id).join(",")}`);
   }, [selectedWordIds, filteredWords, words, router]);
 
-  // Navigate to Smart Quiz directly
+  // Navigate to Smart Quiz directly (Hỗ trợ báo lỗi qua react-hot-toast cả khi ở trên và khi cuộn xuống dưới)
   const handleStartQuiz = useCallback(
-    (mode: "exam" | "practice" = "exam") => {
+    (mode: "exam" | "practice" = "exam", triggerPosition: "top" | "bottom" = "top") => {
       let targetWords: SavedSrsWord[] = [];
       if (selectedWordIds.length > 0) {
         targetWords = words.filter((w) => selectedWordIds.includes(w.id));
@@ -536,9 +538,13 @@ export default function SrsUnifiedHubPage() {
         targetWords = words;
       }
 
+      const toastPosition = triggerPosition === "bottom" ? "bottom-center" : "top-center";
+
       if (targetWords.length === 0) {
-        setQuizWarning("Bạn chưa có từ vựng nào trong danh sách để làm bài Quiz. Hãy lưu từ mới hoặc chọn từ vựng nhé!");
-        setTimeout(() => setQuizWarning(null), 5000);
+        toast.error("Bạn chưa có từ vựng nào trong danh sách để làm bài Quiz. Hãy lưu từ mới nhé!", {
+          id: "srs-quiz-empty",
+          position: toastPosition,
+        });
         return;
       }
 
@@ -546,14 +552,18 @@ export default function SrsUnifiedHubPage() {
       const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
 
       if (uniqueIds.length < 2) {
-        setQuizWarning(
-          `Bài thi Quiz trắc nghiệm cần tối thiểu 2 từ vựng khác nhau để tạo các lựa chọn đáp án. Bạn đang có ${uniqueIds.length} từ, vui lòng tick chọn ít nhất 2 từ vựng!`
+        toast.error(
+          `Cần chọn tối thiểu 2 từ vựng khác nhau để làm bài Quiz (hiện có ${uniqueIds.length} từ). Vui lòng tick chọn ít nhất 2 từ!`,
+          {
+            id: "srs-quiz-min-cards",
+            position: toastPosition,
+            duration: 4500,
+            icon: "⚠️",
+          }
         );
-        setTimeout(() => setQuizWarning(null), 5000);
         return;
       }
 
-      setQuizWarning(null);
       const params = new URLSearchParams();
       params.set("words", uniqueIds.join(","));
       params.set("mode", mode);
@@ -617,7 +627,7 @@ export default function SrsUnifiedHubPage() {
 
           <button
             type="button"
-            onClick={() => handleStartQuiz("exam")}
+            onClick={() => handleStartQuiz("exam", "top")}
             className="inline-flex items-center gap-2 px-4 py-2.5 sm:px-5 rounded-2xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:shadow-lg hover:shadow-[#5B8267]/35 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer group"
             title="Bắt đầu làm bài trắc nghiệm Quiz với các từ đã chọn"
           >
@@ -804,7 +814,7 @@ export default function SrsUnifiedHubPage() {
 
             <button
               type="button"
-              onClick={() => handleStartQuiz("exam")}
+              onClick={() => handleStartQuiz("exam", "top")}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-sm shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
             >
               <BrainCircuit className="w-3.5 h-3.5 text-white" />
@@ -1107,7 +1117,7 @@ export default function SrsUnifiedHubPage() {
 
                       <button
                         type="button"
-                        onClick={() => handleStartQuiz("exam")}
+                        onClick={() => handleStartQuiz("exam", "bottom")}
                         className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 transition-all hover:scale-[1.02] cursor-pointer"
                       >
                         <BrainCircuit className="w-4 h-4" />
@@ -1285,39 +1295,53 @@ export default function SrsUnifiedHubPage() {
         document.body
       )}
 
-      {/* ── Floating Toast Notification (Render bằng Portal vào document.body, nổi bật ở giữa màn hình) ── */}
-      {isMounted && quizWarning && createPortal(
-        <div
-          role="alert"
-          aria-live="assertive"
-          className="fixed top-6 left-1/2 -translate-x-1/2 z-[99999] w-[92vw] max-w-lg animate-in fade-in slide-in-from-top-6 duration-300 ease-out pointer-events-auto"
-        >
-          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-2 border-rose-400 dark:border-rose-500/80 shadow-2xl shadow-rose-950/20 rounded-2xl p-4 sm:p-4.5 flex items-start sm:items-center justify-between gap-3.5">
-            <div className="flex items-start sm:items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 shadow-2xs">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                  Thông báo ôn tập SRS
-                </p>
-                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-snug">
-                  {quizWarning}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setQuizWarning(null)}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-              title="Đóng thông báo"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* ── Hot Toast Container (react-hot-toast tự động nổi trên màn hình cả khi cuộn chuột) ── */}
+      <Toaster
+        position="top-center"
+        containerStyle={{
+          zIndex: 999999,
+        }}
+        toastOptions={{
+          duration: 4500,
+          style: {
+            borderRadius: "16px",
+            background: "#1e293b",
+            color: "#ffffff",
+            fontSize: "13px",
+            fontWeight: "600",
+            padding: "12px 18px",
+            boxShadow:
+              "0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2)",
+            maxWidth: "520px",
+          },
+          error: {
+            style: {
+              background: "#ffffff",
+              color: "#0f172a",
+              border: "2px solid #f43f5e",
+              boxShadow:
+                "0 20px 25px -5px rgba(244, 63, 94, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.15)",
+            },
+            iconTheme: {
+              primary: "#f43f5e",
+              secondary: "#ffffff",
+            },
+          },
+          success: {
+            style: {
+              background: "#ffffff",
+              color: "#0f172a",
+              border: "2px solid #5B8267",
+              boxShadow:
+                "0 20px 25px -5px rgba(91, 130, 103, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.15)",
+            },
+            iconTheme: {
+              primary: "#5B8267",
+              secondary: "#ffffff",
+            },
+          },
+        }}
+      />
     </div>
   );
 }
