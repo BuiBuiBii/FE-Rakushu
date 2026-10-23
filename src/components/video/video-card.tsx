@@ -34,10 +34,10 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
   return (
     <Link
       href={`/watch/${video.id}`}
-      className="group block bg-white rounded-2xl border border-slate-200/90 p-2.5 shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-200"
+      className="group block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200"
     >
       {/* 16:9 Thumbnail with Duration Overlay (from videos.duration) */}
-      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-100">
+      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800">
         <img
           src={video.thumbnail}
           alt={video.title}
@@ -56,7 +56,7 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
       {/* Card Info */}
       <div className="pt-2.5 px-0.5 pb-1 flex flex-col gap-1.5">
         <h3
-          className="text-sm font-bold text-[#2d3436] truncate group-hover:text-primary-600 transition-colors"
+          className="text-sm font-bold text-[#2d3436] dark:text-slate-100 truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors"
           title={video.title}
         >
           {video.title}
@@ -64,12 +64,12 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
 
         {/* Series affiliation (videos.series_id -> series.name) */}
         {video.seriesName ? (
-          <p className="text-xs text-slate-500 font-medium truncate flex items-center gap-1">
-            <span className="text-slate-400 font-normal">Series:</span>
-            <span className="font-semibold text-slate-700">{video.seriesName}</span>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate flex items-center gap-1">
+            <span className="text-slate-400 dark:text-slate-500 font-normal">Series:</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">{video.seriesName}</span>
           </p>
         ) : (
-          <p className="text-xs text-slate-400 font-medium">Video bài học</p>
+          <p className="text-xs text-slate-400 dark:text-slate-500 font-medium">Video bài học</p>
         )}
 
         {/* Category tag (content_categories.name) */}

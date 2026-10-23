@@ -9,6 +9,7 @@ import {
   Tv,
   BrainCircuit,
   AlertCircle,
+  FolderKanban,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     subtitle: "Quản lý & xử lý AI",
     href: "/my-videos",
     icon: ListVideo,
+  },
+  {
+    id: "my-series",
+    label: "Series bài học",
+    subtitle: "Chuỗi video của tôi",
+    href: "/my-series",
+    icon: FolderKanban,
   },
   {
     id: "srs-hub",

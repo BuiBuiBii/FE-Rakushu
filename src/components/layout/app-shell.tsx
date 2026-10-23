@@ -7,6 +7,7 @@ import { Sidebar } from "@/components/sidebar/sidebar";
 import { getAccessToken, profileApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
 import { ArrowRight, AlertTriangle } from "lucide-react";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -77,21 +78,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Phân hệ Quản trị viên & Curator
   if (isAdminOrCurator) {
-    return <div className="min-h-screen w-full">{children}</div>;
+    return (
+      <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        {children}
+        <ThemeToggle />
+      </div>
+    );
   }
 
   // Các trang Xác thực (Auth)
   if (isAuthOrOnboardingPage) {
     if (pathname.startsWith("/create-profile")) {
       return (
-        <div className="min-h-screen w-full bg-[#f8fafc]">
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+          <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
             {children}
           </main>
+          <ThemeToggle />
         </div>
       );
     }
-    return <div className="min-h-screen w-full">{children}</div>;
+    return (
+      <div className="min-h-screen w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        {children}
+      </div>
+    );
   }
 
   // Nếu chưa đăng nhập hoặc chưa mount trên client đối với các trang học viên -> Hiển thị màn hình chờ
@@ -131,14 +142,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 4. Trang xem Video: Cần Sidebar + Khung Full màn hình tràn viền, tắt scroll ngoài
   if (pathname.startsWith("/watch")) {
     return (
-      <div className="flex flex-col h-screen overflow-hidden">
+      <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {renderIncompleteProfileBanner()}
-        <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-[#f8fafc]">
+          <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-[#f8fafc] dark:bg-slate-950">
             {children}
           </main>
         </div>
+        <ThemeToggle />
       </div>
     );
   }
@@ -146,14 +158,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 5. Flashcards Studio: Cần Sidebar + Khung tràn viền cho 2-column immersion studio
   if (pathname.startsWith("/srs/flashcards")) {
     return (
-      <div className="flex flex-col h-screen overflow-hidden">
+      <div className="flex flex-col h-screen overflow-hidden bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {renderIncompleteProfileBanner()}
-        <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex flex-1 min-h-0 overflow-hidden bg-slate-100/70 dark:bg-slate-950">
           <Sidebar />
           <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-slate-100/70 dark:bg-slate-950">
             {children}
           </main>
         </div>
+        <ThemeToggle />
       </div>
     );
   }
@@ -161,30 +174,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 6. Trang Upload video (Studio layout): Cần Sidebar + Khung Full màn hình tràn viền nền sáng #f8fafc, không chừa khoảng trắng
   if (pathname.startsWith("/upload")) {
     return (
-      <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc]">
+      <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {renderIncompleteProfileBanner()}
-        <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc]">
+        <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc]">
+          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
             {children}
           </main>
         </div>
+        <ThemeToggle />
       </div>
     );
   }
 
-  // 7. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại:
+  // 7. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại: Mở rộng tràn toàn màn hình, không bị thừa khoảng trắng 2 bên
   return (
-    <div className="flex flex-col h-screen overflow-hidden">
+    <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {renderIncompleteProfileBanner()}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
         <Sidebar />
-        <main className="flex-1 min-w-0 h-full overflow-y-auto">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2">
+        <main className="flex-1 min-w-0 w-full h-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3 overflow-y-auto scroll-smooth bg-[#f8fafc] dark:bg-slate-950">
+          <div className="w-full">
             {children}
           </div>
         </main>
       </div>
+      <ThemeToggle />
     </div>
   );
 }

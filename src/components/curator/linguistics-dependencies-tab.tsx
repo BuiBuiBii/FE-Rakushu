@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   Network,
   Search,
@@ -19,8 +19,17 @@ import {
   FileJson,
   AlertCircle,
   GitCommit,
+  Plus,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  Loader2,
+  Database,
 } from "lucide-react";
 import type { DependencyRelationRecord } from "@/types/curator";
+import { dependencyRelationshipApi } from "@/api";
+import type { DependencyRelationshipResponse } from "@/types/dependency-relationship";
+
 
 // ─── Master UD Dependency Records with Japanese Terminology ───────────────────
 
@@ -591,6 +600,298 @@ const ImportDependenciesModal: React.FC<ImportDependenciesModalProps> = ({
   );
 };
 
+// ─── Helper: Map Backend Response to UI Record ───────────────────────────────
+
+const mapBackendToRecord = (item: DependencyRelationshipResponse): DependencyRelationRecord => {
+  const code = item.code || item.id;
+  const initial = INITIAL_DEPENDENCY_RELATIONS.find(
+    (r) => r.depRel.toLowerCase() === code.toLowerCase() || r.id === item.id
+  );
+  return {
+    id: item.id,
+    depRel: code,
+    nameVi: item.name || initial?.nameVi || "",
+    nameJa: item.japaneseName || initial?.nameJa || "",
+    descriptionVi: item.description || initial?.descriptionVi || "",
+    category: initial?.category || "other",
+    exampleJa: initial?.exampleJa || "―",
+    headToken: initial?.headToken || "",
+    dependentToken: initial?.dependentToken || "",
+    direction: initial?.direction || "left_to_right",
+    status: initial?.status || "standard",
+  };
+};
+
+// ─── Modal: Create / Edit Dependency Relation ─────────────────────────────────
+
+interface DependencyRelationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (formData: {
+    code: string;
+    name: string;
+    japaneseName: string;
+    description: string;
+  }) => Promise<void>;
+  initialData?: DependencyRelationRecord | null;
+  isSubmitting: boolean;
+}
+
+const DependencyRelationModal: React.FC<DependencyRelationModalProps> = ({
+  isOpen,
+  onClose,
+  onSubmit,
+  initialData,
+  isSubmitting,
+}) => {
+  const isEdit = Boolean(initialData);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [japaneseName, setJapaneseName] = useState("");
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialData) {
+      setCode(initialData.depRel || "");
+      setName(initialData.nameVi || "");
+      setJapaneseName(initialData.nameJa || "");
+      setDescription(initialData.descriptionVi || "");
+    } else {
+      setCode("");
+      setName("");
+      setJapaneseName("");
+      setDescription("");
+    }
+    setError(null);
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) {
+      setError("Vui lòng nhập mã nhãn quan hệ cú pháp (depRel).");
+      return;
+    }
+    if (!name.trim()) {
+      setError("Vui lòng nhập tên tiếng Việt của quan hệ cú pháp.");
+      return;
+    }
+    setError(null);
+    try {
+      await onSubmit({
+        code: code.trim(),
+        name: name.trim(),
+        japaneseName: japaneseName.trim(),
+        description: description.trim(),
+      });
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Đã có lỗi xảy ra khi lưu quan hệ cú pháp.");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <Network className="w-5 h-5 text-[#5B8267]" />
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                {isEdit ? "Chỉnh sửa quan hệ cú pháp" : "Thêm quan hệ cú pháp mới"}
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                係り受け関係 (Universal Dependencies v2)
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {/* Code */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Nhãn UD (code / depRel) <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              disabled={isEdit || isSubmitting}
+              placeholder="ví dụ: nsubj, obj, obl, compound, acl..."
+              className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white disabled:opacity-60 focus:outline-none focus:border-[#5B8267]"
+            />
+            {isEdit && (
+              <p className="text-[10px] text-slate-400 mt-1">
+                * Nhãn UD là mã định danh không thể thay đổi sau khi tạo.
+              </p>
+            )}
+          </div>
+
+          {/* Name Vi */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Tên tiếng Việt <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={isSubmitting}
+              placeholder="ví dụ: Chủ ngữ danh từ, Tân ngữ trực tiếp..."
+              className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
+          </div>
+
+          {/* Name Ja */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Tên tiếng Nhật (係り受け名称)
+            </label>
+            <input
+              type="text"
+              value={japaneseName}
+              onChange={(e) => setJapaneseName(e.target.value)}
+              disabled={isSubmitting}
+              placeholder="ví dụ: 主語 (が格・は格), 直接目的語 (を格)..."
+              className="w-full text-xs font-japanese px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Mô tả chức năng ngữ pháp
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={isSubmitting}
+              placeholder="Mô tả vai trò cú pháp trong câu, trợ từ thường đi kèm, cách phân tích..."
+              className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+            />
+          </div>
+
+          {/* Footer buttons */}
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white disabled:opacity-50 transition-colors shadow-sm"
+            >
+              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isEdit ? "Cập nhật" : "Tạo mới"}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// ─── Modal: Delete Confirmation ───────────────────────────────────────────────
+
+interface DeleteConfirmModalProps {
+  isOpen: boolean;
+  item: DependencyRelationRecord | null;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+  isSubmitting: boolean;
+}
+
+const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
+  isOpen,
+  item,
+  onClose,
+  onConfirm,
+  isSubmitting,
+}) => {
+  if (!isOpen || !item) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-[#151f28] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+            <Trash2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Xóa quan hệ cú pháp
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Hành động này sẽ xóa quan hệ cú pháp khỏi cơ sở dữ liệu.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-500">Mã nhãn:</span>
+            <span className="font-mono font-bold text-[#5B8267]">{item.depRel}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-500">Tiếng Việt:</span>
+            <span className="text-slate-800 dark:text-slate-200">{item.nameVi}</span>
+          </div>
+          {item.nameJa && (
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-500">Tiếng Nhật:</span>
+              <span className="font-japanese text-slate-800 dark:text-slate-200">{item.nameJa}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 transition-colors shadow-sm"
+          >
+            {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>Xác nhận xóa</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export const LinguisticsDependenciesTab: React.FC = () => {
@@ -602,6 +903,47 @@ export const LinguisticsDependenciesTab: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // API State
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [hasBackendData, setHasBackendData] = useState<boolean>(false);
+
+  // CRUD Modals State
+  const [isRelationModalOpen, setIsRelationModalOpen] = useState<boolean>(false);
+  const [editingRelation, setEditingRelation] = useState<DependencyRelationRecord | null>(null);
+  const [deletingRelation, setDeletingRelation] = useState<DependencyRelationRecord | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  }, []);
+
+  // Fetch relations from backend
+  const loadRelations = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await dependencyRelationshipApi.getAll();
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped = data.map(mapBackendToRecord);
+        setRelations(mapped);
+        setHasBackendData(true);
+      } else {
+        setRelations(INITIAL_DEPENDENCY_RELATIONS);
+        setHasBackendData(false);
+      }
+    } catch (err: unknown) {
+      console.warn("Không thể tải quan hệ cú pháp từ API, sử dụng dữ liệu cục bộ:", err);
+      setRelations(INITIAL_DEPENDENCY_RELATIONS);
+      setHasBackendData(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRelations();
+  }, [loadRelations]);
 
   const activeSample = useMemo(() => {
     return TREE_SAMPLES.find((s) => s.id === activeSampleId) || TREE_SAMPLES[0];
@@ -620,10 +962,94 @@ export const LinguisticsDependenciesTab: React.FC = () => {
     );
   }, [relations, searchQuery]);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  }, []);
+  // Handle Create or Update
+  const handleSaveRelation = async (formData: {
+    code: string;
+    name: string;
+    japaneseName: string;
+    description: string;
+  }) => {
+    setIsSubmitting(true);
+    try {
+      if (editingRelation) {
+        // If the item exists in backend, update it
+        if (!editingRelation.id.startsWith("dep-")) {
+          await dependencyRelationshipApi.update(editingRelation.id, {
+            name: formData.name,
+            japaneseName: formData.japaneseName,
+            description: formData.description,
+          });
+        } else {
+          // If editing a local mock item, create it in backend
+          await dependencyRelationshipApi.create({
+            code: formData.code,
+            name: formData.name,
+            japaneseName: formData.japaneseName,
+            description: formData.description,
+          });
+        }
+        showToast(`Đã lưu quan hệ cú pháp 「${formData.code}」 thành công!`);
+      } else {
+        // Create new
+        await dependencyRelationshipApi.create({
+          code: formData.code,
+          name: formData.name,
+          japaneseName: formData.japaneseName,
+          description: formData.description,
+        });
+        showToast(`Đã tạo mới quan hệ cú pháp 「${formData.code}」 thành công!`);
+      }
+      await loadRelations();
+    } catch (err: unknown) {
+      console.error("Lỗi khi lưu quan hệ cú pháp:", err);
+      throw err;
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Delete
+  const handleDeleteRelation = async () => {
+    if (!deletingRelation) return;
+    setIsSubmitting(true);
+    try {
+      if (!deletingRelation.id.startsWith("dep-")) {
+        await dependencyRelationshipApi.delete(deletingRelation.id);
+      }
+      showToast(`Đã xóa quan hệ cú pháp 「${deletingRelation.depRel}」 thành công!`);
+      setDeletingRelation(null);
+      await loadRelations();
+    } catch (err: unknown) {
+      console.error("Lỗi khi xóa quan hệ cú pháp:", err);
+      showToast("Không thể xóa quan hệ cú pháp.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Seed standard relations to backend
+  const handleSeedMasterData = async () => {
+    setIsSubmitting(true);
+    try {
+      let created = 0;
+      for (const item of INITIAL_DEPENDENCY_RELATIONS) {
+        await dependencyRelationshipApi.create({
+          code: item.depRel,
+          name: item.nameVi,
+          japaneseName: item.nameJa,
+          description: item.descriptionVi,
+        });
+        created++;
+      }
+      showToast(`Đã đồng bộ ${created} quan hệ cú pháp chuẩn lên máy chủ!`);
+      await loadRelations();
+    } catch (err: unknown) {
+      console.error("Lỗi khi đồng bộ dữ liệu chuẩn:", err);
+      showToast("Có lỗi xảy ra trong quá trình đồng bộ lên máy chủ.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleExportJson = useCallback(() => {
     const exportData = {
@@ -680,8 +1106,30 @@ export const LinguisticsDependenciesTab: React.FC = () => {
           </p>
         </div>
 
-        {/* Tab-level JSON Import/Export Buttons */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        {/* Action Buttons */}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingRelation(null);
+              setIsRelationModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
+            title="Thêm quan hệ cú pháp mới"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Thêm quan hệ</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadRelations}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm disabled:opacity-50"
+            title="Làm mới dữ liệu từ API"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? "animate-spin text-[#5B8267]" : ""}`} />
+            <span>Làm mới</span>
+          </button>
           <button
             type="button"
             onClick={handleExportJson}
@@ -694,14 +1142,44 @@ export const LinguisticsDependenciesTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-sm"
             title="Nhập Master Data 係り受け từ JSON"
           >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Nhập Master Data</span>
+            <Upload className="w-3.5 h-3.5 text-slate-500" />
+            <span>Nhập JSON</span>
           </button>
         </div>
       </div>
+
+      {/* ── Banner: If Database is empty, allow 1-click seeding ── */}
+      {!hasBackendData && !isLoading && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50">
+          <div className="flex items-start gap-3">
+            <Database className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <p className="font-bold text-amber-900 dark:text-amber-200">
+                Chưa có dữ liệu quan hệ cú pháp trên máy chủ
+              </p>
+              <p className="text-amber-700 dark:text-amber-400 mt-0.5">
+                Hệ thống đang hiển thị 12 nhãn chuẩn Universal Dependencies mẫu. Bạn có thể đồng bộ trực tiếp lên máy chủ để kích hoạt lưu trữ.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleSeedMasterData}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm shrink-0 disabled:opacity-50 transition-colors"
+          >
+            {isSubmitting ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" />
+            )}
+            <span>Đồng bộ 12 nhãn mẫu lên máy chủ</span>
+          </button>
+        </div>
+      )}
 
       {/* ── Syntax Tree Diagram Section ── */}
       <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-sm">
@@ -769,9 +1247,16 @@ export const LinguisticsDependenciesTab: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            Tổng cộng: <strong className="text-slate-800 dark:text-slate-200 font-mono">{filteredRelations.length}</strong> nhãn chuẩn 係り受け
-          </span>
+          {isLoading ? (
+            <div className="flex items-center gap-1.5 text-xs text-[#5B8267]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Đang tải...</span>
+            </div>
+          ) : (
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Tổng cộng: <strong className="text-slate-800 dark:text-slate-200 font-mono">{filteredRelations.length}</strong> nhãn chuẩn 係り受け
+            </span>
+          )}
         </div>
       </div>
 
@@ -787,65 +1272,131 @@ export const LinguisticsDependenciesTab: React.FC = () => {
                 <th className="py-3 px-4">Mô tả chức năng ngữ pháp</th>
                 <th className="py-3 px-4">Ví dụ thực tế</th>
                 <th className="py-3 px-4 text-center">Trực quan</th>
+                <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-              {filteredRelations.map((r) => {
-                const isHighlighted = highlightedRel === r.depRel;
+              {isLoading && relations.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                    <div className="flex items-center justify-center gap-2 text-xs">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
+                      <span>Đang nạp dữ liệu quan hệ cú pháp...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredRelations.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                    Không tìm thấy quan hệ cú pháp phù hợp với từ khóa &quot;{searchQuery}&quot;
+                  </td>
+                </tr>
+              ) : (
+                filteredRelations.map((r) => {
+                  const isHighlighted = highlightedRel === r.depRel;
 
-                return (
-                  <tr
-                    key={r.id}
-                    onClick={() =>
-                      setHighlightedRel(isHighlighted ? null : r.depRel)
-                    }
-                    className={`cursor-pointer transition-colors ${
-                      isHighlighted
-                        ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 font-medium"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200"
-                    }`}
-                  >
-                    <td className="py-3.5 px-4 font-mono">
-                      <span className="px-2 py-0.5 rounded font-bold font-mono text-xs bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                        {r.depRel}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-japanese font-semibold text-slate-900 dark:text-white">
-                      {r.nameJa}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300">
-                      {r.nameVi}
-                    </td>
-                    <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {r.descriptionVi}
-                    </td>
-                    <td className="py-3.5 px-4 font-japanese text-slate-800 dark:text-slate-100">
-                      <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                        {r.exampleJa}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setHighlightedRel(r.depRel);
-                        }}
-                        className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
-                          isHighlighted
-                            ? "bg-[#5B8267] text-white"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#5B8267]"
-                        }`}
-                      >
-                        {isHighlighted ? "Đang chọn" : "Xem cây"}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                  return (
+                    <tr
+                      key={r.id}
+                      onClick={() =>
+                        setHighlightedRel(isHighlighted ? null : r.depRel)
+                      }
+                      className={`cursor-pointer transition-colors ${
+                        isHighlighted
+                          ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 font-medium"
+                          : "hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-200"
+                      }`}
+                    >
+                      <td className="py-3.5 px-4 font-mono">
+                        <span className="px-2 py-0.5 rounded font-bold font-mono text-xs bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                          {r.depRel}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 font-japanese font-semibold text-slate-900 dark:text-white">
+                        {r.nameJa}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300">
+                        {r.nameVi}
+                      </td>
+                      <td className="py-3.5 px-4 max-w-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {r.descriptionVi}
+                      </td>
+                      <td className="py-3.5 px-4 font-japanese text-slate-800 dark:text-slate-100">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                          {r.exampleJa}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setHighlightedRel(r.depRel);
+                          }}
+                          className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
+                            isHighlighted
+                              ? "bg-[#5B8267] text-white"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#5B8267]"
+                          }`}
+                        >
+                          {isHighlighted ? "Đang chọn" : "Xem cây"}
+                        </button>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <div
+                          className="flex items-center justify-end gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRelation(r);
+                              setIsRelationModalOpen(true);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            title="Chỉnh sửa quan hệ cú pháp"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingRelation(r)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                            title="Xóa quan hệ cú pháp"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* ── Create / Edit Modal ── */}
+      <DependencyRelationModal
+        isOpen={isRelationModalOpen}
+        onClose={() => {
+          setIsRelationModalOpen(false);
+          setEditingRelation(null);
+        }}
+        onSubmit={handleSaveRelation}
+        initialData={editingRelation}
+        isSubmitting={isSubmitting}
+      />
+
+      {/* ── Delete Confirm Modal ── */}
+      <DeleteConfirmModal
+        isOpen={Boolean(deletingRelation)}
+        item={deletingRelation}
+        onClose={() => setDeletingRelation(null)}
+        onConfirm={handleDeleteRelation}
+        isSubmitting={isSubmitting}
+      />
 
       {/* ── Import Modal ── */}
       <ImportDependenciesModal
@@ -856,3 +1407,4 @@ export const LinguisticsDependenciesTab: React.FC = () => {
     </div>
   );
 };
+

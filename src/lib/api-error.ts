@@ -61,6 +61,16 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "PAYMENT.FAILED": "Giao dịch thanh toán không thành công. Vui lòng thử lại!",
   "PAYMENT.ORDER_NOT_FOUND": "Không tìm thấy thông tin đơn hàng.",
   "SUBSCRIPTION.ALREADY_ACTIVE": "Bạn hiện đang có một gói dịch vụ đang hoạt động.",
+
+  // Video & Series Management
+  "VIDEO.NOT_FOUND": "Không tìm thấy video bài học yêu cầu.",
+  "VIDEO.ALREADY_EXISTS": "Video bài học này đã tồn tại trong hệ thống.",
+  "VIDEO.UPLOAD_FAILED": "Tải video lên hệ thống thất bại. Vui lòng thử lại!",
+  "VIDEO.UPDATE_FAILED": "Cập nhật thông tin video thất bại. Vui lòng thử lại!",
+  "VIDEO.DELETE_FAILED": "Xóa video thất bại. Vui lòng thử lại!",
+  "VIDEO.INVALID_DATA": "Dữ liệu video bài học không hợp lệ. Vui lòng kiểm tra lại!",
+  "SERIES.NOT_FOUND": "Không tìm thấy series yêu cầu.",
+  "CATEGORY.NOT_FOUND": "Không tìm thấy thể loại nội dung yêu cầu.",
 };
 
 // 2. Bảng dịch các câu thông báo detail tiếng Anh chuẩn từ Backend sang tiếng Việt
@@ -101,6 +111,14 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "the current password is incorrect": "Mật khẩu hiện tại không chính xác.",
   "too many attempts": "Bạn đã nhập sai mã xác thực quá nhiều lần. Vui lòng gửi lại mã mới!",
   "max attempts reached": "Đã vượt quá số lần nhập mã xác thực. Vui lòng gửi lại mã mới!",
+
+  // Quản lý Video & Tải lên
+  "video not found": "Không tìm thấy thông tin video bài học.",
+  "failed to upload video": "Tải video lên hệ thống thất bại. Vui lòng thử lại sau!",
+  "failed to update video": "Cập nhật video bài học thất bại. Vui lòng thử lại sau!",
+  "failed to create video": "Khởi tạo bài học thất bại. Vui lòng thử lại sau!",
+  "series not found": "Không tìm thấy series yêu cầu.",
+  "category not found": "Không tìm thấy thể loại bài học yêu cầu.",
 
   // Quyền hạn & Lỗi hệ thống
   "unauthorized": "Bạn không có quyền thực hiện thao tác này.",
@@ -184,6 +202,15 @@ function translateEnglishValidation(message: string): string {
   }
   if (/the\s+price\s+field\s+is\s+required/i.test(trimmed)) {
     return "Vui lòng nhập giá tiền.";
+  }
+  if (/the\s+title\s+field\s+is\s+required/i.test(trimmed)) {
+    return "Vui lòng nhập tiêu đề bài học.";
+  }
+  if (/the\s+contentcategoryid\s+field\s+is\s+required/i.test(trimmed)) {
+    return "Vui lòng chọn thể loại nội dung cho video bài học.";
+  }
+  if (/the\s+mediaassets?\s+field\s+is\s+required/i.test(trimmed)) {
+    return "Vui lòng tải lên tệp video hoặc ảnh bìa hợp lệ.";
   }
   if (/the\s+field\s+(\w+)\s+is\s+required/i.test(trimmed)) {
     const match = trimmed.match(/the\s+field\s+(\w+)\s+is\s+required/i);
@@ -350,3 +377,8 @@ export function getApiErrorMessage(
 
   return fallbackMessage;
 }
+
+/**
+ * Bí danh cho getApiErrorMessage tương thích ngược với các component tải lên video và quản lý bài học
+ */
+export const parseApiError = getApiErrorMessage;

@@ -1,25 +1,31 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Plus,
   Search,
   Filter,
   Layers,
-  Sparkles,
   Video,
   CheckCircle2,
   Clock,
   XCircle,
   Loader2,
   AlertTriangle,
+  AlertCircle,
+  Trash2,
+  X,
+  Info,
   RotateCw,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { VideoStatusCard } from "@/components/video-management/video-status-card";
+import { EditVideoModal } from "@/components/video-management/edit-video-modal";
 import {
   MOCK_IMPORTED_VIDEOS,
   calculateVideoManagementStats,
@@ -29,10 +35,33 @@ import {
   VideoFilterTab,
   VideoProcessingStatus,
 } from "@/types/video-management";
-import { videoApi } from "@/api";
+import { videoApi, profileApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
+import { ContentCategoryItem } from "@/types/profile";
+import { toSlug } from "@/lib/slug";
+import { cn } from "@/lib/utils";
+import { parseApiError } from "@/lib/api-error";
 
-function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
+function getCategoryCuratorColor(cat?: any): string {
+  if (!cat) return "#5B8267";
+  if (cat.themeColor && cat.themeColor.trim()) return cat.themeColor.trim();
+  if (cat.badgeColor && cat.badgeColor.trim()) return cat.badgeColor.trim();
+
+  const palette = [
+    "#5B8267", "#2E90D9", "#E8A33D", "#E86A92", "#7C3AED", "#E11D48", "#10B981", "#0D9488", "#475569"
+  ];
+  const str = cat.slug || cat.code || cat.name || cat.id || "";
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return palette[Math.abs(hash) % palette.length];
+}
+
+function mapLearnerVideoToImportedVideo(
+  item: LearnerVideoItem,
+  curatorCats: ContentCategoryItem[] = []
+): ImportedVideo {
   const thumbnailAsset = item.mediaAssets?.find(
     (a) =>
       a.mediaType?.toLowerCase() === "thumbnail" ||
@@ -60,16 +89,31 @@ function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
     mappedStatus = "pending_review";
   }
 
+  const matchedCat = curatorCats.find(
+    (c) =>
+      c.id === item.contentCategory?.id ||
+      (c.slug && c.slug === item.contentCategory?.slug) ||
+      (c.code && c.code === item.contentCategory?.code) ||
+      (c.name && c.name === item.contentCategory?.name)
+  );
+
   const categoryName = item.contentCategory
     ? item.contentCategory.name
-    : "Chưa phân loại";
+    : (matchedCat ? matchedCat.name : "Chưa phân loại");
+
+  const categorySlug =
+    item.contentCategory?.slug ||
+    matchedCat?.slug ||
+    (categoryName !== "Chưa phân loại" ? toSlug(categoryName) : undefined);
+
+  const categoryColor = getCategoryCuratorColor(matchedCat || item.contentCategory);
 
   const importedDate = item.createdAt
     ? new Date(item.createdAt).toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })
     : "Mới đây";
 
   const isUrl =
@@ -89,22 +133,31 @@ function mapLearnerVideoToImportedVideo(item: LearnerVideoItem): ImportedVideo {
     thumbnail,
     duration: item.duration || undefined,
     category: categoryName,
+    categorySlug,
+    categoryColor,
     description: item.description,
     status: mappedStatus,
     importedAt: importedDate,
+    contentCategoryId: item.contentCategory?.id,
+    seriesId: item.series?.id,
+    sortOrder: item.sortOrder || 0,
     processingStage:
       mappedStatus === "pending_review"
         ? "Đang chờ Curator kiểm tra & phê duyệt"
-        : mappedStatus === "approved"
-        ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
-        : mappedStatus === "rejected"
-        ? "Yêu cầu bị từ chối kiểm duyệt"
-        : undefined,
+        : mappedStatus === "processing"
+          ? "AI Engine đang xử lý bóc tách phụ đề & ngữ pháp"
+          : mappedStatus === "approved"
+            ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+            : mappedStatus === "rejected"
+              ? "Yêu cầu bị từ chối kiểm duyệt"
+              : undefined,
   };
 }
 
 export default function MyVideosPage() {
+  const router = useRouter();
   const [videos, setVideos] = useState<ImportedVideo[]>([]);
+  const [curatorCats, setCuratorCats] = useState<ContentCategoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -120,6 +173,17 @@ export default function MyVideosPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
+  useEffect(() => {
+    profileApi
+      .getContentCategories()
+      .then((cats) => {
+        if (Array.isArray(cats) && cats.length > 0) {
+          setCuratorCats(cats);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const fetchVideos = useCallback(async (page: number = 1, showRefreshSpinner = false) => {
     if (showRefreshSpinner) {
       setIsRefreshing(true);
@@ -132,7 +196,9 @@ export default function MyVideosPage() {
       const data = await videoApi.getMyVideos({ pageNumber: page });
       if (data && Array.isArray(data.items)) {
         if (data.items.length > 0) {
-          const mapped = data.items.map(mapLearnerVideoToImportedVideo);
+          const mapped = data.items.map((item) =>
+            mapLearnerVideoToImportedVideo(item, curatorCats)
+          );
           setVideos(mapped);
         } else {
           setVideos([]);
@@ -156,7 +222,30 @@ export default function MyVideosPage() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [curatorCats]);
+
+  useEffect(() => {
+    if (curatorCats.length > 0) {
+      setVideos((prev) =>
+        prev.map((v) => {
+          const matched = curatorCats.find(
+            (c) =>
+              c.id === v.contentCategoryId ||
+              c.slug === v.categorySlug ||
+              c.name === v.category
+          );
+          if (matched) {
+            return {
+              ...v,
+              categorySlug: matched.slug || v.categorySlug || toSlug(v.category),
+              categoryColor: getCategoryCuratorColor(matched),
+            };
+          }
+          return v;
+        })
+      );
+    }
+  }, [curatorCats]);
 
   useEffect(() => {
     fetchVideos(1);
@@ -174,8 +263,11 @@ export default function MyVideosPage() {
   // Filtered videos according to Moderation Flow (Flow 1: Digestion)
   const filteredVideos = useMemo(() => {
     return videos.filter((video) => {
-      // 1. Status filter: Đang kiểm tra | Đã duyệt | Bị từ chối
+      // 1. Status filter: Đang xử lý AI | Đang kiểm tra | Đã duyệt | Bị từ chối
       if (statusFilter !== "all") {
+        if (statusFilter === "processing" && video.status !== "processing") {
+          return false;
+        }
         if (statusFilter === "pending_review" && video.status !== "pending_review") {
           return false;
         }
@@ -210,19 +302,70 @@ export default function MyVideosPage() {
     });
   }, [videos, statusFilter, categoryFilter, searchQuery]);
 
-  // Handler: Cancel processing or pending review
-  const handleCancel = (id: string) => {
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingVideo, setEditingVideo] = useState<ImportedVideo | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    type?: "success" | "error" | "info";
+  } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    title: string;
+    isCancelReview?: boolean;
+  } | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const showToast = (message: string, type: "success" | "error" | "info" = "success") => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast((curr) => (curr?.message === message ? null : curr));
+    }, 3500);
+  };
+
+  const handleEdit = (video: ImportedVideo) => {
+    router.push(`/my-videos/${video.id}/edit`);
+  };
+
+  const handleEditSuccess = (updated: {
+    id: string;
+    title: string;
+    description?: string;
+    category: string;
+    contentCategoryId?: string;
+    seriesId?: string;
+    sortOrder?: number;
+  }) => {
     setVideos((prev) =>
       prev.map((v) =>
-        v.id === id
+        v.id === updated.id
           ? {
             ...v,
-            status: "canceled",
-            cancelReason: "Người dùng đã chủ động hủy yêu cầu.",
+            title: updated.title,
+            description: updated.description,
+            category: updated.category,
+            contentCategoryId: updated.contentCategoryId,
+            seriesId: updated.seriesId,
+            sortOrder: updated.sortOrder,
           }
           : v
       )
     );
+    showToast("🎉 Đã cập nhật thông tin bài học thành công!", "success");
+  };
+
+  // Handler: Cancel processing or pending review (mở modal xác nhận thay vì alert/confirm trình duyệt)
+  const handleCancel = (id: string) => {
+    const target = videos.find((v) => v.id === id);
+    const videoTitle = target?.title || "yêu cầu này";
+    setDeleteTarget({
+      id,
+      title: videoTitle,
+      isCancelReview: true,
+    });
   };
 
   // Handler: Retry rejected video
@@ -241,12 +384,38 @@ export default function MyVideosPage() {
           : v
       )
     );
+    showToast("Đã gửi lại yêu cầu thẩm định bài học!", "info");
   };
 
-  // Handler: Delete video
-  const handleDelete = (id: string) => {
-    if (confirm("Bạn có chắc chắn muốn xóa video này khỏi danh sách?")) {
+  // Handler: Mở xác nhận xóa video (thay thế window.confirm)
+  const handleDeleteRequest = (id: string) => {
+    const target = videos.find((v) => v.id === id);
+    const videoTitle = target?.title || "video này";
+    setDeleteTarget({
+      id,
+      title: videoTitle,
+      isCancelReview: false,
+    });
+  };
+
+  // Handler: Thực thi xóa video qua API DELETE /api/videos/{id} (thay thế alert bằng toast)
+  const executeDelete = async (id: string) => {
+    setDeletingId(id);
+    try {
+      await videoApi.deleteVideo(id);
       setVideos((prev) => prev.filter((v) => v.id !== id));
+      setPagination((prev) => ({
+        ...prev,
+        totalCount: Math.max(0, prev.totalCount - 1),
+      }));
+      setDeleteTarget(null);
+      showToast("🎉 Đã xóa video thành công!", "success");
+    } catch (err: any) {
+      console.error("Lỗi khi xóa video:", err);
+      const detailed = parseApiError(err);
+      showToast(detailed || "Xóa video thất bại. Vui lòng kiểm tra lại!", "error");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -354,6 +523,14 @@ export default function MyVideosPage() {
           </button>
 
           <Link
+            href="/my-series"
+            className="min-h-[44px] px-4 py-2.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold shadow-2xs inline-flex items-center gap-2 active:scale-98 transition-all shrink-0 cursor-pointer"
+          >
+            <Layers className="w-4 h-4 text-[#5B8267]" />
+            <span>Chuỗi bài giảng</span>
+          </Link>
+
+          <Link
             href="/upload"
             className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-2 active:scale-98 transition-all shrink-0 cursor-pointer"
           >
@@ -405,18 +582,28 @@ export default function MyVideosPage() {
             type="button"
             onClick={() => setStatusFilter("all")}
             className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${statusFilter === "all"
-                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900"
               }`}
           >
             Tất cả ({stats.total})
           </button>
           <button
             type="button"
+            onClick={() => setStatusFilter("processing")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center cursor-pointer ${statusFilter === "processing"
+              ? "bg-violet-600 text-white shadow-2xs shadow-violet-600/25"
+              : "bg-violet-50 dark:bg-violet-950/30 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800/40 hover:bg-violet-100 dark:hover:bg-violet-900/40"
+              }`}
+          >
+            <span>AI đang phân tích ({stats.processing})</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setStatusFilter("pending_review")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "pending_review"
-                ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
-                : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
+              ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
+              : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
               }`}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -426,8 +613,8 @@ export default function MyVideosPage() {
             type="button"
             onClick={() => setStatusFilter("approved")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "approved"
-                ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25"
-                : "bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/30 hover:bg-emerald-100"
+              ? "bg-[#5B8267] text-white shadow-2xs shadow-[#5B8267]/25"
+              : "bg-emerald-50 dark:bg-emerald-950/30 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/30 hover:bg-emerald-100"
               }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -437,8 +624,8 @@ export default function MyVideosPage() {
             type="button"
             onClick={() => setStatusFilter("rejected")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "rejected"
-                ? "bg-rose-600 text-white shadow-2xs shadow-rose-600/25"
-                : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/30 hover:bg-rose-100"
+              ? "bg-rose-600 text-white shadow-2xs shadow-rose-600/25"
+              : "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/30 hover:bg-rose-100"
               }`}
           >
             <XCircle className="w-3.5 h-3.5" />
@@ -491,7 +678,9 @@ export default function MyVideosPage() {
                 video={video}
                 onCancel={handleCancel}
                 onRetry={handleRetry}
-                onDelete={handleDelete}
+                onDelete={handleDeleteRequest}
+                onEdit={handleEdit}
+                isDeleting={deletingId === video.id}
               />
             ))}
           </div>
@@ -563,6 +752,103 @@ export default function MyVideosPage() {
             </Link>
           </div>
         </div>
+      )}
+
+      {/* Modal Chỉnh Sửa Thông Tin Video */}
+      <EditVideoModal
+        isOpen={Boolean(editingVideo)}
+        video={editingVideo}
+        onClose={() => setEditingVideo(null)}
+        onSuccess={handleEditSuccess}
+      />
+
+      {/* Modal Xác Nhận Xóa Video (Portal gắn trực tiếp vào document.body để tràn viền 100% không chừa khoảng trống) */}
+      {isMounted && deleteTarget && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/50">
+                <Trash2 className="w-5 h-5 stroke-[2.2]" />
+              </div>
+              <div className="space-y-1 flex-1 min-w-0">
+                <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">
+                  {deleteTarget.isCancelReview ? "Hủy yêu cầu kiểm duyệt?" : "Xác nhận xóa video bài học?"}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Bạn có chắc chắn muốn xóa bài học{" "}
+                  <span className="font-bold text-slate-900 dark:text-white break-words">
+                    &ldquo;{deleteTarget.title}&rdquo;
+                  </span>{" "}
+                  khỏi hệ thống? Thao tác này không thể hoàn tác.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => executeDelete(deleteTarget.id)}
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-rose-600/25 inline-flex items-center gap-2 transition-all cursor-pointer active:scale-98"
+              >
+                {deletingId === deleteTarget.id ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang xóa...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Xác nhận xóa</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Toast Notification Đẹp mắt (Portal gắn trực tiếp vào document.body) */}
+      {isMounted && toast && createPortal(
+        <div
+          className={cn(
+            "fixed bottom-6 right-6 z-[9999] max-w-md px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200 backdrop-blur-md border",
+            toast.type === "error"
+              ? "bg-slate-900/95 text-white border-rose-500/40 shadow-rose-950/20"
+              : toast.type === "info"
+              ? "bg-slate-900/95 text-white border-sky-500/40 shadow-sky-950/20"
+              : "bg-slate-900/95 text-white border-emerald-500/40 shadow-emerald-950/20"
+          )}
+        >
+          {toast.type === "error" && (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          {toast.type === "info" && (
+            <Info className="w-4 h-4 text-sky-400 shrink-0" />
+          )}
+          {(!toast.type || toast.type === "success") && (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
+          <span className="flex-1 leading-snug">{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            title="Đóng"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>,
+        document.body
       )}
     </div>
   );

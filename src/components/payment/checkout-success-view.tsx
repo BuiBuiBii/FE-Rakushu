@@ -124,7 +124,11 @@ export function CheckoutSuccessView({ orderSummary }: CheckoutSuccessViewProps) 
             <span className="text-slate-500">Phương thức thanh toán</span>
             <span className="font-medium text-[#2D3436] dark:text-neutral-100 flex items-center gap-1.5">
               <CreditCard className="w-3.5 h-3.5 text-slate-400" />
-              {orderSummary.paymentMethod === "vietqr"
+              {orderSummary.paymentMethod === "vnpay"
+                ? "Cổng thanh toán VNPAY"
+                : orderSummary.paymentMethod === "sepay"
+                ? "Cổng thanh toán SePay"
+                : orderSummary.paymentMethod === "vietqr"
                 ? "Chuyển khoản VietQR 24/7"
                 : "Ví điện tử MoMo"}
             </span>

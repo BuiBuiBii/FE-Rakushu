@@ -4,11 +4,17 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MOCK_WATCH_VIDEO } from "@/services/watch-data";
-import { WordToken, WatchTabType } from "@/types/watch";
+import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { cn } from "@/lib/utils";
+import { videoApi } from "@/api";
+import { LearnerVideoItem } from "@/types/video-api";
+import {
+  fetchLearnerTranscript,
+  mapLearnerTranscriptToSubtitleItems,
+} from "@/services/learner-transcript-service";
 
 interface WatchPageProps {
   params: {
@@ -20,11 +26,85 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isCinematic, setIsCinematic] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2"); // Default active: 05:34
+  const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2");
   const [selectedToken, setSelectedToken] = useState<WordToken | null>(null);
   const [activeTab, setActiveTab] = useState<WatchTabType>("transcript");
+  const [realVideo, setRealVideo] = useState<LearnerVideoItem | null>(null);
+  const [transcriptSubtitles, setTranscriptSubtitles] = useState<SubtitleItem[]>([]);
 
-  const video = MOCK_WATCH_VIDEO;
+  // Fetch real video from backend API if available
+  useEffect(() => {
+    let isMounted = true;
+    if (params.videoId && params.videoId !== "vid-01") {
+      videoApi
+        .getVideoById(params.videoId)
+        .then((res) => {
+          if (isMounted && res) {
+            setRealVideo(res);
+          }
+        })
+        .catch((err) => {
+          console.warn("Không thể tải chi tiết video từ API:", err);
+        });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [params.videoId]);
+
+  // Fetch Learner Transcript endpoint: GET /api/videos/{videoId}/transcript/learning
+  useEffect(() => {
+    let isMounted = true;
+    fetchLearnerTranscript(params.videoId)
+      .then((res) => {
+        if (isMounted && res.items && res.items.length > 0) {
+          const mapped = mapLearnerTranscriptToSubtitleItems(res.items);
+          setTranscriptSubtitles(mapped);
+          // Ưu tiên chọn câu số 4 (chứa Keigo từ mock-transcript-learning.json) hoặc câu đầu tiên
+          const line4 = mapped.find((s) => s.sequence === 4);
+          if (line4) {
+            setActiveSubtitleId(line4.id);
+          } else if (mapped[0]) {
+            setActiveSubtitleId(mapped[0].id);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn("Không thể tải transcript học tập:", err);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [params.videoId]);
+
+  const video = useMemo(() => {
+    if (!realVideo) return MOCK_WATCH_VIDEO;
+
+    const thumbAsset = realVideo.mediaAssets?.find(
+      (a) =>
+        a.mediaType?.toLowerCase() === "thumbnail" ||
+        a.contentType?.toLowerCase().startsWith("image/")
+    );
+    const rawThumb = thumbAsset?.storageKey || realVideo.series?.thumbnailKey || "";
+    let thumbnail = MOCK_WATCH_VIDEO.thumbnail;
+    if (rawThumb.startsWith("http://") || rawThumb.startsWith("https://")) {
+      thumbnail = rawThumb;
+    }
+
+    return {
+      ...MOCK_WATCH_VIDEO,
+      id: realVideo.id,
+      title: realVideo.title || MOCK_WATCH_VIDEO.title,
+      duration: realVideo.duration || MOCK_WATCH_VIDEO.duration,
+      thumbnail,
+    };
+  }, [realVideo]);
+
+  // Danh sách phụ đề đang kích hoạt: Ưu tiên dữ liệu transcript học tập (20 câu kèm đơn vị học tập)
+  const activeSubtitles = useMemo(() => {
+    if (transcriptSubtitles.length > 0) return transcriptSubtitles;
+    return video.subtitles;
+  }, [transcriptSubtitles, video.subtitles]);
 
   // Gentle initial skeleton load transition
   useEffect(() => {
@@ -37,10 +117,10 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   // Currently active subtitle item based on activeSubtitleId
   const currentSubtitle = useMemo(() => {
     return (
-      video.subtitles.find((sub) => sub.id === activeSubtitleId) ||
-      video.subtitles[0]
+      activeSubtitles.find((sub) => sub.id === activeSubtitleId) ||
+      activeSubtitles[0]
     );
-  }, [video.subtitles, activeSubtitleId]);
+  }, [activeSubtitles, activeSubtitleId]);
 
   const handleSeekSubtitle = (timeInSeconds: number, subtitleId: string) => {
     setActiveSubtitleId(subtitleId);
@@ -61,165 +141,173 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         setIsCinematic((prev) => !prev);
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        const currentIndex = video.subtitles.findIndex(
+        const currentIndex = activeSubtitles.findIndex(
           (s) => s.id === activeSubtitleId
         );
-        if (currentIndex < video.subtitles.length - 1) {
-          setActiveSubtitleId(video.subtitles[currentIndex + 1].id);
+        if (currentIndex < activeSubtitles.length - 1) {
+          setActiveSubtitleId(activeSubtitles[currentIndex + 1].id);
         }
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        const currentIndex = video.subtitles.findIndex(
+        const currentIndex = activeSubtitles.findIndex(
           (s) => s.id === activeSubtitleId
         );
         if (currentIndex > 0) {
-          setActiveSubtitleId(video.subtitles[currentIndex - 1].id);
+          setActiveSubtitleId(activeSubtitles[currentIndex - 1].id);
         }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [video.subtitles, activeSubtitleId]);
+  }, [activeSubtitles, activeSubtitleId]);
 
   if (isLoading) {
     return (
-      <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 bg-[#f8fafc] text-[#0f172a] select-none">
-        {/* Top Row Skeleton */}
-        <div className="flex items-center gap-3 mb-2 py-1 flex-shrink-0 animate-pulse">
-          <div className="w-8 h-8 rounded-full bg-slate-200" />
-          <div className="h-4 w-72 sm:w-96 bg-slate-200 rounded" />
-        </div>
-
-        {/* 2-Column Split Layout Skeleton */}
-        <div className="flex-1 flex flex-col md:flex-row gap-4 min-h-0 relative">
-          {/* Left Column Skeleton */}
-          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden animate-pulse">
-            {/* 16:9 Video Box Skeleton */}
-            <div className="w-full max-w-5xl xl:max-w-6xl max-h-[58vh] mt-1.5 mx-auto aspect-video rounded-2xl bg-slate-200 shadow-sm relative overflow-hidden" />
-
-            {/* Subtitle Card Skeleton */}
-            <div className="flex-1 flex flex-col items-center mt-3 gap-2.5 w-full max-w-4xl mx-auto px-2">
-              <div className="w-80 sm:w-96 h-14 rounded-2xl bg-slate-200" />
-              <div className="w-64 h-4 rounded bg-slate-200 mt-1" />
-            </div>
-
-            {/* Hint Bar Skeleton */}
-            <div className="hidden md:flex items-center justify-center gap-3 py-1">
-              <div className="w-48 h-3.5 rounded bg-slate-200" />
-            </div>
+      <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] text-[#0f172a] select-none">
+        <div className="w-full max-w-7xl xl:max-w-[1560px] mx-auto flex flex-col h-full min-h-0">
+          {/* Top Row Skeleton */}
+          <div className="flex items-center gap-3 mb-2 py-1 flex-shrink-0 animate-pulse">
+            <div className="w-8 h-8 rounded-full bg-slate-200" />
+            <div className="h-4 w-72 sm:w-96 bg-slate-200 rounded" />
           </div>
 
-          {/* Right Column Skeleton */}
-          <aside className="w-full md:w-[360px] lg:w-[380px] flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm h-full animate-pulse">
-            {/* Tab Header Skeleton */}
-            <div className="flex border-b border-gray-200 bg-gray-50 h-10">
-              <div className="flex-1 border-r border-gray-200/60 bg-gray-100" />
-              <div className="flex-1 border-r border-gray-200/60" />
-              <div className="flex-1" />
+          {/* 12-Column Split Layout Skeleton (7:5 Ratio like Curator) */}
+          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-h-0 relative items-start h-full">
+            {/* Left Column Skeleton (7 cols) */}
+            <div className="lg:col-span-7 flex flex-col min-w-0 h-full overflow-hidden animate-pulse">
+              {/* 16:9 Video Box Skeleton */}
+              <div className="w-full aspect-video rounded-2xl bg-slate-200 shadow-sm relative overflow-hidden" />
+
+              {/* Subtitle Card Skeleton */}
+              <div className="flex-1 flex flex-col items-center mt-3 gap-2.5 w-full max-w-4xl mx-auto px-2">
+                <div className="w-80 sm:w-96 h-14 rounded-2xl bg-slate-200" />
+                <div className="w-64 h-4 rounded bg-slate-200 mt-1" />
+              </div>
+
+              {/* Hint Bar Skeleton */}
+              <div className="hidden md:flex items-center justify-center gap-3 py-1">
+                <div className="w-48 h-3.5 rounded bg-slate-200" />
+              </div>
             </div>
 
-            {/* Subtitle Items Skeleton */}
-            <div className="p-3 space-y-3 flex-1 overflow-hidden">
-              {[1, 2, 3, 4, 5].map((item) => (
-                <div key={item} className="p-2.5 rounded-lg border border-slate-100 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <div className="w-12 h-3 bg-slate-200 rounded" />
-                    <div className="w-14 h-4 bg-slate-200 rounded" />
+            {/* Right Column Skeleton (5 cols) */}
+            <aside className="w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm h-full animate-pulse">
+              {/* Tab Header Skeleton */}
+              <div className="flex border-b border-gray-200 bg-gray-50 h-10">
+                <div className="flex-1 border-r border-gray-200/60 bg-gray-100" />
+                <div className="flex-1 border-r border-gray-200/60" />
+                <div className="flex-1" />
+              </div>
+
+              {/* Subtitle Items Skeleton */}
+              <div className="p-3 space-y-3 flex-1 overflow-hidden">
+                {[1, 2, 3, 4, 5].map((item) => (
+                  <div key={item} className="p-2.5 rounded-lg border border-slate-100 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <div className="w-12 h-3 bg-slate-200 rounded" />
+                      <div className="w-14 h-4 bg-slate-200 rounded" />
+                    </div>
+                    <div className="w-3/4 h-4 bg-slate-200 rounded" />
+                    <div className="w-1/2 h-3 bg-slate-200 rounded" />
                   </div>
-                  <div className="w-3/4 h-4 bg-slate-200 rounded" />
-                  <div className="w-1/2 h-3 bg-slate-200 rounded" />
-                </div>
-              ))}
-            </div>
-          </aside>
+                ))}
+              </div>
+            </aside>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 bg-[#f8fafc] text-[#0f172a] select-none">
-      {/* 1. Top Row: Back Navigation & Video Title */}
-      <div className="flex items-center gap-3 mb-2 py-1 flex-shrink-0 z-10">
-        <Link
-          href="/video_library"
-          className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-200 text-gray-700 transition-colors flex-shrink-0"
-          title="Quay lại Kho video"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </Link>
-        <h1 className="text-sm font-semibold text-gray-900 truncate leading-tight">
-          {video.title}
-        </h1>
-      </div>
-
-      {/* 2. Split Layout: Player & Subtitles (Left) vs Contextual Learning Panel (Right) */}
-      <div className="flex-1 flex flex-col md:flex-row gap-4 min-h-0 relative">
-        {/* Left Section: Video Player + Below-Player Furigana Subtitles */}
-        <div
-          className={cn(
-            "flex-1 flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-hidden",
-            isCinematic ? "z-50" : "z-10"
-          )}
-        >
-          {/* 16:9 Video Container */}
-          <VideoPlayer
-            thumbnail={video.thumbnail}
-            currentTimeStr={currentSubtitle.timestamp}
-            durationStr={video.duration}
-            progressPercent={35}
-            isPlaying={isPlaying}
-            onTogglePlay={() => setIsPlaying((prev) => !prev)}
-            isCinematic={isCinematic}
-            onToggleCinematic={() => setIsCinematic((prev) => !prev)}
-          />
-
-          {/* Interactive Furigana Subtitle Area Below Player */}
-          <SubtitleDisplay
-            currentSubtitle={currentSubtitle}
-            isCinematic={isCinematic}
-            selectedTokenId={selectedToken?.id}
-            onSelectToken={(token) => {
-              setSelectedToken(token);
-              setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
-            }}
-          />
-
-          {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
-          <div
-            className={cn(
-              "hidden md:flex items-center justify-center gap-3 py-1 text-[11px] font-medium transition-colors select-none",
-              isCinematic ? "text-slate-400" : "text-slate-400"
-            )}
+    <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] text-[#0f172a] select-none">
+      <div className="w-full max-w-7xl xl:max-w-[1560px] mx-auto flex flex-col h-full min-h-0">
+        {/* 1. Top Row: Back Navigation & Video Title */}
+        <div className="flex items-center gap-3 mb-2 py-1 flex-shrink-0 z-10">
+          <Link
+            href="/video_library"
+            className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-200 text-gray-700 transition-colors flex-shrink-0"
+            title="Quay lại Kho video"
           >
-            <span>Phím tắt:</span>
-            <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-              Space
-            </span>
-            <span>Phát/Dừng</span>
-            <span>•</span>
-            <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-              L
-            </span>
-            <span>Lights Out</span>
-            <span>•</span>
-            <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-              ← / →
-            </span>
-            <span>Chuyển câu</span>
-          </div>
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <h1 className="text-sm font-semibold text-gray-900 truncate leading-tight">
+            {video.title}
+          </h1>
         </div>
 
-        {/* Right Section: Contextual Learning Panel (Behind dark overlay in cinematic mode) */}
-        <ContextualPanel
-          subtitles={video.subtitles}
-          activeSubtitleId={activeSubtitleId}
-          onSeekSubtitle={handleSeekSubtitle}
-          selectedToken={selectedToken}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-        />
+        {/* 2. Split Layout (7:5 Grid Ratio like Curator side): Player & Subtitles (7 Cols) vs Contextual Learning Panel (5 Cols) */}
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-h-0 relative items-start h-full">
+          {/* Left Section: Video Player + Below-Player Furigana Subtitles */}
+          <div
+            className={cn(
+              "lg:col-span-7 flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-hidden",
+              isCinematic ? "z-50" : "z-10"
+            )}
+          >
+            {/* 16:9 Video Container */}
+            <VideoPlayer
+              thumbnail={video.thumbnail}
+              currentTimeStr={currentSubtitle.timestamp}
+              durationStr={video.duration}
+              progressPercent={35}
+              isPlaying={isPlaying}
+              onTogglePlay={() => setIsPlaying((prev) => !prev)}
+              isCinematic={isCinematic}
+              onToggleCinematic={() => setIsCinematic((prev) => !prev)}
+            />
+
+            {/* Interactive Furigana Subtitle Area Below Player */}
+            <SubtitleDisplay
+              currentSubtitle={currentSubtitle}
+              isCinematic={isCinematic}
+              selectedTokenId={selectedToken?.id}
+              onSelectToken={(token) => {
+                setSelectedToken(token);
+                setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
+              }}
+            />
+
+            {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
+            <div
+              className={cn(
+                "hidden md:flex items-center justify-center gap-3 py-1 text-[11px] font-medium transition-colors select-none",
+                isCinematic ? "text-slate-400" : "text-slate-400"
+              )}
+            >
+              <span>Phím tắt:</span>
+              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
+                Space
+              </span>
+              <span>Phát/Dừng</span>
+              <span>•</span>
+              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
+                L
+              </span>
+              <span>Lights Out</span>
+              <span>•</span>
+              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
+                ← / →
+              </span>
+              <span>Chuyển câu</span>
+            </div>
+          </div>
+
+          {/* Right Section: Contextual Learning Panel (Behind dark overlay in cinematic mode) */}
+          <ContextualPanel
+            subtitles={activeSubtitles}
+            activeSubtitleId={activeSubtitleId}
+            onSeekSubtitle={handleSeekSubtitle}
+            selectedToken={selectedToken}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            onSelectToken={(token) => {
+              setSelectedToken(token);
+              setActiveTab("notes");
+            }}
+          />
+        </div>
       </div>
 
       {/* 3. Full Screen Dark Overlay (z-40): Dims background, header, left sidebar and right panel */}

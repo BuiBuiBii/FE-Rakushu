@@ -509,7 +509,7 @@ export default function SrsUnifiedHubPage() {
       : filteredWords.length;
 
   return (
-    <div className="space-y-8 pb-24 pt-2 animate-in fade-in duration-300 max-w-7xl mx-auto px-4 sm:px-6">
+    <div className="space-y-8 pb-24 pt-2 animate-in fade-in duration-300 w-full">
       {/* ── 1. Header: Breadcrumbs & Introduction ─────────────────────────── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
         <div className="space-y-1.5">

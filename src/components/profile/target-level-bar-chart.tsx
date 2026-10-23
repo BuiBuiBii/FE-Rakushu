@@ -140,7 +140,6 @@ export const TargetLevelBarChartSkeleton: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-700" />
             <div className="h-6 w-48 bg-slate-200 dark:bg-slate-700 rounded-lg" />
             <div className="h-6 w-24 rounded-full bg-slate-200 dark:bg-slate-700" />
           </div>
@@ -271,15 +270,6 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div
-              className="w-8 h-8 rounded-xl flex items-center justify-center font-bold shadow-sm"
-              style={{
-                backgroundColor: currentLevelConfig.lightHex,
-                color: currentLevelConfig.darkHex,
-              }}
-            >
-              <TrendingUp className="w-4 h-4" />
-            </div>
             <h3 className="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white uppercase">
               Trình độ hiện tại (N5 → N1)
             </h3>
@@ -291,7 +281,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
                 color: currentLevelConfig.darkHex,
               }}
             >
-              <Sparkles className="w-3 h-3" /> Hiện tại: {activeCurrentLevel}
+              Hiện tại: {activeCurrentLevel}
             </span>
             {isEditing && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
@@ -299,7 +289,7 @@ export const TargetLevelBarChart: React.FC<TargetLevelBarChartProps> = ({
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 pl-10.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             {isEditing
               ? "Bấm vào bất kỳ cột nào trên biểu đồ để thay đổi trình độ JLPT hiện tại của bạn"
               : "Xác định chính xác % tiến độ hoàn thành cấp độ dựa trên tổng giờ học và vốn từ vựng tích lũy"}

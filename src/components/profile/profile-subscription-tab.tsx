@@ -60,7 +60,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         const active = data.items.find(
           (s) => s.status?.toLowerCase() === "active"
         );
-        setActiveSubscription(active || data.items[0]);
+        setActiveSubscription(active || null);
       } else {
         setSubscriptions([]);
         setActiveSubscription(null);
@@ -95,6 +95,11 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         } else {
           throw err;
         }
+      }
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("rakushu_has_active_vip", "false");
+        window.dispatchEvent(new Event("rakushu_subscription_updated"));
       }
 
       onToast?.("Đã hủy gói thành công! Bây giờ bạn có thể chọn mua gói học mới.");
@@ -586,17 +591,19 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             </div>
           </div>
         </div>
-      ) : activeSubscription ? (
+      ) : subscriptions.length > 0 ? (
         <>
-          {/* 2. CARD 1: Gói hiện tại - Gộp chung 1 dòng: Gói (trái) - Giá (giữa) - Hạn sử dụng (phải) */}
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs">
-            <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
-              {/* Cột 1 (Trái): Tên gói + Trạng thái */}
-              <div>
-                <div className="text-xs text-slate-400 dark:text-slate-500 mb-1 font-normal">
-                  Gói hiện tại
-                </div>
-                <div className="flex items-center gap-2.5 flex-wrap">
+          {activeSubscription ? (
+            <>
+              {/* 2. CARD 1: Gói hiện tại - Gộp chung 1 dòng: Gói (trái) - Giá (giữa) - Hạn sử dụng (phải) */}
+              <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs">
+                <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
+                  {/* Cột 1 (Trái): Tên gói + Trạng thái */}
+                  <div>
+                    <div className="text-xs text-slate-400 dark:text-slate-500 mb-1 font-normal">
+                      Gói hiện tại
+                    </div>
+                    <div className="flex items-center gap-2.5 flex-wrap">
                   <h3 className="text-xl sm:text-2xl font-bold text-[#2D3436] dark:text-white tracking-tight">
                     {plan?.name || "Gói học viên"}
                     {plan?.japaneseName && (
@@ -1024,6 +1031,27 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
               <p>Khi hết hạn mức, bạn vẫn có thể xem video và tra cứu từ điển bình thường.</p>
             </div>
           </div>
+            </>
+          ) : (
+            /* Thông báo khi không có gói nào đang active (đã hủy) */
+            <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-white">
+                  Hiện tại bạn không có gói học tập nào đang hoạt động
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Gói học trước đó đã được hủy hoặc hết hạn. Bạn có thể chọn đăng ký gói học mới bất cứ lúc nào.
+                </p>
+              </div>
+              <Link
+                href="/subscription"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#486b53] text-white text-xs font-bold shadow-xs transition-all self-start sm:self-auto shrink-0 cursor-pointer active:scale-95"
+              >
+                <span>Đăng ký gói mới</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            </div>
+          )}
 
           {/* 4. CARD 3: DANH SÁCH CÁC GÓI ĐÃ MUA & THÔNG TIN PAYMENT */}
           <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs space-y-5">

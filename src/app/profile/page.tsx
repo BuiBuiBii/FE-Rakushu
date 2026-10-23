@@ -423,13 +423,19 @@ export default function ProfilePage() {
   // Toggle sở thích nội dung trực tiếp
   const handleToggleInterest = (interestId: string) => {
     const currentInterests = draftProfile.interests || [];
+    const cleanTarget = String(interestId).trim().toLowerCase();
+
+    const existingIndex = currentInterests.findIndex(
+      (id) => String(id).trim().toLowerCase() === cleanTarget
+    );
+
     let updated: string[];
-    if (currentInterests.includes(interestId)) {
+    if (existingIndex !== -1) {
       if (currentInterests.length <= 1) {
         triggerToast("Vui lòng giữ ít nhất 1 thể loại yêu thích!");
         return;
       }
-      updated = currentInterests.filter((id) => id !== interestId);
+      updated = currentInterests.filter((_, idx) => idx !== existingIndex);
     } else {
       updated = [...currentInterests, interestId];
     }

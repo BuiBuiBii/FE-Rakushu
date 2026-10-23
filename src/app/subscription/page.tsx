@@ -12,6 +12,7 @@ import { BillingCycle, PricingPlan } from "@/types/subscription";
 import { PlanItem } from "@/types/plan";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { planApi, subscriptionApi } from "@/api";
+import { isPaidVipSubscription } from "@/components/sidebar/sidebar-vip-card";
 import { cn } from "@/lib/utils";
 
 export default function SubscriptionPage() {
@@ -42,9 +43,18 @@ export default function SubscriptionPage() {
         if (!isMounted) return;
 
         let currentSub: SubscriptionItem | null = null;
-        if (activeSubRes.status === "fulfilled" && activeSubRes.value) {
-          currentSub = activeSubRes.value;
+        if (activeSubRes.status === "fulfilled") {
+          const rawSub = activeSubRes.value;
+          const isActive =
+            rawSub && (rawSub.status || "").toLowerCase() === "active";
+          currentSub = isActive ? rawSub : null;
           setActiveSubscription(currentSub);
+
+          if (typeof window !== "undefined") {
+            const isPaid = isPaidVipSubscription(currentSub);
+            localStorage.setItem("rakushu_has_active_vip", isPaid ? "true" : "false");
+            window.dispatchEvent(new Event("rakushu_subscription_updated"));
+          }
         }
 
         if (plansRes.status === "fulfilled" && plansRes.value && plansRes.value.length > 0) {
@@ -52,14 +62,17 @@ export default function SubscriptionPage() {
           const mappedPlans = plansRes.value.map((planItem) => {
             const mapped = mapPlanItemToPricingPlan(planItem);
             const isCurrent =
-              currentSub &&
+              Boolean(currentSub &&
+              (currentSub.status || "").toLowerCase() === "active" &&
               (currentSub.plan?.id === planItem.id ||
-                currentSub.plan?.code?.toLowerCase() === planItem.code?.toLowerCase());
+                currentSub.plan?.code?.toLowerCase() === planItem.code?.toLowerCase()));
 
             if (isCurrent) {
               mapped.isCurrent = true;
               mapped.badge = "Đang sử dụng";
               mapped.ctaLabel = "Gói hiện tại";
+            } else {
+              mapped.isCurrent = false;
             }
             return mapped;
           });
@@ -101,8 +114,8 @@ export default function SubscriptionPage() {
 
       {/* 2. Pricing Tier Cards (Overlapping into Header Banner) */}
       <div className="-mt-16 md:-mt-24 relative z-20 px-2 sm:px-4 max-w-6xl mx-auto">
-        {/* Banner thông báo gói hiện tại của học viên (nếu đã đăng ký) */}
-        {!isLoading && activeSubscription && (
+        {/* Banner thông báo gói hiện tại của học viên (chỉ khi có gói Active) */}
+        {!isLoading && activeSubscription && (activeSubscription.status || "").toLowerCase() === "active" && (
           <div className="mb-6 p-4 md:p-5 rounded-3xl bg-white/95 dark:bg-[#151c17]/95 backdrop-blur-md border border-[#5B8267]/30 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
             <div className="flex items-center gap-3.5">
               <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200/60 dark:border-emerald-800">

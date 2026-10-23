@@ -23,11 +23,18 @@ export const subscriptionApi = {
       const data = await subscriptionApi.getMySubscriptions();
       if (!data || !data.items || data.items.length === 0) return null;
 
-      // Ưu tiên gói Active
-      const active = data.items.find(
-        (s) => s.status?.toLowerCase() === "active"
-      );
-      return active || data.items[0] || null;
+      // Chỉ lấy gói có trạng thái "Active" và chưa hết hạn (nếu có endAt)
+      const now = Date.now();
+      const active = data.items.find((s) => {
+        const status = (s.status || "").toLowerCase();
+        if (status !== "active") return false;
+        if (s.endAt) {
+          const end = new Date(s.endAt).getTime();
+          if (!isNaN(end) && end < now) return false;
+        }
+        return true;
+      });
+      return active || null;
     } catch (err) {
       console.error("Lỗi khi tải gói đăng ký cá nhân:", err);
       return null;

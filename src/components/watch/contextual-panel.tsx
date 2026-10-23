@@ -20,6 +20,8 @@ interface ContextualPanelProps {
   selectedToken?: WordToken | null;
   activeTab?: WatchTabType;
   onTabChange?: (tab: WatchTabType) => void;
+  onSelectToken?: (token: WordToken) => void;
+  className?: string;
 }
 
 export function ContextualPanel({
@@ -29,6 +31,8 @@ export function ContextualPanel({
   selectedToken,
   activeTab: externalActiveTab,
   onTabChange,
+  onSelectToken,
+  className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
   const [aiInputValue, setAiInputValue] = useState<string>("");
@@ -55,14 +59,26 @@ export function ContextualPanel({
     }
   }, [selectedToken]);
 
-  const currentToken = selectedToken || {
+  const activeSub = subtitles.find((s) => s.id === activeSubtitleId) || subtitles[0];
+
+  const currentToken = selectedToken || (activeSub?.learningUnits?.[0] ? {
+    id: activeSub.learningUnits[0].id,
+    kanji: activeSub.learningUnits[0].expression,
+    furigana: activeSub.learningUnits[0].reading,
+    meaning: activeSub.learningUnits[0].meaning,
+    japaneseMeaning: activeSub.learningUnits[0].japaneseMeaning,
+    description: activeSub.learningUnits[0].description,
+    jlpt: activeSub.learningUnits[0].jlptLevel,
+    collection: activeSub.learningUnits[0].collection,
+    type: activeSub.learningUnits[0].type,
+  } : {
     id: "tok-2-1",
     kanji: "京都の",
     furigana: "きょうとの",
     romaji: "kyouto no",
     sinoVietnamese: "KINH ĐÔ",
     meaning: "Thuộc về cố đô Kyoto (Địa danh lịch sử nổi tiếng của Nhật Bản).",
-  };
+  });
 
   const isTokenSaved = savedTokenIds.has(currentToken.id);
 
@@ -89,7 +105,10 @@ export function ContextualPanel({
 
   return (
     <aside
-      className="w-full md:w-[360px] lg:w-[380px] flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm z-10 transition-opacity duration-300 h-full"
+      className={cn(
+        "w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm z-10 transition-opacity duration-300 h-full min-h-0",
+        className
+      )}
       data-purpose="contextual-learning"
     >
       {/* 1. Tab Navigation Header (Màu chủ đạo: 🟢 Xanh matcha #5B8267) */}
@@ -141,14 +160,23 @@ export function ContextualPanel({
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs text-slate-700">
             {/* Card Tra cứu từ vựng chi tiết */}
             <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">
-              {/* Header Card: Tag đang chọn (Đã bỏ cấp bậc N1-N5) */}
+              {/* Header Card: Tag đang chọn */}
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#E8A33D] bg-[#E8A33D]/10 px-2 py-0.5 rounded-md border border-[#E8A33D]/30 inline-block">
-                  Từ vựng đang chọn
-                </span>
-                <span className="text-[10px] font-medium text-slate-400">
-                  Nhấp từ trên video để đổi
-                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] bg-[#5B8267]/10 px-2 py-0.5 rounded-md border border-[#5B8267]/30 inline-block">
+                    {currentToken.collection || "Từ vựng / Thuật ngữ"}
+                  </span>
+                  {currentToken.jlpt && (
+                    <span className="text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded">
+                      {currentToken.jlpt}
+                    </span>
+                  )}
+                </div>
+                {currentToken.type && (
+                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 bg-slate-200/60 dark:bg-slate-800 px-2 py-0.5 rounded">
+                    {currentToken.type}
+                  </span>
+                )}
               </div>
 
               {/* Kanji & Furigana chuẩn Noto Sans JP */}
@@ -184,6 +212,21 @@ export function ContextualPanel({
                 <span>{currentToken.meaning || "Từ vựng tiếng Nhật trong ngữ cảnh câu."}</span>
               </div>
 
+              {/* Ý nghĩa tiếng Nhật gốc nếu có */}
+              {currentToken.japaneseMeaning && (
+                <div className="p-2.5 rounded-lg bg-white border border-slate-200/80 text-[11px] text-slate-600">
+                  <span className="font-semibold text-slate-700">Giải nghĩa tiếng Nhật: </span>
+                  <span className="font-japanese font-medium text-slate-800">{currentToken.japaneseMeaning}</span>
+                </div>
+              )}
+
+              {/* Ghi chú ngữ cảnh / giải thích chi tiết */}
+              {currentToken.description && (
+                <div className="text-[11px] text-slate-500 italic bg-amber-50/50 p-2 rounded border border-amber-200/40">
+                  💡 {currentToken.description}
+                </div>
+              )}
+
               {/* Nút [⭐ Lưu vào Flashcard SRS] - Phối hợp: 🔵 Xanh trời (#2E90D9) + ⭐ Cam mật ong (#E8A33D) -> Chuyển 🟢 Xanh matcha (#5B8267) khi đã lưu */}
               <div className="pt-1.5">
                 <button
@@ -210,6 +253,65 @@ export function ContextualPanel({
                 </button>
               </div>
             </div>
+
+            {/* Danh sách các đơn vị học tập trong câu thoại này */}
+            {activeSub?.learningUnits && activeSub.learningUnits.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <h4 className="font-bold text-slate-800 flex items-center justify-between uppercase text-[11px] tracking-wider">
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+                    Đơn vị học tập trong câu ({activeSub.learningUnits.length})
+                  </span>
+                </h4>
+                <div className="space-y-1.5">
+                  {activeSub.learningUnits.map((lu) => {
+                    const isSelected = currentToken.kanji === lu.expression;
+                    return (
+                      <button
+                        key={lu.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectToken?.({
+                            id: lu.id,
+                            kanji: lu.expression,
+                            furigana: lu.reading,
+                            meaning: lu.meaning,
+                            japaneseMeaning: lu.japaneseMeaning,
+                            description: lu.description,
+                            jlpt: lu.jlptLevel,
+                            collection: lu.collection,
+                            type: lu.type,
+                          });
+                        }}
+                        className={cn(
+                          "w-full text-left p-2.5 rounded-xl border transition-all flex items-start justify-between gap-2 cursor-pointer",
+                          isSelected
+                            ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
+                            : "bg-white hover:bg-slate-50 border-slate-200/80"
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-japanese font-bold text-sm text-slate-900">
+                            {lu.expression}
+                          </div>
+                          <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                            {lu.meaning}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
+                            {lu.collection}
+                          </span>
+                          <span className="text-[9px] text-slate-400">
+                            {lu.type}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Phân tích ngữ pháp */}
             <div className="space-y-2 pt-1">
@@ -321,17 +423,24 @@ export function ContextualPanel({
                 >
                   {/* Timestamp, Replay Button & Active Indicator Header */}
                   <div className="flex items-center justify-between mb-1">
-                    <span
-                      className={cn(
-                        "text-xs font-mono font-medium flex items-center gap-1.5",
-                        isActive ? "text-[#5B8267] font-bold" : "text-slate-400"
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={cn(
+                          "text-xs font-mono font-medium flex items-center gap-1.5",
+                          isActive ? "text-[#5B8267] font-bold" : "text-slate-400"
+                        )}
+                      >
+                        {isActive && (
+                          <Volume2 className="w-3.5 h-3.5 text-[#5B8267] animate-pulse" />
+                        )}
+                        {sub.timestamp}
+                      </span>
+                      {sub.speaker && (
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-mono font-medium border border-slate-200/60">
+                          {sub.speaker.name || sub.speaker.speakerLabel}
+                        </span>
                       )}
-                    >
-                      {isActive && (
-                        <Volume2 className="w-3.5 h-3.5 text-[#5B8267] animate-pulse" />
-                      )}
-                      {sub.timestamp}
-                    </span>
+                    </div>
 
                     <div className="flex items-center gap-1.5">
                       {/* Nút Phát lại 1 lần với màu 🟠 Cam mật ong (#E8A33D) */}
@@ -381,6 +490,39 @@ export function ContextualPanel({
                   >
                     {sub.vietnamese}
                   </p>
+
+                  {/* Clickable Learning Units under each subtitle */}
+                  {sub.learningUnits && sub.learningUnits.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-2 pt-1.5 border-t border-slate-100">
+                      {sub.learningUnits.map((lu) => (
+                        <button
+                          key={lu.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSeekSubtitle(sub.timeInSeconds, sub.id);
+                            onSelectToken?.({
+                              id: lu.id,
+                              kanji: lu.expression,
+                              furigana: lu.reading,
+                              meaning: lu.meaning,
+                              japaneseMeaning: lu.japaneseMeaning,
+                              description: lu.description,
+                              jlpt: lu.jlptLevel,
+                              collection: lu.collection,
+                              type: lu.type,
+                            });
+                            handleTabChange("notes");
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors"
+                          title={`Xem giải thích: ${lu.expression} (${lu.meaning})`}
+                        >
+                          <span className="font-japanese font-bold">{lu.expression}</span>
+                          <span className="opacity-75">· {lu.meaning}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}

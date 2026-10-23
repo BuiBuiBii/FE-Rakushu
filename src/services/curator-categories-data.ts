@@ -5,6 +5,7 @@ import type {
   TokenizerEngine,
   SplitMode,
 } from "@/types/curator";
+import type { ContentCategoryResponse } from "@/types/content-category";
 
 export type CategoryWithPolicies = ContentCategory & {
   status: "active" | "draft";
@@ -337,5 +338,76 @@ export function updateCategoryInStorage(updated: CategoryWithPolicies): Category
   }
   saveCategoriesToStorage(next);
   return next;
+}
+
+const DEFAULT_CATEGORY_VISUALS: Record<string, { icon: string; badgeColor: string }> = {
+  anime: { icon: "🎬", badgeColor: "#E8A33D" },
+  vlog: { icon: "📹", badgeColor: "#5B8267" },
+  news: { icon: "📺", badgeColor: "#2E90D9" },
+  business: { icon: "💼", badgeColor: "#7C3AED" },
+  culture: { icon: "🏯", badgeColor: "#E86A92" },
+  gaming: { icon: "🎮", badgeColor: "#10B981" },
+  music: { icon: "🎵", badgeColor: "#E11D48" },
+  podcast: { icon: "🎙️", badgeColor: "#0D9488" },
+  food: { icon: "🍜", badgeColor: "#E8A33D" },
+  education: { icon: "📚", badgeColor: "#2E90D9" },
+  conversation: { icon: "🗣️", badgeColor: "#5B8267" },
+  drama: { icon: "🎭", badgeColor: "#E86A92" },
+};
+
+const PALETTE_COLORS = [
+  "#5B8267", "#2E90D9", "#E8A33D", "#E86A92", "#7C3AED",
+  "#E11D48", "#10B981", "#0D9488", "#475569"
+];
+
+const PALETTE_ICONS = [
+  "🎬", "📺", "📹", "💼", "🏯", "🌸", "🎮", "📚", "🎙️", "🍜", "📻", "🍵", "⛩️", "🍱", "🎌", "✈️"
+];
+
+export function mapBackendCategoryToWithPolicies(
+  item: ContentCategoryResponse,
+  localCache?: CategoryWithPolicies[]
+): CategoryWithPolicies {
+  const codeKey = (item.code || item.slug || "").toLowerCase();
+  const existing = localCache?.find(
+    (c) => c.id === item.id || c.code.toLowerCase() === codeKey
+  );
+
+  // Deterministic fallback based on code string
+  const hash = Math.abs(
+    codeKey.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0)
+  );
+  const fallbackColor = PALETTE_COLORS[hash % PALETTE_COLORS.length];
+  const fallbackIcon = PALETTE_ICONS[hash % PALETTE_ICONS.length];
+
+  const visual = DEFAULT_CATEGORY_VISUALS[codeKey] || {
+    icon: fallbackIcon,
+    badgeColor: fallbackColor,
+  };
+
+  return {
+    id: item.id,
+    code: item.code || item.slug,
+    nameJa: item.japaneseName || existing?.nameJa || "",
+    nameVi: item.name || existing?.nameVi || "",
+    description: item.description ?? existing?.description ?? "",
+    badgeColor: existing?.badgeColor || visual.badgeColor,
+    icon: existing?.icon || visual.icon,
+    activePoliciesCount:
+      existing?.activePoliciesCount ??
+      (existing?.policies ? existing.policies.filter((p) => p.status === "active").length : 0),
+    totalVideosCount: existing?.totalVideosCount ?? 0,
+    createdAt: item.createdAt || existing?.createdAt || new Date().toISOString(),
+    updatedAt: item.updatedAt || existing?.updatedAt || new Date().toISOString(),
+    status: item.isActive ? "active" : "draft",
+    policies: existing?.policies || [],
+  };
+}
+
+export function mapBackendCategoriesList(
+  items: ContentCategoryResponse[],
+  localCache?: CategoryWithPolicies[]
+): CategoryWithPolicies[] {
+  return items.map((item) => mapBackendCategoryToWithPolicies(item, localCache));
 }
 

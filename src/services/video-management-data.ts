@@ -1,4 +1,5 @@
 import { ImportedVideo, VideoManagementStatsData } from "@/types/video-management";
+import { toSlug } from "@/lib/slug";
 
 export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
   {
@@ -60,7 +61,9 @@ export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
     duration: "22:50",
     category: "💼 Kinh doanh (Business Japanese)",
     description: "Bộ quy chuẩn kính ngữ tôn kính ngữ (Sonkeigo) và khiêm nhường ngữ (Kenjougo) chuẩn mực.",
-    status: "pending_review",
+    status: "processing",
+    processingProgress: 72,
+    processingStage: "Whisper AI đang nhận diện phụ đề tiếng Nhật & phân giải Furigana...",
     importedAt: "15 phút trước",
     fileSize: "220 MB",
   },
@@ -120,19 +123,100 @@ export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
 
 export function calculateVideoManagementStats(videos: ImportedVideo[]): VideoManagementStatsData {
   const total = videos.length;
+  const processing = videos.filter((v) => v.status === "processing").length;
   const pendingReview = videos.filter((v) => v.status === "pending_review").length;
   const approved = videos.filter((v) => v.status === "approved" || v.status === "completed").length;
   const rejected = videos.filter((v) => v.status === "rejected").length;
+  const canceled = videos.filter((v) => v.status === "canceled").length;
 
   return {
     total,
+    processing,
     pendingReview,
     approved,
     rejected,
     completed: approved,
-    processing: 0,
-    canceled: 0,
+    canceled,
     uploadingPercentage: 0,
     totalHoursAnalyzed: "3.5 giờ",
   };
 }
+
+export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api").LearnerVideoItem): ImportedVideo {
+  const thumbnailAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+
+  const rawThumbnail = thumbnailAsset?.storageKey || item.series?.thumbnailKey || "";
+  let thumbnail =
+    "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+  if (rawThumbnail.startsWith("http://") || rawThumbnail.startsWith("https://")) {
+    thumbnail = rawThumbnail;
+  }
+
+  let mappedStatus: import("@/types/video-management").VideoProcessingStatus = "pending_review";
+  const statusLower = item.status?.toLowerCase() || "";
+  if (["approved", "published", "completed", "ready"].includes(statusLower)) {
+    mappedStatus = "approved";
+  } else if (["rejected", "declined"].includes(statusLower)) {
+    mappedStatus = "rejected";
+  } else if (["processing", "encoding", "analyzing"].includes(statusLower)) {
+    mappedStatus = "processing";
+  } else if (["canceled", "cancelled"].includes(statusLower)) {
+    mappedStatus = "canceled";
+  } else {
+    mappedStatus = "pending_review";
+  }
+
+  const categoryName = item.contentCategory
+    ? item.contentCategory.name
+    : "Chưa phân loại";
+
+  const importedDate = item.createdAt
+    ? new Date(item.createdAt).toLocaleDateString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })
+    : "Mới đây";
+
+  const isUrl =
+    item.sourceType?.toLowerCase() === "url" ||
+    Boolean(item.sourceUrl && (item.sourceUrl.includes("youtube") || item.sourceUrl.includes("http")));
+
+  return {
+    id: item.id,
+    requestId: item.slug
+      ? `REQ-${item.slug.slice(0, 8).toUpperCase()}`
+      : `REQ-${item.id.slice(0, 8).toUpperCase()}`,
+    title: item.title || "Video không có tiêu đề",
+    japaneseTitle: item.contentCategory?.japaneseName || item.series?.japaneseName || undefined,
+    sourceUrl: item.sourceUrl,
+    sourceType: isUrl ? "url" : "upload",
+    fileName: !isUrl ? item.title : undefined,
+    thumbnail,
+    duration: item.duration || undefined,
+    category: categoryName,
+    categorySlug: item.contentCategory?.slug || (categoryName !== "Chưa phân loại" ? toSlug(categoryName) : undefined),
+    categoryColor: (item.contentCategory as any)?.themeColor || (item.contentCategory as any)?.badgeColor || undefined,
+    description: item.description,
+    status: mappedStatus,
+    importedAt: importedDate,
+    contentCategoryId: item.contentCategory?.id,
+    seriesId: item.series?.id,
+    sortOrder: item.sortOrder || 0,
+    processingStage:
+      mappedStatus === "pending_review"
+        ? "Đang chờ Curator kiểm tra & phê duyệt"
+        : mappedStatus === "processing"
+          ? "AI Engine đang xử lý bóc tách phụ đề & ngữ pháp"
+          : mappedStatus === "approved"
+            ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+            : mappedStatus === "rejected"
+              ? "Yêu cầu bị từ chối kiểm duyệt"
+              : undefined,
+  };
+}
+

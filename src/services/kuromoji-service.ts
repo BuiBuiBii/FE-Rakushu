@@ -1,0 +1,315 @@
+import {
+  TranscriptToken,
+  TranscriptBunsetsu,
+  TranscriptItem,
+  TranscriptLearningUnit,
+  TimestampValidationResult,
+} from "@/types/curator-transcript";
+
+export interface TokenizeSegmentResult {
+  tokens: TranscriptToken[];
+  items: TranscriptItem[];
+  bunsetsus: TranscriptBunsetsu[];
+  suggestedLearningUnits: TranscriptLearningUnit[];
+  timestampValidation: TimestampValidationResult;
+}
+
+/**
+ * Chuyển đổi chuỗi TimeSpan .NET "00:00:01.1490000" sang số giây (number)
+ */
+export function timeSpanToSeconds(timeSpan: string | null | undefined): number {
+  if (!timeSpan) return 0;
+  const parts = timeSpan.trim().split(":");
+  if (parts.length < 3) return 0;
+  const hours = parseFloat(parts[0]) || 0;
+  const minutes = parseFloat(parts[1]) || 0;
+  const seconds = parseFloat(parts[2]) || 0;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+/**
+ * Chuyển đổi số giây (number) sang chuỗi TimeSpan .NET "00:00:01.1490000"
+ */
+export function secondsToTimeSpan(totalSeconds: number): string {
+  const clamped = Math.max(0, totalSeconds);
+  const hours = Math.floor(clamped / 3600);
+  const minutes = Math.floor((clamped % 3600) / 60);
+  const seconds = clamped % 60;
+  const secsInt = Math.floor(seconds);
+  const fraction = Math.round((seconds - secsInt) * 10000000);
+
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secsInt).padStart(2, "0")}.${String(fraction).padStart(7, "0")}`;
+}
+
+/**
+ * Hiển thị thời gian ngắn gọn "00:01.14" từ TimeSpan
+ */
+export function formatDisplayTime(timeSpan: string | null | undefined): string {
+  if (!timeSpan) return "--:--.--";
+  const sec = timeSpanToSeconds(timeSpan);
+  const mins = Math.floor(sec / 60);
+  const secs = Math.floor(sec % 60);
+  const ms = Math.floor((sec % 1) * 100);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
+}
+
+/**
+ * Kiểm tra tính hợp lệ của timestamp cho từng item trong segment:
+ * - Không được thiếu timestamp
+ * - startTime < endTime
+ * - Nằm trong phạm vi segment [segmentStartTime, segmentEndTime]
+ * - Không bị chồng chéo đảo lộn
+ */
+export function validateSegmentTimestamps(
+  items: TranscriptItem[],
+  segmentStartTime: string,
+  segmentEndTime: string
+): TimestampValidationResult {
+  const segStartSec = timeSpanToSeconds(segmentStartTime);
+  const segEndSec = timeSpanToSeconds(segmentEndTime);
+
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const details: { itemId: string; surface: string; issue: string }[] = [];
+
+  let missingCount = 0;
+
+  items.forEach((item, idx) => {
+    if (!item.startTime || !item.endTime) {
+      missingCount++;
+      const issue = `Từ "${item.surface}" (#${item.sequence}) chưa có timestamp! Cần kiểm tra và gán mốc thời gian.`;
+      warnings.push(issue);
+      details.push({ itemId: item.id, surface: item.surface, issue });
+      return;
+    }
+
+    const startSec = timeSpanToSeconds(item.startTime);
+    const endSec = timeSpanToSeconds(item.endTime);
+
+    if (startSec >= endSec) {
+      const issue = `Từ "${item.surface}" (#${item.sequence}) có startTime (${formatDisplayTime(item.startTime)}) >= endTime (${formatDisplayTime(item.endTime)})`;
+      errors.push(issue);
+      details.push({ itemId: item.id, surface: item.surface, issue });
+    }
+
+    if (startSec < segStartSec - 0.05) {
+      const issue = `Từ "${item.surface}" (#${item.sequence}) bắt đầu trước segment (${formatDisplayTime(item.startTime)} < ${formatDisplayTime(segmentStartTime)})`;
+      warnings.push(issue);
+      details.push({ itemId: item.id, surface: item.surface, issue });
+    }
+
+    if (endSec > segEndSec + 0.05) {
+      const issue = `Từ "${item.surface}" (#${item.sequence}) kết thúc sau segment (${formatDisplayTime(item.endTime)} > ${formatDisplayTime(segmentEndTime)})`;
+      warnings.push(issue);
+      details.push({ itemId: item.id, surface: item.surface, issue });
+    }
+
+    if (idx > 0 && items[idx - 1].endTime) {
+      const prevEnd = timeSpanToSeconds(items[idx - 1].endTime!);
+      if (startSec < prevEnd - 0.1) {
+        const issue = `Từ "${item.surface}" (#${item.sequence}) bị lệch chồng chéo thời gian so với từ trước`;
+        warnings.push(issue);
+        details.push({ itemId: item.id, surface: item.surface, issue });
+      }
+    }
+  });
+
+  return {
+    isValid: errors.length === 0 && missingCount === 0,
+    hasMissingTimestamps: missingCount > 0,
+    missingItemCount: missingCount,
+    errors,
+    warnings,
+    details,
+  };
+}
+
+/**
+ * Tự động phân bổ lại timestamp đồng đều cho các item trong phạm vi segment
+ */
+export function redistributeTimestampsEvenly(
+  items: TranscriptItem[],
+  segmentStartTime: string,
+  segmentEndTime: string
+): TranscriptItem[] {
+  const segStartSec = timeSpanToSeconds(segmentStartTime);
+  const segEndSec = timeSpanToSeconds(segmentEndTime);
+  const totalDuration = Math.max(0.5, segEndSec - segStartSec);
+
+  const totalCharWeight = items.reduce((acc, it) => {
+    const isPunct = it.type === "punctuation" || it.surface === "。" || it.surface === "、";
+    return acc + (isPunct ? 0.3 : Math.max(1, it.surface.length));
+  }, 0);
+
+  let currentOffset = segStartSec;
+
+  return items.map((it) => {
+    const isPunct = it.type === "punctuation" || it.surface === "。" || it.surface === "、";
+    const weight = isPunct ? 0.3 : Math.max(1, it.surface.length);
+    const duration = (weight / totalCharWeight) * totalDuration;
+    const startSec = currentOffset;
+    const endSec = currentOffset + duration;
+    currentOffset = endSec;
+
+    return {
+      ...it,
+      startTime: secondsToTimeSpan(startSec),
+      endTime: secondsToTimeSpan(endSec),
+    };
+  });
+}
+
+/**
+ * Gọi Kuromoji API endpoint để phân rã câu tiếng Nhật thành các token & items
+ */
+export async function tokenizeJapaneseSegment(
+  text: string,
+  segmentStartTime: string,
+  segmentEndTime: string
+): Promise<TokenizeSegmentResult> {
+  try {
+    const res = await fetch("/api/curator/tokenize", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        text,
+        segmentStartTime,
+        segmentEndTime,
+      }),
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || `Lỗi API tokenize: ${res.status}`);
+    }
+
+    const data = await res.json();
+    return {
+      tokens: data.tokens,
+      items: data.items,
+      bunsetsus: data.bunsetsus,
+      suggestedLearningUnits: data.suggestedLearningUnits,
+      timestampValidation: data.timestampValidation,
+    };
+  } catch (error) {
+    console.warn("[kuromoji-service] API error, using client-side fallback tokenizer:", error);
+    return fallbackClientSideTokenize(text, segmentStartTime, segmentEndTime);
+  }
+}
+
+/**
+ * Fallback tokenizer phía client nếu API tạm thời không phản hồi
+ */
+function fallbackClientSideTokenize(
+  text: string,
+  segmentStartTime: string,
+  segmentEndTime: string
+): TokenizeSegmentResult {
+  // Regex tách từ đơn giản
+  const wordMatches = text.match(/[\u4e00-\u9faf]+|[\u3040-\u309f]+|[\u30a0-\u30ff]+|[0-9]+|[^\s\w]/g) || [text];
+
+  const segStartSec = timeSpanToSeconds(segmentStartTime);
+  const segEndSec = timeSpanToSeconds(segmentEndTime);
+  const duration = Math.max(0.5, segEndSec - segStartSec);
+  const totalChars = wordMatches.reduce((acc, w) => acc + w.length, 0);
+
+  let currentOffset = segStartSec;
+  let charIdx = 0;
+
+  const tokens: TranscriptToken[] = [];
+  const items: TranscriptItem[] = [];
+  const suggestedLearningUnits: TranscriptLearningUnit[] = [];
+
+  wordMatches.forEach((word, idx) => {
+    const isPunct = /^[。、！？,.!?]$/.test(word);
+    const weight = isPunct ? 0.3 : Math.max(1, word.length);
+    const wordDur = (weight / totalChars) * duration;
+    const startSec = currentOffset;
+    const endSec = currentOffset + wordDur;
+    currentOffset = endSec;
+
+    const startStr = secondsToTimeSpan(startSec);
+    const endStr = secondsToTimeSpan(endSec);
+
+    const isKanji = /[\u4e00-\u9faf]/.test(word);
+    const isKana = /^[\u3040-\u309f\u30a0-\u30ff]+$/.test(word);
+
+    const posCode = isPunct ? "補助記号" : isKanji ? "名詞" : isKana && word.length <= 2 ? "助詞" : "動詞";
+
+    tokens.push({
+      id: `fallback-tok-${idx}`,
+      sequence: idx,
+      startIndex: charIdx,
+      endIndex: charIdx + word.length,
+      surface: word,
+      lemma: word,
+      reading: word,
+      confidence: 0.95,
+      startTime: startStr,
+      endTime: endStr,
+      japanesePartOfSpeech: {
+        id: `pos-${posCode}`,
+        code: posCode,
+        name: isPunct ? "Dấu câu" : isKanji ? "Danh từ" : "Trợ từ / Ngữ pháp",
+        japaneseName: posCode,
+        description: "Từ tố ngôn ngữ tiếng Nhật",
+      },
+      dependencyRelationship: {
+        id: "dep-root",
+        code: isPunct ? "punct" : "root",
+        name: isPunct ? "Dấu câu" : "Vị ngữ",
+        japaneseName: "文の根",
+        description: "Quan hệ ngữ pháp",
+      },
+    });
+
+    items.push({
+      id: `fallback-item-${idx}`,
+      sequence: idx + 1,
+      type: isPunct ? "punctuation" : "pronunciation",
+      surface: word,
+      confidence: 0.95,
+      startTime: startStr,
+      endTime: endStr,
+      reading: word,
+      posCode,
+    });
+
+    if (isKanji && word.length >= 1) {
+      suggestedLearningUnits.push({
+        id: `fallback-lu-${idx}`,
+        tokenSurface: word,
+        reading: word,
+        meaningVi: `(Từ vựng: ${word})`,
+        jlptLevel: "N5",
+        pos: "Danh từ",
+        isApproved: true,
+      });
+    }
+
+    charIdx += word.length;
+  });
+
+  const bunsetsus: TranscriptBunsetsu[] = [
+    {
+      id: "fallback-bun-0",
+      sequence: 0,
+      text,
+      startIndex: 0,
+      endIndex: text.length,
+      tokens,
+    },
+  ];
+
+  const timestampValidation = validateSegmentTimestamps(items, segmentStartTime, segmentEndTime);
+
+  return {
+    tokens,
+    items,
+    bunsetsus,
+    suggestedLearningUnits,
+    timestampValidation,
+  };
+}

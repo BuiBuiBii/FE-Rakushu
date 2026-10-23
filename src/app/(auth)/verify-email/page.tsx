@@ -9,8 +9,6 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
-  Moon,
-  Sun,
   ShieldCheck,
   KeyRound,
   ArrowRight,
@@ -22,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { authApi } from "@/api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { Logo } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 function VerifyEmailContent() {
   const router = useRouter();
@@ -47,16 +46,6 @@ function VerifyEmailContent() {
 
   // Đánh dấu đã gửi mã khởi tạo để tránh duplicate trong StrictMode
   const hasSentInitialCode = useRef(false);
-
-  // Dark mode toggle
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const isDarkMode = document.documentElement.classList.contains("dark");
-      setIsDark(isDarkMode);
-    }
-  }, []);
 
   // Tự động focus vào ô đầu tiên khi trang mở
   useEffect(() => {
@@ -103,21 +92,6 @@ function VerifyEmailContent() {
       setCanResend(true);
     }
   }, [resendCooldown]);
-
-  const toggleDarkMode = () => {
-    if (typeof window !== "undefined") {
-      const root = document.documentElement;
-      if (root.classList.contains("dark")) {
-        root.classList.remove("dark");
-        root.classList.add("light");
-        setIsDark(false);
-      } else {
-        root.classList.remove("light");
-        root.classList.add("dark");
-        setIsDark(true);
-      }
-    }
-  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -538,18 +512,7 @@ function VerifyEmailContent() {
       <AuthPreviewPanel />
 
       {/* Nút chuyển đổi Dark/Light Mode nổi góc dưới */}
-      <button
-        type="button"
-        aria-label="Chuyển đổi giao diện sáng tối"
-        onClick={toggleDarkMode}
-        className="fixed bottom-6 right-6 p-3 bg-white dark:bg-slate-800 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:scale-105 active:scale-95 transition-all z-50 flex items-center justify-center cursor-pointer"
-      >
-        {isDark ? (
-          <Sun className="w-5 h-5 text-amber-400" />
-        ) : (
-          <Moon className="w-5 h-5 text-slate-600" />
-        )}
-      </button>
+      <ThemeToggle />
 
       {/* Toast thông báo nổi */}
       {toastMessage && (

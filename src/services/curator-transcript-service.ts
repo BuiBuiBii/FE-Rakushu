@@ -1,0 +1,364 @@
+import {
+  TranscriptDetailResponse,
+  TranscriptLineDetail,
+  TranscriptSpeaker,
+  TranscriptItem,
+  TranscriptLearningUnit,
+  TranscriptBunsetsu,
+  TranscriptToken,
+} from "@/types/curator-transcript";
+import mockTranscriptsData from "@/data/mock-transcripts.json";
+
+// ============================================================================
+// CONFIGURATION: Chuyển sang true khi Backend API http://localhost:5221 sẵn sàng
+// ============================================================================
+export const USE_REAL_BACKEND_API = false;
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5221";
+
+// ============================================================================
+// TIME HELPERS (TimeSpan <-> Giây & Hiển thị)
+// ============================================================================
+
+/**
+ * Chuyển chuỗi TimeSpan .NET "00:00:01.1490000" sang số giây (float)
+ */
+export function timeSpanToSeconds(timeSpan: string): number {
+  if (!timeSpan) return 0;
+  const parts = timeSpan.trim().split(":");
+  if (parts.length < 3) return 0;
+  const hours = parseFloat(parts[0]) || 0;
+  const minutes = parseFloat(parts[1]) || 0;
+  const seconds = parseFloat(parts[2]) || 0;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+/**
+ * Hiển thị ngắn gọn mm:ss.ms từ chuỗi TimeSpan "00:00:01.1490000" -> "00:01.14"
+ */
+export function formatTimeSpanDisplay(timeSpan: string): string {
+  if (!timeSpan) return "00:00.00";
+  const totalSeconds = timeSpanToSeconds(timeSpan);
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = Math.floor(totalSeconds % 60);
+  const ms = Math.floor((totalSeconds % 1) * 100);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
+}
+
+// ============================================================================
+// ============================================================================
+// MOCK DATA: 20 Segments nạp từ file tĩnh src/data/mock-transcripts.json
+// ============================================================================
+export function normalizeSegmentItem(item: any): TranscriptLineDetail {
+  const rawTranscriptItems = item.transcriptItems || [];
+  const normalizedItems: TranscriptItem[] = rawTranscriptItems
+    .map((it: any) => {
+      const surface = it.surface || it.text || "";
+      const isPunctuation =
+        it.type?.toLowerCase() === "punctuation" ||
+        surface === "。" ||
+        surface === "、" ||
+        surface === "？" ||
+        surface === "！" ||
+        surface === "." ||
+        surface === ",";
+      return {
+        ...it,
+        surface,
+        text: surface,
+        type: isPunctuation ? "punctuation" : (it.type?.toLowerCase() || "pronunciation"),
+        confidence: isPunctuation ? 1.0 : (typeof it.confidence === "number" ? it.confidence : 1.0),
+      };
+    })
+    .sort((a: any, b: any) => (a.sequence || 0) - (b.sequence || 0));
+
+  return {
+    ...item,
+    transcriptItems: normalizedItems,
+  };
+}
+
+const rawData = mockTranscriptsData as any;
+const rawList: any[] = Array.isArray(rawData) ? rawData : rawData?.items || [];
+export const MOCK_TRANSCRIPT_ITEMS: TranscriptLineDetail[] = rawList.map(normalizeSegmentItem);
+
+// In-memory cache for dynamic updates during session
+let runtimeTranscriptItems = [...MOCK_TRANSCRIPT_ITEMS];
+
+// ============================================================================
+// SERVICE API METHODS
+// ============================================================================
+
+/**
+ * Lấy chi tiết transcript theo videoId và phân trang
+ * Endpoint tương đương: GET /api/videos/{videoId}/transcript/detail?pageNumber=1&pageSize=20
+ */
+export async function fetchVideoTranscriptDetail(
+  videoId: string,
+  pageNumber = 1,
+  pageSize = 20
+): Promise<TranscriptDetailResponse> {
+  if (USE_REAL_BACKEND_API) {
+    try {
+      const endpoint = `${API_BASE_URL}/api/videos/${encodeURIComponent(videoId)}/transcript/detail?pageNumber=${pageNumber}&pageSize=${pageSize}`;
+      const response = await fetch(endpoint, {
+        headers: {
+          Accept: "application/json",
+        },
+      });
+      if (!response.ok) {
+        throw new Error(`API Error: ${response.status} ${response.statusText}`);
+      }
+      const data = await response.json();
+      return {
+        ...data,
+        items: (data.items || []).map(normalizeSegmentItem),
+      } as TranscriptDetailResponse;
+    } catch (err) {
+      console.warn("[curator-transcript-service] API error, falling back to mock:", err);
+    }
+  }
+
+  // Giả lập độ trễ mạng nhẹ (150ms)
+  await new Promise((resolve) => setTimeout(resolve, 150));
+
+  const totalCount = runtimeTranscriptItems.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const startIndex = (pageNumber - 1) * pageSize;
+  const pagedItems = runtimeTranscriptItems.slice(startIndex, startIndex + pageSize);
+
+  return {
+    items: pagedItems,
+    pageNumber,
+    pageSize,
+    totalCount,
+    totalPages,
+    hasNextPage: pageNumber < totalPages,
+    hasPreviousPage: pageNumber > 1,
+  };
+}
+
+/**
+ * Cập nhật bản dịch phụ đề của một dòng transcript
+ */
+export async function updateTranscriptSubtitle(
+  lineId: string,
+  newText: string
+): Promise<boolean> {
+  const line = runtimeTranscriptItems.find((item) => item.id === lineId);
+  if (!line) return false;
+
+  if (line.subtitle) {
+    line.subtitle.text = newText;
+  } else {
+    line.subtitle = {
+      id: `sub-${Date.now()}`,
+      sequence: line.sequence,
+      languageCode: "VN",
+      text: newText,
+    };
+  }
+
+  // Cập nhật lại cache
+  runtimeTranscriptItems = [...runtimeTranscriptItems];
+  return true;
+}
+
+/**
+ * Cập nhật thông tin Người nói (Speaker) cho dòng transcript
+ */
+export async function updateTranscriptSpeaker(
+  lineId: string,
+  speakerData: Partial<TranscriptSpeaker>
+): Promise<boolean> {
+  const line = runtimeTranscriptItems.find((item) => item.id === lineId);
+  if (!line) return false;
+
+  line.transcriptSpeaker = {
+    ...line.transcriptSpeaker,
+    ...speakerData,
+  };
+
+  runtimeTranscriptItems = [...runtimeTranscriptItems];
+  return true;
+}
+
+/**
+ * Cập nhật toàn bộ nội dung của một Segment (sau khi curator sửa cụm dài và tokenize qua Kuromoji)
+ */
+export async function updateSegmentContent(
+  lineId: string,
+  updates: {
+    text: string;
+    subtitleText?: string;
+    transcriptItems?: TranscriptItem[];
+    bunsetsus?: TranscriptBunsetsu[];
+    learningUnits?: TranscriptLearningUnit[];
+  }
+): Promise<boolean> {
+  const line = runtimeTranscriptItems.find((item) => item.id === lineId);
+  if (!line) return false;
+
+  line.text = updates.text;
+
+  if (updates.subtitleText !== undefined) {
+    if (line.subtitle) {
+      line.subtitle.text = updates.subtitleText;
+    } else {
+      line.subtitle = {
+        id: `sub-${Date.now()}`,
+        sequence: line.sequence,
+        languageCode: "VN",
+        text: updates.subtitleText,
+      };
+    }
+  }
+
+  if (updates.transcriptItems) {
+    line.transcriptItems = updates.transcriptItems;
+  }
+  if (updates.bunsetsus) {
+    line.bunsetsus = updates.bunsetsus;
+  }
+  if (updates.learningUnits) {
+    line.learningUnits = updates.learningUnits;
+  }
+
+  runtimeTranscriptItems = [...runtimeTranscriptItems];
+  return true;
+}
+
+/**
+ * Cập nhật mốc timestamp (startTime, endTime) cho một item cụ thể trong segment
+ */
+export async function updateTranscriptItemTimestamp(
+  lineId: string,
+  itemId: string,
+  startTime: string | null,
+  endTime: string | null
+): Promise<boolean> {
+  const line = runtimeTranscriptItems.find((item) => item.id === lineId);
+  if (!line) return false;
+
+  const item = line.transcriptItems.find((it) => it.id === itemId);
+  if (!item) return false;
+
+  item.startTime = startTime;
+  item.endTime = endTime;
+
+  runtimeTranscriptItems = [...runtimeTranscriptItems];
+  return true;
+}
+
+/**
+ * Lưu dữ liệu bản nháp vào LocalStorage phòng rớt mạng / mất điện
+ */
+export function saveDraftToLocalStorage(videoId: string, items: TranscriptLineDetail[]): void {
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(`rakushu_transcript_draft_${videoId}`, JSON.stringify(items));
+    } catch (err) {
+      console.warn("Không thể lưu draft vào LocalStorage:", err);
+    }
+  }
+}
+
+/**
+ * Đọc dữ liệu bản nháp từ LocalStorage nếu có
+ */
+export function loadDraftFromLocalStorage(videoId: string): TranscriptLineDetail[] | null {
+  if (typeof window !== "undefined") {
+    try {
+      const saved = localStorage.getItem(`rakushu_transcript_draft_${videoId}`);
+      if (saved) {
+        return JSON.parse(saved) as TranscriptLineDetail[];
+      }
+    } catch (err) {
+      console.warn("Không thể đọc draft từ LocalStorage:", err);
+    }
+  }
+  return null;
+}
+
+/**
+ * Thêm một Segment mới vào danh sách (chèn sau một phân đoạn cụ thể hoặc vào cuối)
+ */
+export async function createTranscriptSegment(
+  segmentData: Omit<TranscriptLineDetail, "id" | "sequence"> & {
+    id?: string;
+    sequence?: number;
+    insertAfterId?: string;
+  }
+): Promise<TranscriptLineDetail> {
+  const newId = segmentData.id || `seg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  let insertIndex = runtimeTranscriptItems.length;
+  if (segmentData.insertAfterId) {
+    const foundIdx = runtimeTranscriptItems.findIndex((it) => it.id === segmentData.insertAfterId);
+    if (foundIdx !== -1) {
+      insertIndex = foundIdx + 1;
+    }
+  }
+
+  const newSegment: TranscriptLineDetail = {
+    id: newId,
+    sequence: insertIndex + 1,
+    startTime: segmentData.startTime,
+    endTime: segmentData.endTime,
+    text: segmentData.text,
+    transcriptSpeaker: segmentData.transcriptSpeaker || {
+      speakerLabel: "spk_0",
+      id: null,
+      name: null,
+      japaneseName: null,
+      themeColor: "#5B8267",
+      avatarKey: null,
+      description: null,
+    },
+    subtitle: segmentData.subtitle || null,
+    learningUnits: segmentData.learningUnits || [],
+    transcriptItems: segmentData.transcriptItems || [],
+    bunsetsus: segmentData.bunsetsus || [],
+  };
+
+  runtimeTranscriptItems.splice(insertIndex, 0, newSegment);
+
+  // Đánh lại sequence theo đúng thứ tự
+  runtimeTranscriptItems = runtimeTranscriptItems.map((item, idx) => ({
+    ...item,
+    sequence: idx + 1,
+  }));
+
+  return runtimeTranscriptItems.find((it) => it.id === newId) || newSegment;
+}
+
+/**
+ * Xoá một Segment khỏi danh sách và đánh số lại sequence
+ */
+export async function deleteTranscriptSegment(lineId: string): Promise<boolean> {
+  const initialLength = runtimeTranscriptItems.length;
+  runtimeTranscriptItems = runtimeTranscriptItems.filter((item) => item.id !== lineId);
+
+  if (runtimeTranscriptItems.length !== initialLength) {
+    runtimeTranscriptItems = runtimeTranscriptItems.map((item, idx) => ({
+      ...item,
+      sequence: idx + 1,
+    }));
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Đặt lại dữ liệu về ban đầu (phục vụ test)
+ */
+export function resetTranscriptMockData(videoId?: string): void {
+  runtimeTranscriptItems = [...MOCK_TRANSCRIPT_ITEMS];
+  if (videoId && typeof window !== "undefined") {
+    try {
+      localStorage.removeItem(`rakushu_transcript_draft_${videoId}`);
+    } catch (err) {
+      console.warn("Không thể xóa draft:", err);
+    }
+  }
+}
+

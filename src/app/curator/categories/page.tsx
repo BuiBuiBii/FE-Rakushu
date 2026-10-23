@@ -40,8 +40,11 @@ import type {
 import {
   loadCategoriesFromStorage,
   saveCategoriesToStorage,
+  mapBackendCategoriesList,
   type CategoryWithPolicies,
 } from "@/services/curator-categories-data";
+import { contentCategoryApi } from "@/api";
+import { validateUpdateCategory } from "@/types/content-category";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 
@@ -980,15 +983,26 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || !nameJa.trim() || !nameVi.trim()) {
-      setErrorMsg("Vui lòng điền đầy đủ Mã định danh (Slug), Tên tiếng Nhật và Tên tiếng Việt.");
-      return;
-    }
     const cleanCode = code.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9_-]/g, "");
     if (!cleanCode) {
       setErrorMsg("Mã định danh Slug không hợp lệ. Vui lòng chỉ sử dụng chữ cái, số và dấu gạch nối.");
       return;
     }
+
+    const validation = validateUpdateCategory({
+      name: nameVi.trim(),
+      japaneseName: nameJa.trim(),
+      themeColor: badgeColor,
+      isActive: status === "active",
+      description: description.trim(),
+    });
+
+    if (!validation.isValid) {
+      const firstError = Object.values(validation.errors)[0];
+      setErrorMsg(firstError || "Vui lòng kiểm tra lại thông tin chỉnh sửa.");
+      return;
+    }
+
     onSubmit({
       code: cleanCode,
       nameJa: nameJa.trim(),
@@ -1706,17 +1720,25 @@ const CategoriesTable: React.FC<{
                   </span>
                 </td>
 
-                {/* Actions: View Detail (Nút màu xanh đồng bộ với trang duyệt video) */}
+                {/* Actions: View Detail & Delete */}
                 <td className="px-4 py-3 text-center whitespace-nowrap">
-                  <div className="flex items-center justify-center">
+                  <div className="flex items-center justify-center gap-1.5">
                     <Link
-                      href={`/curator/categories/${cat.code}`}
+                      href={`/curator/categories/${cat.id || cat.code}`}
                       className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-all active:scale-[0.98] cursor-pointer"
                       title="Xem chi tiết thể loại & quản lý chính sách"
                     >
                       <Eye className="w-3.5 h-3.5 shrink-0" />
                       <span>Xem chi tiết</span>
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(cat.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                      title="Xóa thể loại này"
+                    >
+                      <Trash2 className="w-4 h-4 shrink-0" />
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -1734,8 +1756,10 @@ function CategoriesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Loading state
+  // Loading & refresh state
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -1748,7 +1772,7 @@ function CategoriesContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "draft">("all");
 
-  // State data loaded from storage
+  // State data loaded from storage / API
   const [categories, setCategories] = useState<CategoryWithPolicies[]>([]);
 
   // Detail Modal state
@@ -1761,17 +1785,47 @@ function CategoriesContent() {
   // Delete Confirmation Modal state
   const [deleteCategory, setDeleteCategory] = useState<CategoryWithPolicies | null>(null);
 
-  // Load categories from storage on mount & handle redirected "created=1"
+  // Fetch categories from GET /api/content-categories with local storage fallback
+  const fetchCategories = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setIsRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+    setErrorMsg(null);
+
+    const localCache = loadCategoriesFromStorage();
+
+    try {
+      const apiCategories = await contentCategoryApi.getAll();
+      if (apiCategories && apiCategories.length > 0) {
+        const merged = mapBackendCategoriesList(apiCategories, localCache);
+        setCategories(merged);
+        saveCategoriesToStorage(merged);
+      } else if (localCache && localCache.length > 0) {
+        setCategories(localCache);
+      } else {
+        setCategories([]);
+      }
+    } catch (err: unknown) {
+      console.warn("Failed to fetch content-categories from API, falling back to local storage:", err);
+      setCategories(localCache);
+      setErrorMsg("Không thể kết nối đến máy chủ (GET /api/content-categories). Đang hiển thị dữ liệu lưu trữ cục bộ.");
+    } finally {
+      setLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  // Fetch categories on mount & handle redirected "created=1"
   useEffect(() => {
-    const loaded = loadCategoriesFromStorage();
-    setCategories(loaded);
-    setLoading(false);
+    fetchCategories();
 
     if (searchParams.get("created") === "1") {
       showToast("✓ Đã khởi tạo thành công thể loại và cấu hình chính sách AI ban đầu!");
       router.replace("/curator/categories");
     }
-  }, [searchParams, router, showToast]);
+  }, [fetchCategories, searchParams, router, showToast]);
 
   // Compute live KPI metrics (categories & videos only, no total policy card per user's instruction)
   const kpiData = useMemo(() => {
@@ -1788,7 +1842,7 @@ function CategoriesContent() {
 
   // Handlers for Detail Navigation
   const handleOpenDetail = (cat: CategoryWithPolicies) => {
-    router.push(`/curator/categories/${cat.code}`);
+    router.push(`/curator/categories/${cat.id || cat.code}`);
   };
 
   const handleCloseDetail = () => {
@@ -1806,19 +1860,43 @@ function CategoriesContent() {
     setEditingCategory(null);
   };
 
-  const handleEditSubmit = (data: Partial<CategoryWithPolicies>) => {
+  const handleEditSubmit = async (data: Partial<CategoryWithPolicies>) => {
     if (!editingCategory) return;
-    const updated = categories.map((c) =>
-      c.id === editingCategory.id
-        ? { ...c, ...data, updatedAt: new Date().toISOString() }
-        : c
-    );
-    setCategories(updated);
-    saveCategoriesToStorage(updated);
-    if (detailCategory && detailCategory.id === editingCategory.id) {
-      setDetailCategory({ ...detailCategory, ...data, updatedAt: new Date().toISOString() });
+    try {
+      await contentCategoryApi.update(editingCategory.id, {
+        name: data.nameVi || editingCategory.nameVi,
+        japaneseName: data.nameJa || editingCategory.nameJa,
+        displayOrder: 0,
+        themeColor: data.badgeColor || editingCategory.badgeColor,
+        isActive: data.status === "active",
+        description: data.description ?? editingCategory.description ?? "",
+      });
+
+      const updated = categories.map((c) =>
+        c.id === editingCategory.id
+          ? { ...c, ...data, updatedAt: new Date().toISOString() }
+          : c
+      );
+      setCategories(updated);
+      saveCategoriesToStorage(updated);
+      if (detailCategory && detailCategory.id === editingCategory.id) {
+        setDetailCategory({ ...detailCategory, ...data, updatedAt: new Date().toISOString() });
+      }
+      showToast(`✓ Đã cập nhật thành công thể loại 「${data.nameVi || editingCategory.nameVi}」`);
+    } catch (err) {
+      console.warn("PUT /api/content-categories/{id} failed, saving locally:", err);
+      const updated = categories.map((c) =>
+        c.id === editingCategory.id
+          ? { ...c, ...data, updatedAt: new Date().toISOString() }
+          : c
+      );
+      setCategories(updated);
+      saveCategoriesToStorage(updated);
+      if (detailCategory && detailCategory.id === editingCategory.id) {
+        setDetailCategory({ ...detailCategory, ...data, updatedAt: new Date().toISOString() });
+      }
+      showToast(`✓ Đã lưu thay đổi vào bộ nhớ cục bộ`);
     }
-    showToast(`✓ Đã cập nhật thành công thể loại 「${data.nameVi || editingCategory.nameVi}」`);
   };
 
   // Policy management inside category
@@ -1918,18 +1996,32 @@ function CategoriesContent() {
     setDeleteCategory(cat);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteCategory) return;
     const catId = deleteCategory.id;
     const catName = deleteCategory.nameVi;
-    const updated = categories.filter((c) => c.id !== catId);
-    setCategories(updated);
-    saveCategoriesToStorage(updated);
-    if (detailCategory && detailCategory.id === catId) {
-      setDetailCategory(null);
+
+    try {
+      await contentCategoryApi.delete(catId);
+      const updated = categories.filter((c) => c.id !== catId);
+      setCategories(updated);
+      saveCategoriesToStorage(updated);
+      if (detailCategory && detailCategory.id === catId) {
+        setDetailCategory(null);
+      }
+      setDeleteCategory(null);
+      showToast(`✓ Đã xóa thể loại 「${catName}」 khỏi hệ thống`);
+    } catch (err) {
+      console.warn("DELETE /api/content-categories/{id} failed, deleting locally:", err);
+      const updated = categories.filter((c) => c.id !== catId);
+      setCategories(updated);
+      saveCategoriesToStorage(updated);
+      if (detailCategory && detailCategory.id === catId) {
+        setDetailCategory(null);
+      }
+      setDeleteCategory(null);
+      showToast(`✓ Đã xóa thể loại 「${catName}」 khỏi bộ nhớ cục bộ`);
     }
-    setDeleteCategory(null);
-    showToast(`✓ Đã gỡ bỏ thể loại 「${catName}」 thành công`);
   };
 
   const handleCloseDelete = () => {
@@ -2001,15 +2093,42 @@ function CategoriesContent() {
           </p>
         </div>
 
-        {/* Primary CTA: Navigates to dedicated creation page */}
-        <Link
-          href="/curator/categories/new"
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors min-h-[44px] self-start sm:self-auto shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Thêm thể loại mới</span>
-        </Link>
+        {/* Actions: Refresh and Primary CTA */}
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          <button
+            onClick={() => fetchCategories(true)}
+            disabled={isRefreshing || loading}
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-sm transition-colors min-h-[44px] disabled:opacity-60"
+            title="Làm mới danh sách từ GET /api/content-categories"
+          >
+            <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
+            <span className="hidden sm:inline">{isRefreshing ? "Đang tải..." : "Làm mới"}</span>
+          </button>
+          <Link
+            href="/curator/categories/new"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors min-h-[44px]"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm thể loại mới</span>
+          </Link>
+        </div>
       </div>
+
+      {/* ── Server Notification / Fallback Banner ── */}
+      {errorMsg && (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>{errorMsg}</span>
+          </div>
+          <button
+            onClick={() => fetchCategories(true)}
+            className="underline hover:no-underline font-semibold shrink-0 cursor-pointer"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <CategoriesSkeleton />
