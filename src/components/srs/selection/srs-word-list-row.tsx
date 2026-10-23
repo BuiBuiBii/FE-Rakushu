@@ -50,8 +50,8 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
           : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
       }`}
     >
-      {/* Cột 1 (Trái - 5/12): Checkbox + STT + Từ vựng */}
-      <div className="col-span-8 lg:col-span-5 flex items-center gap-3.5 min-w-0">
+      {/* Cột 1 (Trái - 4/12 trên desktop, 8/12 trên mobile): Checkbox + STT + Từ vựng */}
+      <div className="col-span-8 lg:col-span-4 flex items-center gap-3.5 min-w-0">
         {/* Checkbox */}
         <div
           className={`w-5 h-5 rounded-md flex items-center justify-center transition-colors shrink-0 ${
@@ -81,13 +81,13 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
               {word.romaji}
             </span>
 
-            {/* Lịch sử ôn tập kế bên từ vựng phiên âm */}
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+            {/* Lịch sử ôn tập trên mobile (trên desktop đã chuyển thành 1 cột riêng) */}
+            <span className="lg:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
               <RotateCcw className="w-2.5 h-2.5 text-[#5B8267]" />
               <span>
                 {word.sm2State.repetitions > 0
-                  ? `Ôn ${word.sm2State.repetitions} lần • Kế tiếp sau ${word.sm2State.intervalDays} ngày`
-                  : `Chưa ôn • Kế tiếp sau 1 ngày`}
+                  ? `${word.sm2State.repetitions} lần • ${word.sm2State.intervalDays}d`
+                  : `Chưa ôn • 1d`}
               </span>
             </span>
           </div>
@@ -146,8 +146,23 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         </button>
       </div>
 
-      {/* Cột 3 (Trạng thái - 3/12): Trạng thái ôn tập -> Cột riêng biệt, căn giữa */}
-      <div className="col-span-4 sm:col-span-5 lg:col-span-3 flex items-center justify-end lg:justify-center shrink-0">
+      {/* Cột 3 (Chu kỳ ôn - 2/12): Số lần ôn & Khoảng cách ngày -> Cột riêng biệt, căn giữa */}
+      <div className="hidden lg:flex lg:col-span-2 flex-col items-center justify-center text-center min-w-0">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 shadow-2xs">
+          <RotateCcw className="w-3 h-3 text-[#5B8267]" />
+          <span>
+            {word.sm2State.repetitions > 0
+              ? `Ôn ${word.sm2State.repetitions} lần`
+              : "Chưa ôn"}
+          </span>
+        </span>
+        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium mt-1">
+          Kế tiếp sau {word.sm2State.intervalDays} ngày
+        </span>
+      </div>
+
+      {/* Cột 4 (Trạng thái - 2/12): Trạng thái ôn tập -> Cột riêng biệt, căn giữa */}
+      <div className="col-span-3 lg:col-span-2 flex items-center justify-end lg:justify-center shrink-0">
         {word.dueStatus === "overdue" && (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shadow-2xs">
             <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
@@ -176,7 +191,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         )}
       </div>
 
-      {/* Cột 4 (Phát âm - 1/12): Chiếc loa ô màu xanh Matcha nổi bật */}
+      {/* Cột 5 (Phát âm - 1/12): Chiếc loa ô màu xanh Matcha nổi bật */}
       <div className="col-span-1 flex items-center justify-end lg:justify-center shrink-0">
         <button
           type="button"

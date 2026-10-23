@@ -794,13 +794,16 @@ export default function SrsUnifiedHubPage() {
                 <div className="space-y-2">
                   {/* Table Column Headers (Desktop Grid & Mobile Flex) */}
                   <div className="hidden lg:grid grid-cols-12 gap-3 sm:gap-4 px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    <span className="col-span-5">
+                    <span className="col-span-4">
                       Từ vựng &amp; Phiên âm ({filteredWords.length})
                     </span>
                     <span className="col-span-3 text-center">
                       Nguồn trích dẫn Video
                     </span>
-                    <span className="col-span-3 text-center">
+                    <span className="col-span-2 text-center">
+                      Chu kỳ ôn
+                    </span>
+                    <span className="col-span-2 text-center">
                       Trạng thái
                     </span>
                     <span className="col-span-1 text-center">
