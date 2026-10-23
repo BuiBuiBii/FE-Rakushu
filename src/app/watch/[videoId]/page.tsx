@@ -242,7 +242,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           {/* Left Section: Video Player + Below-Player Furigana Subtitles */}
           <div
             className={cn(
-              "lg:col-span-7 flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-hidden",
+              "lg:col-span-7 flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-visible",
               isCinematic ? "z-50" : "z-10"
             )}
           >

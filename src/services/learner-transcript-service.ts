@@ -109,9 +109,10 @@ export function mapLearningItemToLearnerUnit(
 // METADATA & SPEAKER DICTIONARIES
 // ============================================================================
 export const SPEAKER_MAP: Record<string, { name: string; japaneseName: string; themeColor: string }> = {
-  spk_0: { name: "Người dẫn", japaneseName: "ナレーター", themeColor: "#2E90D9" },
-  spk_1: { name: "Ann (アン)", japaneseName: "アン", themeColor: "#5B8267" },
-  spk_2: { name: "Komaki (小牧)", japaneseName: "小牧", themeColor: "#E8A33D" },
+  spk_0: { name: "Ann (アン)", japaneseName: "アン (PM)", themeColor: "#E8A33D" },
+  spk_1: { name: "Komaki (小牧)", japaneseName: "小牧 (責任者)", themeColor: "#2E90D9" },
+  spk_2: { name: "Phan (ファン)", japaneseName: "ファン (部門長)", themeColor: "#5B8267" },
+  spk_3: { name: "Kuroda (黒田)", japaneseName: "黒田 (前任者)", themeColor: "#9333EA" },
 };
 
 export const EXPRESSION_METADATA: Record<string, { reading: string; jlptLevel: string; sampleSentence?: string }> = {

@@ -14,6 +14,15 @@ export const MOCK_WATCH_VIDEO: VideoDetail = {
       timestamp: "05:22",
       timeInSeconds: 322,
       durationInSeconds: 12,
+      speaker: {
+        speakerLabel: "spk_0",
+        id: "spk_0",
+        name: "Ann (アン)",
+        japaneseName: "アン (PM)",
+        themeColor: "#E8A33D",
+        avatarKey: null,
+        description: null,
+      },
       japanese: "古い街並みを歩くのが本当に好きです。",
       vietnamese: "Tôi thực sự rất thích đi dạo qua những con phố cổ kính.",
       tokens: [
@@ -29,6 +38,15 @@ export const MOCK_WATCH_VIDEO: VideoDetail = {
       timestamp: "05:34",
       timeInSeconds: 334,
       durationInSeconds: 14,
+      speaker: {
+        speakerLabel: "spk_1",
+        id: "spk_1",
+        name: "Komaki (小牧)",
+        japaneseName: "小牧 (責任者)",
+        themeColor: "#2E90D9",
+        avatarKey: null,
+        description: null,
+      },
       japanese: "京都の伝統的な街並みが大好きです。",
       vietnamese: "Tôi rất yêu thích những con phố truyền thống của Kyoto.",
       tokens: [
@@ -43,6 +61,15 @@ export const MOCK_WATCH_VIDEO: VideoDetail = {
       timestamp: "05:48",
       timeInSeconds: 348,
       durationInSeconds: 17,
+      speaker: {
+        speakerLabel: "spk_2",
+        id: "spk_2",
+        name: "Phan (ファン)",
+        japaneseName: "ファン (部門長)",
+        themeColor: "#5B8267",
+        avatarKey: null,
+        description: null,
+      },
       japanese: "特に夕暮れ時の祇園は格別に風情がありますね。",
       vietnamese: "Đặc biệt là khu Gion vào lúc hoàng hôn mang một phong vị thật đặc biệt.",
       tokens: [
@@ -58,6 +85,15 @@ export const MOCK_WATCH_VIDEO: VideoDetail = {
       timestamp: "06:05",
       timeInSeconds: 365,
       durationInSeconds: 15,
+      speaker: {
+        speakerLabel: "spk_0",
+        id: "spk_0",
+        name: "Ann (アン)",
+        japaneseName: "アン (PM)",
+        themeColor: "#E8A33D",
+        avatarKey: null,
+        description: null,
+      },
       japanese: "次の目的地に向かってゆっくり進みましょう。",
       vietnamese: "Hãy thong thả di chuyển về phía điểm đến tiếp theo nào.",
       tokens: [

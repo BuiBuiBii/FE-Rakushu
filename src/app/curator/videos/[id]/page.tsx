@@ -1264,6 +1264,7 @@ function CuratorStudioWorkspaceContent() {
                 cue={stepEditingCue}
                 cueIndex={stepEditingCueIndex}
                 totalCues={cues.length}
+                allCues={cues}
                 characters={characters}
                 currentVideoTime={currentTime}
                 onSeekTo={seekTo}

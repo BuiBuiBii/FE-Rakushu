@@ -117,10 +117,58 @@ const STEPS: StepConfig[] = [
   },
 ];
 
+export function formatSecondsToXX(seconds: number): string {
+  if (isNaN(seconds) || seconds < 0) return "00:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  const ms = Math.round((seconds % 1) * 100);
+  if (ms > 0) {
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
+  }
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function parseXXToSeconds(val: string): number {
+  if (!val) return 0;
+  const cleaned = val.trim();
+  if (cleaned.includes(":")) {
+    const parts = cleaned.split(":");
+    if (parts.length === 2) {
+      const mins = parseFloat(parts[0]) || 0;
+      const secs = parseFloat(parts[1]) || 0;
+      return mins * 60 + secs;
+    }
+    if (parts.length === 3) {
+      const hrs = parseFloat(parts[0]) || 0;
+      const mins = parseFloat(parts[1]) || 0;
+      const secs = parseFloat(parts[2]) || 0;
+      return hrs * 3600 + mins * 60 + secs;
+    }
+  }
+  return parseFloat(cleaned) || 0;
+}
+
+export function getItemRange(it: TranscriptItem): { start: number; end: number } {
+  const start = typeof it.startTime === "string" ? timeSpanToSeconds(it.startTime) : ((it as any).startTime || 0);
+  const end = typeof it.endTime === "string" ? timeSpanToSeconds(it.endTime) : ((it as any).endTime || 0);
+  return { start, end };
+}
+
+export interface TokenOverlapError {
+  indexA: number;
+  indexB: number;
+  wordA: string;
+  wordB: string;
+  timeA: string;
+  timeB: string;
+  reason: string;
+}
+
 interface CueWorkflowStepperProps {
   cue: SubtitleCue;
   cueIndex: number;
   totalCues: number;
+  allCues?: SubtitleCue[];
   characters: CharacterSpeaker[];
   currentVideoTime: number;
   onSeekTo: (seconds: number) => void;
@@ -133,6 +181,7 @@ export function CueWorkflowStepper({
   cue,
   cueIndex,
   totalCues,
+  allCues,
   characters,
   currentVideoTime,
   onSeekTo,
@@ -143,9 +192,11 @@ export function CueWorkflowStepper({
   // Current active step in stepper
   const [currentStep, setCurrentStep] = useState<StepperStepId>("timestamp");
 
-  // Step 1: Timestamps
+  // Step 1: Timestamps (Internal seconds + String representation in xx:xx)
   const [startTime, setStartTime] = useState<number>(cue.startTime);
   const [endTime, setEndTime] = useState<number>(cue.endTime);
+  const [startTimeStr, setStartTimeStr] = useState<string>(() => formatSecondsToXX(cue.startTime));
+  const [endTimeStr, setEndTimeStr] = useState<string>(() => formatSecondsToXX(cue.endTime));
 
   // Step 2: Japanese & Tokenizer
   const [japaneseText, setJapaneseText] = useState<string>(cue.japaneseText);
@@ -188,6 +239,8 @@ export function CueWorkflowStepper({
   useEffect(() => {
     setStartTime(cue.startTime);
     setEndTime(cue.endTime);
+    setStartTimeStr(formatSecondsToXX(cue.startTime));
+    setEndTimeStr(formatSecondsToXX(cue.endTime));
     setJapaneseText(cue.japaneseText);
     setFuriganaHtml(cue.furiganaHtml);
     setBunsetsuList(cue.bunsetsuList);
@@ -221,22 +274,129 @@ export function CueWorkflowStepper({
     [characters, speakerId]
   );
 
+  // ── Timestamp Validation: Check for token collisions / identical timestamps ──
+  const tokenOverlapErrors: TokenOverlapError[] = useMemo(() => {
+    if (!transcriptItems || transcriptItems.length < 2) return [];
+    const errors: TokenOverlapError[] = [];
+
+    for (let i = 0; i < transcriptItems.length; i++) {
+      const itA = transcriptItems[i];
+      const { start: startA, end: endA } = getItemRange(itA);
+      const surfaceA = itA.surface || itA.text || `#${i + 1}`;
+
+      for (let j = i + 1; j < transcriptItems.length; j++) {
+        const itB = transcriptItems[j];
+        const { start: startB, end: endB } = getItemRange(itB);
+        const surfaceB = itB.surface || itB.text || `#${j + 1}`;
+
+        if (itA.startTime && itB.startTime) {
+          // 1. Trùng mốc thời gian hoàn toàn
+          if (Math.abs(startA - startB) < 0.02 && Math.abs(endA - endB) < 0.02) {
+            errors.push({
+              indexA: i,
+              indexB: j,
+              wordA: surfaceA,
+              wordB: surfaceB,
+              timeA: `${formatSecondsToXX(startA)} - ${formatSecondsToXX(endA)}`,
+              timeB: `${formatSecondsToXX(startB)} - ${formatSecondsToXX(endB)}`,
+              reason: `trùng mốc thời gian hoàn toàn`,
+            });
+          }
+          // 2. Chồng lấn thời gian (từ B bắt đầu trước khi từ A kết thúc)
+          else if (startB < endA - 0.03) {
+            errors.push({
+              indexA: i,
+              indexB: j,
+              wordA: surfaceA,
+              wordB: surfaceB,
+              timeA: `${formatSecondsToXX(startA)} - ${formatSecondsToXX(endA)}`,
+              timeB: `${formatSecondsToXX(startB)} - ${formatSecondsToXX(endB)}`,
+              reason: `bị đè mốc thời gian lên nhau`,
+            });
+          }
+        }
+      }
+    }
+    return errors;
+  }, [transcriptItems]);
+
+  // Kiểm tra phân đoạn có bị trùng mốc thời gian với phân đoạn khác trong video không
+  const cueOverlapError = useMemo(() => {
+    if (!allCues || allCues.length === 0) return null;
+    const overlapping = allCues.find(
+      (c) => c.id !== cue.id && Math.max(startTime, c.startTime) < Math.min(endTime, c.endTime) - 0.05
+    );
+    if (overlapping) {
+      const idx = allCues.indexOf(overlapping) + 1;
+      return `Phân đoạn này (${formatSecondsToXX(startTime)} - ${formatSecondsToXX(endTime)}) đang bị trùng thời gian với phân đoạn #${idx} (${formatSecondsToXX(overlapping.startTime)} - ${formatSecondsToXX(overlapping.endTime)})`;
+    }
+    return null;
+  }, [allCues, cue.id, startTime, endTime]);
+
+  // Flag cấm lưu/chuyển bước khi có lỗi mốc thời gian
+  const isInvalidStep1 = useMemo(() => {
+    return startTime >= endTime || tokenOverlapErrors.length > 0 || !!cueOverlapError;
+  }, [startTime, endTime, tokenOverlapErrors.length, cueOverlapError]);
+
   // ── Step 1 Helpers ────────────────────────────────────────────────────────
   const handleSeekCue = () => {
     onSeekTo(startTime);
   };
 
+  const handleStartTimeChange = (val: string) => {
+    setStartTimeStr(val);
+    const parsed = parseXXToSeconds(val);
+    if (!isNaN(parsed) && parsed >= 0) {
+      setStartTime(parseFloat(parsed.toFixed(2)));
+    }
+  };
+
+  const handleEndTimeChange = (val: string) => {
+    setEndTimeStr(val);
+    const parsed = parseXXToSeconds(val);
+    if (!isNaN(parsed) && parsed >= 0) {
+      setEndTime(parseFloat(parsed.toFixed(2)));
+    }
+  };
+
+  const handleBlurStart = () => {
+    setStartTimeStr(formatSecondsToXX(startTime));
+  };
+
+  const handleBlurEnd = () => {
+    setEndTimeStr(formatSecondsToXX(endTime));
+  };
+
   const handleSetStartToCurrentVideo = () => {
     const newStart = Math.max(0, currentVideoTime);
-    setStartTime(parseFloat(newStart.toFixed(2)));
-    if (newStart >= endTime) {
-      setEndTime(parseFloat((newStart + 2.5).toFixed(2)));
+    const rounded = parseFloat(newStart.toFixed(2));
+    setStartTime(rounded);
+    setStartTimeStr(formatSecondsToXX(rounded));
+    if (rounded >= endTime) {
+      const newEnd = parseFloat((rounded + 2.5).toFixed(2));
+      setEndTime(newEnd);
+      setEndTimeStr(formatSecondsToXX(newEnd));
     }
   };
 
   const handleSetEndToCurrentVideo = () => {
     const newEnd = Math.max(startTime + 0.5, currentVideoTime);
-    setEndTime(parseFloat(newEnd.toFixed(2)));
+    const rounded = parseFloat(newEnd.toFixed(2));
+    setEndTime(rounded);
+    setEndTimeStr(formatSecondsToXX(rounded));
+  };
+
+  const handleUpdateTokenTimestamp = (idx: number, newStart: number, newEnd: number) => {
+    setTranscriptItems((prev) =>
+      prev.map((it, i) => {
+        if (i !== idx) return it;
+        return {
+          ...it,
+          startTime: secondsToTimeSpan(newStart),
+          endTime: secondsToTimeSpan(newEnd),
+        };
+      })
+    );
   };
 
   const handleAutoRedistributeTokens = () => {
@@ -245,8 +405,8 @@ export function CueWorkflowStepper({
     const endSpan = secondsToTimeSpan(endTime);
     const redistributed = redistributeTimestampsEvenly(transcriptItems, startSpan, endSpan);
     setTranscriptItems(redistributed);
-    setTokenizeSuccessMsg("✓ Đã phân bổ đều thời lượng cho các từ trong câu!");
-    setTimeout(() => setTokenizeSuccessMsg(null), 3000);
+    setTokenizeSuccessMsg("✓ Đã phân bổ đều thời lượng cho các từ trong câu (đã xử lý hết trùng lặp)!");
+    setTimeout(() => setTokenizeSuccessMsg(null), 3500);
   };
 
   // ── Step 2 Kuromoji Tokenizer ──────────────────────────────────────────────
@@ -301,6 +461,9 @@ export function CueWorkflowStepper({
 
   // ── Step Navigation ────────────────────────────────────────────────────────
   const goToNextStep = () => {
+    if (currentStep === "timestamp" && isInvalidStep1) {
+      return;
+    }
     if (currentStepIndex < STEPS.length - 1) {
       setCurrentStep(STEPS[currentStepIndex + 1].id);
     }
@@ -371,6 +534,17 @@ export function CueWorkflowStepper({
 
   // ── Final Save ─────────────────────────────────────────────────────────────
   const handleCompleteAndSave = () => {
+    if (isInvalidStep1) {
+      if (startTime >= endTime) {
+        alert("Thời điểm bắt đầu phải nhỏ hơn thời điểm kết thúc!");
+      } else if (tokenOverlapErrors.length > 0) {
+        alert(`Không cho phép lưu: Phát hiện ${tokenOverlapErrors.length} lỗi trùng mốc thời gian giữa các từ trong câu! Vui lòng sửa hoặc bấm "Phân bổ đều thời lượng".`);
+      } else if (cueOverlapError) {
+        alert(`Không cho phép lưu: ${cueOverlapError}`);
+      }
+      return;
+    }
+
     const updatedCue: SubtitleCue = {
       ...cue,
       startTime,
@@ -428,8 +602,13 @@ export function CueWorkflowStepper({
           <button
             type="button"
             onClick={handleCompleteAndSave}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] transition-colors shadow-xs"
-            title="Lưu ngay thay đổi"
+            disabled={isInvalidStep1}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shadow-xs ${
+              isInvalidStep1
+                ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                : "bg-[#5B8267] text-white hover:bg-[#4a6b54] cursor-pointer"
+            }`}
+            title={isInvalidStep1 ? "Không thể lưu do có lỗi mốc thời gian" : "Lưu ngay thay đổi"}
           >
             <Check className="w-3.5 h-3.5" />
             <span>Lưu nhanh</span>
@@ -497,11 +676,11 @@ export function CueWorkflowStepper({
                 Bước 1 · Căn chỉnh mốc thời gian
               </h4>
               <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/20">
-                {durationSec.toFixed(2)} giây
+                {formatSecondsToXX(durationSec)} ({durationSec.toFixed(2)}s)
               </span>
             </div>
 
-            {/* Inputs Grid */}
+            {/* Inputs Grid (Định dạng xx:xx / mm:ss) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {/* Start Time */}
               <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-[#16202a] space-y-2">
@@ -510,27 +689,27 @@ export function CueWorkflowStepper({
                     <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
                     <span>Bắt đầu (Start)</span>
                   </label>
-                  <span className="text-[11px] font-mono text-slate-400">
-                    {formatSecondsToTimestamp(startTime)}
+                  <span className="text-[11px] font-mono font-bold text-[#5B8267]">
+                    {formatSecondsToXX(startTime)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
-                    type="number"
-                    step="0.05"
-                    min="0"
-                    value={startTime}
-                    onChange={(e) => setStartTime(Math.max(0, parseFloat(e.target.value) || 0))}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                    type="text"
+                    value={startTimeStr}
+                    onChange={(e) => handleStartTimeChange(e.target.value)}
+                    onBlur={handleBlurStart}
+                    placeholder="00:00"
+                    className="w-full px-3 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                   />
-                  <span className="text-xs text-slate-400 font-mono">giây</span>
+                  <span className="text-xs text-slate-400 font-mono shrink-0">xx:xx</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleSetStartToCurrentVideo}
                   className="w-full py-1 px-2 rounded text-[11px] font-medium bg-slate-200/70 dark:bg-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-slate-300/80 transition-colors cursor-pointer text-center"
                 >
-                  ⏱ Lấy mốc video hiện tại ({currentVideoTime.toFixed(2)}s)
+                  ⏱ Lấy mốc video hiện tại ({formatSecondsToXX(currentVideoTime)})
                 </button>
               </div>
 
@@ -541,32 +720,32 @@ export function CueWorkflowStepper({
                     <Clock className="w-3.5 h-3.5 text-[#2E90D9]" />
                     <span>Kết thúc (End)</span>
                   </label>
-                  <span className="text-[11px] font-mono text-slate-400">
-                    {formatSecondsToTimestamp(endTime)}
+                  <span className="text-[11px] font-mono font-bold text-[#2E90D9]">
+                    {formatSecondsToXX(endTime)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
-                    type="number"
-                    step="0.05"
-                    min="0"
-                    value={endTime}
-                    onChange={(e) => setEndTime(Math.max(0, parseFloat(e.target.value) || 0))}
-                    className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                    type="text"
+                    value={endTimeStr}
+                    onChange={(e) => handleEndTimeChange(e.target.value)}
+                    onBlur={handleBlurEnd}
+                    placeholder="00:00"
+                    className="w-full px-3 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                   />
-                  <span className="text-xs text-slate-400 font-mono">giây</span>
+                  <span className="text-xs text-slate-400 font-mono shrink-0">xx:xx</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleSetEndToCurrentVideo}
                   className="w-full py-1 px-2 rounded text-[11px] font-medium bg-slate-200/70 dark:bg-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-slate-300/80 transition-colors cursor-pointer text-center"
                 >
-                  ⏱ Lấy mốc video hiện tại ({currentVideoTime.toFixed(2)}s)
+                  ⏱ Lấy mốc video hiện tại ({formatSecondsToXX(currentVideoTime)})
                 </button>
               </div>
             </div>
 
-            {/* Validation warning if invalid */}
+            {/* Validation warning: Start >= End */}
             {startTime >= endTime && (
               <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -574,20 +753,137 @@ export function CueWorkflowStepper({
               </div>
             )}
 
-            {/* Auto redistribute tokens button */}
-            {transcriptItems.length > 0 && (
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#16202a] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap">
-                <div className="text-xs text-slate-600 dark:text-slate-400">
-                  <span>Có {transcriptItems.length} từ tố trong câu thoại này.</span>
+            {/* Validation warning: Segment overlaps another cue in video */}
+            {cueOverlapError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
+                <span>{cueOverlapError}</span>
+              </div>
+            )}
+
+            {/* Validation warning: Word token collision / overlap */}
+            {tokenOverlapErrors.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs space-y-2">
+                <div className="flex items-center gap-2 font-bold text-sm">
+                  <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
+                  <span>Không cho phép lưu: Phát hiện {tokenOverlapErrors.length} lỗi trùng mốc thời gian giữa các từ!</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleAutoRedistributeTokens}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2E90D9]/10 text-[#2E90D9] hover:bg-[#2E90D9]/20 transition-colors cursor-pointer border border-[#2E90D9]/20"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Phân bổ đều thời lượng cho từng từ</span>
-                </button>
+                <ul className="list-disc list-inside space-y-1 text-[11px] text-red-600 dark:text-red-400">
+                  {tokenOverlapErrors.slice(0, 3).map((err, i) => (
+                    <li key={i}>
+                      Từ <strong>&quot;{err.wordA}&quot;</strong> ({err.timeA}) và từ <strong>&quot;{err.wordB}&quot;</strong> ({err.timeB}) {err.reason}.
+                    </li>
+                  ))}
+                  {tokenOverlapErrors.length > 3 && (
+                    <li>... và {tokenOverlapErrors.length - 3} cặp từ bị trùng mốc khác.</li>
+                  )}
+                </ul>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={handleAutoRedistributeTokens}
+                    className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-semibold text-xs hover:bg-red-700 transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>⚡ Tự động sửa trùng lặp &amp; phân bổ đều</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Word Tokens Table / List */}
+            {transcriptItems.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#16202a] border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="text-xs text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-2">
+                    <span>Có {transcriptItems.length} từ tố trong câu thoại này:</span>
+                    {tokenOverlapErrors.length > 0 ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        <span>{tokenOverlapErrors.length} lỗi trùng mốc</span>
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                        <Check className="w-3 h-3" />
+                        <span>Mốc hợp lệ</span>
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAutoRedistributeTokens}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2E90D9]/10 text-[#2E90D9] hover:bg-[#2E90D9]/20 transition-colors cursor-pointer border border-[#2E90D9]/20 shadow-2xs"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Phân bổ đều thời lượng cho từng từ</span>
+                  </button>
+                </div>
+
+                {/* Token List with xx:xx Format */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+                  {transcriptItems.map((item, idx) => {
+                    const surface = item.surface || item.text || "";
+                    const range = getItemRange(item);
+                    const isConflicting = tokenOverlapErrors.some(
+                      (err) => err.indexA === idx || err.indexB === idx
+                    );
+
+                    return (
+                      <div
+                        key={item.id || idx}
+                        className={`p-2 rounded-xl border flex items-center justify-between gap-2 text-xs transition-all ${
+                          isConflicting
+                            ? "bg-red-50/70 dark:bg-red-950/30 border-red-400 dark:border-red-800/80 ring-1 ring-red-400/30"
+                            : "bg-white dark:bg-[#101720] border-slate-200 dark:border-slate-800"
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono text-[10px] text-slate-400 shrink-0">#{item.sequence || idx + 1}</span>
+                          <span className="font-japanese font-bold text-slate-900 dark:text-white truncate">
+                            {surface}
+                          </span>
+                          {isConflicting && (
+                            <span className="text-[10px] text-red-500 font-bold shrink-0" title="Trùng mốc thời gian!">
+                              ⚠️
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1 font-mono text-[11px] shrink-0">
+                          <input
+                            type="text"
+                            value={formatSecondsToXX(range.start)}
+                            onChange={(e) => {
+                              const newSec = parseXXToSeconds(e.target.value);
+                              handleUpdateTokenTimestamp(idx, newSec, range.end);
+                            }}
+                            className={`w-16 px-1.5 py-0.5 rounded text-center border font-mono text-[11px] ${
+                              isConflicting
+                                ? "border-red-400 bg-red-100/50 dark:bg-red-900/30 text-red-700 dark:text-red-300 font-bold"
+                                : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300"
+                            }`}
+                            placeholder="00:00"
+                          />
+                          <span className="text-slate-400">→</span>
+                          <input
+                            type="text"
+                            value={formatSecondsToXX(range.end)}
+                            onChange={(e) => {
+                              const newSec = parseXXToSeconds(e.target.value);
+                              handleUpdateTokenTimestamp(idx, range.start, newSec);
+                            }}
+                            className={`w-16 px-1.5 py-0.5 rounded text-center border font-mono text-[11px] ${
+                              isConflicting
+                                ? "border-red-400 bg-red-100/50 dark:bg-red-900/30 text-red-700 dark:text-red-300 font-bold"
+                                : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300"
+                            }`}
+                            placeholder="00:00"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -1190,7 +1486,13 @@ export function CueWorkflowStepper({
             <button
               type="button"
               onClick={goToNextStep}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm transition-colors cursor-pointer"
+              disabled={isInvalidStep1}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+                isInvalidStep1
+                  ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                  : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm cursor-pointer"
+              }`}
+              title={isInvalidStep1 ? "Không thể tiếp tục do có lỗi trùng mốc thời gian" : `Tiếp tục: ${STEPS[currentStepIndex + 1].shortTitle}`}
             >
               <span>Tiếp tục: {STEPS[currentStepIndex + 1].shortTitle}</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -1199,7 +1501,13 @@ export function CueWorkflowStepper({
             <button
               type="button"
               onClick={handleCompleteAndSave}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md transition-all cursor-pointer animate-pulse"
+              disabled={isInvalidStep1}
+              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isInvalidStep1
+                  ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                  : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer animate-pulse"
+              }`}
+              title={isInvalidStep1 ? "Không thể lưu do có lỗi trùng mốc thời gian" : "Lưu thay đổi & Hoàn thành"}
             >
               <Check className="w-4 h-4" />
               <span>✓ Lưu thay đổi &amp; Hoàn thành</span>

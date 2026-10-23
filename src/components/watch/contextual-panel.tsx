@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Send,
   Sparkles,
@@ -9,9 +9,20 @@ import {
   RotateCcw,
   Star,
   Check,
+  Users,
+  User,
+  ChevronDown,
 } from "lucide-react";
 import { SubtitleItem, WatchTabType, WordToken } from "@/types/watch";
 import { cn } from "@/lib/utils";
+
+interface LearnerCharacterSpeaker {
+  id: string;
+  name: string;
+  japaneseName?: string;
+  themeColor: string;
+  linesCount: number;
+}
 
 interface ContextualPanelProps {
   subtitles: SubtitleItem[];
@@ -42,6 +53,55 @@ export function ContextualPanel({
 
   // State lưu từ vựng vào Flashcard SRS
   const [savedTokenIds, setSavedTokenIds] = useState<Set<string>>(new Set());
+
+  // Trạng thái bộ lọc nhân vật (Filter Character Speaker giống Curator)
+  const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>("all");
+  const [isCharFilterDropdownOpen, setIsCharFilterDropdownOpen] = useState<boolean>(false);
+
+  // Thống kê nhân vật và số câu thoại xuất hiện
+  const charactersWithCounts = useMemo<LearnerCharacterSpeaker[]>(() => {
+    const map = new Map<string, LearnerCharacterSpeaker>();
+
+    subtitles.forEach((sub) => {
+      if (sub.speaker) {
+        const id = sub.speaker.id || sub.speaker.speakerLabel || sub.speaker.name || "unknown";
+        const name = sub.speaker.name || sub.speaker.speakerLabel || "Nhân vật";
+        const japaneseName = sub.speaker.japaneseName || undefined;
+        const themeColor = sub.speaker.themeColor || "#5B8267";
+
+        const existing = map.get(id);
+        if (existing) {
+          existing.linesCount += 1;
+        } else {
+          map.set(id, {
+            id,
+            name,
+            japaneseName,
+            themeColor,
+            linesCount: 1,
+          });
+        }
+      }
+    });
+
+    return Array.from(map.values());
+  }, [subtitles]);
+
+  const activeFilteredCharacter =
+    selectedSpeakerFilter === "all"
+      ? null
+      : charactersWithCounts.find((c) => c.id === selectedSpeakerFilter) || null;
+
+  // Danh sách phụ đề sau khi lọc theo nhân vật
+  const filteredSubtitles = useMemo(() => {
+    if (selectedSpeakerFilter === "all") {
+      return subtitles;
+    }
+    return subtitles.filter((sub) => {
+      const id = sub.speaker?.id || sub.speaker?.speakerLabel || sub.speaker?.name;
+      return id === selectedSpeakerFilter;
+    });
+  }, [subtitles, selectedSpeakerFilter]);
 
   const activeTab = externalActiveTab !== undefined ? externalActiveTab : internalActiveTab;
   const handleTabChange = (tab: WatchTabType) => {
@@ -402,130 +462,353 @@ export function ContextualPanel({
           </div>
         )}
 
-        {/* TAB 3: PHỤ ĐỀ (TRANSCRIPT LIST UI WITH SYNC PLAYBACK & REPLAY ONCE) */}
+        {/* TAB 3: PHỤ ĐỀ (TRANSCRIPT LIST UI WITH CHARACTER FILTER & SYNC PLAYBACK & REPLAY ONCE) */}
         {activeTab === "transcript" && (
-          <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 select-none">
-            {subtitles.map((sub) => {
-              const isActive = sub.id === activeSubtitleId;
-              const isReplaying = replayingSubtitleId === sub.id;
-
-              return (
-                <div
-                  key={sub.id}
-                  onClick={() => onSeekSubtitle(sub.timeInSeconds, sub.id)}
-                  className={cn(
-                    "cursor-pointer rounded-lg p-2.5 transition-all duration-200",
-                    isActive
-                      ? "bg-[#5B8267]/10 border-l-4 border-[#5B8267] shadow-xs"
-                      : "hover:bg-slate-50 border border-transparent"
-                  )}
-                  title="Nhấp để đồng bộ và phát câu này"
-                >
-                  {/* Timestamp, Replay Button & Active Indicator Header */}
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className={cn(
-                          "text-xs font-mono font-medium flex items-center gap-1.5",
-                          isActive ? "text-[#5B8267] font-bold" : "text-slate-400"
-                        )}
-                      >
-                        {isActive && (
-                          <Volume2 className="w-3.5 h-3.5 text-[#5B8267] animate-pulse" />
-                        )}
-                        {sub.timestamp}
-                      </span>
-                      {sub.speaker && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-mono font-medium border border-slate-200/60">
-                          {sub.speaker.name || sub.speaker.speakerLabel}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {/* Nút Phát lại 1 lần với màu 🟠 Cam mật ong (#E8A33D) */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleReplayOnce(sub);
-                        }}
-                        className={cn(
-                          "flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold transition-all active:scale-95",
-                          isReplaying
-                            ? "bg-[#E8A33D] text-white shadow-xs animate-pulse"
-                            : "text-[#E8A33D] hover:bg-[#E8A33D]/10 border border-[#E8A33D]/30"
-                        )}
-                        title="Phát lại câu này 1 lần (Shadowing repeat)"
-                      >
-                        <RotateCcw className={cn("w-3 h-3", isReplaying && "animate-spin")} />
-                        <span>{isReplaying ? "Đang phát lại..." : "Phát lại ↺"}</span>
-                      </button>
-
-                      {/* Badge Đang phát với màu 🟢 Xanh matcha (#5B8267) */}
-                      {isActive && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30 px-2 py-0.5 rounded-full">
-                          Đang phát
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Japanese Sentence */}
-                  <p
+          <div className="flex-1 min-h-0 flex flex-col select-none">
+            {/* Character Roster Filter Dropdown (Chỉ giữ mỗi dropdown lọc theo nhân vật) */}
+            {charactersWithCounts.length > 0 && (
+              <div className="p-2 sm:p-2.5 border-b border-slate-200/90 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#151f28] shrink-0 flex items-center justify-between gap-2">
+                {/* Character Dropdown Selector */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsCharFilterDropdownOpen((prev) => !prev)}
                     className={cn(
-                      "font-japanese text-sm leading-snug",
-                      isActive ? "text-slate-950 font-bold" : "text-slate-800 font-medium"
+                      "px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border shadow-2xs",
+                      activeFilteredCharacter
+                        ? "text-white shadow-xs font-bold border-transparent"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/90 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/80"
                     )}
+                    style={{
+                      backgroundColor: activeFilteredCharacter
+                        ? activeFilteredCharacter.themeColor
+                        : undefined,
+                    }}
+                    title="Nhấp để chọn nhân vật lọc câu thoại"
                   >
-                    {sub.japanese}
-                  </p>
-
-                  {/* Vietnamese Translation với màu 🔵 Xanh trời (#2E90D9) khi đang phát */}
-                  <p
-                    className={cn(
-                      "text-xs mt-0.5 leading-normal",
-                      isActive ? "text-[#2E90D9] font-medium" : "text-slate-500"
-                    )}
-                  >
-                    {sub.vietnamese}
-                  </p>
-
-                  {/* Clickable Learning Units under each subtitle */}
-                  {sub.learningUnits && sub.learningUnits.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-2 pt-1.5 border-t border-slate-100">
-                      {sub.learningUnits.map((lu) => (
-                        <button
-                          key={lu.id}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSeekSubtitle(sub.timeInSeconds, sub.id);
-                            onSelectToken?.({
-                              id: lu.id,
-                              kanji: lu.expression,
-                              furigana: lu.reading,
-                              meaning: lu.meaning,
-                              japaneseMeaning: lu.japaneseMeaning,
-                              description: lu.description,
-                              jlpt: lu.jlptLevel,
-                              collection: lu.collection,
-                              type: lu.type,
-                            });
-                            handleTabChange("notes");
-                          }}
-                          className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors"
-                          title={`Xem giải thích: ${lu.expression} (${lu.meaning})`}
+                    {activeFilteredCharacter ? (
+                      <>
+                        <span
+                          className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 shadow-2xs"
+                          style={{ backgroundColor: "rgba(255,255,255,0.3)" }}
                         >
-                          <span className="font-japanese font-bold">{lu.expression}</span>
-                          <span className="opacity-75">· {lu.meaning}</span>
-                        </button>
-                      ))}
-                    </div>
+                          {activeFilteredCharacter.name.charAt(0).toUpperCase()}
+                        </span>
+                        <span className="truncate max-w-[120px]">{activeFilteredCharacter.name}</span>
+                        {activeFilteredCharacter.japaneseName && (
+                          <span className="font-japanese text-[10px] hidden sm:inline truncate max-w-[80px] text-white/85">
+                            ({activeFilteredCharacter.japaneseName})
+                          </span>
+                        )}
+                        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/25 text-white font-bold">
+                          {activeFilteredCharacter.linesCount}
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5 text-white/80 shrink-0" />
+                      </>
+                    ) : (
+                      <>
+                        <User className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                        <span>Lọc theo nhân vật</span>
+                        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-600">
+                          {charactersWithCounts.length}
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                      </>
+                    )}
+                  </button>
+
+                  {isCharFilterDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-30"
+                        onClick={() => setIsCharFilterDropdownOpen(false)}
+                      />
+                      <div className="absolute left-0 top-full mt-1.5 z-40 w-72 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden py-1.5 text-xs animate-in fade-in zoom-in-95">
+                        <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-[#5B8267]" />
+                            Danh sách nhân vật ({charactersWithCounts.length})
+                          </span>
+                          {activeFilteredCharacter && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedSpeakerFilter("all");
+                                setIsCharFilterDropdownOpen(false);
+                              }}
+                              className="text-[11px] text-[#5B8267] font-semibold hover:underline cursor-pointer"
+                            >
+                              Bỏ lọc
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
+                          {/* Option Tất cả câu thoại */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedSpeakerFilter("all");
+                              setIsCharFilterDropdownOpen(false);
+                            }}
+                            className={cn(
+                              "w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer",
+                              selectedSpeakerFilter === "all" && "bg-[#5B8267]/10 dark:bg-[#5B8267]/15 font-semibold text-[#5B8267]"
+                            )}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                *
+                              </span>
+                              <span>Tất cả câu thoại</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500">
+                                {subtitles.length} câu
+                              </span>
+                              {selectedSpeakerFilter === "all" && (
+                                <Check className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                              )}
+                            </div>
+                          </button>
+
+                          {/* Từng nhân vật */}
+                          {charactersWithCounts.map((char) => {
+                            const isSelected = selectedSpeakerFilter === char.id;
+                            return (
+                              <button
+                                key={char.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedSpeakerFilter(char.id);
+                                  setIsCharFilterDropdownOpen(false);
+                                }}
+                                className={cn(
+                                  "w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer",
+                                  isSelected && "bg-[#5B8267]/10 dark:bg-[#5B8267]/15 font-semibold"
+                                )}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"
+                                    style={{ backgroundColor: char.themeColor }}
+                                  >
+                                    {char.name.charAt(0).toUpperCase()}
+                                  </span>
+                                  <div className="min-w-0 flex flex-col">
+                                    <span className="text-slate-800 dark:text-slate-200 truncate font-medium">
+                                      {char.name}
+                                    </span>
+                                    {char.japaneseName && (
+                                      <span className="font-japanese text-[10px] text-slate-400 truncate">
+                                        {char.japaneseName}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700">
+                                    {char.linesCount} câu
+                                  </span>
+                                  {isSelected && (
+                                    <Check className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
                   )}
                 </div>
-              );
-            })}
+
+                {/* Khi đang lọc một nhân vật, hiển thị nút bỏ lọc nhanh */}
+                {activeFilteredCharacter && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSpeakerFilter("all")}
+                    className="text-[11px] text-[#5B8267] dark:text-[#7ba989] font-semibold hover:underline cursor-pointer"
+                    title="Hiển thị lại toàn bộ câu thoại"
+                  >
+                    Bỏ lọc ({filteredSubtitles.length}/{subtitles.length})
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Subtitle List Area */}
+            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
+              {filteredSubtitles.length === 0 ? (
+                <div className="py-12 px-4 text-center flex flex-col items-center justify-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
+                    <User className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Không tìm thấy câu thoại nào của nhân vật này
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      Vui lòng chọn nhân vật khác hoặc hiển thị lại toàn bộ câu thoại.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSpeakerFilter("all")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors cursor-pointer shadow-xs"
+                  >
+                    Xem tất cả câu thoại
+                  </button>
+                </div>
+              ) : (
+                filteredSubtitles.map((sub) => {
+                  const isActive = sub.id === activeSubtitleId;
+                  const isReplaying = replayingSubtitleId === sub.id;
+                  const speakerColor = sub.speaker?.themeColor || "#5B8267";
+
+                  return (
+                    <div
+                      key={sub.id}
+                      onClick={() => onSeekSubtitle(sub.timeInSeconds, sub.id)}
+                      className={cn(
+                        "cursor-pointer rounded-xl p-2.5 sm:p-3 transition-all duration-200 border",
+                        isActive
+                          ? "bg-[#5B8267]/10 border-l-4 border-[#5B8267] shadow-xs"
+                          : "hover:bg-slate-50 dark:hover:bg-slate-800/50 border-slate-100 dark:border-slate-800"
+                      )}
+                      title="Nhấp để đồng bộ và phát câu này"
+                    >
+                      {/* Timestamp, Speaker Badge, Replay Button & Active Indicator Header */}
+                      <div className="flex items-center justify-between mb-1.5 gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={cn(
+                              "text-xs font-mono font-medium flex items-center gap-1.5",
+                              isActive ? "text-[#5B8267] font-bold" : "text-slate-400"
+                            )}
+                          >
+                            {isActive && (
+                              <Volume2 className="w-3.5 h-3.5 text-[#5B8267] animate-pulse" />
+                            )}
+                            {sub.timestamp}
+                          </span>
+
+                          {/* Speaker Badge with Theme Color - Click to filter */}
+                          {sub.speaker && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const speakerId =
+                                  sub.speaker?.id ||
+                                  sub.speaker?.speakerLabel ||
+                                  sub.speaker?.name;
+                                if (speakerId) {
+                                  setSelectedSpeakerFilter((prev) =>
+                                    prev === speakerId ? "all" : speakerId
+                                  );
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-semibold border transition-all cursor-pointer hover:opacity-85 shadow-2xs"
+                              style={{
+                                backgroundColor: `${speakerColor}15`,
+                                color: speakerColor,
+                                borderColor: `${speakerColor}40`,
+                              }}
+                              title={`Lọc thoại theo nhân vật: ${sub.speaker.name || sub.speaker.speakerLabel}`}
+                            >
+                              <User className="w-2.5 h-2.5" />
+                              <span>{sub.speaker.name || sub.speaker.speakerLabel}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {/* Nút Phát lại 1 lần với màu 🟠 Cam mật ong (#E8A33D) */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleReplayOnce(sub);
+                            }}
+                            className={cn(
+                              "flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold transition-all active:scale-95",
+                              isReplaying
+                                ? "bg-[#E8A33D] text-white shadow-xs animate-pulse"
+                                : "text-[#E8A33D] hover:bg-[#E8A33D]/10 border border-[#E8A33D]/30"
+                            )}
+                            title="Phát lại câu này 1 lần (Shadowing repeat)"
+                          >
+                            <RotateCcw className={cn("w-3 h-3", isReplaying && "animate-spin")} />
+                            <span>{isReplaying ? "Đang phát lại..." : "Phát lại ↺"}</span>
+                          </button>
+
+                          {/* Badge Đang phát với màu 🟢 Xanh matcha (#5B8267) */}
+                          {isActive && (
+                            <span className="text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30 px-2 py-0.5 rounded-full">
+                              Đang phát
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Japanese Sentence */}
+                      <p
+                        className={cn(
+                          "font-japanese text-sm leading-snug",
+                          isActive ? "text-slate-950 dark:text-white font-bold" : "text-slate-800 dark:text-slate-200 font-medium"
+                        )}
+                      >
+                        {sub.japanese}
+                      </p>
+
+                      {/* Vietnamese Translation với màu 🔵 Xanh trời (#2E90D9) khi đang phát */}
+                      <p
+                        className={cn(
+                          "text-xs mt-0.5 leading-normal",
+                          isActive ? "text-[#2E90D9] font-medium" : "text-slate-500 dark:text-slate-400"
+                        )}
+                      >
+                        {sub.vietnamese}
+                      </p>
+
+                      {/* Clickable Learning Units under each subtitle */}
+                      {sub.learningUnits && sub.learningUnits.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                          {sub.learningUnits.map((lu) => (
+                            <button
+                              key={lu.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSeekSubtitle(sub.timeInSeconds, sub.id);
+                                onSelectToken?.({
+                                  id: lu.id,
+                                  kanji: lu.expression,
+                                  furigana: lu.reading,
+                                  meaning: lu.meaning,
+                                  japaneseMeaning: lu.japaneseMeaning,
+                                  description: lu.description,
+                                  jlpt: lu.jlptLevel,
+                                  collection: lu.collection,
+                                  type: lu.type,
+                                });
+                                handleTabChange("notes");
+                              }}
+                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors"
+                              title={`Xem giải thích: ${lu.expression} (${lu.meaning})`}
+                            >
+                              <span className="font-japanese font-bold">{lu.expression}</span>
+                              <span className="opacity-75">· {lu.meaning}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         )}
       </div>
