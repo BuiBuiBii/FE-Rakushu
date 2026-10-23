@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   FolderTree,
   Search,
@@ -17,11 +17,22 @@ import {
   Table as TableIcon,
   Filter,
   Sparkles,
+  Plus,
+  X,
+  Loader2,
+  Hash,
+  Send,
+  Info,
+  Pencil,
+  Trash2,
+  Eye,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   ContentKnowledgeCollectionDto,
   ContentKnowledgeCollectionDtoPaginatedList,
+  CreateContentKnowledgeCollectionRequestDto,
+  UpdateContentKnowledgeCollectionRequestDto,
 } from "@/types/content-knowledge-collection";
 import { contentKnowledgeCollectionApi } from "@/api/content-knowledge-collection.api";
 import { contentCategoryApi } from "@/api/content-category.api";
@@ -39,8 +50,15 @@ export function ContentKnowledgeCollectionView({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Available categories for dropdown filter
+  // Available categories for dropdown filter & creation
   const [availableCategories, setAvailableCategories] = useState<ContentCategoryResponse[]>([]);
+
+  // Modal & notification state
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [editingItem, setEditingItem] = useState<ContentKnowledgeCollectionDto | null>(null);
+  const [deletingItem, setDeletingItem] = useState<ContentKnowledgeCollectionDto | null>(null);
+  const [detailItemId, setDetailItemId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Query parameters according to Swagger specification
   const [pageNumber, setPageNumber] = useState<number>(1);
@@ -142,17 +160,28 @@ export function ContentKnowledgeCollectionView({
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <FolderTree className="w-5 h-5 text-[#5B8267]" />
-              <span>Bộ sưu tập Tri thức theo Danh mục (Content Knowledge Collections)</span>
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                GET /api/content-knowledge-collections
+              <span>Bộ sưu tập Tri thức theo Danh mục</span>
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                Kho tri thức
               </span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Dữ liệu trực tiếp từ backend • Tổng số: <strong className="text-slate-700 dark:text-slate-200">{totalCount}</strong> bộ sưu tập
+              Danh sách bộ sưu tập đã liên kết theo từng danh mục • Tổng số: <strong className="text-slate-700 dark:text-slate-200">{totalCount}</strong> bộ sưu tập
             </p>
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Create / Attach New Collection (POST /api/content-knowledge-collections) */}
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4b6f56] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer h-9 shrink-0"
+              title="Gắn bộ sưu tập tri thức vào danh mục (POST /api/content-knowledge-collections)"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Gắn bộ sưu tập mới</span>
+            </button>
+
             <button
               type="button"
               onClick={fetchCollections}
@@ -266,6 +295,34 @@ export function ContentKnowledgeCollectionView({
         </div>
       </div>
 
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div
+          className={cn(
+            "p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-200",
+            toastMessage.type === "success"
+              ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
+              : "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200"
+          )}
+        >
+          <div className="flex items-center gap-2">
+            {toastMessage.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+            )}
+            <span className="font-semibold">{toastMessage.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-slate-500 hover:text-slate-700 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* ── 2. Error State (Direct API Feedback) ── */}
       {errorMessage && (
         <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 flex items-start gap-3">
@@ -339,7 +396,11 @@ export function ContentKnowledgeCollectionView({
                         <FolderTree className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-[#88be96] transition-colors">
+                        <h3
+                          onClick={() => setDetailItemId(item.id)}
+                          className="font-bold text-sm text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-[#88be96] transition-colors cursor-pointer"
+                          title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
+                        >
                           {item.knowledgeCollectionName}
                         </h3>
                         <div className="flex items-center gap-1.5 mt-0.5">
@@ -350,9 +411,35 @@ export function ContentKnowledgeCollectionView({
                       </div>
                     </div>
 
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
-                      Priority #{item.priority}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                        Priority #{item.priority}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDetailItemId(item.id)}
+                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:border-blue-300 text-slate-500 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                        title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingItem(item)}
+                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/10 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors cursor-pointer"
+                        title="Chỉnh sửa ưu tiên & trạng thái (PUT)"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingItem(item)}
+                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:border-red-300 text-slate-400 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors cursor-pointer"
+                        title="Gỡ bộ sưu tập khỏi danh mục (DELETE)"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Attributes */}
@@ -389,7 +476,7 @@ export function ContentKnowledgeCollectionView({
                   </div>
                 </div>
 
-                {/* Footer: ID & UUID copy */}
+                {/* Footer */}
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
                   <button
                     type="button"
@@ -410,8 +497,8 @@ export function ContentKnowledgeCollectionView({
                     )}
                   </button>
 
-                  <span className="text-[10px] font-mono text-slate-400">
-                    CID: {item.contentCategoryId.slice(0, 6)}...
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-[140px]">
+                    {item.contentCategoryName}
                   </span>
                 </div>
               </div>
@@ -433,7 +520,7 @@ export function ContentKnowledgeCollectionView({
                   <th className="py-3 px-4 min-w-[180px]">Danh mục nội dung</th>
                   <th className="py-3 px-4 w-32">Phân loại</th>
                   <th className="py-3 px-4 w-36 text-center">Trạng thái</th>
-                  <th className="py-3 px-4 w-32 text-center">Sao chép ID</th>
+                  <th className="py-3 px-4 w-36 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-sans">
@@ -451,9 +538,14 @@ export function ContentKnowledgeCollectionView({
                       </td>
 
                       <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900 dark:text-white">
+                        <button
+                          type="button"
+                          onClick={() => setDetailItemId(item.id)}
+                          className="font-bold text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors text-left cursor-pointer"
+                          title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
+                        >
                           {item.knowledgeCollectionName}
-                        </div>
+                        </button>
                         <div className="text-[10px] text-slate-400 font-mono">
                           KID: {item.knowledgeCollectionId.slice(0, 18)}...
                         </div>
@@ -493,23 +585,48 @@ export function ContentKnowledgeCollectionView({
                       </td>
 
                       <td className="py-3 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyId(item.id)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-mono text-[10px] text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-                        >
-                          {isCopied ? (
-                            <>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setDetailItemId(item.id)}
+                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:border-blue-300 text-slate-500 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                            title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setEditingItem(item)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/10 hover:border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] font-semibold text-[11px] transition-colors cursor-pointer"
+                            title="Chỉnh sửa ưu tiên & trạng thái (PUT)"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Sửa</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setDeletingItem(item)}
+                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:border-red-300 text-slate-400 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors cursor-pointer"
+                            title="Gỡ bộ sưu tập khỏi danh mục (DELETE)"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleCopyId(item.id)}
+                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-mono text-[10px] text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                            title="Sao chép ID"
+                          >
+                            {isCopied ? (
                               <Check className="w-3 h-3 text-emerald-500" />
-                              <span className="text-emerald-600">Đã chép</span>
-                            </>
-                          ) : (
-                            <>
+                            ) : (
                               <Copy className="w-3 h-3" />
-                              <span>{item.id.slice(0, 6)}...</span>
-                            </>
-                          )}
-                        </button>
+                            )}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -571,6 +688,1244 @@ export function ContentKnowledgeCollectionView({
           </div>
         </div>
       )}
+
+      {/* ── 8. Create Content Knowledge Collection Modal ── */}
+      {isCreateModalOpen && (
+        <CreateContentKnowledgeCollectionModal
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          onSuccess={(msg) => {
+            setIsCreateModalOpen(false);
+            setToastMessage({ type: "success", text: msg });
+            fetchCollections();
+          }}
+          availableCategories={availableCategories}
+          existingItems={items}
+          preselectedCategoryId={contentCategoryId}
+        />
+      )}
+
+      {/* ── 9. Update Content Knowledge Collection Modal (PUT /api/content-knowledge-collections/{id}) ── */}
+      {editingItem && (
+        <UpdateContentKnowledgeCollectionModal
+          item={editingItem}
+          isOpen={!!editingItem}
+          onClose={() => setEditingItem(null)}
+          onSuccess={(msg) => {
+            setEditingItem(null);
+            setToastMessage({ type: "success", text: msg });
+            fetchCollections();
+          }}
+        />
+      )}
+
+      {/* ── 10. Delete Content Knowledge Collection Modal (DELETE /api/content-knowledge-collections/{id}) ── */}
+      {deletingItem && (
+        <DeleteContentKnowledgeCollectionModal
+          item={deletingItem}
+          isOpen={!!deletingItem}
+          onClose={() => setDeletingItem(null)}
+          onSuccess={(msg) => {
+            setDeletingItem(null);
+            setToastMessage({ type: "success", text: msg });
+            fetchCollections();
+          }}
+        />
+      )}
+
+      {/* ── 11. Detail Content Knowledge Collection Modal (GET /api/content-knowledge-collections/{id}) ── */}
+      {detailItemId && (
+        <ContentKnowledgeCollectionDetailModal
+          id={detailItemId}
+          isOpen={!!detailItemId}
+          onClose={() => setDetailItemId(null)}
+          onEdit={(item) => {
+            setDetailItemId(null);
+            setEditingItem(item);
+          }}
+          onDelete={(item) => {
+            setDetailItemId(null);
+            setDeletingItem(item);
+          }}
+        />
+      )}
     </div>
   );
 }
+
+// ─────────────────────────────────────────────────────────────
+// Subcomponent: Create Content Knowledge Collection Modal
+// Operation: POST /api/content-knowledge-collections
+// Description: Attach a knowledge collection to a content category (inactive by default). Priority must continue the existing sequence.
+// ─────────────────────────────────────────────────────────────
+
+interface CreateModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+  availableCategories: ContentCategoryResponse[];
+  existingItems: ContentKnowledgeCollectionDto[];
+  preselectedCategoryId?: string;
+}
+
+function CreateContentKnowledgeCollectionModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  availableCategories,
+  existingItems,
+  preselectedCategoryId,
+}: CreateModalProps) {
+  // Extract unique existing collections (name, code, type, id)
+  const knownCollections = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; code: string; type?: string }>();
+    existingItems.forEach((item) => {
+      if (item.knowledgeCollectionId && !map.has(item.knowledgeCollectionId)) {
+        map.set(item.knowledgeCollectionId, {
+          id: item.knowledgeCollectionId,
+          name: item.knowledgeCollectionName,
+          code: item.knowledgeCollectionCode,
+          type: item.knowledgeCollectionType,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [existingItems]);
+
+  // Form fields matching CreateContentKnowledgeCollectionRequestDto
+  const [contentCategoryId, setContentCategoryId] = useState<string>(
+    preselectedCategoryId || (availableCategories[0]?.id ?? "")
+  );
+  const [knowledgeCollectionId, setKnowledgeCollectionId] = useState<string>(
+    knownCollections[0]?.id ?? ""
+  );
+  const [isManualInput, setIsManualInput] = useState<boolean>(false);
+  const [priority, setPriority] = useState<number>(1);
+
+  // Status & error handling
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Compute highest existing priority for the selected category to suggest next sequence
+  const nextSuggestedPriority = useMemo(() => {
+    if (!contentCategoryId) return 1;
+    const sameCategoryItems = existingItems.filter(
+      (item) => item.contentCategoryId.toLowerCase() === contentCategoryId.toLowerCase()
+    );
+    if (sameCategoryItems.length === 0) return 1;
+    const maxPriority = Math.max(...sameCategoryItems.map((item) => item.priority || 0));
+    return maxPriority + 1;
+  }, [contentCategoryId, existingItems]);
+
+  // Auto-set priority when selected category changes
+  useEffect(() => {
+    setPriority(nextSuggestedPriority);
+  }, [nextSuggestedPriority]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const catId = contentCategoryId.trim();
+    const collId = knowledgeCollectionId.trim();
+    const prio = Number(priority);
+
+    if (!catId) {
+      setFormError("Vui lòng chọn danh mục nội dung.");
+      return;
+    }
+
+    if (!collId) {
+      setFormError("Vui lòng chọn bộ sưu tập tri thức.");
+      return;
+    }
+
+    // UUID format verification
+    const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+    if (!uuidRegex.test(collId)) {
+      setFormError("Mã bộ sưu tập không đúng định dạng. Vui lòng chọn từ danh sách bộ sưu tập.");
+      return;
+    }
+
+    if (isNaN(prio) || prio < 1 || !Number.isInteger(prio)) {
+      setFormError("Thứ tự ưu tiên phải là một số nguyên dương >= 1.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      const payload: CreateContentKnowledgeCollectionRequestDto = {
+        contentCategoryId: catId,
+        knowledgeCollectionId: collId,
+        priority: prio,
+      };
+
+      // Direct POST API call (NO MOCK DATA)
+      await contentKnowledgeCollectionApi.createContentKnowledgeCollection(payload);
+
+      const chosenCollection = knownCollections.find((c) => c.id === collId);
+      const collectionName = chosenCollection?.name ? `"${chosenCollection.name}"` : "Bộ sưu tập";
+
+      onSuccess(
+        `Đã gắn ${collectionName} vào danh mục thành công với thứ tự ưu tiên #${prio}!`
+      );
+    } catch (err: any) {
+      console.error("[CreateContentKnowledgeCollectionModal] Lỗi tạo bản ghi:", err);
+      const res = err?.response;
+      const status = res?.status;
+      const resData = res?.data;
+
+      if (status === 400) {
+        if (resData?.errors && typeof resData.errors === "object") {
+          const detailedErrors = Object.entries(resData.errors)
+            .map(([field, msgs]) => `${field}: ${(msgs as string[]).join("; ")}`)
+            .join(" | ");
+          setFormError(`Dữ liệu không hợp lệ: ${detailedErrors}`);
+        } else {
+          setFormError(
+            resData?.detail ||
+              resData?.message ||
+              resData?.title ||
+              "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
+          );
+        }
+      } else if (status === 404) {
+        setFormError(
+          resData?.detail ||
+            "Không tìm thấy Danh mục nội dung hoặc Bộ sưu tập tri thức tương ứng trong hệ thống."
+        );
+      } else if (status === 409) {
+        setFormError(
+          resData?.detail ||
+            "Xung đột: Bộ sưu tập này đã được gắn vào danh mục hoặc thứ tự ưu tiên đã bị trùng!"
+        );
+      } else if (status === 500) {
+        setFormError("Máy chủ gặp sự cố khi xử lý. Vui lòng thử lại sau.");
+      } else {
+        setFormError(
+          resData?.detail ||
+            err?.message ||
+            "Không thể gắn bộ sưu tập. Vui lòng thử lại!"
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div
+        className="w-full max-w-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/60 dark:bg-[#10171f]/50">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center border border-[#5B8267]/30 shrink-0">
+              <FolderTree className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                Gắn Bộ Sưu Tập Tri Thức Mới
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Liên kết bộ sưu tập tri thức vào danh mục nội dung tương ứng
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Modal Form */}
+        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 text-xs">
+          {/* Card Quy tắc hệ thống (Clean & Friendly) */}
+          <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/40 text-emerald-900 dark:text-emerald-200 space-y-1.5">
+            <div className="flex items-center gap-2 font-semibold text-xs text-emerald-800 dark:text-emerald-300">
+              <Sparkles className="w-4 h-4 text-[#5B8267] shrink-0" />
+              <span>Quy tắc gắn bộ sưu tập</span>
+            </div>
+            <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 pl-5 list-disc">
+              <li>
+                Bộ sưu tập sau khi gắn sẽ ở trạng thái <strong>Tạm ngưng</strong> (bạn có thể kích hoạt sau khi cấu hình hoàn tất).
+              </li>
+              <li>
+                Thứ tự hiển thị được tự động tiếp nối theo thứ tự hiện có của danh mục để đảm bảo tính liên tục.
+              </li>
+            </ul>
+          </div>
+
+          {/* Error Banner */}
+          {formError && (
+            <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <div className="flex-1 text-xs">
+                <span className="font-semibold">Lỗi gửi yêu cầu:</span>
+                <p className="mt-0.5 whitespace-pre-wrap">{formError}</p>
+              </div>
+            </div>
+          )}
+
+          {/* 1. Danh mục nội dung (Only shows category name) */}
+          <div className="space-y-1.5">
+            <label className="block font-semibold text-slate-700 dark:text-slate-200">
+              Danh mục nội dung <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={contentCategoryId}
+              onChange={(e) => setContentCategoryId(e.target.value)}
+              disabled={isSubmitting}
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10 cursor-pointer"
+            >
+              <option value="">-- Chọn danh mục nội dung --</option>
+              {availableCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 2. Bộ sưu tập tri thức (Shows collection names only, no raw IDs) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                Bộ sưu tập tri thức <span className="text-red-500">*</span>
+              </label>
+              {knownCollections.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isManualInput) {
+                      setIsManualInput(true);
+                      setKnowledgeCollectionId(""); // Clear so user can type/paste fresh UUID
+                    } else {
+                      setIsManualInput(false);
+                      setKnowledgeCollectionId(knownCollections[0]?.id ?? "");
+                    }
+                  }}
+                  className="text-[11px] text-[#5B8267] hover:underline font-medium cursor-pointer"
+                >
+                  {isManualInput ? "← Chọn theo tên bộ sưu tập" : "+ Nhập mã UUID tùy chỉnh"}
+                </button>
+              )}
+            </div>
+
+            {!isManualInput && knownCollections.length > 0 ? (
+              <div className="space-y-2.5">
+                {/* Clean dropdown showing collection names */}
+                <select
+                  value={knowledgeCollectionId}
+                  onChange={(e) => setKnowledgeCollectionId(e.target.value)}
+                  disabled={isSubmitting}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10 cursor-pointer"
+                >
+                  <option value="">-- Chọn bộ sưu tập tri thức --</option>
+                  {knownCollections.map((col) => (
+                    <option key={col.id} value={col.id}>
+                      {col.name} {col.code ? `(${col.code})` : ""}
+                    </option>
+                  ))}
+                </select>
+
+                {/* Quick selectable chips showing collection names */}
+                <div className="space-y-1">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Chọn nhanh:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {knownCollections.map((col) => {
+                      const isSelected = knowledgeCollectionId === col.id;
+                      return (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() => setKnowledgeCollectionId(col.id)}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5",
+                            isSelected
+                              ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                              : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#5B8267]/60"
+                          )}
+                        >
+                          <span>{col.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={knowledgeCollectionId}
+                    onChange={(e) => setKnowledgeCollectionId(e.target.value)}
+                    placeholder="Dán hoặc nhập mã UUID bộ sưu tập..."
+                    disabled={isSubmitting}
+                    className="w-full pl-3 pr-24 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10"
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {knowledgeCollectionId && (
+                      <button
+                        type="button"
+                        onClick={() => setKnowledgeCollectionId("")}
+                        className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        title="Xóa trắng mã"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const text = await navigator.clipboard.readText();
+                          if (text) setKnowledgeCollectionId(text.trim());
+                        } catch {
+                          // ignore clipboard permission error
+                        }
+                      }}
+                      className="px-2 py-1 rounded-md bg-slate-200 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      Dán
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Dán hoặc nhập mã UUID bộ sưu tập (ví dụ: 30000000-0000-0000-0000-000000000001).
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* 3. Thứ tự ưu tiên */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                Thứ tự ưu tiên <span className="text-red-500">*</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setPriority(nextSuggestedPriority)}
+                className="text-[11px] text-[#5B8267] hover:underline font-semibold cursor-pointer"
+              >
+                Gợi ý tiếp theo: #{nextSuggestedPriority}
+              </button>
+            </div>
+            <div className="relative">
+              <Hash className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={priority}
+                onChange={(e) => setPriority(parseInt(e.target.value) || 1)}
+                disabled={isSubmitting}
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10"
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Thứ tự hiển thị của bộ sưu tập trong danh mục đã chọn.
+            </p>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4a6d55] text-white font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Đang gắn...</span>
+                </>
+              ) : (
+                <>
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Gắn bộ sưu tập</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Subcomponent: Update Content Knowledge Collection Modal
+// Operation: PUT /api/content-knowledge-collections/{id}
+// Description: Update priority and active state of a content knowledge collection.
+// ─────────────────────────────────────────────────────────────
+
+interface UpdateModalProps {
+  item: ContentKnowledgeCollectionDto;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+}
+
+function UpdateContentKnowledgeCollectionModal({
+  item,
+  isOpen,
+  onClose,
+  onSuccess,
+}: UpdateModalProps) {
+  const [priority, setPriority] = useState<number>(item.priority);
+  const [isActive, setIsActive] = useState<boolean>(item.isActive);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const prio = Number(priority);
+    if (isNaN(prio) || prio < 1 || !Number.isInteger(prio)) {
+      setFormError("Thứ tự ưu tiên phải là một số nguyên dương >= 1.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      const payload: UpdateContentKnowledgeCollectionRequestDto = {
+        priority: prio,
+        isActive,
+      };
+
+      // Direct PUT API call (NO MOCK DATA)
+      await contentKnowledgeCollectionApi.updateContentKnowledgeCollection(
+        item.id,
+        payload
+      );
+
+      onSuccess(
+        `Đã cập nhật bộ sưu tập "${item.knowledgeCollectionName}" thành công!`
+      );
+    } catch (err: any) {
+      console.error("[UpdateContentKnowledgeCollectionModal] Lỗi cập nhật:", err);
+      const res = err?.response;
+      const status = res?.status;
+      const resData = res?.data;
+
+      if (status === 400) {
+        if (resData?.errors && typeof resData.errors === "object") {
+          const detailedErrors = Object.entries(resData.errors)
+            .map(([field, msgs]) => `${field}: ${(msgs as string[]).join("; ")}`)
+            .join(" | ");
+          setFormError(`Dữ liệu không hợp lệ: ${detailedErrors}`);
+        } else {
+          setFormError(
+            resData?.detail ||
+              resData?.message ||
+              resData?.title ||
+              "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
+          );
+        }
+      } else if (status === 404) {
+        setFormError(
+          resData?.detail ||
+            "Không tìm thấy bản ghi bộ sưu tập tri thức cần cập nhật (404 Not Found)."
+        );
+      } else if (status === 500) {
+        setFormError(
+          "Máy chủ gặp sự cố khi xử lý cập nhật (500 Internal Server Error). Vui lòng thử lại sau."
+        );
+      } else {
+        setFormError(
+          resData?.detail ||
+            err?.message ||
+            "Không thể cập nhật bộ sưu tập. Vui lòng thử lại!"
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div
+        className="w-full max-w-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/60 dark:bg-[#10171f]/50">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center border border-[#5B8267]/30 shrink-0">
+              <Pencil className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                Cập Nhật Bộ Sưu Tập Tri Thức
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Điều chỉnh thứ tự ưu tiên và trạng thái hoạt động
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Modal Form */}
+        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 text-xs">
+          {/* Read-only Information Card */}
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400">Bộ sưu tập:</span>
+              <span className="font-bold text-slate-900 dark:text-white text-xs">
+                {item.knowledgeCollectionName}{" "}
+                <span className="font-mono text-[10px] text-slate-500 font-normal">
+                  ({item.knowledgeCollectionCode})
+                </span>
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400">Danh mục:</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                {item.contentCategoryName}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400">Phân loại:</span>
+              <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                {item.knowledgeCollectionType}
+              </span>
+            </div>
+          </div>
+
+          {/* Error Banner */}
+          {formError && (
+            <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <div className="flex-1 text-xs">
+                <span className="font-semibold">Lỗi cập nhật:</span>
+                <p className="mt-0.5 whitespace-pre-wrap">{formError}</p>
+              </div>
+            </div>
+          )}
+
+          {/* 1. Thứ tự ưu tiên (priority) */}
+          <div className="space-y-1.5">
+            <label className="block font-semibold text-slate-700 dark:text-slate-200">
+              Thứ tự ưu tiên <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <Hash className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={priority}
+                onChange={(e) => setPriority(parseInt(e.target.value) || 1)}
+                disabled={isSubmitting}
+                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10"
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Số nguyên dương tăng dần (int32).
+            </p>
+          </div>
+
+          {/* 2. Trạng thái hoạt động (isActive) */}
+          <div className="space-y-1.5">
+            <label className="block font-semibold text-slate-700 dark:text-slate-200">
+              Trạng thái hoạt động <span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsActive(true)}
+                disabled={isSubmitting}
+                className={cn(
+                  "p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all cursor-pointer",
+                  isActive
+                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500 shadow-xs"
+                    : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300"
+                )}
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <span>Hoạt động (Active)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsActive(false)}
+                disabled={isSubmitting}
+                className={cn(
+                  "p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all cursor-pointer",
+                  !isActive
+                    ? "bg-slate-200/80 dark:bg-slate-800 border-slate-400 dark:border-slate-600 text-slate-800 dark:text-slate-200 ring-1 ring-slate-400 shadow-xs"
+                    : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300"
+                )}
+              >
+                <XCircle className="w-4 h-4 text-slate-400" />
+                <span>Tạm ngưng (Inactive)</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Người học (Learner) chỉ có thể xem các bộ sưu tập đang ở trạng thái Hoạt động.
+            </p>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4a6d55] text-white font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Đang lưu...</span>
+                </>
+              ) : (
+                <>
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Lưu cập nhật</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Subcomponent: Delete Content Knowledge Collection Modal
+// Operation: DELETE /api/content-knowledge-collections/{id}
+// Description: Detach a knowledge collection from a content category and recalculate priorities.
+// ─────────────────────────────────────────────────────────────
+
+interface DeleteModalProps {
+  item: ContentKnowledgeCollectionDto;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+}
+
+function DeleteContentKnowledgeCollectionModal({
+  item,
+  isOpen,
+  onClose,
+  onSuccess,
+}: DeleteModalProps) {
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleDelete = async () => {
+    try {
+      setIsSubmitting(true);
+      setErrorMessage(null);
+
+      // Direct DELETE API call (NO MOCK DATA)
+      await contentKnowledgeCollectionApi.deleteContentKnowledgeCollection(item.id);
+
+      onSuccess(
+        `Đã gỡ bộ sưu tập "${item.knowledgeCollectionName}" khỏi danh mục và tự động cập nhật lại thứ tự ưu tiên thành công!`
+      );
+    } catch (err: any) {
+      console.error("[DeleteContentKnowledgeCollectionModal] Lỗi gỡ bỏ:", err);
+      const res = err?.response;
+      const status = res?.status;
+      const resData = res?.data;
+
+      if (status === 404) {
+        setErrorMessage(
+          resData?.detail ||
+            "Không tìm thấy bản ghi bộ sưu tập tri thức cần gỡ bỏ (404 Not Found)."
+        );
+      } else if (status === 500) {
+        setErrorMessage(
+          "Máy chủ gặp sự cố khi xử lý gỡ bộ sưu tập (500 Internal Server Error). Vui lòng thử lại sau."
+        );
+      } else {
+        setErrorMessage(
+          resData?.detail ||
+            err?.message ||
+            "Không thể gỡ bộ sưu tập khỏi danh mục. Vui lòng thử lại!"
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div
+        className="w-full max-w-md bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-red-50/40 dark:bg-red-950/20">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center border border-red-500/30 shrink-0">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                Gỡ Bộ Sưu Tập Tri Thức
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Xác nhận gỡ liên kết khỏi danh mục
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-5 space-y-4 text-xs">
+          {errorMessage && (
+            <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <div className="flex-1 text-xs">
+                <span className="font-semibold">Lỗi gỡ bỏ:</span>
+                <p className="mt-0.5 whitespace-pre-wrap">{errorMessage}</p>
+              </div>
+            </div>
+          )}
+
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+            Bạn có chắc chắn muốn gỡ bộ sưu tập tri thức này khỏi danh mục không?
+          </p>
+
+          {/* Details Card */}
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400">Bộ sưu tập:</span>
+              <span className="font-bold text-slate-900 dark:text-white">
+                {item.knowledgeCollectionName}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400">Danh mục nội dung:</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                {item.contentCategoryName}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400">Thứ tự ưu tiên hiện tại:</span>
+              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                #{item.priority}
+              </span>
+            </div>
+          </div>
+
+          {/* System recalculate rule notice */}
+          <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/40 text-blue-800 dark:text-blue-300 flex items-start gap-2">
+            <Info className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+            <span className="text-[11px] leading-relaxed">
+              Theo quy định hệ thống: Sau khi gỡ, các bộ sưu tập còn lại trong danh mục này sẽ được tự động tính toán và sắp xếp lại thứ tự ưu tiên (recalculate priorities).
+            </span>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="pt-2 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Đang gỡ...</span>
+                </>
+              ) : (
+                <>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Gỡ bộ sưu tập</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Subcomponent: Detail Content Knowledge Collection Modal
+// Operation: GET /api/content-knowledge-collections/{id}
+// Description: Retrieves a single content knowledge collection by ID.
+// ─────────────────────────────────────────────────────────────
+
+interface DetailModalProps {
+  id: string;
+  isOpen: boolean;
+  onClose: () => void;
+  onEdit: (item: ContentKnowledgeCollectionDto) => void;
+  onDelete: (item: ContentKnowledgeCollectionDto) => void;
+}
+
+function ContentKnowledgeCollectionDetailModal({
+  id,
+  isOpen,
+  onClose,
+  onEdit,
+  onDelete,
+}: DetailModalProps) {
+  const [detailData, setDetailData] = useState<ContentKnowledgeCollectionDto | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [showRawJson, setShowRawJson] = useState<boolean>(false);
+
+  const fetchDetail = useCallback(async () => {
+    if (!id) return;
+    try {
+      setIsLoading(true);
+      setError(null);
+      const res = await contentKnowledgeCollectionApi.getContentKnowledgeCollectionById(id);
+      setDetailData(res);
+    } catch (err: any) {
+      console.error("[ContentKnowledgeCollectionDetailModal] Lỗi lấy chi tiết:", err);
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Không thể tải thông tin chi tiết từ máy chủ API. Vui lòng thử lại!";
+      setError(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (isOpen && id) {
+      fetchDetail();
+    }
+  }, [isOpen, id, fetchDetail]);
+
+  const copyText = (text: string, key: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="relative w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Modal Header */}
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/25">
+              <Eye className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                  Chi tiết Liên kết Tri thức
+                </h3>
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-500/30">
+                  GET /{id.slice(0, 8)}...
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                /api/content-knowledge-collections/{'{id}'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-5 overflow-y-auto space-y-4 text-xs">
+          {/* Loading state */}
+          {isLoading && (
+            <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
+              <Loader2 className="w-7 h-7 text-[#5B8267] animate-spin" />
+              <span className="text-xs font-medium">Đang tải chi tiết từ API...</span>
+            </div>
+          )}
+
+          {/* Error state */}
+          {!isLoading && error && (
+            <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 space-y-3">
+              <div className="flex items-start gap-2.5 text-red-700 dark:text-red-300">
+                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                <div className="space-y-1">
+                  <div className="font-bold text-xs">Không thể tải dữ liệu</div>
+                  <div className="text-[11px] leading-relaxed">{error}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={fetchDetail}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-[11px] transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Thử lại</span>
+              </button>
+            </div>
+          )}
+
+          {/* Data Loaded */}
+          {!isLoading && !error && detailData && (
+            <div className="space-y-4">
+              {/* Main Highlight Card */}
+              <div className="p-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100/70 dark:from-[#0e161e] dark:to-[#131c24] border border-slate-200/80 dark:border-slate-800 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center shrink-0 border border-[#5B8267]/30 shadow-xs">
+                      <FolderTree className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-base text-slate-900 dark:text-white">
+                        {detailData.knowledgeCollectionName}
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                          {detailData.knowledgeCollectionCode}
+                        </span>
+                        <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                          {detailData.knowledgeCollectionType}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                      Priority #{detailData.priority}
+                    </span>
+                    {detailData.isActive ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Đang hoạt động</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700">
+                        <XCircle className="w-3 h-3" />
+                        <span>Tạm ngưng</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Detail Key-Value Grid */}
+              <div className="p-4 rounded-xl bg-white dark:bg-[#131c24] border border-slate-200/90 dark:border-slate-800 space-y-3">
+                <div className="font-semibold text-slate-700 dark:text-slate-300 text-xs border-b border-slate-100 dark:border-slate-800/80 pb-2">
+                  Thuộc tính & Định danh hệ thống
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {/* Category Name */}
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-slate-400 font-medium">Danh mục nội dung:</span>
+                    <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                      <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>{detailData.contentCategoryName}</span>
+                    </div>
+                  </div>
+
+                  {/* Priority Order */}
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-slate-400 font-medium">Thứ tự ưu tiên (Priority):</span>
+                    <div className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                      Số {detailData.priority} (Tiếp nối chuỗi thứ tự)
+                    </div>
+                  </div>
+
+                  {/* Association ID */}
+                  <div className="sm:col-span-2 space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                    <span className="text-[11px] text-slate-400 font-medium">Mã liên kết (id):</span>
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
+                      <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 select-all break-all">
+                        {detailData.id}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyText(detailData.id, "id")}
+                        className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] hover:underline cursor-pointer shrink-0"
+                      >
+                        {copiedKey === "id" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedKey === "id" ? "Đã chép" : "Chép"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Content Category ID */}
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-slate-400 font-medium">Content Category ID:</span>
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
+                      <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 truncate" title={detailData.contentCategoryId}>
+                        {detailData.contentCategoryId.slice(0, 16)}...
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyText(detailData.contentCategoryId, "catId")}
+                        className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] hover:underline cursor-pointer shrink-0"
+                      >
+                        {copiedKey === "catId" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedKey === "catId" ? "Đã chép" : "Chép"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Knowledge Collection ID */}
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-slate-400 font-medium">Knowledge Collection ID:</span>
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
+                      <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 truncate" title={detailData.knowledgeCollectionId}>
+                        {detailData.knowledgeCollectionId.slice(0, 16)}...
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyText(detailData.knowledgeCollectionId, "colId")}
+                        className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B8267] hover:underline cursor-pointer shrink-0"
+                      >
+                        {copiedKey === "colId" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedKey === "colId" ? "Đã chép" : "Chép"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Raw JSON Inspector Toggle */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRawJson(!showRawJson)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <Info className="w-3.5 h-3.5 text-blue-500" />
+                  <span>{showRawJson ? "Ẩn JSON phản hồi từ API" : "Xem JSON phản hồi từ API (GET /api/content-knowledge-collections/{id})"}</span>
+                </button>
+
+                {showRawJson && (
+                  <div className="relative p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => copyText(JSON.stringify(detailData, null, 2), "json")}
+                      className="absolute top-2 right-2 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedKey === "json" ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedKey === "json" ? "Đã chép" : "Sao chép JSON"}</span>
+                    </button>
+                    <pre className="pr-16 leading-relaxed">{JSON.stringify(detailData, null, 2)}</pre>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-[#111922] flex items-center justify-between">
+          <div className="text-[11px] text-slate-400">
+            Learner (active only) • Curator
+          </div>
+
+          <div className="flex items-center gap-2">
+            {detailData && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onDelete(detailData)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold text-xs transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Gỡ</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEdit(detailData)}
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4b6f56] text-white font-semibold text-xs transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Chỉnh sửa</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+

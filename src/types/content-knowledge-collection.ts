@@ -35,3 +35,24 @@ export interface GetContentKnowledgeCollectionsQuery {
   active?: string; // "true" | "false"
   type?: string;
 }
+
+/**
+ * Request DTO for POST /api/content-knowledge-collections
+ * Attach a knowledge collection to a content category (inactive by default).
+ * Priority must continue the existing sequence.
+ */
+export interface CreateContentKnowledgeCollectionRequestDto {
+  contentCategoryId: string;
+  knowledgeCollectionId: string;
+  priority: number;
+}
+
+/**
+ * Request DTO for PUT /api/content-knowledge-collections/{id}
+ * Update priority and active state of a content knowledge collection.
+ */
+export interface UpdateContentKnowledgeCollectionRequestDto {
+  priority: number;
+  isActive: boolean;
+}
+
