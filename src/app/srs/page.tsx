@@ -231,6 +231,7 @@ export default function SrsUnifiedHubPage() {
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
   const [isMounted, setIsMounted] = useState<boolean>(false);
+  const [quizWarning, setQuizWarning] = useState<string | null>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -536,13 +537,25 @@ export default function SrsUnifiedHubPage() {
       }
 
       if (targetWords.length === 0) {
-        router.push(`/srs/quiz`);
+        setQuizWarning("Bạn chưa có từ vựng nào trong danh sách để làm bài Quiz. Hãy lưu từ mới hoặc chọn từ vựng nhé!");
+        setTimeout(() => setQuizWarning(null), 5000);
         return;
       }
 
-      const ids = targetWords.map((w) => w.id).join(",");
+      // Đảm bảo mảng unique và tối đa 50 từ theo quy định của đề thi Backend
+      const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
+
+      if (uniqueIds.length < 2) {
+        setQuizWarning(
+          `Bài thi Quiz trắc nghiệm cần tối thiểu 2 từ vựng khác nhau để tạo các lựa chọn đáp án. Bạn đang có ${uniqueIds.length} từ, vui lòng tick chọn ít nhất 2 từ vựng!`
+        );
+        setTimeout(() => setQuizWarning(null), 5000);
+        return;
+      }
+
+      setQuizWarning(null);
       const params = new URLSearchParams();
-      params.set("words", ids);
+      params.set("words", uniqueIds.join(","));
       params.set("mode", mode);
       params.set("status", activeTab);
       router.push(`/srs/quiz?${params.toString()}`);
@@ -802,9 +815,26 @@ export default function SrsUnifiedHubPage() {
         </div>
 
         {/* Permanent Word List Content Area (Luôn mở cố định) */}
-        <div className="p-4 sm:p-6 space-y-4"
-            >
-              {/* Filter Toolbar */}
+        <div className="p-4 sm:p-6 space-y-4">
+          {/* Cảnh báo khi người dùng chọn dưới 2 từ vựng để làm Quiz */}
+          {quizWarning && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2 animate-in fade-in duration-200 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+                <span>{quizWarning}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuizWarning(null)}
+                className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-500 transition-colors"
+                title="Đóng thông báo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Filter Toolbar */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   {/* Filter Tabs */}

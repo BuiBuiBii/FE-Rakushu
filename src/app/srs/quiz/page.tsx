@@ -121,21 +121,49 @@ function SrsQuizContent() {
         cardIds = activeCards.map((c) => c.cardId);
       }
 
-      if (cardIds.length === 0) {
+      // Đảm bảo cardIds là mảng unique và tối đa 50 từ theo quy định của Backend
+      const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
+
+      if (uniqueCardIds.length < 2) {
         setQuizLoadError(
-          "Bạn chưa có thẻ từ vựng nào để làm Quiz. Hãy quay lại Sổ tay SRS để lưu hoặc chọn từ vựng nhé!"
+          "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ, vui lòng quay lại Sổ tay SRS và chọn từ 2 từ trở lên nhé!"
         );
         setIsLoadingQuiz(false);
         return;
       }
 
-      const payload: CreateQuizAttemptRequest = {
-        cardIds,
-        attemptMode: "SrsReview",
-        questionFormat: "MC",
-      };
+      let attempt: QuizAttemptDto;
 
-      const attempt = await srsApi.createQuizAttempt(payload);
+      try {
+        // Thử tạo bài thi với SrsReview trước
+        attempt = await srsApi.createQuizAttempt({
+          cardIds: uniqueCardIds,
+          attemptMode: "SrsReview",
+          questionFormat: "MC",
+        });
+      } catch (firstErr: any) {
+        const firstErrorDetail =
+          firstErr?.response?.data?.detail || firstErr?.response?.data?.message || "";
+
+        // Nếu Backend báo lỗi thẻ không "eligible" cho SrsReview (do các thẻ chưa đến hạn ôn hôm nay),
+        // tự động fallback sang chế độ Practice để học viên vẫn tạo được đề và luyện tập bình thường
+        if (
+          firstErr?.response?.status === 400 &&
+          firstErrorDetail.toLowerCase().includes("eligible")
+        ) {
+          console.warn(
+            "Thẻ chưa đến hạn SM-2, tự động fallback sang chế độ Practice...",
+            firstErrorDetail
+          );
+          attempt = await srsApi.createQuizAttempt({
+            cardIds: uniqueCardIds,
+            attemptMode: "Practice",
+            questionFormat: "MC",
+          });
+        } else {
+          throw firstErr;
+        }
+      }
 
       setAttemptId(attempt.attemptId);
       const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt);
@@ -143,13 +171,18 @@ function SrsQuizContent() {
     } catch (err: any) {
       console.error("Lỗi khi tạo đề thi Quiz:", err);
       const errRes = err?.response?.data;
-      const errorDetail =
+      let errorDetail =
         errRes?.detail ||
         errRes?.message ||
         errRes?.title ||
         (errRes?.errors ? Object.values(errRes.errors).flat().join(", ") : null) ||
         err?.message ||
         "Không thể tạo đề thi Quiz từ máy chủ. Vui lòng bấm thử lại!";
+
+      if (errorDetail.includes("between 2 and 50 unique, eligible SRS cards")) {
+        errorDetail =
+          "Các từ vựng bạn chọn chưa đủ điều kiện làm Quiz (cần từ 2 đến 50 từ vựng hợp lệ). Nếu các từ mới lưu chưa đến hạn ôn SM-2, hãy chọn ít nhất 2 từ trở lên!";
+      }
 
       setQuizLoadError(errorDetail);
     } finally {
