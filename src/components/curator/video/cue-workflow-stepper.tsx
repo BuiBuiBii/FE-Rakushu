@@ -35,7 +35,6 @@ import {
 } from "./types";
 import {
   tokenizeJapaneseSegment,
-  redistributeTimestampsEvenly,
   secondsToTimeSpan,
   timeSpanToSeconds,
   isJapaneseText,
@@ -279,51 +278,6 @@ export function CueWorkflowStepper({
     [characters, speakerId]
   );
 
-  // ── Timestamp Validation: Check for token collisions / identical timestamps ──
-  const tokenOverlapErrors: TokenOverlapError[] = useMemo(() => {
-    if (!transcriptItems || transcriptItems.length < 2) return [];
-    const errors: TokenOverlapError[] = [];
-
-    for (let i = 0; i < transcriptItems.length; i++) {
-      const itA = transcriptItems[i];
-      const { start: startA, end: endA } = getItemRange(itA);
-      const surfaceA = itA.surface || itA.text || `#${i + 1}`;
-
-      for (let j = i + 1; j < transcriptItems.length; j++) {
-        const itB = transcriptItems[j];
-        const { start: startB, end: endB } = getItemRange(itB);
-        const surfaceB = itB.surface || itB.text || `#${j + 1}`;
-
-        if (itA.startTime && itB.startTime) {
-          // 1. Trùng mốc thời gian hoàn toàn
-          if (Math.abs(startA - startB) < 0.02 && Math.abs(endA - endB) < 0.02) {
-            errors.push({
-              indexA: i,
-              indexB: j,
-              wordA: surfaceA,
-              wordB: surfaceB,
-              timeA: `${formatSecondsToXX(startA)} - ${formatSecondsToXX(endA)}`,
-              timeB: `${formatSecondsToXX(startB)} - ${formatSecondsToXX(endB)}`,
-              reason: `trùng mốc thời gian hoàn toàn`,
-            });
-          }
-          // 2. Chồng lấn thời gian (từ B bắt đầu trước khi từ A kết thúc)
-          else if (startB < endA - 0.03) {
-            errors.push({
-              indexA: i,
-              indexB: j,
-              wordA: surfaceA,
-              wordB: surfaceB,
-              timeA: `${formatSecondsToXX(startA)} - ${formatSecondsToXX(endA)}`,
-              timeB: `${formatSecondsToXX(startB)} - ${formatSecondsToXX(endB)}`,
-              reason: `bị đè mốc thời gian lên nhau`,
-            });
-          }
-        }
-      }
-    }
-    return errors;
-  }, [transcriptItems]);
 
   // Kiểm tra phân đoạn có bị trùng mốc thời gian với phân đoạn khác trong video không
   const cueOverlapError = useMemo(() => {
@@ -340,8 +294,8 @@ export function CueWorkflowStepper({
 
   // Flag cấm lưu/chuyển bước khi có lỗi mốc thời gian
   const isInvalidStep1 = useMemo(() => {
-    return startTime >= endTime || tokenOverlapErrors.length > 0 || !!cueOverlapError;
-  }, [startTime, endTime, tokenOverlapErrors.length, cueOverlapError]);
+    return startTime >= endTime || !!cueOverlapError;
+  }, [startTime, endTime, cueOverlapError]);
 
   // ── Step 1 Helpers ────────────────────────────────────────────────────────
   const handleSeekCue = () => {
@@ -391,28 +345,6 @@ export function CueWorkflowStepper({
     setEndTimeStr(formatSecondsToXX(rounded));
   };
 
-  const handleUpdateTokenTimestamp = (idx: number, newStart: number, newEnd: number) => {
-    setTranscriptItems((prev) =>
-      prev.map((it, i) => {
-        if (i !== idx) return it;
-        return {
-          ...it,
-          startTime: secondsToTimeSpan(newStart),
-          endTime: secondsToTimeSpan(newEnd),
-        };
-      })
-    );
-  };
-
-  const handleAutoRedistributeTokens = () => {
-    if (!transcriptItems.length) return;
-    const startSpan = secondsToTimeSpan(startTime);
-    const endSpan = secondsToTimeSpan(endTime);
-    const redistributed = redistributeTimestampsEvenly(transcriptItems, startSpan, endSpan);
-    setTranscriptItems(redistributed);
-    setTokenizeSuccessMsg("✓ Đã phân bổ đều thời lượng cho các từ trong câu (đã xử lý hết trùng lặp)!");
-    setTimeout(() => setTokenizeSuccessMsg(null), 3500);
-  };
 
   // ── Step 2 Kuromoji Tokenizer ──────────────────────────────────────────────
   const handleRunKuromojiTokenizer = async () => {
@@ -553,8 +485,6 @@ export function CueWorkflowStepper({
     if (isInvalidStep1) {
       if (startTime >= endTime) {
         alert("Thời điểm bắt đầu phải nhỏ hơn thời điểm kết thúc!");
-      } else if (tokenOverlapErrors.length > 0) {
-        alert(`Không cho phép lưu: Phát hiện ${tokenOverlapErrors.length} lỗi trùng mốc thời gian giữa các từ trong câu! Vui lòng sửa hoặc bấm "Phân bổ đều thời lượng".`);
       } else if (cueOverlapError) {
         alert(`Không cho phép lưu: ${cueOverlapError}`);
       }
@@ -777,131 +707,6 @@ export function CueWorkflowStepper({
               </div>
             )}
 
-            {/* Validation warning: Word token collision / overlap */}
-            {tokenOverlapErrors.length > 0 && (
-              <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs space-y-2">
-                <div className="flex items-center gap-2 font-bold text-sm">
-                  <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
-                  <span>Không cho phép lưu: Phát hiện {tokenOverlapErrors.length} lỗi trùng mốc thời gian giữa các từ!</span>
-                </div>
-                <ul className="list-disc list-inside space-y-1 text-[11px] text-red-600 dark:text-red-400">
-                  {tokenOverlapErrors.slice(0, 3).map((err, i) => (
-                    <li key={i}>
-                      Từ <strong>&quot;{err.wordA}&quot;</strong> ({err.timeA}) và từ <strong>&quot;{err.wordB}&quot;</strong> ({err.timeB}) {err.reason}.
-                    </li>
-                  ))}
-                  {tokenOverlapErrors.length > 3 && (
-                    <li>... và {tokenOverlapErrors.length - 3} cặp từ bị trùng mốc khác.</li>
-                  )}
-                </ul>
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={handleAutoRedistributeTokens}
-                    className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-semibold text-xs hover:bg-red-700 transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>⚡ Tự động sửa trùng lặp &amp; phân bổ đều</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Word Tokens Table / List */}
-            {transcriptItems.length > 0 && (
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#16202a] border border-slate-200 dark:border-slate-800 space-y-3">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="text-xs text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-2">
-                    <span>Có {transcriptItems.length} từ tố trong câu thoại này:</span>
-                    {tokenOverlapErrors.length > 0 ? (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3" />
-                        <span>{tokenOverlapErrors.length} lỗi trùng mốc</span>
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                        <Check className="w-3 h-3" />
-                        <span>Mốc hợp lệ</span>
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAutoRedistributeTokens}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2E90D9]/10 text-[#2E90D9] hover:bg-[#2E90D9]/20 transition-colors cursor-pointer border border-[#2E90D9]/20 shadow-2xs"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Phân bổ đều thời lượng cho từng từ</span>
-                  </button>
-                </div>
-
-                {/* Token List with xx:xx Format */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
-                  {transcriptItems.map((item, idx) => {
-                    const surface = item.surface || item.text || "";
-                    const range = getItemRange(item);
-                    const isConflicting = tokenOverlapErrors.some(
-                      (err) => err.indexA === idx || err.indexB === idx
-                    );
-
-                    return (
-                      <div
-                        key={item.id || idx}
-                        className={`p-2 rounded-xl border flex items-center justify-between gap-2 text-xs transition-all ${
-                          isConflicting
-                            ? "bg-red-50/70 dark:bg-red-950/30 border-red-400 dark:border-red-800/80 ring-1 ring-red-400/30"
-                            : "bg-white dark:bg-[#101720] border-slate-200 dark:border-slate-800"
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-mono text-[10px] text-slate-400 shrink-0">#{item.sequence || idx + 1}</span>
-                          <span className="font-japanese font-bold text-slate-900 dark:text-white truncate">
-                            {surface}
-                          </span>
-                          {isConflicting && (
-                            <span className="text-[10px] text-red-500 font-bold shrink-0" title="Trùng mốc thời gian!">
-                              ⚠️
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1 font-mono text-[11px] shrink-0">
-                          <input
-                            type="text"
-                            value={formatSecondsToXX(range.start)}
-                            onChange={(e) => {
-                              const newSec = parseXXToSeconds(e.target.value);
-                              handleUpdateTokenTimestamp(idx, newSec, range.end);
-                            }}
-                            className={`w-16 px-1.5 py-0.5 rounded text-center border font-mono text-[11px] ${
-                              isConflicting
-                                ? "border-red-400 bg-red-100/50 dark:bg-red-900/30 text-red-700 dark:text-red-300 font-bold"
-                                : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300"
-                            }`}
-                            placeholder="00:00"
-                          />
-                          <span className="text-slate-400">→</span>
-                          <input
-                            type="text"
-                            value={formatSecondsToXX(range.end)}
-                            onChange={(e) => {
-                              const newSec = parseXXToSeconds(e.target.value);
-                              handleUpdateTokenTimestamp(idx, range.start, newSec);
-                            }}
-                            className={`w-16 px-1.5 py-0.5 rounded text-center border font-mono text-[11px] ${
-                              isConflicting
-                                ? "border-red-400 bg-red-100/50 dark:bg-red-900/30 text-red-700 dark:text-red-300 font-bold"
-                                : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300"
-                            }`}
-                            placeholder="00:00"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
             {tokenizeSuccessMsg && (
               <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-1.5">
