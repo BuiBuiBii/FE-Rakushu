@@ -9,7 +9,6 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
-  Subtitles,
 } from "lucide-react";
 import { StudioVideo, SubtitleCue, formatSecondsToTimestamp } from "./types";
 
@@ -22,7 +21,7 @@ interface CinemaPlayerProps {
   volume: number;
   isMuted: boolean;
   playbackRate: number;
-  showSubtitleOverlay: boolean;
+  showSubtitleOverlay?: boolean;
   singleReplayCueId: string | null;
   activeCue?: SubtitleCue;
   onTogglePlay: () => void;
@@ -36,7 +35,7 @@ interface CinemaPlayerProps {
   onToggleMute: () => void;
   onVolumeChange: (vol: number) => void;
   onChangePlaybackRate: (rate: number) => void;
-  onToggleSubtitleOverlay: () => void;
+  onToggleSubtitleOverlay?: () => void;
 }
 
 export function CinemaPlayer({
@@ -48,7 +47,6 @@ export function CinemaPlayer({
   volume,
   isMuted,
   playbackRate,
-  showSubtitleOverlay,
   singleReplayCueId,
   activeCue,
   onTogglePlay,
@@ -62,7 +60,6 @@ export function CinemaPlayer({
   onToggleMute,
   onVolumeChange,
   onChangePlaybackRate,
-  onToggleSubtitleOverlay,
 }: CinemaPlayerProps) {
   return (
     <div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800 shadow-2xl group">
@@ -84,22 +81,6 @@ export function CinemaPlayer({
         className="w-full aspect-video object-cover cursor-pointer z-0"
         onClick={onTogglePlay}
       />
-
-      {/* Subtitle Overlay on Video (z-10) with Furigana (DESIGN.md line-height >= 2.0) */}
-      {showSubtitleOverlay && activeCue && (
-        <div className="absolute bottom-16 inset-x-4 z-10 flex flex-col items-center justify-center pointer-events-none">
-          <div className="px-5 py-2.5 rounded-2xl bg-black/75 backdrop-blur-md border border-white/10 text-center max-w-xl shadow-2xl transition-all">
-            <div
-              className="font-japanese text-lg sm:text-xl font-bold text-white furigana-line"
-              style={{ lineHeight: 2.2 }}
-              dangerouslySetInnerHTML={{ __html: activeCue.furiganaHtml }}
-            />
-            <div className="text-xs sm:text-sm text-amber-200/90 font-medium mt-1">
-              {activeCue.vietnameseMeaning}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Custom Cinema Controls Bar (z-20) */}
       <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-3 pt-6 flex flex-col gap-2">
@@ -221,18 +202,6 @@ export function CinemaPlayer({
                 </button>
               ))}
             </div>
-
-            {/* Toggle Subtitle Overlay */}
-            <button
-              type="button"
-              onClick={onToggleSubtitleOverlay}
-              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors ${
-                showSubtitleOverlay ? "text-[#5B8267]" : "text-neutral-400 hover:text-white"
-              }`}
-              title="Bật/Tắt phụ đề trên video"
-            >
-              <Subtitles className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </div>
