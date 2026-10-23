@@ -320,6 +320,56 @@ export default function SrsApiInteractivePlaygroundPage() {
     }
   };
 
+  // 6. Gọi API Số 5: Làm lại bài thi từ snapshot cũ (POST /api/srs/quiz-attempts/{attemptId}/retry)
+  const [isRetrying, setIsRetrying] = useState<boolean>(false);
+
+  const handleRetryQuiz = async (fakeId = false) => {
+    if (!quizAttempt) return;
+
+    setIsRetrying(true);
+    setSubmitErrorMessage(null);
+    const startTime = performance.now();
+
+    try {
+      const targetAttemptId = fakeId
+        ? "00000000-0000-0000-0000-000000000000"
+        : quizAttempt.attemptId;
+
+      const newAttempt = await srsApi.retryQuizAttempt(targetAttemptId);
+      const endTime = performance.now();
+      setResponseTimeMs(Math.round(endTime - startTime));
+      setStatusCode(200);
+
+      // Cập nhật attempt mới, ẩn bảng điểm cũ, reset câu trả lời để làm lượt mới
+      setQuizAttempt(newAttempt);
+      setQuizResult(null);
+      setSelectedAnswers({});
+      setRawResponse(newAttempt);
+    } catch (err: any) {
+      const endTime = performance.now();
+      setResponseTimeMs(Math.round(endTime - startTime));
+      const status = err?.response?.status;
+      setStatusCode(status || 0);
+      setRawResponse(err?.response?.data || { error: err.message });
+
+      if (status === 404) {
+        setSubmitErrorMessage(
+          "Lỗi 404 (Không tìm thấy): Bài thi gốc không tồn tại hoặc chưa hoàn thành để có thể retry."
+        );
+      } else if (status === 401) {
+        setSubmitErrorMessage(
+          "Lỗi 401 (Chưa xác thực): Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại!"
+        );
+      } else {
+        setSubmitErrorMessage(
+          err?.response?.data?.message || err?.message || "Lỗi khi gọi API Retry bài thi."
+        );
+      }
+    } finally {
+      setIsRetrying(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FDFBF7] p-4 sm:p-8 text-[#2D3436]">
       <div className="max-w-4xl mx-auto space-y-6">
@@ -850,6 +900,47 @@ export default function SrsApiInteractivePlaygroundPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+
+                {/* ======================================================== */}
+                {/* KHU VỰC THỬ NGHIỆM API SỐ 4: RETRY BÀI THI (LÀM LẠI) */}
+                {/* ======================================================== */}
+                <div className="pt-4 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h5 className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>API Số 4: Làm lại bài thi này (POST /retry)</span>
+                    </h5>
+                    <p className="text-[11px] text-stone-500 mt-0.5">
+                      Tạo một lượt thi mới (Practice mode) giữ nguyên bộ câu hỏi và bộ thẻ gốc mà không tính lại SM-2.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => handleRetryQuiz(false)}
+                      disabled={isRetrying}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs rounded-xl shadow-md transition disabled:opacity-50"
+                      title="Làm lại bài thi với attemptId hợp lệ hiện tại"
+                    >
+                      {isRetrying ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      )}
+                      <span>1. Làm lại bài thi (POST /retry)</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleRetryQuiz(true)}
+                      disabled={isRetrying}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                      title="Gửi attemptId ma 00000000-0000-0000-0000-000000000000 để ép Backend trả 404"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>2. Test Lỗi 404 (ID ma)</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
