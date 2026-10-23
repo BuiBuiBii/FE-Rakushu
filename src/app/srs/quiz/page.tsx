@@ -176,6 +176,7 @@ function SrsQuizContent() {
   }, [initQuizAttempt]);
 
   const currentQuestion = questions[currentIndex];
+  const currentAnswer = selectedOptionId || answers[currentIndex];
   const answeredCount = Object.keys(answers).length;
   const isAllAnswered = questions.length > 0 && answeredCount === questions.length;
   const isLastQuestion = currentIndex === questions.length - 1;
@@ -185,6 +186,7 @@ function SrsQuizContent() {
     if (!currentQuestion || isSubmitting) return;
     setSelectedOptionId(optionId);
     setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
+    setSubmitError(null);
   };
 
   // 3. Chuyển câu tự do
@@ -204,25 +206,40 @@ function SrsQuizContent() {
 
     setCurrentIndex(targetIndex);
     setSelectedOptionId(answers[targetIndex] || null);
+    setSubmitError(null);
   };
 
   // 4. Nộp bài thi qua API 3 (POST /api/srs/quiz-attempts/{id}/submit)
-  const handleSubmitQuiz = async () => {
+  const handleSubmitQuiz = async (overrideAnswers?: Record<number, string>) => {
     if (!attemptId || isSubmitting) return;
+
+    // Thu thập toàn bộ đáp án của học viên
+    const finalAnswers: Record<number, string> = {
+      ...answers,
+      ...(selectedOptionId ? { [currentIndex]: selectedOptionId } : {}),
+      ...(overrideAnswers || {}),
+    };
+
+    // KIỂM TRA CHẶT CHẼ: Tuyệt đối không cho nộp bài nếu còn câu chưa làm
+    // và TUYỆT ĐỐI không tự động gán đáp án "A"
+    const unansweredIndex = questions.findIndex((_, idx) => !finalAnswers[idx]);
+    if (unansweredIndex !== -1) {
+      handleNavigateToQuestion(unansweredIndex);
+      setSubmitError(
+        `Bạn chưa chọn đáp án cho Câu ${unansweredIndex + 1}. Vui lòng chọn đáp án trước khi nộp bài!`
+      );
+      return;
+    }
 
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
-      const submissionAnswers = questions.map((q, idx) => {
-        const chosenId =
-          answers[idx] || (idx === currentIndex ? selectedOptionId : null) || "A";
-        return {
-          itemId: q.id,
-          selectedOptionId: chosenId,
-          elapsedMs: 5000,
-        };
-      });
+      const submissionAnswers = questions.map((q, idx) => ({
+        itemId: q.id,
+        selectedOptionId: finalAnswers[idx], // Sử dụng chính xác đáp án học viên chọn
+        elapsedMs: 5000,
+      }));
 
       const payload: SubmitQuizAttemptRequest = {
         answers: submissionAnswers,
@@ -297,13 +314,18 @@ function SrsQuizContent() {
   const handleConfirmAndNext = () => {
     if (!currentQuestion || isSubmitting) return;
 
-    if (selectedOptionId) {
-      setAnswers((prev) => ({ ...prev, [currentIndex]: selectedOptionId }));
+    const currentAnswer = selectedOptionId || answers[currentIndex];
+    // TUYỆT ĐỐI không cho phép chuyển câu nếu chưa chọn đáp án
+    if (!currentAnswer) {
+      return;
     }
+
+    const updatedAnswers = { ...answers, [currentIndex]: currentAnswer };
+    setAnswers(updatedAnswers);
 
     // Nếu ở câu cuối cùng ➔ Tiến hành nộp bài chấm điểm
     if (isLastQuestion) {
-      handleSubmitQuiz();
+      handleSubmitQuiz(updatedAnswers);
       return;
     }
 
@@ -311,20 +333,36 @@ function SrsQuizContent() {
     if (currentIndex + 1 < questions.length) {
       const nextIndex = currentIndex + 1;
       setCurrentIndex(nextIndex);
-      setSelectedOptionId(answers[nextIndex] || null);
+      setSelectedOptionId(updatedAnswers[nextIndex] || null);
+      setSubmitError(null);
     }
   };
 
-  // 6. Phím tắt Enter để chuyển câu nhanh
+  // 6. Phím tắt Enter để chuyển câu nhanh (chỉ hoạt động khi ĐÃ chọn đáp án)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && !isCompleted && !isLoadingQuiz && !isSubmitting) {
+      const hasChosen = Boolean(selectedOptionId || answers[currentIndex]);
+      if (
+        e.key === "Enter" &&
+        hasChosen &&
+        !isCompleted &&
+        !isLoadingQuiz &&
+        !isSubmitting
+      ) {
         handleConfirmAndNext();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedOptionId, isCompleted, isLoadingQuiz, isSubmitting, isLastQuestion]);
+  }, [
+    selectedOptionId,
+    answers,
+    currentIndex,
+    isCompleted,
+    isLoadingQuiz,
+    isSubmitting,
+    isLastQuestion,
+  ]);
 
   // 7. Làm lại bài thi qua API 4 (POST /api/srs/quiz-attempts/{id}/retry)
   const handleRestart = async () => {
@@ -441,7 +479,7 @@ function SrsQuizContent() {
           </div>
           <button
             type="button"
-            onClick={handleSubmitQuiz}
+            onClick={() => handleSubmitQuiz()}
             disabled={isSubmitting}
             className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 transition-colors"
           >
@@ -540,8 +578,13 @@ function SrsQuizContent() {
                 <button
                   type="button"
                   onClick={handleConfirmAndNext}
-                  disabled={isSubmitting}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                  disabled={isSubmitting || !currentAnswer}
+                  className={cn(
+                    "w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white shadow-md transition-all select-none",
+                    currentAnswer && !isSubmitting
+                      ? "bg-[#5B8267] hover:bg-[#4a6b54] shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
+                      : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
+                  )}
                 >
                   {isSubmitting ? (
                     <>
@@ -561,14 +604,15 @@ function SrsQuizContent() {
                 </button>
 
                 <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
-                  {selectedOptionId ? (
+                  {currentAnswer ? (
                     <span className="text-[#5B8267] dark:text-emerald-400 font-bold inline-flex items-center gap-1.5 justify-center">
                       <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse shrink-0" />
                       Đã chọn đáp án (Nhấn Enter để tiếp tục)
                     </span>
                   ) : (
-                    <span className="text-slate-400 dark:text-slate-500">
-                      Chưa chọn đáp án (có thể bấm để bỏ qua câu)
+                    <span className="text-slate-400 dark:text-slate-500 inline-flex items-center gap-1.5 justify-center">
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      Vui lòng chọn 1 đáp án để tiếp tục
                     </span>
                   )}
                 </div>
