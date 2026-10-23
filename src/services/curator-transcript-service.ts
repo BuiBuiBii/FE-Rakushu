@@ -8,11 +8,12 @@ import {
   TranscriptToken,
 } from "@/types/curator-transcript";
 import mockTranscriptsData from "@/data/mock-transcripts.json";
+import { videoApi } from "@/api";
 
 // ============================================================================
-// CONFIGURATION: Chuyển sang true khi Backend API http://localhost:5221 sẵn sàng
+// CONFIGURATION: Sử dụng Backend API thực tế
 // ============================================================================
-export const USE_REAL_BACKEND_API = false;
+export const USE_REAL_BACKEND_API = true;
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5221";
 
 // ============================================================================
@@ -99,20 +100,25 @@ export async function fetchVideoTranscriptDetail(
 ): Promise<TranscriptDetailResponse> {
   if (USE_REAL_BACKEND_API) {
     try {
-      const endpoint = `${API_BASE_URL}/api/videos/${encodeURIComponent(videoId)}/transcript/detail?pageNumber=${pageNumber}&pageSize=${pageSize}`;
-      const response = await fetch(endpoint, {
-        headers: {
-          Accept: "application/json",
-        },
+      const data = await videoApi.getVideoTranscriptDetail(videoId, {
+        pageNumber,
+        pageSize,
       });
-      if (!response.ok) {
-        throw new Error(`API Error: ${response.status} ${response.statusText}`);
+      if (data && Array.isArray(data.items)) {
+        return {
+          ...data,
+          items: data.items.map(normalizeSegmentItem),
+        };
       }
-      const data = await response.json();
-      return {
-        ...data,
-        items: (data.items || []).map(normalizeSegmentItem),
-      } as TranscriptDetailResponse;
+      if (Array.isArray(data)) {
+        return {
+          items: (data as any[]).map(normalizeSegmentItem),
+          totalCount: (data as any[]).length,
+          totalPages: 1,
+          pageNumber,
+          pageSize,
+        };
+      }
     } catch (err) {
       console.warn("[curator-transcript-service] API error, falling back to mock:", err);
     }

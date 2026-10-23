@@ -7,6 +7,7 @@ import {
   UpdateVideoRequest,
   UpdateVideoStatusRequest,
 } from "@/types/video-api";
+import { TranscriptDetailResponse } from "@/types/curator-transcript";
 
 export const videoApi = {
   /**
@@ -114,6 +115,21 @@ export const videoApi = {
    */
   getTranscriptLearning: async (videoId: string): Promise<any> => {
     const response = await axiosClient.get(`/api/videos/${videoId}/transcript/learning`);
+    return response.data;
+  },
+
+  /**
+   * 10. GET /api/videos/{videoId}/transcript/detail (Curator, Learner)
+   * Lấy chi tiết toàn bộ transcript (phụ đề, items, bunsetsus, learningUnits, speakers) của video theo schema TranscriptDetailResponse
+   */
+  getVideoTranscriptDetail: async (
+    videoId: string,
+    params?: { pageNumber?: number; pageSize?: number }
+  ): Promise<TranscriptDetailResponse> => {
+    const response = await axiosClient.get<TranscriptDetailResponse>(
+      `/api/videos/${videoId}/transcript/detail`,
+      { params }
+    );
     return response.data;
   },
 };
