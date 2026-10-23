@@ -25,10 +25,13 @@ import {
   HelpCircle,
   ShieldCheck,
   Compass,
+  RefreshCw,
 } from "lucide-react";
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { SavedSrsWord } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
+import { srsApi } from "@/api/srs.api";
+import { SrsCardDto } from "@/types/srs-api";
 
 type FilterTab = "due" | "all" | "weak" | "recent" | "mastered";
 
@@ -88,13 +91,113 @@ function wordMatchesQuery(w: SavedSrsWord, rawQuery: string): boolean {
   return false;
 }
 
+// Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
+function mapSrsCardToSavedWord(
+  card: SrsCardDto,
+  dueCardIds: Set<string>
+): SavedSrsWord {
+  const isDue = dueCardIds.has(card.cardId);
+  const now = new Date();
+  const dueDate = card.dueAt ? new Date(card.dueAt) : now;
+
+  // Xác định trạng thái hạn ôn tập
+  let dueStatus: SavedSrsWord["dueStatus"] = "learning";
+  let dueText = "Đang ghi nhớ";
+
+  if (dueDate.getTime() < now.getTime() - 24 * 60 * 60 * 1000) {
+    dueStatus = "overdue";
+    dueText = "Quá hạn";
+  } else if (isDue || dueDate <= now) {
+    dueStatus = "due_today";
+    dueText = "Hôm nay (Due today)";
+  } else if (card.repetitions >= 5) {
+    dueStatus = "solidified";
+    dueText = `Đã thuộc (${card.intervalDays} ngày)`;
+  }
+
+  // Ước lượng retention score dựa trên số lần ôn tập (repetitions)
+  const retentionScore = Math.min(100, Math.max(40, 40 + card.repetitions * 15));
+
+  return {
+    id: card.cardId,
+    word: card.expression,
+    reading: card.reading,
+    romaji: card.reading,
+    meaning: card.meaning,
+    videoId: card.learningUnitId || "default-video",
+    videoTitle: "Từ vựng SRS",
+    timestamp: "00:00",
+    videoThumbnail:
+      "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80",
+    savedOrigin: "saved_phrase",
+    savedDate: card.dueAt
+      ? card.dueAt.slice(0, 10)
+      : new Date().toISOString().slice(0, 10),
+    sm2State: {
+      repetitions: card.repetitions,
+      easeFactor: 2.5,
+      intervalDays: card.intervalDays,
+      retentionScore: retentionScore,
+      nextReviewDate: card.dueAt,
+    },
+    isDue: isDue || dueDate <= now,
+    dueStatus,
+    dueText,
+    tags: ["SRS", `Ôn ${card.repetitions} lần`],
+  };
+}
+
 export default function SrsUnifiedHubPage() {
   const router = useRouter();
-  const [words, setWords] = useState<SavedSrsWord[]>(MOCK_SAVED_SRS_WORDS);
+  const [words, setWords] = useState<SavedSrsWord[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>("due");
   const [searchQuery, setSearchQuery] = useState("");
   const [isFlashcardExpanded, setIsFlashcardExpanded] = useState<boolean>(false);
   const [isQuizExpanded, setIsQuizExpanded] = useState<boolean>(false);
+
+  // Gọi API lấy danh sách thẻ thật từ Backend
+  const fetchSrsCards = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const [activeCards, dueCards] = await Promise.all([
+        srsApi.getActiveCards(),
+        srsApi.getDueCards().catch(() => [] as SrsCardDto[]),
+      ]);
+
+      const dueCardIds = new Set(dueCards.map((c) => c.cardId));
+      const mappedWords = activeCards.map((card) =>
+        mapSrsCardToSavedWord(card, dueCardIds)
+      );
+
+      setWords(mappedWords);
+
+      // Mặc định chọn trước các từ đến hạn, nếu không có từ đến hạn thì chọn tất cả
+      const initialSelected = mappedWords.filter((w) => w.isDue).map((w) => w.id);
+      setSelectedWordIds(
+        initialSelected.length > 0 ? initialSelected : mappedWords.map((w) => w.id)
+      );
+    } catch (err: any) {
+      console.error("Lỗi khi tải thẻ SRS từ API:", err);
+      setLoadError(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Không thể tải danh sách thẻ từ vựng từ máy chủ."
+      );
+      // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
+      setWords(MOCK_SAVED_SRS_WORDS);
+      setSelectedWordIds(MOCK_SAVED_SRS_WORDS.filter((w) => w.isDue).map((w) => w.id));
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSrsCards();
+  }, [fetchSrsCards]);
   
   const flashcardCardRef = useRef<HTMLDivElement>(null);
   const quizCardRef = useRef<HTMLDivElement>(null);
@@ -250,10 +353,6 @@ export default function SrsUnifiedHubPage() {
     [words, router]
   );
 
-  // Pre-select due words by default so user can launch with 1 click
-  const [selectedWordIds, setSelectedWordIds] = useState<string[]>(() => {
-    return MOCK_SAVED_SRS_WORDS.filter((w) => w.isDue).map((w) => w.id);
-  });
 
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
