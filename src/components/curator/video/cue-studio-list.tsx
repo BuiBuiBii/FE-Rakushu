@@ -22,8 +22,67 @@ import {
   CharacterSpeaker,
   formatSecondsToTimestamp,
   isPunctuationToken,
+  TranscriptItem,
 } from "./types";
-import { CueCardPerimeterRunner } from "./cue-perimeter-runner";
+
+/**
+ * Khoanh vùng trực tiếp những từ bị đỏ (độ tin cậy thấp < 80%) trong chuỗi furigana HTML
+ */
+function highlightLowConfidenceInHtml(
+  html: string,
+  transcriptItems?: TranscriptItem[]
+): string {
+  if (!html || !transcriptItems || transcriptItems.length === 0) return html;
+
+  const lowConfItems = transcriptItems.filter(
+    (it) => !isPunctuationToken(it) && typeof it.confidence === "number" && it.confidence < 0.8
+  );
+
+  if (lowConfItems.length === 0) return html;
+
+  let result = html;
+
+  // Sắp xếp từ dài nhất trước để tránh xung đột chuỗi con
+  const sorted = [...lowConfItems].sort((a, b) => {
+    const aLen = (a.surface || a.text || "").length;
+    const bLen = (b.surface || b.text || "").length;
+    return bLen - aLen;
+  });
+
+  for (const item of sorted) {
+    const surface = item.surface || item.text;
+    if (!surface || !surface.trim()) continue;
+
+    const confPercent = Math.round((item.confidence ?? 0) * 100);
+
+    // Trường hợp 1: Từ tố nằm trong thẻ ruby, ví dụ: <ruby>surface<rt>reading</rt></ruby>
+    const rubyRegex = new RegExp(
+      `(<ruby>[^<]*?${surface}[^<]*?<rt>[^<]*?<\\/rt><\\/ruby>)`,
+      "g"
+    );
+
+    if (rubyRegex.test(result)) {
+      result = result.replace(
+        rubyRegex,
+        `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border-2 border-red-500 bg-red-50/90 dark:bg-red-950/60 text-red-600 dark:text-red-300 ring-2 ring-red-400/20 font-bold shadow-2xs mx-0.5 align-baseline" title="Độ tin cậy AI thấp: ${confPercent}% (Cần kiểm tra)">$1<span class="text-[9.5px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200 leading-none">${confPercent}%</span></span>`
+      );
+    } else {
+      // Trường hợp 2: Từ tố là văn bản thường nằm ngoài thẻ HTML
+      const parts = result.split(/(<[^>]+>)/g);
+      for (let i = 0; i < parts.length; i++) {
+        if (i % 2 === 0 && parts[i].includes(surface)) {
+          parts[i] = parts[i].replaceAll(
+            surface,
+            `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border-2 border-red-500 bg-red-50/90 dark:bg-red-950/60 text-red-600 dark:text-red-300 ring-2 ring-red-400/20 font-bold shadow-2xs mx-0.5 align-baseline" title="Độ tin cậy AI thấp: ${confPercent}% (Cần kiểm tra)">${surface}<span class="text-[9.5px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200 leading-none">${confPercent}%</span></span>`
+          );
+        }
+      }
+      result = parts.join("");
+    }
+  }
+
+  return result;
+}
 
 interface CueStudioListProps {
   cuesContainerRef: React.RefObject<HTMLDivElement>;
@@ -171,6 +230,16 @@ export function CueStudioList({
             const elapsed = Math.max(0, Math.min(cueDuration, currentTime - cue.startTime));
             const cueProgress = elapsed / cueDuration;
 
+            const transcriptItems: TranscriptItem[] =
+              cue.transcriptItems || (cue as any).originalSegment?.transcriptItems || [];
+            const lowConfidenceTokens = transcriptItems.filter(
+              (it) => !isPunctuationToken(it) && typeof it.confidence === "number" && it.confidence < 0.8
+            );
+            const highlightedFuriganaHtml = highlightLowConfidenceInHtml(
+              cue.furiganaHtml,
+              transcriptItems
+            );
+
             return (
               <div
                 key={cue.id}
@@ -182,16 +251,10 @@ export function CueStudioList({
                 }}
                 className={`relative group rounded-2xl p-3 sm:p-3.5 transition-all cursor-pointer border ${
                   isActive
-                    ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-transparent shadow-md"
+                    ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-[#5B8267] dark:border-[#5B8267] shadow-sm"
                     : "bg-white dark:bg-[#121920] border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
                 }`}
               >
-                {/* Realtime Glowing Laser Bead Perimeter Runner */}
-                <CueCardPerimeterRunner
-                  isActive={isActive}
-                  cueProgress={cueProgress}
-                  speakerColor={speakerColor}
-                />
 
                 {/* Card Top: Sequence, Timestamp, Speaker Assign & Badges */}
                 <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800/80 text-xs">
@@ -352,17 +415,6 @@ export function CueStudioList({
                       </span>
                     )}
 
-                    {cue.transcriptItems?.some(
-                      (it) => !isPunctuationToken(it) && typeof it.confidence === "number" && it.confidence < 0.8
-                    ) && (
-                      <span
-                        className="px-2 py-0.5 rounded text-[10px] font-semibold bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 flex items-center gap-1"
-                        title="Có từ độ chính xác AI < 80%"
-                      >
-                        <span>🔴 &lt; 80%</span>
-                      </span>
-                    )}
-
                     {cue.transcriptItems?.some((it) => !it.startTime || !it.endTime) && (
                       <button
                         type="button"
@@ -419,7 +471,7 @@ export function CueStudioList({
                     <div
                       className="font-japanese text-base font-bold text-slate-900 dark:text-white furigana-line"
                       style={{ lineHeight: 2.2 }}
-                      dangerouslySetInnerHTML={{ __html: cue.furiganaHtml }}
+                      dangerouslySetInnerHTML={{ __html: highlightedFuriganaHtml }}
                     />
                     <p className="text-xs text-slate-600 dark:text-slate-400">
                       {cue.vietnameseMeaning}
@@ -427,15 +479,41 @@ export function CueStudioList({
 
                     {/* Bunsetsu Chunks Quick Preview */}
                     <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                      {cue.bunsetsuList.map((b) => (
-                        <span
-                          key={b.id}
-                          className="px-2 py-0.5 rounded text-[10px] font-japanese bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1"
-                        >
-                          <strong>{b.surface}</strong>
-                          <span className="text-[9px] text-[#5B8267] font-mono">({b.relation})</span>
-                        </span>
-                      ))}
+                      {cue.bunsetsuList.map((b) => {
+                        const lowToken = lowConfidenceTokens.find((it) => {
+                          const w = it.surface || it.text;
+                          return w && b.surface.includes(w);
+                        });
+                        return (
+                          <span
+                            key={b.id}
+                            className={`px-2 py-0.5 rounded text-[10px] font-japanese flex items-center gap-1 transition-all ${
+                              lowToken
+                                ? "bg-red-50/90 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-2 border-red-500 ring-2 ring-red-400/20 font-bold shadow-2xs"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                            }`}
+                            title={
+                              lowToken
+                                ? `Chứa từ độ tin cậy AI thấp: ${lowToken.surface || lowToken.text} (${Math.round((lowToken.confidence ?? 0) * 100)}%)`
+                                : undefined
+                            }
+                          >
+                            <strong>{b.surface}</strong>
+                            <span
+                              className={`text-[9px] font-mono ${
+                                lowToken ? "text-red-600 dark:text-red-400 font-bold" : "text-[#5B8267]"
+                              }`}
+                            >
+                              ({b.relation})
+                            </span>
+                            {lowToken && (
+                              <span className="text-[9px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200">
+                                {Math.round((lowToken.confidence ?? 0) * 100)}%
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
