@@ -1,5 +1,9 @@
 import { axiosClient } from "./axios-client";
-import { SrsCardDto } from "@/types/srs-api";
+import {
+  SrsCardDto,
+  CreateQuizAttemptRequest,
+  QuizAttemptDto,
+} from "@/types/srs-api";
 
 /**
  * Service quản lý các lệnh gọi API liên quan đến hệ thống SRS
@@ -25,6 +29,23 @@ export const srsApi = {
    */
   getActiveCards: async (): Promise<SrsCardDto[]> => {
     const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/active");
+    return response.data;
+  },
+
+  /**
+   * 3. Tạo đề thi Quiz trắc nghiệm từ các thẻ SRS đã chọn
+   * Endpoint: POST /api/srs/quiz-attempts
+   * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
+   * Tham số (payload): CreateQuizAttemptRequest (cardIds, attemptMode, questionFormat)
+   * Trả về: QuizAttemptDto (attemptId, status, questions, choices...)
+   */
+  createQuizAttempt: async (
+    payload: CreateQuizAttemptRequest
+  ): Promise<QuizAttemptDto> => {
+    const response = await axiosClient.post<QuizAttemptDto>(
+      "/api/srs/quiz-attempts",
+      payload
+    );
     return response.data;
   },
 };
