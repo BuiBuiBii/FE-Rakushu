@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -26,9 +27,11 @@ import {
   ShieldCheck,
   Compass,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
-import { SavedSrsWord } from "@/types/srs";
+import { MOCK_SAVED_SRS_WORDS, TABERU_CLIPS } from "@/services/srs-data";
+import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
@@ -127,6 +130,33 @@ function mapSrsCardToSavedWord(
   // Ước lượng retention score dựa trên số lần ôn tập (repetitions)
   const retentionScore = Math.min(100, Math.max(40, 40 + card.repetitions * 15));
 
+  // Tự động liên kết video clips chân thực từ Anime nếu có sẵn
+  let videoClips: VideoContextClip[] | undefined = undefined;
+  let videoCount = 1;
+  let videoTitle = "Từ vựng SRS";
+  let timestamp = "00:00";
+  let videoThumbnail =
+    "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80";
+
+  if (card.expression === "食べる" || card.expression?.includes("食")) {
+    videoClips = TABERU_CLIPS;
+    videoCount = TABERU_CLIPS.length;
+    videoTitle = TABERU_CLIPS[0].videoTitle;
+    timestamp = TABERU_CLIPS[0].timestamp;
+    videoThumbnail = TABERU_CLIPS[0].videoThumbnail;
+  } else {
+    const mockMatch = MOCK_SAVED_SRS_WORDS.find(
+      (m) => m.word === card.expression || m.reading === card.reading
+    );
+    if (mockMatch) {
+      videoClips = mockMatch.videoClips;
+      videoCount = mockMatch.videoCount || (mockMatch.videoClips ? mockMatch.videoClips.length : 1);
+      videoTitle = mockMatch.videoTitle;
+      timestamp = mockMatch.timestamp;
+      videoThumbnail = mockMatch.videoThumbnail;
+    }
+  }
+
   return {
     id: card.cardId,
     word: card.expression,
@@ -134,10 +164,11 @@ function mapSrsCardToSavedWord(
     romaji: card.reading,
     meaning: card.meaning,
     videoId: card.learningUnitId || "default-video",
-    videoTitle: "Từ vựng SRS",
-    timestamp: "00:00",
-    videoThumbnail:
-      "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80",
+    videoTitle,
+    timestamp,
+    videoThumbnail,
+    videoCount,
+    videoClips,
     savedOrigin: "saved_phrase",
     savedDate: card.dueAt
       ? card.dueAt.slice(0, 10)
@@ -165,15 +196,86 @@ export default function SrsUnifiedHubPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>("due");
   const [searchQuery, setSearchQuery] = useState("");
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
+  const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
+  const [isMounted, setIsMounted] = useState<boolean>(false);
 
-  // Close preview video modal on Escape key
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPreviewWord(null);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    setIsMounted(true);
   }, []);
+
+  const handleOpenPreviewVideo = useCallback((word: SavedSrsWord) => {
+    setPreviewWord(word);
+    setCurrentClipIndex(0);
+  }, []);
+
+  // Tính toán danh sách video clips cho từ đang xem (hỗ trợ nhiều video)
+  const activeClips: VideoContextClip[] = useMemo(() => {
+    if (!previewWord) return [];
+    if (previewWord.videoClips && previewWord.videoClips.length > 0) {
+      return previewWord.videoClips;
+    }
+    if (previewWord.word === "食べる" || previewWord.word.includes("食")) {
+      return TABERU_CLIPS;
+    }
+    const mockMatch = MOCK_SAVED_SRS_WORDS.find(
+      (m) => m.word === previewWord.word || m.reading === previewWord.reading
+    );
+    if (mockMatch?.videoClips && mockMatch.videoClips.length > 0) {
+      return mockMatch.videoClips;
+    }
+    return [
+      {
+        id: `${previewWord.id}-default`,
+        videoTitle: previewWord.videoTitle || "Từ vựng SRS",
+        timestamp: previewWord.timestamp || "00:00",
+        videoThumbnail: previewWord.videoThumbnail,
+        subtitleJp: `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
+        sentenceTokens: [{ text: `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.` }],
+        sentenceRomaji: previewWord.romaji,
+        sentenceVi: previewWord.meaning,
+        clipInterval: "Clip 00:00 - 00:05",
+        loopStart: "00:00.0",
+        loopEnd: "00:05.0",
+      },
+    ];
+  }, [previewWord]);
+
+  const currentClip = useMemo(() => {
+    if (activeClips.length === 0) return null;
+    return activeClips[currentClipIndex] || activeClips[0];
+  }, [activeClips, currentClipIndex]);
+
+  const handlePrevClip = useCallback(() => {
+    setCurrentClipIndex((prev) => (prev > 0 ? prev - 1 : prev));
+  }, []);
+
+  const handleNextClip = useCallback(() => {
+    setCurrentClipIndex((prev) => (prev < activeClips.length - 1 ? prev + 1 : prev));
+  }, [activeClips.length]);
+
+  // Khóa cuộn trang khi modal mở & Lắng nghe phím tắt Esc / Mũi tên trái / Mũi tên phải
+  useEffect(() => {
+    if (!previewWord) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPreviewWord(null);
+      } else if (e.key === "ArrowLeft") {
+        handlePrevClip();
+      } else if (e.key === "ArrowRight") {
+        handleNextClip();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [previewWord, handlePrevClip, handleNextClip]);
 
   // Gọi API lấy danh sách thẻ thật từ Backend
   const fetchSrsCards = useCallback(async () => {
@@ -827,7 +929,7 @@ export default function SrsUnifiedHubPage() {
                         index={idx}
                         isSelected={selectedWordIds.includes(word.id)}
                         onToggleSelect={handleToggleSelect}
-                        onPreviewVideo={setPreviewWord}
+                        onPreviewVideo={handleOpenPreviewVideo}
                       />
                     ))}
                   </div>
@@ -876,30 +978,38 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
-      {/* ── Modal Xem Nhanh Clip Video Ngữ Cảnh ── */}
-      {previewWord && (
+      {/* ── Modal Xem Nhanh Clip Video Ngữ Cảnh (Render bằng Portal vào document.body để che phủ 100% màn hình, không bị lỗi đè bởi Banner hay Sidebar) ── */}
+      {isMounted && previewWord && currentClip && createPortal(
         <div
           role="dialog"
           aria-modal="true"
           onClick={() => setPreviewWord(null)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-[9999] w-screen h-screen bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col space-y-3.5 p-4 sm:p-5 animate-in zoom-in-95 duration-200"
+            className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-3.5 p-4 sm:p-5 animate-in zoom-in-95 duration-200 my-auto"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shrink-0">
                   <Play className="w-4 h-4 fill-current ml-0.5" />
                 </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
-                    Trích đoạn video ngữ cảnh Anime
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {previewWord.videoTitle} • Mốc thời gian: <strong className="text-amber-500">{previewWord.timestamp}</strong>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                      Trích đoạn video ngữ cảnh Anime
+                    </h3>
+                    {activeClips.length > 1 && (
+                      <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 shrink-0">
+                        Video {currentClipIndex + 1}/{activeClips.length}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    {currentClip.videoTitle} • Mốc thời gian:{" "}
+                    <strong className="text-amber-500">{currentClip.timestamp}</strong>
                   </p>
                 </div>
               </div>
@@ -907,28 +1017,95 @@ export default function SrsUnifiedHubPage() {
               <button
                 type="button"
                 onClick={() => setPreviewWord(null)}
-                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-2"
                 title="Đóng cửa sổ (Esc)"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Embedded Video Clip with subtitle highlighting & speech */}
-            <EmbeddedVideoClip
-              context={{
-                videoId: previewWord.videoId || "default-video",
-                videoTitle: previewWord.videoTitle,
-                timestamp: previewWord.timestamp,
-                videoThumbnail: previewWord.videoThumbnail,
-                savedText:
-                  previewWord.videoClips?.[0]?.subtitleJp ||
-                  `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
-                targetWord: previewWord.word,
-              }}
-              targetWord={previewWord.word}
-              autoPlay={true}
-            />
+            {/* Video Screen Box with Left / Right Navigation Buttons at circled spots */}
+            <div className="relative group/player">
+              <EmbeddedVideoClip
+                key={currentClip.id || `${previewWord.id}-${currentClipIndex}`}
+                context={{
+                  videoId: currentClip.id || previewWord.videoId || "default-video",
+                  videoTitle: currentClip.videoTitle,
+                  timestamp: currentClip.timestamp,
+                  videoThumbnail: currentClip.videoThumbnail,
+                  savedText:
+                    currentClip.subtitleJp ||
+                    `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
+                  targetWord: previewWord.word,
+                }}
+                targetWord={previewWord.word}
+                autoPlay={true}
+              />
+
+              {/* Nút quay lại video trước (Bên trái - Đúng vị trí khoanh tròn) */}
+              {activeClips.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePrevClip();
+                  }}
+                  disabled={currentClipIndex === 0}
+                  className={`absolute left-2 sm:-left-4 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 hover:text-[#5B8267] dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer z-30 ${
+                    currentClipIndex === 0
+                      ? "opacity-30 cursor-not-allowed pointer-events-none"
+                      : "opacity-95 hover:opacity-100"
+                  }`}
+                  title="Quay lại video trước (Phím mũi tên trái ←)"
+                  aria-label="Quay lại video trước"
+                >
+                  <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.5]" />
+                </button>
+              )}
+
+              {/* Nút qua video tiếp theo (Bên phải - Đúng vị trí khoanh tròn) */}
+              {activeClips.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleNextClip();
+                  }}
+                  disabled={currentClipIndex === activeClips.length - 1}
+                  className={`absolute right-2 sm:-right-4 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 hover:text-[#5B8267] dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer z-30 ${
+                    currentClipIndex === activeClips.length - 1
+                      ? "opacity-30 cursor-not-allowed pointer-events-none"
+                      : "opacity-95 hover:opacity-100"
+                  }`}
+                  title="Qua video tiếp theo (Phím mũi tên phải →)"
+                  aria-label="Qua video tiếp theo"
+                >
+                  <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.5]" />
+                </button>
+              )}
+            </div>
+
+            {/* Pagination indicator dots if multiple clips */}
+            {activeClips.length > 1 && (
+              <div className="flex items-center justify-center gap-1.5 py-0.5">
+                {activeClips.map((clip, idx) => (
+                  <button
+                    key={clip.id || idx}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentClipIndex(idx);
+                    }}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      idx === currentClipIndex
+                        ? "w-6 bg-[#5B8267]"
+                        : "w-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600"
+                    }`}
+                    title={`Chuyển sang video ${idx + 1}: ${clip.videoTitle}`}
+                  />
+                ))}
+              </div>
+            )}
 
             {/* Word Context Card below Video */}
             <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -953,7 +1130,7 @@ export default function SrsUnifiedHubPage() {
               </div>
 
               <Link
-                href={`/watch/${previewWord.videoId}`}
+                href={`/watch/${(currentClip as any).videoId || previewWord.videoId}`}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0"
               >
                 <span>Xem đầy đủ tập phim</span>
@@ -961,7 +1138,8 @@ export default function SrsUnifiedHubPage() {
               </Link>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
