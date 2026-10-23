@@ -378,6 +378,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const hasJapanese = /[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9faf\u3400-\u4dbf\u31f0-\u31ff\uff66-\uff9f]/.test(text);
+    if (!hasJapanese) {
+      return NextResponse.json(
+        {
+          error: "Văn bản không phải là chữ Nhật. Kuromoji chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana).",
+        },
+        { status: 422 }
+      );
+    }
+
     const tokenizer = await getTokenizer();
     const rawTokens = tokenizer.tokenize(text.trim());
 

@@ -22,6 +22,7 @@ import {
   Trash2,
   Layers,
   Tag,
+  Network,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -37,8 +38,10 @@ import {
   redistributeTimestampsEvenly,
   secondsToTimeSpan,
   timeSpanToSeconds,
+  isJapaneseText,
 } from "@/services/kuromoji-service";
 import { TranscriptBunsetsu, TranscriptItem, TranscriptLearningUnit } from "@/types/curator-transcript";
+import { BunsetsuInspectorModal } from "./bunsetsu-inspector-modal";
 
 // ── Schema Helpers for Curator mock-transcripts Learning Unit ────────────────
 export function getLuExpression(u: TranscriptLearningUnit): string {
@@ -205,6 +208,8 @@ export function CueWorkflowStepper({
   const [transcriptItems, setTranscriptItems] = useState<TranscriptItem[]>(cue.transcriptItems || []);
   const [isTokenizing, setIsTokenizing] = useState<boolean>(false);
   const [tokenizeSuccessMsg, setTokenizeSuccessMsg] = useState<string | null>(null);
+  const [tokenizeErrorMsg, setTokenizeErrorMsg] = useState<string | null>(null);
+  const [isDependencyModalOpen, setIsDependencyModalOpen] = useState<boolean>(false);
 
   // Step 3: Vietnamese Meaning
   const [vietnameseMeaning, setVietnameseMeaning] = useState<string>(cue.vietnameseMeaning);
@@ -412,9 +417,19 @@ export function CueWorkflowStepper({
   // ── Step 2 Kuromoji Tokenizer ──────────────────────────────────────────────
   const handleRunKuromojiTokenizer = async () => {
     if (!japaneseText.trim()) return;
+    setTokenizeErrorMsg(null);
+    setTokenizeSuccessMsg(null);
+
+    // Validate nếu không phải là chữ Nhật thì không phân rã
+    if (!isJapaneseText(japaneseText.trim())) {
+      setTokenizeErrorMsg(
+        "Văn bản không phải là chữ Nhật! Kuromoji chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
+      );
+      return;
+    }
+
     try {
       setIsTokenizing(true);
-      setTokenizeSuccessMsg(null);
 
       const startSpan = secondsToTimeSpan(startTime);
       const endSpan = secondsToTimeSpan(endTime);
@@ -452,8 +467,9 @@ export function CueWorkflowStepper({
       setFuriganaHtml(newFurigana);
       setTokenizeSuccessMsg(`✓ Đã phân tích thành ${newBunsetsus.length} Bunsetsu & ${result.items.length} Token.`);
       setTimeout(() => setTokenizeSuccessMsg(null), 4000);
-    } catch (err) {
+    } catch (err: any) {
       console.warn("Lỗi phân tích Kuromoji:", err);
+      setTokenizeErrorMsg(err?.message || "Không thể phân rã từ bằng Kuromoji. Vui lòng kiểm tra lại văn bản.");
     } finally {
       setIsTokenizing(false);
     }
@@ -916,7 +932,10 @@ export function CueWorkflowStepper({
               <textarea
                 rows={3}
                 value={japaneseText}
-                onChange={(e) => setJapaneseText(e.target.value)}
+                onChange={(e) => {
+                  setJapaneseText(e.target.value);
+                  setTokenizeErrorMsg(null);
+                }}
                 placeholder="Nhập câu tiếng Nhật nguyên bản..."
                 className="w-full p-3 text-base font-japanese font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] shadow-xs"
               />
@@ -938,6 +957,13 @@ export function CueWorkflowStepper({
                 Tự động gán Furigana và phân chia Bunsetsu
               </span>
             </div>
+
+            {tokenizeErrorMsg && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs flex items-center gap-2 animate-in fade-in">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-red-500" />
+                <span className="font-medium">{tokenizeErrorMsg}</span>
+              </div>
+            )}
 
             {tokenizeSuccessMsg && (
               <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-1.5">
@@ -961,9 +987,20 @@ export function CueWorkflowStepper({
             {/* Bunsetsu Chunks Preview */}
             {bunsetsuList.length > 0 && (
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                  Đoản ngữ Bunsetsu ({bunsetsuList.length}):
-                </span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    Đoản ngữ Bunsetsu ({bunsetsuList.length}):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsDependencyModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shadow-2xs cursor-pointer"
+                    title="Xem sơ đồ cây quan hệ cú pháp phụ thuộc 係り受け (Interactive Syntax Tree)"
+                  >
+                    <Network className="w-3.5 h-3.5" />
+                    <span>Cú pháp phụ thuộc</span>
+                  </button>
+                </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {bunsetsuList.map((b) => (
                     <span
@@ -1515,6 +1552,21 @@ export function CueWorkflowStepper({
           )}
         </div>
       </div>
+
+      {/* Bunsetsu Dependency Tree Syntax Diagram Modal */}
+      {isDependencyModalOpen && (
+        <BunsetsuInspectorModal
+          isOpen={isDependencyModalOpen}
+          onClose={() => setIsDependencyModalOpen(false)}
+          bunsetsuList={bunsetsuList}
+          japaneseText={japaneseText}
+          furiganaHtml={furiganaHtml}
+          vietnameseMeaning={vietnameseMeaning}
+          startTime={startTime}
+          endTime={endTime}
+          confidence={cue.asrConfidence}
+        />
+      )}
     </div>
   );
 }

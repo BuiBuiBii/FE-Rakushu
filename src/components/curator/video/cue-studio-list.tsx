@@ -16,6 +16,7 @@ import {
   Layers,
   Edit3,
   Trash2,
+  Network,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -478,42 +479,57 @@ export function CueStudioList({
                     </p>
 
                     {/* Bunsetsu Chunks Quick Preview */}
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                      {cue.bunsetsuList.map((b) => {
-                        const lowToken = lowConfidenceTokens.find((it) => {
-                          const w = it.surface || it.text;
-                          return w && b.surface.includes(w);
-                        });
-                        return (
-                          <span
-                            key={b.id}
-                            className={`px-2 py-0.5 rounded text-[10px] font-japanese flex items-center gap-1 transition-all ${
-                              lowToken
-                                ? "bg-red-50/90 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-2 border-red-500 ring-2 ring-red-400/20 font-bold shadow-2xs"
-                                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                            }`}
-                            title={
-                              lowToken
-                                ? `Chứa từ độ tin cậy AI thấp: ${lowToken.surface || lowToken.text} (${Math.round((lowToken.confidence ?? 0) * 100)}%)`
-                                : undefined
-                            }
-                          >
-                            <strong>{b.surface}</strong>
+                    <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {cue.bunsetsuList.map((b) => {
+                          const lowToken = lowConfidenceTokens.find((it) => {
+                            const w = it.surface || it.text;
+                            return w && b.surface.includes(w);
+                          });
+                          return (
                             <span
-                              className={`text-[9px] font-mono ${
-                                lowToken ? "text-red-600 dark:text-red-400 font-bold" : "text-[#5B8267]"
+                              key={b.id}
+                              className={`px-2 py-0.5 rounded text-[10px] font-japanese flex items-center gap-1 transition-all ${
+                                lowToken
+                                  ? "bg-red-50/90 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-2 border-red-500 ring-2 ring-red-400/20 font-bold shadow-2xs"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                               }`}
+                              title={
+                                lowToken
+                                  ? `Chứa từ độ tin cậy AI thấp: ${lowToken.surface || lowToken.text} (${Math.round((lowToken.confidence ?? 0) * 100)}%)`
+                                  : undefined
+                              }
                             >
-                              ({b.relation})
-                            </span>
-                            {lowToken && (
-                              <span className="text-[9px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200">
-                                {Math.round((lowToken.confidence ?? 0) * 100)}%
+                              <strong>{b.surface}</strong>
+                              <span
+                                className={`text-[9px] font-mono ${
+                                  lowToken ? "text-red-600 dark:text-red-400 font-bold" : "text-[#5B8267]"
+                                }`}
+                              >
+                                ({b.relation})
                               </span>
-                            )}
-                          </span>
-                        );
-                      })}
+                              {lowToken && (
+                                <span className="text-[9px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200">
+                                  {Math.round((lowToken.confidence ?? 0) * 100)}%
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInspectBunsetsu(cue);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shrink-0 cursor-pointer"
+                        title="Xem sơ đồ cây quan hệ cú pháp phụ thuộc 係り受け"
+                      >
+                        <Network className="w-3 h-3" />
+                        <span>Cú pháp phụ thuộc</span>
+                      </button>
                     </div>
                   </div>
                 )}
