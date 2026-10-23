@@ -4,7 +4,11 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import axios from "axios";
 import { srsApi } from "@/api/srs.api";
-import { SrsCardDto, QuizAttemptDto } from "@/types/srs-api";
+import {
+  SrsCardDto,
+  QuizAttemptDto,
+  SubmitQuizAttemptResponse,
+} from "@/types/srs-api";
 import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
 import {
   Loader2,
@@ -21,6 +25,9 @@ import {
   HelpCircle,
   Check,
   BrainCircuit,
+  Trophy,
+  XCircle,
+  Award,
 } from "lucide-react";
 
 type EndpointMode = "due" | "active";
@@ -40,6 +47,11 @@ export default function SrsApiInteractivePlaygroundPage() {
   const [isCreatingQuiz, setIsCreatingQuiz] = useState<boolean>(false);
   const [quizErrorMessage, setQuizErrorMessage] = useState<string | null>(null);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
+
+  // States cho API Số 3: Nộp bài chấm điểm (submitQuizAttempt)
+  const [quizResult, setQuizResult] = useState<SubmitQuizAttemptResponse | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(null);
 
   // 1. Kiểm tra Token
   useEffect(() => {
@@ -209,6 +221,103 @@ export default function SrsApiInteractivePlaygroundPage() {
       ...prev,
       [itemId]: choiceId,
     }));
+  };
+
+  // 4. Gọi API Số 3: Nộp bài chấm điểm (POST /api/srs/quiz-attempts/{attemptId}/submit)
+  type SubmitScenario = "normal" | "test_error_empty_answers" | "test_error_fake_id";
+
+  const handleSubmitQuiz = async (scenario: SubmitScenario = "normal") => {
+    if (!quizAttempt) return;
+
+    setIsSubmitting(true);
+    setSubmitErrorMessage(null);
+    const startTime = performance.now();
+
+    try {
+      let targetAttemptId = quizAttempt.attemptId;
+      let targetAnswers: any[] = [];
+
+      if (scenario === "test_error_fake_id") {
+        targetAttemptId = "00000000-0000-0000-0000-000000000000";
+      }
+
+      if (scenario === "test_error_empty_answers") {
+        // Cố tình gửi rỗng để test lỗi 400
+        targetAnswers = [];
+      } else {
+        // Gom toàn bộ câu trả lời của học viên
+        targetAnswers = quizAttempt.questions.map((q) => ({
+          itemId: q.itemId,
+          selectedOptionId: selectedAnswers[q.itemId] || q.choices[0].id,
+          elapsedMs: 2800,
+        }));
+      }
+
+      const res = await srsApi.submitQuizAttempt(targetAttemptId, {
+        answers: targetAnswers,
+      });
+
+      const endTime = performance.now();
+      setResponseTimeMs(Math.round(endTime - startTime));
+      setStatusCode(200);
+      setQuizResult(res);
+      setRawResponse(res);
+    } catch (err: any) {
+      const endTime = performance.now();
+      setResponseTimeMs(Math.round(endTime - startTime));
+      const status = err?.response?.status;
+      setStatusCode(status || 0);
+      setRawResponse(err?.response?.data || { error: err.message });
+
+      if (status === 400) {
+        setSubmitErrorMessage(
+          "Lỗi 400 (Dữ liệu không hợp lệ): Thiếu câu trả lời hoặc gửi trùng lặp câu hỏi."
+        );
+      } else if (status === 401) {
+        setSubmitErrorMessage(
+          "Lỗi 401 (Chưa xác thực): Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại!"
+        );
+      } else if (status === 404) {
+        setSubmitErrorMessage(
+          "Lỗi 404 (Không tìm thấy): Bài thi không tồn tại, hoặc bài thi này đã được nộp trước đó rồi!"
+        );
+      } else {
+        setSubmitErrorMessage(
+          err?.response?.data?.message || err?.message || "Đã xảy ra lỗi khi nộp bài."
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 5. Gọi API Số 4: Lấy lại kết quả một lượt thi (GET /api/srs/quiz-attempts/{attemptId}/result)
+  const handleGetQuizResult = async () => {
+    if (!quizAttempt) return;
+
+    setIsSubmitting(true);
+    setSubmitErrorMessage(null);
+    const startTime = performance.now();
+
+    try {
+      const res = await srsApi.getQuizResult(quizAttempt.attemptId);
+      const endTime = performance.now();
+      setResponseTimeMs(Math.round(endTime - startTime));
+      setStatusCode(200);
+      setQuizResult(res);
+      setRawResponse(res);
+    } catch (err: any) {
+      const endTime = performance.now();
+      setResponseTimeMs(Math.round(endTime - startTime));
+      const status = err?.response?.status;
+      setStatusCode(status || 0);
+      setRawResponse(err?.response?.data || { error: err.message });
+      setSubmitErrorMessage(
+        err?.response?.data?.message || "Lỗi khi lấy lại kết quả từ Backend."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -554,15 +663,196 @@ export default function SrsApiInteractivePlaygroundPage() {
               </div>
             )}
 
-            {/* Thông báo sẵn sàng cho bước tiếp theo: NỘP BÀI (SUBMIT) */}
-            <div className="p-4 rounded-xl bg-[#5B8267]/10 border border-[#5B8267]/20 flex items-center justify-between gap-3 text-xs text-[#5B8267]">
-              <div>
-                <p className="font-bold">Đã chọn xong đáp án?</p>
-                <p className="text-stone-600 mt-0.5">
-                  Bước tiếp theo sẽ là thu thập các đáp án này và gửi lên API Số 3: <code>POST /api/srs/quiz-attempts/{`{attemptId}`}/submit</code>.
-                </p>
+            {/* ======================================================== */}
+            {/* KHU VỰC THỬ NGHIỆM API SỐ 3: NỘP BÀI CHẤM ĐIỂM (SUBMIT) */}
+            {/* ======================================================== */}
+            <div className="pt-4 border-t border-stone-200/80 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+                    <Award className="w-4 h-4 text-[#5B8267]" />
+                    <span>Nộp bài thi & Chấm điểm (POST /api/srs/quiz-attempts/{`{id}`}/submit)</span>
+                  </h4>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Đã chọn {Object.keys(selectedAnswers).length}/{quizAttempt.questions.length} câu trả lời.
+                  </p>
+                </div>
+
+                {/* HÀNG NÚT TEST NỘP BÀI */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Nút 1: Nộp bài chuẩn */}
+                  <button
+                    onClick={() => handleSubmitQuiz("normal")}
+                    disabled={isSubmitting}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-emerald-600 to-[#5B8267] hover:from-emerald-500 hover:to-[#4a6b54] text-white font-bold text-xs rounded-xl shadow-md transition disabled:opacity-50"
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Award className="w-3.5 h-3.5" />
+                    )}
+                    <span>1. Nộp bài chấm điểm (POST /submit)</span>
+                  </button>
+
+                  {/* Nút 2: Test Lỗi 400 (answers rỗng) */}
+                  <button
+                    onClick={() => handleSubmitQuiz("test_error_empty_answers")}
+                    disabled={isSubmitting}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                    title="Gửi mảng answers rỗng [] để ép Backend trả 400"
+                  >
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    <span>2. Test Lỗi 400 (answers rỗng)</span>
+                  </button>
+
+                  {/* Nút 3: Test Lỗi 404 (attemptId ma) */}
+                  <button
+                    onClick={() => handleSubmitQuiz("test_error_fake_id")}
+                    disabled={isSubmitting}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                    title="Gửi attemptId ma để ép Backend trả 404"
+                  >
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    <span>3. Test Lỗi 404 (attemptId ma)</span>
+                  </button>
+
+                  {/* Nút 4: Xem lại kết quả cũ (GET /result) */}
+                  <button
+                    onClick={handleGetQuizResult}
+                    disabled={isSubmitting}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-stone-700 hover:bg-stone-800 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                    title="Gọi GET /result để lấy lại kết quả"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSubmitting ? "animate-spin" : ""}`} />
+                    <span>4. Gọi GET /result</span>
+                  </button>
+                </div>
               </div>
+
+              {/* Lỗi khi Nộp bài */}
+              {submitErrorMessage && (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-red-800">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                    <span>Nộp bài thất bại (HTTP {statusCode})</span>
+                  </div>
+                  <p className="leading-relaxed font-medium">{submitErrorMessage}</p>
+                </div>
+              )}
             </div>
+
+            {/* ======================================================== */}
+            {/* BẢNG ĐIỂM TỔNG KẾT VÀ FEEDBACK TỪ BACKEND AI */}
+            {/* ======================================================== */}
+            {quizResult && (
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-emerald-50/80 via-white to-stone-50 border-2 border-emerald-300 shadow-lg space-y-6 animate-in fade-in duration-300">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-emerald-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-950/20">
+                      <Trophy className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
+                        Bảng Điểm Tổng Kết (Completed)
+                      </div>
+                      <h3 className="text-2xl font-black text-stone-900">
+                        {quizResult.score} / 100 Điểm
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs">
+                    <div className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-sm text-center">
+                      <span className="text-stone-400 block font-medium">Đúng</span>
+                      <span className="text-emerald-700 font-bold text-sm">
+                        {quizResult.correctAnswers} / {quizResult.totalQuestions} câu
+                      </span>
+                    </div>
+
+                    <div className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-sm text-center">
+                      <span className="text-stone-400 block font-medium">Thời gian nộp</span>
+                      <span className="text-stone-700 font-bold text-sm">
+                        {new Date(quizResult.completedAt).toLocaleTimeString("vi-VN")}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kết quả chi tiết từng câu */}
+                <div className="space-y-4">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-stone-500">
+                    Chi tiết từng câu và phản hồi của AI:
+                  </h4>
+
+                  {quizResult.results.map((res, idx) => (
+                    <div
+                      key={res.itemId}
+                      className={`p-4 rounded-xl border transition space-y-2.5 ${
+                        res.isCorrect
+                          ? "bg-emerald-50/40 border-emerald-200"
+                          : "bg-rose-50/40 border-rose-200"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-stone-800">
+                          Câu {res.position || idx + 1}: {res.prompt}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            res.isCorrect
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          {res.isCorrect ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" /> Đúng
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="w-3.5 h-3.5" /> Sai
+                            </>
+                          )}
+                        </span>
+                      </div>
+
+                      {/* Đáp án đã chọn vs Đáp án đúng */}
+                      <div className="flex flex-wrap items-center gap-4 text-xs">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-stone-400 font-medium">Bạn chọn:</span>
+                          <span
+                            className={`font-bold px-2 py-0.5 rounded text-[11px] ${
+                              res.isCorrect
+                                ? "bg-emerald-200/60 text-emerald-900"
+                                : "bg-rose-200/60 text-rose-900"
+                            }`}
+                          >
+                            Đáp án {res.selectedOptionId}
+                          </span>
+                        </div>
+
+                        {!res.isCorrect && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-stone-400 font-medium">Đáp án đúng:</span>
+                            <span className="font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px]">
+                              Đáp án {res.correctOptionId}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Lời giải thích và feedback của AI */}
+                      <div className="p-3 rounded-lg bg-white/80 border border-stone-200/60 text-xs text-stone-700 leading-relaxed">
+                        <span className="font-bold text-[#5B8267] block mb-0.5">
+                          💡 Giải thích từ AI:
+                        </span>
+                        {res.feedback || "Không có lời giải thích bổ sung."}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
