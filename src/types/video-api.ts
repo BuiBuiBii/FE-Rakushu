@@ -107,17 +107,34 @@ export interface UpdateVideoRequest {
   sortOrder?: number;
 }
 
-export type VideoStatusType =
+export enum VideoStatus {
+  Draft = 1,
+  Pending = 2,
+  Rejected = 3,
+  Processing = 4,
+  Reviewing = 5,
+  Ready = 6,
+  Archived = 7,
+}
+
+export type VideoStatusName =
   | "Draft"
   | "Pending"
-  | "Approved"
   | "Rejected"
-  | "Published"
   | "Processing"
+  | "Reviewing"
+  | "Ready"
+  | "Archived";
+
+export type VideoStatusType =
+  | VideoStatusName
+  | VideoStatus
+  | number
   | string;
 
 export interface UpdateVideoStatusRequest {
   newStatus: VideoStatusType;
+  rejectionReason?: string;
 }
 export interface VideoFormErrors {
   title?: string;

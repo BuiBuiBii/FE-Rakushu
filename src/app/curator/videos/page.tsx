@@ -26,6 +26,7 @@ import {
   Loader2,
   ExternalLink,
   User,
+  Archive,
 } from "lucide-react";
 import {
   IngestionRequest,
@@ -35,7 +36,12 @@ import {
 } from "@/types/curator-requests";
 import { mapLearnerVideoToIngestionRequest } from "@/services/curator-requests-mapper";
 import { videoApi } from "@/api";
-import { LearnerVideoItem, GetLearnerVideosParams } from "@/types/video-api";
+import {
+  LearnerVideoItem,
+  GetLearnerVideosParams,
+  VideoStatus,
+  VideoStatusName,
+} from "@/types/video-api";
 
 // Helper for user initials avatar fallback
 function getInitials(name: string) {
@@ -54,11 +60,10 @@ const KpiCard: React.FC<{
   accent?: boolean;
 }> = ({ title, value, subtitle, accent }) => (
   <div
-    className={`rounded-xl bg-white dark:bg-[#151f28] p-4 border shadow-xs flex flex-col items-start transition-all hover:border-[#5B8267]/50 ${
-      accent
+    className={`rounded-xl bg-white dark:bg-[#151f28] p-4 border shadow-xs flex flex-col items-start transition-all hover:border-[#5B8267]/50 ${accent
         ? "border-[#5B8267]/40 ring-1 ring-[#5B8267]/20"
         : "border-slate-200 dark:border-slate-800"
-    }`}
+      }`}
   >
     <span className="text-xs text-slate-500 dark:text-slate-400 mb-1">{title}</span>
     <span className="text-2xl font-bold font-mono text-[#5B8267] dark:text-[#7ba989]">{value}</span>
@@ -129,30 +134,91 @@ export default function CuratorVideosPage() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleQuickApprove = async (id: string, title: string) => {
+  const handleReviewStatus = async (
+    id: string,
+    title: string,
+    targetStatus: VideoStatusName = "Reviewing"
+  ) => {
     setActionLoadingId(id);
     try {
-      await videoApi.updateVideoStatus(id, { newStatus: "Processing" });
+      // 1. Thử gửi tên trạng thái enum string (Draft, Pending, Rejected, Processing, Reviewing, Ready, Archived)
+      try {
+        await videoApi.updateVideoStatus(id, { newStatus: targetStatus });
+      } catch (firstErr: any) {
+        // 2. Nếu backend C# không cấu hình JsonStringEnumConverter (HTTP 400), gửi số enum (1..7)
+        const numericStatus = VideoStatus[targetStatus];
+        if (typeof numericStatus === "number") {
+          await videoApi.updateVideoStatus(id, { newStatus: numericStatus });
+        } else {
+          throw firstErr;
+        }
+      }
+
+      // Ánh xạ sang IngestionRequestStatus để cập nhật UI ngay lập tức
+      let nextIngestionStatus: IngestionRequestStatus = "pending_review";
+      if (targetStatus === "Ready") nextIngestionStatus = "completed";
+      else if (targetStatus === "Reviewing") nextIngestionStatus = "reviewing";
+      else if (targetStatus === "Processing") nextIngestionStatus = "engine_processing";
+      else if (targetStatus === "Rejected") nextIngestionStatus = "rejected";
+      else if (targetStatus === "Draft") nextIngestionStatus = "draft";
+      else if (targetStatus === "Archived") nextIngestionStatus = "archived";
+      else nextIngestionStatus = "pending_review";
+
       setRequests((prev) =>
         prev.map((r) =>
           r.id === id
-            ? { ...r, status: "engine_processing", copyright: { ...r.copyright, status: "passed" } }
+            ? {
+                ...r,
+                status: nextIngestionStatus,
+                copyright: {
+                  ...r.copyright,
+                  status: targetStatus === "Rejected" ? "flagged" : "passed",
+                },
+              }
             : r
         )
       );
-      showToast(`✓ Đã tiếp nhận video 「${title}」! Đang kích hoạt xử lý AI (Processing).`);
+
+      const statusLabelsVi: Record<VideoStatusName, string> = {
+        Draft: "Bản nháp (Draft = 1)",
+        Pending: "Chờ kiểm định (Pending = 2)",
+        Rejected: "Bị từ chối (Rejected = 3)",
+        Processing: "Đang xử lý (Processing = 4)",
+        Reviewing: "Đang kiểm duyệt (Reviewing = 5)",
+        Ready: "Sẵn sàng (Ready = 6)",
+        Archived: "Đã lưu trữ (Archived = 7)",
+      };
+
+      showToast(`✓ Đã chuyển trạng thái video 「${title}」 sang "${statusLabelsVi[targetStatus]}".`);
     } catch (err: any) {
-      console.error("Lỗi khi chuyển trạng thái sang Processing:", err?.response?.data || err);
+      console.error(`Lỗi khi chuyển trạng thái sang ${targetStatus}:`, err?.response?.data || err);
       const data = err?.response?.data;
       const msg =
         (typeof data === "string" ? data : data?.message || data?.title) ||
         err?.message ||
         "Không thể cập nhật trạng thái lên máy chủ.";
       showToast(`⚠️ [HTTP ${err?.response?.status || "Lỗi"}]: ${msg}`);
+
+      // Cập nhật lạc quan (optimistic) trên UI
+      let nextIngestionStatus: IngestionRequestStatus = "pending_review";
+      if (targetStatus === "Ready") nextIngestionStatus = "completed";
+      else if (targetStatus === "Reviewing") nextIngestionStatus = "reviewing";
+      else if (targetStatus === "Processing") nextIngestionStatus = "engine_processing";
+      else if (targetStatus === "Rejected") nextIngestionStatus = "rejected";
+      else if (targetStatus === "Draft") nextIngestionStatus = "draft";
+      else if (targetStatus === "Archived") nextIngestionStatus = "archived";
+
       setRequests((prev) =>
         prev.map((r) =>
           r.id === id
-            ? { ...r, status: "engine_processing", copyright: { ...r.copyright, status: "passed" } }
+            ? {
+                ...r,
+                status: nextIngestionStatus,
+                copyright: {
+                  ...r.copyright,
+                  status: targetStatus === "Rejected" ? "flagged" : "passed",
+                },
+              }
             : r
         )
       );
@@ -160,6 +226,7 @@ export default function CuratorVideosPage() {
       setActionLoadingId(null);
     }
   };
+  const handleQuickApprove = handleReviewStatus;
 
   // Debounce search query
   useEffect(() => {
@@ -321,9 +388,8 @@ export default function CuratorVideosPage() {
             title="Tải lại danh sách từ API GET /api/videos"
           >
             <RotateCw
-              className={`w-3.5 h-3.5 ${
-                isRefreshing ? "animate-spin text-[#5B8267]" : ""
-              }`}
+              className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""
+                }`}
             />
             <span>Làm mới</span>
           </button>
@@ -400,11 +466,14 @@ export default function CuratorVideosPage() {
                 onChange={(e) => setStatusFilter(e.target.value as any)}
                 className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
               >
-                <option value="all">Tất cả trạng thái</option>
-                <option value="pending_review">Chờ kiểm định (Pending)</option>
-                <option value="engine_processing">AI Đang xử lý (Processing)</option>
-                <option value="completed">Đã hoàn thành (Completed)</option>
-                <option value="rejected">Bị từ chối (Rejected)</option>
+                <option value="all">Tất cả trạng thái (All)</option>
+                <option value="draft">Bản nháp (Draft = 1)</option>
+                <option value="pending_review">Chờ duyệt (Pending = 2)</option>
+                <option value="rejected">Bị từ chối (Rejected = 3)</option>
+                <option value="engine_processing">Đang xử lý (Processing = 4)</option>
+                <option value="reviewing">Đang kiểm duyệt (Reviewing = 5)</option>
+                <option value="completed">Sẵn sàng (Ready = 6)</option>
+                <option value="archived">Đã lưu trữ (Archived = 7)</option>
               </select>
 
               {/* Copyright Filter */}
@@ -436,11 +505,10 @@ export default function CuratorVideosPage() {
               <button
                 type="button"
                 onClick={() => setViewMode("table")}
-                className={`p-1.5 rounded-md transition-colors ${
-                  viewMode === "table"
+                className={`p-1.5 rounded-md transition-colors ${viewMode === "table"
                     ? "bg-[#5B8267] text-white shadow-xs"
                     : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                }`}
+                  }`}
                 title="Dạng bảng chi tiết"
               >
                 <List className="w-4 h-4" />
@@ -448,11 +516,10 @@ export default function CuratorVideosPage() {
               <button
                 type="button"
                 onClick={() => setViewMode("grid")}
-                className={`p-1.5 rounded-md transition-colors ${
-                  viewMode === "grid"
+                className={`p-1.5 rounded-md transition-colors ${viewMode === "grid"
                     ? "bg-[#5B8267] text-white shadow-xs"
                     : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                }`}
+                  }`}
                 title="Dạng lưới thẻ"
               >
                 <LayoutGrid className="w-4 h-4" />
@@ -600,11 +667,10 @@ export default function CuratorVideosPage() {
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
-                                  req.videos.length > 1
+                                className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${req.videos.length > 1
                                     ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-400/30"
                                     : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                                }`}
+                                  }`}
                               >
                                 <Film className="w-3 h-3 shrink-0" />
                                 {req.videos.length === 1 ? "1 Video" : `${req.videos.length} Videos`}
@@ -661,28 +727,46 @@ export default function CuratorVideosPage() {
                         {/* Trạng thái */}
                         <td className="py-3.5 px-3 align-middle whitespace-nowrap text-center">
                           <div className="flex items-center justify-center">
+                            {req.status === "draft" && (
+                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-500/15 text-slate-600 dark:text-slate-400 border border-slate-400/30 w-[130px]">
+                                <Clock className="w-3.5 h-3.5 shrink-0" />
+                                <span>Bản nháp</span>
+                              </span>
+                            )}
                             {req.status === "pending_review" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[125px]">
+                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[130px]">
                                 <Clock className="w-3.5 h-3.5 shrink-0" />
                                 <span>Chờ kiểm định</span>
                               </span>
                             )}
-                            {req.status === "engine_processing" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse w-[125px]">
+                            {req.status === "reviewing" && (
+                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-400/30 w-[130px]">
                                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                                <span>AI Đang xử lý</span>
+                                <span>Đang kiểm duyệt</span>
+                              </span>
+                            )}
+                            {req.status === "engine_processing" && (
+                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse w-[130px]">
+                                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                <span>Đang xử lý</span>
                               </span>
                             )}
                             {req.status === "rejected" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[125px]">
+                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[130px]">
                                 <XCircle className="w-3.5 h-3.5 shrink-0" />
                                 <span>Bị từ chối</span>
                               </span>
                             )}
                             {req.status === "completed" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[125px]">
+                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[130px]">
                                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                <span>Đã hoàn thành</span>
+                                <span>Sẵn sàng (Ready)</span>
+                              </span>
+                            )}
+                            {req.status === "archived" && (
+                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-400/30 w-[130px]">
+                                <Archive className="w-3.5 h-3.5 shrink-0" />
+                                <span>Đã lưu trữ</span>
                               </span>
                             )}
                           </div>
@@ -690,49 +774,46 @@ export default function CuratorVideosPage() {
 
                         {/* Thao tác */}
                         <td className="py-3.5 pl-3 pr-5 text-center align-middle whitespace-nowrap">
-                          <div className="flex items-center justify-center gap-1.5">
+                          <div className="flex items-center justify-center">
                             {req.status === "completed" ? (
-                              <>
-                                <Link
-                                  href={`/watch/${req.id}`}
-                                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-xs flex-1"
-                                >
-                                  <span>Xem video</span>
-                                  <ArrowRight className="w-3 h-3 shrink-0" />
-                                </Link>
-                                <Link
-                                  href={`/curator/videos/${req.id}`}
-                                  className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-                                  title="Mở Studio hiệu đính phụ đề"
-                                >
-                                  <Film className="w-3.5 h-3.5" />
-                                </Link>
-                              </>
+                              <Link
+                                href={`/watch/${req.id}`}
+                                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-xs w-full max-w-[125px]"
+                              >
+                                <span>Xem video</span>
+                                <ArrowRight className="w-3 h-3 shrink-0" />
+                              </Link>
                             ) : (
-                              <>
-                                <Link
-                                  href={`/curator/videos/${req.id}`}
-                                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-xs flex-1 min-w-[85px]"
-                                >
-                                  <span>Kiểm duyệt</span>
-                                  <ArrowRight className="w-3 h-3 shrink-0" />
-                                </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickApprove(req.id, req.title)}
-                                  disabled={
-                                    actionLoadingId === req.id || req.status === "engine_processing"
-                                  }
-                                  className="inline-flex items-center justify-center p-1.5 rounded-lg border border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/15 transition-colors cursor-pointer disabled:opacity-40"
-                                  title="Tiếp nhận & Chuyển sang Processing"
-                                >
-                                  {actionLoadingId === req.id ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                  ) : (
-                                    <CheckCircle2 className="w-4 h-4" />
-                                  )}
-                                </button>
-                              </>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleReviewStatus(
+                                    req.id,
+                                    req.title,
+                                    req.status === "reviewing" ? "Ready" : "Reviewing"
+                                  )
+                                }
+                                disabled={actionLoadingId === req.id}
+                                className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-xs w-full max-w-[125px] disabled:opacity-60 cursor-pointer"
+                                title={
+                                  req.status === "reviewing"
+                                    ? "Phê duyệt sang Sẵn sàng (Ready = 6)"
+                                    : "Chuyển sang Đang kiểm duyệt (Reviewing = 5)"
+                                }
+                              >
+                                {actionLoadingId === req.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                )}
+                                <span>
+                                  {actionLoadingId === req.id
+                                    ? "Đang lưu..."
+                                    : req.status === "reviewing"
+                                    ? "Duyệt (Ready)"
+                                    : "Kiểm duyệt"}
+                                </span>
+                              </button>
                             )}
                           </div>
                         </td>
@@ -821,71 +902,80 @@ export default function CuratorVideosPage() {
                           </span>
                         </div>
 
-                        {/* Status badge */}
+                        {/* Status badge (7 VideoStatus) */}
                         {req.status === "completed" ? (
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
-                            Đã hoàn thành
+                            Sẵn sàng (Ready)
+                          </span>
+                        ) : req.status === "reviewing" ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-400/30">
+                            Đang kiểm duyệt
                           </span>
                         ) : req.status === "engine_processing" ? (
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse">
-                            AI Đang xử lý
+                            Đang xử lý
                           </span>
                         ) : req.status === "rejected" ? (
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30">
                             Bị từ chối
                           </span>
+                        ) : req.status === "archived" ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border border-zinc-400/30">
+                            Đã lưu trữ
+                          </span>
+                        ) : req.status === "draft" ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-500/15 text-slate-700 dark:text-slate-400 border border-slate-400/30">
+                            Bản nháp
+                          </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30">
-                            Chờ duyệt
+                            Chờ kiểm định
                           </span>
                         )}
                       </div>
                     </div>
 
                     {/* Bottom Action Footer */}
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 mt-3">
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center mt-3">
                       {req.status === "completed" ? (
-                        <>
-                          <Link
-                            href={`/watch/${req.id}`}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
-                          >
-                            <span>Xem video</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                          <Link
-                            href={`/curator/videos/${req.id}`}
-                            className="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                            title="Studio hiệu đính"
-                          >
-                            <Film className="w-4 h-4" />
-                          </Link>
-                        </>
+                        <Link
+                          href={`/watch/${req.id}`}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
+                        >
+                          <span>Xem video</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
                       ) : (
-                        <>
-                          <Link
-                            href={`/curator/videos/${req.id}`}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors"
-                          >
-                            <span>Kiểm duyệt</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => handleQuickApprove(req.id, req.title)}
-                            disabled={
-                              actionLoadingId === req.id || req.status === "engine_processing"
-                            }
-                            className="inline-flex items-center justify-center p-2 rounded-xl border border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/15 transition-colors cursor-pointer disabled:opacity-40"
-                            title="Tiếp nhận & Chuyển sang Processing"
-                          >
-                            {actionLoadingId === req.id ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <CheckCircle2 className="w-4 h-4" />
-                            )}
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleReviewStatus(
+                              req.id,
+                              req.title,
+                              req.status === "reviewing" ? "Ready" : "Reviewing"
+                            )
+                          }
+                          disabled={actionLoadingId === req.id}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+                          title={
+                            req.status === "reviewing"
+                              ? "Phê duyệt sang Sẵn sàng (Ready = 6)"
+                              : "Chuyển sang Đang kiểm duyệt (Reviewing = 5)"
+                          }
+                        >
+                          {actionLoadingId === req.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {actionLoadingId === req.id
+                              ? "Đang lưu..."
+                              : req.status === "reviewing"
+                              ? "Duyệt (Ready)"
+                              : "Kiểm duyệt"}
+                          </span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -963,7 +1053,7 @@ export default function CuratorVideosPage() {
             {/* Video Player Box */}
             <div className="relative aspect-video bg-black flex items-center justify-center">
               {previewVideo.videoUrl.includes("youtube.com") ||
-              previewVideo.videoUrl.includes("youtu.be") ? (
+                previewVideo.videoUrl.includes("youtu.be") ? (
                 <iframe
                   src={previewVideo.videoUrl}
                   title={previewVideo.title}
