@@ -7,20 +7,15 @@ import {
   ParsedTextChunk,
 } from "@/types/learner-transcript";
 import { SubtitleItem, WordToken } from "@/types/watch";
-import mockLearnerLearningData from "@/data/mock-transcript-learning.json";
-import mockTranscriptsData from "@/data/mock-transcripts.json";
+import { videoApi } from "@/api";
 
 // ============================================================================
 // CONFIGURATION
 // ============================================================================
-export const USE_REAL_LEARNER_API = false;
+export const USE_REAL_LEARNER_API = true;
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5221";
 
-// Cache in-memory raw learning units from GET /api/videos/{videoId}/transcript/learning
-export const MOCK_LEARNER_LEARNING_DATA = mockLearnerLearningData as unknown as LearnerTranscriptLearningResponse;
-export const MOCK_LEARNING_ITEMS: LearnerTranscriptLearningItem[] = Array.isArray(MOCK_LEARNER_LEARNING_DATA?.items)
-  ? MOCK_LEARNER_LEARNING_DATA.items
-  : [];
+export const MOCK_LEARNING_ITEMS: LearnerTranscriptLearningItem[] = [];
 
 // ============================================================================
 // TIME HELPERS
@@ -49,37 +44,18 @@ export function formatTimeSpanDisplay(timeSpan: string | null | undefined): stri
 
 /**
  * 1. GET /api/videos/{videoId}/transcript/learning
- * Trả về danh sách các Knowledge Unit được phát hiện trong video dành riêng cho người học
+ * Trả về danh sách các segments và learning units cho video từ API
  */
 export async function fetchLearnerTranscriptLearningItems(
-  videoId: string
-): Promise<LearnerTranscriptLearningResponse> {
-  if (USE_REAL_LEARNER_API) {
-    try {
-      const endpoint = `${API_BASE_URL}/api/videos/${encodeURIComponent(videoId)}/transcript/learning`;
-      const response = await fetch(endpoint, {
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) {
-        throw new Error(`API Error: ${response.status} ${response.statusText}`);
-      }
-      return (await response.json()) as LearnerTranscriptLearningResponse;
-    } catch (err) {
-      console.warn("[learner-transcript-service] API error, falling back to mock:", err);
-    }
+  videoId: string,
+  params?: {
+    pageNumber?: number;
+    pageSize?: number;
+    startTimeMilliseconds?: number;
   }
-
-  await new Promise((resolve) => setTimeout(resolve, 60));
-
-  return {
-    items: MOCK_LEARNING_ITEMS,
-    pageNumber: 1,
-    pageSize: MOCK_LEARNING_ITEMS.length,
-    totalCount: MOCK_LEARNING_ITEMS.length,
-    totalPages: 1,
-    hasNextPage: false,
-    hasPreviousPage: false,
-  };
+): Promise<LearnerTranscriptLearningResponse> {
+  const res = await videoApi.getTranscriptLearning(videoId, params);
+  return res as unknown as LearnerTranscriptLearningResponse;
 }
 
 /**
@@ -109,9 +85,10 @@ export function mapLearningItemToLearnerUnit(
 // METADATA & SPEAKER DICTIONARIES
 // ============================================================================
 export const SPEAKER_MAP: Record<string, { name: string; japaneseName: string; themeColor: string }> = {
-  spk_0: { name: "Người dẫn", japaneseName: "ナレーター", themeColor: "#2E90D9" },
-  spk_1: { name: "Ann (アン)", japaneseName: "アン", themeColor: "#5B8267" },
-  spk_2: { name: "Komaki (小牧)", japaneseName: "小牧", themeColor: "#E8A33D" },
+  spk_0: { name: "Ann (アン)", japaneseName: "アン (PM)", themeColor: "#E8A33D" },
+  spk_1: { name: "Komaki (小牧)", japaneseName: "小牧 (責任者)", themeColor: "#2E90D9" },
+  spk_2: { name: "Phan (ファン)", japaneseName: "ファン (部門長)", themeColor: "#5B8267" },
+  spk_3: { name: "Kuroda (黒田)", japaneseName: "黒田 (前任者)", themeColor: "#9333EA" },
 };
 
 export const EXPRESSION_METADATA: Record<string, { reading: string; jlptLevel: string; sampleSentence?: string }> = {
@@ -151,8 +128,8 @@ export const EXPRESSION_METADATA: Record<string, { reading: string; jlptLevel: s
 /**
  * Khởi tạo 20 câu transcript cho người học (đọc trực tiếp từ mock-transcript-learning.json có sẵn subtitle và learning units)
  */
-export function buildLearnerTranscriptLines(): LearnerTranscriptLine[] {
-  const learningLines = (mockLearnerLearningData as any)?.items || (mockTranscriptsData as any)?.items || [];
+export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscriptLine[] {
+  const learningLines = Array.isArray(rawItems) ? rawItems : [];
 
   return learningLines.map((line: any) => {
     const spkLabel = line.speaker?.speakerLabel || line.transcriptSpeaker?.speakerLabel || `spk_${line.sequence % 2}`;
@@ -212,23 +189,41 @@ export function buildLearnerTranscriptLines(): LearnerTranscriptLine[] {
   });
 }
 
-export const MOCK_LEARNER_TRANSCRIPT_ITEMS: LearnerTranscriptLine[] = buildLearnerTranscriptLines();
+export const MOCK_LEARNER_TRANSCRIPT_ITEMS: LearnerTranscriptLine[] = [];
 
 /**
- * Lấy transcript phục vụ học tập của Learner (kèm danh sách câu, timeline và các learning unit)
+ * Lấy transcript phục vụ học tập của Learner:
+ * Gọi trực tiếp API: GET /api/videos/{videoId}/transcript/learning
  */
 export async function fetchLearnerTranscript(
-  videoId: string
+  videoId: string,
+  params?: {
+    pageNumber?: number;
+    pageSize?: number;
+    startTimeMilliseconds?: number;
+  }
 ): Promise<LearnerTranscriptResponse> {
-  // Giả lập độ trễ mạng nhẹ
-  await new Promise((resolve) => setTimeout(resolve, 80));
+  const queryParams = {
+    pageNumber: params?.pageNumber ?? 1,
+    pageSize: params?.pageSize ?? 50,
+    startTimeMilliseconds: params?.startTimeMilliseconds,
+  };
+
+  const response = await videoApi.getTranscriptLearning(videoId, queryParams);
+
+  if (response && Array.isArray(response.items)) {
+    return {
+      ...response,
+      items: buildLearnerTranscriptLines(response.items),
+    };
+  }
 
   return {
-    items: MOCK_LEARNER_TRANSCRIPT_ITEMS,
-    pageNumber: 1,
-    pageSize: MOCK_LEARNER_TRANSCRIPT_ITEMS.length,
-    totalCount: MOCK_LEARNER_TRANSCRIPT_ITEMS.length,
-    totalPages: 1,
+    items: [],
+    pageNumber: queryParams.pageNumber,
+    pageSize: queryParams.pageSize,
+    totalCount: 0,
+    totalPages: 0,
     hasNextPage: false,
     hasPreviousPage: false,
   };
@@ -380,7 +375,7 @@ export function mapLearnerLineToSubtitleItem(line: LearnerTranscriptLine): Subti
     durationInSeconds,
     japanese: line.text,
     vietnamese: line.subtitle?.text || "",
-    speaker: line.speaker,
+    speaker: line.speaker || undefined,
     learningUnits: line.learningUnits,
     tokens,
   };

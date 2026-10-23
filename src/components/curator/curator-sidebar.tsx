@@ -11,7 +11,6 @@ import {
   Languages,
   ArrowLeft,
   ShieldCheck,
-  Inbox,
   MessageSquareQuote,
   TrendingUp,
 } from "lucide-react";
@@ -28,15 +27,6 @@ export function CuratorSidebar() {
   const isExpanded = isPinned || isHovered;
 
   const navItems = [
-    {
-      id: "requests",
-      label: "Yêu cầu nạp (Requests)",
-      shortLabel: "Yêu cầu",
-      href: "/curator/requests",
-      icon: Inbox,
-      badge: "2",
-      isActive: pathname.startsWith("/curator/requests"),
-    },
     {
       id: "videos",
       label: "Video & Phụ đề",

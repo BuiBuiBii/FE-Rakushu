@@ -7,6 +7,8 @@ import {
   UpdateVideoRequest,
   UpdateVideoStatusRequest,
 } from "@/types/video-api";
+import { TranscriptDetailResponse, TranscriptSegmentDetailDto } from "@/types/curator-transcript";
+import { TranscriptSegmentBasicDtoPaginatedList } from "@/types/learner-transcript";
 
 export const videoApi = {
   /**
@@ -109,11 +111,50 @@ export const videoApi = {
   },
 
   /**
-   * 9. GET /api/videos/{videoId}/transcript/learning (Learner)
-   * Lấy danh sách các đơn vị học tập (Knowledge Units) được trích xuất từ transcript video dành cho người học
+   * 9. GET /api/videos/{videoId}/transcript/learning (Learner - Allow Anonymous)
+   * Retrieves a transcript with its segments for learning purposes.
    */
-  getTranscriptLearning: async (videoId: string): Promise<any> => {
-    const response = await axiosClient.get(`/api/videos/${videoId}/transcript/learning`);
+  getTranscriptLearning: async (
+    videoId: string,
+    params?: {
+      pageNumber?: number;
+      pageSize?: number;
+      startTimeMilliseconds?: number;
+    }
+  ): Promise<TranscriptSegmentBasicDtoPaginatedList> => {
+    const response = await axiosClient.get<TranscriptSegmentBasicDtoPaginatedList>(
+      `/api/videos/${videoId}/transcript/learning`,
+      { params }
+    );
+    return response.data;
+  },
+
+  /**
+   * 10. GET /api/videos/{videoId}/transcript/detail (Curator, Learner)
+   * Lấy chi tiết toàn bộ transcript (phụ đề, items, bunsetsus, learningUnits, speakers) của video theo schema TranscriptDetailResponse
+   */
+  getVideoTranscriptDetail: async (
+    videoId: string,
+    params?: { pageNumber?: number; pageSize?: number }
+  ): Promise<TranscriptDetailResponse> => {
+    const response = await axiosClient.get<TranscriptDetailResponse>(
+      `/api/videos/${videoId}/transcript/detail`,
+      { params }
+    );
+    return response.data;
+  },
+
+  /**
+   * 11. GET /api/videos/{videoId}/transcript/segments/{segmentId} (Curator)
+   * Retrieves a specific transcript segment with bunsetsus and tokens detail.
+   */
+  getVideoTranscriptSegment: async (
+    videoId: string,
+    segmentId: string
+  ): Promise<TranscriptSegmentDetailDto> => {
+    const response = await axiosClient.get<TranscriptSegmentDetailDto>(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}`
+    );
     return response.data;
   },
 };

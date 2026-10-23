@@ -29,6 +29,7 @@ import {
   redistributeTimestampsEvenly,
   timeSpanToSeconds,
   secondsToTimeSpan,
+  isJapaneseText,
 } from "@/services/kuromoji-service";
 
 /**
@@ -138,6 +139,13 @@ export function CreateSegmentKuromojiModal({
       return;
     }
 
+    if (!isJapaneseText(text.trim())) {
+      setErrorMessage(
+        "Văn bản không phải là chữ Nhật! Kuromoji chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
+      );
+      return;
+    }
+
     const startSec = parseTimeToSeconds(startTimeInput);
     const endSec = parseTimeToSeconds(endTimeInput);
     if (startSec >= endSec) {
@@ -162,7 +170,7 @@ export function CreateSegmentKuromojiModal({
       setHasTokenized(true);
     } catch (err: any) {
       console.error("Lỗi phân rã Kuromoji:", err);
-      setErrorMessage("Không thể phân rã từ bằng Kuromoji. Vui lòng kiểm tra lại văn bản.");
+      setErrorMessage(err?.message || "Không thể phân rã từ bằng Kuromoji. Vui lòng kiểm tra lại văn bản.");
     } finally {
       setIsTokenizing(false);
     }

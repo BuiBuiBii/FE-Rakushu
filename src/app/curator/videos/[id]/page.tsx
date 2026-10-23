@@ -24,8 +24,9 @@ import {
   Token,
   Bunsetsu,
   VideoHeaderBanner,
+  VideoLearnerInfoCard,
   CinemaPlayer,
-  AudioWaveformCanvas,
+  CuratorSubtitleDisplay,
   KeyboardShortcutGuide,
   CharacterRosterFilter,
   CueStudioList,
@@ -34,6 +35,12 @@ import {
   PinOovModal,
   CharacterManagementModal,
   MOCK_STUDIO_VIDEOS,
+  MOCK_TRANSCRIPT_STUDIO_CUES,
+  MOCK_TRANSCRIPT_STUDIO_CHARACTERS,
+  DEFAULT_MEDIA_METADATA,
+  DEFAULT_POLICY_INFO,
+  buildStudioCuesFromTranscript,
+  buildStudioCharactersFromTranscript,
   formatSecondsToTimestamp,
   timeSpanToSeconds,
   katakanaToHiragana,
@@ -41,8 +48,123 @@ import {
   cueToTranscriptLineDetail,
 } from "@/components/curator/video";
 import { OovCandidate } from "@/types/curator";
+import { videoApi } from "@/api";
+import { LearnerVideoItem } from "@/types/video-api";
+import { normalizeSegmentItem } from "@/services/curator-transcript-service";
 
 export type { CharacterSpeaker, StudioVideo, SubtitleCue };
+
+function mapLearnerVideoToStudioVideo(
+  item: LearnerVideoItem,
+  customCues?: SubtitleCue[],
+  customCharacters?: CharacterSpeaker[]
+): StudioVideo {
+  // Resolve thumbnail
+  const thumbnailAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+  const rawThumbnail = thumbnailAsset?.storageKey || item.series?.thumbnailKey || "";
+  let thumbnail =
+    "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800&auto=format&fit=crop&q=80";
+  if (rawThumbnail.startsWith("http://") || rawThumbnail.startsWith("https://")) {
+    thumbnail = rawThumbnail;
+  }
+
+  // Parse duration
+  const durStr = item.duration || "01:37";
+  const durParts = durStr.split(":").map((p) => parseInt(p, 10) || 0);
+  let durSecs = 97;
+  if (durParts.length === 3) {
+    durSecs = durParts[0] * 3600 + durParts[1] * 60 + durParts[2];
+  } else if (durParts.length === 2) {
+    durSecs = durParts[0] * 60 + durParts[1];
+  }
+
+  // Resolve video URL
+  const videoAsset = item.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "video" ||
+      a.contentType?.toLowerCase().startsWith("video/")
+  );
+  const rawVideoKey = videoAsset?.storageKey || "";
+  let resolvedVideoUrl = item.sourceUrl || "";
+  if (!resolvedVideoUrl && rawVideoKey) {
+    if (rawVideoKey.startsWith("http://") || rawVideoKey.startsWith("https://")) {
+      resolvedVideoUrl = rawVideoKey;
+    } else {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+      resolvedVideoUrl = `${baseUrl}/${rawVideoKey.replace(/^\/+/, "")}`;
+    }
+  }
+  const finalVideoUrl = resolvedVideoUrl || "/sample-video.mp4";
+
+  // Category
+  const catName = item.contentCategory?.name || "Anime";
+  const validCategory = (
+    ["Anime", "News", "Vlog", "Drama", "Lecture", "Business"].includes(catName)
+      ? catName
+      : "Anime"
+  ) as "Anime" | "News" | "Vlog" | "Drama" | "Lecture" | "Business";
+
+  // Status
+  const statusLower = (item.status || "").toLowerCase();
+  let mappedStatus: "pending" | "approved" | "rejected" = "pending";
+  if (["approved", "completed", "published", "ready"].includes(statusLower)) {
+    mappedStatus = "approved";
+  } else if (["rejected", "declined"].includes(statusLower)) {
+    mappedStatus = "rejected";
+  }
+
+  // Cues & Characters
+  const fallbackMock = MOCK_STUDIO_VIDEOS[item.id] || MOCK_STUDIO_VIDEOS["v1"];
+  const cues =
+    customCues && customCues.length > 0
+      ? customCues
+      : fallbackMock?.cues || MOCK_TRANSCRIPT_STUDIO_CUES;
+  const characterSpeakers =
+    customCharacters && customCharacters.length > 0
+      ? customCharacters
+      : fallbackMock?.characterSpeakers || MOCK_TRANSCRIPT_STUDIO_CHARACTERS;
+
+  return {
+    id: item.id,
+    title: item.title || "Video chưa đặt tiêu đề",
+    description: item.description || fallbackMock?.description || "Video học tiếng Nhật",
+    japaneseSnippet: fallbackMock?.japaneseSnippet || "第1課。初回訪問の挨拶。どうぞよろしくお願いいたします。",
+    category: validCategory,
+    proficiency: ((item as any).proficiency || fallbackMock?.proficiency || "N5") as any,
+    status: mappedStatus,
+    thumbnailUrl: thumbnail,
+    durationSeconds: durSecs || fallbackMock?.durationSeconds || 97,
+    durationFormatted: durStr,
+    src: finalVideoUrl,
+    asrConfidence: fallbackMock?.asrConfidence || 98.6,
+    syncLatencyMs: fallbackMock?.syncLatencyMs || 14,
+    uploaderName: item.learner?.fullName || fallbackMock?.uploaderName || "Học viên",
+    uploaderEmail: item.learner?.email || fallbackMock?.uploaderEmail || "learner@rakushu.edu.vn",
+    uploaderRole: item.learner ? "Video Học viên (Learner)" : fallbackMock?.uploaderRole || "Video Tuyển chọn",
+    uploaderAvatar: fallbackMock?.uploaderAvatar || "",
+    sourceOrigin:
+      item.sourceType === "ImportedFromExternal" || item.sourceUrl
+        ? "Trích xuất từ đường dẫn URL (External)"
+        : "Tải lên tệp cục bộ (Local MP4 Upload)",
+    videoType: item.learner ? "Learner" : "Curated",
+    seriesName: item.series?.name || fallbackMock?.seriesName || undefined,
+    viewsCount: fallbackMock?.viewsCount || 1420,
+    submittedAt: item.createdAt
+      ? new Date(item.createdAt).toLocaleDateString("vi-VN")
+      : fallbackMock?.submittedAt || "Gần đây",
+    cues,
+    characterSpeakers,
+    imitationStatus: fallbackMock?.imitationStatus || "ready",
+    mediaMetadata: fallbackMock?.mediaMetadata || DEFAULT_MEDIA_METADATA,
+    policyInfo: fallbackMock?.policyInfo || DEFAULT_POLICY_INFO,
+    linguisticMetrics: fallbackMock?.linguisticMetrics,
+    timelineSteps: fallbackMock?.timelineSteps,
+  };
+}
 
 // ─── Main Subtitle Studio Component ──────────────────────────────────────────
 
@@ -65,7 +187,6 @@ function CuratorStudioWorkspaceContent() {
   const [volume, setVolume] = useState(0.85);
   const [isMuted, setIsMuted] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1.0);
-  const [showSubtitleOverlay, setShowSubtitleOverlay] = useState(true);
 
   // Single Replay mechanism (DESIGN.md standard: play current cue once and stop)
   const [singleReplayCueId, setSingleReplayCueId] = useState<string | null>(null);
@@ -139,7 +260,6 @@ function CuratorStudioWorkspaceContent() {
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -211,22 +331,100 @@ function CuratorStudioWorkspaceContent() {
   // ─── Initialize Data ────────────────────────────────────────────────────────
 
   useEffect(() => {
+    let isMounted = true;
     setLoading(true);
     setLoadError(false);
-    const timer = setTimeout(() => {
-      const v = MOCK_STUDIO_VIDEOS[videoId] || MOCK_STUDIO_VIDEOS["v1"];
-      if (v) {
-        setVideo(v);
-        setCues(v.cues);
-        setCharacters(v.characterSpeakers || []);
-        setDuration(v.durationSeconds);
+
+    async function fetchVideo() {
+      try {
+        // 1. Gọi đồng thời:
+        // - GET /api/videos/{id}
+        // - GET /api/videos/{id}/transcript/detail
+        const [videoRes, transcriptRes] = await Promise.allSettled([
+          videoApi.getVideoById(videoId),
+          videoApi.getVideoTranscriptDetail(videoId),
+        ]);
+
+        if (!isMounted) return;
+
+        let apiVideo: LearnerVideoItem | null = null;
+        if (videoRes.status === "fulfilled" && videoRes.value?.id) {
+          apiVideo = videoRes.value;
+        }
+
+        let realCues: SubtitleCue[] | undefined = undefined;
+        let realCharacters: CharacterSpeaker[] | undefined = undefined;
+
+        if (transcriptRes.status === "fulfilled" && transcriptRes.value) {
+          const val = transcriptRes.value;
+          const rawItems = Array.isArray(val.items)
+            ? val.items
+            : Array.isArray(val)
+            ? (val as any[])
+            : [];
+
+          if (rawItems.length > 0) {
+            const normalizedItems = rawItems.map(normalizeSegmentItem);
+            realCues = buildStudioCuesFromTranscript(normalizedItems);
+            realCharacters = buildStudioCharactersFromTranscript(normalizedItems);
+          }
+        }
+
+        // Nếu có video từ backend API
+        if (apiVideo) {
+          const studioVideo = mapLearnerVideoToStudioVideo(apiVideo, realCues, realCharacters);
+          setVideo(studioVideo);
+          setCues(studioVideo.cues);
+          setCharacters(studioVideo.characterSpeakers || []);
+          setDuration(studioVideo.durationSeconds);
+          setLoading(false);
+          return;
+        }
+
+        // Hoặc nếu có transcript từ API nhưng video chưa có trong DB (ví dụ ID kiểm thử)
+        if (realCues && realCues.length > 0) {
+          const fallbackVideo = MOCK_STUDIO_VIDEOS[videoId] || MOCK_STUDIO_VIDEOS["v1"];
+          if (fallbackVideo) {
+            const mergedVideo: StudioVideo = {
+              ...fallbackVideo,
+              cues: realCues,
+              characterSpeakers: realCharacters || fallbackVideo.characterSpeakers,
+            };
+            setVideo(mergedVideo);
+            setCues(realCues);
+            setCharacters(realCharacters || fallbackVideo.characterSpeakers || []);
+            setDuration(fallbackVideo.durationSeconds);
+            setLoading(false);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn(
+          `[CuratorStudio] Lỗi khi nạp dữ liệu từ backend cho video ${videoId}:`,
+          err
+        );
+      }
+
+      if (!isMounted) return;
+
+      // 2. Fallback nếu API offline hoặc videoId mock ("v1", "v2"...)
+      const fallbackVideo = MOCK_STUDIO_VIDEOS[videoId] || MOCK_STUDIO_VIDEOS["v1"];
+      if (fallbackVideo) {
+        setVideo(fallbackVideo);
+        setCues(fallbackVideo.cues);
+        setCharacters(fallbackVideo.characterSpeakers || []);
+        setDuration(fallbackVideo.durationSeconds);
       } else {
         setLoadError(true);
       }
       setLoading(false);
-    }, 280);
+    }
 
-    return () => clearTimeout(timer);
+    fetchVideo();
+
+    return () => {
+      isMounted = false;
+    };
   }, [videoId]);
 
   // Handle timestamp query param
@@ -358,15 +556,6 @@ function CuratorStudioWorkspaceContent() {
     const clamped = Math.max(0, Math.min(seconds, duration));
     v.currentTime = clamped;
     setCurrentTime(clamped);
-  };
-
-  const handleWaveformClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas || duration <= 0) return;
-    const rect = canvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const targetSeconds = (clickX / rect.width) * duration;
-    seekTo(targetSeconds);
   };
 
   const handleReplaySingle = (cue: SubtitleCue) => {
@@ -527,11 +716,46 @@ function CuratorStudioWorkspaceContent() {
     showToast("Đã lưu cập nhật nội dung phụ đề!");
   };
 
-  const handleStartStepEdit = (cue: SubtitleCue, seq: number) => {
+  const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
     setStepEditingCue(cue);
     setStepEditingCueIndex(seq);
     setActiveStudioTab("edit-stepper");
     showToast(`📝 Chuyển sang biên tập từng bước cho phân đoạn #${seq}!`);
+
+    // Gắn API GET /api/videos/{videoId}/transcript/segments/{segmentId}
+    if (cue.id && videoId) {
+      try {
+        const seg = await videoApi.getVideoTranscriptSegment(videoId, cue.id);
+        if (seg) {
+          const freshCues = buildStudioCuesFromTranscript([seg]);
+          if (freshCues.length > 0) {
+            const freshCue = freshCues[0];
+            setStepEditingCue(freshCue);
+            setCues((prev) => prev.map((c) => (c.id === cue.id ? freshCue : c)));
+          }
+        }
+      } catch (err) {
+        console.warn(`[handleStartStepEdit] Không thể tải chi tiết phân đoạn ${cue.id} từ API:`, err);
+      }
+    }
+  };
+
+  const handleInspectBunsetsu = async (cue: SubtitleCue) => {
+    setInspectorCue(cue);
+    // Gắn API GET /api/videos/{videoId}/transcript/segments/{segmentId} để tải chi tiết phân tích ngữ pháp mới nhất
+    if (cue.id && videoId) {
+      try {
+        const seg = await videoApi.getVideoTranscriptSegment(videoId, cue.id);
+        if (seg) {
+          const freshCues = buildStudioCuesFromTranscript([seg]);
+          if (freshCues.length > 0) {
+            setInspectorCue(freshCues[0]);
+          }
+        }
+      } catch (err) {
+        console.warn(`[handleInspectBunsetsu] Không thể tải chi tiết phân đoạn ${cue.id} từ API:`, err);
+      }
+    }
   };
 
   const handleSaveStepEditCue = (updatedCue: SubtitleCue) => {
@@ -1032,6 +1256,19 @@ function CuratorStudioWorkspaceContent() {
     [cues, activeCueId]
   );
 
+  const displayCue = useMemo(() => {
+    if (activeCue) return activeCue;
+    if (cues.length === 0) return null;
+    const pastCues = cues.filter((c) => c.startTime <= currentTime);
+    if (pastCues.length > 0) return pastCues[pastCues.length - 1];
+    return cues[0];
+  }, [cues, activeCue, currentTime]);
+
+  const displaySpeaker = useMemo(() => {
+    if (!displayCue?.speakerId) return undefined;
+    return characters.find((c) => c.id === displayCue.speakerId);
+  }, [characters, displayCue]);
+
   // ─── Render: Loading State ──────────────────────────────────────────────────
 
   if (loading) {
@@ -1064,7 +1301,7 @@ function CuratorStudioWorkspaceContent() {
   }
 
   return (
-    <div className="w-full space-y-5 text-slate-800 dark:text-slate-100">
+    <div className="w-full space-y-3.5 text-slate-800 dark:text-slate-100">
       {/* ── Toast Feedback ── */}
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 border border-white/20 pointer-events-auto">
@@ -1089,13 +1326,16 @@ function CuratorStudioWorkspaceContent() {
       <div
         id="studio-workspace"
         ref={studioWorkspaceRef}
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
       >
         {/* ══════════════════════════════════════════════════════════════════════
             LEFT COLUMN: Cinema Player + Interactive Waveform (7 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
-        <div ref={leftColumnRef} className="lg:col-span-7 space-y-4 flex flex-col">
-          {/* 1. Cinema Player Component */}
+        <div ref={leftColumnRef} className="lg:col-span-7 space-y-3.5 flex flex-col">
+          {/* 1. Video & Learner Information Card (Aligned horizontally with right column) */}
+          <VideoLearnerInfoCard video={video} />
+
+          {/* 2. Cinema Player Component */}
           <CinemaPlayer
             videoRef={videoRef}
             video={video}
@@ -1105,7 +1345,6 @@ function CuratorStudioWorkspaceContent() {
             volume={volume}
             isMuted={isMuted}
             playbackRate={playbackRate}
-            showSubtitleOverlay={showSubtitleOverlay}
             singleReplayCueId={singleReplayCueId}
             activeCue={activeCue}
             onTogglePlay={togglePlay}
@@ -1126,20 +1365,15 @@ function CuratorStudioWorkspaceContent() {
             onToggleMute={toggleMute}
             onVolumeChange={handleVolumeChange}
             onChangePlaybackRate={changePlaybackRate}
-            onToggleSubtitleOverlay={() => setShowSubtitleOverlay(!showSubtitleOverlay)}
           />
 
-          {/* 2. Interactive Audio Waveform Canvas Component */}
-          <AudioWaveformCanvas
-            canvasRef={canvasRef}
-            duration={duration}
-            currentTime={currentTime}
-            cues={cues}
-            activeCueId={activeCueId}
-            onWaveformClick={handleWaveformClick}
+          {/* 3. Interactive Subtitle Display (Learner style, replaces waveform) */}
+          <CuratorSubtitleDisplay
+            currentCue={displayCue}
+            speaker={displaySpeaker}
           />
 
-          {/* 3. Keyboard Shortcut Guide Component */}
+          {/* 4. Keyboard Shortcut Guide Component */}
           <KeyboardShortcutGuide />
         </div>
 
@@ -1147,7 +1381,7 @@ function CuratorStudioWorkspaceContent() {
             RIGHT COLUMN: Subtitle Cue Studio List & Bunsetsu Actions (5 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
         <div
-          className="lg:col-span-5 flex flex-col space-y-3 min-h-0 w-full"
+          className="lg:col-span-5 flex flex-col space-y-2.5 min-h-0 w-full"
           style={leftColumnHeight ? { height: `${leftColumnHeight}px`, maxHeight: `${leftColumnHeight}px` } : undefined}
         >
           {/* ── Studio Right Column Tab Bar: Danh sách vs Chỉnh sửa từng bước (Trên Card Nhân vật) ── */}
@@ -1237,7 +1471,7 @@ function CuratorStudioWorkspaceContent() {
                 onSaveEditCue={saveEditCue}
                 onChangeEditedText={setEditedText}
                 onChangeEditedMeaning={setEditedMeaning}
-                onInspectBunsetsu={(cue) => setInspectorCue(cue)}
+                onInspectBunsetsu={handleInspectBunsetsu}
                 onOpenPinOov={handleOpenPinOov}
                 onEditKuromojiCue={(cue, seq) => handleStartStepEdit(cue, seq)}
                 onInsertAfter={(cueId, seq) => {
@@ -1264,6 +1498,7 @@ function CuratorStudioWorkspaceContent() {
                 cue={stepEditingCue}
                 cueIndex={stepEditingCueIndex}
                 totalCues={cues.length}
+                allCues={cues}
                 characters={characters}
                 currentVideoTime={currentTime}
                 onSeekTo={seekTo}

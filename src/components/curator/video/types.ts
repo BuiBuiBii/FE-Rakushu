@@ -11,7 +11,7 @@ import { normalizeSegmentItem } from "@/services/curator-transcript-service";
 import { secondsToTimeSpan } from "@/services/kuromoji-service";
 import mockTranscriptsData from "@/data/mock-transcripts.json";
 
-export type { CharacterSpeaker, ImitationReadinessStatus };
+export type { CharacterSpeaker, ImitationReadinessStatus, TranscriptItem, TranscriptLineDetail };
 
 // ─── Data Contracts ──────────────────────────────────────────────────────────
 

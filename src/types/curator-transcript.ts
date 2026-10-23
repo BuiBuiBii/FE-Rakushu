@@ -163,3 +163,6 @@ export interface TranscriptDetailResponse {
   hasNextPage?: boolean;
   hasPreviousPage?: boolean;
 }
+
+export type TranscriptSegmentDetailDto = TranscriptLineDetail;
+

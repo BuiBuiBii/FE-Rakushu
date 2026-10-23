@@ -160,6 +160,14 @@ export function redistributeTimestampsEvenly(
 }
 
 /**
+ * Kiểm tra xem chuỗi có chứa ít nhất một ký tự chữ Nhật (Kanji, Hiragana, Katakana) hay không
+ */
+export function isJapaneseText(text: string | null | undefined): boolean {
+  if (!text || typeof text !== "string") return false;
+  return /[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9faf\u3400-\u4dbf\u31f0-\u31ff\uff66-\uff9f]/.test(text);
+}
+
+/**
  * Gọi Kuromoji API endpoint để phân rã câu tiếng Nhật thành các token & items
  */
 export async function tokenizeJapaneseSegment(
@@ -167,6 +175,12 @@ export async function tokenizeJapaneseSegment(
   segmentStartTime: string,
   segmentEndTime: string
 ): Promise<TokenizeSegmentResult> {
+  if (!isJapaneseText(text)) {
+    throw new Error(
+      "Văn bản không phải là chữ Nhật. Kuromoji chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
+    );
+  }
+
   try {
     const res = await fetch("/api/curator/tokenize", {
       method: "POST",

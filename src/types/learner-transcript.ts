@@ -36,19 +36,22 @@ export interface LearnerSubtitle {
   text: string;
 }
 
-export interface LearnerTranscriptLine {
+export interface TranscriptSegmentBasicDto {
   id: string;
   sequence: number;
   startTime: string; // TimeSpan format: "00:00:01.1490000"
   endTime: string; // TimeSpan format: "00:00:01.7500000"
-  speaker: LearnerSpeaker;
+  speaker?: LearnerSpeaker | null;
+  transcriptSpeaker?: LearnerSpeaker | null;
   text: string;
-  subtitle: LearnerSubtitle | null;
-  learningUnits: LearnerLearningUnit[];
+  subtitle?: LearnerSubtitle | null;
+  learningUnits?: LearnerLearningUnit[];
 }
 
-export interface LearnerTranscriptResponse {
-  items: LearnerTranscriptLine[];
+export type LearnerTranscriptLine = TranscriptSegmentBasicDto;
+
+export interface TranscriptSegmentBasicDtoPaginatedList {
+  items: TranscriptSegmentBasicDto[];
   pageNumber: number;
   pageSize?: number;
   totalPages: number;
@@ -56,6 +59,8 @@ export interface LearnerTranscriptResponse {
   hasPreviousPage: boolean;
   hasNextPage: boolean;
 }
+
+export type LearnerTranscriptResponse = TranscriptSegmentBasicDtoPaginatedList;
 
 /**
  * Cấu trúc trả về trực tiếp từ endpoint:
