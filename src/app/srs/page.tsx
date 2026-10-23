@@ -58,7 +58,10 @@ function wordMatchesQuery(w: SavedSrsWord, rawQuery: string): boolean {
   }
 
   // 2. Romaji match
-  if (w.romaji.toLowerCase().includes(qRaw) || normalizeSearchText(w.romaji).includes(q)) {
+  if (
+    w.romaji &&
+    (w.romaji.toLowerCase().includes(qRaw) || normalizeSearchText(w.romaji).includes(q))
+  ) {
     return true;
   }
 
@@ -70,20 +73,25 @@ function wordMatchesQuery(w: SavedSrsWord, rawQuery: string): boolean {
     return true;
   }
 
-  // 4. Tags match (e.g. N5, N4, N3, N2, N1, Anime, Từ lóng, etc.)
+  // 4. Tags match (chỉ so khớp tag nội dung thật, bỏ qua tag hệ thống "SRS" hoặc "Ôn X lần")
   if (
+    w.tags &&
     w.tags.some(
       (tag) =>
-        tag.toLowerCase().includes(qRaw) || normalizeSearchText(tag).includes(q)
+        tag !== "SRS" &&
+        !tag.startsWith("Ôn ") &&
+        (tag.toLowerCase().includes(qRaw) || normalizeSearchText(tag).includes(q))
     )
   ) {
     return true;
   }
 
-  // 5. Video title match (e.g. Jujutsu Kaisen, Frieren, etc.)
+  // 5. Video title match (chỉ so khớp tên video thật, bỏ qua placeholder "Từ vựng SRS")
   if (
-    w.videoTitle.toLowerCase().includes(qRaw) ||
-    normalizeSearchText(w.videoTitle).includes(q)
+    w.videoTitle &&
+    w.videoTitle !== "Từ vựng SRS" &&
+    (w.videoTitle.toLowerCase().includes(qRaw) ||
+      normalizeSearchText(w.videoTitle).includes(q))
   ) {
     return true;
   }
@@ -175,11 +183,15 @@ export default function SrsUnifiedHubPage() {
 
       setWords(mappedWords);
 
-      // Mặc định chọn trước các từ đến hạn, nếu không có từ đến hạn thì chọn tất cả
+      // Mặc định chọn trước các từ đến hạn, nếu không có từ đến hạn thì chuyển sang tab "all" và không ép chọn toàn bộ
       const initialSelected = mappedWords.filter((w) => w.isDue).map((w) => w.id);
-      setSelectedWordIds(
-        initialSelected.length > 0 ? initialSelected : mappedWords.map((w) => w.id)
-      );
+      if (initialSelected.length > 0) {
+        setSelectedWordIds(initialSelected);
+        setActiveTab("due");
+      } else {
+        setSelectedWordIds([]);
+        setActiveTab("all");
+      }
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
       setLoadError(
@@ -189,7 +201,9 @@ export default function SrsUnifiedHubPage() {
       );
       // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
       setWords(MOCK_SAVED_SRS_WORDS);
-      setSelectedWordIds(MOCK_SAVED_SRS_WORDS.filter((w) => w.isDue).map((w) => w.id));
+      const mockDue = MOCK_SAVED_SRS_WORDS.filter((w) => w.isDue).map((w) => w.id);
+      setSelectedWordIds(mockDue.length > 0 ? mockDue : []);
+      setActiveTab(mockDue.length > 0 ? "due" : "all");
     } finally {
       setIsLoading(false);
     }
@@ -293,67 +307,6 @@ export default function SrsUnifiedHubPage() {
     [router]
   );
 
-  // Selected category group inside the expanded Quiz Card (No circles, direct 2 choices)
-  const [selectedQuizGroupKey, setSelectedQuizGroupKey] = useState<string>("all");
-
-  // Resolved word group based on selected category in Quiz
-  const currentQuizGroup = useMemo(() => {
-    switch (selectedQuizGroupKey) {
-      case "dueToday":
-        return { id: "dueToday", title: "Đến hạn", words: statusGroups.dueToday };
-      case "overdue":
-        return { id: "overdue", title: "Quá hạn", words: statusGroups.overdue };
-      case "weak":
-        return { id: "weak", title: "Trí nhớ yếu", words: statusGroups.weak };
-      case "learning":
-        return { id: "learning", title: "Đang học", words: statusGroups.learning };
-      case "mastered":
-        return { id: "mastered", title: "Đã thuộc", words: statusGroups.mastered };
-      case "recent":
-        return { id: "recent", title: "Mới lưu", words: statusGroups.recent };
-      case "all":
-      default:
-        return { id: "all", title: "Tất cả từ vựng", words: statusGroups.all };
-    }
-  }, [selectedQuizGroupKey, statusGroups]);
-
-  // Launch Exam mode (Làm Quiz) directly from card
-  const handleStartExamMode = useCallback(
-    (groupWords: SavedSrsWord[], statusKey: string, statusTitle: string) => {
-      const targetWords = groupWords.length > 0 ? groupWords : words;
-      const ids = targetWords.map((w) => w.id).join(",");
-      const params = new URLSearchParams();
-      params.set("words", ids);
-      params.set("mode", "exam");
-      params.set("status", statusKey);
-      params.set("title", statusTitle);
-      router.push(`/srs/quiz?${params.toString()}`);
-    },
-    [words, router]
-  );
-
-  // Launch Practice mode (Ôn Quiz) directly from card
-  const handleStartPracticeMode = useCallback(
-    (
-      groupWords: SavedSrsWord[],
-      statusKey: string,
-      statusTitle: string,
-      feedbackType: "instant" | "end"
-    ) => {
-      const targetWords = groupWords.length > 0 ? groupWords : words;
-      const ids = targetWords.map((w) => w.id).join(",");
-      const params = new URLSearchParams();
-      params.set("words", ids);
-      params.set("mode", "practice");
-      params.set("feedback", feedbackType);
-      params.set("status", statusKey);
-      params.set("title", statusTitle);
-      router.push(`/srs/quiz?${params.toString()}`);
-    },
-    [words, router]
-  );
-
-
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
     const total = words.length;
@@ -372,8 +325,17 @@ export default function SrsUnifiedHubPage() {
 
   // Filter words according to active tab and search query with cross-tab detection
   const { filteredWords, allTabMatchCount } = useMemo(() => {
-    let tabWords = words;
+    // Nếu người dùng đang gõ tìm kiếm: Tìm kiếm thông minh trên toàn bộ từ vựng
+    if (searchQuery.trim()) {
+      const searchMatches = words.filter((w) => wordMatchesQuery(w, searchQuery));
+      return {
+        filteredWords: searchMatches,
+        allTabMatchCount: searchMatches.length,
+      };
+    }
 
+    // Nếu không gõ tìm kiếm: Lọc theo tab danh mục đang chọn
+    let tabWords = words;
     if (activeTab === "due") {
       tabWords = words.filter((w) => w.isDue);
     } else if (activeTab === "weak") {
@@ -386,18 +348,103 @@ export default function SrsUnifiedHubPage() {
       tabWords = words.slice(0, 8);
     }
 
-    if (!searchQuery.trim()) {
-      return { filteredWords: tabWords, allTabMatchCount: 0 };
-    }
-
-    const filtered = tabWords.filter((w) => wordMatchesQuery(w, searchQuery));
-    const allMatches = words.filter((w) => wordMatchesQuery(w, searchQuery));
-
     return {
-      filteredWords: filtered,
-      allTabMatchCount: allMatches.length,
+      filteredWords: tabWords,
+      allTabMatchCount: words.length,
     };
   }, [words, activeTab, searchQuery]);
+
+  // Selected category group inside the expanded Quiz Card (No circles, direct 2 choices)
+  const [selectedQuizGroupKey, setSelectedQuizGroupKey] = useState<string>("all");
+
+  // Resolved word group based on selected category in Quiz
+  const currentQuizGroup = useMemo(() => {
+    // Nếu học viên đã tích chọn từ vựng cụ thể, nhóm bài thi LUÔN LÀ các từ đã chọn!
+    if (selectedWordIds.length > 0) {
+      const selectedWords = words.filter((w) => selectedWordIds.includes(w.id));
+      return {
+        id: "custom",
+        title: `Đã chọn (${selectedWords.length} từ)`,
+        words: selectedWords,
+      };
+    }
+
+    switch (selectedQuizGroupKey) {
+      case "dueToday":
+        return { id: "dueToday", title: "Đến hạn", words: statusGroups.dueToday };
+      case "overdue":
+        return { id: "overdue", title: "Quá hạn", words: statusGroups.overdue };
+      case "weak":
+        return { id: "weak", title: "Trí nhớ yếu", words: statusGroups.weak };
+      case "learning":
+        return { id: "learning", title: "Đang học", words: statusGroups.learning };
+      case "mastered":
+        return { id: "mastered", title: "Đã thuộc", words: statusGroups.mastered };
+      case "recent":
+        return { id: "recent", title: "Mới lưu", words: statusGroups.recent };
+      case "all":
+      default:
+        return { id: "all", title: "Tất cả từ vựng", words: statusGroups.all };
+    }
+  }, [selectedQuizGroupKey, selectedWordIds, statusGroups, words]);
+
+  // Launch Exam mode (Làm Quiz) directly from card
+  const handleStartExamMode = useCallback(
+    (groupWords: SavedSrsWord[], statusKey: string, statusTitle: string) => {
+      // ƯU TIÊN 1: Nếu người dùng đã tích chọn từ cụ thể trên bảng -> Luôn lấy đúng các từ đã tích chọn!
+      let targetWords: SavedSrsWord[] = [];
+      if (selectedWordIds.length > 0) {
+        targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+      } else if (groupWords && groupWords.length > 0) {
+        targetWords = groupWords;
+      } else if (filteredWords.length > 0) {
+        targetWords = filteredWords;
+      } else {
+        targetWords = words;
+      }
+
+      const ids = targetWords.map((w) => w.id).join(",");
+      const params = new URLSearchParams();
+      params.set("words", ids);
+      params.set("mode", "exam");
+      params.set("status", statusKey);
+      params.set("title", statusTitle);
+      router.push(`/srs/quiz?${params.toString()}`);
+    },
+    [words, selectedWordIds, filteredWords, router]
+  );
+
+  // Launch Practice mode (Ôn Quiz) directly from card
+  const handleStartPracticeMode = useCallback(
+    (
+      groupWords: SavedSrsWord[],
+      statusKey: string,
+      statusTitle: string,
+      feedbackType: "instant" | "end"
+    ) => {
+      // ƯU TIÊN 1: Nếu người dùng đã tích chọn từ cụ thể trên bảng -> Luôn lấy đúng các từ đã tích chọn!
+      let targetWords: SavedSrsWord[] = [];
+      if (selectedWordIds.length > 0) {
+        targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+      } else if (groupWords && groupWords.length > 0) {
+        targetWords = groupWords;
+      } else if (filteredWords.length > 0) {
+        targetWords = filteredWords;
+      } else {
+        targetWords = words;
+      }
+
+      const ids = targetWords.map((w) => w.id).join(",");
+      const params = new URLSearchParams();
+      params.set("words", ids);
+      params.set("mode", "practice");
+      params.set("feedback", feedbackType);
+      params.set("status", statusKey);
+      params.set("title", statusTitle);
+      router.push(`/srs/quiz?${params.toString()}`);
+    },
+    [words, selectedWordIds, filteredWords, router]
+  );
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -409,7 +456,7 @@ export default function SrsUnifiedHubPage() {
   // Quick preset: Select all currently filtered words
   const handleSelectFiltered = useCallback(() => {
     const filteredIds = filteredWords.map((w) => w.id);
-    setSelectedWordIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+    setSelectedWordIds(filteredIds);
   }, [filteredWords]);
 
   // Quick preset: Select due words only
@@ -431,17 +478,21 @@ export default function SrsUnifiedHubPage() {
 
   // Navigate to Flashcards Studio
   const handleStartFlashcards = useCallback(() => {
-    const targetIds = selectedWordIds.length > 0
-      ? selectedWordIds
-      : words.filter((w) => w.isDue).map((w) => w.id);
-    
-    if (targetIds.length === 0 && words.length > 0) {
-      // If nothing is due and nothing selected, take all words
+    let targetWords: SavedSrsWord[] = [];
+    if (selectedWordIds.length > 0) {
+      targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+    } else if (filteredWords.length > 0) {
+      targetWords = filteredWords;
+    } else {
+      targetWords = words;
+    }
+
+    if (targetWords.length === 0) {
       router.push(`/srs/flashcards`);
       return;
     }
-    router.push(`/srs/flashcards?words=${targetIds.join(",")}`);
-  }, [selectedWordIds, words, router]);
+    router.push(`/srs/flashcards?words=${targetWords.map((w) => w.id).join(",")}`);
+  }, [selectedWordIds, filteredWords, words, router]);
 
   // Open Quiz Card in expanded mode to choose between Làm Quiz and Ôn Quiz
   const handleStartQuiz = useCallback(() => {
@@ -450,7 +501,12 @@ export default function SrsUnifiedHubPage() {
     scrollToCardCenter(quizCardRef.current);
   }, [scrollToCardCenter]);
 
-  const activeCount = selectedWordIds.length > 0 ? selectedWordIds.length : stats.dueCount;
+  const activeCount =
+    selectedWordIds.length > 0
+      ? selectedWordIds.length
+      : stats.dueCount > 0
+      ? stats.dueCount
+      : filteredWords.length;
 
   return (
     <div className="space-y-8 pb-24 pt-2 animate-in fade-in duration-300 max-w-7xl mx-auto px-4 sm:px-6">
