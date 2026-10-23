@@ -785,17 +785,23 @@ export default function SrsUnifiedHubPage() {
                     <span className="col-span-5">
                       Từ vựng &amp; Phiên âm ({filteredWords.length})
                     </span>
-                    <span className="col-span-4 text-center">
+                    <span className="col-span-3 text-center">
                       Nguồn trích dẫn Video
                     </span>
-                    <span className="col-span-3 text-right">
-                      Trạng thái SM-2
+                    <span className="col-span-3 text-center">
+                      Trạng thái
+                    </span>
+                    <span className="col-span-1 text-center">
+                      Phát âm
                     </span>
                   </div>
 
                   <div className="flex lg:hidden items-center justify-between px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                     <span>Từ vựng &amp; Phiên âm ({filteredWords.length})</span>
-                    <span>Trạng thái</span>
+                    <div className="flex items-center gap-4">
+                      <span>Trạng thái</span>
+                      <span>Nghe</span>
+                    </div>
                   </div>
 
                   <div className="space-y-1.5">
