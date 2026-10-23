@@ -816,24 +816,6 @@ export default function SrsUnifiedHubPage() {
 
         {/* Permanent Word List Content Area (Luôn mở cố định) */}
         <div className="p-4 sm:p-6 space-y-4">
-          {/* Cảnh báo khi người dùng chọn dưới 2 từ vựng để làm Quiz */}
-          {quizWarning && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2 animate-in fade-in duration-200 shadow-xs">
-              <div className="flex items-center gap-2.5">
-                <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
-                <span>{quizWarning}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setQuizWarning(null)}
-                className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-500 transition-colors"
-                title="Đóng thông báo"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
           {/* Filter Toolbar */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -1298,6 +1280,40 @@ export default function SrsUnifiedHubPage() {
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── Floating Toast Notification (Render bằng Portal vào document.body, nổi bật ở giữa màn hình) ── */}
+      {isMounted && quizWarning && createPortal(
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed top-6 left-1/2 -translate-x-1/2 z-[99999] w-[92vw] max-w-lg animate-in fade-in slide-in-from-top-6 duration-300 ease-out pointer-events-auto"
+        >
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-2 border-rose-400 dark:border-rose-500/80 shadow-2xl shadow-rose-950/20 rounded-2xl p-4 sm:p-4.5 flex items-start sm:items-center justify-between gap-3.5">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 shadow-2xs">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Thông báo ôn tập SRS
+                </p>
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-snug">
+                  {quizWarning}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setQuizWarning(null)}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+              title="Đóng thông báo"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>,
         document.body
