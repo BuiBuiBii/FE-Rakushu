@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { srsApi } from "@/api/srs.api";
-import { SrsCardDto } from "@/types/srs-api";
+import { SrsCardDto, QuizAttemptDto } from "@/types/srs-api";
 import { getAccessToken } from "@/api/axios-client";
 import {
   Loader2,
@@ -17,11 +17,14 @@ import {
   Clock,
   ArrowRight,
   Sparkles,
+  HelpCircle,
+  Check,
+  BrainCircuit,
 } from "lucide-react";
 
 type EndpointMode = "due" | "active";
 
-export default function SrsApiStep1DemoPage() {
+export default function SrsApiInteractivePlaygroundPage() {
   const [mode, setMode] = useState<EndpointMode>("due");
   const [cards, setCards] = useState<SrsCardDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -31,29 +34,34 @@ export default function SrsApiStep1DemoPage() {
   const [rawResponse, setRawResponse] = useState<any>(null);
   const [hasToken, setHasToken] = useState<boolean>(true);
 
-  // 1. Kiểm tra xem trong máy đã có Token đăng nhập hay chưa
+  // States cho API Số 2: Tạo Quiz (createQuizAttempt)
+  const [quizAttempt, setQuizAttempt] = useState<QuizAttemptDto | null>(null);
+  const [isCreatingQuiz, setIsCreatingQuiz] = useState<boolean>(false);
+  const [quizErrorMessage, setQuizErrorMessage] = useState<string | null>(null);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
+
+  // 1. Kiểm tra Token
   useEffect(() => {
     const token = getAccessToken();
     setHasToken(Boolean(token));
   }, []);
 
-  // 2. Hàm thực thi gọi API và bắt trọn mọi tình huống lỗi (Handle Error)
+  // 2. Gọi API Số 1: Lấy danh sách thẻ
   const executeApiCall = useCallback(async (selectedMode: EndpointMode) => {
     setIsLoading(true);
     setErrorMessage(null);
     setStatusCode(null);
     setResponseTimeMs(null);
-    setRawResponse(null);
+    setQuizAttempt(null);
+    setSelectedAnswers({});
 
     const startTime = performance.now();
 
     try {
       let data: SrsCardDto[];
       if (selectedMode === "due") {
-        // Gọi API 1: Thẻ đến hạn
         data = await srsApi.getDueCards();
       } else {
-        // Gọi API 2: Toàn bộ thẻ active
         data = await srsApi.getActiveCards();
       }
 
@@ -70,16 +78,9 @@ export default function SrsApiStep1DemoPage() {
       setStatusCode(status || 0);
       setRawResponse(err?.response?.data || { error: err.message });
 
-      // ========================================================
-      // XỬ LÝ TỪNG LOẠI LỖI CỤ THỂ (HANDLE ERROR)
-      // ========================================================
       if (status === 401) {
         setErrorMessage(
-          "Lỗi 401 (Chưa xác thực): Bạn chưa đăng nhập hoặc Token đã hết hạn. Hãy đăng nhập để lấy Token mới."
-        );
-      } else if (status === 404) {
-        setErrorMessage(
-          "Lỗi 404 (Không tìm thấy): Đường dẫn API hoặc tài nguyên thẻ SRS không tồn tại."
+          "Lỗi 401 (Chưa xác thực): Bạn chưa đăng nhập hoặc Token đã hết hạn."
         );
       } else if (status === 503) {
         setErrorMessage(
@@ -99,28 +100,77 @@ export default function SrsApiStep1DemoPage() {
     }
   }, []);
 
-  // Tự động gọi API khi vừa tải trang hoặc khi đổi chế độ
   useEffect(() => {
     executeApiCall(mode);
   }, [mode, executeApiCall]);
+
+  // 3. Gọi API Số 2: Tạo đề thi Quiz trắc nghiệm (POST /api/srs/quiz-attempts)
+  const handleCreateQuiz = async () => {
+    if (cards.length === 0) return;
+
+    setIsCreatingQuiz(true);
+    setQuizErrorMessage(null);
+
+    const startTime = performance.now();
+
+    try {
+      // Đóng gói chiếc túi payload:
+      const payload = {
+        cardIds: cards.map((c) => c.cardId),
+        attemptMode: mode === "due" ? "SrsReview" : "Practice",
+        questionFormat: "MC",
+      };
+
+      // Gửi túi payload qua hàm srsApi.createQuizAttempt:
+      const attempt = await srsApi.createQuizAttempt(payload);
+
+      const endTime = performance.now();
+      setResponseTimeMs(Math.round(endTime - startTime));
+      setStatusCode(200);
+      setQuizAttempt(attempt);
+      setRawResponse(attempt);
+    } catch (err: any) {
+      const endTime = performance.now();
+      setResponseTimeMs(Math.round(endTime - startTime));
+      const status = err?.response?.status;
+      setStatusCode(status || 0);
+      setRawResponse(err?.response?.data || { error: err.message });
+
+      setQuizErrorMessage(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Lỗi khi Backend AI sinh đề thi Quiz. Kiểm tra lại Backend!"
+      );
+    } finally {
+      setIsCreatingQuiz(false);
+    }
+  };
+
+  // Chọn đáp án thử nghiệm cho một câu hỏi
+  const handleSelectChoice = (itemId: string, choiceId: string) => {
+    setSelectedAnswers((prev) => ({
+      ...prev,
+      [itemId]: choiceId,
+    }));
+  };
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] p-4 sm:p-8 text-[#2D3436]">
       <div className="max-w-4xl mx-auto space-y-6">
         
-        {/* Tiêu đề & Giới thiệu */}
+        {/* Header */}
         <div className="bg-white border border-stone-200/80 rounded-2xl p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] mb-2">
                 <Sparkles className="w-3.5 h-3.5" />
-                Kiểm thử thực tế API Bước 1
+                Bàn Kiểm thử API SRS: Lấy Thẻ ➔ Tạo Đề Thi Quiz
               </div>
               <h1 className="text-2xl font-bold text-stone-900">
-                Thử nghiệm API Thẻ SRS ({mode === "due" ? "Cards Due" : "Cards Active"})
+                Thử nghiệm API Bước 2: Tạo Quiz (<code>POST /api/srs/quiz-attempts</code>)
               </h1>
               <p className="text-sm text-stone-500 mt-1">
-                Xem trực tiếp cách Frontend gọi Backend Docker, bắt lỗi và hiển thị 4 trạng thái giao diện.
+                Xem trực tiếp chiếc túi <code>payload</code> gửi đi và bộ đề thi trắc nghiệm AI sinh trả về.
               </p>
             </div>
 
@@ -132,9 +182,8 @@ export default function SrsApiStep1DemoPage() {
             </Link>
           </div>
 
-          {/* Thanh công cụ chọn API & Trạng thái Token */}
+          {/* Controls */}
           <div className="mt-6 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3">
-            {/* 2 Nút chuyển đổi qua lại giữa /due và /active */}
             <div className="inline-flex p-1 bg-stone-100 rounded-xl">
               <button
                 onClick={() => setMode("due")}
@@ -160,7 +209,6 @@ export default function SrsApiStep1DemoPage() {
               </button>
             </div>
 
-            {/* Trạng thái Token và nút Refresh */}
             <div className="flex items-center gap-3">
               <div
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
@@ -170,22 +218,22 @@ export default function SrsApiStep1DemoPage() {
                 }`}
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                {hasToken ? "Đã có Bearer Token" : "Chưa có Token (Sẽ bị 401)"}
+                {hasToken ? "Đã có Bearer Token" : "Chưa có Token (401)"}
               </div>
 
               <button
                 onClick={() => executeApiCall(mode)}
-                disabled={isLoading}
+                disabled={isLoading || isCreatingQuiz}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-[#5B8267] hover:bg-[#4A6B54] text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-                Gửi lại Request
+                Lấy lại thẻ
               </button>
             </div>
           </div>
         </div>
 
-        {/* Thanh trạng thái HTTP nhận được từ Server */}
+        {/* Status Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div className="bg-white p-3 rounded-xl border border-stone-200/80 shadow-sm">
             <span className="text-stone-400 block font-medium">HTTP Status</span>
@@ -210,145 +258,173 @@ export default function SrsApiStep1DemoPage() {
           </div>
 
           <div className="bg-white p-3 rounded-xl border border-stone-200/80 shadow-sm">
-            <span className="text-stone-400 block font-medium">Số thẻ trả về</span>
+            <span className="text-stone-400 block font-medium">Số thẻ nạp vào</span>
             <span className="text-base font-bold text-[#5B8267] mt-0.5 inline-block">
               {cards.length} thẻ
             </span>
           </div>
 
           <div className="bg-white p-3 rounded-xl border border-stone-200/80 shadow-sm">
-            <span className="text-stone-400 block font-medium">Trạng thái giao diện</span>
+            <span className="text-stone-400 block font-medium">Trạng thái Quiz</span>
             <span className="text-base font-bold text-stone-700 mt-0.5 inline-block">
-              {isLoading
-                ? "Đang tải (Loading)"
-                : errorMessage
-                ? "Báo lỗi (Error)"
-                : cards.length === 0
-                ? "Trống (Empty)"
-                : "Thành công (Success)"}
+              {isCreatingQuiz
+                ? "AI đang tạo đề..."
+                : quizAttempt
+                ? `Đã tạo (${quizAttempt.questions.length} câu)`
+                : "Chưa tạo"}
             </span>
           </div>
         </div>
 
-        {/* ======================================================== */}
-        {/* KHU VỰC HIỂN THỊ 4 TRẠNG THÁI GIAO DIỆN (UI STATES) */}
-        {/* ======================================================== */}
-        <div className="bg-white border border-stone-200/80 rounded-2xl p-6 shadow-sm min-h-[260px] flex flex-col justify-center">
-
-          {/* 1. TRẠNG THÁI LOADING */}
-          {isLoading && (
-            <div className="py-12 flex flex-col items-center justify-center text-stone-500 space-y-3">
-              <Loader2 className="w-8 h-8 animate-spin text-[#5B8267]" />
-              <p className="text-sm font-medium">Đang gửi request tới {mode === "due" ? "/cards/due" : "/cards/active"}...</p>
-              <p className="text-xs text-stone-400">Đợi máy chủ Docker phản hồi dữ liệu...</p>
+        {/* DANH SÁCH THẺ & NÚT BẤM GỬI PAYLOAD TẠO QUIZ */}
+        <div className="bg-white border border-stone-200/80 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-[#5B8267]" />
+              <h2 className="font-bold text-stone-900">
+                1. Dữ liệu thẻ từ vựng hiện có ({cards.length} thẻ)
+              </h2>
             </div>
-          )}
 
-          {/* 2. TRẠNG THÁI ERROR */}
-          {!isLoading && errorMessage && (
-            <div className="p-6 bg-red-50 border border-red-200 rounded-xl text-red-700 space-y-3 max-w-lg mx-auto w-full">
-              <div className="flex items-center gap-2 font-bold text-red-800">
-                <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
-                <span>Gọi API thất bại (HTTP {statusCode})</span>
-              </div>
-              <p className="text-xs text-red-600 leading-relaxed font-medium">{errorMessage}</p>
-              <div className="pt-2 flex items-center gap-3">
-                <button
-                  onClick={() => executeApiCall(mode)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Thử lại
-                </button>
-                {statusCode === 401 && (
-                  <Link
-                    href="/login"
-                    className="text-xs text-red-700 font-bold underline hover:text-red-900"
-                  >
-                    Đến trang Đăng nhập
-                  </Link>
+            {/* NÚT BẤM KÍCH HOẠT POST /api/srs/quiz-attempts */}
+            {cards.length > 0 && !quizAttempt && (
+              <button
+                onClick={handleCreateQuiz}
+                disabled={isCreatingQuiz}
+                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-[#5B8267] hover:from-emerald-500 hover:to-[#4a6b54] text-white font-bold text-xs rounded-xl shadow-md transition disabled:opacity-50"
+              >
+                {isCreatingQuiz ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>AI đang chế câu hỏi trắc nghiệm...</span>
+                  </>
+                ) : (
+                  <>
+                    <BrainCircuit className="w-4 h-4" />
+                    <span>Bấm để Tạo đề thi Quiz (Gửi payload)</span>
+                  </>
                 )}
-              </div>
+              </button>
+            )}
+          </div>
+
+          {/* Lỗi khi tạo Quiz */}
+          {quizErrorMessage && (
+            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2 font-medium">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>{quizErrorMessage}</span>
             </div>
           )}
 
-          {/* 3. TRẠNG THÁI EMPTY (200 OK nhưng không có thẻ nào) */}
-          {!isLoading && !errorMessage && cards.length === 0 && (
-            <div className="py-10 text-center space-y-3 max-w-md mx-auto">
-              <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-stone-800 text-base">
-                {mode === "due"
-                  ? "Tuyệt vời! Không có từ nào đến hạn ôn hôm nay"
-                  : "Chưa có thẻ nào trong kho từ vựng"}
-              </h3>
-              <p className="text-xs text-stone-500 leading-relaxed">
-                {mode === "due"
-                  ? "Bạn đã hoàn thành hết mục tiêu ôn tập của ngày hôm nay rồi. Hãy chọn tab 'GET /api/srs/cards/active' để xem toàn bộ từ đã lưu."
-                  : "Tài khoản của bạn chưa lưu từ vựng nào từ video vào hệ thống SRS."}
-              </p>
-            </div>
-          )}
-
-          {/* 4. TRẠNG THÁI SUCCESS (Có danh sách thẻ từ vựng) */}
-          {!isLoading && !errorMessage && cards.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-stone-100 text-xs text-stone-500">
-                <span>Hiển thị danh sách {cards.length} thẻ từ Backend:</span>
-                <span className="font-mono text-[11px]">Định dạng: SrsCardDto[]</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-96 overflow-y-auto pr-1">
-                {cards.map((card) => (
-                  <div
-                    key={card.cardId}
-                    className="p-4 rounded-xl border border-stone-200/80 bg-stone-50/50 hover:bg-stone-50 hover:border-stone-300 transition space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        {/* Từ tiếng Nhật với font chuẩn */}
-                        <div className="text-xl font-bold text-stone-900 leading-relaxed">
-                          {card.expression}
-                        </div>
-                        {card.reading && (
-                          <div className="text-xs text-stone-500 font-medium">
-                            「{card.reading}」
-                          </div>
-                        )}
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/20 shrink-0">
-                        Lặp {card.repetitions} lần
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-stone-700">
-                      <span className="font-semibold text-stone-400">Nghĩa: </span>
-                      {card.meaning}
-                    </p>
-
-                    <div className="pt-2 border-t border-stone-200/60 flex items-center justify-between text-[11px] text-stone-400">
-                      <span>Cách {card.intervalDays} ngày</span>
-                      <span>Hạn: {new Date(card.dueAt).toLocaleDateString("vi-VN")}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Nút sẵn sàng cho Bước tạo Quiz tiếp theo */}
-              <div className="p-4 rounded-xl bg-[#5B8267]/10 border border-[#5B8267]/20 flex flex-wrap items-center justify-between gap-3 mt-4">
-                <div className="text-xs text-[#5B8267]">
-                  <p className="font-bold">Đã có đủ {cards.length} cardId!</p>
-                  <p className="text-stone-600 mt-0.5">
-                    Đây chính là dữ liệu đầu vào để gọi API tiếp theo: <code>POST /api/srs/quiz-attempts</code>.
-                  </p>
+          {/* Tóm tắt danh sách các thẻ chuẩn bị nạp vào Quiz */}
+          {cards.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {cards.slice(0, 8).map((card) => (
+                <div
+                  key={card.cardId}
+                  className="p-2.5 rounded-lg border border-stone-100 bg-stone-50/70 text-xs"
+                >
+                  <div className="font-bold text-stone-900 truncate">{card.expression}</div>
+                  <div className="text-[11px] text-stone-500 truncate">{card.meaning}</div>
                 </div>
-              </div>
+              ))}
             </div>
           )}
         </div>
 
-        {/* Khung soi dữ liệu JSON thô nhận từ Backend (Raw JSON Inspector) */}
+        {/* HIỂN THỊ KẾT QUẢ ĐỀ THI DO AI BACKEND SINH RA */}
+        {quizAttempt && (
+          <div className="bg-white border-2 border-[#5B8267]/30 rounded-2xl p-6 shadow-md space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-stone-100">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                  <Check className="w-3.5 h-3.5" />
+                  Đã tạo đề thi thành công từ Backend!
+                </div>
+                <h3 className="text-lg font-bold text-stone-900 mt-1">
+                  Đề thi gồm {quizAttempt.questions.length} câu trắc nghiệm
+                </h3>
+                <p className="text-xs text-stone-500 font-mono mt-0.5">
+                  Mã bài thi (attemptId): {quizAttempt.attemptId}
+                </p>
+              </div>
+
+              <span className="px-3 py-1 rounded-lg text-xs font-bold bg-stone-100 text-stone-700">
+                Chế độ: {quizAttempt.attemptMode}
+              </span>
+            </div>
+
+            {/* Danh sách các câu hỏi trắc nghiệm */}
+            <div className="space-y-6">
+              {quizAttempt.questions.map((q, idx) => (
+                <div
+                  key={q.itemId}
+                  className="p-5 rounded-xl border border-stone-200/80 bg-stone-50/40 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-bold text-[#5B8267] uppercase tracking-wider">
+                      Câu {q.position || idx + 1} ({q.questionType})
+                    </span>
+                    <span className="text-[10px] font-mono text-stone-400">
+                      itemId: {q.itemId.slice(0, 8)}...
+                    </span>
+                  </div>
+
+                  {/* Đề bài Prompt */}
+                  <h4 className="text-base font-bold text-stone-900 leading-relaxed">
+                    {q.prompt}
+                  </h4>
+                  {q.reading && (
+                    <p className="text-xs text-stone-500 font-medium">
+                      Cách đọc: 「{q.reading}」
+                    </p>
+                  )}
+
+                  {/* 4 Lựa chọn A, B, C, D */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                    {q.choices.map((choice) => {
+                      const isSelected = selectedAnswers[q.itemId] === choice.id;
+                      return (
+                        <button
+                          key={choice.id}
+                          onClick={() => handleSelectChoice(q.itemId, choice.id)}
+                          className={`flex items-center gap-3 p-3 rounded-xl border text-left text-xs font-medium transition cursor-pointer ${
+                            isSelected
+                              ? "bg-[#5B8267] text-white border-[#5B8267] shadow-sm font-bold"
+                              : "bg-white hover:bg-stone-50 border-stone-200 text-stone-800"
+                          }`}
+                        >
+                          <span
+                            className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                              isSelected
+                                ? "bg-white/20 text-white"
+                                : "bg-stone-100 text-stone-600"
+                            }`}
+                          >
+                            {choice.id}
+                          </span>
+                          <span className="leading-snug">{choice.text}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Thông báo sẵn sàng cho bước tiếp theo: NỘP BÀI (SUBMIT) */}
+            <div className="p-4 rounded-xl bg-[#5B8267]/10 border border-[#5B8267]/20 flex items-center justify-between gap-3 text-xs text-[#5B8267]">
+              <div>
+                <p className="font-bold">Đã chọn xong đáp án?</p>
+                <p className="text-stone-600 mt-0.5">
+                  Bước tiếp theo sẽ là thu thập các đáp án này và gửi lên API Số 3: <code>POST /api/srs/quiz-attempts/{`{attemptId}`}/submit</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Khung soi dữ liệu JSON thô (Raw JSON Inspector) */}
         {rawResponse && (
           <details className="bg-stone-900 text-stone-200 rounded-2xl p-4 text-xs font-mono border border-stone-800">
             <summary className="cursor-pointer font-bold flex items-center gap-2 select-none text-stone-400 hover:text-stone-200">
