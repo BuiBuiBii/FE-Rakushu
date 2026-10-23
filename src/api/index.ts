@@ -8,6 +8,7 @@ export * from "./admin.api";
 export * from "./feature.api";
 export * from "./storage.api";
 export * from "./video.api";
+export * from "./srs.api";
 export * from "./content-category.api";
 export * from "./series.api";
 export * from "./proficiency-levels.api";

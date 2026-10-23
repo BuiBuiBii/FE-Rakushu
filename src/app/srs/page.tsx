@@ -25,10 +25,13 @@ import {
   HelpCircle,
   ShieldCheck,
   Compass,
+  RefreshCw,
 } from "lucide-react";
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { SavedSrsWord } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
+import { srsApi } from "@/api/srs.api";
+import { SrsCardDto } from "@/types/srs-api";
 
 type FilterTab = "due" | "all" | "weak" | "recent" | "mastered";
 
@@ -55,7 +58,10 @@ function wordMatchesQuery(w: SavedSrsWord, rawQuery: string): boolean {
   }
 
   // 2. Romaji match
-  if (w.romaji.toLowerCase().includes(qRaw) || normalizeSearchText(w.romaji).includes(q)) {
+  if (
+    w.romaji &&
+    (w.romaji.toLowerCase().includes(qRaw) || normalizeSearchText(w.romaji).includes(q))
+  ) {
     return true;
   }
 
@@ -67,20 +73,25 @@ function wordMatchesQuery(w: SavedSrsWord, rawQuery: string): boolean {
     return true;
   }
 
-  // 4. Tags match (e.g. N5, N4, N3, N2, N1, Anime, Từ lóng, etc.)
+  // 4. Tags match (chỉ so khớp tag nội dung thật, bỏ qua tag hệ thống "SRS" hoặc "Ôn X lần")
   if (
+    w.tags &&
     w.tags.some(
       (tag) =>
-        tag.toLowerCase().includes(qRaw) || normalizeSearchText(tag).includes(q)
+        tag !== "SRS" &&
+        !tag.startsWith("Ôn ") &&
+        (tag.toLowerCase().includes(qRaw) || normalizeSearchText(tag).includes(q))
     )
   ) {
     return true;
   }
 
-  // 5. Video title match (e.g. Jujutsu Kaisen, Frieren, etc.)
+  // 5. Video title match (chỉ so khớp tên video thật, bỏ qua placeholder "Từ vựng SRS")
   if (
-    w.videoTitle.toLowerCase().includes(qRaw) ||
-    normalizeSearchText(w.videoTitle).includes(q)
+    w.videoTitle &&
+    w.videoTitle !== "Từ vựng SRS" &&
+    (w.videoTitle.toLowerCase().includes(qRaw) ||
+      normalizeSearchText(w.videoTitle).includes(q))
   ) {
     return true;
   }
@@ -88,13 +99,119 @@ function wordMatchesQuery(w: SavedSrsWord, rawQuery: string): boolean {
   return false;
 }
 
+// Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
+function mapSrsCardToSavedWord(
+  card: SrsCardDto,
+  dueCardIds: Set<string>
+): SavedSrsWord {
+  const isDue = dueCardIds.has(card.cardId);
+  const now = new Date();
+  const dueDate = card.dueAt ? new Date(card.dueAt) : now;
+
+  // Xác định trạng thái hạn ôn tập
+  let dueStatus: SavedSrsWord["dueStatus"] = "learning";
+  let dueText = "Đang ghi nhớ";
+
+  if (dueDate.getTime() < now.getTime() - 24 * 60 * 60 * 1000) {
+    dueStatus = "overdue";
+    dueText = "Quá hạn";
+  } else if (isDue || dueDate <= now) {
+    dueStatus = "due_today";
+    dueText = "Hôm nay (Due today)";
+  } else if (card.repetitions >= 5) {
+    dueStatus = "solidified";
+    dueText = `Đã thuộc (${card.intervalDays} ngày)`;
+  }
+
+  // Ước lượng retention score dựa trên số lần ôn tập (repetitions)
+  const retentionScore = Math.min(100, Math.max(40, 40 + card.repetitions * 15));
+
+  return {
+    id: card.cardId,
+    word: card.expression,
+    reading: card.reading,
+    romaji: card.reading,
+    meaning: card.meaning,
+    videoId: card.learningUnitId || "default-video",
+    videoTitle: "Từ vựng SRS",
+    timestamp: "00:00",
+    videoThumbnail:
+      "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80",
+    savedOrigin: "saved_phrase",
+    savedDate: card.dueAt
+      ? card.dueAt.slice(0, 10)
+      : new Date().toISOString().slice(0, 10),
+    sm2State: {
+      repetitions: card.repetitions,
+      easeFactor: 2.5,
+      intervalDays: card.intervalDays,
+      retentionScore: retentionScore,
+      nextReviewDate: card.dueAt,
+    },
+    isDue: isDue || dueDate <= now,
+    dueStatus,
+    dueText,
+    tags: ["SRS", `Ôn ${card.repetitions} lần`],
+  };
+}
+
 export default function SrsUnifiedHubPage() {
   const router = useRouter();
-  const [words, setWords] = useState<SavedSrsWord[]>(MOCK_SAVED_SRS_WORDS);
+  const [words, setWords] = useState<SavedSrsWord[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>("due");
   const [searchQuery, setSearchQuery] = useState("");
   const [isFlashcardExpanded, setIsFlashcardExpanded] = useState<boolean>(false);
   const [isQuizExpanded, setIsQuizExpanded] = useState<boolean>(false);
+
+  // Gọi API lấy danh sách thẻ thật từ Backend
+  const fetchSrsCards = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const [activeCards, dueCards] = await Promise.all([
+        srsApi.getActiveCards(),
+        srsApi.getDueCards().catch(() => [] as SrsCardDto[]),
+      ]);
+
+      const dueCardIds = new Set(dueCards.map((c) => c.cardId));
+      const mappedWords = activeCards.map((card) =>
+        mapSrsCardToSavedWord(card, dueCardIds)
+      );
+
+      setWords(mappedWords);
+
+      // Mặc định chọn trước các từ đến hạn, nếu không có từ đến hạn thì chuyển sang tab "all" và không ép chọn toàn bộ
+      const initialSelected = mappedWords.filter((w) => w.isDue).map((w) => w.id);
+      if (initialSelected.length > 0) {
+        setSelectedWordIds(initialSelected);
+        setActiveTab("due");
+      } else {
+        setSelectedWordIds([]);
+        setActiveTab("all");
+      }
+    } catch (err: any) {
+      console.error("Lỗi khi tải thẻ SRS từ API:", err);
+      setLoadError(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Không thể tải danh sách thẻ từ vựng từ máy chủ."
+      );
+      // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
+      setWords(MOCK_SAVED_SRS_WORDS);
+      const mockDue = MOCK_SAVED_SRS_WORDS.filter((w) => w.isDue).map((w) => w.id);
+      setSelectedWordIds(mockDue.length > 0 ? mockDue : []);
+      setActiveTab(mockDue.length > 0 ? "due" : "all");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSrsCards();
+  }, [fetchSrsCards]);
   
   const flashcardCardRef = useRef<HTMLDivElement>(null);
   const quizCardRef = useRef<HTMLDivElement>(null);
@@ -140,7 +257,6 @@ export default function SrsUnifiedHubPage() {
   const handleOpenQuizRadial = useCallback(() => {
     setIsFlashcardExpanded(false);
     setIsQuizExpanded(true);
-    setIsSelectingPracticeMode(false);
     requestAnimationFrame(() => {
       scrollToCardCenter(quizCardRef.current);
     });
@@ -150,7 +266,6 @@ export default function SrsUnifiedHubPage() {
   const handleCloseQuizRadial = useCallback((e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setIsQuizExpanded(false);
-    setIsSelectingPracticeMode(false);
   }, []);
 
   // Group words into the 6 specific status categories
@@ -192,73 +307,6 @@ export default function SrsUnifiedHubPage() {
     [router]
   );
 
-  // Selected category group inside the expanded Quiz Card (No circles, direct 2 choices)
-  const [selectedQuizGroupKey, setSelectedQuizGroupKey] = useState<string>("all");
-  const [practiceFeedbackMode, setPracticeFeedbackMode] = useState<"instant" | "end">("instant");
-  const [isSelectingPracticeMode, setIsSelectingPracticeMode] = useState<boolean>(false);
-
-  // Resolved word group based on selected category in Quiz
-  const currentQuizGroup = useMemo(() => {
-    switch (selectedQuizGroupKey) {
-      case "dueToday":
-        return { id: "dueToday", title: "Đến hạn", words: statusGroups.dueToday };
-      case "overdue":
-        return { id: "overdue", title: "Quá hạn", words: statusGroups.overdue };
-      case "weak":
-        return { id: "weak", title: "Trí nhớ yếu", words: statusGroups.weak };
-      case "learning":
-        return { id: "learning", title: "Đang học", words: statusGroups.learning };
-      case "mastered":
-        return { id: "mastered", title: "Đã thuộc", words: statusGroups.mastered };
-      case "recent":
-        return { id: "recent", title: "Mới lưu", words: statusGroups.recent };
-      case "all":
-      default:
-        return { id: "all", title: "Tất cả từ vựng", words: statusGroups.all };
-    }
-  }, [selectedQuizGroupKey, statusGroups]);
-
-  // Launch Exam mode (Làm Quiz) directly from card
-  const handleStartExamMode = useCallback(
-    (groupWords: SavedSrsWord[], statusKey: string, statusTitle: string) => {
-      const targetWords = groupWords.length > 0 ? groupWords : words;
-      const ids = targetWords.map((w) => w.id).join(",");
-      const params = new URLSearchParams();
-      params.set("words", ids);
-      params.set("mode", "exam");
-      params.set("status", statusKey);
-      params.set("title", statusTitle);
-      router.push(`/srs/quiz?${params.toString()}`);
-    },
-    [words, router]
-  );
-
-  // Launch Practice mode (Ôn Quiz) directly from card
-  const handleStartPracticeMode = useCallback(
-    (
-      groupWords: SavedSrsWord[],
-      statusKey: string,
-      statusTitle: string,
-      feedbackType: "instant" | "end"
-    ) => {
-      const targetWords = groupWords.length > 0 ? groupWords : words;
-      const ids = targetWords.map((w) => w.id).join(",");
-      const params = new URLSearchParams();
-      params.set("words", ids);
-      params.set("mode", "practice");
-      params.set("feedback", feedbackType);
-      params.set("status", statusKey);
-      params.set("title", statusTitle);
-      router.push(`/srs/quiz?${params.toString()}`);
-    },
-    [words, router]
-  );
-
-  // Pre-select due words by default so user can launch with 1 click
-  const [selectedWordIds, setSelectedWordIds] = useState<string[]>(() => {
-    return MOCK_SAVED_SRS_WORDS.filter((w) => w.isDue).map((w) => w.id);
-  });
-
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
     const total = words.length;
@@ -277,8 +325,17 @@ export default function SrsUnifiedHubPage() {
 
   // Filter words according to active tab and search query with cross-tab detection
   const { filteredWords, allTabMatchCount } = useMemo(() => {
-    let tabWords = words;
+    // Nếu người dùng đang gõ tìm kiếm: Tìm kiếm thông minh trên toàn bộ từ vựng
+    if (searchQuery.trim()) {
+      const searchMatches = words.filter((w) => wordMatchesQuery(w, searchQuery));
+      return {
+        filteredWords: searchMatches,
+        allTabMatchCount: searchMatches.length,
+      };
+    }
 
+    // Nếu không gõ tìm kiếm: Lọc theo tab danh mục đang chọn
+    let tabWords = words;
     if (activeTab === "due") {
       tabWords = words.filter((w) => w.isDue);
     } else if (activeTab === "weak") {
@@ -291,18 +348,103 @@ export default function SrsUnifiedHubPage() {
       tabWords = words.slice(0, 8);
     }
 
-    if (!searchQuery.trim()) {
-      return { filteredWords: tabWords, allTabMatchCount: 0 };
-    }
-
-    const filtered = tabWords.filter((w) => wordMatchesQuery(w, searchQuery));
-    const allMatches = words.filter((w) => wordMatchesQuery(w, searchQuery));
-
     return {
-      filteredWords: filtered,
-      allTabMatchCount: allMatches.length,
+      filteredWords: tabWords,
+      allTabMatchCount: words.length,
     };
   }, [words, activeTab, searchQuery]);
+
+  // Selected category group inside the expanded Quiz Card (No circles, direct 2 choices)
+  const [selectedQuizGroupKey, setSelectedQuizGroupKey] = useState<string>("all");
+
+  // Resolved word group based on selected category in Quiz
+  const currentQuizGroup = useMemo(() => {
+    // Nếu học viên đã tích chọn từ vựng cụ thể, nhóm bài thi LUÔN LÀ các từ đã chọn!
+    if (selectedWordIds.length > 0) {
+      const selectedWords = words.filter((w) => selectedWordIds.includes(w.id));
+      return {
+        id: "custom",
+        title: `Đã chọn (${selectedWords.length} từ)`,
+        words: selectedWords,
+      };
+    }
+
+    switch (selectedQuizGroupKey) {
+      case "dueToday":
+        return { id: "dueToday", title: "Đến hạn", words: statusGroups.dueToday };
+      case "overdue":
+        return { id: "overdue", title: "Quá hạn", words: statusGroups.overdue };
+      case "weak":
+        return { id: "weak", title: "Trí nhớ yếu", words: statusGroups.weak };
+      case "learning":
+        return { id: "learning", title: "Đang học", words: statusGroups.learning };
+      case "mastered":
+        return { id: "mastered", title: "Đã thuộc", words: statusGroups.mastered };
+      case "recent":
+        return { id: "recent", title: "Mới lưu", words: statusGroups.recent };
+      case "all":
+      default:
+        return { id: "all", title: "Tất cả từ vựng", words: statusGroups.all };
+    }
+  }, [selectedQuizGroupKey, selectedWordIds, statusGroups, words]);
+
+  // Launch Exam mode (Làm Quiz) directly from card
+  const handleStartExamMode = useCallback(
+    (groupWords: SavedSrsWord[], statusKey: string, statusTitle: string) => {
+      // ƯU TIÊN 1: Nếu người dùng đã tích chọn từ cụ thể trên bảng -> Luôn lấy đúng các từ đã tích chọn!
+      let targetWords: SavedSrsWord[] = [];
+      if (selectedWordIds.length > 0) {
+        targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+      } else if (groupWords && groupWords.length > 0) {
+        targetWords = groupWords;
+      } else if (filteredWords.length > 0) {
+        targetWords = filteredWords;
+      } else {
+        targetWords = words;
+      }
+
+      const ids = targetWords.map((w) => w.id).join(",");
+      const params = new URLSearchParams();
+      params.set("words", ids);
+      params.set("mode", "exam");
+      params.set("status", statusKey);
+      params.set("title", statusTitle);
+      router.push(`/srs/quiz?${params.toString()}`);
+    },
+    [words, selectedWordIds, filteredWords, router]
+  );
+
+  // Launch Practice mode (Ôn Quiz) directly from card
+  const handleStartPracticeMode = useCallback(
+    (
+      groupWords: SavedSrsWord[],
+      statusKey: string,
+      statusTitle: string,
+      feedbackType: "instant" | "end"
+    ) => {
+      // ƯU TIÊN 1: Nếu người dùng đã tích chọn từ cụ thể trên bảng -> Luôn lấy đúng các từ đã tích chọn!
+      let targetWords: SavedSrsWord[] = [];
+      if (selectedWordIds.length > 0) {
+        targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+      } else if (groupWords && groupWords.length > 0) {
+        targetWords = groupWords;
+      } else if (filteredWords.length > 0) {
+        targetWords = filteredWords;
+      } else {
+        targetWords = words;
+      }
+
+      const ids = targetWords.map((w) => w.id).join(",");
+      const params = new URLSearchParams();
+      params.set("words", ids);
+      params.set("mode", "practice");
+      params.set("feedback", feedbackType);
+      params.set("status", statusKey);
+      params.set("title", statusTitle);
+      router.push(`/srs/quiz?${params.toString()}`);
+    },
+    [words, selectedWordIds, filteredWords, router]
+  );
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -314,7 +456,7 @@ export default function SrsUnifiedHubPage() {
   // Quick preset: Select all currently filtered words
   const handleSelectFiltered = useCallback(() => {
     const filteredIds = filteredWords.map((w) => w.id);
-    setSelectedWordIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+    setSelectedWordIds(filteredIds);
   }, [filteredWords]);
 
   // Quick preset: Select due words only
@@ -336,17 +478,21 @@ export default function SrsUnifiedHubPage() {
 
   // Navigate to Flashcards Studio
   const handleStartFlashcards = useCallback(() => {
-    const targetIds = selectedWordIds.length > 0
-      ? selectedWordIds
-      : words.filter((w) => w.isDue).map((w) => w.id);
-    
-    if (targetIds.length === 0 && words.length > 0) {
-      // If nothing is due and nothing selected, take all words
+    let targetWords: SavedSrsWord[] = [];
+    if (selectedWordIds.length > 0) {
+      targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+    } else if (filteredWords.length > 0) {
+      targetWords = filteredWords;
+    } else {
+      targetWords = words;
+    }
+
+    if (targetWords.length === 0) {
       router.push(`/srs/flashcards`);
       return;
     }
-    router.push(`/srs/flashcards?words=${targetIds.join(",")}`);
-  }, [selectedWordIds, words, router]);
+    router.push(`/srs/flashcards?words=${targetWords.map((w) => w.id).join(",")}`);
+  }, [selectedWordIds, filteredWords, words, router]);
 
   // Open Quiz Card in expanded mode to choose between Làm Quiz and Ôn Quiz
   const handleStartQuiz = useCallback(() => {
@@ -355,7 +501,12 @@ export default function SrsUnifiedHubPage() {
     scrollToCardCenter(quizCardRef.current);
   }, [scrollToCardCenter]);
 
-  const activeCount = selectedWordIds.length > 0 ? selectedWordIds.length : stats.dueCount;
+  const activeCount =
+    selectedWordIds.length > 0
+      ? selectedWordIds.length
+      : stats.dueCount > 0
+      ? stats.dueCount
+      : filteredWords.length;
 
   return (
     <div className="space-y-8 pb-24 pt-2 animate-in fade-in duration-300 w-full">
@@ -1165,121 +1316,58 @@ export default function SrsUnifiedHubPage() {
                   <div
                     style={{ clipPath: "polygon(0 0, 0 100%, 100% 100%)" }}
                     onClick={() => {
-                      if (!isSelectingPracticeMode) {
-                        setIsSelectingPracticeMode(true);
-                      }
+                      handleStartPracticeMode(
+                        currentQuizGroup.words,
+                        currentQuizGroup.id,
+                        currentQuizGroup.title,
+                        "end"
+                      );
                     }}
                     className="absolute inset-0 bg-gradient-to-tr from-[#2d4432] via-[#466950] to-[#5B8267] text-white cursor-pointer group/choice2 transition-all duration-300 hover:brightness-110 active:brightness-95"
                   >
                     {/* Background Subtle Accent */}
                     <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
 
-                    {/* Content positioned in lower-left area (balanced vertically in center: bottom-8 sm:bottom-12, not too high and not too low) */}
+                    {/* Content positioned in lower-left area */}
                     <div className="absolute bottom-8 sm:bottom-12 left-0 w-[85%] sm:w-[80%] p-5 sm:p-6 flex flex-col items-start text-left select-none">
-                      {!isSelectingPracticeMode ? (
-                        // ── Sub-view 1: Overview of Ôn Quiz ──
-                        <div className="space-y-2 max-w-[250px] sm:max-w-[275px]">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0">
-                                <Sparkles className="w-3.5 h-3.5" />
-                              </div>
+                      <div className="space-y-2 max-w-[250px] sm:max-w-[275px]">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0">
+                              <Sparkles className="w-3.5 h-3.5" />
                             </div>
-
-                            <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight group-hover/choice2:text-emerald-200 transition-colors">
-                              Ôn Quiz
-                            </h3>
-
-                            <p className="text-[11px] sm:text-xs text-emerald-50 leading-relaxed">
-                              Vừa làm vừa củng cố kiến thức với gợi ý ngữ cảnh và giải thích ngữ pháp chi tiết.
-                            </p>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setIsSelectingPracticeMode(true);
-                            }}
-                            className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-white hover:bg-slate-100 text-[#5B8267] font-bold text-xs flex items-center gap-2 shadow-xl shadow-black/20 transition-all group-hover/choice2:scale-105 active:scale-95 cursor-pointer mt-0.5"
-                          >
-                            <span>Chọn kiểu Ôn Quiz</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        // ── Sub-view 2: Select Feedback Timing Options (lowered and compact) ──
-                        <div className="w-full max-w-[250px] sm:max-w-[275px] space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10.5px] sm:text-[11px] font-black uppercase tracking-wider text-emerald-200 flex items-center gap-1.5 truncate">
-                              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                              <span>Chọn thời điểm đáp án:</span>
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setIsSelectingPracticeMode(false);
-                              }}
-                              className="text-[10px] font-bold text-white/90 hover:text-white px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 transition-colors shrink-0 cursor-pointer"
-                            >
-                              ← Quay lại
-                            </button>
-                          </div>
+                          <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight group-hover/choice2:text-emerald-200 transition-colors">
+                            Ôn Quiz
+                          </h3>
 
-                          <div className="space-y-1.5">
-                            {/* Option 1: Đáp án từng câu */}
-                            <div
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleStartPracticeMode(
-                                  currentQuizGroup.words,
-                                  currentQuizGroup.id,
-                                  currentQuizGroup.title,
-                                  "instant"
-                                );
-                              }}
-                              className="p-2 sm:p-2.5 rounded-xl bg-black/35 hover:bg-black/55 border border-white/20 hover:border-white/50 transition-all cursor-pointer group/opt1 shadow-md text-left active:scale-[0.98]"
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs sm:text-[13px] font-bold text-white group-hover/opt1:text-emerald-200 flex items-center gap-1.5">
-                                  <span>⚡</span>
-                                  <span>Đáp án từng câu</span>
-                                </span>
-                                <ArrowRight className="w-3 h-3 text-white/60 group-hover/opt1:translate-x-1 group-hover/opt1:text-white transition-all shrink-0" />
-                              </div>
-                              <p className="text-[10px] text-emerald-100/80 mt-0.5 leading-snug">
-                                Hiện kết quả &amp; giải thích ngay sau mỗi câu.
-                              </p>
-                            </div>
+                          <p className="text-[11px] sm:text-xs text-emerald-50 leading-relaxed">
+                            Vừa làm vừa củng cố kiến thức với gợi ý ngữ cảnh và giải thích ngữ pháp chi tiết.
+                          </p>
 
-                            {/* Option 2: Đáp án ở cuối */}
-                            <div
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleStartPracticeMode(
-                                  currentQuizGroup.words,
-                                  currentQuizGroup.id,
-                                  currentQuizGroup.title,
-                                  "end"
-                                );
-                              }}
-                              className="p-2 sm:p-2.5 rounded-xl bg-black/35 hover:bg-black/55 border border-white/20 hover:border-white/50 transition-all cursor-pointer group/opt2 shadow-md text-left active:scale-[0.98]"
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs sm:text-[13px] font-bold text-white group-hover/opt2:text-emerald-200 flex items-center gap-1.5">
-                                  <span>📋</span>
-                                  <span>Đáp án ở cuối bài</span>
-                                </span>
-                                <ArrowRight className="w-3 h-3 text-white/60 group-hover/opt2:translate-x-1 group-hover/opt2:text-white transition-all shrink-0" />
-                              </div>
-                              <p className="text-[10px] text-emerald-100/80 mt-0.5 leading-snug">
-                                Làm trọn vẹn, xem tổng kết khi hoàn thành.
-                              </p>
-                            </div>
+                          <div className="text-[11px] text-emerald-200/90 font-semibold pt-0.5">
+                            📋 Đáp án &amp; tổng kết ở cuối bài
                           </div>
                         </div>
-                      )}
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleStartPracticeMode(
+                              currentQuizGroup.words,
+                              currentQuizGroup.id,
+                              currentQuizGroup.title,
+                              "end"
+                            );
+                          }}
+                          className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-white hover:bg-slate-100 text-[#5B8267] font-bold text-xs flex items-center gap-2 shadow-xl shadow-black/20 transition-all group-hover/choice2:scale-105 active:scale-95 cursor-pointer mt-0.5"
+                        >
+                          <span>Vào Ôn Quiz</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
 
