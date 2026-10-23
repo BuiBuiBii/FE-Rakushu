@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import axios from "axios";
 import { srsApi } from "@/api/srs.api";
 import { SrsCardDto, QuizAttemptDto } from "@/types/srs-api";
-import { getAccessToken } from "@/api/axios-client";
+import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
 import {
   Loader2,
   AlertCircle,
@@ -105,7 +106,7 @@ export default function SrsApiInteractivePlaygroundPage() {
   }, [mode, executeApiCall]);
 
   // 3. Gọi API Số 2: Tạo đề thi Quiz trắc nghiệm (POST /api/srs/quiz-attempts)
-  type QuizScenario = "normal" | "practice" | "test_error_400" | "test_error_404";
+  type QuizScenario = "normal" | "practice" | "test_error_400" | "test_error_404" | "test_error_401";
 
   const handleCreateQuiz = async (scenario: QuizScenario = "normal") => {
     setIsCreatingQuiz(true);
@@ -136,8 +137,24 @@ export default function SrsApiInteractivePlaygroundPage() {
         questionFormat: "MC",
       };
 
-      // Gửi túi payload qua hàm srsApi.createQuizAttempt:
-      const attempt = await srsApi.createQuizAttempt(payload);
+      let attempt: QuizAttemptDto;
+
+      if (scenario === "test_error_401") {
+        // Cố tình gửi token giả mạo để ép Backend trả lỗi 401 Unauthorized
+        const res = await axios.post<QuizAttemptDto>(
+          `${API_BASE_URL}/api/srs/quiz-attempts`,
+          payload,
+          {
+            headers: {
+              Authorization: "Bearer invalid_expired_token_for_testing_401",
+            },
+          }
+        );
+        attempt = res.data;
+      } else {
+        // Gửi túi payload bình thường qua srsApi:
+        attempt = await srsApi.createQuizAttempt(payload);
+      }
 
       const endTime = performance.now();
       setResponseTimeMs(Math.round(endTime - startTime));
@@ -374,6 +391,17 @@ export default function SrsApiInteractivePlaygroundPage() {
               >
                 <AlertCircle className="w-3.5 h-3.5" />
                 <span>4. Test Lỗi 404 (cardId ma)</span>
+              </button>
+
+              {/* Nút 5: Test Lỗi 401 Unauthorized */}
+              <button
+                onClick={() => handleCreateQuiz("test_error_401")}
+                disabled={isCreatingQuiz}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                title="Gửi Token giả mạo để ép Backend trả 401"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>5. Test Lỗi 401 (Token hỏng)</span>
               </button>
 
               {/* Nút 5: Đặt lại */}
