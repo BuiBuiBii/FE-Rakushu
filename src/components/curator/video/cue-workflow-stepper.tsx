@@ -14,8 +14,6 @@ import {
   RotateCcw,
   RefreshCw,
   AlertTriangle,
-  Bookmark,
-  Pin,
   Check,
   X,
   Plus,
@@ -186,12 +184,6 @@ export function CueWorkflowStepper({
   const [newLuJlpt, setNewLuJlpt] = useState<string>("N3");
   const [newLuCollection, setNewLuCollection] = useState<string>("Business Domain");
 
-  const [isLearningUnit, setIsLearningUnit] = useState<boolean>(
-    !!cue.isLearningUnit || (cue.learningUnits ? cue.learningUnits.length > 0 : false)
-  );
-  const [isOovPinned, setIsOovPinned] = useState<boolean>(!!cue.isOovPinned);
-  const [pinnedOovToken, setPinnedOovToken] = useState<string>(cue.pinnedOovToken || "");
-
   // Sync state if cue prop changes
   useEffect(() => {
     setStartTime(cue.startTime);
@@ -202,9 +194,6 @@ export function CueWorkflowStepper({
     setTranscriptItems(cue.transcriptItems || []);
     setVietnameseMeaning(cue.vietnameseMeaning);
     setSpeakerId(cue.speakerId);
-    setIsLearningUnit(!!cue.isLearningUnit || (cue.learningUnits ? cue.learningUnits.length > 0 : false));
-    setIsOovPinned(!!cue.isOovPinned);
-    setPinnedOovToken(cue.pinnedOovToken || "");
 
     const initialLus = cue.learningUnits && cue.learningUnits.length > 0
       ? cue.learningUnits
@@ -369,7 +358,6 @@ export function CueWorkflowStepper({
       collection: newLuCollection,
     };
     setLearningUnits((prev) => [...prev, newUnit]);
-    setIsLearningUnit(true);
     setNewLuSurface("");
     setNewLuReading("");
     setNewLuMeaning("");
@@ -393,9 +381,9 @@ export function CueWorkflowStepper({
       bunsetsuList,
       transcriptItems,
       speakerId,
-      isLearningUnit: isLearningUnit || learningUnits.length > 0,
-      isOovPinned,
-      pinnedOovToken: isOovPinned ? pinnedOovToken.trim() || undefined : undefined,
+      isLearningUnit: (learningUnits && learningUnits.length > 0) || !!cue.isLearningUnit,
+      isOovPinned: !!cue.isOovPinned,
+      pinnedOovToken: cue.pinnedOovToken,
       isDriftFlagged: startTime >= endTime,
       learningUnits,
     };
@@ -1139,66 +1127,6 @@ export function CueWorkflowStepper({
                       </div>
                     );
                   })}
-                </div>
-              )}
-            </div>
-
-            {/* Learning Unit Approval Toggle (Segment level) */}
-            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#16202a] flex items-center justify-between gap-4">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <Bookmark className="w-4 h-4 text-[#5B8267]" />
-                  <span className="text-xs font-bold text-slate-800 dark:text-white">
-                    Phê duyệt cả phân đoạn làm Đơn vị Học tập (Learning Unit)
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Câu này đạt chuẩn ngữ pháp và hội thoại, cho phép học viên lưu toàn bộ câu vào bộ sưu tập Flashcard.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsLearningUnit((prev) => !prev)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border shrink-0 ${
-                  isLearningUnit
-                    ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
-                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700"
-                }`}
-              >
-                {isLearningUnit ? "✓ Đã phê duyệt" : "Chưa phê duyệt"}
-              </button>
-            </div>
-
-            {/* OOV Pinning Check */}
-            <div className="p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/5 dark:bg-amber-500/10 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Pin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  <span className="text-xs font-bold text-amber-900 dark:text-amber-300">
-                    Ghim từ lóng / Từ ngoài từ điển (OOV)
-                  </span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={isOovPinned}
-                  onChange={(e) => setIsOovPinned(e.target.checked)}
-                  className="rounded text-amber-600 focus:ring-amber-500 h-4 w-4 cursor-pointer"
-                />
-              </div>
-
-              {isOovPinned && (
-                <div className="pt-2 border-t border-amber-500/20 space-y-1">
-                  <label className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                    Từ vựng / Tiếng lóng cần ghim thẩm định:
-                  </label>
-                  <input
-                    type="text"
-                    value={pinnedOovToken}
-                    onChange={(e) => setPinnedOovToken(e.target.value)}
-                    placeholder="Nhập từ cần thẩm định OOV..."
-                    className="w-full px-3 py-1.5 text-xs rounded-lg border border-amber-300 dark:border-amber-700/80 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 font-japanese font-semibold"
-                  />
                 </div>
               )}
             </div>

@@ -24,8 +24,9 @@ import {
   Token,
   Bunsetsu,
   VideoHeaderBanner,
+  VideoLearnerInfoCard,
   CinemaPlayer,
-  AudioWaveformCanvas,
+  CuratorSubtitleDisplay,
   KeyboardShortcutGuide,
   CharacterRosterFilter,
   CueStudioList,
@@ -65,7 +66,6 @@ function CuratorStudioWorkspaceContent() {
   const [volume, setVolume] = useState(0.85);
   const [isMuted, setIsMuted] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1.0);
-  const [showSubtitleOverlay, setShowSubtitleOverlay] = useState(true);
 
   // Single Replay mechanism (DESIGN.md standard: play current cue once and stop)
   const [singleReplayCueId, setSingleReplayCueId] = useState<string | null>(null);
@@ -139,7 +139,6 @@ function CuratorStudioWorkspaceContent() {
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -358,15 +357,6 @@ function CuratorStudioWorkspaceContent() {
     const clamped = Math.max(0, Math.min(seconds, duration));
     v.currentTime = clamped;
     setCurrentTime(clamped);
-  };
-
-  const handleWaveformClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas || duration <= 0) return;
-    const rect = canvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const targetSeconds = (clickX / rect.width) * duration;
-    seekTo(targetSeconds);
   };
 
   const handleReplaySingle = (cue: SubtitleCue) => {
@@ -1032,6 +1022,19 @@ function CuratorStudioWorkspaceContent() {
     [cues, activeCueId]
   );
 
+  const displayCue = useMemo(() => {
+    if (activeCue) return activeCue;
+    if (cues.length === 0) return null;
+    const pastCues = cues.filter((c) => c.startTime <= currentTime);
+    if (pastCues.length > 0) return pastCues[pastCues.length - 1];
+    return cues[0];
+  }, [cues, activeCue, currentTime]);
+
+  const displaySpeaker = useMemo(() => {
+    if (!displayCue?.speakerId) return undefined;
+    return characters.find((c) => c.id === displayCue.speakerId);
+  }, [characters, displayCue]);
+
   // ─── Render: Loading State ──────────────────────────────────────────────────
 
   if (loading) {
@@ -1064,7 +1067,7 @@ function CuratorStudioWorkspaceContent() {
   }
 
   return (
-    <div className="w-full space-y-5 text-slate-800 dark:text-slate-100">
+    <div className="w-full space-y-3.5 text-slate-800 dark:text-slate-100">
       {/* ── Toast Feedback ── */}
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 border border-white/20 pointer-events-auto">
@@ -1089,13 +1092,16 @@ function CuratorStudioWorkspaceContent() {
       <div
         id="studio-workspace"
         ref={studioWorkspaceRef}
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start animate-in fade-in slide-in-from-bottom-2 scroll-mt-6"
       >
         {/* ══════════════════════════════════════════════════════════════════════
             LEFT COLUMN: Cinema Player + Interactive Waveform (7 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
-        <div ref={leftColumnRef} className="lg:col-span-7 space-y-4 flex flex-col">
-          {/* 1. Cinema Player Component */}
+        <div ref={leftColumnRef} className="lg:col-span-7 space-y-3.5 flex flex-col">
+          {/* 1. Video & Learner Information Card (Aligned horizontally with right column) */}
+          <VideoLearnerInfoCard video={video} />
+
+          {/* 2. Cinema Player Component */}
           <CinemaPlayer
             videoRef={videoRef}
             video={video}
@@ -1105,7 +1111,6 @@ function CuratorStudioWorkspaceContent() {
             volume={volume}
             isMuted={isMuted}
             playbackRate={playbackRate}
-            showSubtitleOverlay={showSubtitleOverlay}
             singleReplayCueId={singleReplayCueId}
             activeCue={activeCue}
             onTogglePlay={togglePlay}
@@ -1126,20 +1131,15 @@ function CuratorStudioWorkspaceContent() {
             onToggleMute={toggleMute}
             onVolumeChange={handleVolumeChange}
             onChangePlaybackRate={changePlaybackRate}
-            onToggleSubtitleOverlay={() => setShowSubtitleOverlay(!showSubtitleOverlay)}
           />
 
-          {/* 2. Interactive Audio Waveform Canvas Component */}
-          <AudioWaveformCanvas
-            canvasRef={canvasRef}
-            duration={duration}
-            currentTime={currentTime}
-            cues={cues}
-            activeCueId={activeCueId}
-            onWaveformClick={handleWaveformClick}
+          {/* 3. Interactive Subtitle Display (Learner style, replaces waveform) */}
+          <CuratorSubtitleDisplay
+            currentCue={displayCue}
+            speaker={displaySpeaker}
           />
 
-          {/* 3. Keyboard Shortcut Guide Component */}
+          {/* 4. Keyboard Shortcut Guide Component */}
           <KeyboardShortcutGuide />
         </div>
 
@@ -1147,7 +1147,7 @@ function CuratorStudioWorkspaceContent() {
             RIGHT COLUMN: Subtitle Cue Studio List & Bunsetsu Actions (5 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
         <div
-          className="lg:col-span-5 flex flex-col space-y-3 min-h-0 w-full"
+          className="lg:col-span-5 flex flex-col space-y-2.5 min-h-0 w-full"
           style={leftColumnHeight ? { height: `${leftColumnHeight}px`, maxHeight: `${leftColumnHeight}px` } : undefined}
         >
           {/* ── Studio Right Column Tab Bar: Danh sách vs Chỉnh sửa từng bước (Trên Card Nhân vật) ── */}
