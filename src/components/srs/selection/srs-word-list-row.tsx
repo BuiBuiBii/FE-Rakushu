@@ -40,14 +40,14 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
   return (
     <div
       onClick={() => onToggleSelect(word.id)}
-      className={`group flex items-center justify-between gap-3 px-4 py-3 sm:py-3.5 rounded-xl border transition-all duration-200 cursor-pointer text-left select-none ${
+      className={`group grid grid-cols-12 gap-3 sm:gap-4 items-center px-4 py-3 sm:py-3.5 rounded-xl border transition-all duration-200 cursor-pointer text-left select-none ${
         isSelected
           ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/15 shadow-2xs"
           : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
       }`}
     >
-      {/* Left: Checkbox + Number + Target Word */}
-      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+      {/* Cột 1 (Trái - 5/12): Checkbox + STT + Từ vựng */}
+      <div className="col-span-8 lg:col-span-5 flex items-center gap-3.5 min-w-0">
         {/* Checkbox */}
         <div
           className={`w-5 h-5 rounded-md flex items-center justify-center transition-colors shrink-0 ${
@@ -73,7 +73,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             <span className="text-xs text-slate-400 font-medium">
               ({word.reading})
             </span>
-            <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hidden md:inline">
+            <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hidden xl:inline">
               {word.romaji}
             </span>
           </div>
@@ -83,35 +83,37 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         </div>
       </div>
 
-      {/* Center/Right: Video Source Citation */}
-      <div className="hidden lg:flex items-center gap-2 max-w-xs shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
-        <div className="w-7 h-5 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700">
-          <img
-            src={word.videoThumbnail}
-            alt=""
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              (e.target as HTMLElement).style.display = "none";
-            }}
-          />
-        </div>
-        <div className="truncate">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate font-medium">{word.videoTitle}</span>
-            {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
-                +{ (word.videoCount || word.videoClips?.length || 1) - 1 } clip
-              </span>
-            )}
+      {/* Cột 2 (Giữa - 4/12): Nguồn trích dẫn Video -> Căn giữa chuẩn xác */}
+      <div className="hidden lg:flex lg:col-span-4 items-center justify-center min-w-0 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2.5 max-w-full">
+          <div className="w-8 h-6 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs">
+            <img
+              src={word.videoThumbnail}
+              alt=""
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLElement).style.display = "none";
+              }}
+            />
           </div>
-          <span className="font-mono text-[10px] text-slate-400">
-            ({word.timestamp})
-          </span>
+          <div className="truncate min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate font-medium text-slate-700 dark:text-slate-200">{word.videoTitle}</span>
+              {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
+                <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                  +{ (word.videoCount || word.videoClips?.length || 1) - 1 } clip
+                </span>
+              )}
+            </div>
+            <span className="font-mono text-[10px] text-slate-400">
+              ({word.timestamp})
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Right: Due Status Badge + Origin Badge + Audio */}
-      <div className="flex items-center gap-2.5 shrink-0">
+      {/* Cột 3 (Phải - 3/12): Trạng thái ôn tập SM-2 & Phát âm -> Căn phải chuẩn xác */}
+      <div className="col-span-4 lg:col-span-3 flex items-center justify-end gap-2.5 shrink-0">
         {/* Due Status Pill */}
         {word.dueStatus === "overdue" && (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
