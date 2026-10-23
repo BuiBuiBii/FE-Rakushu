@@ -35,6 +35,8 @@ export interface VideoDetail {
   durationInSeconds: number;
   currentTimeInSeconds: number;
   thumbnail: string;
+  category?: string;
+  seriesName?: string;
   subtitles: SubtitleItem[];
 }
 
