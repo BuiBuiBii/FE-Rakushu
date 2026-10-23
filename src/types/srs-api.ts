@@ -322,3 +322,50 @@ export interface SubmitQuizAttemptResponse {
    */
   results: QuizQuestionResultDto[];
 }
+
+// =====================================================================
+// CÁC KIỂU DỮ LIỆU CHO API SỐ 7: ĐĂNG KÝ TỪ VỰNG VÀO SRS (POST /api/srs/notes)
+// =====================================================================
+
+/**
+ * Gói hàng gửi lên khi đăng ký từ vựng vào SRS: POST /api/srs/notes
+ */
+export interface EnrollNoteRequest {
+  /**
+   * Mã ID của bài học / từ vựng trích xuất từ video (GUID/UUID)
+   * Ví dụ: "74000000-0000-0000-0000-000000000003"
+   */
+  learningUnitId: string;
+}
+
+/**
+ * Dữ liệu Backend trả về khi đăng ký từ vựng thành công: POST /api/srs/notes
+ */
+export interface EnrollNoteResponse {
+  /**
+   * Mã Note trong hệ thống SRS (GUID/UUID)
+   */
+  noteId: string;
+
+  /**
+   * Mã Thẻ học tương ứng được tạo ra để ôn tập (GUID/UUID)
+   */
+  cardId: string;
+
+  /**
+   * Trạng thái của Note (Ví dụ: "Active")
+   */
+  status: string;
+
+  /**
+   * Thời điểm đến hạn ôn tập đầu tiên theo chuẩn ISO 8601
+   */
+  dueAt: string;
+
+  /**
+   * Cờ báo xem từ vựng này trước đó đã từng được lưu vào SRS chưa
+   * true: Đã có sẵn trước đó
+   * false: Vừa được lưu mới tinh
+   */
+  alreadyEnrolled: boolean;
+}

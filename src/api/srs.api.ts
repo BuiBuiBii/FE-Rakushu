@@ -5,6 +5,8 @@ import {
   QuizAttemptDto,
   SubmitQuizAttemptRequest,
   SubmitQuizAttemptResponse,
+  EnrollNoteRequest,
+  EnrollNoteResponse,
 } from "@/types/srs-api";
 
 /**
@@ -94,6 +96,23 @@ export const srsApi = {
   retryQuizAttempt: async (attemptId: string): Promise<QuizAttemptDto> => {
     const response = await axiosClient.post<QuizAttemptDto>(
       `/api/srs/quiz-attempts/${attemptId}/retry`
+    );
+    return response.data;
+  },
+
+  /**
+   * 7. Đăng ký (lưu) một từ vựng / bài học vào hệ thống SRS, tạo Note & Thẻ kèm lịch ôn đầu tiên
+   * Endpoint: POST /api/srs/notes
+   * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
+   * Tham số: payload: EnrollNoteRequest ({ learningUnitId: string })
+   * Trả về: EnrollNoteResponse ({ noteId, cardId, status, dueAt, alreadyEnrolled })
+   */
+  enrollNote: async (
+    payload: EnrollNoteRequest
+  ): Promise<EnrollNoteResponse> => {
+    const response = await axiosClient.post<EnrollNoteResponse>(
+      "/api/srs/notes",
+      payload
     );
     return response.data;
   },
