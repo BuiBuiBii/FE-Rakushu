@@ -82,12 +82,34 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             </span>
 
             {/* Lịch sử ôn tập trên mobile (trên desktop đã chuyển thành 1 cột riêng) */}
-            <span className="lg:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-              <RotateCcw className="w-2.5 h-2.5 text-[#5B8267]" />
+            <span
+              className={`lg:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                word.dueStatus === "overdue"
+                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800"
+                  : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                  : word.dueStatus === "solidified"
+                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+              }`}
+            >
+              <RotateCcw
+                className={`w-2.5 h-2.5 shrink-0 ${
+                  word.dueStatus === "overdue"
+                    ? "text-rose-600 dark:text-rose-400"
+                    : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                    ? "text-amber-600 dark:text-amber-400"
+                    : word.dueStatus === "solidified"
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-[#5B8267]"
+                }`}
+              />
               <span>
-                {word.sm2State.repetitions > 0
-                  ? `${word.sm2State.repetitions} lần • ${word.sm2State.intervalDays}d`
-                  : `Chưa ôn • 1d`}
+                {word.dueStatus === "overdue"
+                  ? "Quá hạn"
+                  : word.dueStatus === "due_today" || word.isDue
+                  ? "Hôm nay"
+                  : `${word.sm2State.intervalDays}d`}
               </span>
             </span>
           </div>
@@ -146,18 +168,56 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         </button>
       </div>
 
-      {/* Cột 3 (Chu kỳ ôn - 2/12): Số lần ôn & Khoảng cách ngày -> Cột riêng biệt, căn giữa */}
+      {/* Cột 3 (Chu kỳ ôn - 2/12): Số lần ôn & Khoảng cách ngày -> Cột riêng biệt, căn giữa, màu sắc trực quan (Quá hạn đỏ, gần tới vàng) */}
       <div className="hidden lg:flex lg:col-span-2 flex-col items-center justify-center text-center min-w-0">
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 shadow-2xs">
-          <RotateCcw className="w-3 h-3 text-[#5B8267]" />
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border shadow-2xs transition-colors ${
+            word.dueStatus === "overdue"
+              ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/60"
+              : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+              ? "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-400 border-amber-200 dark:border-amber-900/60"
+              : word.dueStatus === "solidified"
+              ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+          }`}
+        >
+          <RotateCcw
+            className={`w-3 h-3 ${
+              word.dueStatus === "overdue"
+                ? "text-rose-600 dark:text-rose-400"
+                : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                ? "text-amber-600 dark:text-amber-400"
+                : word.dueStatus === "solidified"
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-[#5B8267]"
+            }`}
+          />
           <span>
             {word.sm2State.repetitions > 0
               ? `Ôn ${word.sm2State.repetitions} lần`
               : "Chưa ôn"}
           </span>
         </span>
-        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium mt-1">
-          Kế tiếp sau {word.sm2State.intervalDays} ngày
+
+        {/* Subtext với màu sắc trực quan: Quá hạn đỏ, Gần tới vàng, Còn nhiều ngày xám/xanh */}
+        <span
+          className={`text-[10px] font-semibold mt-1 flex items-center gap-1 ${
+            word.dueStatus === "overdue"
+              ? "text-rose-600 dark:text-rose-400 font-bold"
+              : word.dueStatus === "due_today" || word.isDue
+              ? "text-amber-600 dark:text-amber-400 font-bold"
+              : word.sm2State.intervalDays <= 1
+              ? "text-amber-600 dark:text-amber-400"
+              : word.dueStatus === "solidified"
+              ? "text-emerald-600 dark:text-emerald-400"
+              : "text-slate-400 dark:text-slate-500 font-medium"
+          }`}
+        >
+          {word.dueStatus === "overdue"
+            ? "Đã quá hạn ôn tập"
+            : word.dueStatus === "due_today" || word.isDue
+            ? "Đến hạn hôm nay"
+            : `Kế tiếp sau ${word.sm2State.intervalDays} ngày`}
         </span>
       </div>
 

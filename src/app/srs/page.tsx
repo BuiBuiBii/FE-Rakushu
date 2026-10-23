@@ -29,6 +29,8 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
 } from "lucide-react";
 import { MOCK_SAVED_SRS_WORDS, TABERU_CLIPS } from "@/services/srs-data";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
@@ -101,6 +103,20 @@ function wordMatchesQuery(w: SavedSrsWord, rawQuery: string): boolean {
   }
 
   return false;
+}
+
+// Helper: Tính điểm ưu tiên sắp xếp theo Chu kỳ ôn (Quá hạn -> Hôm nay -> Ngày gần nhất -> Nhiều ngày)
+function getReviewUrgencyScore(word: SavedSrsWord): number {
+  if (word.dueStatus === "overdue") {
+    return -1000;
+  }
+  if (word.dueStatus === "due_today" || word.isDue) {
+    return 0;
+  }
+  if (word.dueStatus === "solidified") {
+    return 1000 + (word.sm2State.intervalDays || 30);
+  }
+  return word.sm2State.intervalDays || 1;
 }
 
 // Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
@@ -195,12 +211,17 @@ export default function SrsUnifiedHubPage() {
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>("due");
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortCycleOrder, setSortCycleOrder] = useState<"asc" | "desc">("asc");
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   useEffect(() => {
     setIsMounted(true);
+  }, []);
+
+  const toggleCycleSort = useCallback(() => {
+    setSortCycleOrder((prev) => (prev === "asc" ? "desc" : "asc"));
   }, []);
 
   const handleOpenPreviewVideo = useCallback((word: SavedSrsWord) => {
@@ -364,36 +385,44 @@ export default function SrsUnifiedHubPage() {
     return { total, dueCount, weakCount, masteredCount, avgRetention, totalRepetitions };
   }, [words]);
 
-  // Filter words according to active tab and search query with cross-tab detection
+  // Filter words according to active tab and search query with cross-tab detection & Urgency Sorting
   const { filteredWords, allTabMatchCount } = useMemo(() => {
+    let list: SavedSrsWord[] = [];
+    let allMatches = words.length;
+
     // Nếu người dùng đang gõ tìm kiếm: Tìm kiếm thông minh trên toàn bộ từ vựng
     if (searchQuery.trim()) {
-      const searchMatches = words.filter((w) => wordMatchesQuery(w, searchQuery));
-      return {
-        filteredWords: searchMatches,
-        allTabMatchCount: searchMatches.length,
-      };
+      list = words.filter((w) => wordMatchesQuery(w, searchQuery));
+      allMatches = list.length;
+    } else {
+      // Nếu không gõ tìm kiếm: Lọc theo tab danh mục đang chọn
+      if (activeTab === "due") {
+        list = words.filter((w) => w.isDue);
+      } else if (activeTab === "weak") {
+        list = words.filter((w) => w.sm2State.retentionScore < 60);
+      } else if (activeTab === "mastered") {
+        list = words.filter(
+          (w) => w.sm2State.retentionScore >= 85 || w.dueStatus === "solidified"
+        );
+      } else if (activeTab === "recent") {
+        list = words.slice(0, 8);
+      } else {
+        list = words;
+      }
     }
 
-    // Nếu không gõ tìm kiếm: Lọc theo tab danh mục đang chọn
-    let tabWords = words;
-    if (activeTab === "due") {
-      tabWords = words.filter((w) => w.isDue);
-    } else if (activeTab === "weak") {
-      tabWords = words.filter((w) => w.sm2State.retentionScore < 60);
-    } else if (activeTab === "mastered") {
-      tabWords = words.filter(
-        (w) => w.sm2State.retentionScore >= 85 || w.dueStatus === "solidified"
-      );
-    } else if (activeTab === "recent") {
-      tabWords = words.slice(0, 8);
-    }
+    // Sắp xếp theo Chu kỳ ôn (Gần tới ngày lên trên, nhiều ngày xuống dưới)
+    const sortedWords = [...list].sort((a, b) => {
+      const scoreA = getReviewUrgencyScore(a);
+      const scoreB = getReviewUrgencyScore(b);
+      return sortCycleOrder === "asc" ? scoreA - scoreB : scoreB - scoreA;
+    });
 
     return {
-      filteredWords: tabWords,
-      allTabMatchCount: words.length,
+      filteredWords: sortedWords,
+      allTabMatchCount: allMatches,
     };
-  }, [words, activeTab, searchQuery]);
+  }, [words, activeTab, searchQuery, sortCycleOrder]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -725,86 +754,62 @@ export default function SrsUnifiedHubPage() {
         <div className="p-4 sm:p-6 space-y-4"
             >
               {/* Filter Toolbar */}
-              <div className="bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   {/* Filter Tabs */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 md:pb-0">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("due")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                        activeTab === "due"
-                          ? "bg-[#5B8267] text-white shadow-xs"
-                          : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700"
-                      }`}
-                    >
-                      🔥 Đến hạn hôm nay ({stats.dueCount})
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("all")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                        activeTab === "all"
-                          ? "bg-[#5B8267] text-white shadow-xs"
-                          : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700"
-                      }`}
-                    >
-                      Tất cả ({stats.total})
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("weak")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                        activeTab === "weak"
-                          ? "bg-[#5B8267] text-white shadow-xs"
-                          : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700"
-                      }`}
-                    >
-                      ⚠️ Trí nhớ yếu ({stats.weakCount})
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("mastered")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                        activeTab === "mastered"
-                          ? "bg-[#5B8267] text-white shadow-xs"
-                          : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700"
-                      }`}
-                    >
-                      ✨ Đã thuộc ({stats.masteredCount})
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("recent")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                        activeTab === "recent"
-                          ? "bg-[#5B8267] text-white shadow-xs"
-                          : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700"
-                      }`}
-                    >
-                      Mới lưu ({statusGroups.recent.length})
-                    </button>
+                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 lg:pb-0">
+                    {[
+                      { id: "all", label: "Tất cả", count: stats.total, icon: Layers },
+                      { id: "due", label: "Đến hạn hôm nay", count: stats.dueCount, icon: Flame, color: "text-amber-500 fill-amber-500" },
+                      { id: "weak", label: "Trí nhớ yếu", count: stats.weakCount, icon: AlertTriangle, color: "text-rose-500" },
+                      { id: "mastered", label: "Đã thuộc", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
+                      { id: "recent", label: "Mới lưu", count: statusGroups.recent.length, icon: Sparkles, color: "text-indigo-500" },
+                    ].map((tab) => {
+                      const isActive = activeTab === tab.id;
+                      const Icon = tab.icon;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveTab(tab.id as FilterTab)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                            isActive
+                              ? "bg-[#5B8267] text-white shadow-xs shadow-[#5B8267]/30 scale-[1.02]"
+                              : "bg-slate-100/90 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-white"
+                          }`}
+                        >
+                          <Icon className={`w-3.5 h-3.5 ${isActive ? "text-white" : tab.color || "text-slate-500"}`} />
+                          <span>{tab.label}</span>
+                          <span
+                            className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                              isActive
+                                ? "bg-white/20 text-white"
+                                : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 shadow-2xs"
+                            }`}
+                          >
+                            {tab.count}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {/* Multi-field Intelligent Search Box */}
-                  <div className="relative w-full md:w-80">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <div className="relative w-full lg:w-80 shrink-0">
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Tìm Hán tự, Romaji, nghĩa, N5-N1, Anime..."
-                      className="w-full pl-8 pr-8 py-2 text-xs rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 placeholder-slate-400 border border-slate-200 dark:border-slate-700 focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] focus:outline-none transition-all shadow-2xs"
+                      placeholder="Tìm Hán tự, Romaji, nghĩa, Anime..."
+                      className="w-full pl-9 pr-8 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#5B8267] focus:ring-2 focus:ring-[#5B8267]/20 focus:outline-none transition-all shadow-2xs font-medium"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 rounded hover:bg-slate-200/50"
+                        title="Xóa từ khóa"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -829,44 +834,53 @@ export default function SrsUnifiedHubPage() {
                 )}
 
                 {/* Quick Presets & Batch Actions */}
-                <div className="pt-2.5 border-t border-slate-200/60 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2 flex-wrap">
                     <button
                       type="button"
                       onClick={handleSelectDueWords}
-                      className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-bold border border-amber-200 dark:border-amber-800 hover:bg-amber-100 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-400 font-bold border border-amber-200/90 dark:border-amber-800/60 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
-                      ✓ Chọn từ đến hạn ({stats.dueCount})
+                      <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                      <span>Chọn từ đến hạn ({stats.dueCount})</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleSelectWeakWords}
-                      className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold border border-rose-200 dark:border-rose-900/60 hover:bg-rose-100 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-400 font-bold border border-rose-200/90 dark:border-rose-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
-                      Chọn từ trí nhớ yếu ({stats.weakCount})
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Chọn từ trí nhớ yếu ({stats.weakCount})</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleSelectFiltered}
-                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
-                      Chọn toàn bộ ({filteredWords.length})
+                      <Check className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>Chọn toàn bộ ({filteredWords.length})</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={handleDeselectAll}
-                      className="px-2 py-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer font-medium"
-                    >
-                      Bỏ chọn
-                    </button>
+                    {selectedWordIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleDeselectAll}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-medium"
+                      >
+                        <X className="w-3 h-3" />
+                        <span>Bỏ chọn</span>
+                      </button>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">
-                      Hiển thị: <strong className="text-slate-900 dark:text-white font-bold">{filteredWords.length}</strong> / {words.length} từ • Đã chọn: <strong className="text-[#5B8267] dark:text-[#7ba989] font-black font-mono">{selectedWordIds.length}</strong> từ
+                  <div className="flex items-center gap-3 ml-auto text-slate-500 dark:text-slate-400">
+                    <span>
+                      Hiển thị: <strong className="text-slate-800 dark:text-slate-200 font-bold">{filteredWords.length}</strong> / {words.length} từ
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold">
+                      Đã chọn: {selectedWordIds.length} từ
                     </span>
                   </div>
                 </div>
@@ -895,16 +909,31 @@ export default function SrsUnifiedHubPage() {
               ) : (
                 <div className="space-y-2">
                   {/* Table Column Headers (Desktop Grid & Mobile Flex) */}
-                  <div className="hidden lg:grid grid-cols-12 gap-3 sm:gap-4 px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  <div className="hidden lg:grid grid-cols-12 gap-3 sm:gap-4 px-4 py-2 bg-slate-100/70 dark:bg-slate-800/40 rounded-xl text-xs font-semibold text-slate-400 uppercase tracking-wider items-center">
                     <span className="col-span-4">
                       Từ vựng &amp; Phiên âm ({filteredWords.length})
                     </span>
                     <span className="col-span-3 text-center">
                       Nguồn trích dẫn Video
                     </span>
-                    <span className="col-span-2 text-center">
-                      Chu kỳ ôn
-                    </span>
+                    <div className="col-span-2 flex items-center justify-center">
+                      <button
+                        type="button"
+                        onClick={toggleCycleSort}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-white dark:hover:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-emerald-400 transition-all cursor-pointer shadow-2xs group"
+                        title={`Sắp xếp: ${sortCycleOrder === "asc" ? "Gần tới ngày ➔ Nhiều ngày (Bấm để đảo chiều)" : "Nhiều ngày ➔ Gần tới ngày (Bấm để đảo chiều)"}`}
+                      >
+                        <span>Chu kỳ ôn</span>
+                        {sortCycleOrder === "asc" ? (
+                          <ArrowDownWideNarrow className="w-3.5 h-3.5 text-[#5B8267] transition-transform group-hover:scale-110" />
+                        ) : (
+                          <ArrowUpNarrowWide className="w-3.5 h-3.5 text-[#5B8267] transition-transform group-hover:scale-110" />
+                        )}
+                        <span className="text-[9.5px] font-bold text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-1.5 py-0.2 rounded hidden xl:inline">
+                          {sortCycleOrder === "asc" ? "Gần tới" : "Xa ngày"}
+                        </span>
+                      </button>
+                    </div>
                     <span className="col-span-2 text-center">
                       Trạng thái
                     </span>
@@ -913,8 +942,23 @@ export default function SrsUnifiedHubPage() {
                     </span>
                   </div>
 
-                  <div className="flex lg:hidden items-center justify-between px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    <span>Từ vựng &amp; Phiên âm ({filteredWords.length})</span>
+                  <div className="flex lg:hidden items-center justify-between px-4 py-2 bg-slate-100/70 dark:bg-slate-800/40 rounded-xl text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                    <div className="flex items-center gap-2">
+                      <span>Từ vựng ({filteredWords.length})</span>
+                      <button
+                        type="button"
+                        onClick={toggleCycleSort}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                        title="Đổi chiều sắp xếp chu kỳ ôn"
+                      >
+                        <span>Chu kỳ</span>
+                        {sortCycleOrder === "asc" ? (
+                          <ArrowDownWideNarrow className="w-3 h-3 text-[#5B8267]" />
+                        ) : (
+                          <ArrowUpNarrowWide className="w-3 h-3 text-[#5B8267]" />
+                        )}
+                      </button>
+                    </div>
                     <div className="flex items-center gap-4">
                       <span>Trạng thái</span>
                       <span>Nghe</span>
