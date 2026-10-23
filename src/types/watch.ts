@@ -24,7 +24,7 @@ export interface SubtitleItem {
   tokens: WordToken[];
   japanese: string;
   vietnamese: string;
-  speaker?: LearnerSpeaker;
+  speaker?: LearnerSpeaker | null;
   learningUnits?: LearnerLearningUnit[];
 }
 

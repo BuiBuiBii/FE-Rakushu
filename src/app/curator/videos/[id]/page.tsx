@@ -716,11 +716,46 @@ function CuratorStudioWorkspaceContent() {
     showToast("Đã lưu cập nhật nội dung phụ đề!");
   };
 
-  const handleStartStepEdit = (cue: SubtitleCue, seq: number) => {
+  const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
     setStepEditingCue(cue);
     setStepEditingCueIndex(seq);
     setActiveStudioTab("edit-stepper");
     showToast(`📝 Chuyển sang biên tập từng bước cho phân đoạn #${seq}!`);
+
+    // Gắn API GET /api/videos/{videoId}/transcript/segments/{segmentId}
+    if (cue.id && videoId) {
+      try {
+        const seg = await videoApi.getVideoTranscriptSegment(videoId, cue.id);
+        if (seg) {
+          const freshCues = buildStudioCuesFromTranscript([seg]);
+          if (freshCues.length > 0) {
+            const freshCue = freshCues[0];
+            setStepEditingCue(freshCue);
+            setCues((prev) => prev.map((c) => (c.id === cue.id ? freshCue : c)));
+          }
+        }
+      } catch (err) {
+        console.warn(`[handleStartStepEdit] Không thể tải chi tiết phân đoạn ${cue.id} từ API:`, err);
+      }
+    }
+  };
+
+  const handleInspectBunsetsu = async (cue: SubtitleCue) => {
+    setInspectorCue(cue);
+    // Gắn API GET /api/videos/{videoId}/transcript/segments/{segmentId} để tải chi tiết phân tích ngữ pháp mới nhất
+    if (cue.id && videoId) {
+      try {
+        const seg = await videoApi.getVideoTranscriptSegment(videoId, cue.id);
+        if (seg) {
+          const freshCues = buildStudioCuesFromTranscript([seg]);
+          if (freshCues.length > 0) {
+            setInspectorCue(freshCues[0]);
+          }
+        }
+      } catch (err) {
+        console.warn(`[handleInspectBunsetsu] Không thể tải chi tiết phân đoạn ${cue.id} từ API:`, err);
+      }
+    }
   };
 
   const handleSaveStepEditCue = (updatedCue: SubtitleCue) => {
@@ -1436,7 +1471,7 @@ function CuratorStudioWorkspaceContent() {
                 onSaveEditCue={saveEditCue}
                 onChangeEditedText={setEditedText}
                 onChangeEditedMeaning={setEditedMeaning}
-                onInspectBunsetsu={(cue) => setInspectorCue(cue)}
+                onInspectBunsetsu={handleInspectBunsetsu}
                 onOpenPinOov={handleOpenPinOov}
                 onEditKuromojiCue={(cue, seq) => handleStartStepEdit(cue, seq)}
                 onInsertAfter={(cueId, seq) => {

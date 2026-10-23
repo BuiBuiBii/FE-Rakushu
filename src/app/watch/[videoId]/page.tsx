@@ -55,22 +55,20 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   // Fetch Learner Transcript endpoint: GET /api/videos/{videoId}/transcript/learning
   useEffect(() => {
     let isMounted = true;
+    if (!params.videoId) return;
+
     fetchLearnerTranscript(params.videoId)
       .then((res) => {
         if (isMounted && res.items && res.items.length > 0) {
           const mapped = mapLearnerTranscriptToSubtitleItems(res.items);
           setTranscriptSubtitles(mapped);
-          // Ưu tiên chọn câu số 4 (chứa Keigo từ mock-transcript-learning.json) hoặc câu đầu tiên
-          const line4 = mapped.find((s) => s.sequence === 4);
-          if (line4) {
-            setActiveSubtitleId(line4.id);
-          } else if (mapped[0]) {
+          if (mapped[0]) {
             setActiveSubtitleId(mapped[0].id);
           }
         }
       })
       .catch((err) => {
-        console.warn("Không thể tải transcript học tập:", err);
+        console.warn("Không thể tải transcript học tập từ API:", err);
       });
     return () => {
       isMounted = false;
@@ -118,7 +116,16 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const currentSubtitle = useMemo(() => {
     return (
       activeSubtitles.find((sub) => sub.id === activeSubtitleId) ||
-      activeSubtitles[0]
+      activeSubtitles[0] || {
+        id: "empty",
+        sequence: 0,
+        timestamp: "00:00",
+        timeInSeconds: 0,
+        durationInSeconds: 0,
+        japanese: "",
+        vietnamese: "",
+        tokens: [],
+      }
     );
   }, [activeSubtitles, activeSubtitleId]);
 

@@ -144,6 +144,30 @@ export async function fetchVideoTranscriptDetail(
 }
 
 /**
+ * Lấy chi tiết 1 phân đoạn transcript cụ thể kèm bunsetsus và tokens
+ * Endpoint: GET /api/videos/{videoId}/transcript/segments/{segmentId}
+ */
+export async function fetchVideoTranscriptSegment(
+  videoId: string,
+  segmentId: string
+): Promise<TranscriptLineDetail> {
+  if (USE_REAL_BACKEND_API) {
+    try {
+      const data = await videoApi.getVideoTranscriptSegment(videoId, segmentId);
+      if (data) {
+        return normalizeSegmentItem(data);
+      }
+    } catch (err) {
+      console.warn(`[curator-transcript-service] API error fetching segment ${segmentId}, falling back to cache:`, err);
+    }
+  }
+
+  const cached = runtimeTranscriptItems.find((s) => s.id === segmentId);
+  if (cached) return cached;
+  throw new Error(`Segment with ID ${segmentId} not found`);
+}
+
+/**
  * Cập nhật bản dịch phụ đề của một dòng transcript
  */
 export async function updateTranscriptSubtitle(
