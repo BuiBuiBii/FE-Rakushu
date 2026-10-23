@@ -1,0 +1,548 @@
+"use client";
+
+import React from "react";
+import {
+  Subtitles,
+  Bookmark,
+  Plus,
+  Play,
+  RotateCcw,
+  User,
+  Check,
+  ChevronDown,
+  AlertTriangle,
+  Pin,
+  Clock,
+  Layers,
+  Edit3,
+  Trash2,
+} from "lucide-react";
+import {
+  SubtitleCue,
+  CharacterSpeaker,
+  formatSecondsToTimestamp,
+  isPunctuationToken,
+} from "./types";
+import { CueCardPerimeterRunner } from "./cue-perimeter-runner";
+
+interface CueStudioListProps {
+  cuesContainerRef: React.RefObject<HTMLDivElement>;
+  cues: SubtitleCue[];
+  filteredCues: SubtitleCue[];
+  characters: CharacterSpeaker[];
+  activeCueId: string | null;
+  currentTime: number;
+  isPlaying: boolean;
+  editingCueId: string | null;
+  editedText: string;
+  editedMeaning: string;
+  speakerMenuCueId: string | null;
+  filterOnlyLearningUnits: boolean;
+  approvedLearningUnitsCount: number;
+  onSeekTo: (seconds: number) => void;
+  onReplaySingle: (cue: SubtitleCue) => void;
+  onToggleLearningUnit: (cue: SubtitleCue) => void;
+  onAssignSpeaker: (cueId: string, speakerId?: string) => void;
+  onOpenAddCharacter: () => void;
+  onSetSpeakerMenuCueId: (cueId: string | null) => void;
+  onStartEditCue: (cue: SubtitleCue) => void;
+  onCancelEditCue: () => void;
+  onSaveEditCue: (cueId: string) => void;
+  onChangeEditedText: (text: string) => void;
+  onChangeEditedMeaning: (meaning: string) => void;
+  onInspectBunsetsu: (cue: SubtitleCue) => void;
+  onOpenPinOov: (cue: SubtitleCue) => void;
+  onEditKuromojiCue: (cue: SubtitleCue, index: number) => void;
+  onInsertAfter: (cueId: string, index: number) => void;
+  onDeleteCue: (cueId: string) => void;
+  onAddNewCue: () => void;
+  onTimestampEnforce: (cue: SubtitleCue, index: number) => void;
+  onToggleFilterLearningUnits: () => void;
+  onResetFilters: () => void;
+}
+
+export function CueStudioList({
+  cuesContainerRef,
+  cues,
+  filteredCues,
+  characters,
+  activeCueId,
+  currentTime,
+  isPlaying,
+  editingCueId,
+  editedText,
+  editedMeaning,
+  speakerMenuCueId,
+  filterOnlyLearningUnits,
+  approvedLearningUnitsCount,
+  onSeekTo,
+  onReplaySingle,
+  onToggleLearningUnit,
+  onAssignSpeaker,
+  onOpenAddCharacter,
+  onSetSpeakerMenuCueId,
+  onStartEditCue,
+  onCancelEditCue,
+  onSaveEditCue,
+  onChangeEditedText,
+  onChangeEditedMeaning,
+  onInspectBunsetsu,
+  onOpenPinOov,
+  onEditKuromojiCue,
+  onInsertAfter,
+  onDeleteCue,
+  onAddNewCue,
+  onTimestampEnforce,
+  onToggleFilterLearningUnits,
+  onResetFilters,
+}: CueStudioListProps) {
+  return (
+    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
+      {/* Khung Header */}
+      <div className="p-3 sm:p-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-[#111822]/60 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+          <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shrink-0">
+            <Subtitles className="w-3.5 h-3.5" />
+          </div>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 shrink-0">
+            Danh sách phân đoạn phụ đề
+          </h3>
+
+          {/* Learning Unit Filter / Counter */}
+          <button
+            type="button"
+            onClick={onToggleFilterLearningUnits}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${
+              filterOnlyLearningUnits
+                ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
+            }`}
+            title="Bấm để lọc xem riêng các câu đã thẩm định làm Flashcard"
+          >
+            <Bookmark className="w-3 h-3" />
+            <span>
+              Đã duyệt: {approvedLearningUnitsCount}/{cues.length} Learning Units
+            </span>
+          </button>
+        </div>
+
+        {/* Nút thêm câu mới */}
+        <button
+          type="button"
+          onClick={onAddNewCue}
+          className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 cursor-pointer"
+          title="Thêm câu phân đoạn phụ đề mới"
+          aria-label="Thêm câu mới"
+        >
+          <Plus className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Scrollable Cues Body */}
+      <div
+        ref={cuesContainerRef}
+        className="p-3 sm:p-4 space-y-3 flex-1 overflow-y-auto min-h-0 pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#5B8267]/50"
+      >
+        {filteredCues.length === 0 ? (
+          <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
+            <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
+            <p className="text-xs">
+              {filterOnlyLearningUnits
+                ? "Chưa có câu thoại nào được duyệt làm Learning Unit. Bấm nút 'Duyệt Learning Unit' trên các câu đạt chuẩn để học viên lưu Flashcard."
+                : "Không có câu thoại nào phù hợp với bộ lọc nhân vật đã chọn."}
+            </p>
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="px-3 py-1 rounded-lg text-xs font-semibold text-[#5B8267] hover:underline cursor-pointer"
+            >
+              Xem tất cả câu thoại
+            </button>
+          </div>
+        ) : (
+          filteredCues.map((cue, index) => {
+            const isActive = cue.id === activeCueId;
+            const isEditing = cue.id === editingCueId;
+            const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
+            const speakerColor = currentSpeaker?.badgeColor || "#5B8267";
+
+            // Realtime continuous perimeter progress (0.0 -> 1.0)
+            const cueDuration = Math.max(0.1, cue.endTime - cue.startTime);
+            const elapsed = Math.max(0, Math.min(cueDuration, currentTime - cue.startTime));
+            const cueProgress = elapsed / cueDuration;
+
+            return (
+              <div
+                key={cue.id}
+                id={`cue-${cue.id}`}
+                onClick={() => {
+                  if (!isEditing) {
+                    onSeekTo(cue.startTime);
+                  }
+                }}
+                className={`relative group rounded-2xl p-3 sm:p-3.5 transition-all cursor-pointer border ${
+                  isActive
+                    ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-transparent shadow-md"
+                    : "bg-white dark:bg-[#121920] border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
+                }`}
+              >
+                {/* Realtime Glowing Laser Bead Perimeter Runner */}
+                <CueCardPerimeterRunner
+                  isActive={isActive}
+                  cueProgress={cueProgress}
+                  speakerColor={speakerColor}
+                />
+
+                {/* Card Top: Sequence, Timestamp, Speaker Assign & Badges */}
+                <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800/80 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] font-bold text-slate-400">
+                      #{index + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onReplaySingle(cue);
+                      }}
+                      className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#2E90D9] bg-[#2E90D9]/10 px-2 py-0.5 rounded-md hover:bg-[#2E90D9]/20 transition-colors"
+                      title="Phát lại riêng câu này 1 lần (Single Replay)"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>
+                        {formatSecondsToTimestamp(cue.startTime)} → {formatSecondsToTimestamp(cue.endTime)}
+                      </span>
+                    </button>
+
+                    {/* Speaker Assignment Badge with Dropdown */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSetSpeakerMenuCueId(speakerMenuCueId === cue.id ? null : cue.id);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-all cursor-pointer max-w-[140px] truncate"
+                        style={{
+                          backgroundColor: `${speakerColor}15`,
+                          borderColor: `${speakerColor}40`,
+                          color: speakerColor,
+                        }}
+                        title="Gán nhân vật cho câu thoại này"
+                      >
+                        <User className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{currentSpeaker?.name || "Chưa gán vai"}</span>
+                        <ChevronDown className="w-3 h-3 opacity-60 shrink-0" />
+                      </button>
+
+                      {speakerMenuCueId === cue.id && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-30"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSetSpeakerMenuCueId(null);
+                            }}
+                          />
+                          <div
+                            className="absolute left-0 top-full mt-1 z-40 w-52 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden py-1 text-xs"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                              Chọn nhân vật nói
+                            </div>
+                            <div className="max-h-48 overflow-y-auto">
+                              {characters.map((ch) => {
+                                const isSelected = cue.speakerId === ch.id;
+                                return (
+                                  <button
+                                    key={ch.id}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onAssignSpeaker(cue.id, ch.id);
+                                      onSetSpeakerMenuCueId(null);
+                                    }}
+                                    className={`w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
+                                      isSelected ? "bg-[#5B8267]/10 font-bold" : ""
+                                    }`}
+                                  >
+                                    <span className="flex items-center gap-2 truncate">
+                                      <span
+                                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                                        style={{ backgroundColor: ch.badgeColor }}
+                                      />
+                                      <span className="truncate text-slate-800 dark:text-slate-200">
+                                        {ch.name}
+                                      </span>
+                                    </span>
+                                    {isSelected && <Check className="w-3.5 h-3.5 text-[#5B8267]" />}
+                                  </button>
+                                );
+                              })}
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onAssignSpeaker(cue.id, undefined);
+                                  onSetSpeakerMenuCueId(null);
+                                }}
+                                className="w-full text-left px-3 py-1.5 flex items-center gap-2 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-t border-slate-100 dark:border-slate-800 cursor-pointer text-[11px]"
+                              >
+                                <User className="w-3.5 h-3.5 text-slate-400" />
+                                <span>Bỏ gán vai (Chưa gán)</span>
+                              </button>
+                            </div>
+
+                            <div className="p-1 border-t border-slate-100 dark:border-slate-800">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSetSpeakerMenuCueId(null);
+                                  onOpenAddCharacter();
+                                }}
+                                className="w-full text-left px-2 py-1 rounded-lg text-[11px] font-medium text-[#5B8267] hover:bg-[#5B8267]/10 flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Tạo nhân vật mới...</span>
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {/* Learning Unit (Flashcard) Toggle */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleLearningUnit(cue);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer ${
+                        cue.isLearningUnit
+                          ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 shadow-xs hover:bg-[#5B8267]/25"
+                          : "bg-slate-100/70 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-400"
+                      }`}
+                      title={
+                        cue.isLearningUnit
+                          ? "Đạt chuẩn ngữ pháp – Học viên có thể lưu vào Flashcard. Bấm để bỏ duyệt."
+                          : "Chưa duyệt làm Learning Unit. Bấm để thẩm định và phê duyệt cho Flashcard."
+                      }
+                    >
+                      <Bookmark className={`w-3 h-3 ${cue.isLearningUnit ? "fill-[#5B8267]" : ""}`} />
+                      <span>{cue.isLearningUnit ? "Đã duyệt Learning Unit" : "Duyệt Learning Unit"}</span>
+                    </button>
+
+                    {cue.isDriftFlagged && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        Lệch mốc
+                      </span>
+                    )}
+
+                    {cue.isOovPinned && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                        <Pin className="w-3 h-3 text-amber-600 fill-amber-600" />
+                        <span>OOV: {cue.pinnedOovToken}</span>
+                      </span>
+                    )}
+
+                    {cue.transcriptItems?.some(
+                      (it) => !isPunctuationToken(it) && typeof it.confidence === "number" && it.confidence < 0.8
+                    ) && (
+                      <span
+                        className="px-2 py-0.5 rounded text-[10px] font-semibold bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 flex items-center gap-1"
+                        title="Có từ độ chính xác AI < 80%"
+                      >
+                        <span>🔴 &lt; 80%</span>
+                      </span>
+                    )}
+
+                    {cue.transcriptItems?.some((it) => !it.startTime || !it.endTime) && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTimestampEnforce(cue, index + 1);
+                        }}
+                        className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1 hover:bg-amber-500/25 cursor-pointer"
+                        title="Bấm để phân bổ timestamp cho các từ thiếu mốc"
+                      >
+                        <Clock className="w-3 h-3" />
+                        <span>⚠️ Thiếu mốc</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Card Body: Japanese Text with Furigana (or Editing Mode) */}
+                {isEditing ? (
+                  <div className="space-y-2 my-2" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="text"
+                      value={editedText}
+                      onChange={(e) => onChangeEditedText(e.target.value)}
+                      className="w-full px-3 py-1.5 text-sm font-japanese rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                      placeholder="Nội dung tiếng Nhật..."
+                    />
+                    <input
+                      type="text"
+                      value={editedMeaning}
+                      onChange={(e) => onChangeEditedMeaning(e.target.value)}
+                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+                      placeholder="Bản dịch tiếng Việt..."
+                    />
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={onCancelEditCue}
+                        className="px-2.5 py-1 rounded text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSaveEditCue(cue.id)}
+                        className="px-3 py-1 rounded text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] cursor-pointer"
+                      >
+                        Lưu
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 my-2">
+                    <div
+                      className="font-japanese text-base font-bold text-slate-900 dark:text-white furigana-line"
+                      style={{ lineHeight: 2.2 }}
+                      dangerouslySetInnerHTML={{ __html: cue.furiganaHtml }}
+                    />
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {cue.vietnameseMeaning}
+                    </p>
+
+                    {/* Bunsetsu Chunks Quick Preview */}
+                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                      {cue.bunsetsuList.map((b) => (
+                        <span
+                          key={b.id}
+                          className="px-2 py-0.5 rounded text-[10px] font-japanese bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1"
+                        >
+                          <strong>{b.surface}</strong>
+                          <span className="text-[9px] text-[#5B8267] font-mono">({b.relation})</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Card Footer: Action Toolbar */}
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                  {/* Left: Replay Status Indicator / Click Hint */}
+                  {isActive ? (
+                    <div
+                      className="flex items-center gap-1.5 text-[11px] font-semibold select-none"
+                      style={{ color: speakerColor }}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full animate-ping shrink-0"
+                        style={{ backgroundColor: speakerColor }}
+                      />
+                      <span>
+                        {isPlaying ? "Đang phát" : "Tạm dừng"} ({Math.round(cueProgress * 100)}%)
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 font-medium group-hover:text-[#5B8267] transition-colors select-none">
+                      <Play className="w-3 h-3 fill-current opacity-70" />
+                      <span>Bấm thẻ để phát lại</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-1">
+                    {/* Inspect Bunsetsu Modal Trigger */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onInspectBunsetsu(cue);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#2E90D9] hover:bg-[#2E90D9]/10 transition-colors font-semibold min-h-[36px] cursor-pointer"
+                      title="Xem chi tiết phân tích ngữ pháp Bunsetsu & Token"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>Xem phân tích</span>
+                    </button>
+
+                    {/* Ghim OOV */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenPinOov(cue);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] ${
+                        cue.isOovPinned
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25"
+                          : "text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                      }`}
+                      title="Ghim từ vựng / từ lóng (OOV) trong câu này vào hàng đợi kiểm định"
+                    >
+                      <Pin className={`w-3.5 h-3.5 ${cue.isOovPinned ? "fill-current" : ""}`} />
+                      <span>{cue.isOovPinned ? "Đã ghim OOV" : "Ghim OOV"}</span>
+                    </button>
+
+                    {/* Sửa câu (Kuromoji Tokenizer & Furigana) */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditKuromojiCue(cue, index + 1);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer min-h-[36px]"
+                      title="Chỉnh sửa cú pháp câu với Kuromoji Tokenizer & Furigana"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Sửa câu</span>
+                    </button>
+
+                    {/* Chèn câu sau */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onInsertAfter(cue.id, index + 1);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[36px]"
+                      title="Chèn thêm câu thoại mới ngay sau câu này"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ Chèn sau</span>
+                    </button>
+
+                    {/* Delete Cue */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteCue(cue.id);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer min-h-[36px]"
+                      title="Xóa câu này"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}

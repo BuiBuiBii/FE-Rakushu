@@ -15,7 +15,12 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
+      "subtitle": {
+        "id": "80f312d2-9c9a-4569-8407-793539ee2125",
+        "sequence": 1,
+        "languageCode": "VN",
+        "text": "Bài 1."
+      },
       "learningUnits": [],
       "transcriptItems": [
         {
@@ -174,8 +179,82 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "83c7ed46-da7b-4cf7-8494-a5de3124ad6b",
+        "sequence": 2,
+        "languageCode": "VN",
+        "text": "Lời chào từ chuyến thăm đầu tiên."
+      },
+      "learningUnits": [
+        {
+          "id": "331b9f0c-05ae-4bca-8876-f6c7bf89a2c8",
+          "knowledgeUnit": {
+            "id": "f43659d7-10f5-01b9-1f47-38659c024b04",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N2",
+            "expression": "初回訪問",
+            "reading": "しょかいほうもん",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000002",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "Business Domain",
+              "description": "Thuật ngữ và cụm từ thường dùng trong môi trường kinh doanh / công sở"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "eda63539-e681-da7c-4f12-5e35c7c81529",
+            "sortOrder": 1,
+            "meaning": "Chuyến thăm lần đầu",
+            "japaneseMeaning": "初めて相手を訪ねること",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 0,
+          "endIndex": 4,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "82e26d93-700f-44dd-950c-c1ca5c4fa245",
+          "knowledgeUnit": {
+            "id": "0701bc26-c878-5bdb-ead4-a7c22225eb4b",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "挨拶",
+            "reading": "あいさつ",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "49e7d368-4bf9-444f-e1f7-e1479cc80e5a",
+            "sortOrder": 1,
+            "meaning": "Lời chào, chào hỏi",
+            "japaneseMeaning": "人に会ったときに言う言葉",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 5,
+          "endIndex": 7,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "077de22f-17d8-4958-853b-d748354494c0",
@@ -374,8 +453,82 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "b8b73e4f-3fb6-4557-8e71-376f3be630ed",
+        "sequence": 3,
+        "languageCode": "VN",
+        "text": "Tên tôi là Ann và Thủ tướng của dự án e-learning."
+      },
+      "learningUnits": [
+        {
+          "id": "7c168e94-af54-41ca-9c10-d5523597c67f",
+          "knowledgeUnit": {
+            "id": "44690650-d8c7-feba-b861-d7f4966d5237",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "と申します",
+            "reading": "ともうします",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "deed4fd4-83a2-3a1c-5da4-d4ac576b59fe",
+            "sortOrder": 1,
+            "meaning": "Tôi tên là ... (khiêm nhường ngữ)",
+            "japaneseMeaning": "「と言います」の謙譲語",
+            "description": "Dùng khi tự giới thiệu: 私は〇〇と申します",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 21,
+          "endIndex": 26,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "9505dd0f-c118-4d72-a2cc-4e532a62ecda",
+          "knowledgeUnit": {
+            "id": "12830eb4-3f9a-8601-35d9-71ba48ff8b34",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "PM",
+            "reading": "ピーエム",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "0c855e23-b59f-d780-d662-a7f85f690c62",
+            "sortOrder": 1,
+            "meaning": "Quản lý dự án (Project Manager)",
+            "japaneseMeaning": "プロジェクト全体を管理する責任者",
+            "description": "Viết tắt của Project Manager",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 16,
+          "endIndex": 18,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "0e844d19-2fef-4eda-9bdf-4ef2295b4717",
@@ -811,8 +964,48 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "70f536f5-2e14-447b-acd6-6eb7c99b8084",
+        "sequence": 4,
+        "languageCode": "VN",
+        "text": "Chúng tôi mong được làm việc với bạn."
+      },
+      "learningUnits": [
+        {
+          "id": "e1348c9a-ecaf-4e84-afcc-a83fdcc9c088",
+          "knowledgeUnit": {
+            "id": "d9ebe071-fbfa-6235-7044-66e59cef3959",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "よろしくお願いいたします",
+            "reading": "よろしくおねがいいたします",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "52a9fe16-1d3e-c1c6-a39d-f8a9d48b8d38",
+            "sortOrder": 1,
+            "meaning": "Rất mong nhận được sự giúp đỡ (khiêm nhường)",
+            "japaneseMeaning": "「よろしくお願いします」の丁寧な言い方",
+            "description": "Dạng trang trọng hơn của よろしくお願いします",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 3,
+          "endIndex": 15,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "ea69909b-665e-4613-aced-8b293967557d",
@@ -1084,8 +1277,116 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "94aa42c7-f539-43d0-b259-85044e2a8684",
+        "sequence": 5,
+        "languageCode": "VN",
+        "text": "Tên tôi là Komaki và tôi phụ trách dự án này."
+      },
+      "learningUnits": [
+        {
+          "id": "6199c901-5696-4e50-8d69-7978a3e68fb3",
+          "knowledgeUnit": {
+            "id": "6cb0ea61-6ccb-2ab3-2a48-404a704d1a05",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "プロジェクト",
+            "reading": "プロジェクト",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "3af40afc-a154-9fe0-afa8-717951e6a8bd",
+            "sortOrder": 1,
+            "meaning": "Dự án",
+            "japaneseMeaning": "特定の目的を達成するための計画的な取り組み",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 3,
+          "endIndex": 9,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "32048dbd-a6f2-468b-aa59-58d84fb1c5d1",
+          "knowledgeUnit": {
+            "id": "b853fa2e-075c-1ead-e66d-7f8d9c41753a",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "今回",
+            "reading": "こんかい",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "8e3ad742-880d-144f-4f64-389130c6654e",
+            "sortOrder": 1,
+            "meaning": "Lần này",
+            "japaneseMeaning": "このたび",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 0,
+          "endIndex": 2,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "4628ed0a-673c-4e9f-a428-a0d5ad4a9ae7",
+          "knowledgeUnit": {
+            "id": "44690650-d8c7-feba-b861-d7f4966d5237",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "と申します",
+            "reading": "ともうします",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "deed4fd4-83a2-3a1c-5da4-d4ac576b59fe",
+            "sortOrder": 1,
+            "meaning": "Tôi tên là ... (khiêm nhường ngữ)",
+            "japaneseMeaning": "「と言います」の謙譲語",
+            "description": "Dùng khi tự giới thiệu: 私は〇〇と申します",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 15,
+          "endIndex": 20,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "6d7d95dc-db22-48be-8fd8-7658d03ca25a",
@@ -1471,8 +1772,48 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "caf1387b-eeb9-4e23-8f7c-f05898960f1f",
+        "sequence": 6,
+        "languageCode": "VN",
+        "text": "Chúng tôi mong được làm việc với bạn."
+      },
+      "learningUnits": [
+        {
+          "id": "c0efff26-8a87-494d-b03e-7d6b56910f69",
+          "knowledgeUnit": {
+            "id": "06da119b-7d95-2d0a-97b4-5d6046cc7b1b",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N5",
+            "expression": "ましょう",
+            "reading": "ましょう",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "2454eb66-b037-6341-0057-70d6278e26a5",
+            "sortOrder": 1,
+            "meaning": "Hãy cùng ... (rủ rê/đề nghị)",
+            "japaneseMeaning": "誘い・提案を表す",
+            "description": "そうしましょう / 山本から説明しましょう",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 12,
+          "endIndex": 14,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "2606d0d1-51ba-4ec6-ac0d-5926277812a6",
@@ -1721,8 +2062,116 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "34297a60-a939-4f0e-a575-bb13d020a02a",
+        "sequence": 7,
+        "languageCode": "VN",
+        "text": "Cảm ơn bạn rất nhiều vì đã đến văn phòng của chúng tôi."
+      },
+      "learningUnits": [
+        {
+          "id": "e56788ef-f223-4344-8c72-932361404c26",
+          "knowledgeUnit": {
+            "id": "a2600ff3-fea4-1997-761d-82b1544c92f6",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N2",
+            "expression": "ご来社くださり",
+            "reading": "ごらいしゃくださり",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "84c6b842-3525-2342-c9f1-8555c7fbcedc",
+            "sortOrder": 1,
+            "meaning": "Đã ghé thăm công ty chúng tôi (tôn kính)",
+            "japaneseMeaning": "会社に来てくださって",
+            "description": "Dạng liên dụng của ご来社くださる",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 5,
+          "endIndex": 12,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "23f2973e-3316-4578-8fc1-5433d860e5c9",
+          "knowledgeUnit": {
+            "id": "033d3b24-6991-d6a2-4298-90c7bb8a2051",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "誠にありがとうございます",
+            "reading": "まことにありがとうございます",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "e442e655-659f-d07f-d48c-5b05efc360f6",
+            "sortOrder": 1,
+            "meaning": "Thành thật cảm ơn",
+            "japaneseMeaning": "「本当にありがとうございます」の改まった言い方",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 13,
+          "endIndex": 25,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "3a8d93fd-bb13-461f-800d-2d0db8697893",
+          "knowledgeUnit": {
+            "id": "79df1443-4094-5b29-7d59-e988e31d4786",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N2",
+            "expression": "この度は",
+            "reading": "このたびは",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "c8bdf6d4-11c0-9a5a-d28c-52019a9e4470",
+            "sortOrder": 1,
+            "meaning": "Lần này (cách nói trang trọng)",
+            "japaneseMeaning": "「今回は」の改まった言い方",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 0,
+          "endIndex": 4,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "142e369a-7086-40dd-abcb-6b19bf3f4b7f",
@@ -2245,8 +2694,116 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "edecb45b-763b-426e-a374-35ddaa620d02",
+        "sequence": 8,
+        "languageCode": "VN",
+        "text": "Tên tôi là Fan và tôi là quản lý bộ phận phát triển hệ thống cho các công ty Nhật Bản."
+      },
+      "learningUnits": [
+        {
+          "id": "3131032c-02b4-42e6-ba15-58e013fca217",
+          "knowledgeUnit": {
+            "id": "23c6788d-be24-0fd7-a6c4-b6376b1dfc65",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "システム開発",
+            "reading": "システムかいはつ",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "4d3910a8-5f34-80cf-8dfd-4b227729f2f1",
+            "sortOrder": 1,
+            "meaning": "Phát triển hệ thống",
+            "japaneseMeaning": "ITシステムを設計・開発すること",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 6,
+          "endIndex": 12,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "de1a13d1-0732-4222-9dc3-4c3b245b8d58",
+          "knowledgeUnit": {
+            "id": "44690650-d8c7-feba-b861-d7f4966d5237",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "と申します",
+            "reading": "ともうします",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "deed4fd4-83a2-3a1c-5da4-d4ac576b59fe",
+            "sortOrder": 1,
+            "meaning": "Tôi tên là ... (khiêm nhường ngữ)",
+            "japaneseMeaning": "「と言います」の謙譲語",
+            "description": "Dùng khi tự giới thiệu: 私は〇〇と申します",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 26,
+          "endIndex": 31,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "8fd005a8-98d8-4716-86c6-93492808e366",
+          "knowledgeUnit": {
+            "id": "1c2aa845-2264-d6c3-7305-632ba65a7936",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "ております",
+            "reading": "ております",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "3c9b09f7-f333-35d5-c8fb-9fcba4b8beb2",
+            "sortOrder": 1,
+            "meaning": "Đang ... (khiêm nhường ngữ của ています)",
+            "japaneseMeaning": "「ています」の謙譲語",
+            "description": "Dạng khiêm nhường của ている",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 17,
+          "endIndex": 22,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "9fe279f9-fdca-47c6-8b43-2f5f5325fb47",
@@ -2833,8 +3390,48 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "f9a05ebf-46ea-4494-907a-e39f4c666a2f",
+        "sequence": 9,
+        "languageCode": "VN",
+        "text": "Chúng tôi mong được làm việc với bạn."
+      },
+      "learningUnits": [
+        {
+          "id": "88715824-e876-4c33-b3c3-11e67dbe4f95",
+          "knowledgeUnit": {
+            "id": "06da119b-7d95-2d0a-97b4-5d6046cc7b1b",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N5",
+            "expression": "ましょう",
+            "reading": "ましょう",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "2454eb66-b037-6341-0057-70d6278e26a5",
+            "sortOrder": 1,
+            "meaning": "Hãy cùng ... (rủ rê/đề nghị)",
+            "japaneseMeaning": "誘い・提案を表す",
+            "description": "そうしましょう / 山本から説明しましょう",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 12,
+          "endIndex": 14,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "5a94d128-8106-49a1-b5b6-236aac306b34",
@@ -3083,8 +3680,184 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "2096b912-f580-4cd3-b1ca-bdce2e9b3923",
+        "sequence": 10,
+        "languageCode": "VN",
+        "text": "Tôi quản lý các dự án liên quan đến CNTT trong bộ phận CNTT của SES."
+      },
+      "learningUnits": [
+        {
+          "id": "640bcf2b-bddb-41c8-a525-488a8b6bd3bb",
+          "knowledgeUnit": {
+            "id": "8a03c3c1-7e23-dbcc-a8eb-eb1ce4a02493",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N2",
+            "expression": "関連",
+            "reading": "かんれん",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "82ae7d16-28b7-9ed0-d2ff-ea39546fb6d3",
+            "sortOrder": 1,
+            "meaning": "Liên quan",
+            "japaneseMeaning": "互いに関わりがあること",
+            "description": "Ví dụ: IT関連",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 13,
+          "endIndex": 15,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "99a3e528-cc49-401f-a1aa-022b7bbcafd0",
+          "knowledgeUnit": {
+            "id": "8001f5a2-90f8-0d23-4b98-b79085c8a02e",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "管理する",
+            "reading": "かんりする",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000002",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "Business Domain",
+              "description": "Thuật ngữ và cụm từ thường dùng trong môi trường kinh doanh / công sở"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "e7385313-08a8-c307-6243-ec980ad42b05",
+            "sortOrder": 1,
+            "meaning": "Quản lý",
+            "japaneseMeaning": "全体を取りまとめて運営する",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 23,
+          "endIndex": 30,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "a458970a-c53f-41b7-b144-6b448778874a",
+          "knowledgeUnit": {
+            "id": "6cb0ea61-6ccb-2ab3-2a48-404a704d1a05",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "プロジェクト",
+            "reading": "プロジェクト",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "3af40afc-a154-9fe0-afa8-717951e6a8bd",
+            "sortOrder": 1,
+            "meaning": "Dự án",
+            "japaneseMeaning": "特定の目的を達成するための計画的な取り組み",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 16,
+          "endIndex": 22,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "8fa76221-3d54-4e65-a7cd-d2f61954eec0",
+          "knowledgeUnit": {
+            "id": "b99a9d4d-18ee-16b9-e829-737f24d8c9ab",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "IT",
+            "reading": "アイティー",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "af6890ef-e6a3-ded5-40f8-0824abf1889e",
+            "sortOrder": 1,
+            "meaning": "Công nghệ thông tin",
+            "japaneseMeaning": "情報技術",
+            "description": "Viết tắt của Information Technology",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 6,
+          "endIndex": 8,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "d3de2de0-b439-4a81-9936-14c91431a073",
+          "knowledgeUnit": {
+            "id": "13d9011c-c7e0-fd51-9943-be5cc5beb443",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N2",
+            "expression": "SES",
+            "reading": "エスイーエス",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "839f1df0-f83b-440c-9567-d7b55ae502ad",
+            "sortOrder": 1,
+            "meaning": "Dịch vụ phái cử kỹ sư (System Engineering Service)",
+            "japaneseMeaning": "技術者を客先に派遣して業務を行う契約形態",
+            "description": "Mô hình hợp đồng phái cử kỹ sư IT tại Nhật",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 2,
+          "endIndex": 5,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "fe72f762-cd5a-4889-943a-c1d88e0611b8",
@@ -3735,8 +4508,82 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "768628b9-d75d-4388-b273-821fca69c40c",
+        "sequence": 11,
+        "languageCode": "VN",
+        "text": "Tên tôi là Komaki Ki."
+      },
+      "learningUnits": [
+        {
+          "id": "77eb6ddb-aa7b-4660-91dd-0405703f3615",
+          "knowledgeUnit": {
+            "id": "ac5e540f-854f-2333-3d8c-0ec9274f5903",
+            "knowledgeType": "ProperNoun",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "小牧",
+            "reading": "こまき",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "09922809-debc-1efe-7176-b14cb539951f",
+            "sortOrder": 1,
+            "meaning": "Komaki (họ người Nhật)",
+            "japaneseMeaning": "日本人の名字",
+            "description": "Nhân vật trong bài 1",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 0,
+          "endIndex": 2,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "f54eae78-f276-433c-a826-5f17bb2cf7e8",
+          "knowledgeUnit": {
+            "id": "44690650-d8c7-feba-b861-d7f4966d5237",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "と申します",
+            "reading": "ともうします",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "deed4fd4-83a2-3a1c-5da4-d4ac576b59fe",
+            "sortOrder": 1,
+            "meaning": "Tôi tên là ... (khiêm nhường ngữ)",
+            "japaneseMeaning": "「と言います」の謙譲語",
+            "description": "Dùng khi tự giới thiệu: 私は〇〇と申します",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 3,
+          "endIndex": 8,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "bbb0026b-5da4-422b-9660-b6ecb98feb2a",
@@ -3958,8 +4805,48 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "d2a9df18-1d05-4f82-81da-82e93635087c",
+        "sequence": 12,
+        "languageCode": "VN",
+        "text": "Chúng tôi mong được làm việc với bạn."
+      },
+      "learningUnits": [
+        {
+          "id": "587dd866-3b7b-4c3f-8f16-1228d554414b",
+          "knowledgeUnit": {
+            "id": "06da119b-7d95-2d0a-97b4-5d6046cc7b1b",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N5",
+            "expression": "ましょう",
+            "reading": "ましょう",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "2454eb66-b037-6341-0057-70d6278e26a5",
+            "sortOrder": 1,
+            "meaning": "Hãy cùng ... (rủ rê/đề nghị)",
+            "japaneseMeaning": "誘い・提案を表す",
+            "description": "そうしましょう / 山本から説明しましょう",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 12,
+          "endIndex": 14,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "e34b7671-f7b5-4391-a1f1-7605be41fca2",
@@ -4208,8 +5095,48 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "fba31811-7351-430c-8d29-ca97a09c2588",
+        "sequence": 13,
+        "languageCode": "VN",
+        "text": "Cảm ơn sự quan tâm của bạn."
+      },
+      "learningUnits": [
+        {
+          "id": "f447c7b2-6411-4250-806e-91e956c8d329",
+          "knowledgeUnit": {
+            "id": "06da119b-7d95-2d0a-97b4-5d6046cc7b1b",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N5",
+            "expression": "ましょう",
+            "reading": "ましょう",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "2454eb66-b037-6341-0057-70d6278e26a5",
+            "sortOrder": 1,
+            "meaning": "Hãy cùng ... (rủ rê/đề nghị)",
+            "japaneseMeaning": "誘い・提案を表す",
+            "description": "そうしましょう / 山本から説明しましょう",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 9,
+          "endIndex": 11,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "cc922aef-56b1-405e-9d72-c050e7ea5bb1",
@@ -4417,8 +5344,150 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "dad6e3e0-b0aa-4133-a4ea-55bb0ee7a3e6",
+        "sequence": 14,
+        "languageCode": "VN",
+        "text": "Tôi chủ yếu phụ trách các dự án phát triển hệ thống cho khách hàng Nhật Bản."
+      },
+      "learningUnits": [
+        {
+          "id": "6978a1c0-aa94-4a2a-9b4b-5ac5cfd5acfe",
+          "knowledgeUnit": {
+            "id": "173e3edc-cdd3-ebf0-a234-9c6741c4418c",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "お客様",
+            "reading": "おきゃくさま",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "ac3bd95a-e61f-297b-72e2-99a3dd47eb59",
+            "sortOrder": 1,
+            "meaning": "Quý khách",
+            "japaneseMeaning": "「客」の尊敬語",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 6,
+          "endIndex": 9,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "db68312b-28de-480d-8b6c-a3eebea40704",
+          "knowledgeUnit": {
+            "id": "06da119b-7d95-2d0a-97b4-5d6046cc7b1b",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N5",
+            "expression": "ましょう",
+            "reading": "ましょう",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "2454eb66-b037-6341-0057-70d6278e26a5",
+            "sortOrder": 1,
+            "meaning": "Hãy cùng ... (rủ rê/đề nghị)",
+            "japaneseMeaning": "誘い・提案を表す",
+            "description": "そうしましょう / 山本から説明しましょう",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 33,
+          "endIndex": 35,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "8bbdef18-0e13-41aa-a453-7e40e6205340",
+          "knowledgeUnit": {
+            "id": "bbdea471-893c-68ea-7ccf-9753d6111870",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "担当する",
+            "reading": "たんとうする",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000002",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "Business Domain",
+              "description": "Thuật ngữ và cụm từ thường dùng trong môi trường kinh doanh / công sở"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "af9fcde1-941b-e4fe-2965-dfbfb2e4739f",
+            "sortOrder": 1,
+            "meaning": "Phụ trách",
+            "japaneseMeaning": "仕事を受け持つ",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 27,
+          "endIndex": 31,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "12e36c9e-e6b0-4909-a971-c48efb3e8641",
+          "knowledgeUnit": {
+            "id": "23c6788d-be24-0fd7-a6c4-b6376b1dfc65",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "システム開発",
+            "reading": "システムかいはつ",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "4d3910a8-5f34-80cf-8dfd-4b227729f2f1",
+            "sortOrder": 1,
+            "meaning": "Phát triển hệ thống",
+            "japaneseMeaning": "ITシステムを設計・開発すること",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 12,
+          "endIndex": 18,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "7c8208ea-9e1f-4d76-9c84-ceceef7a1608",
@@ -5119,8 +6188,150 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "8538d2e8-2b7c-43a6-a916-4263dad9eae1",
+        "sequence": 15,
+        "languageCode": "VN",
+        "text": "Tôi sẽ là PM cho dự án này."
+      },
+      "learningUnits": [
+        {
+          "id": "84389707-6e3d-415f-b5de-0a3578f8fa68",
+          "knowledgeUnit": {
+            "id": "12830eb4-3f9a-8601-35d9-71ba48ff8b34",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "PM",
+            "reading": "ピーエム",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "0c855e23-b59f-d780-d662-a7f85f690c62",
+            "sortOrder": 1,
+            "meaning": "Quản lý dự án (Project Manager)",
+            "japaneseMeaning": "プロジェクト全体を管理する責任者",
+            "description": "Viết tắt của Project Manager",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 10,
+          "endIndex": 12,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "cf941ce1-1b47-489a-8dc7-a7611f708a0b",
+          "knowledgeUnit": {
+            "id": "b853fa2e-075c-1ead-e66d-7f8d9c41753a",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "今回",
+            "reading": "こんかい",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "8e3ad742-880d-144f-4f64-389130c6654e",
+            "sortOrder": 1,
+            "meaning": "Lần này",
+            "japaneseMeaning": "このたび",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 0,
+          "endIndex": 2,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "5ea499d1-ae38-41e2-ade4-466d15037763",
+          "knowledgeUnit": {
+            "id": "86bb1fed-deb7-7c92-f287-1a939755883c",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "ことになる",
+            "reading": "ことになる",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "147ec797-64be-141f-80f1-8f3fb40cf46a",
+            "sortOrder": 2,
+            "meaning": "Rốt cuộc là ..., kết quả là ...",
+            "japaneseMeaning": "結果としてそうなることを表す",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 16,
+          "endIndex": 21,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "0efa6ad3-6d60-4768-abbb-d1feefc90f77",
+          "knowledgeUnit": {
+            "id": "6cb0ea61-6ccb-2ab3-2a48-404a704d1a05",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "プロジェクト",
+            "reading": "プロジェクト",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "3af40afc-a154-9fe0-afa8-717951e6a8bd",
+            "sortOrder": 1,
+            "meaning": "Dự án",
+            "japaneseMeaning": "特定の目的を達成するための計画的な取り組み",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 3,
+          "endIndex": 9,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "14c3fd6a-625d-44a2-b792-daae33b578be",
@@ -5593,8 +6804,48 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "07221aee-eb36-45cb-a4e9-5510290cbe92",
+        "sequence": 16,
+        "languageCode": "VN",
+        "text": "Tên tôi là Ann."
+      },
+      "learningUnits": [
+        {
+          "id": "38754bb8-649a-423e-85f2-4ea7ce5d2330",
+          "knowledgeUnit": {
+            "id": "44690650-d8c7-feba-b861-d7f4966d5237",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "と申します",
+            "reading": "ともうします",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "deed4fd4-83a2-3a1c-5da4-d4ac576b59fe",
+            "sortOrder": 1,
+            "meaning": "Tôi tên là ... (khiêm nhường ngữ)",
+            "japaneseMeaning": "「と言います」の謙譲語",
+            "description": "Dùng khi tự giới thiệu: 私は〇〇と申します",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 2,
+          "endIndex": 7,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "6a32f40b-0492-4d14-9607-b6aa27beb4f4",
@@ -5793,8 +7044,48 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "c264a0ed-3d33-4757-9dc9-964c32b5d73a",
+        "sequence": 17,
+        "languageCode": "VN",
+        "text": "Chúng tôi mong được làm việc với bạn."
+      },
+      "learningUnits": [
+        {
+          "id": "dc3333ac-05bf-4464-8854-3f83b9b1c0a4",
+          "knowledgeUnit": {
+            "id": "06da119b-7d95-2d0a-97b4-5d6046cc7b1b",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N5",
+            "expression": "ましょう",
+            "reading": "ましょう",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "2454eb66-b037-6341-0057-70d6278e26a5",
+            "sortOrder": 1,
+            "meaning": "Hãy cùng ... (rủ rê/đề nghị)",
+            "japaneseMeaning": "誘い・提案を表す",
+            "description": "そうしましょう / 山本から説明しましょう",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 12,
+          "endIndex": 14,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "e7732588-cd39-4226-994d-fa13556242af",
@@ -6043,8 +7334,252 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "947c85e5-f1ef-4833-9f43-c76c1700f803",
+        "sequence": 18,
+        "languageCode": "VN",
+        "text": "Tôi ở đây để khởi động dự án với tất cả các bạn ở Việt Nam, vì vậy hãy ở lại với chúng tôi trong 2 ngày."
+      },
+      "learningUnits": [
+        {
+          "id": "fdc8ee13-af54-470b-9c9c-eacf9e8306cf",
+          "knowledgeUnit": {
+            "id": "170997ae-f30d-1d19-2a12-26676aa12667",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "皆さん",
+            "reading": "みなさん",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "e40b729e-320a-9fb5-5a9c-2f6d3475421c",
+            "sortOrder": 1,
+            "meaning": "Mọi người, các bạn",
+            "japaneseMeaning": "複数の人を丁寧に呼ぶ言葉",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 3,
+          "endIndex": 6,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "10806b3f-aeb1-4012-8f19-04b8743284a2",
+          "knowledgeUnit": {
+            "id": "b853fa2e-075c-1ead-e66d-7f8d9c41753a",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "今回",
+            "reading": "こんかい",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "8e3ad742-880d-144f-4f64-389130c6654e",
+            "sortOrder": 1,
+            "meaning": "Lần này",
+            "japaneseMeaning": "このたび",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 0,
+          "endIndex": 2,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "28f1b6c2-9f96-43a8-b935-16b47ed0d90d",
+          "knowledgeUnit": {
+            "id": "33f78191-8bfa-24d7-70b9-2289f8137d95",
+            "knowledgeType": "ProperNoun",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "ベトナム",
+            "reading": "ベトナム",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "184c0ccf-78e5-04b0-39d2-ec2854dc98b4",
+            "sortOrder": 1,
+            "meaning": "Việt Nam",
+            "japaneseMeaning": "東南アジアの国",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 7,
+          "endIndex": 11,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "8cb84ee6-0f43-45d2-97da-3feb05280d0d",
+          "knowledgeUnit": {
+            "id": "6cb0ea61-6ccb-2ab3-2a48-404a704d1a05",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "プロジェクト",
+            "reading": "プロジェクト",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "3af40afc-a154-9fe0-afa8-717951e6a8bd",
+            "sortOrder": 1,
+            "meaning": "Dự án",
+            "japaneseMeaning": "特定の目的を達成するための計画的な取り組み",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 12,
+          "endIndex": 18,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "8d65a83a-f244-4e1a-acc0-6e1d2158e295",
+          "knowledgeUnit": {
+            "id": "9bfa8915-4262-c234-626a-bdb5d0893114",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "参りました",
+            "reading": "まいりました",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "0cc3654c-9137-c4c0-8151-30070ebdf839",
+            "sortOrder": 1,
+            "meaning": "Đã đến (khiêm nhường ngữ)",
+            "japaneseMeaning": "「来ました」の謙譲語",
+            "description": "Dạng quá khứ của 参る",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 30,
+          "endIndex": 35,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "e2579ffd-cf61-4024-ab9b-263a46632163",
+          "knowledgeUnit": {
+            "id": "6a4cd13b-889a-3f4e-59e6-7d398c464243",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "し",
+            "reading": "し",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "f6840ab8-06fa-3f71-92e2-cb713dbfb827",
+            "sortOrder": 1,
+            "meaning": "Vì ... và cũng ... (liệt kê lý do)",
+            "japaneseMeaning": "理由を並べて言う",
+            "description": "李さんもいらっしゃいますし",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 52,
+          "endIndex": 53,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "0881b1bc-020d-4928-918b-f2311488e092",
+          "knowledgeUnit": {
+            "id": "cd422aa8-8a45-7b7e-8502-b5726b74750f",
+            "knowledgeType": "Terminology",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "キックオフ",
+            "reading": "キックオフ",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000001",
+              "scope": "Domain",
+              "type": "Mixed",
+              "name": "IT Domain",
+              "description": "Thuật ngữ chuyên ngành IT / phát triển hệ thống (PM, SE, 要件定義, ...)"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "47b7d814-f750-088e-c3ba-16b28aa277f5",
+            "sortOrder": 1,
+            "meaning": "Họp khởi động (kick-off)",
+            "japaneseMeaning": "プロジェクトの開始時に行う会議",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 19,
+          "endIndex": 24,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "4fc7dff6-eb8b-467a-a8c6-cd40428ea8ec",
@@ -7124,8 +8659,184 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
-      "learningUnits": [],
+      "subtitle": {
+        "id": "c7ec4a85-8f8b-4f9b-b428-f2bb0cf47e7a",
+        "sequence": 19,
+        "languageCode": "VN",
+        "text": "Kuroda, người đã đến thăm lần trước, cũng nói rằng tôi muốn cảm ơn bạn rất nhiều."
+      },
+      "learningUnits": [
+        {
+          "id": "9e144c78-7012-4ead-8826-b3a913bc4206",
+          "knowledgeUnit": {
+            "id": "ea95b4e1-0c86-be1c-7075-c0f3ee67c9fc",
+            "knowledgeType": "ProperNoun",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "黒田",
+            "reading": "くろだ",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "5d9bb3fb-673a-a37c-0925-f4cbca1473b6",
+            "sortOrder": 1,
+            "meaning": "Kuroda (họ người Nhật)",
+            "japaneseMeaning": "日本人の名字",
+            "description": "Nhân vật trong bài 1",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 6,
+          "endIndex": 8,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "e6a31499-4740-4a47-a526-e8afa96e1e5e",
+          "knowledgeUnit": {
+            "id": "6a4cd13b-889a-3f4e-59e6-7d398c464243",
+            "knowledgeType": "Grammar",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N4",
+            "expression": "し",
+            "reading": "し",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000004",
+              "scope": "General",
+              "type": "Grammar",
+              "name": "Grammar Collection",
+              "description": "Các mẫu ngữ pháp tiếng Nhật"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "f6840ab8-06fa-3f71-92e2-cb713dbfb827",
+            "sortOrder": 1,
+            "meaning": "Vì ... và cũng ... (liệt kê lý do)",
+            "japaneseMeaning": "理由を並べて言う",
+            "description": "李さんもいらっしゃいますし",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 4,
+          "endIndex": 5,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "951df409-cb62-4fb2-bffb-f92e2aba0881",
+          "knowledgeUnit": {
+            "id": "10f92b21-3bcd-dfc8-72eb-e5fe620605f0",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "前回",
+            "reading": "ぜんかい",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "41c401cb-2492-87d5-1a23-178f270ec4d9",
+            "sortOrder": 1,
+            "meaning": "Lần trước",
+            "japaneseMeaning": "一つ前の回",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 0,
+          "endIndex": 2,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "ac872995-23ce-40d6-9ddc-f7adcbea6e34",
+          "knowledgeUnit": {
+            "id": "0a5f7129-d3c2-66f2-97af-676b51ccfb48",
+            "knowledgeType": "Word",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N3",
+            "expression": "是非",
+            "reading": "ぜひ",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000005",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "General Vocabulary",
+              "description": "Từ vựng, cụm từ và danh từ riêng thông dụng"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "f2d05245-88fc-852b-0158-5d2e9f0080eb",
+            "sortOrder": 1,
+            "meaning": "Nhất định, rất mong",
+            "japaneseMeaning": "必ず・ぜひとも",
+            "description": "Dùng khi nhờ vả / bày tỏ mong muốn",
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 9,
+          "endIndex": 11,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        },
+        {
+          "id": "2b1beee9-1ae3-48b0-bcf8-a6a298295a36",
+          "knowledgeUnit": {
+            "id": "376ace16-95d2-fc7e-5708-21e5d260efb5",
+            "knowledgeType": "Collocation",
+            "sourceType": "Defined",
+            "proficiencyLevel": "N2",
+            "expression": "と申しておりました",
+            "reading": "ともうしておりました",
+            "audioKey": null,
+            "isActive": true,
+            "knowledgeCollection": {
+              "id": "30000000-0000-0000-0000-000000000003",
+              "scope": "General",
+              "type": "Mixed",
+              "name": "Keigo (敬語)",
+              "description": "Kính ngữ: tôn kính ngữ, khiêm nhường ngữ, lịch sự ngữ. Lưu nguyên dạng, không đưa về thể từ điển"
+            }
+          },
+          "knowledgeMeaning": {
+            "id": "506170df-0fb4-c5a0-1e8f-74c34c561957",
+            "sortOrder": 1,
+            "meaning": "Đã nói rằng ... (khiêm nhường, nói về người trong nhóm mình)",
+            "japaneseMeaning": "「と言っていました」の謙譲語",
+            "description": null,
+            "alternativeMeaningCount": 1,
+            "alternativeMeanings": []
+          },
+          "startIndex": 15,
+          "endIndex": 24,
+          "detectionMethod": "KnowledgeMatching",
+          "confidence": 1,
+          "isReviewed": false
+        }
+      ],
       "transcriptItems": [
         {
           "id": "67142e6c-a0bb-4a52-af75-b8f2cd3877d1",
@@ -7680,7 +9391,12 @@
         "avatarKey": null,
         "description": null
       },
-      "subtitle": null,
+      "subtitle": {
+        "id": "f61b84ca-4281-4842-8ab4-a629bd4f6e0c",
+        "sequence": 20,
+        "languageCode": "VN",
+        "text": "vâng"
+      },
       "learningUnits": [],
       "transcriptItems": [
         {

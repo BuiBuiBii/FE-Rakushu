@@ -21,6 +21,7 @@ interface ContextualPanelProps {
   activeTab?: WatchTabType;
   onTabChange?: (tab: WatchTabType) => void;
   onSelectToken?: (token: WordToken) => void;
+  className?: string;
 }
 
 export function ContextualPanel({
@@ -31,6 +32,7 @@ export function ContextualPanel({
   activeTab: externalActiveTab,
   onTabChange,
   onSelectToken,
+  className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
   const [aiInputValue, setAiInputValue] = useState<string>("");
@@ -103,7 +105,10 @@ export function ContextualPanel({
 
   return (
     <aside
-      className="w-full md:w-[360px] lg:w-[380px] flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm z-10 transition-opacity duration-300 h-full"
+      className={cn(
+        "w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm z-10 transition-opacity duration-300 h-full min-h-0",
+        className
+      )}
       data-purpose="contextual-learning"
     >
       {/* 1. Tab Navigation Header (Màu chủ đạo: 🟢 Xanh matcha #5B8267) */}
