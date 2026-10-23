@@ -132,20 +132,40 @@ function SrsQuizContent() {
       const payload: CreateQuizAttemptRequest = {
         cardIds,
         attemptMode: modeParam === "exam" ? "SrsReview" : "Practice",
-        questionFormat: "MultipleChoice",
+        questionFormat: "MC",
       };
 
-      const attempt = await srsApi.createQuizAttempt(payload);
+      let attempt: QuizAttemptDto;
+      try {
+        attempt = await srsApi.createQuizAttempt(payload);
+      } catch (firstErr: any) {
+        // Nếu SrsReview bị lỗi (ví dụ trong danh sách có từ chưa đến hạn ôn),
+        // tự động fallback sang Practice để học viên vẫn làm được bài mà không bị gián đoạn
+        if (payload.attemptMode === "SrsReview") {
+          attempt = await srsApi.createQuizAttempt({
+            ...payload,
+            attemptMode: "Practice",
+          });
+        } else {
+          throw firstErr;
+        }
+      }
+
       setAttemptId(attempt.attemptId);
       const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt);
       setQuestions(mappedQuestions);
     } catch (err: any) {
       console.error("Lỗi khi tạo đề thi Quiz:", err);
-      setQuizLoadError(
-        err?.response?.data?.message ||
-          err?.message ||
-          "Không thể tạo đề thi Quiz từ máy chủ. Vui lòng bấm thử lại!"
-      );
+      const errRes = err?.response?.data;
+      const errorDetail =
+        errRes?.detail ||
+        errRes?.message ||
+        errRes?.title ||
+        (errRes?.errors ? Object.values(errRes.errors).flat().join(", ") : null) ||
+        err?.message ||
+        "Không thể tạo đề thi Quiz từ máy chủ. Vui lòng bấm thử lại!";
+
+      setQuizLoadError(errorDetail);
     } finally {
       setIsLoadingQuiz(false);
     }
@@ -259,11 +279,15 @@ function SrsQuizContent() {
       setIsCompleted(true);
     } catch (err: any) {
       console.error("Lỗi khi nộp bài Quiz:", err);
-      setSubmitError(
-        err?.response?.data?.message ||
-          err?.message ||
-          "Không thể nộp bài thi lên máy chủ. Vui lòng bấm thử lại!"
-      );
+      const errRes = err?.response?.data;
+      const errorDetail =
+        errRes?.detail ||
+        errRes?.message ||
+        errRes?.title ||
+        (errRes?.errors ? Object.values(errRes.errors).flat().join(", ") : null) ||
+        err?.message ||
+        "Không thể nộp bài thi lên máy chủ. Vui lòng bấm thử lại!";
+      setSubmitError(errorDetail);
     } finally {
       setIsSubmitting(false);
     }
