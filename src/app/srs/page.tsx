@@ -39,7 +39,7 @@ import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
 import { SrsCardDto } from "@/types/srs-api";
 
-type FilterTab = "due" | "all" | "weak" | "recent" | "mastered";
+type FilterTab = "all" | "due" | "recent" | "learning" | "weak" | "mastered";
 
 // Helper: Remove Vietnamese tones and lowercase for accent-insensitive search
 function normalizeSearchText(str: string): string {
@@ -117,6 +117,22 @@ function getReviewUrgencyScore(word: SavedSrsWord): number {
     return 1000 + (word.sm2State.intervalDays || 30);
   }
   return word.sm2State.intervalDays || 1;
+}
+
+// Helper: Kiểm tra một từ có phải là từ mới lưu hay không (chưa ôn lần nào hoặc lưu trong 7 ngày gần nhất)
+function isWordRecentlySaved(word: SavedSrsWord): boolean {
+  if (word.sm2State.repetitions === 0) {
+    return true;
+  }
+  if (word.savedDate) {
+    const savedTime = new Date(word.savedDate).getTime();
+    if (!isNaN(savedTime)) {
+      const diffMs = Date.now() - savedTime;
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      return diffMs >= 0 && diffMs <= sevenDaysMs;
+    }
+  }
+  return false;
 }
 
 // Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
@@ -316,7 +332,9 @@ export default function SrsUnifiedHubPage() {
       setWords(mappedWords);
 
       // Mặc định chọn trước các từ đến hạn, nếu không có từ đến hạn thì chuyển sang tab "all" và không ép chọn toàn bộ
-      const initialSelected = mappedWords.filter((w) => w.isDue).map((w) => w.id);
+      const initialSelected = mappedWords
+        .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
+        .map((w) => w.id);
       if (initialSelected.length > 0) {
         setSelectedWordIds(initialSelected);
         setActiveTab("due");
@@ -333,7 +351,9 @@ export default function SrsUnifiedHubPage() {
       );
       // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
       setWords(MOCK_SAVED_SRS_WORDS);
-      const mockDue = MOCK_SAVED_SRS_WORDS.filter((w) => w.isDue).map((w) => w.id);
+      const mockDue = MOCK_SAVED_SRS_WORDS.filter(
+        (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
+      ).map((w) => w.id);
       setSelectedWordIds(mockDue.length > 0 ? mockDue : []);
       setActiveTab(mockDue.length > 0 ? "due" : "all");
     } finally {
@@ -347,24 +367,29 @@ export default function SrsUnifiedHubPage() {
   
   const wordListRef = useRef<HTMLDivElement>(null);
 
-  // Group words into the 6 specific status categories
+  // Phân nhóm từ vựng theo trạng thái học tập SM-2
   const statusGroups = useMemo(() => {
-    const dueToday = words.filter((w) => w.dueStatus === "due_today");
-    const overdue = words.filter((w) => w.dueStatus === "overdue");
+    const due = words.filter(
+      (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
+    );
+    const recent = words.filter(isWordRecentlySaved);
+    const learning = words.filter(
+      (w) =>
+        w.sm2State.repetitions > 0 &&
+        w.dueStatus !== "solidified" &&
+        w.sm2State.retentionScore < 85
+    );
     const weak = words.filter((w) => w.sm2State.retentionScore < 60);
-    const learning = words.filter((w) => w.dueStatus === "learning");
     const mastered = words.filter(
       (w) => w.sm2State.retentionScore >= 85 || w.dueStatus === "solidified"
     );
-    const recent = words.slice(0, 8);
 
     return {
-      dueToday,
-      overdue,
-      weak,
-      learning,
-      mastered,
+      due,
       recent,
+      learning,
+      weak,
+      mastered,
       all: words,
     };
   }, [words]);
@@ -372,18 +397,27 @@ export default function SrsUnifiedHubPage() {
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
     const total = words.length;
-    const dueCount = words.filter((w) => w.isDue).length;
-    const weakCount = words.filter((w) => w.sm2State.retentionScore < 60).length;
-    const masteredCount = words.filter(
-      (w) => w.sm2State.retentionScore >= 85 || w.dueStatus === "solidified"
-    ).length;
+    const dueCount = statusGroups.due.length;
+    const recentCount = statusGroups.recent.length;
+    const learningCount = statusGroups.learning.length;
+    const weakCount = statusGroups.weak.length;
+    const masteredCount = statusGroups.mastered.length;
     const avgRetention = Math.round(
       words.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (total || 1)
     );
     const totalRepetitions = words.reduce((acc, curr) => acc + curr.sm2State.repetitions, 0);
 
-    return { total, dueCount, weakCount, masteredCount, avgRetention, totalRepetitions };
-  }, [words]);
+    return {
+      total,
+      dueCount,
+      recentCount,
+      learningCount,
+      weakCount,
+      masteredCount,
+      avgRetention,
+      totalRepetitions,
+    };
+  }, [words, statusGroups]);
 
   // Filter words according to active tab and search query with cross-tab detection & Urgency Sorting
   const { filteredWords, allTabMatchCount } = useMemo(() => {
@@ -397,15 +431,15 @@ export default function SrsUnifiedHubPage() {
     } else {
       // Nếu không gõ tìm kiếm: Lọc theo tab danh mục đang chọn
       if (activeTab === "due") {
-        list = words.filter((w) => w.isDue);
-      } else if (activeTab === "weak") {
-        list = words.filter((w) => w.sm2State.retentionScore < 60);
-      } else if (activeTab === "mastered") {
-        list = words.filter(
-          (w) => w.sm2State.retentionScore >= 85 || w.dueStatus === "solidified"
-        );
+        list = statusGroups.due;
       } else if (activeTab === "recent") {
-        list = words.slice(0, 8);
+        list = statusGroups.recent;
+      } else if (activeTab === "learning") {
+        list = statusGroups.learning;
+      } else if (activeTab === "weak") {
+        list = statusGroups.weak;
+      } else if (activeTab === "mastered") {
+        list = statusGroups.mastered;
       } else {
         list = words;
       }
@@ -422,7 +456,7 @@ export default function SrsUnifiedHubPage() {
       filteredWords: sortedWords,
       allTabMatchCount: allMatches,
     };
-  }, [words, activeTab, searchQuery, sortCycleOrder]);
+  }, [words, activeTab, searchQuery, sortCycleOrder, statusGroups]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -431,22 +465,39 @@ export default function SrsUnifiedHubPage() {
     );
   }, []);
 
-  // Quick preset: Select all currently filtered words
+  // Quick preset: Chọn toàn bộ các từ đang hiển thị theo bộ lọc / tìm kiếm hiện tại
   const handleSelectFiltered = useCallback(() => {
     const filteredIds = filteredWords.map((w) => w.id);
     setSelectedWordIds(filteredIds);
   }, [filteredWords]);
 
-  // Quick preset: Select due words only
+  // Quick preset: Chọn các từ cần ôn (đến hạn + quá hạn)
   const handleSelectDueWords = useCallback(() => {
-    const dueIds = words.filter((w) => w.isDue).map((w) => w.id);
+    const dueIds = statusGroups.due.map((w) => w.id);
     setSelectedWordIds(dueIds);
-  }, [words]);
+  }, [statusGroups.due]);
 
-  // Quick preset: Select weak words only
+  // Quick preset: Chọn các từ mới lưu
+  const handleSelectRecentWords = useCallback(() => {
+    const recentIds = statusGroups.recent.map((w) => w.id);
+    setSelectedWordIds(recentIds);
+  }, [statusGroups.recent]);
+
+  // Quick preset: Chọn các từ đang học
+  const handleSelectLearningWords = useCallback(() => {
+    const learningIds = statusGroups.learning.map((w) => w.id);
+    setSelectedWordIds(learningIds);
+  }, [statusGroups.learning]);
+
+  // Quick preset: Chọn các từ trí nhớ yếu
   const handleSelectWeakWords = useCallback(() => {
-    const weakIds = words.filter((w) => w.sm2State.retentionScore < 60).map((w) => w.id);
+    const weakIds = statusGroups.weak.map((w) => w.id);
     setSelectedWordIds(weakIds);
+  }, [statusGroups.weak]);
+
+  // Quick preset: Chọn toàn bộ từ vựng trong sổ tay
+  const handleSelectAllWords = useCallback(() => {
+    setSelectedWordIds(words.map((w) => w.id));
   }, [words]);
 
   // Deselect all
@@ -757,13 +808,14 @@ export default function SrsUnifiedHubPage() {
               <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   {/* Filter Tabs */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 lg:pb-0">
+                  <div className="flex flex-wrap items-center gap-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                     {[
                       { id: "all", label: "Tất cả", count: stats.total, icon: Layers },
-                      { id: "due", label: "Đến hạn hôm nay", count: stats.dueCount, icon: Flame, color: "text-amber-500 fill-amber-500" },
+                      { id: "due", label: "Cần ôn", count: stats.dueCount, icon: Flame, color: "text-amber-500 fill-amber-500" },
+                      { id: "recent", label: "Mới lưu", count: stats.recentCount, icon: Sparkles, color: "text-indigo-500" },
+                      { id: "learning", label: "Đang học", count: stats.learningCount, icon: BookOpen, color: "text-sky-500" },
                       { id: "weak", label: "Trí nhớ yếu", count: stats.weakCount, icon: AlertTriangle, color: "text-rose-500" },
                       { id: "mastered", label: "Đã thuộc", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
-                      { id: "recent", label: "Mới lưu", count: statusGroups.recent.length, icon: Sparkles, color: "text-indigo-500" },
                     ].map((tab) => {
                       const isActive = activeTab === tab.id;
                       const Icon = tab.icon;
@@ -836,41 +888,76 @@ export default function SrsUnifiedHubPage() {
                 {/* Quick Presets & Batch Actions */}
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2 flex-wrap">
+                    {/* Chọn tất cả từ đang lọc */}
+                    <button
+                      type="button"
+                      onClick={handleSelectFiltered}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      title="Chọn tất cả các từ đang hiển thị trên bảng theo bộ lọc / tìm kiếm hiện tại"
+                    >
+                      <Check className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>Chọn từ đang lọc ({filteredWords.length})</span>
+                    </button>
+
+                    {/* Chọn từ cần ôn */}
                     <button
                       type="button"
                       onClick={handleSelectDueWords}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-400 font-bold border border-amber-200/90 dark:border-amber-800/60 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
                       <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                      <span>Chọn từ đến hạn ({stats.dueCount})</span>
+                      <span>Chọn cần ôn ({stats.dueCount})</span>
                     </button>
 
+                    {/* Chọn từ mới lưu */}
+                    <button
+                      type="button"
+                      onClick={handleSelectRecentWords}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 font-bold border border-indigo-200/90 dark:border-indigo-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Chọn mới lưu ({stats.recentCount})</span>
+                    </button>
+
+                    {/* Chọn từ đang học */}
+                    {stats.learningCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleSelectLearningWords}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-950/60 text-sky-700 dark:text-sky-400 font-bold border border-sky-200/90 dark:border-sky-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-sky-500" />
+                        <span>Chọn đang học ({stats.learningCount})</span>
+                      </button>
+                    )}
+
+                    {/* Chọn từ trí nhớ yếu */}
                     <button
                       type="button"
                       onClick={handleSelectWeakWords}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-400 font-bold border border-rose-200/90 dark:border-rose-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
                       <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Chọn từ trí nhớ yếu ({stats.weakCount})</span>
+                      <span>Chọn trí nhớ yếu ({stats.weakCount})</span>
                     </button>
 
+                    {/* Chọn toàn bộ */}
                     <button
                       type="button"
-                      onClick={handleSelectFiltered}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      onClick={handleSelectAllWords}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border border-slate-200/80 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
-                      <Check className="w-3.5 h-3.5 text-[#5B8267]" />
-                      <span>Chọn toàn bộ ({filteredWords.length})</span>
+                      <span>Chọn toàn bộ ({words.length})</span>
                     </button>
 
                     {selectedWordIds.length > 0 && (
                       <button
                         type="button"
                         onClick={handleDeselectAll}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-medium"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-medium"
                       >
                         <X className="w-3 h-3" />
-                        <span>Bỏ chọn</span>
+                        <span>Bỏ chọn ({selectedWordIds.length})</span>
                       </button>
                     )}
                   </div>
@@ -880,7 +967,7 @@ export default function SrsUnifiedHubPage() {
                       Hiển thị: <strong className="text-slate-800 dark:text-slate-200 font-bold">{filteredWords.length}</strong> / {words.length} từ
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold">
-                      Đã chọn: {selectedWordIds.length} từ
+                      Đang chọn: {selectedWordIds.length} từ
                     </span>
                   </div>
                 </div>
