@@ -30,6 +30,7 @@ import {
   getEntryCategoryCode,
 } from "@/components/curator/dictionary-category-view";
 import { ContentKnowledgeCollectionView } from "@/components/curator/content-knowledge-collection-view";
+import { KnowledgeCollectionView } from "@/components/curator/knowledge-collection-view";
 import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 import {
   INITIAL_DICTIONARY_METRICS,
@@ -49,9 +50,13 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
   const [isReindexing, setIsReindexing] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
-  // Sub-navigation: "collections" (Content Knowledge Collections - API) vs "categories" (Từ vựng & Thể loại)
-  const [subTab, setSubTab] = useState<"collections" | "categories">("collections");
-  const [collectionsTotal, setCollectionsTotal] = useState<number | null>(null);
+  // Sub-navigation:
+  // "knowledge-collections": Bộ sưu tập Tri thức (Master - GET /api/knowledge-collections)
+  // "content-collections": Liên kết theo Thể loại (Content Links - GET /api/content-knowledge-collections)
+  // "categories": Kho từ vựng & Thể loại (Entries)
+  const [subTab, setSubTab] = useState<"knowledge-collections" | "content-collections" | "categories">("knowledge-collections");
+  const [masterCollectionsTotal, setMasterCollectionsTotal] = useState<number | null>(null);
+  const [contentCollectionsTotal, setContentCollectionsTotal] = useState<number | null>(null);
 
   // Category view state: null = Show category cards grid; string (e.g. "anime" or "all") = Show word list for that category
   const [selectedCategoryCode, setSelectedCategoryCode] = useState<string | null>(null);
@@ -278,33 +283,60 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
         </div>
       )}
 
-      {/* ── Sub-navigation: Bộ sưu tập Tri thức (API) vs Kho Từ vựng & Thể loại ── */}
+      {/* ── Sub-navigation: Bộ sưu tập Tri thức (Master) vs Liên kết theo Thể loại vs Kho Từ vựng ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-1.5 rounded-2xl bg-slate-100 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800">
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#0e161e] border border-slate-200/60 dark:border-slate-800/60 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#0e161e] border border-slate-200/60 dark:border-slate-800/60 shadow-2xs">
+          {/* Tab 1: GET /api/knowledge-collections */}
           <button
             type="button"
-            onClick={() => setSubTab("collections")}
+            onClick={() => setSubTab("knowledge-collections")}
             className={cn(
               "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
-              subTab === "collections"
+              subTab === "knowledge-collections"
                 ? "bg-[#5B8267] text-white shadow-xs"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >
             <FolderTree className="w-3.5 h-3.5" />
-            <span>Bộ sưu tập Tri thức (Collections)</span>
+            <span>Bộ sưu tập Tri thức (Master)</span>
             <span
               className={cn(
                 "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
-                subTab === "collections"
+                subTab === "knowledge-collections"
                   ? "bg-white/20 text-white"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-500"
               )}
             >
-              {collectionsTotal ?? "API"}
+              {masterCollectionsTotal ?? "API"}
             </span>
           </button>
 
+          {/* Tab 2: GET /api/content-knowledge-collections */}
+          <button
+            type="button"
+            onClick={() => setSubTab("content-collections")}
+            className={cn(
+              "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              subTab === "content-collections"
+                ? "bg-[#5B8267] text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Liên kết theo Thể loại (Content Links)</span>
+            <span
+              className={cn(
+                "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                subTab === "content-collections"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+              )}
+            >
+              {contentCollectionsTotal ?? "API"}
+            </span>
+          </button>
+
+          {/* Tab 3: Entries */}
           <button
             type="button"
             onClick={() => setSubTab("categories")}
@@ -332,18 +364,29 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
 
         <div className="text-[11px] text-slate-400 px-2 hidden md:flex items-center gap-1.5">
           <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-          <span>GET /api/content-knowledge-collections • Dữ liệu trực tiếp từ API</span>
+          <span>
+            {subTab === "knowledge-collections" && "GET /api/knowledge-collections • Dữ liệu trực tiếp từ API"}
+            {subTab === "content-collections" && "GET /api/content-knowledge-collections • Dữ liệu trực tiếp từ API"}
+            {subTab === "categories" && "Kho từ điển FTS5 • Dữ liệu hệ thống"}
+          </span>
         </div>
       </div>
 
-      {/* ── SubTab 1: Bộ sưu tập Tri thức (Gọi trực tiếp API /api/content-knowledge-collections) ── */}
-      {subTab === "collections" && (
-        <ContentKnowledgeCollectionView
-          onTotalCountChange={(count) => setCollectionsTotal(count)}
+      {/* ── SubTab 1: Kho Bộ sưu tập Tri thức Master (GET /api/knowledge-collections có phân trang) ── */}
+      {subTab === "knowledge-collections" && (
+        <KnowledgeCollectionView
+          onTotalCountChange={(count: number) => setMasterCollectionsTotal(count)}
         />
       )}
 
-      {/* ── SubTab 2: Kho từ vựng & Thể loại ── */}
+      {/* ── SubTab 2: Liên kết theo Thể loại (GET /api/content-knowledge-collections) ── */}
+      {subTab === "content-collections" && (
+        <ContentKnowledgeCollectionView
+          onTotalCountChange={(count: number) => setContentCollectionsTotal(count)}
+        />
+      )}
+
+      {/* ── SubTab 3: Kho từ vựng & Thể loại ── */}
       {subTab === "categories" && (
         <>
           {/* View Mode: Khi chưa chọn thể loại cụ thể -> Hiển thị dạng Thẻ Thể loại */}

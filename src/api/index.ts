@@ -14,3 +14,4 @@ export * from "./proficiency-levels.api";
 export * from "./dependency-relationship.api";
 export * from "./japanese-part-of-speech.api";
 export * from "./content-knowledge-collection.api";
+export * from "./knowledge-collection.api";
