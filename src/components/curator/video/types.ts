@@ -49,6 +49,7 @@ export interface SubtitleCue {
   pinnedOovToken?: string; // Mặt chữ từ vựng OOV đã ghim
   transcriptItems?: TranscriptItem[];
   originalSegment?: TranscriptLineDetail;
+  learningUnits?: TranscriptLearningUnit[];
 }
 
 export interface MediaAssetMetadata {
@@ -391,23 +392,23 @@ export function cueToTranscriptLineDetail(
     },
     transcriptSpeaker: char
       ? {
-          speakerLabel: char.id,
-          id: char.id,
-          name: char.name,
-          japaneseName: char.japaneseName || null,
-          themeColor: char.badgeColor,
-          avatarKey: null,
-          description: null,
-        }
+        speakerLabel: char.id,
+        id: char.id,
+        name: char.name,
+        japaneseName: char.japaneseName || null,
+        themeColor: char.badgeColor,
+        avatarKey: null,
+        description: null,
+      }
       : {
-          speakerLabel: cue.speakerId || "spk_0",
-          id: null,
-          name: "Chưa gán vai",
-          japaneseName: null,
-          themeColor: "#94a3b8",
-          avatarKey: null,
-          description: null,
-        },
+        speakerLabel: cue.speakerId || "spk_0",
+        id: null,
+        name: "Chưa gán vai",
+        japaneseName: null,
+        themeColor: "#94a3b8",
+        avatarKey: null,
+        description: null,
+      },
     bunsetsus: (cue.bunsetsuList || []).map((b, bIdx) => ({
       id: b.id,
       sequence: bIdx + 1,
@@ -451,7 +452,6 @@ export function buildStudioCuesFromTranscript(rawItems: any[]): SubtitleCue[] {
     const endTime = timeSpanToSeconds(seg.endTime);
     const furiganaHtml = generateFuriganaHtml(seg.bunsetsus) || seg.text;
     const speakerId = seg.transcriptSpeaker?.speakerLabel || "spk_0";
-    const isLearningUnit = Array.isArray(seg.learningUnits) && seg.learningUnits.length > 0;
 
     const sortedB = [...(seg.bunsetsus || [])].sort(
       (a, b) => (a.startIndex ?? a.sequence ?? 0) - (b.startIndex ?? b.sequence ?? 0)
@@ -485,6 +485,11 @@ export function buildStudioCuesFromTranscript(rawItems: any[]): SubtitleCue[] {
       };
     });
 
+    const learningUnits: TranscriptLearningUnit[] = Array.isArray(seg.learningUnits)
+      ? seg.learningUnits
+      : [];
+    const isLearningUnit = learningUnits.length > 0;
+
     return {
       id: seg.id || `c-${idx + 1}`,
       startTime,
@@ -498,6 +503,7 @@ export function buildStudioCuesFromTranscript(rawItems: any[]): SubtitleCue[] {
       isLearningUnit,
       transcriptItems: seg.transcriptItems,
       originalSegment: seg,
+      learningUnits,
     };
   });
 }

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Check, AlertTriangle, ArrowLeft } from "lucide-react";
+import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight } from "lucide-react";
 
 import { updateStoredOovCandidate } from "@/services/curator-mock-data";
 import { SegmentKuromojiEditorModal } from "@/components/curator/segment-kuromoji-editor-modal";
@@ -29,6 +29,7 @@ import {
   KeyboardShortcutGuide,
   CharacterRosterFilter,
   CueStudioList,
+  CueWorkflowStepper,
   BunsetsuInspectorModal,
   PinOovModal,
   CharacterManagementModal,
@@ -101,6 +102,11 @@ function CuratorStudioWorkspaceContent() {
   const cuesContainerRef = useRef<HTMLDivElement>(null);
   const lastScrolledCueIdRef = useRef<string | null>(null);
   const [leftColumnHeight, setLeftColumnHeight] = useState<number | null>(null);
+
+  // Step-by-Step Editor Tab States (Tabs above character card)
+  const [activeStudioTab, setActiveStudioTab] = useState<"list" | "edit-stepper">("list");
+  const [stepEditingCue, setStepEditingCue] = useState<SubtitleCue | null>(null);
+  const [stepEditingCueIndex, setStepEditingCueIndex] = useState<number>(1);
 
   // Kuromoji & Transcript Modals State
   const [editingKuromojiCue, setEditingKuromojiCue] = useState<TranscriptLineDetail | null>(null);
@@ -519,6 +525,21 @@ function CuratorStudioWorkspaceContent() {
     setEditingCueId(null);
     setHasUnsavedChanges(true);
     showToast("Đã lưu cập nhật nội dung phụ đề!");
+  };
+
+  const handleStartStepEdit = (cue: SubtitleCue, seq: number) => {
+    setStepEditingCue(cue);
+    setStepEditingCueIndex(seq);
+    setActiveStudioTab("edit-stepper");
+    showToast(`📝 Chuyển sang biên tập từng bước cho phân đoạn #${seq}!`);
+  };
+
+  const handleSaveStepEditCue = (updatedCue: SubtitleCue) => {
+    setCues((prev) => prev.map((c) => (c.id === updatedCue.id ? updatedCue : c)));
+    setHasUnsavedChanges(true);
+    setActiveStudioTab("list");
+    setStepEditingCue(null);
+    showToast(`✓ Đã lưu hoàn tất phân đoạn #${stepEditingCueIndex}!`);
   };
 
   const handleDeleteCue = (cueId: string) => {
@@ -1129,63 +1150,156 @@ function CuratorStudioWorkspaceContent() {
           className="lg:col-span-5 flex flex-col space-y-3 min-h-0 w-full"
           style={leftColumnHeight ? { height: `${leftColumnHeight}px`, maxHeight: `${leftColumnHeight}px` } : undefined}
         >
-          {/* 1. Character Roster & Dialogue Filter Card Component */}
-          <CharacterRosterFilter
-            characters={characters}
-            charactersWithCounts={charactersWithCounts}
-            selectedSpeakerFilter={selectedSpeakerFilter}
-            totalCuesCount={cues.length}
-            onSelectSpeakerFilter={(filterId) => setSelectedSpeakerFilter(filterId)}
-            onOpenCharManagementModal={() => handleOpenCharManagementModal()}
-          />
+          {/* ── Studio Right Column Tab Bar: Danh sách vs Chỉnh sửa từng bước (Trên Card Nhân vật) ── */}
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#121920] rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs shrink-0 select-none">
+            <button
+              type="button"
+              onClick={() => setActiveStudioTab("list")}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeStudioTab === "list"
+                  ? "bg-white dark:bg-[#1c2630] text-slate-900 dark:text-white shadow-xs border border-slate-200/60 dark:border-slate-700/60"
+                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40"
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>Nhân vật &amp; Phân đoạn</span>
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                {cues.length}
+              </span>
+            </button>
 
-          {/* 2. Subtitle Cue Studio List Component */}
-          <CueStudioList
-            cuesContainerRef={cuesContainerRef}
-            cues={cues}
-            filteredCues={filteredCues}
-            characters={characters}
-            activeCueId={activeCueId}
-            currentTime={currentTime}
-            isPlaying={isPlaying}
-            editingCueId={editingCueId}
-            editedText={editedText}
-            editedMeaning={editedMeaning}
-            speakerMenuCueId={speakerMenuCueId}
-            filterOnlyLearningUnits={filterOnlyLearningUnits}
-            approvedLearningUnitsCount={approvedLearningUnitsCount}
-            onSeekTo={seekTo}
-            onReplaySingle={handleReplaySingle}
-            onToggleLearningUnit={handleToggleLearningUnit}
-            onAssignSpeaker={handleAssignSpeaker}
-            onOpenAddCharacter={() => handleOpenCharManagementModal()}
-            onSetSpeakerMenuCueId={setSpeakerMenuCueId}
-            onStartEditCue={startEditCue}
-            onCancelEditCue={() => setEditingCueId(null)}
-            onSaveEditCue={saveEditCue}
-            onChangeEditedText={setEditedText}
-            onChangeEditedMeaning={setEditedMeaning}
-            onInspectBunsetsu={(cue) => setInspectorCue(cue)}
-            onOpenPinOov={handleOpenPinOov}
-            onEditKuromojiCue={(cue, seq) =>
-              setEditingKuromojiCue(cueToTranscriptLineDetail(cue, seq, characters))
-            }
-            onInsertAfter={(cueId, seq) => {
-              setCreateInsertAfterId(cueId);
-              setCreateInsertAfterSequence(seq);
-              setIsCreateSegmentOpen(true);
-            }}
-            onDeleteCue={handleDeleteCue}
-            onAddNewCue={handleAddNewCue}
-            onTimestampEnforce={(cue, seq) =>
-              setTimestampEnforceCue(cueToTranscriptLineDetail(cue, seq, characters))
-            }
-            onToggleFilterLearningUnits={() => setFilterOnlyLearningUnits((prev) => !prev)}
-            onResetFilters={() => {
-              setSelectedSpeakerFilter("all");
-              setFilterOnlyLearningUnits(false);
-            }}
-          />
+            <button
+              type="button"
+              onClick={() => {
+                if (stepEditingCue) {
+                  setActiveStudioTab("edit-stepper");
+                } else if (cues.length > 0) {
+                  const targetCue = cues.find((c) => c.id === activeCueId) || cues[0];
+                  const targetIdx = cues.findIndex((c) => c.id === targetCue.id) + 1;
+                  handleStartStepEdit(targetCue, targetIdx > 0 ? targetIdx : 1);
+                }
+              }}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeStudioTab === "edit-stepper"
+                  ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30"
+                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40"
+              }`}
+            >
+              <Edit3 className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>Chỉnh sửa từng bước</span>
+              {stepEditingCue ? (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
+                  #{stepEditingCueIndex}
+                </span>
+              ) : (
+                <span className="text-[10px] text-slate-400 font-normal hidden sm:inline">
+                  (Chọn câu)
+                </span>
+              )}
+            </button>
+          </div>
+
+          {activeStudioTab === "list" ? (
+            <>
+              {/* 1. Character Roster & Dialogue Filter Card Component */}
+              <CharacterRosterFilter
+                characters={characters}
+                charactersWithCounts={charactersWithCounts}
+                selectedSpeakerFilter={selectedSpeakerFilter}
+                totalCuesCount={cues.length}
+                onSelectSpeakerFilter={(filterId) => setSelectedSpeakerFilter(filterId)}
+                onOpenCharManagementModal={() => handleOpenCharManagementModal()}
+              />
+
+              {/* 2. Subtitle Cue Studio List Component */}
+              <CueStudioList
+                cuesContainerRef={cuesContainerRef}
+                cues={cues}
+                filteredCues={filteredCues}
+                characters={characters}
+                activeCueId={activeCueId}
+                currentTime={currentTime}
+                isPlaying={isPlaying}
+                editingCueId={editingCueId}
+                editedText={editedText}
+                editedMeaning={editedMeaning}
+                speakerMenuCueId={speakerMenuCueId}
+                filterOnlyLearningUnits={filterOnlyLearningUnits}
+                approvedLearningUnitsCount={approvedLearningUnitsCount}
+                onSeekTo={seekTo}
+                onReplaySingle={handleReplaySingle}
+                onToggleLearningUnit={handleToggleLearningUnit}
+                onAssignSpeaker={handleAssignSpeaker}
+                onOpenAddCharacter={() => handleOpenCharManagementModal()}
+                onSetSpeakerMenuCueId={setSpeakerMenuCueId}
+                onStartEditCue={startEditCue}
+                onCancelEditCue={() => setEditingCueId(null)}
+                onSaveEditCue={saveEditCue}
+                onChangeEditedText={setEditedText}
+                onChangeEditedMeaning={setEditedMeaning}
+                onInspectBunsetsu={(cue) => setInspectorCue(cue)}
+                onOpenPinOov={handleOpenPinOov}
+                onEditKuromojiCue={(cue, seq) => handleStartStepEdit(cue, seq)}
+                onInsertAfter={(cueId, seq) => {
+                  setCreateInsertAfterId(cueId);
+                  setCreateInsertAfterSequence(seq);
+                  setIsCreateSegmentOpen(true);
+                }}
+                onDeleteCue={handleDeleteCue}
+                onAddNewCue={handleAddNewCue}
+                onTimestampEnforce={(cue, seq) =>
+                  setTimestampEnforceCue(cueToTranscriptLineDetail(cue, seq, characters))
+                }
+                onToggleFilterLearningUnits={() => setFilterOnlyLearningUnits((prev) => !prev)}
+                onResetFilters={() => {
+                  setSelectedSpeakerFilter("all");
+                  setFilterOnlyLearningUnits(false);
+                }}
+              />
+            </>
+          ) : (
+            /* ── Step-by-Step Editor (Workflow Stepper) without Popups ── */
+            stepEditingCue ? (
+              <CueWorkflowStepper
+                cue={stepEditingCue}
+                cueIndex={stepEditingCueIndex}
+                totalCues={cues.length}
+                characters={characters}
+                currentVideoTime={currentTime}
+                onSeekTo={seekTo}
+                onSaveCue={handleSaveStepEditCue}
+                onCancel={() => setActiveStudioTab("list")}
+                onOpenAddCharacterModal={() => handleOpenCharManagementModal()}
+              />
+            ) : (
+              <div className="bg-white dark:bg-[#121920] rounded-2xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-sm">
+                <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center mx-auto">
+                  <Edit3 className="w-6 h-6" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-slate-800 dark:text-white">
+                    Chưa chọn câu phụ đề để chỉnh sửa
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+                    Vui lòng bấm nút &ldquo;Sửa câu&rdquo; trên bất kỳ phân đoạn nào trong danh sách hoặc bấm nút bên dưới để bắt đầu sửa câu #1.
+                  </p>
+                </div>
+                {cues.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const firstCue = cues[0];
+                      handleStartStepEdit(firstCue, 1);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm transition-colors cursor-pointer"
+                  >
+                    <span>Bắt đầu sửa câu #1</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )
+          )}
         </div>
       </div>
 

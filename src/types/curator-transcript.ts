@@ -119,6 +119,10 @@ export interface TranscriptLearningUnit {
   detectionMethod?: string;
   confidence?: number;
   isReviewed?: boolean;
+  collection?: string;
+  type?: string;
+  expression?: string;
+  meaning?: string;
 }
 
 /**
