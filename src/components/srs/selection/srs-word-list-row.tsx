@@ -10,6 +10,8 @@ import {
   AlertTriangle,
   Clock,
   CheckCircle2,
+  Play,
+  RotateCcw,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
 
@@ -17,6 +19,7 @@ interface SrsWordListRowProps {
   word: SavedSrsWord;
   isSelected: boolean;
   onToggleSelect: (id: string) => void;
+  onPreviewVideo?: (word: SavedSrsWord) => void;
   index: number;
 }
 
@@ -24,6 +27,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
   word,
   isSelected,
   onToggleSelect,
+  onPreviewVideo,
   index,
 }) => {
   const handleSpeak = (e: React.MouseEvent) => {
@@ -66,7 +70,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
 
         {/* Word info */}
         <div className="min-w-0 space-y-0.5">
-          <div className="flex items-baseline gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
               {word.word}
             </h3>
@@ -76,6 +80,16 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hidden xl:inline">
               {word.romaji}
             </span>
+
+            {/* Lịch sử ôn tập kế bên từ vựng phiên âm */}
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+              <RotateCcw className="w-2.5 h-2.5 text-[#5B8267]" />
+              <span>
+                {word.sm2State.repetitions > 0
+                  ? `Ôn ${word.sm2State.repetitions} lần • Kế tiếp sau ${word.sm2State.intervalDays} ngày`
+                  : `Chưa ôn • Kế tiếp sau 1 ngày`}
+              </span>
+            </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
             {word.meaning}
@@ -83,10 +97,18 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         </div>
       </div>
 
-      {/* Cột 2 (Giữa - 3/12): Nguồn trích dẫn Video -> Căn giữa chuẩn xác */}
+      {/* Cột 2 (Giữa - 3/12): Nguồn trích dẫn Video -> Căn giữa, bấm vào mở preview clip */}
       <div className="hidden lg:flex lg:col-span-3 items-center justify-center min-w-0 text-[11px] text-slate-500 dark:text-slate-400">
-        <div className="flex items-center gap-2 max-w-full">
-          <div className="w-8 h-6 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onPreviewVideo?.(word);
+          }}
+          className="group/clip flex items-center gap-2 max-w-full p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+          title="Bấm để xem nhanh trích đoạn video chứa từ này"
+        >
+          <div className="relative w-8 h-6 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs group-hover/clip:ring-2 group-hover/clip:ring-[#5B8267]/50">
             <img
               src={word.videoThumbnail}
               alt=""
@@ -95,21 +117,33 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
                 (e.target as HTMLElement).style.display = "none";
               }}
             />
+            {/* Play icon overlay on hover */}
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/clip:opacity-100 transition-opacity">
+              <Play className="w-3 h-3 text-white fill-white" />
+            </div>
           </div>
           <div className="truncate min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="truncate font-medium text-slate-700 dark:text-slate-200">{word.videoTitle}</span>
+              <span className="truncate font-medium text-slate-700 dark:text-slate-200 group-hover/clip:text-[#5B8267] transition-colors">
+                {word.videoTitle}
+              </span>
               {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
                   +{ (word.videoCount || word.videoClips?.length || 1) - 1 } clip
                 </span>
               )}
             </div>
-            <span className="font-mono text-[10px] text-slate-400">
-              ({word.timestamp})
-            </span>
+            <div className="flex items-center gap-1">
+              <span className="font-mono text-[10px] text-slate-400">
+                ({word.timestamp})
+              </span>
+              <span className="text-[9.5px] font-semibold text-[#5B8267] dark:text-emerald-400 group-hover/clip:underline flex items-center gap-0.5">
+                <Play className="w-2.5 h-2.5 fill-current" />
+                Xem clip
+              </span>
+            </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Cột 3 (Trạng thái - 3/12): Trạng thái ôn tập -> Cột riêng biệt, căn giữa */}

@@ -21,6 +21,7 @@ import {
   Check,
   RotateCcw,
   PlayCircle,
+  Play,
   HelpCircle,
   ShieldCheck,
   Compass,
@@ -29,6 +30,7 @@ import {
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { SavedSrsWord } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
+import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
 import { SrsCardDto } from "@/types/srs-api";
 
@@ -162,6 +164,16 @@ export default function SrsUnifiedHubPage() {
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>("due");
   const [searchQuery, setSearchQuery] = useState("");
+  const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
+
+  // Close preview video modal on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewWord(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   // Gọi API lấy danh sách thẻ thật từ Backend
   const fetchSrsCards = useCallback(async () => {
@@ -812,6 +824,7 @@ export default function SrsUnifiedHubPage() {
                         index={idx}
                         isSelected={selectedWordIds.includes(word.id)}
                         onToggleSelect={handleToggleSelect}
+                        onPreviewVideo={setPreviewWord}
                       />
                     ))}
                   </div>
@@ -859,6 +872,94 @@ export default function SrsUnifiedHubPage() {
               )}
         </div>
       </div>
+
+      {/* ── Modal Xem Nhanh Clip Video Ngữ Cảnh ── */}
+      {previewWord && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewWord(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col space-y-3.5 p-4 sm:p-5 animate-in zoom-in-95 duration-200"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                    Trích đoạn video ngữ cảnh Anime
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {previewWord.videoTitle} • Mốc thời gian: <strong className="text-amber-500">{previewWord.timestamp}</strong>
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPreviewWord(null)}
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                title="Đóng cửa sổ (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Embedded Video Clip with subtitle highlighting & speech */}
+            <EmbeddedVideoClip
+              context={{
+                videoId: previewWord.videoId || "default-video",
+                videoTitle: previewWord.videoTitle,
+                timestamp: previewWord.timestamp,
+                videoThumbnail: previewWord.videoThumbnail,
+                savedText:
+                  previewWord.videoClips?.[0]?.subtitleJp ||
+                  `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
+                targetWord: previewWord.word,
+              }}
+              targetWord={previewWord.word}
+              autoPlay={true}
+            />
+
+            {/* Word Context Card below Video */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-base font-black text-slate-900 dark:text-white">
+                    {previewWord.word}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    ({previewWord.reading})
+                  </span>
+                  <span className="text-xs font-semibold text-[#5B8267]">
+                    {previewWord.romaji}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Ý nghĩa: <strong>{previewWord.meaning}</strong>
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Lịch sử ôn: Ôn {previewWord.sm2State.repetitions} lần • Kế tiếp sau {previewWord.sm2State.intervalDays} ngày • Trạng thái: {previewWord.dueText}
+                </p>
+              </div>
+
+              <Link
+                href={`/watch/${previewWord.videoId}`}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0"
+              >
+                <span>Xem đầy đủ tập phim</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
