@@ -3,10 +3,13 @@
 // ==========================================
 
 export type IngestionRequestStatus =
-  | "pending_review"     // Chờ Curator kiểm định bản quyền & cấu hình
-  | "engine_processing"  // Đã kích hoạt AI Engine (Whisper + GiNZA)
-  | "rejected"           // Bị từ chối (bản quyền, sai định dạng, vượt quota)
-  | "completed";         // Hoàn tất bóc tách & nạp vào kho
+  | "draft"              // Draft = 1: Video tạo ở dạng bản nháp
+  | "pending_review"     // Pending = 2: Chờ Curator kiểm định
+  | "rejected"           // Rejected = 3: Bị từ chối bởi Curator
+  | "engine_processing"  // Processing = 4: Hệ thống/AI đang xử lý
+  | "reviewing"          // Reviewing = 5: Curator đang trực tiếp kiểm duyệt
+  | "completed"          // Ready = 6: Sẵn sàng phát hành trong hệ thống
+  | "archived";          // Archived = 7: Đã lưu trữ
 
 export type CopyrightStatus = "unverified" | "passed" | "flagged";
 

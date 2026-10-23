@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MOCK_WATCH_VIDEO } from "@/services/watch-data";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
-import { VideoPlayer } from "@/components/watch/video-player";
+import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { cn } from "@/lib/utils";
@@ -31,6 +31,11 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [activeTab, setActiveTab] = useState<WatchTabType>("transcript");
   const [realVideo, setRealVideo] = useState<LearnerVideoItem | null>(null);
   const [transcriptSubtitles, setTranscriptSubtitles] = useState<SubtitleItem[]>([]);
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [duration, setDuration] = useState<number>(0);
+  const [showTranslation, setShowTranslation] = useState<boolean>(true);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // Fetch real video from backend API if available
   useEffect(() => {
@@ -75,6 +80,40 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     };
   }, [params.videoId]);
 
+  // Resolve playable video URL
+  const resolvedVideoUrl = useMemo(() => {
+    if (!realVideo) {
+      return "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+    }
+
+    // 1. Direct sourceUrl (YouTube or direct video link)
+    if (realVideo.sourceUrl && realVideo.sourceUrl.trim().length > 0) {
+      return realVideo.sourceUrl.trim();
+    }
+
+    // 2. Video asset from mediaAssets
+    const videoAsset = realVideo.mediaAssets?.find(
+      (a) =>
+        a.mediaType?.toLowerCase() === "video" ||
+        a.contentType?.toLowerCase().startsWith("video/")
+    );
+    const rawVideoKey = videoAsset?.storageKey || "";
+    if (rawVideoKey) {
+      if (
+        rawVideoKey.startsWith("http://") ||
+        rawVideoKey.startsWith("https://") ||
+        rawVideoKey.startsWith("blob:")
+      ) {
+        return rawVideoKey;
+      }
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+      return `${baseUrl}/${rawVideoKey.replace(/^\/+/, "")}`;
+    }
+
+    // Fallback sample video
+    return "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+  }, [realVideo]);
+
   const video = useMemo(() => {
     if (!realVideo) return MOCK_WATCH_VIDEO;
 
@@ -97,6 +136,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       thumbnail,
     };
   }, [realVideo]);
+
+  const totalDurationSeconds = useMemo(() => {
+    const durStr = realVideo?.duration || video.duration || "00:00";
+    const parts = durStr.split(":").map((p) => parseInt(p, 10) || 0);
+    if (parts.length === 3) {
+      return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    } else if (parts.length === 2) {
+      return parts[0] * 60 + parts[1];
+    }
+    return video.durationInSeconds || 0;
+  }, [realVideo, video]);
 
   // Danh sách phụ đề đang kích hoạt: Ưu tiên dữ liệu transcript học tập (20 câu kèm đơn vị học tập)
   const activeSubtitles = useMemo(() => {
@@ -129,10 +179,48 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     );
   }, [activeSubtitles, activeSubtitleId]);
 
+  // Auto-sync subtitle with playback time
+  const handleTimeUpdate = useCallback((currSec: number, durSec: number) => {
+    setCurrentTime(currSec);
+    if (durSec && durSec > 0) {
+      setDuration(durSec);
+    }
+
+    // Automatically highlight active subtitle as playback proceeds
+    const matching = activeSubtitles.find((sub) => {
+      const start = sub.timeInSeconds;
+      const end = sub.timeInSeconds + (sub.durationInSeconds || 5);
+      return currSec >= start && currSec < end;
+    });
+    if (matching && matching.id !== activeSubtitleId) {
+      setActiveSubtitleId(matching.id);
+    }
+  }, [activeSubtitles, activeSubtitleId]);
+
   const handleSeekSubtitle = (timeInSeconds: number, subtitleId: string) => {
     setActiveSubtitleId(subtitleId);
     setSelectedToken(null);
+    setCurrentTime(timeInSeconds);
+    if (videoRef.current) {
+      videoRef.current.currentTime = timeInSeconds;
+      if (videoRef.current.paused) {
+        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      }
+    }
   };
+
+  const handleTogglePlay = useCallback(() => {
+    if (videoRef.current) {
+      if (videoRef.current.paused) {
+        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      } else {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      }
+    } else {
+      setIsPlaying((prev) => !prev);
+    }
+  }, []);
 
   // Keyboard shortcuts for immersive shadowing practice
   useEffect(() => {
@@ -142,7 +230,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
       if (e.code === "Space") {
         e.preventDefault();
-        setIsPlaying((prev) => !prev);
+        handleTogglePlay();
       } else if (e.key === "l" || e.key === "L") {
         e.preventDefault();
         setIsCinematic((prev) => !prev);
@@ -152,7 +240,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           (s) => s.id === activeSubtitleId
         );
         if (currentIndex < activeSubtitles.length - 1) {
-          setActiveSubtitleId(activeSubtitles[currentIndex + 1].id);
+          const nextSub = activeSubtitles[currentIndex + 1];
+          handleSeekSubtitle(nextSub.timeInSeconds, nextSub.id);
         }
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
@@ -160,14 +249,15 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           (s) => s.id === activeSubtitleId
         );
         if (currentIndex > 0) {
-          setActiveSubtitleId(activeSubtitles[currentIndex - 1].id);
+          const prevSub = activeSubtitles[currentIndex - 1];
+          handleSeekSubtitle(prevSub.timeInSeconds, prevSub.id);
         }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeSubtitles, activeSubtitleId]);
+  }, [activeSubtitles, activeSubtitleId, handleTogglePlay]);
 
   if (isLoading) {
     return (
@@ -253,16 +343,28 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               isCinematic ? "z-50" : "z-10"
             )}
           >
-            {/* 16:9 Video Container */}
+            {/* 16:9 Video Container with Real Playback */}
             <VideoPlayer
+              videoUrl={resolvedVideoUrl}
               thumbnail={video.thumbnail}
-              currentTimeStr={currentSubtitle.timestamp}
-              durationStr={video.duration}
-              progressPercent={35}
+              currentTimeStr={formatTime(currentTime)}
+              durationStr={formatTime(duration || totalDurationSeconds)}
+              currentTime={currentTime}
+              duration={duration || totalDurationSeconds}
               isPlaying={isPlaying}
-              onTogglePlay={() => setIsPlaying((prev) => !prev)}
+              onTogglePlay={handleTogglePlay}
+              onTimeUpdate={handleTimeUpdate}
+              onSeek={(seconds) => {
+                setCurrentTime(seconds);
+                if (videoRef.current) {
+                  videoRef.current.currentTime = seconds;
+                }
+              }}
               isCinematic={isCinematic}
               onToggleCinematic={() => setIsCinematic((prev) => !prev)}
+              videoRef={videoRef}
+              showTranslation={showTranslation}
+              onToggleTranslation={() => setShowTranslation((prev) => !prev)}
             />
 
             {/* Interactive Furigana Subtitle Area Below Player */}
@@ -270,6 +372,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               currentSubtitle={currentSubtitle}
               isCinematic={isCinematic}
               selectedTokenId={selectedToken?.id}
+              showTranslation={showTranslation}
               onSelectToken={(token) => {
                 setSelectedToken(token);
                 setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ

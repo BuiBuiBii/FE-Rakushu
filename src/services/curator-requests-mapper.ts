@@ -24,17 +24,23 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
     durSecs = durParts[0] * 60 + durParts[1];
   }
 
-  // Map backend status to Curator IngestionRequestStatus
+  // Map backend status to Curator IngestionRequestStatus (Draft=1, Pending=2, Rejected=3, Processing=4, Reviewing=5, Ready=6, Archived=7)
   let mappedStatus: IngestionRequestStatus = "pending_review";
-  const statusLower = (item.status || "").toLowerCase();
-  if (["approved", "completed", "published", "ready"].includes(statusLower)) {
-    mappedStatus = "completed";
-  } else if (["rejected", "declined"].includes(statusLower)) {
-    mappedStatus = "rejected";
-  } else if (["processing", "encoding", "analyzing"].includes(statusLower)) {
-    mappedStatus = "engine_processing";
+  const statusStr = String(item.status ?? "").toLowerCase().trim();
+  if (statusStr === "6" || ["ready", "approved", "completed", "published"].includes(statusStr)) {
+    mappedStatus = "completed"; // Ready = 6
+  } else if (statusStr === "5" || ["reviewing", "in_review", "under_review"].includes(statusStr)) {
+    mappedStatus = "reviewing"; // Reviewing = 5
+  } else if (statusStr === "4" || ["processing", "encoding", "analyzing"].includes(statusStr)) {
+    mappedStatus = "engine_processing"; // Processing = 4
+  } else if (statusStr === "3" || ["rejected", "declined"].includes(statusStr)) {
+    mappedStatus = "rejected"; // Rejected = 3
+  } else if (statusStr === "7" || ["archived"].includes(statusStr)) {
+    mappedStatus = "archived"; // Archived = 7
+  } else if (statusStr === "1" || ["draft"].includes(statusStr)) {
+    mappedStatus = "draft"; // Draft = 1
   } else {
-    mappedStatus = "pending_review";
+    mappedStatus = "pending_review"; // Pending = 2
   }
 
   const reqNumber = item.slug
