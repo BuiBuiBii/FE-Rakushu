@@ -43,11 +43,35 @@ export const videoApi = {
   getCuratedVideos: async (
     params?: GetLearnerVideosParams
   ): Promise<GetLearnerVideosResponse> => {
-    const response = await axiosClient.get<GetLearnerVideosResponse>(
+    const response = await axiosClient.get<any>(
       "/api/videos/curated",
       { params }
     );
-    return response.data;
+    const data = response.data;
+    if (data && Array.isArray(data.items)) {
+      return data as GetLearnerVideosResponse;
+    }
+    if (data && data.data && Array.isArray(data.data.items)) {
+      return data.data as GetLearnerVideosResponse;
+    }
+    if (Array.isArray(data)) {
+      return {
+        items: data,
+        pageNumber: 1,
+        totalPages: 1,
+        totalCount: data.length,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      };
+    }
+    return {
+      items: [],
+      pageNumber: 1,
+      totalPages: 1,
+      totalCount: 0,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    };
   },
 
   /**
