@@ -184,3 +184,141 @@ export interface QuizAttemptDto {
    */
   questions: QuizQuestionDto[];
 }
+
+// =====================================================================
+// CÁC KIỂU DỮ LIỆU CHO API SỐ 3: NỘP BÀI CHẤM ĐIỂM
+// Endpoint: POST /api/srs/quiz-attempts/{attemptId}/submit
+// Và GET /api/srs/quiz-attempts/{attemptId}/result
+// =====================================================================
+
+/**
+ * Câu trả lời của học viên cho MỘT câu hỏi trắc nghiệm
+ */
+export interface QuizAnswerSubmissionDto {
+  /**
+   * ID của câu hỏi (lấy từ itemId của QuizQuestionDto)
+   * Ví dụ: "e2f1c45b-a587-4099-9b68-4a2ee5bebf3e"
+   */
+  itemId: string;
+
+  /**
+   * ID của đáp án học viên chọn (ví dụ: "A", "B", "C" hoặc "D")
+   */
+  selectedOptionId: string;
+
+  /**
+   * Thời gian làm câu hỏi này tính bằng mili-giây (tùy chọn, không được âm)
+   * Ví dụ: 3200 (tương đương 3.2 giây)
+   */
+  elapsedMs?: number | null;
+}
+
+/**
+ * Gói hàng gửi lên khi nộp bài: POST /api/srs/quiz-attempts/{attemptId}/submit
+ */
+export interface SubmitQuizAttemptRequest {
+  /**
+   * Mảng chứa câu trả lời cho TẤT CẢ các câu hỏi của bài thi (không được gửi thiếu câu nào)
+   */
+  answers: QuizAnswerSubmissionDto[];
+}
+
+/**
+ * Kết quả chấm điểm chi tiết cho MỘT câu hỏi
+ */
+export interface QuizQuestionResultDto {
+  /**
+   * ID câu hỏi
+   */
+  itemId: string;
+
+  /**
+   * Thứ tự câu (1, 2, 3...)
+   */
+  position: number;
+
+  /**
+   * Loại câu hỏi
+   */
+  questionType: string;
+
+  /**
+   * Đề bài hiển thị
+   */
+  prompt: string;
+
+  /**
+   * Cách đọc Hiragana
+   */
+  reading?: string | null;
+
+  /**
+   * Đáp án mà học viên đã chọn (ví dụ: "D")
+   */
+  selectedOptionId: string;
+
+  /**
+   * Đáp án đúng thực sự do Backend chấm (ví dụ: "D")
+   * ĐẾN BƯỚC NÀY BACKEND MỚI CÔNG BỐ ĐÁP ÁN ĐÚNG!
+   */
+  correctOptionId: string;
+
+  /**
+   * Trạng thái trả lời đúng hay sai (true = Đúng, false = Sai)
+   */
+  isCorrect: boolean;
+
+  /**
+   * Lời giải thích, nhận xét chi tiết của AI cho câu hỏi này
+   * Ví dụ: "Bạn đã chọn đúng nghĩa của từ 学校."
+   */
+  feedback: string;
+
+  /**
+   * 4 Lựa chọn A, B, C, D để hiển thị lại xem câu nào đúng câu nào sai
+   */
+  choices: QuizChoiceDto[];
+}
+
+/**
+ * Toàn bộ kết quả bài thi trả về sau khi Nộp bài thành công (HTTP 200)
+ * Dùng cho cả:
+ * - POST /api/srs/quiz-attempts/{attemptId}/submit
+ * - GET  /api/srs/quiz-attempts/{attemptId}/result
+ */
+export interface SubmitQuizAttemptResponse {
+  /**
+   * Mã của bài thi vừa hoàn thành
+   */
+  attemptId: string;
+
+  /**
+   * Trạng thái bài thi (thường là "Completed" - Đã hoàn thành)
+   */
+  status: "Completed" | string;
+
+  /**
+   * Điểm số tổng kết (ví dụ: 100, 80, 50...)
+   */
+  score: number;
+
+  /**
+   * Tổng số câu hỏi trong đề thi (ví dụ: 3 câu)
+   */
+  totalQuestions: number;
+
+  /**
+   * Số câu học viên trả lời đúng (ví dụ: 3)
+   */
+  correctAnswers: number;
+
+  /**
+   * Thời điểm nộp bài hoàn thành (ISO 8601)
+   */
+  completedAt: string;
+
+  /**
+   * Danh sách kết quả chi tiết từng câu kèm đáp án đúng và feedback của AI
+   */
+  results: QuizQuestionResultDto[];
+}
