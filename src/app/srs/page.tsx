@@ -3,7 +3,6 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -163,8 +162,6 @@ export default function SrsUnifiedHubPage() {
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>("due");
   const [searchQuery, setSearchQuery] = useState("");
-  const [isFlashcardExpanded, setIsFlashcardExpanded] = useState<boolean>(false);
-  const [isQuizExpanded, setIsQuizExpanded] = useState<boolean>(false);
 
   // Gọi API lấy danh sách thẻ thật từ Backend
   const fetchSrsCards = useCallback(async () => {
@@ -213,60 +210,7 @@ export default function SrsUnifiedHubPage() {
     fetchSrsCards();
   }, [fetchSrsCards]);
   
-  const flashcardCardRef = useRef<HTMLDivElement>(null);
-  const quizCardRef = useRef<HTMLDivElement>(null);
   const wordListRef = useRef<HTMLDivElement>(null);
-
-  // Scroll down directly to Word List section
-  const handleScrollToWordList = useCallback(() => {
-    wordListRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  }, []);
-
-  // Scroll any card smoothly into the center when explicitly triggered (e.g. from bottom bar)
-  const scrollToCardCenter = useCallback((cardElement: HTMLElement | null) => {
-    if (!cardElement) return;
-    try {
-      cardElement.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // Smoothly open Flashcard radial arena (closes Quiz radial if open) and scroll down into view
-  const handleOpenFlashcardRadial = useCallback(() => {
-    setIsQuizExpanded(false);
-    setIsFlashcardExpanded(true);
-    requestAnimationFrame(() => {
-      scrollToCardCenter(flashcardCardRef.current);
-    });
-  }, [scrollToCardCenter]);
-
-  // Smoothly collapse Flashcard view back to overview
-  const handleCloseFlashcardRadial = useCallback((e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    setIsFlashcardExpanded(false);
-  }, []);
-
-  // Smoothly open Quiz radial arena (closes Flashcard radial if open) and scroll down into view
-  const handleOpenQuizRadial = useCallback(() => {
-    setIsFlashcardExpanded(false);
-    setIsQuizExpanded(true);
-    requestAnimationFrame(() => {
-      scrollToCardCenter(quizCardRef.current);
-    });
-  }, [scrollToCardCenter]);
-
-  // Smoothly collapse Quiz view back to overview
-  const handleCloseQuizRadial = useCallback((e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    setIsQuizExpanded(false);
-  }, []);
 
   // Group words into the 6 specific status categories
   const statusGroups = useMemo(() => {
@@ -289,23 +233,6 @@ export default function SrsUnifiedHubPage() {
       all: words,
     };
   }, [words]);
-
-  // Handler to start flashcards for a specific group of words
-  const handleStartFlashcardGroup = useCallback(
-    (groupWords: SavedSrsWord[], statusKey?: string, statusTitle?: string) => {
-      if (groupWords.length === 0) {
-        router.push("/srs/flashcards");
-        return;
-      }
-      const ids = groupWords.map((w) => w.id).join(",");
-      const params = new URLSearchParams();
-      params.set("words", ids);
-      if (statusKey) params.set("status", statusKey);
-      if (statusTitle) params.set("title", statusTitle);
-      router.push(`/srs/flashcards?${params.toString()}`);
-    },
-    [router]
-  );
 
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
@@ -353,98 +280,6 @@ export default function SrsUnifiedHubPage() {
       allTabMatchCount: words.length,
     };
   }, [words, activeTab, searchQuery]);
-
-  // Selected category group inside the expanded Quiz Card (No circles, direct 2 choices)
-  const [selectedQuizGroupKey, setSelectedQuizGroupKey] = useState<string>("all");
-
-  // Resolved word group based on selected category in Quiz
-  const currentQuizGroup = useMemo(() => {
-    // Nếu học viên đã tích chọn từ vựng cụ thể, nhóm bài thi LUÔN LÀ các từ đã chọn!
-    if (selectedWordIds.length > 0) {
-      const selectedWords = words.filter((w) => selectedWordIds.includes(w.id));
-      return {
-        id: "custom",
-        title: `Đã chọn (${selectedWords.length} từ)`,
-        words: selectedWords,
-      };
-    }
-
-    switch (selectedQuizGroupKey) {
-      case "dueToday":
-        return { id: "dueToday", title: "Đến hạn", words: statusGroups.dueToday };
-      case "overdue":
-        return { id: "overdue", title: "Quá hạn", words: statusGroups.overdue };
-      case "weak":
-        return { id: "weak", title: "Trí nhớ yếu", words: statusGroups.weak };
-      case "learning":
-        return { id: "learning", title: "Đang học", words: statusGroups.learning };
-      case "mastered":
-        return { id: "mastered", title: "Đã thuộc", words: statusGroups.mastered };
-      case "recent":
-        return { id: "recent", title: "Mới lưu", words: statusGroups.recent };
-      case "all":
-      default:
-        return { id: "all", title: "Tất cả từ vựng", words: statusGroups.all };
-    }
-  }, [selectedQuizGroupKey, selectedWordIds, statusGroups, words]);
-
-  // Launch Exam mode (Làm Quiz) directly from card
-  const handleStartExamMode = useCallback(
-    (groupWords: SavedSrsWord[], statusKey: string, statusTitle: string) => {
-      // ƯU TIÊN 1: Nếu người dùng đã tích chọn từ cụ thể trên bảng -> Luôn lấy đúng các từ đã tích chọn!
-      let targetWords: SavedSrsWord[] = [];
-      if (selectedWordIds.length > 0) {
-        targetWords = words.filter((w) => selectedWordIds.includes(w.id));
-      } else if (groupWords && groupWords.length > 0) {
-        targetWords = groupWords;
-      } else if (filteredWords.length > 0) {
-        targetWords = filteredWords;
-      } else {
-        targetWords = words;
-      }
-
-      const ids = targetWords.map((w) => w.id).join(",");
-      const params = new URLSearchParams();
-      params.set("words", ids);
-      params.set("mode", "exam");
-      params.set("status", statusKey);
-      params.set("title", statusTitle);
-      router.push(`/srs/quiz?${params.toString()}`);
-    },
-    [words, selectedWordIds, filteredWords, router]
-  );
-
-  // Launch Practice mode (Ôn Quiz) directly from card
-  const handleStartPracticeMode = useCallback(
-    (
-      groupWords: SavedSrsWord[],
-      statusKey: string,
-      statusTitle: string,
-      feedbackType: "instant" | "end"
-    ) => {
-      // ƯU TIÊN 1: Nếu người dùng đã tích chọn từ cụ thể trên bảng -> Luôn lấy đúng các từ đã tích chọn!
-      let targetWords: SavedSrsWord[] = [];
-      if (selectedWordIds.length > 0) {
-        targetWords = words.filter((w) => selectedWordIds.includes(w.id));
-      } else if (groupWords && groupWords.length > 0) {
-        targetWords = groupWords;
-      } else if (filteredWords.length > 0) {
-        targetWords = filteredWords;
-      } else {
-        targetWords = words;
-      }
-
-      const ids = targetWords.map((w) => w.id).join(",");
-      const params = new URLSearchParams();
-      params.set("words", ids);
-      params.set("mode", "practice");
-      params.set("feedback", feedbackType);
-      params.set("status", statusKey);
-      params.set("title", statusTitle);
-      router.push(`/srs/quiz?${params.toString()}`);
-    },
-    [words, selectedWordIds, filteredWords, router]
-  );
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -494,12 +329,32 @@ export default function SrsUnifiedHubPage() {
     router.push(`/srs/flashcards?words=${targetWords.map((w) => w.id).join(",")}`);
   }, [selectedWordIds, filteredWords, words, router]);
 
-  // Open Quiz Card in expanded mode to choose between Làm Quiz and Ôn Quiz
-  const handleStartQuiz = useCallback(() => {
-    setIsFlashcardExpanded(false);
-    setIsQuizExpanded(true);
-    scrollToCardCenter(quizCardRef.current);
-  }, [scrollToCardCenter]);
+  // Navigate to Smart Quiz directly
+  const handleStartQuiz = useCallback(
+    (mode: "exam" | "practice" = "exam") => {
+      let targetWords: SavedSrsWord[] = [];
+      if (selectedWordIds.length > 0) {
+        targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+      } else if (filteredWords.length > 0) {
+        targetWords = filteredWords;
+      } else {
+        targetWords = words;
+      }
+
+      if (targetWords.length === 0) {
+        router.push(`/srs/quiz`);
+        return;
+      }
+
+      const ids = targetWords.map((w) => w.id).join(",");
+      const params = new URLSearchParams();
+      params.set("words", ids);
+      params.set("mode", mode);
+      params.set("status", activeTab);
+      router.push(`/srs/quiz?${params.toString()}`);
+    },
+    [selectedWordIds, filteredWords, words, activeTab, router]
+  );
 
   const activeCount =
     selectedWordIds.length > 0
@@ -541,19 +396,27 @@ export default function SrsUnifiedHubPage() {
           </p>
         </div>
 
-        {/* Quick launch presets */}
-        <div className="flex items-center gap-2.5 shrink-0 self-start md:self-auto">
+        {/* Action Buttons right in header */}
+        <div className="flex items-center gap-2.5 shrink-0 self-start md:self-auto flex-wrap">
           <button
             type="button"
-            onClick={handleScrollToWordList}
-            className="inline-flex items-center gap-2.5 bg-[#5B8267] hover:bg-[#4a6b54] text-white px-4 py-2.5 sm:px-5 sm:py-2.5 rounded-2xl shadow-md shadow-[#5B8267]/25 hover:shadow-lg hover:shadow-[#5B8267]/35 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer font-bold text-xs sm:text-sm group"
-            title="Bấm để trượt xuống xem danh mục từ vựng trong sổ tay ôn tập"
+            onClick={handleStartFlashcards}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm text-slate-800 dark:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
+            title="Bắt đầu học Flashcard với các từ đã chọn"
           >
-            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-white group-hover:scale-110 transition-transform shrink-0" />
-            <span>Mở Sổ tay từ vựng</span>
-            <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-white/20 text-white border border-white/20">
-              {words.length} từ
-            </span>
+            <BookOpen className="w-4 h-4 text-[#5B8267] shrink-0" />
+            <span>Ôn Flashcard ({activeCount})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleStartQuiz("exam")}
+            className="inline-flex items-center gap-2 px-4 py-2.5 sm:px-5 rounded-2xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:shadow-lg hover:shadow-[#5B8267]/35 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer group"
+            title="Bắt đầu làm bài trắc nghiệm Quiz với các từ đã chọn"
+          >
+            <BrainCircuit className="w-4 h-4 text-white shrink-0 group-hover:scale-110 transition-transform" />
+            <span>Làm bài Quiz ({activeCount})</span>
+            <ArrowRight className="w-4 h-4 text-white/80 group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
       </div>
@@ -692,713 +555,13 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
-      {/* ── 3. TWO BIG ACTION CARDS: Flashcard Studio & Smart Quiz ─────────── */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Compass className="w-5 h-5 text-[#5B8267]" />
-              <span>Chọn phương thức học tập hôm nay</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Bạn có thể bắt đầu với Flashcard để đắm chìm vào trích đoạn video ngữ cảnh, hoặc làm bài Quiz để rèn phản xạ trắc nghiệm nhanh.
-            </p>
-          </div>
-
-          <div className="text-xs font-medium text-slate-500 self-start sm:self-auto">
-            Đang chọn ôn:{" "}
-            <strong className="text-[#5B8267] dark:text-[#7ba989] font-black font-mono text-sm">
-              {activeCount}
-            </strong>{" "}
-            từ vựng
-          </div>
-        </div>
-
-        {/* 2 Big Action Cards Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
-          {/* ── CARD 1: Flashcards Immersion Studio ── */}
-          <div
-            ref={flashcardCardRef}
-            onClick={() => {
-              if (!isFlashcardExpanded) handleOpenFlashcardRadial();
-            }}
-            className={`group relative bg-white dark:bg-slate-900 border-2 rounded-3xl p-6 sm:p-7 shadow-sm hover:shadow-xl transition-[border-color,box-shadow] duration-200 flex flex-col justify-between h-[660px] min-h-[660px] max-h-[660px] overflow-hidden ${
-              isFlashcardExpanded
-                ? "border-[#5B8267] ring-2 ring-[#5B8267]/20 shadow-lg cursor-default"
-                : "border-slate-200 dark:border-slate-800 hover:border-[#5B8267] dark:hover:border-[#5B8267] cursor-pointer"
-            }`}
-          >
-            {/* Top Accent Ribbon */}
-            <div className="absolute top-0 inset-x-8 h-1 bg-gradient-to-r from-transparent via-[#5B8267] to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-full" />
-
-            <AnimatePresence>
-              {!isFlashcardExpanded ? (
-                // ── Normal Card View (Equal Height min-h-[580px] sm:min-h-[660px] with Rich Info) ──
-                <motion.div
-                  key="flashcard-preview"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-4 sm:space-y-5 flex flex-col justify-between h-full"
-                >
-                  <div className="space-y-3.5">
-                    {/* Header: Icon & Badges */}
-                    <div className="flex items-center justify-between">
-                      <div className="w-14 h-14 rounded-2xl bg-[#5B8267]/10 dark:bg-emerald-500/20 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform duration-300">
-                        <BookOpen className="w-7 h-7" />
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                        <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#5B8267]/15 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 border border-[#5B8267]/20">
-                          Immersion Video
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          Lặp 3s
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                          7 Chế độ
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Title & Description */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
-                          Học bằng Flashcard Studio
-                        </h3>
-                        <span className="text-xs font-japanese font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                          単語カード
-                        </span>
-                      </div>
-                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                        Đắm chìm vào từng phân đoạn video Anime thực tế, xem phụ đề Furigana song ngữ, nghe phát âm gốc của nhân vật, tua lặp 3 giây và tự đánh giá độ nhớ theo 3 thang điểm SM-2.
-                      </p>
-                    </div>
-
-                    {/* ── 6-Status Preview Grid: Thống kê 6 trạng thái ôn tập sẵn sàng ── */}
-                    <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          6 Nhóm từ vựng sẵn sàng ôn
-                        </span>
-                        <span className="text-[10px] font-bold text-[#5B8267] dark:text-[#7ba989]">
-                          Bấm để bung tỏa vòng tròn
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {/* 1. Đến hạn */}
-                        <div className="p-2 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 flex items-center gap-2">
-                          <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-amber-800 dark:text-amber-300 truncate">Đến hạn</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.dueToday.length} từ</div>
-                          </div>
-                        </div>
-                        {/* 2. Quá hạn */}
-                        <div className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/40 flex items-center gap-2">
-                          <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-rose-800 dark:text-rose-300 truncate">Quá hạn</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.overdue.length} từ</div>
-                          </div>
-                        </div>
-                        {/* 3. Trí nhớ yếu */}
-                        <div className="p-2 rounded-xl border border-pink-200 dark:border-pink-900/60 bg-pink-50/70 dark:bg-pink-950/40 flex items-center gap-2">
-                          <RotateCcw className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-pink-800 dark:text-pink-300 truncate">Nhớ yếu &lt;60%</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.weak.length} từ</div>
-                          </div>
-                        </div>
-                        {/* 4. Đang học */}
-                        <div className="p-2 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/40 flex items-center gap-2">
-                          <Clock className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 truncate">Đang học</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.learning.length} từ</div>
-                          </div>
-                        </div>
-                        {/* 5. Đã thuộc */}
-                        <div className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 flex items-center gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 truncate">Đã thuộc lòng</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.mastered.length} từ</div>
-                          </div>
-                        </div>
-                        {/* 6. Gần đây */}
-                        <div className="p-2 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/40 flex items-center gap-2">
-                          <Video className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-sky-800 dark:text-sky-300 truncate">Mới lưu gần đây</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.recent.length} từ</div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Immersion & SM-2 Mechanism Specs box */}
-                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-                      <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200">
-                        <Sparkles className="w-4 h-4 text-[#5B8267]" />
-                        <span>Cơ chế học đắm chìm Immersion kết hợp SM-2</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-                        Tua lặp 3s video đoạn hội thoại của nhân vật, đối chiếu Furigana tức thì và đánh giá độ nhớ 3 thang điểm để SM-2 tự động tối ưu chu kỳ lặp lại.
-                      </p>
-                    </div>
-
-                    {/* Hint to click & bloom */}
-                    <div className="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] text-xs">
-                      <span className="font-semibold flex items-center gap-1.5">
-                        <Compass className="w-4 h-4" />
-                        Bấm vào thẻ để trượt ra giữa &amp; bung tỏa 7 trạng thái
-                      </span>
-                      <span className="text-[11px] font-bold">Mở xem →</span>
-                    </div>
-                  </div>
-
-                  {/* Bottom Action Footer */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-xs text-slate-500 font-mono">
-                      Sẵn sàng ôn: <strong className="text-slate-800 dark:text-slate-200">{activeCount} thẻ</strong> • ~{Math.max(2, Math.round(activeCount * 0.7))} phút
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenFlashcardRadial();
-                      }}
-                      className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-[#5B8267]/25 transition-all group-hover:scale-[1.02] cursor-pointer"
-                    >
-                      <span>Chọn chế độ học Flashcard</span>
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </button>
-                  </div>
-                </motion.div>
-              ) : (
-              // ── Expanded View: 6 Sub-Cards + Center "Học Tất Cả" Button (Equal min-h-[580px] sm:min-h-[660px]) ──
-              <motion.div
-                key="flashcard-expanded"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                onClick={(e) => e.stopPropagation()}
-                className="space-y-4 h-full flex flex-col justify-between"
-              >
-                {/* Header */}
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
-                      <BookOpen className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                        Chọn trạng thái ôn Flashcard
-                      </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Chọn 1 trong 6 trạng thái hoặc bấm học toàn bộ ở giữa
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ── CLOCKWISE RADIAL BLOOM ARENA (TRUE GEOMETRIC CIRCLE) ── */}
-                <div className="relative py-2 sm:py-6 flex flex-col items-center justify-center select-none w-full">
-                  <div className="relative w-[360px] h-[360px] sm:w-[460px] sm:h-[460px] aspect-square flex items-center justify-center shrink-0 scale-90 sm:scale-100 origin-center">
-                    {/* Visual dashed decorative ring (100% TRUE CIRCLE: Diameter = 340px = 2 * R) */}
-                    <div className="absolute w-[340px] h-[340px] aspect-square rounded-full border-2 border-dashed border-[#5B8267]/30 dark:border-emerald-500/25 pointer-events-none" />
-
-                    {/* Ambient subtle backdrop glow */}
-                    <div className="absolute w-72 h-72 rounded-full bg-[#5B8267]/10 dark:bg-emerald-500/10 blur-3xl pointer-events-none" />
-
-                    {/* ── 1. CENTER CIRCLE: HỌC TẤT CẢ (Appears first at center) ── */}
-                    <motion.div
-                      initial={{ scale: 0, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ type: "spring", stiffness: 380, damping: 22, delay: 0.05 }}
-                      whileHover={{ scale: 1.08 }}
-                      onClick={() => handleStartFlashcardGroup(statusGroups.all, "all", "Tất cả từ vựng")}
-                      className="group/center absolute z-30 w-32 h-32 sm:w-38 sm:h-38 aspect-square rounded-full bg-gradient-to-br from-[#5B8267] via-[#4d7258] to-[#34523e] text-white shadow-xl shadow-[#5B8267]/35 border-4 border-white dark:border-slate-800 hover:shadow-2xl hover:border-emerald-200 transition-all duration-300 flex flex-col items-center justify-center cursor-pointer text-center p-2.5"
-                    >
-                      <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center mb-1 group-hover/center:scale-110 transition-transform">
-                        <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
-                      </div>
-                      <span className="text-xs sm:text-sm font-black tracking-wider uppercase leading-tight">
-                        HỌC TẤT CẢ
-                      </span>
-                      <span className="text-[10px] sm:text-xs text-emerald-200 font-mono mt-0.5 font-bold">
-                        {words.length} từ vựng
-                      </span>
-                      <span className="text-[9px] sm:text-[10px] text-white/70 block mt-0.5">
-                        Toàn bộ sổ tay
-                      </span>
-                    </motion.div>
-
-                    {/* ── 2. 6 SATELLITE CIRCLES: Exact R=170px Circle Geometry, Shoots outward clockwise ── */}
-                    {[
-                      {
-                        id: "dueToday",
-                        order: 1,
-                        label: "Đến hạn",
-                        count: statusGroups.dueToday.length,
-                        sub: "Hôm nay",
-                        icon: Flame,
-                        // 12 o'clock (Top): X = 0, Y = -170
-                        targetX: 0,
-                        targetY: -170,
-                        textColor: "text-amber-800 dark:text-amber-300",
-                        iconColor: "text-amber-500 fill-amber-500",
-                        border: "border-amber-400 dark:border-amber-600",
-                        bg: "bg-amber-50 dark:bg-amber-950/80",
-                        shadow: "shadow-amber-500/20",
-                        group: statusGroups.dueToday,
-                      },
-                      {
-                        id: "overdue",
-                        order: 2,
-                        label: "Quá hạn",
-                        count: statusGroups.overdue.length,
-                        sub: "Cần gấp",
-                        icon: AlertTriangle,
-                        // 2 o'clock (Top Right): X = +147, Y = -85
-                        targetX: 147,
-                        targetY: -85,
-                        textColor: "text-rose-800 dark:text-rose-300",
-                        iconColor: "text-rose-500",
-                        border: "border-rose-400 dark:border-rose-600",
-                        bg: "bg-rose-50 dark:bg-rose-950/80",
-                        shadow: "shadow-rose-500/20",
-                        group: statusGroups.overdue,
-                      },
-                      {
-                        id: "weak",
-                        order: 3,
-                        label: "Trí nhớ yếu",
-                        count: statusGroups.weak.length,
-                        sub: "< 60%",
-                        icon: AlertTriangle,
-                        // 4 o'clock (Bottom Right): X = +147, Y = +85
-                        targetX: 147,
-                        targetY: 85,
-                        textColor: "text-pink-800 dark:text-pink-300",
-                        iconColor: "text-pink-500",
-                        border: "border-pink-300 dark:border-pink-700",
-                        bg: "bg-pink-50 dark:bg-pink-950/80",
-                        shadow: "shadow-pink-500/20",
-                        group: statusGroups.weak,
-                      },
-                      {
-                        id: "learning",
-                        order: 4,
-                        label: "Đang học",
-                        count: statusGroups.learning.length,
-                        sub: "Chu kỳ",
-                        icon: Clock,
-                        // 6 o'clock (Bottom): X = 0, Y = +170
-                        targetX: 0,
-                        targetY: 170,
-                        textColor: "text-indigo-800 dark:text-indigo-300",
-                        iconColor: "text-indigo-500",
-                        border: "border-indigo-300 dark:border-indigo-700",
-                        bg: "bg-indigo-50 dark:bg-indigo-950/80",
-                        shadow: "shadow-indigo-500/20",
-                        group: statusGroups.learning,
-                      },
-                      {
-                        id: "mastered",
-                        order: 5,
-                        label: "Đã thuộc",
-                        count: statusGroups.mastered.length,
-                        sub: "> 85%",
-                        icon: CheckCircle2,
-                        // 8 o'clock (Bottom Left): X = -147, Y = +85
-                        targetX: -147,
-                        targetY: 85,
-                        textColor: "text-emerald-800 dark:text-emerald-300",
-                        iconColor: "text-emerald-600",
-                        border: "border-emerald-400 dark:border-emerald-600",
-                        bg: "bg-emerald-50 dark:bg-emerald-950/80",
-                        shadow: "shadow-emerald-500/20",
-                        group: statusGroups.mastered,
-                      },
-                      {
-                        id: "recent",
-                        order: 6,
-                        label: "Mới lưu",
-                        count: statusGroups.recent.length,
-                        sub: "Mới nhất",
-                        icon: Sparkles,
-                        // 10 o'clock (Top Left): X = -147, Y = -85
-                        targetX: -147,
-                        targetY: -85,
-                        textColor: "text-sky-800 dark:text-sky-300",
-                        iconColor: "text-sky-500",
-                        border: "border-sky-400 dark:border-sky-600",
-                        bg: "bg-sky-50 dark:bg-sky-950/80",
-                        shadow: "shadow-sky-500/20",
-                        group: statusGroups.recent,
-                      },
-                    ].map((sat, idx) => (
-                      <motion.div
-                        key={sat.id}
-                        initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
-                        animate={{ x: sat.targetX, y: sat.targetY, scale: 1, opacity: 1 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 280,
-                          damping: 20,
-                          delay: 0.16 + idx * 0.08, // Sequential Clockwise delay: 12h -> 2h -> 4h -> 6h -> 8h -> 10h
-                        }}
-                        whileHover={{ scale: 1.15 }}
-                        className="absolute z-20"
-                      >
-                        <div
-                          onClick={() => handleStartFlashcardGroup(sat.group, sat.id, sat.label)}
-                          className={`group/sat w-20 h-20 sm:w-24 sm:h-24 aspect-square rounded-full border-2 ${sat.border} ${sat.bg} shadow-md ${sat.shadow} hover:shadow-xl hover:border-slate-900 dark:hover:border-white transition-all duration-200 flex flex-col items-center justify-center p-1.5 cursor-pointer text-center select-none`}
-                        >
-                          <sat.icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${sat.iconColor} group-hover/sat:scale-110 transition-transform`} />
-                          <span className={`text-[10px] sm:text-[11px] font-bold ${sat.textColor} leading-tight mt-0.5`}>
-                            {sat.label}
-                          </span>
-                          <div className="flex items-baseline gap-0.5 mt-0.5">
-                            <span className="text-xs sm:text-sm font-black font-mono text-slate-900 dark:text-white">
-                              {sat.count}
-                            </span>
-                            <span className="text-[9px] text-slate-400">từ</span>
-                          </div>
-                          <span className="text-[8px] sm:text-[8.5px] font-semibold text-slate-400">
-                            {sat.sub}
-                          </span>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-
-                  <div className="text-[11px] text-slate-400 text-center italic pt-3">
-                    * Bấm vào bất kỳ hình tròn nào để ôn tập nhóm từ tương ứng, hoặc bấm hình tròn ở giữa để học tất cả.
-                  </div>
-                </div>
-              </motion.div>
-            )}
-            </AnimatePresence>
-          </div>
-
-          {/* ── CARD 2: Smart SM-2 Quiz Mode ── */}
-          <div
-            ref={quizCardRef}
-            onClick={() => {
-              if (!isQuizExpanded) handleOpenQuizRadial();
-            }}
-            className={`group relative border-2 rounded-3xl shadow-sm hover:shadow-xl transition-[border-color,box-shadow] duration-200 h-[660px] min-h-[660px] max-h-[660px] overflow-hidden p-0 ${
-              isQuizExpanded
-                ? "bg-slate-900 border-emerald-500 ring-2 ring-emerald-500/20 shadow-lg cursor-default"
-                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 cursor-pointer"
-            }`}
-          >
-            {/* Top Accent Ribbon */}
-            <div className="absolute top-0 inset-x-8 h-1 bg-gradient-to-r from-transparent via-emerald-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-full z-10" />
-
-            {!isQuizExpanded ? (
-              // ── Normal Card View (Equal Height 660px with Rich Info) ──
-              <div
-                className="absolute inset-0 p-6 sm:p-7 space-y-4 sm:space-y-5 flex flex-col justify-between h-full w-full bg-white dark:bg-slate-900 z-10"
-              >
-                  <div className="space-y-3.5">
-                    {/* Header: Icon & Badges */}
-                    <div className="flex items-center justify-between">
-                      <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform duration-300">
-                        <BrainCircuit className="w-7 h-7" />
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                        <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20">
-                          Trắc nghiệm SM-2
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          AI Phản hồi
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                          2 Chế độ
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Title & Description */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                          Luyện Trắc nghiệm SM-2 Quiz
-                        </h3>
-                        <span className="text-xs font-japanese font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                          適応型クイズ
-                        </span>
-                      </div>
-                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                        Kiểm tra phản xạ nhận diện từ vựng qua 4 phương án trắc nghiệm ngữ cảnh thực tế bám sát câu thoại trong phim, nhận giải thích ngữ pháp cặn kẽ và phản hồi thích ứng từ AI.
-                      </p>
-                    </div>
-
-                    {/* ── 6-Status Preview Grid: Thống kê 6 trạng thái câu hỏi Quiz sẵn sàng ── */}
-                    <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          6 Nhóm câu hỏi Quiz sẵn sàng
-                        </span>
-                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                          Bấm để bung tỏa vòng tròn
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {/* 1. Đến hạn */}
-                        <div className="p-2 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 flex items-center gap-2">
-                          <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-amber-800 dark:text-amber-300 truncate">Đến hạn</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.dueToday.length} câu</div>
-                          </div>
-                        </div>
-                        {/* 2. Quá hạn */}
-                        <div className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/40 flex items-center gap-2">
-                          <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-rose-800 dark:text-rose-300 truncate">Quá hạn</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.overdue.length} câu</div>
-                          </div>
-                        </div>
-                        {/* 3. Trí nhớ yếu */}
-                        <div className="p-2 rounded-xl border border-pink-200 dark:border-pink-900/60 bg-pink-50/70 dark:bg-pink-950/40 flex items-center gap-2">
-                          <RotateCcw className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-pink-800 dark:text-pink-300 truncate">Nhớ yếu &lt;60%</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.weak.length} câu</div>
-                          </div>
-                        </div>
-                        {/* 4. Đang học */}
-                        <div className="p-2 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/40 flex items-center gap-2">
-                          <Clock className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 truncate">Đang học</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.learning.length} câu</div>
-                          </div>
-                        </div>
-                        {/* 5. Đã thuộc */}
-                        <div className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 flex items-center gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 truncate">Đã thuộc lòng</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.mastered.length} câu</div>
-                          </div>
-                        </div>
-                        {/* 6. Gần đây */}
-                        <div className="p-2 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/40 flex items-center gap-2">
-                          <Video className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-sky-800 dark:text-sky-300 truncate">Mới lưu gần đây</div>
-                            <div className="text-xs font-black font-mono text-slate-900 dark:text-white">{statusGroups.recent.length} câu</div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Quiz Mechanism Specs box */}
-                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-                      <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200">
-                        <Sparkles className="w-4 h-4 text-emerald-600" />
-                        <span>Cơ chế kiểm tra thích ứng &amp; Báo cáo phân tích AI</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
-                        Tự động xáo trộn 4 đáp án gây nhiễu, phân tích ngữ pháp câu thoại anime và cập nhật Ease Factor SM-2.
-                      </p>
-                    </div>
-
-                    {/* Hint to click & bloom */}
-                    <div
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenQuizRadial();
-                      }}
-                      className="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs cursor-pointer"
-                    >
-                      <span className="font-semibold flex items-center gap-1.5">
-                        <Compass className="w-4 h-4" />
-                        Bấm vào thẻ để mở 2 lựa chọn: Làm Quiz hoặc Ôn Quiz
-                      </span>
-                      <span className="text-[11px] font-bold">Mở xem →</span>
-                    </div>
-                  </div>
-
-                  {/* Bottom Action Footer */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-xs text-slate-500 font-mono">
-                      Sẵn sàng kiểm tra: <strong className="text-slate-800 dark:text-slate-200">{activeCount} câu</strong> • ~{Math.max(2, Math.round(activeCount * 0.5))} phút
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenQuizRadial();
-                      }}
-                      className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-[#5B8267] hover:from-emerald-500 hover:to-[#4a6b54] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-600/25 transition-all group-hover:scale-[1.02] cursor-pointer"
-                    >
-                      <span>Mở 2 lựa chọn Quiz</span>
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                // ── Expanded View: 2 Choices Split Diagonally (LÀM QUIZ vs ÔN QUIZ) ──
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="absolute inset-0 w-full h-full overflow-hidden select-none bg-slate-900 z-20"
-                >
-                  {/* ── NỬA TRÊN (Tam giác ABC - Top-Right): LỰA CHỌN 1 • LÀM QUIZ ── */}
-                  <div
-                    style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%)" }}
-                    onClick={() =>
-                      handleStartExamMode(
-                        currentQuizGroup.words,
-                        currentQuizGroup.id,
-                        currentQuizGroup.title
-                      )
-                    }
-                    className="absolute inset-0 bg-gradient-to-bl from-slate-950 via-slate-900 to-[#1e2e24] text-white cursor-pointer group/choice1 transition-all duration-300 hover:brightness-110 active:brightness-95"
-                  >
-                    {/* Background Subtle Accent */}
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-                    {/* Content positioned in upper-right area */}
-                    <div className="absolute top-0 right-0 w-[85%] sm:w-[75%] h-[50%] p-5 sm:p-6 pt-6 sm:pt-7 flex flex-col items-end text-right justify-between select-none">
-                      <div className="space-y-1.5 max-w-[270px] sm:max-w-[320px]">
-                        <div className="flex items-center gap-2 justify-end">
-                          <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-emerald-400 shrink-0">
-                            <BrainCircuit className="w-4 h-4" />
-                          </div>
-                        </div>
-
-                        <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight group-hover/choice1:text-emerald-400 transition-colors">
-                          Làm Quiz
-                        </h3>
-
-                        <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
-                          Làm trọn vẹn toàn bộ các câu hỏi không gián đoạn. Điểm số, xếp hạng và giải thích AI hiển thị khi hoàn thành.
-                        </p>
-
-                        <div className="text-[11px] text-emerald-400/90 font-semibold pt-0.5">
-                          ⚡ Thi liên tục • Phản xạ nhanh • Tổng kết cuối bài
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleStartExamMode(
-                            currentQuizGroup.words,
-                            currentQuizGroup.id,
-                            currentQuizGroup.title
-                          );
-                        }}
-                        className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-[#5B8267] hover:from-emerald-500 hover:to-[#4a6b54] text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-emerald-950/40 transition-all group-hover/choice1:scale-105 active:scale-95 cursor-pointer mt-1"
-                      >
-                        <span>Vào Làm Quiz</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* ── NỬA DƯỚI (Tam giác ADC - Bottom-Left): LỰA CHỌN 2 • ÔN QUIZ ── */}
-                  <div
-                    style={{ clipPath: "polygon(0 0, 0 100%, 100% 100%)" }}
-                    onClick={() => {
-                      handleStartPracticeMode(
-                        currentQuizGroup.words,
-                        currentQuizGroup.id,
-                        currentQuizGroup.title,
-                        "end"
-                      );
-                    }}
-                    className="absolute inset-0 bg-gradient-to-tr from-[#2d4432] via-[#466950] to-[#5B8267] text-white cursor-pointer group/choice2 transition-all duration-300 hover:brightness-110 active:brightness-95"
-                  >
-                    {/* Background Subtle Accent */}
-                    <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-
-                    {/* Content positioned in lower-left area */}
-                    <div className="absolute bottom-8 sm:bottom-12 left-0 w-[85%] sm:w-[80%] p-5 sm:p-6 flex flex-col items-start text-left select-none">
-                      <div className="space-y-2 max-w-[250px] sm:max-w-[275px]">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0">
-                              <Sparkles className="w-3.5 h-3.5" />
-                            </div>
-                          </div>
-
-                          <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight group-hover/choice2:text-emerald-200 transition-colors">
-                            Ôn Quiz
-                          </h3>
-
-                          <p className="text-[11px] sm:text-xs text-emerald-50 leading-relaxed">
-                            Vừa làm vừa củng cố kiến thức với gợi ý ngữ cảnh và giải thích ngữ pháp chi tiết.
-                          </p>
-
-                          <div className="text-[11px] text-emerald-200/90 font-semibold pt-0.5">
-                            📋 Đáp án &amp; tổng kết ở cuối bài
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleStartPracticeMode(
-                              currentQuizGroup.words,
-                              currentQuizGroup.id,
-                              currentQuizGroup.title,
-                              "end"
-                            );
-                          }}
-                          className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-white hover:bg-slate-100 text-[#5B8267] font-bold text-xs flex items-center gap-2 shadow-xl shadow-black/20 transition-all group-hover/choice2:scale-105 active:scale-95 cursor-pointer mt-0.5"
-                        >
-                          <span>Vào Ôn Quiz</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ── ĐƯỜNG CHÉO (Đoạn AC theo sơ đồ: từ (0,0) đến (100%, 100%)) ── */}
-                  <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
-                    <line
-                      x1="0"
-                      y1="0"
-                      x2="100%"
-                      y2="100%"
-                      stroke="rgba(255, 255, 255, 0.45)"
-                      strokeWidth="2.5"
-                      strokeDasharray="6 4"
-                    />
-                  </svg>
-
-
-                </div>
-              )}
-          </div>
-        </div>
-      </div>
-
-      {/* ── 4. Word List Management Accordion (Collapsible Dropdown) ──────── */}
+      {/* ── 3. Word List Management & Study Launcher ──────── */}
       <div
         ref={wordListRef}
         className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden transition-all duration-300"
       >
-        {/* Accordion Toggle Header */}
-        {/* ── Sổ tay từ vựng Section Header (Luôn mở) ── */}
-        <div className="p-4 sm:p-5 flex items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
+        {/* Sổ tay từ vựng Section Header */}
+        <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
               <Layers className="w-5 h-5" />
@@ -1416,9 +579,31 @@ export default function SrsUnifiedHubPage() {
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Tích chọn các từ vựng cụ thể bên dưới để tùy biến danh sách ôn tập cho Flashcard hoặc Quiz.
+                Tích chọn các từ vựng cụ thể bên dưới để bắt đầu học với Flashcard hoặc làm bài Quiz trắc nghiệm.
               </p>
             </div>
+          </div>
+
+          {/* Quick Action buttons right in the table header */}
+          <div className="flex items-center gap-2.5 self-start md:self-auto flex-wrap">
+            <button
+              type="button"
+              onClick={handleStartFlashcards}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl font-bold text-xs text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>Ôn Flashcard ({activeCount})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleStartQuiz("exam")}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-sm shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <BrainCircuit className="w-3.5 h-3.5 text-white" />
+              <span>Làm bài Quiz ({activeCount})</span>
+              <ArrowRight className="w-3.5 h-3.5 text-white/80" />
+            </button>
           </div>
         </div>
 
@@ -1643,7 +828,7 @@ export default function SrsUnifiedHubPage() {
 
                       <button
                         type="button"
-                        onClick={handleStartQuiz}
+                        onClick={() => handleStartQuiz("exam")}
                         className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 transition-all hover:scale-[1.02] cursor-pointer"
                       >
                         <BrainCircuit className="w-4 h-4" />
