@@ -82,18 +82,17 @@ export interface CreateQuizAttemptRequest {
 
   /**
    * Chế độ làm bài:
-   * - "SrsReview": Ôn tập có tính điểm và cập nhật thuật toán SM-2
-   * - "Practice": Luyện tập tự do, không ảnh hưởng lịch ôn SM-2
+   * - "SrsReview": Ôn tập có tính điểm và cập nhật thuật toán SM-2 (cố định, đã bỏ Practice)
    * Mặc định là "SrsReview"
    */
-  attemptMode?: "SrsReview" | "Practice" | string;
+  attemptMode?: "SrsReview";
 
   /**
    * Định dạng câu hỏi:
-   * Hiện tại hỗ trợ "MC" (Multiple Choice - Trắc nghiệm 4 lựa chọn)
+   * - "MC": Multiple Choice (Trắc nghiệm 4 lựa chọn - cố định)
    * Mặc định là "MC"
    */
-  questionFormat?: "MC" | string;
+  questionFormat?: "MC";
 }
 
 /**

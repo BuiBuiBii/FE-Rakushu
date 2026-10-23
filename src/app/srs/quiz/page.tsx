@@ -131,25 +131,11 @@ function SrsQuizContent() {
 
       const payload: CreateQuizAttemptRequest = {
         cardIds,
-        attemptMode: modeParam === "exam" ? "SrsReview" : "Practice",
+        attemptMode: "SrsReview",
         questionFormat: "MC",
       };
 
-      let attempt: QuizAttemptDto;
-      try {
-        attempt = await srsApi.createQuizAttempt(payload);
-      } catch (firstErr: any) {
-        // Nếu SrsReview bị lỗi (ví dụ trong danh sách có từ chưa đến hạn ôn),
-        // tự động fallback sang Practice để học viên vẫn làm được bài mà không bị gián đoạn
-        if (payload.attemptMode === "SrsReview") {
-          attempt = await srsApi.createQuizAttempt({
-            ...payload,
-            attemptMode: "Practice",
-          });
-        } else {
-          throw firstErr;
-        }
-      }
+      const attempt = await srsApi.createQuizAttempt(payload);
 
       setAttemptId(attempt.attemptId);
       const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt);
