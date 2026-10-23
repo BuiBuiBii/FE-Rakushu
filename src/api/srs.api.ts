@@ -83,4 +83,18 @@ export const srsApi = {
     );
     return response.data;
   },
+
+  /**
+   * 6. Tạo một lượt thi mới để làm lại từ cùng bộ câu hỏi của lượt thi gốc
+   * Endpoint: POST /api/srs/quiz-attempts/{attemptId}/retry
+   * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
+   * Tham số: attemptId (Mã của bài thi gốc đã hoàn thành)
+   * Trả về: QuizAttemptDto (Bài thi mới ở chế độ Practice, có attemptId mới để nộp bài lại)
+   */
+  retryQuizAttempt: async (attemptId: string): Promise<QuizAttemptDto> => {
+    const response = await axiosClient.post<QuizAttemptDto>(
+      `/api/srs/quiz-attempts/${attemptId}/retry`
+    );
+    return response.data;
+  },
 };
