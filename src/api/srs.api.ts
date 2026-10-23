@@ -3,6 +3,8 @@ import {
   SrsCardDto,
   CreateQuizAttemptRequest,
   QuizAttemptDto,
+  SubmitQuizAttemptRequest,
+  SubmitQuizAttemptResponse,
 } from "@/types/srs-api";
 
 /**
@@ -45,6 +47,39 @@ export const srsApi = {
     const response = await axiosClient.post<QuizAttemptDto>(
       "/api/srs/quiz-attempts",
       payload
+    );
+    return response.data;
+  },
+
+  /**
+   * 4. Nộp toàn bộ câu trả lời, chấm điểm và cập nhật lịch SM-2
+   * Endpoint: POST /api/srs/quiz-attempts/{attemptId}/submit
+   * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
+   * Tham số:
+   *   - attemptId: Mã bài thi (lấy từ kết quả createQuizAttempt)
+   *   - payload: Chiếc túi chứa mảng toàn bộ câu trả lời (answers)
+   * Trả về: SubmitQuizAttemptResponse (Điểm số, số câu đúng, feedback chi tiết...)
+   */
+  submitQuizAttempt: async (
+    attemptId: string,
+    payload: SubmitQuizAttemptRequest
+  ): Promise<SubmitQuizAttemptResponse> => {
+    const response = await axiosClient.post<SubmitQuizAttemptResponse>(
+      `/api/srs/quiz-attempts/${attemptId}/submit`,
+      payload
+    );
+    return response.data;
+  },
+
+  /**
+   * 5. Lấy lại kết quả một lượt thi đã hoàn thành (khi refresh trang hoặc xem lại lịch sử)
+   * Endpoint: GET /api/srs/quiz-attempts/{attemptId}/result
+   */
+  getQuizResult: async (
+    attemptId: string
+  ): Promise<SubmitQuizAttemptResponse> => {
+    const response = await axiosClient.get<SubmitQuizAttemptResponse>(
+      `/api/srs/quiz-attempts/${attemptId}/result`
     );
     return response.data;
   },
