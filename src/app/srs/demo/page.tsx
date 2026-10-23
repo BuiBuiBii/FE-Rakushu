@@ -105,19 +105,34 @@ export default function SrsApiInteractivePlaygroundPage() {
   }, [mode, executeApiCall]);
 
   // 3. Gọi API Số 2: Tạo đề thi Quiz trắc nghiệm (POST /api/srs/quiz-attempts)
-  const handleCreateQuiz = async () => {
-    if (cards.length === 0) return;
+  type QuizScenario = "normal" | "practice" | "test_error_400" | "test_error_404";
 
+  const handleCreateQuiz = async (scenario: QuizScenario = "normal") => {
     setIsCreatingQuiz(true);
     setQuizErrorMessage(null);
+    setQuizAttempt(null);
 
     const startTime = performance.now();
 
     try {
+      let targetCardIds: string[] = cards.map((c) => c.cardId);
+      let targetMode: string = mode === "due" ? "SrsReview" : "Practice";
+
+      // Kịch bản test:
+      if (scenario === "practice") {
+        targetMode = "Practice";
+      } else if (scenario === "test_error_400") {
+        // Cố tình gửi mảng rỗng để test lỗi 400 Bad Request
+        targetCardIds = [];
+      } else if (scenario === "test_error_404") {
+        // Cố tình gửi ID ma không tồn tại để test lỗi 404 Not Found
+        targetCardIds = ["00000000-0000-0000-0000-000000000000"];
+      }
+
       // Đóng gói chiếc túi payload:
       const payload = {
-        cardIds: cards.map((c) => c.cardId),
-        attemptMode: mode === "due" ? "SrsReview" : "Practice",
+        cardIds: targetCardIds,
+        attemptMode: targetMode,
         questionFormat: "MC",
       };
 
@@ -301,9 +316,9 @@ export default function SrsApiInteractivePlaygroundPage() {
           </div>
         </div>
 
-        {/* DANH SÁCH THẺ & NÚT BẤM GỬI PAYLOAD TẠO QUIZ */}
+        {/* DANH SÁCH THẺ & BẢNG NÚT BẤM KIỂM THỬ KỊCH BẢN API 2 */}
         <div className="bg-white border border-stone-200/80 rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-stone-100">
             <div className="flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-[#5B8267]" />
               <h2 className="font-bold text-stone-900">
@@ -311,26 +326,70 @@ export default function SrsApiInteractivePlaygroundPage() {
               </h2>
             </div>
 
-            {/* NÚT BẤM KÍCH HOẠT POST /api/srs/quiz-attempts */}
-            {cards.length > 0 && !quizAttempt && (
+            {/* BẢNG CÁC NÚT BẤM TEST KỊCH BẢN API 2 */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Nút 1: Tạo Quiz chuẩn */}
               <button
-                onClick={handleCreateQuiz}
-                disabled={isCreatingQuiz}
-                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-[#5B8267] hover:from-emerald-500 hover:to-[#4a6b54] text-white font-bold text-xs rounded-xl shadow-md transition disabled:opacity-50"
+                onClick={() => handleCreateQuiz("normal")}
+                disabled={isCreatingQuiz || cards.length === 0}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-[#5B8267] hover:from-emerald-500 hover:to-[#4a6b54] text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                title="Tạo Quiz chuẩn với danh sách thẻ thật"
               >
                 {isCreatingQuiz ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>AI đang chế câu hỏi trắc nghiệm...</span>
-                  </>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <>
-                    <BrainCircuit className="w-4 h-4" />
-                    <span>Bấm để Tạo đề thi Quiz (Gửi payload)</span>
-                  </>
+                  <BrainCircuit className="w-3.5 h-3.5" />
                 )}
+                <span>1. Tạo Quiz chuẩn ({cards.length} thẻ)</span>
               </button>
-            )}
+
+              {/* Nút 2: Test Practice Mode */}
+              <button
+                onClick={() => handleCreateQuiz("practice")}
+                disabled={isCreatingQuiz || cards.length === 0}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                title="Tạo Quiz với attemptMode = Practice"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>2. Test Practice Mode</span>
+              </button>
+
+              {/* Nút 3: Test Lỗi 400 Bad Request */}
+              <button
+                onClick={() => handleCreateQuiz("test_error_400")}
+                disabled={isCreatingQuiz}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                title="Gửi cardIds rỗng [] để ép Backend trả 400"
+              >
+                <AlertCircle className="w-3.5 h-3.5" />
+                <span>3. Test Lỗi 400 (cardIds rỗng)</span>
+              </button>
+
+              {/* Nút 4: Test Lỗi 404 Not Found */}
+              <button
+                onClick={() => handleCreateQuiz("test_error_404")}
+                disabled={isCreatingQuiz}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
+                title="Gửi cardId ma không tồn tại để ép Backend trả 404"
+              >
+                <AlertCircle className="w-3.5 h-3.5" />
+                <span>4. Test Lỗi 404 (cardId ma)</span>
+              </button>
+
+              {/* Nút 5: Đặt lại */}
+              {quizAttempt && (
+                <button
+                  onClick={() => {
+                    setQuizAttempt(null);
+                    setQuizErrorMessage(null);
+                    setSelectedAnswers({});
+                  }}
+                  className="px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-lg transition"
+                >
+                  Xóa kết quả
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Hộp Báo lỗi khi tạo Quiz */}
@@ -345,7 +404,7 @@ export default function SrsApiInteractivePlaygroundPage() {
               </p>
               <div className="pt-1 flex items-center gap-3">
                 <button
-                  onClick={handleCreateQuiz}
+                  onClick={() => handleCreateQuiz("normal")}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
