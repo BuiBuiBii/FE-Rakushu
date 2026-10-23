@@ -136,11 +136,36 @@ export default function SrsApiInteractivePlaygroundPage() {
       setStatusCode(status || 0);
       setRawResponse(err?.response?.data || { error: err.message });
 
-      setQuizErrorMessage(
-        err?.response?.data?.message ||
-          err?.message ||
-          "Lỗi khi Backend AI sinh đề thi Quiz. Kiểm tra lại Backend!"
-      );
+      // ========================================================
+      // BẮT CHI TIẾT TỪNG LOẠI LỖI KHI TẠO ĐỀ THI QUIZ
+      // ========================================================
+      if (status === 400) {
+        setQuizErrorMessage(
+          "Lỗi 400 (Dữ liệu không hợp lệ): Danh sách thẻ trống hoặc định dạng câu hỏi không đúng chuẩn."
+        );
+      } else if (status === 401) {
+        setQuizErrorMessage(
+          "Lỗi 401 (Chưa xác thực): Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để nhận Token mới."
+        );
+      } else if (status === 404) {
+        setQuizErrorMessage(
+          "Lỗi 404 (Không hợp lệ): Thẻ không tồn tại, hoặc ở chế độ 'SrsReview' bạn chỉ được gửi các thẻ ĐÃ ĐẾN HẠN ôn tập."
+        );
+      } else if (status === 500 || status === 504) {
+        setQuizErrorMessage(
+          "Lỗi 500/504 (AI Timeout): Máy chủ AI chế câu hỏi bị quá tải hoặc phản hồi chậm. Vui lòng thử lại!"
+        );
+      } else if (err?.code === "ERR_NETWORK" || !err?.response) {
+        setQuizErrorMessage(
+          "Lỗi kết nối mạng: Không thể kết nối tới máy chủ Backend (Docker localhost:8080)."
+        );
+      } else {
+        setQuizErrorMessage(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Đã có lỗi không xác định xảy ra khi Backend tạo đề thi."
+        );
+      }
     } finally {
       setIsCreatingQuiz(false);
     }
@@ -308,11 +333,33 @@ export default function SrsApiInteractivePlaygroundPage() {
             )}
           </div>
 
-          {/* Lỗi khi tạo Quiz */}
+          {/* Hộp Báo lỗi khi tạo Quiz */}
           {quizErrorMessage && (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2 font-medium">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-              <span>{quizErrorMessage}</span>
+            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-xs text-red-800">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                <span>Không thể tạo đề thi (HTTP {statusCode})</span>
+              </div>
+              <p className="text-xs text-red-600 font-medium leading-relaxed">
+                {quizErrorMessage}
+              </p>
+              <div className="pt-1 flex items-center gap-3">
+                <button
+                  onClick={handleCreateQuiz}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Thử tạo lại đề thi
+                </button>
+                {statusCode === 401 && (
+                  <Link
+                    href="/login"
+                    className="text-xs text-red-700 font-bold underline hover:text-red-900"
+                  >
+                    Đến trang Đăng nhập
+                  </Link>
+                )}
+              </div>
             </div>
           )}
 
@@ -354,63 +401,71 @@ export default function SrsApiInteractivePlaygroundPage() {
               </span>
             </div>
 
-            {/* Danh sách các câu hỏi trắc nghiệm */}
-            <div className="space-y-6">
-              {quizAttempt.questions.map((q, idx) => (
-                <div
-                  key={q.itemId}
-                  className="p-5 rounded-xl border border-stone-200/80 bg-stone-50/40 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-bold text-[#5B8267] uppercase tracking-wider">
-                      Câu {q.position || idx + 1} ({q.questionType})
-                    </span>
-                    <span className="text-[10px] font-mono text-stone-400">
-                      itemId: {q.itemId.slice(0, 8)}...
-                    </span>
-                  </div>
+            {/* Danh sách các câu hỏi trắc nghiệm hoặc Empty State */}
+            {quizAttempt.questions.length === 0 ? (
+              <div className="py-8 text-center text-xs text-stone-500 space-y-2">
+                <AlertCircle className="w-6 h-6 text-amber-500 mx-auto" />
+                <p className="font-semibold text-stone-700">Không có câu hỏi nào được sinh ra từ các thẻ này.</p>
+                <p>Hãy thử chuyển sang chế độ 'Practice' hoặc chọn các thẻ từ vựng khác.</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {quizAttempt.questions.map((q, idx) => (
+                  <div
+                    key={q.itemId}
+                    className="p-5 rounded-xl border border-stone-200/80 bg-stone-50/40 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-xs font-bold text-[#5B8267] uppercase tracking-wider">
+                        Câu {q.position || idx + 1} ({q.questionType})
+                      </span>
+                      <span className="text-[10px] font-mono text-stone-400">
+                        itemId: {q.itemId.slice(0, 8)}...
+                      </span>
+                    </div>
 
-                  {/* Đề bài Prompt */}
-                  <h4 className="text-base font-bold text-stone-900 leading-relaxed">
-                    {q.prompt}
-                  </h4>
-                  {q.reading && (
-                    <p className="text-xs text-stone-500 font-medium">
-                      Cách đọc: 「{q.reading}」
-                    </p>
-                  )}
+                    {/* Đề bài Prompt */}
+                    <h4 className="text-base font-bold text-stone-900 leading-relaxed">
+                      {q.prompt}
+                    </h4>
+                    {q.reading && (
+                      <p className="text-xs text-stone-500 font-medium">
+                        Cách đọc: 「{q.reading}」
+                      </p>
+                    )}
 
-                  {/* 4 Lựa chọn A, B, C, D */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-                    {q.choices.map((choice) => {
-                      const isSelected = selectedAnswers[q.itemId] === choice.id;
-                      return (
-                        <button
-                          key={choice.id}
-                          onClick={() => handleSelectChoice(q.itemId, choice.id)}
-                          className={`flex items-center gap-3 p-3 rounded-xl border text-left text-xs font-medium transition cursor-pointer ${
-                            isSelected
-                              ? "bg-[#5B8267] text-white border-[#5B8267] shadow-sm font-bold"
-                              : "bg-white hover:bg-stone-50 border-stone-200 text-stone-800"
-                          }`}
-                        >
-                          <span
-                            className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                    {/* 4 Lựa chọn A, B, C, D */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                      {q.choices.map((choice) => {
+                        const isSelected = selectedAnswers[q.itemId] === choice.id;
+                        return (
+                          <button
+                            key={choice.id}
+                            onClick={() => handleSelectChoice(q.itemId, choice.id)}
+                            className={`flex items-center gap-3 p-3 rounded-xl border text-left text-xs font-medium transition cursor-pointer ${
                               isSelected
-                                ? "bg-white/20 text-white"
-                                : "bg-stone-100 text-stone-600"
+                                ? "bg-[#5B8267] text-white border-[#5B8267] shadow-sm font-bold"
+                                : "bg-white hover:bg-stone-50 border-stone-200 text-stone-800"
                             }`}
                           >
-                            {choice.id}
-                          </span>
-                          <span className="leading-snug">{choice.text}</span>
-                        </button>
-                      );
-                    })}
+                            <span
+                              className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                                isSelected
+                                  ? "bg-white/20 text-white"
+                                  : "bg-stone-100 text-stone-600"
+                              }`}
+                            >
+                              {choice.id}
+                            </span>
+                            <span className="leading-snug">{choice.text}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
             {/* Thông báo sẵn sàng cho bước tiếp theo: NỘP BÀI (SUBMIT) */}
             <div className="p-4 rounded-xl bg-[#5B8267]/10 border border-[#5B8267]/20 flex items-center justify-between gap-3 text-xs text-[#5B8267]">
