@@ -203,7 +203,29 @@ export function CueStudioList({
         ref={cuesContainerRef}
         className="p-3 sm:p-4 space-y-3 flex-1 overflow-y-auto min-h-0 pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#5B8267]/50"
       >
-        {filteredCues.length === 0 ? (
+        {cues.length === 0 ? (
+          <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center mx-auto">
+              <Plus className="w-6 h-6" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-slate-800 dark:text-white">
+                Video này chưa có phân đoạn phụ đề
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                Bấm nút &ldquo;Thêm phân đoạn đầu tiên&rdquo; bên dưới hoặc dấu (+) ở góc trên để bắt đầu thêm câu thoại và phân rã từ vựng bằng Kuromoji Tokenizer.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onAddNewCue}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm phân đoạn đầu tiên</span>
+            </button>
+          </div>
+        ) : filteredCues.length === 0 ? (
           <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
             <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
             <p className="text-xs">

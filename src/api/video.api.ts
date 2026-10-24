@@ -194,11 +194,12 @@ export const videoApi = {
     videoId: string,
     data: CreateTranscriptSegmentRequest
   ): Promise<TranscriptSegmentDetailDto> => {
-    const response = await axiosClient.post<TranscriptSegmentDetailDto>(
+    const response = await axiosClient.post<any>(
       `/api/videos/${videoId}/transcript/segments`,
       data
     );
-    return response.data;
+    const resData = response.data?.data || response.data;
+    return resData as TranscriptSegmentDetailDto;
   },
 };
 

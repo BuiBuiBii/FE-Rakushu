@@ -51,9 +51,11 @@ import {
   cueToTranscriptLineDetail,
 } from "@/components/curator/video";
 import { OovCandidate } from "@/types/curator";
-import { videoApi } from "@/api";
+import { videoApi, speakerApi } from "@/api";
 import { LearnerVideoItem, VideoStatus, VideoStatusName } from "@/types/video-api";
 import { normalizeSegmentItem } from "@/services/curator-transcript-service";
+
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 export type { CharacterSpeaker, StudioVideo, SubtitleCue };
 
@@ -231,51 +233,48 @@ function mapLearnerVideoToStudioVideo(
   }
 
   // Cues & Characters
-  const fallbackMock = MOCK_STUDIO_VIDEOS[item.id] || MOCK_STUDIO_VIDEOS["v1"];
-  const cues =
-    customCues && customCues.length > 0
-      ? customCues
-      : fallbackMock?.cues || MOCK_TRANSCRIPT_STUDIO_CUES;
+  const isMockVideo = item.id === "v1" || item.id === "vid-01";
+  const fallbackMock = isMockVideo ? (MOCK_STUDIO_VIDEOS[item.id] || MOCK_STUDIO_VIDEOS["v1"]) : null;
+  const cues = customCues !== undefined ? customCues : (fallbackMock?.cues || []);
   const characterSpeakers =
-    customCharacters && customCharacters.length > 0
-      ? customCharacters
-      : fallbackMock?.characterSpeakers || MOCK_TRANSCRIPT_STUDIO_CHARACTERS;
+    customCharacters !== undefined ? customCharacters : (fallbackMock?.characterSpeakers || []);
 
   return {
     id: item.id,
     title: item.title || "Video chưa đặt tiêu đề",
-    description: item.description || fallbackMock?.description || "Video học tiếng Nhật",
-    japaneseSnippet: fallbackMock?.japaneseSnippet || "第1課。初回訪問の挨拶。どうぞよろしくお願いいたします。",
+    description: item.description || (isMockVideo ? fallbackMock?.description : "Video học tiếng Nhật do học viên tải lên"),
+    japaneseSnippet:
+      cues[0]?.japaneseText || item.title || (isMockVideo ? fallbackMock?.japaneseSnippet : "") || "",
     category: validCategory,
-    proficiency: ((item as any).proficiency || fallbackMock?.proficiency || "N5") as any,
+    proficiency: ((item as any).proficiency || (isMockVideo ? fallbackMock?.proficiency : "N5") || "N5") as any,
     status: mappedStatus,
     thumbnailUrl: thumbnail,
-    durationSeconds: durSecs || fallbackMock?.durationSeconds || 97,
+    durationSeconds: durSecs || (isMockVideo ? fallbackMock?.durationSeconds : 0) || 97,
     durationFormatted: durStr,
     src: finalVideoUrl,
-    asrConfidence: fallbackMock?.asrConfidence || 98.6,
-    syncLatencyMs: fallbackMock?.syncLatencyMs || 14,
-    uploaderName: item.learner?.fullName || fallbackMock?.uploaderName || "Học viên",
-    uploaderEmail: item.learner?.email || fallbackMock?.uploaderEmail || "learner@rakushu.edu.vn",
-    uploaderRole: item.learner ? "Video Học viên (Learner)" : fallbackMock?.uploaderRole || "Video Tuyển chọn",
-    uploaderAvatar: fallbackMock?.uploaderAvatar || "",
+    asrConfidence: (isMockVideo ? fallbackMock?.asrConfidence : 98.6) || 98.6,
+    syncLatencyMs: (isMockVideo ? fallbackMock?.syncLatencyMs : 14) || 14,
+    uploaderName: item.learner?.fullName || (isMockVideo ? fallbackMock?.uploaderName : "") || "Học viên",
+    uploaderEmail: item.learner?.email || (isMockVideo ? fallbackMock?.uploaderEmail : "") || "learner@rakushu.edu.vn",
+    uploaderRole: item.learner ? "Video Học viên (Learner)" : (isMockVideo ? fallbackMock?.uploaderRole : "") || "Video Tuyển chọn",
+    uploaderAvatar: (isMockVideo ? fallbackMock?.uploaderAvatar : "") || "",
     sourceOrigin:
       item.sourceType === "ImportedFromExternal" || item.sourceUrl
         ? "Trích xuất từ đường dẫn URL (External)"
         : "Tải lên tệp cục bộ (Local MP4 Upload)",
     videoType: item.learner ? "Learner" : "Curated",
-    seriesName: item.series?.name || fallbackMock?.seriesName || undefined,
-    viewsCount: fallbackMock?.viewsCount || 1420,
+    seriesName: item.series?.name || (isMockVideo ? fallbackMock?.seriesName : undefined),
+    viewsCount: (isMockVideo ? fallbackMock?.viewsCount : 0) || 0,
     submittedAt: item.createdAt
       ? new Date(item.createdAt).toLocaleDateString("vi-VN")
-      : fallbackMock?.submittedAt || "Gần đây",
+      : (isMockVideo ? fallbackMock?.submittedAt : "") || "Vừa xong",
     cues,
     characterSpeakers,
-    imitationStatus: fallbackMock?.imitationStatus || "ready",
-    mediaMetadata: fallbackMock?.mediaMetadata || DEFAULT_MEDIA_METADATA,
-    policyInfo: fallbackMock?.policyInfo || DEFAULT_POLICY_INFO,
-    linguisticMetrics: fallbackMock?.linguisticMetrics,
-    timelineSteps: fallbackMock?.timelineSteps,
+    imitationStatus: (isMockVideo ? fallbackMock?.imitationStatus : "ready") || "ready",
+    mediaMetadata: (isMockVideo ? fallbackMock?.mediaMetadata : DEFAULT_MEDIA_METADATA) || DEFAULT_MEDIA_METADATA,
+    policyInfo: (isMockVideo ? fallbackMock?.policyInfo : DEFAULT_POLICY_INFO) || DEFAULT_POLICY_INFO,
+    linguisticMetrics: (isMockVideo ? fallbackMock?.linguisticMetrics : undefined),
+    timelineSteps: (isMockVideo ? fallbackMock?.timelineSteps : undefined),
   };
 }
 
@@ -458,9 +457,11 @@ function CuratorStudioWorkspaceContent() {
         // 1. Gọi đồng thời:
         // - GET /api/videos/{id}
         // - GET /api/videos/{id}/transcript/detail
-        const [videoRes, transcriptRes] = await Promise.allSettled([
+        // - GET /api/videos/{id}/speakers
+        const [videoRes, transcriptRes, speakersRes] = await Promise.allSettled([
           videoApi.getVideoById(videoId),
           videoApi.getVideoTranscriptDetail(videoId),
+          speakerApi.getVideoSpeakers(videoId),
         ]);
 
         if (!isMounted) return;
@@ -473,6 +474,32 @@ function CuratorStudioWorkspaceContent() {
         let realCues: SubtitleCue[] | undefined = undefined;
         let realCharacters: CharacterSpeaker[] | undefined = undefined;
 
+        if (speakersRes.status === "fulfilled" && Array.isArray(speakersRes.value) && speakersRes.value.length > 0) {
+          realCharacters = speakersRes.value.map((spk, idx) => ({
+            id: spk.id,
+            name: spk.name || spk.code || `Người nói ${idx + 1}`,
+            japaneseName: spk.japaneseName || undefined,
+            badgeColor: spk.themeColor || "#5B8267",
+            gender: "male",
+          }));
+        } else {
+          // Thử lấy danh sách người nói toàn hệ thống qua GET /api/speakers
+          try {
+            const pagedSpk = await speakerApi.getSpeakers({ pageSize: 50 });
+            if (pagedSpk?.items && pagedSpk.items.length > 0) {
+              realCharacters = pagedSpk.items.map((spk, idx) => ({
+                id: spk.id,
+                name: spk.name || spk.code || `Người nói ${idx + 1}`,
+                japaneseName: spk.japaneseName || undefined,
+                badgeColor: spk.themeColor || "#5B8267",
+                gender: "male",
+              }));
+            }
+          } catch (spkListErr) {
+            console.warn("Không thể tải danh sách người nói từ /api/speakers:", spkListErr);
+          }
+        }
+
         if (transcriptRes.status === "fulfilled" && transcriptRes.value) {
           const val = transcriptRes.value;
           const rawItems = Array.isArray(val.items)
@@ -484,13 +511,21 @@ function CuratorStudioWorkspaceContent() {
           if (rawItems.length > 0) {
             const normalizedItems = rawItems.map(normalizeSegmentItem);
             realCues = buildStudioCuesFromTranscript(normalizedItems);
-            realCharacters = buildStudioCharactersFromTranscript(normalizedItems);
+            if (!realCharacters || realCharacters.length === 0) {
+              realCharacters = buildStudioCharactersFromTranscript(normalizedItems);
+            }
+          } else {
+            // Video thực tế nhưng chưa có phân đoạn transcript nào từ backend
+            realCues = [];
           }
+        } else if (apiVideo && videoId !== "v1" && videoId !== "vid-01") {
+          // Chưa có transcript từ backend
+          realCues = [];
         }
 
         // Nếu có video từ backend API
         if (apiVideo) {
-          const studioVideo = mapLearnerVideoToStudioVideo(apiVideo, realCues, realCharacters);
+          const studioVideo = mapLearnerVideoToStudioVideo(apiVideo, realCues ?? [], realCharacters ?? []);
 
           // Khi curator vào thẳng thông tin video để bắt đầu chỉnh sửa, trạng thái sẽ để là processing
           const rawStatusLower = (apiVideo.status || "").toLowerCase();
@@ -512,8 +547,8 @@ function CuratorStudioWorkspaceContent() {
           return;
         }
 
-        // Hoặc nếu có transcript từ API nhưng video chưa có trong DB (ví dụ ID kiểm thử)
-        if (realCues && realCues.length > 0) {
+        // Hoặc nếu có transcript từ API nhưng video chưa có trong DB (chỉ áp dụng cho ID mock kiểm thử)
+        if (realCues && realCues.length > 0 && (videoId === "v1" || videoId === "vid-01")) {
           const fallbackVideo = MOCK_STUDIO_VIDEOS[videoId] || MOCK_STUDIO_VIDEOS["v1"];
           if (fallbackVideo) {
             const mergedVideo: StudioVideo = {
@@ -538,9 +573,9 @@ function CuratorStudioWorkspaceContent() {
 
       if (!isMounted) return;
 
-      // 2. Fallback nếu API offline hoặc videoId mock ("v1", "v2"...)
-      const fallbackVideo = MOCK_STUDIO_VIDEOS[videoId] || MOCK_STUDIO_VIDEOS["v1"];
-      if (fallbackVideo) {
+      // 2. Fallback nếu là video mock ID ("v1", "v2"...)
+      if (videoId in MOCK_STUDIO_VIDEOS) {
+        const fallbackVideo = MOCK_STUDIO_VIDEOS[videoId];
         setVideo(fallbackVideo);
         setCues(fallbackVideo.cues);
         setCharacters(fallbackVideo.characterSpeakers || []);
@@ -1210,25 +1245,100 @@ function CuratorStudioWorkspaceContent() {
     transcriptItems: TranscriptItem[];
     bunsetsus: TranscriptBunsetsu[];
     learningUnits: TranscriptLearningUnit[];
+    sequence?: number;
     insertAfterId?: string;
   }) => {
     const startTime = timeSpanToSeconds(newSegmentData.startTime);
     const endTime = timeSpanToSeconds(newSegmentData.endTime);
     const furiganaHtml = generateFuriganaHtml(newSegmentData.bunsetsus) || newSegmentData.text;
 
-    // 1. Phân giải speakerId chuẩn UUID cho endpoint POST /api/videos/{videoId}/transcript/segments
-    let speakerId = newSegmentData.speaker?.id || newSegmentData.speaker?.speakerLabel || "";
-    const matchedSpeaker = availableTranscriptSpeakers.find(
-      (s) => s.speakerLabel === newSegmentData.speaker?.speakerLabel || s.id === speakerId
-    );
-    if (matchedSpeaker?.id && matchedSpeaker.id.length > 10) {
-      speakerId = matchedSpeaker.id;
-    }
-    if (!speakerId && availableTranscriptSpeakers[0]?.id) {
-      speakerId = availableTranscriptSpeakers[0].id;
+    // 1. Phân giải speakerId thực tế chuẩn UUID trong DB cho endpoint POST /api/videos/{videoId}/transcript/segments
+    let resolvedSpeakerId = newSegmentData.speaker?.id || "";
+
+    // Nếu ID chưa phải là UUID hợp lệ, tìm kiếm trong danh sách nhân vật hiện tại
+    if (!resolvedSpeakerId || !UUID_REGEX.test(resolvedSpeakerId)) {
+      const matchedChar = characters.find(
+        (c) =>
+          c.id === newSegmentData.speaker?.id ||
+          c.id === newSegmentData.speaker?.speakerLabel ||
+          c.name === newSegmentData.speaker?.name
+      );
+      if (matchedChar && UUID_REGEX.test(matchedChar.id)) {
+        resolvedSpeakerId = matchedChar.id;
+      } else {
+        const anyValidChar = characters.find((c) => UUID_REGEX.test(c.id));
+        if (anyValidChar) {
+          resolvedSpeakerId = anyValidChar.id;
+        }
+      }
     }
 
-    // 2. Chuyển đổi transcriptItems sang CreateTranscriptItemDto
+    // Nếu vẫn chưa có UUID hợp lệ và đang ở video thực, kiểm tra API backend hoặc tự động tạo speaker trên DB
+    if ((!resolvedSpeakerId || !UUID_REGEX.test(resolvedSpeakerId)) && videoId && videoId !== "v1" && videoId !== "vid-01") {
+      // 1. Lấy danh sách speaker qua GET /api/speakers
+      try {
+        const pagedSpeakers = await speakerApi.getSpeakers({ pageSize: 50 });
+        if (pagedSpeakers?.items && pagedSpeakers.items.length > 0) {
+          const matched = pagedSpeakers.items.find(
+            (s) => s.name === newSegmentData.speaker?.name || s.code === newSegmentData.speaker?.speakerLabel
+          );
+          resolvedSpeakerId = matched?.id || pagedSpeakers.items[0].id;
+          const syncedChars: CharacterSpeaker[] = pagedSpeakers.items.map((spk, idx) => ({
+            id: spk.id,
+            name: spk.name || spk.code || `Người nói ${idx + 1}`,
+            japaneseName: spk.japaneseName || undefined,
+            badgeColor: spk.themeColor || "#5B8267",
+            gender: "male",
+          }));
+          setCharacters(syncedChars);
+        }
+      } catch (getSpkErr) {
+        console.warn("[handleCreateSegmentSuccess] Không thể gọi GET /api/speakers:", getSpkErr);
+      }
+
+      // 2. Thử GET /api/videos/{videoId}/speakers
+      if (!resolvedSpeakerId || !UUID_REGEX.test(resolvedSpeakerId)) {
+        try {
+          const videoSpeakers = await speakerApi.getVideoSpeakers(videoId);
+          if (videoSpeakers && videoSpeakers.length > 0) {
+            resolvedSpeakerId = videoSpeakers[0].id;
+          }
+        } catch {
+          // Bỏ qua nếu endpoint này chưa hỗ trợ
+        }
+      }
+
+      // 3. Nếu DB chưa có speaker nào, tự động tạo mới speaker qua POST /api/speakers
+      if (!resolvedSpeakerId || !UUID_REGEX.test(resolvedSpeakerId)) {
+        try {
+          const createdSpk = await speakerApi.createSpeaker({
+            code: newSegmentData.speaker?.speakerLabel || "spk_1",
+            name: newSegmentData.speaker?.name || "Người nói 1",
+            japaneseName: newSegmentData.speaker?.japaneseName || undefined,
+            themeColor: newSegmentData.speaker?.themeColor || "#5B8267",
+          });
+          if (createdSpk?.id) {
+            resolvedSpeakerId = createdSpk.id;
+            const newChar: CharacterSpeaker = {
+              id: createdSpk.id,
+              name: createdSpk.name || "Người nói 1",
+              japaneseName: createdSpk.japaneseName || undefined,
+              badgeColor: createdSpk.themeColor || "#5B8267",
+              gender: "male",
+            };
+            setCharacters((prev) => [...prev, newChar]);
+          }
+        } catch (createSpkErr) {
+          console.warn("[handleCreateSegmentSuccess] Không thể tạo mới speaker:", createSpkErr);
+        }
+      }
+    }
+
+    if (!resolvedSpeakerId) {
+      resolvedSpeakerId = newSegmentData.speaker?.id || newSegmentData.speaker?.speakerLabel || "00000000-0000-0000-0000-000000000000";
+    }
+
+    // 2. Chuyển đổi transcriptItems sang CreateTranscriptItemDto (Bắt buộc sequence 1-indexed: 1, 2, 3...)
     const itemsPayload: CreateTranscriptItemDto[] = (newSegmentData.transcriptItems || []).map((it, idx) => ({
       text: it.surface || it.text || "",
       type:
@@ -1238,18 +1348,22 @@ function CuratorStudioWorkspaceContent() {
       startTime: it.startTime || newSegmentData.startTime,
       endTime: it.endTime || newSegmentData.endTime,
       confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
-      sequence: it.sequence ?? idx + 1,
+      sequence: idx + 1,
     }));
 
     const sequenceNum =
-      (createInsertAfterSequence !== undefined ? createInsertAfterSequence + 1 : cues.length + 1) || 0;
+      newSegmentData.sequence && newSegmentData.sequence > 0
+        ? newSegmentData.sequence
+        : createInsertAfterSequence !== undefined && createInsertAfterSequence > 0
+        ? createInsertAfterSequence + 1
+        : Math.max(1, cues.length + 1);
 
     // 3. Gọi endpoint POST /api/videos/{videoId}/transcript/segments nếu đang ở video thực
     let createdBackendSegment: TranscriptSegmentDetailDto | null = null;
     if (videoId && videoId !== "v1" && videoId !== "vid-01") {
       try {
         const createPayload: CreateTranscriptSegmentRequest = {
-          speakerId: speakerId || "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+          speakerId: resolvedSpeakerId,
           text: newSegmentData.text,
           startTime: newSegmentData.startTime,
           endTime: newSegmentData.endTime,
@@ -1264,11 +1378,13 @@ function CuratorStudioWorkspaceContent() {
         };
 
         createdBackendSegment = await videoApi.createTranscriptSegment(videoId, createPayload);
-      } catch (err) {
-        console.warn(
-          "[handleCreateSegmentSuccess] Không thể gọi API POST transcript/segments, chuyển sang lưu nội bộ:",
+      } catch (err: any) {
+        console.error(
+          "[handleCreateSegmentSuccess] Lỗi gọi API POST transcript/segments:",
           err
         );
+        const errMsg = err?.response?.data?.message || err?.response?.data?.title || err?.message || "Lỗi máy chủ";
+        showToast(`⚠️ Không thể lưu phân đoạn lên backend: ${errMsg}`);
       }
     }
 
@@ -1336,7 +1452,10 @@ function CuratorStudioWorkspaceContent() {
           return next;
         }
       }
-      return [...prev, newCue].sort((a, b) => a.startTime - b.startTime);
+      const insertIdx = Math.min(Math.max(0, sequenceNum - 1), prev.length);
+      const next = [...prev];
+      next.splice(insertIdx, 0, newCue);
+      return next;
     });
 
     setIsCreateSegmentOpen(false);
@@ -1418,14 +1537,45 @@ function CuratorStudioWorkspaceContent() {
           : c
       )
     );
+
+    // Đồng bộ lên backend nếu là speaker thực trong DB
+    if (videoId && videoId !== "v1" && videoId !== "vid-01" && UUID_REGEX.test(editingCharId)) {
+      speakerApi
+        .updateSpeaker(editingCharId, {
+          name: editCharName.trim(),
+          japaneseName: editCharJaName.trim() || undefined,
+          themeColor: editCharColor,
+        })
+        .catch((err) => console.warn("Lỗi update speaker backend:", err));
+    }
+
     setHasUnsavedChanges(true);
     showToast("✓ Đã cập nhật thông tin nhân vật!");
   };
 
-  const handleAddNewCharacter = () => {
+  const handleAddNewCharacter = async () => {
     if (!addCharName.trim()) return;
+    let realCharId = `char-${Date.now()}`;
+
+    // Lưu speaker lên backend để nhận UUID thực
+    if (videoId && videoId !== "v1" && videoId !== "vid-01") {
+      try {
+        const created = await speakerApi.createSpeaker({
+          videoId,
+          name: addCharName.trim(),
+          japaneseName: addCharJaName.trim() || undefined,
+          themeColor: addCharColor,
+        });
+        if (created?.id) {
+          realCharId = created.id;
+        }
+      } catch (err) {
+        console.warn("Không thể lưu speaker lên backend, dùng ID cục bộ:", err);
+      }
+    }
+
     const newChar: CharacterSpeaker = {
-      id: `char-${Date.now()}`,
+      id: realCharId,
       name: addCharName.trim(),
       japaneseName: addCharJaName.trim() || undefined,
       badgeColor: addCharColor,
@@ -1452,6 +1602,14 @@ function CuratorStudioWorkspaceContent() {
       setEditCharName("");
       setEditCharJaName("");
     }
+
+    // Xóa trên backend nếu là speaker thực trong DB
+    if (videoId && videoId !== "v1" && videoId !== "vid-01" && UUID_REGEX.test(charId)) {
+      speakerApi.deleteSpeaker(charId).catch((err) =>
+        console.warn("Lỗi xóa speaker backend:", err)
+      );
+    }
+
     setHasUnsavedChanges(true);
     showToast("Đã xóa nhân vật. Các câu thoại đã được chuyển về 'Chưa gán vai'.");
   };
@@ -1824,6 +1982,7 @@ function CuratorStudioWorkspaceContent() {
           availableSpeakers={availableTranscriptSpeakers}
           insertAfterId={createInsertAfterId}
           insertAfterSequence={createInsertAfterSequence}
+          existingCues={cues}
           defaultStartTime={
             createInsertAfterId
               ? secondsToTimeSpan(cues.find((c) => c.id === createInsertAfterId)?.endTime ?? 0)

@@ -323,18 +323,26 @@ export function generateFuriganaHtml(bunsetsus: any[]): string {
 export function buildStudioCharactersFromTranscript(rawItems: any[]): CharacterSpeaker[] {
   const map = new Map<string, CharacterSpeaker>();
   (rawItems || []).forEach((seg) => {
-    const label = seg.transcriptSpeaker?.speakerLabel || "spk_0";
-    if (!map.has(label)) {
+    const rawSpeaker = seg.transcriptSpeaker || seg.speaker;
+    const realId =
+      rawSpeaker?.id && rawSpeaker.id.length > 10
+        ? rawSpeaker.id
+        : seg.speakerId && seg.speakerId.length > 10
+          ? seg.speakerId
+          : null;
+    const label = rawSpeaker?.speakerLabel || realId || "spk_0";
+    const key = realId || label;
+    if (!map.has(key)) {
       const def = SPEAKER_INFO_MAP[label] || {
         name: `Người nói (${label})`,
         jaName: label,
         color: "#5B8267",
       };
-      map.set(label, {
-        id: label,
-        name: seg.transcriptSpeaker?.name || def.name,
-        japaneseName: seg.transcriptSpeaker?.japaneseName || def.jaName,
-        badgeColor: seg.transcriptSpeaker?.themeColor || def.color,
+      map.set(key, {
+        id: realId || label,
+        name: rawSpeaker?.name || def.name,
+        japaneseName: rawSpeaker?.japaneseName || def.jaName,
+        badgeColor: rawSpeaker?.themeColor || def.color,
         gender: "male",
       });
     }
@@ -451,7 +459,11 @@ export function buildStudioCuesFromTranscript(rawItems: any[]): SubtitleCue[] {
     const startTime = timeSpanToSeconds(seg.startTime);
     const endTime = timeSpanToSeconds(seg.endTime);
     const furiganaHtml = generateFuriganaHtml(seg.bunsetsus) || seg.text;
-    const speakerId = seg.transcriptSpeaker?.speakerLabel || "spk_0";
+    const speakerId =
+      seg.transcriptSpeaker?.id ||
+      rawSeg.speakerId ||
+      seg.transcriptSpeaker?.speakerLabel ||
+      "spk_0";
 
     const sortedB = [...(seg.bunsetsus || [])].sort(
       (a, b) => (a.startIndex ?? a.sequence ?? 0) - (b.startIndex ?? b.sequence ?? 0)

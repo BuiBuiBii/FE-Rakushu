@@ -1667,6 +1667,13 @@ export function CuratorTranscriptDetailView({
           }
           insertAfterId={createInsertAfterId}
           insertAfterSequence={createInsertAfterSequence}
+          existingCues={items.map((it) => ({
+            id: it.id,
+            startTime: timeSpanToSeconds(it.startTime),
+            endTime: timeSpanToSeconds(it.endTime),
+            japaneseText: it.text,
+            vietnameseMeaning: it.subtitle?.text,
+          }))}
         />
       )}
 
