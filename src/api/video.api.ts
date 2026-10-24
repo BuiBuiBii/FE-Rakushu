@@ -201,6 +201,19 @@ export const videoApi = {
     const resData = response.data?.data || response.data;
     return resData as TranscriptSegmentDetailDto;
   },
+
+  /**
+   * 13. DELETE /api/videos/{videoId}/transcript/segments/{segmentId} (Curator)
+   * Deletes a transcript segment and automatically reorders remaining segments.
+   */
+  deleteTranscriptSegment: async (
+    videoId: string,
+    segmentId: string
+  ): Promise<void> => {
+    await axiosClient.delete(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}`
+    );
+  },
 };
 
 

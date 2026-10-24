@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight } from "lucide-react";
+import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2 } from "lucide-react";
 
 import { updateStoredOovCandidate } from "@/services/curator-mock-data";
 import { SegmentKuromojiEditorModal } from "@/components/curator/segment-kuromoji-editor-modal";
@@ -347,6 +347,7 @@ function CuratorStudioWorkspaceContent() {
   const [isCreateSegmentOpen, setIsCreateSegmentOpen] = useState(false);
   const [createInsertAfterId, setCreateInsertAfterId] = useState<string | undefined>(undefined);
   const [createInsertAfterSequence, setCreateInsertAfterSequence] = useState<number | undefined>(undefined);
+  const [deletingCue, setDeletingCue] = useState<SubtitleCue | null>(null);
 
   // Character Roster State
   const [characters, setCharacters] = useState<CharacterSpeaker[]>([]);
@@ -959,9 +960,45 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleDeleteCue = (cueId: string) => {
-    setCues((prev) => prev.filter((c) => c.id !== cueId));
-    setHasUnsavedChanges(true);
-    showToast("Đã xóa phân đoạn phụ đề.");
+    const target = cues.find((c) => c.id === cueId);
+    if (target) {
+      setDeletingCue(target);
+    }
+  };
+
+  const handleConfirmDeleteCue = async () => {
+    if (!deletingCue) return;
+    const targetCue = deletingCue;
+    const targetSegmentId = targetCue.originalSegment?.id || targetCue.id;
+    const cueIndex = cues.findIndex((c) => c.id === targetCue.id) + 1;
+
+    try {
+      // Gọi endpoint DELETE /api/videos/{videoId}/transcript/segments/{segmentId}
+      if (videoId && videoId !== "v1" && videoId !== "vid-01") {
+        await videoApi.deleteTranscriptSegment(videoId, targetSegmentId);
+        showToast(`✓ Đã xóa phân đoạn #${cueIndex} trên backend thành công!`);
+      } else {
+        showToast(`✓ Đã xóa phân đoạn #${cueIndex}.`);
+      }
+
+      setCues((prev) => prev.filter((c) => c.id !== targetCue.id));
+      if (activeCueId === targetCue.id) setActiveCueId(null);
+      if (stepEditingCue?.id === targetCue.id) {
+        setStepEditingCue(null);
+        setActiveStudioTab("list");
+      }
+      setHasUnsavedChanges(true);
+    } catch (err: any) {
+      console.error("[handleConfirmDeleteCue] Lỗi khi gọi DELETE transcript/segments:", err);
+      const errMsg =
+        err?.response?.data?.message ||
+        err?.response?.data?.title ||
+        err?.message ||
+        "Lỗi máy chủ";
+      showToast(`⚠️ Không thể xóa phân đoạn trên hệ thống: ${errMsg}`);
+    } finally {
+      setDeletingCue(null);
+    }
   };
 
   const handleAddNewCue = () => {
@@ -2052,6 +2089,56 @@ function CuratorStudioWorkspaceContent() {
         onChangeAddColor={setAddCharColor}
         onAddNewCharacter={handleAddNewCharacter}
       />
+
+      {/* ── Confirm Delete Cue Modal ── */}
+      {deletingCue && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Xác nhận xoá phân đoạn #{cues.findIndex((c) => c.id === deletingCue.id) + 1}?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Thao tác này sẽ xoá phân đoạn khỏi video. Hệ thống sẽ tự động cập nhật và sắp xếp lại thứ tự các phân đoạn còn lại.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+              <div className="font-bold text-sm text-slate-900 dark:text-white">
+                {deletingCue.japaneseText}
+              </div>
+              {deletingCue.vietnameseMeaning && (
+                <div className="text-slate-500 dark:text-slate-400">
+                  {deletingCue.vietnameseMeaning}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingCue(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteCue}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-2xs cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Xác nhận xoá</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
