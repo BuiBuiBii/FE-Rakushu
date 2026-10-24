@@ -10,6 +10,8 @@ import {
   AlertTriangle,
   Clock,
   CheckCircle2,
+  Play,
+  RotateCcw,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
 
@@ -17,6 +19,7 @@ interface SrsWordListRowProps {
   word: SavedSrsWord;
   isSelected: boolean;
   onToggleSelect: (id: string) => void;
+  onPreviewVideo?: (word: SavedSrsWord) => void;
   index: number;
 }
 
@@ -24,6 +27,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
   word,
   isSelected,
   onToggleSelect,
+  onPreviewVideo,
   index,
 }) => {
   const handleSpeak = (e: React.MouseEvent) => {
@@ -40,14 +44,14 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
   return (
     <div
       onClick={() => onToggleSelect(word.id)}
-      className={`group flex items-center justify-between gap-3 px-4 py-3 sm:py-3.5 rounded-xl border transition-all duration-200 cursor-pointer text-left select-none ${
+      className={`group grid grid-cols-12 gap-3 sm:gap-4 items-center px-4 py-3 sm:py-3.5 rounded-xl border transition-all duration-200 cursor-pointer text-left select-none ${
         isSelected
           ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/15 shadow-2xs"
           : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
       }`}
     >
-      {/* Left: Checkbox + Number + Target Word */}
-      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+      {/* Cột 1 (Trái - 4/12 trên desktop, 8/12 trên mobile): Checkbox + STT + Từ vựng */}
+      <div className="col-span-8 lg:col-span-4 flex items-center gap-3.5 min-w-0">
         {/* Checkbox */}
         <div
           className={`w-5 h-5 rounded-md flex items-center justify-center transition-colors shrink-0 ${
@@ -66,15 +70,47 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
 
         {/* Word info */}
         <div className="min-w-0 space-y-0.5">
-          <div className="flex items-baseline gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
               {word.word}
             </h3>
             <span className="text-xs text-slate-400 font-medium">
               ({word.reading})
             </span>
-            <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hidden md:inline">
+            <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hidden xl:inline">
               {word.romaji}
+            </span>
+
+            {/* Lịch sử ôn tập trên mobile (trên desktop đã chuyển thành 1 cột riêng) */}
+            <span
+              className={`lg:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                word.dueStatus === "overdue"
+                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800"
+                  : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                  : word.dueStatus === "solidified"
+                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+              }`}
+            >
+              <RotateCcw
+                className={`w-2.5 h-2.5 shrink-0 ${
+                  word.dueStatus === "overdue"
+                    ? "text-rose-600 dark:text-rose-400"
+                    : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                    ? "text-amber-600 dark:text-amber-400"
+                    : word.dueStatus === "solidified"
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-[#5B8267]"
+                }`}
+              />
+              <span>
+                {word.dueStatus === "overdue"
+                  ? "Quá hạn"
+                  : word.dueStatus === "due_today" || word.isDue
+                  ? "Hôm nay"
+                  : `${word.sm2State.intervalDays}d`}
+              </span>
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
@@ -83,69 +119,145 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         </div>
       </div>
 
-      {/* Center/Right: Video Source Citation */}
-      <div className="hidden lg:flex items-center gap-2 max-w-xs shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
-        <div className="w-7 h-5 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700">
-          <img
-            src={word.videoThumbnail}
-            alt=""
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              (e.target as HTMLElement).style.display = "none";
-            }}
-          />
-        </div>
-        <div className="truncate">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate font-medium">{word.videoTitle}</span>
-            {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
-                +{ (word.videoCount || word.videoClips?.length || 1) - 1 } clip
-              </span>
-            )}
+      {/* Cột 2 (Giữa - 3/12): Nguồn trích dẫn Video -> Căn giữa, bấm vào mở preview clip */}
+      <div className="hidden lg:flex lg:col-span-3 items-center justify-center min-w-0 text-[11px] text-slate-500 dark:text-slate-400">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onPreviewVideo?.(word);
+          }}
+          className="group/clip flex items-center gap-2 max-w-full p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+          title="Bấm để xem nhanh trích đoạn video chứa từ này"
+        >
+          <div className="relative w-8 h-6 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs group-hover/clip:ring-2 group-hover/clip:ring-[#5B8267]/50">
+            <img
+              src={word.videoThumbnail}
+              alt=""
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLElement).style.display = "none";
+              }}
+            />
+            {/* Play icon overlay on hover */}
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/clip:opacity-100 transition-opacity">
+              <Play className="w-3 h-3 text-white fill-white" />
+            </div>
           </div>
-          <span className="font-mono text-[10px] text-slate-400">
-            ({word.timestamp})
-          </span>
-        </div>
+          <div className="truncate min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate font-medium text-slate-700 dark:text-slate-200 group-hover/clip:text-[#5B8267] transition-colors">
+                {word.videoTitle}
+              </span>
+              {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
+                <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                  +{ (word.videoCount || word.videoClips?.length || 1) - 1 } clip
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="font-mono text-[10px] text-slate-400">
+                ({word.timestamp})
+              </span>
+              <span className="text-[9.5px] font-semibold text-[#5B8267] dark:text-emerald-400 group-hover/clip:underline flex items-center gap-0.5">
+                <Play className="w-2.5 h-2.5 fill-current" />
+                Xem clip
+              </span>
+            </div>
+          </div>
+        </button>
       </div>
 
-      {/* Right: Due Status Badge + Origin Badge + Audio */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        {/* Due Status Pill */}
+      {/* Cột 3 (Chu kỳ ôn - 2/12): Số lần ôn & Khoảng cách ngày -> Cột riêng biệt, căn giữa, màu sắc trực quan (Quá hạn đỏ, gần tới vàng) */}
+      <div className="hidden lg:flex lg:col-span-2 flex-col items-center justify-center text-center min-w-0">
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border shadow-2xs transition-colors ${
+            word.dueStatus === "overdue"
+              ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/60"
+              : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+              ? "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-400 border-amber-200 dark:border-amber-900/60"
+              : word.dueStatus === "solidified"
+              ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700"
+          }`}
+        >
+          <RotateCcw
+            className={`w-3 h-3 ${
+              word.dueStatus === "overdue"
+                ? "text-rose-600 dark:text-rose-400"
+                : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                ? "text-amber-600 dark:text-amber-400"
+                : word.dueStatus === "solidified"
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-[#5B8267]"
+            }`}
+          />
+          <span>
+            {word.sm2State.repetitions > 0
+              ? `Ôn ${word.sm2State.repetitions} lần`
+              : "Chưa ôn"}
+          </span>
+        </span>
+
+        {/* Subtext với màu sắc trực quan: Quá hạn đỏ, Gần tới vàng, Còn nhiều ngày xám/xanh */}
+        <span
+          className={`text-[10px] font-semibold mt-1 flex items-center gap-1 ${
+            word.dueStatus === "overdue"
+              ? "text-rose-600 dark:text-rose-400 font-bold"
+              : word.dueStatus === "due_today" || word.isDue
+              ? "text-amber-600 dark:text-amber-400 font-bold"
+              : word.sm2State.intervalDays <= 1
+              ? "text-amber-600 dark:text-amber-400"
+              : word.dueStatus === "solidified"
+              ? "text-emerald-600 dark:text-emerald-400"
+              : "text-slate-400 dark:text-slate-500 font-medium"
+          }`}
+        >
+          {word.dueStatus === "overdue"
+            ? "Đã quá hạn ôn tập"
+            : word.dueStatus === "due_today" || word.isDue
+            ? "Đến hạn hôm nay"
+            : `Kế tiếp sau ${word.sm2State.intervalDays} ngày`}
+        </span>
+      </div>
+
+      {/* Cột 4 (Trạng thái - 2/12): Trạng thái ôn tập -> Cột riêng biệt, căn giữa */}
+      <div className="col-span-3 lg:col-span-2 flex items-center justify-end lg:justify-center shrink-0">
         {word.dueStatus === "overdue" && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
-            <AlertTriangle className="w-3 h-3 text-rose-500" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shadow-2xs">
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
             <span className="hidden sm:inline">{word.dueText}</span>
             <span className="sm:hidden">Quá hạn</span>
           </span>
         )}
         {word.dueStatus === "due_today" && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60">
-            <Flame className="w-3 h-3 fill-amber-500 text-amber-500" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 shadow-2xs">
+            <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
             <span className="hidden sm:inline">{word.dueText}</span>
             <span className="sm:hidden">Đến hạn</span>
           </span>
         )}
         {word.dueStatus === "learning" && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-            <Clock className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700">
+            <Clock className="w-3.5 h-3.5" />
             <span>{word.dueText}</span>
           </span>
         )}
         {word.dueStatus === "solidified" && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
-            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 shadow-2xs">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
             <span>{word.dueText}</span>
           </span>
         )}
+      </div>
 
-        {/* Audio pronounce button */}
+      {/* Cột 5 (Phát âm - 1/12): Chiếc loa ô màu xanh Matcha nổi bật */}
+      <div className="col-span-1 flex items-center justify-end lg:justify-center shrink-0">
         <button
           type="button"
           onClick={handleSpeak}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          title="Nghe phát âm"
+          className="w-8 h-8 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs shadow-[#5B8267]/25 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0"
+          title="Bấm để nghe phát âm tiếng Nhật chuẩn"
         >
           <Volume2 className="w-4 h-4" />
         </button>

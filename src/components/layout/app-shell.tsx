@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { getAccessToken, profileApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
-import { ArrowRight, AlertTriangle } from "lucide-react";
+import { ArrowRight, AlertTriangle, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
   UserRole,
@@ -35,11 +35,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [authStatus, setAuthStatus] = useState<"checking" | "authorized" | "redirecting">("checking");
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [hasIncompleteProfile, setHasIncompleteProfile] = useState(false);
+  const [isBannerDismissed, setIsBannerDismissed] = useState(false);
 
   // 3. Effect kiểm tra quyền truy cập theo vai trò (RBAC)
   useEffect(() => {
     setIsMounted(true);
-
+    try {
+      if (typeof window !== "undefined") {
+        const dismissed = localStorage.getItem("rakushu_dismiss_incomplete_profile_banner") === "true";
+        if (dismissed) setIsBannerDismissed(true);
+      }
+    } catch {
+      // ignore
+    }
     const token = getAccessToken();
 
     // Trường hợp 1: Người dùng CHƯA ĐĂNG NHẬP
@@ -193,11 +201,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const handleDismissBanner = () => {
+    setIsBannerDismissed(true);
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem("rakushu_dismiss_incomplete_profile_banner", "true");
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   // Banner nhắc nhở hoàn tất tạo hồ sơ (khi mất mạng hoặc gián đoạn trước đó)
   const renderIncompleteProfileBanner = () => {
-    if (!hasIncompleteProfile || pathname.startsWith("/create-profile")) return null;
+    if (!hasIncompleteProfile || isBannerDismissed || pathname.startsWith("/create-profile") || pathname.startsWith("/srs/quiz")) return null;
     return (
-      <div className="bg-gradient-to-r from-amber-500 via-[#E8A33D] to-[#5B8267] text-white px-4 py-2.5 shadow-md flex items-center justify-between gap-3 text-xs shrink-0 z-40 animate-in fade-in slide-in-from-top-2 duration-300">
+      <div className="bg-gradient-to-r from-amber-500 via-[#E8A33D] to-[#5B8267] text-white px-4 md:pl-24 py-2.5 shadow-md flex items-center justify-between gap-3 text-xs shrink-0 z-40 animate-in fade-in slide-in-from-top-2 duration-300">
         <div className="flex items-center gap-2 min-w-0">
           <AlertTriangle className="w-4 h-4 shrink-0 text-white" />
           <div className="truncate">
@@ -206,13 +225,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="hidden md:inline font-medium opacity-90"> Hãy hoàn tất ngay để Rakushu tối ưu lộ trình!</span>
           </div>
         </div>
-        <Link
-          href="/create-profile"
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-extrabold text-xs shadow-xs transition-transform active:scale-95 shrink-0 ml-auto cursor-pointer"
-        >
-          <span>Quay lại tạo hồ sơ</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <Link
+            href="/create-profile"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-extrabold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer"
+          >
+            <span>Quay lại tạo hồ sơ</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <button
+            type="button"
+            onClick={handleDismissBanner}
+            title="Đóng thông báo"
+            aria-label="Đóng thông báo"
+            className="p-1 rounded-lg hover:bg-black/10 text-white/90 hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     );
   };

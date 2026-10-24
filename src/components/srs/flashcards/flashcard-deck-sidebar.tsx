@@ -39,7 +39,7 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
   completedCount,
 }) => {
   return (
-    <aside className="w-full lg:w-[320px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden min-h-[820px]">
+    <aside className="w-full lg:w-[320px] xl:w-[350px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden lg:sticky lg:top-4 lg:h-[calc(100vh-5rem)]">
       {/* 1. Header */}
       <div className="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
         <div className="flex items-center justify-between">
@@ -76,7 +76,7 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
       </div>
 
       {/* 2. Cards List */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
         {cards.length === 0 ? (
           <div className="py-12 text-center text-slate-400 text-xs">
             Không tìm thấy thẻ từ vựng phù hợp

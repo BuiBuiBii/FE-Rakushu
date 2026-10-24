@@ -5,6 +5,8 @@ import {
   QuizAttemptDto,
   SubmitQuizAttemptRequest,
   SubmitQuizAttemptResponse,
+  EnrollNoteRequest,
+  EnrollNoteResponse,
 } from "@/types/srs-api";
 
 /**
@@ -13,25 +15,30 @@ import {
  */
 export const srsApi = {
   /**
-   * 1. Lấy danh sách thẻ SRS active đã đến hạn hoặc quá hạn cần ôn tập hôm nay
-   * Endpoint: GET /api/srs/cards/due
+   * 1. Lấy toàn bộ danh sách thẻ SRS của user hiện tại, đã được Backend sắp xếp theo lịch ôn tập
+   * Endpoint: GET /api/srs/cards (API mới nhất gộp cả active và due)
    * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
    * Trả về: Mảng các thẻ từ vựng SrsCardDto[]
    */
-  getDueCards: async (): Promise<SrsCardDto[]> => {
-    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/due");
+  getCards: async (): Promise<SrsCardDto[]> => {
+    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards");
     return response.data;
   },
 
   /**
-   * 2. Lấy toàn bộ danh sách thẻ SRS active của user (kể cả thẻ chưa đến hạn)
-   * Endpoint: GET /api/srs/cards/active
-   * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
-   * Trả về: Mảng các thẻ từ vựng SrsCardDto[]
+   * [Tương thích ngược]: Lấy toàn bộ thẻ SRS (gọi sang GET /api/srs/cards)
    */
   getActiveCards: async (): Promise<SrsCardDto[]> => {
-    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/active");
-    return response.data;
+    return srsApi.getCards();
+  },
+
+  /**
+   * [Tương thích ngược]: Lấy các thẻ đã đến hạn (lọc từ getCards với dueAt <= NOW)
+   */
+  getDueCards: async (): Promise<SrsCardDto[]> => {
+    const cards = await srsApi.getCards();
+    const now = new Date();
+    return cards.filter((c) => c.dueAt && new Date(c.dueAt) <= now);
   },
 
   /**
@@ -94,6 +101,23 @@ export const srsApi = {
   retryQuizAttempt: async (attemptId: string): Promise<QuizAttemptDto> => {
     const response = await axiosClient.post<QuizAttemptDto>(
       `/api/srs/quiz-attempts/${attemptId}/retry`
+    );
+    return response.data;
+  },
+
+  /**
+   * 7. Đăng ký (lưu) một từ vựng / bài học vào hệ thống SRS, tạo Note & Thẻ kèm lịch ôn đầu tiên
+   * Endpoint: POST /api/srs/notes
+   * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
+   * Tham số: payload: EnrollNoteRequest ({ learningUnitId: string })
+   * Trả về: EnrollNoteResponse ({ noteId, cardId, status, dueAt, alreadyEnrolled })
+   */
+  enrollNote: async (
+    payload: EnrollNoteRequest
+  ): Promise<EnrollNoteResponse> => {
+    const response = await axiosClient.post<EnrollNoteResponse>(
+      "/api/srs/notes",
+      payload
     );
     return response.data;
   },

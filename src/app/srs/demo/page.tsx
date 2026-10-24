@@ -165,7 +165,7 @@ export default function SrsApiInteractivePlaygroundPage() {
         attempt = res.data;
       } else {
         // Gửi túi payload bình thường qua srsApi:
-        attempt = await srsApi.createQuizAttempt(payload);
+        attempt = await srsApi.createQuizAttempt(payload as any);
       }
 
       const endTime = performance.now();

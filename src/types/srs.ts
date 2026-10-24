@@ -110,6 +110,7 @@ export interface SrsQuizQuestion {
 
 export interface QuizSessionResult {
   totalQuestions: number;
+  dueReviewedCount?: number;
   correctCount: number;
   accuracyRate: number; // e.g. 80%
   xpEarned: number;

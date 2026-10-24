@@ -134,10 +134,10 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [isPlaying]);
 
   return (
-    <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col justify-between space-y-4 min-h-[750px]">
+    <div className="flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col space-y-3.5">
       {/* 1. Word Header (Centered) */}
       <div className="text-center space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
           {card.romaji}
         </h1>
         <div className="flex items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
@@ -158,7 +158,271 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 2. Multi-Video Collection Strip (Authentic Context Clips) */}
+      {/* 2. Video Player Frame (Wide & Prominent) */}
+      <div className="w-full bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-md flex flex-col relative group">
+        {/* Top Video Header Overlay */}
+        <div className="px-4 py-2.5 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="font-semibold text-xs tracking-wide truncate">
+              {activeClip.videoTitle}
+            </span>
+            {activeClip.characterSpeaker && (
+              <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] bg-white/15 text-slate-200 font-medium shrink-0">
+                Nhân vật: {activeClip.characterSpeaker}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              className="p-1 rounded hover:bg-white/10 text-slate-300 transition-colors"
+              title="Lặp lại phân đoạn"
+            >
+              <Repeat className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setPlaybackSpeed((prev) => (prev === "0.75x" ? "1.0x" : "0.75x"))
+              }
+              className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white backdrop-blur-xs transition-colors"
+            >
+              {playbackSpeed}
+            </button>
+          </div>
+        </div>
+
+        {/* Video Canvas Scene */}
+        <div className="relative w-full aspect-video max-h-[260px] sm:max-h-[300px] lg:max-h-[320px] bg-black overflow-hidden flex items-center justify-center">
+          <img
+            src={activeClip.videoThumbnail}
+            alt={card.word}
+            className="w-full h-full object-cover opacity-85 group-hover:scale-102 transition-transform duration-500"
+          />
+
+          {/* Vignette Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/40 pointer-events-none" />
+
+          {/* Center Play / Pause button */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsPlaying(!isPlaying);
+              if (!isPlaying) {
+                speakJapanese(activeClip.sentenceRomaji);
+              }
+            }}
+            className="absolute z-10 w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all"
+          >
+            {isPlaying ? (
+              <Pause className="w-5 h-5 fill-white" />
+            ) : (
+              <Play className="w-5 h-5 fill-white ml-0.5" />
+            )}
+          </button>
+
+          {/* Subtitle Overlay Bar (Dynamic tokens for active clip) */}
+          <div className="absolute bottom-3 left-4 right-4 z-10 text-center pointer-events-none">
+            <div className="inline-block px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm text-slate-100 tracking-wide shadow-xl max-w-xl">
+              {activeClip.sentenceTokens.map((token, idx) => {
+                if (token.isTargetWord) {
+                  return (
+                    <span
+                      key={idx}
+                      className="text-emerald-400 font-bold underline underline-offset-2 mx-0.5"
+                    >
+                      {token.ruby || token.kanji || token.text}
+                    </span>
+                  );
+                }
+                return <span key={idx}>{token.kanji || token.text}</span>;
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Video Scrubber & Playback Controls Bar */}
+        <div className="px-4 py-2.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300 gap-4">
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsPlaying(!isPlaying)}
+              className="hover:text-white transition-colors"
+            >
+              {isPlaying ? (
+                <Pause className="w-4 h-4" />
+              ) : (
+                <Play className="w-4 h-4 fill-current" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setProgressPercent(15);
+                speakJapanese(activeClip.sentenceRomaji);
+              }}
+              className="hover:text-white transition-colors flex items-center gap-1 text-[11px]"
+              title="Lặp lại 3s"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>3s</span>
+            </button>
+
+            <span className="font-mono text-[11px] text-slate-400">
+              {activeClip.loopStart} / {activeClip.loopEnd}
+            </span>
+          </div>
+
+          {/* Scrubber timeline */}
+          <div className="relative flex-1 h-1.5 bg-slate-800 rounded-full cursor-pointer overflow-hidden">
+            <div
+              className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full"
+              style={{ width: `${progressPercent}%` }}
+            />
+            {/* Loop range bracket markers */}
+            <div
+              className="absolute top-0 bottom-0 bg-emerald-400/30 border-x-2 border-emerald-400"
+              style={{ left: "15%", width: "40%" }}
+            />
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+              Loop: <span className="text-emerald-400">ON</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setIsMuted(!isMuted)}
+              className="hover:text-white transition-colors"
+            >
+              {isMuted ? (
+                <VolumeX className="w-4 h-4" />
+              ) : (
+                <Volume2 className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="hover:text-white transition-colors"
+              title="Toàn màn hình"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Context Sentence Card (Dynamic according to active clip) */}
+      <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 bg-white dark:bg-slate-900/80 text-center space-y-2 shadow-2xs">
+        {/* Japanese Furigana Sentence */}
+        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-relaxed flex items-center justify-center flex-wrap gap-x-1 gap-y-1.5">
+          {activeClip.sentenceTokens.map((token, idx) => {
+            if (token.isTargetWord) {
+              return (
+                <span
+                  key={idx}
+                  className="inline-flex items-center px-2 py-0.5 rounded-md border border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold mx-0.5"
+                >
+                  {token.ruby ? (
+                    <ruby className="ruby-align">
+                      {token.kanji}
+                      <rt className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-300">
+                        {token.ruby}
+                      </rt>
+                    </ruby>
+                  ) : (
+                    token.text
+                  )}
+                </span>
+              );
+            }
+
+            if (token.ruby) {
+              return (
+                <ruby key={idx} className="ruby-align">
+                  {token.kanji}
+                  <rt className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                    {token.ruby}
+                  </rt>
+                </ruby>
+              );
+            }
+
+            return <span key={idx}>{token.text}</span>;
+          })}
+        </div>
+
+        {/* Romaji */}
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
+          {activeClip.sentenceRomaji}
+        </p>
+
+        {/* Translation */}
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic">
+          <span className="font-bold text-slate-400 mr-1.5 not-italic">文</span>
+          "{activeClip.sentenceVi}"
+        </p>
+
+        {/* Action Buttons */}
+        <div className="pt-2 flex items-center justify-center flex-wrap gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => speakJapanese(activeClip.sentenceRomaji)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
+          >
+            <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
+            <span>Phát âm mẫu câu này</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsSaved(!isSaved)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+              isSaved
+                ? "bg-[#5B8267] text-white"
+                : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
+            }`}
+          >
+            <Bookmark
+              className={`w-3.5 h-3.5 ${
+                isSaved ? "fill-white" : "text-slate-400"
+              }`}
+            />
+            <span>{isSaved ? "Đã lưu sổ tay" : "Lưu vào sổ tay"}</span>
+          </button>
+
+          {activeClip.grammarPoint && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowGrammarTip(!showGrammarTip)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Ngữ pháp {activeClip.grammarPoint}</span>
+              </button>
+
+              {showGrammarTip && (
+                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
+                  <p className="font-bold text-emerald-400">
+                    Ngữ pháp: {activeClip.grammarPoint}
+                  </p>
+                  <p className="text-slate-300 text-[11px]">
+                    Điểm ngữ pháp xuất hiện trong câu thoại này để bạn đối chiếu ngữ cảnh tự nhiên.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 4. Multi-Video Collection Strip (Authentic Context Clips) */}
       <div className="bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 sm:p-3.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -271,269 +535,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 3. Video Player Frame (Wide & Prominent) */}
-      <div className="w-full bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-md flex flex-col relative group">
-        {/* Top Video Header Overlay */}
-        <div className="px-4 py-2.5 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="font-semibold text-xs tracking-wide truncate">
-              {activeClip.videoTitle}
-            </span>
-            {activeClip.characterSpeaker && (
-              <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] bg-white/15 text-slate-200 font-medium shrink-0">
-                Nhân vật: {activeClip.characterSpeaker}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              className="p-1 rounded hover:bg-white/10 text-slate-300 transition-colors"
-              title="Lặp lại phân đoạn"
-            >
-              <Repeat className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setPlaybackSpeed((prev) => (prev === "0.75x" ? "1.0x" : "0.75x"))
-              }
-              className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white backdrop-blur-xs transition-colors"
-            >
-              {playbackSpeed}
-            </button>
-          </div>
-        </div>
-
-        {/* Video Canvas Scene */}
-        <div className="relative w-full aspect-video max-h-[440px] bg-black overflow-hidden flex items-center justify-center">
-          <img
-            src={activeClip.videoThumbnail}
-            alt={card.word}
-            className="w-full h-full object-cover opacity-85 group-hover:scale-102 transition-transform duration-500"
-          />
-
-          {/* Vignette Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/40 pointer-events-none" />
-
-          {/* Center Play / Pause button */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsPlaying(!isPlaying);
-              if (!isPlaying) {
-                speakJapanese(activeClip.sentenceRomaji);
-              }
-            }}
-            className="absolute z-10 w-14 h-14 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all"
-          >
-            {isPlaying ? (
-              <Pause className="w-6 h-6 fill-white" />
-            ) : (
-              <Play className="w-6 h-6 fill-white ml-1" />
-            )}
-          </button>
-
-          {/* Subtitle Overlay Bar (Dynamic tokens for active clip) */}
-          <div className="absolute bottom-3 left-4 right-4 z-10 text-center pointer-events-none">
-            <div className="inline-block px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm text-slate-100 tracking-wide shadow-xl max-w-xl">
-              {activeClip.sentenceTokens.map((token, idx) => {
-                if (token.isTargetWord) {
-                  return (
-                    <span
-                      key={idx}
-                      className="text-emerald-400 font-bold underline underline-offset-2 mx-0.5"
-                    >
-                      {token.ruby || token.kanji || token.text}
-                    </span>
-                  );
-                }
-                return <span key={idx}>{token.kanji || token.text}</span>;
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Video Scrubber & Playback Controls Bar */}
-        <div className="px-4 py-2.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300 gap-4">
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsPlaying(!isPlaying)}
-              className="hover:text-white transition-colors"
-            >
-              {isPlaying ? (
-                <Pause className="w-4 h-4" />
-              ) : (
-                <Play className="w-4 h-4 fill-current" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setProgressPercent(15);
-                speakJapanese(activeClip.sentenceRomaji);
-              }}
-              className="hover:text-white transition-colors flex items-center gap-1 text-[11px]"
-              title="Lặp lại 3s"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>3s</span>
-            </button>
-
-            <span className="font-mono text-[11px] text-slate-400">
-              {activeClip.loopStart} / {activeClip.loopEnd}
-            </span>
-          </div>
-
-          {/* Scrubber timeline */}
-          <div className="relative flex-1 h-1.5 bg-slate-800 rounded-full cursor-pointer overflow-hidden">
-            <div
-              className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full"
-              style={{ width: `${progressPercent}%` }}
-            />
-            {/* Loop range bracket markers */}
-            <div
-              className="absolute top-0 bottom-0 bg-emerald-400/30 border-x-2 border-emerald-400"
-              style={{ left: "15%", width: "40%" }}
-            />
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-              Loop: <span className="text-emerald-400">ON</span>
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setIsMuted(!isMuted)}
-              className="hover:text-white transition-colors"
-            >
-              {isMuted ? (
-                <VolumeX className="w-4 h-4" />
-              ) : (
-                <Volume2 className="w-4 h-4" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="hover:text-white transition-colors"
-              title="Toàn màn hình"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Context Sentence Card (Dynamic according to active clip) */}
-      <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 bg-white dark:bg-slate-900/80 text-center space-y-2.5 shadow-2xs">
-        {/* Japanese Furigana Sentence */}
-        <div className="text-lg sm:text-xl font-medium text-slate-900 dark:text-slate-100 leading-relaxed flex items-center justify-center flex-wrap gap-x-1 gap-y-2">
-          {activeClip.sentenceTokens.map((token, idx) => {
-            if (token.isTargetWord) {
-              return (
-                <span
-                  key={idx}
-                  className="inline-flex items-center px-2 py-0.5 rounded-md border border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold mx-0.5"
-                >
-                  {token.ruby ? (
-                    <ruby className="ruby-align">
-                      {token.kanji}
-                      <rt className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-300">
-                        {token.ruby}
-                      </rt>
-                    </ruby>
-                  ) : (
-                    token.text
-                  )}
-                </span>
-              );
-            }
-
-            if (token.ruby) {
-              return (
-                <ruby key={idx} className="ruby-align">
-                  {token.kanji}
-                  <rt className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
-                    {token.ruby}
-                  </rt>
-                </ruby>
-              );
-            }
-
-            return <span key={idx}>{token.text}</span>;
-          })}
-        </div>
-
-        {/* Romaji */}
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
-          {activeClip.sentenceRomaji}
-        </p>
-
-        {/* Translation */}
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic">
-          <span className="font-bold text-slate-400 mr-1.5 not-italic">文</span>
-          "{activeClip.sentenceVi}"
-        </p>
-
-        {/* Action Buttons */}
-        <div className="pt-2 flex items-center justify-center flex-wrap gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => speakJapanese(activeClip.sentenceRomaji)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
-          >
-            <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>Phát âm mẫu câu này</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsSaved(!isSaved)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors ${
-              isSaved
-                ? "bg-[#5B8267] text-white"
-                : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
-            }`}
-          >
-            <Bookmark
-              className={`w-3.5 h-3.5 ${
-                isSaved ? "fill-white" : "text-slate-400"
-              }`}
-            />
-            <span>{isSaved ? "Đã lưu sổ tay" : "Lưu vào sổ tay"}</span>
-          </button>
-
-          {activeClip.grammarPoint && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowGrammarTip(!showGrammarTip)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Ngữ pháp {activeClip.grammarPoint}</span>
-              </button>
-
-              {showGrammarTip && (
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
-                  <p className="font-bold text-emerald-400">
-                    Ngữ pháp: {activeClip.grammarPoint}
-                  </p>
-                  <p className="text-slate-300 text-[11px]">
-                    Điểm ngữ pháp xuất hiện trong câu thoại này để bạn đối chiếu ngữ cảnh tự nhiên.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* 5. Session & SM-2 Bar */}
       <div className="pt-2 flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
