@@ -14,15 +14,22 @@ import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
+import { getQuizQuestionsForWordIds } from "@/services/srs-quiz-data";
+import toast from "react-hot-toast";
 import {
   ArrowRight,
   ArrowLeft,
   Keyboard,
   Loader2,
   AlertCircle,
+  AlertTriangle,
   RefreshCw,
   BookOpen,
   Sparkles,
+  Clock,
+  WifiOff,
+  Play,
+  ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +74,138 @@ function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[
   });
 }
 
+export interface ParsedQuizError {
+  title: string;
+  message: string;
+  suggestion: string;
+  technicalDetail: string;
+  type: "timeout" | "network" | "server" | "auth" | "eligibility" | "unknown";
+  canRetry: boolean;
+  canFallback: boolean;
+}
+
+/**
+ * Phân tích lỗi API thành thông điệp thân thiện, dễ hiểu và đưa ra hướng xử lý cho người học
+ */
+function parseQuizApiError(err: any): ParsedQuizError {
+  const status = err?.response?.status;
+  const rawMessage = (err?.message || "").toLowerCase();
+  const rawCode = err?.code || "";
+  const errRes = err?.response?.data;
+
+  const backendDetail =
+    errRes?.detail ||
+    errRes?.message ||
+    errRes?.title ||
+    (errRes?.errors ? Object.values(errRes.errors).flat().join(", ") : "");
+
+  const fullRaw = `${rawMessage} ${rawCode} ${backendDetail}`.toLowerCase();
+
+  // 1. Quá thời gian chờ (Timeout >= 60s từ AI generator hoặc kết nối chậm)
+  if (
+    rawCode === "ECONNABORTED" ||
+    rawCode === "ETIMEDOUT" ||
+    fullRaw.includes("timeout") ||
+    fullRaw.includes("exceeded") ||
+    status === 504
+  ) {
+    return {
+      title: "Máy chủ phản hồi quá thời gian chờ (Timeout)",
+      message:
+        "Hệ thống đã đợi hơn 60 giây nhưng máy chủ chưa kịp hoàn tất tạo bộ câu hỏi Quiz. Điều này thường do dịch vụ AI đang bị quá tải hoặc đường truyền mạng chập chờn.",
+      suggestion:
+        "Bạn có thể bấm 'Thử lại kết nối', hoặc chọn ngay 'Làm bài thi dự phòng' để bắt đầu học ngay mà không cần chờ AI.",
+      technicalDetail: err?.message || "timeout of 60000ms exceeded (POST /api/srs/quiz-attempts)",
+      type: "timeout",
+      canRetry: true,
+      canFallback: true,
+    };
+  }
+
+  // 2. Không kết nối được Backend (ERR_NETWORK / Connection Refused)
+  if (
+    rawCode === "ERR_NETWORK" ||
+    rawMessage.includes("network error") ||
+    rawMessage.includes("connection refused") ||
+    rawCode === "ENOTFOUND"
+  ) {
+    return {
+      title: "Không thể kết nối đến máy chủ",
+      message:
+        "Ứng dụng không thể kết nối tới máy chủ Backend (http://localhost:8080).",
+      suggestion:
+        "Vui lòng kiểm tra lại kết nối mạng hoặc đảm bảo máy chủ backend đang chạy.",
+      technicalDetail: err?.message || "ERR_NETWORK: Connection refused",
+      type: "network",
+      canRetry: true,
+      canFallback: true,
+    };
+  }
+
+  // 3. Hết phiên đăng nhập (401 / 403)
+  if (status === 401 || status === 403) {
+    return {
+      title: "Phiên đăng nhập đã hết hạn",
+      message:
+        "Tài khoản của bạn đã hết phiên làm việc hoặc chưa được cấp quyền truy cập.",
+      suggestion:
+        "Vui lòng đăng nhập lại tài khoản để tiếp tục quá trình ôn tập.",
+      technicalDetail: `HTTP ${status}: ${backendDetail || "Unauthorized"}`,
+      type: "auth",
+      canRetry: false,
+      canFallback: false,
+    };
+  }
+
+  // 4. Lỗi điều kiện thẻ (400 - Thẻ chưa đủ điều kiện / chưa đến hạn)
+  if (
+    status === 400 &&
+    (fullRaw.includes("eligible") || fullRaw.includes("between 2 and 50"))
+  ) {
+    return {
+      title: "Số lượng từ vựng chưa phù hợp",
+      message:
+        "Bài thi trắc nghiệm Quiz cần từ 2 đến 50 từ vựng hợp lệ để tạo câu hỏi và các phương án A, B, C, D.",
+      suggestion:
+        "Hãy quay lại Sổ tay SRS và tick chọn tối thiểu 2 từ vựng nhé!",
+      technicalDetail: `HTTP 400: ${backendDetail || "Invalid card selection"}`,
+      type: "eligibility",
+      canRetry: false,
+      canFallback: false,
+    };
+  }
+
+  // 5. Lỗi máy chủ nội bộ (500 / 502 / 503)
+  if (status && status >= 500) {
+    return {
+      title: "Máy chủ đang gặp sự cố tạm thời",
+      message:
+        "Máy chủ xử lý đề thi gặp trục trặc nội bộ (HTTP 500). Đội ngũ kỹ thuật đang kiểm tra và khắc phục.",
+      suggestion:
+        "Bạn có thể thử lại sau ít phút hoặc chọn làm bài thi dự phòng để không gián đoạn buổi học.",
+      technicalDetail: `HTTP ${status}: ${backendDetail || "Internal Server Error"}`,
+      type: "server",
+      canRetry: true,
+      canFallback: true,
+    };
+  }
+
+  // 6. Lỗi chung khác
+  return {
+    title: "Không thể tải đề thi Quiz",
+    message:
+      backendDetail ||
+      err?.message ||
+      "Đã xảy ra lỗi không xác định trong quá trình khởi tạo đề thi.",
+    suggestion:
+      "Vui lòng kiểm tra lại danh sách từ vựng đã chọn hoặc bấm thử lại.",
+    technicalDetail: err?.message || String(err),
+    type: "unknown",
+    canRetry: true,
+    canFallback: true,
+  };
+}
+
 function SrsQuizContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -82,7 +221,7 @@ function SrsQuizContent() {
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<SrsQuizQuestion[]>([]);
   const [isLoadingQuiz, setIsLoadingQuiz] = useState<boolean>(true);
-  const [quizLoadError, setQuizLoadError] = useState<string | null>(null);
+  const [quizLoadError, setQuizLoadError] = useState<ParsedQuizError | null>(null);
 
   // State tương tác trong bài thi
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -125,9 +264,17 @@ function SrsQuizContent() {
       const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
 
       if (uniqueCardIds.length < 2) {
-        setQuizLoadError(
-          "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ, vui lòng quay lại Sổ tay SRS và chọn từ 2 từ trở lên nhé!"
-        );
+        setQuizLoadError({
+          title: "Số lượng từ chưa đủ để làm Quiz",
+          message:
+            "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+          suggestion:
+            "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
+          technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+          type: "eligibility",
+          canRetry: false,
+          canFallback: false,
+        });
         setIsLoadingQuiz(false);
         return;
       }
@@ -170,25 +317,45 @@ function SrsQuizContent() {
       setQuestions(mappedQuestions);
     } catch (err: any) {
       console.error("Lỗi khi tạo đề thi Quiz:", err);
-      const errRes = err?.response?.data;
-      let errorDetail =
-        errRes?.detail ||
-        errRes?.message ||
-        errRes?.title ||
-        (errRes?.errors ? Object.values(errRes.errors).flat().join(", ") : null) ||
-        err?.message ||
-        "Không thể tạo đề thi Quiz từ máy chủ. Vui lòng bấm thử lại!";
-
-      if (errorDetail.includes("between 2 and 50 unique, eligible SRS cards")) {
-        errorDetail =
-          "Các từ vựng bạn chọn chưa đủ điều kiện làm Quiz (cần từ 2 đến 50 từ vựng hợp lệ). Nếu các từ mới lưu chưa đến hạn ôn SM-2, hãy chọn ít nhất 2 từ trở lên!";
-      }
-
-      setQuizLoadError(errorDetail);
+      const parsed = parseQuizApiError(err);
+      setQuizLoadError(parsed);
     } finally {
       setIsLoadingQuiz(false);
     }
   }, [wordsParam, modeParam]);
+
+  // Kích hoạt bộ đề thi dự phòng (offline/local fallback) khi AI backend bị timeout hoặc gặp sự cố
+  const handleUseFallbackQuestions = useCallback(() => {
+    let cardIds: string[] = [];
+    if (wordsParam && wordsParam.trim()) {
+      cardIds = wordsParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    const fallbackQuestions = getQuizQuestionsForWordIds(
+      cardIds.length > 0 ? cardIds : null
+    );
+    if (fallbackQuestions.length > 0) {
+      setAttemptId(`fallback-attempt-${Date.now()}`);
+      setQuestions(fallbackQuestions);
+      setQuizLoadError(null);
+      setCurrentIndex(0);
+      setAnswers({});
+      setSelectedOptionId(null);
+      setIsCompleted(false);
+      setSessionResult(null);
+      toast.success(
+        "Đã kích hoạt bộ đề thi dự phòng. Bạn có thể bắt đầu làm bài ngay!",
+        {
+          id: "quiz-fallback-active",
+          icon: "⚡",
+        }
+      );
+    } else {
+      toast.error("Không tìm thấy dữ liệu từ vựng dự phòng để tạo câu hỏi!");
+    }
+  }, [wordsParam]);
 
   useEffect(() => {
     initQuizAttempt();
@@ -252,6 +419,67 @@ function SrsQuizContent() {
 
     setIsSubmitting(true);
     setSubmitError(null);
+
+    // Xử lý nộp bài thi cho chế độ dự phòng (fallback attempt)
+    if (attemptId.startsWith("fallback-attempt-")) {
+      const updatedQuestions = questions.map((q, idx) => {
+        const userSelected = finalAnswers[idx];
+        const isCorrect = userSelected === q.correctOptionId;
+        return {
+          question: {
+            ...q,
+            adaptiveFeedback: {
+              ...q.adaptiveFeedback,
+              correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
+              correctExplanation: isCorrect
+                ? "Bạn đã ghi nhớ rất tốt từ vựng này!"
+                : `Đáp án chính xác là ${q.correctOptionId}.`,
+              wrongExplanation: isCorrect
+                ? ""
+                : `Bạn đã chọn đáp án ${userSelected}, nhưng đáp án chính xác là ${q.correctOptionId}.`,
+            },
+          },
+          userSelectedId: userSelected,
+          isCorrect,
+          previousRetention: q.sm2State?.retentionScore || 50,
+          newRetention: isCorrect
+            ? Math.min(95, (q.sm2State?.retentionScore || 50) + 20)
+            : Math.max(30, (q.sm2State?.retentionScore || 50) - 20),
+          newIntervalDays: isCorrect ? 3 : 1,
+        };
+      });
+
+      const totalQ = questions.length;
+      const correctA = updatedQuestions.filter((u) => u.isCorrect).length;
+      const accRate = Math.round((correctA / (totalQ || 1)) * 100);
+
+      setSessionResult({
+        totalQuestions: totalQ,
+        correctCount: correctA,
+        accuracyRate: accRate,
+        xpEarned: correctA * 25 + 20,
+        solidifiedCount: updatedQuestions.filter((u) => u.isCorrect).length,
+        updatedQuestions,
+      });
+
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(
+          "srs_last_quiz_completed",
+          JSON.stringify({
+            reviewed: totalQ,
+            correct: correctA,
+            accuracy: accRate,
+            solidified: updatedQuestions.filter((u) => u.isCorrect).length,
+            reviewedIds: questions.map((q) => q.id),
+            timestamp: Date.now(),
+          })
+        );
+      }
+
+      setIsCompleted(true);
+      setIsSubmitting(false);
+      return;
+    }
 
     try {
       const submissionAnswers = questions.map((q, idx) => ({
@@ -329,15 +557,11 @@ function SrsQuizContent() {
       setIsCompleted(true);
     } catch (err: any) {
       console.error("Lỗi khi nộp bài Quiz:", err);
-      const errRes = err?.response?.data;
-      const errorDetail =
-        errRes?.detail ||
-        errRes?.message ||
-        errRes?.title ||
-        (errRes?.errors ? Object.values(errRes.errors).flat().join(", ") : null) ||
-        err?.message ||
-        "Không thể nộp bài thi lên máy chủ. Vui lòng bấm thử lại!";
-      setSubmitError(errorDetail);
+      const parsedErr = parseQuizApiError(err);
+      setSubmitError(
+        parsedErr.message ||
+          "Không thể nộp bài thi lên máy chủ. Vui lòng bấm thử lại!"
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -404,6 +628,11 @@ function SrsQuizContent() {
       return;
     }
 
+    if (attemptId.startsWith("fallback-attempt-")) {
+      handleUseFallbackQuestions();
+      return;
+    }
+
     setIsLoadingQuiz(true);
     setQuizLoadError(null);
     setSubmitError(null);
@@ -454,36 +683,106 @@ function SrsQuizContent() {
 
   // ── MÀN HÌNH BÁO LỖI (ERROR STATE) ──
   if (quizLoadError) {
+    const isTimeout = quizLoadError.type === "timeout";
+    const isNetwork = quizLoadError.type === "network";
+    const isAuth = quizLoadError.type === "auth";
+    const isEligibility = quizLoadError.type === "eligibility";
+
+    const IconComponent = isTimeout
+      ? Clock
+      : isNetwork
+      ? WifiOff
+      : isAuth
+      ? ShieldAlert
+      : isEligibility
+      ? AlertTriangle
+      : AlertCircle;
+
+    const iconColorClasses = isTimeout
+      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+      : isNetwork
+      ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+      : isAuth
+      ? "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+      : "bg-rose-500/10 text-rose-600 dark:text-rose-400";
+
     return (
-      <div className="max-w-md mx-auto my-12 p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-5 shadow-sm">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-          <AlertCircle className="w-7 h-7" />
+      <div className="max-w-md mx-auto my-10 p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-5 shadow-sm">
+        <div
+          className={cn(
+            "w-14 h-14 mx-auto rounded-2xl flex items-center justify-center transition-transform hover:scale-105",
+            iconColorClasses
+          )}
+        >
+          <IconComponent className="w-7 h-7" />
         </div>
-        <div className="space-y-1.5">
-          <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
-            Không thể tải đề thi Quiz
+
+        <div className="space-y-2">
+          <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100">
+            {quizLoadError.title}
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            {quizLoadError}
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+            {quizLoadError.message}
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={initQuizAttempt}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md transition-all cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Thử lại</span>
-          </button>
+
+        {/* Khung gợi ý xử lý thân thiện */}
+        {quizLoadError.suggestion && (
+          <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-left space-y-1">
+            <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>Gợi ý xử lý</span>
+            </div>
+            <p className="text-xs text-amber-900/90 dark:text-amber-200 leading-relaxed font-medium">
+              {quizLoadError.suggestion}
+            </p>
+          </div>
+        )}
+
+        {/* Các nút hành động */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
+          {quizLoadError.canFallback && (
+            <button
+              type="button"
+              onClick={handleUseFallbackQuestions}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Làm bài thi dự phòng ngay</span>
+            </button>
+          )}
+
+          {quizLoadError.canRetry && (
+            <button
+              type="button"
+              onClick={initQuizAttempt}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer active:scale-95"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Thử lại kết nối</span>
+            </button>
+          )}
+
           <Link
             href="/srs"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium text-xs transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Về Sổ tay SRS</span>
           </Link>
         </div>
+
+        {/* Chi tiết kỹ thuật thu gọn cho lập trình viên */}
+        {quizLoadError.technicalDetail && (
+          <details className="text-left text-[11px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <summary className="cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 font-medium select-none py-1">
+              Chi tiết kỹ thuật
+            </summary>
+            <pre className="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-600 dark:text-slate-400 whitespace-pre-wrap break-all overflow-x-auto">
+              {quizLoadError.technicalDetail}
+            </pre>
+          </details>
+        )}
       </div>
     );
   }
