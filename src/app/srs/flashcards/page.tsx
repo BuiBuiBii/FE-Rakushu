@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeft, BrainCircuit } from "lucide-react";
 import { FlashcardDeckSidebar } from "@/components/srs/flashcards/flashcard-deck-sidebar";
 import { ImmersionVideoStudio } from "@/components/srs/flashcards/immersion-video-studio";
-import { FlashcardKeyboardShortcuts } from "@/components/srs/flashcards/flashcard-keyboard-shortcuts";
+
 import { MOCK_IMMERSION_FLASHCARDS, getImmersionFlashcardsForWordIds } from "@/services/srs-data";
 import { ImmersionFlashcard, SM2Grade } from "@/types/srs";
 
@@ -231,8 +231,8 @@ function SrsFlashcardsContent() {
         />
       </main>
 
-      {/* 3. Sticky Bottom Shortcuts Bar */}
-      <FlashcardKeyboardShortcuts />
+
+
     </div>
   );
 }
