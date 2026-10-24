@@ -325,12 +325,17 @@ export default function SrsUnifiedHubPage() {
 
       setWords(mappedWords);
 
-      // Không tự động chọn sẵn từ vựng khi mới vào trang (để selectedWordIds = [])
-      setSelectedWordIds([]);
-      const hasDue = mappedWords.some(
-        (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-      );
-      setActiveTab(hasDue ? "due" : "all");
+      // Tự động chọn sẵn các từ đến hạn ôn tập để người học có thể bắt đầu ngay
+      const initialSelected = mappedWords
+        .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
+        .map((w) => w.id);
+      if (initialSelected.length > 0) {
+        setSelectedWordIds(initialSelected);
+        setActiveTab("due");
+      } else {
+        setSelectedWordIds([]);
+        setActiveTab("all");
+      }
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
       setLoadError(
@@ -340,11 +345,11 @@ export default function SrsUnifiedHubPage() {
       );
       // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
       setWords(MOCK_SAVED_SRS_WORDS);
-      const mockHasDue = MOCK_SAVED_SRS_WORDS.some(
+      const mockDue = MOCK_SAVED_SRS_WORDS.filter(
         (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-      );
-      setSelectedWordIds([]);
-      setActiveTab(mockHasDue ? "due" : "all");
+      ).map((w) => w.id);
+      setSelectedWordIds(mockDue.length > 0 ? mockDue : []);
+      setActiveTab(mockDue.length > 0 ? "due" : "all");
     } finally {
       setIsLoading(false);
     }
@@ -355,6 +360,22 @@ export default function SrsUnifiedHubPage() {
   }, [fetchSrsCards]);
   
   const wordListRef = useRef<HTMLDivElement>(null);
+  const [isScrolledToTable, setIsScrolledToTable] = useState<boolean>(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (!wordListRef.current) return;
+      const rect = wordListRef.current.getBoundingClientRect();
+      // Hiện thanh nổi khi người dùng cuộn đến gần hoặc vào trong khu vực bảng từ vựng
+      const inTableRange = rect.top <= window.innerHeight - 80;
+      setIsScrolledToTable(inTableRange);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   // Phân nhóm từ vựng theo trạng thái học tập SM-2
   const statusGroups = useMemo(() => {
@@ -1076,8 +1097,8 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
-      {/* ── Floating Action Bar (Chỉ hiện lên khi người dùng đã chọn từ vựng, bám theo cuộn trang) ── */}
-      {selectedWordIds.length > 0 && (
+      {/* ── Floating Action Bar (Chỉ hiện lên khi có từ vựng được chọn VÀ người dùng đã cuộn xuống bảng) ── */}
+      {selectedWordIds.length > 0 && isScrolledToTable && (
         <div className="fixed bottom-3 sm:bottom-4 left-3 right-3 md:left-[96px] md:right-6 lg:left-[112px] lg:right-8 xl:left-[120px] xl:right-10 z-40 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/15 dark:shadow-black/60 ring-1 ring-slate-900/5 dark:ring-white/10">
             <div className="flex items-center gap-3 w-full sm:w-auto">
