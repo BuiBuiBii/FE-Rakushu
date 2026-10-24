@@ -16,4 +16,5 @@ export * from "./japanese-part-of-speech.api";
 export * from "./content-knowledge-collection.api";
 export * from "./knowledge-collection.api";
 export * from "./knowledge-unit.api";
+export * from "./knowledge-meaning.api";
 

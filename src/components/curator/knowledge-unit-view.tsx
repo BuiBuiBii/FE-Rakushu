@@ -39,6 +39,9 @@ import {
 import { knowledgeUnitApi } from "@/api/knowledge-unit.api";
 import { proficiencyLevelApi } from "@/api/proficiency-levels.api";
 import { ProficiencyLevelResponse } from "@/types/proficiency-level";
+import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
+import { knowledgeMeaningApi } from "@/api/knowledge-meaning.api";
+import { KnowledgeMeaningView } from "./knowledge-meaning-view";
 
 export interface KnowledgeUnitCollectionContext {
   id: string; // knowledgeCollectionId (UUID)
@@ -76,6 +79,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
   const [selectedUnit, setSelectedUnit] = useState<KnowledgeUnitDto | null>(null);
   const [editingUnit, setEditingUnit] = useState<KnowledgeUnitDto | null>(null);
   const [deletingUnit, setDeletingUnit] = useState<KnowledgeUnitDto | null>(null);
+  const [activeUnitForMeanings, setActiveUnitForMeanings] = useState<KnowledgeUnitDto | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -149,7 +153,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
       if (status === 400) {
         setErrorMessage(
           resData?.detail ||
-            "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại tham số tìm kiếm!"
+          "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại tham số tìm kiếm!"
         );
       } else if (status === 500) {
         setErrorMessage(
@@ -158,8 +162,8 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
       } else {
         setErrorMessage(
           resData?.detail ||
-            err?.message ||
-            "Không thể kết nối đến máy chủ API /api/knowledge-units."
+          err?.message ||
+          "Không thể kết nối đến máy chủ API /api/knowledge-units."
         );
       }
     } finally {
@@ -235,6 +239,17 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
   const hasPreviousPage = data?.hasPreviousPage ?? false;
   const hasNextPage = data?.hasNextPage ?? false;
 
+  // Drill-down into KnowledgeMeanings (1 KnowledgeUnit -> Many KnowledgeMeanings)
+  if (activeUnitForMeanings) {
+    return (
+      <KnowledgeMeaningView
+        unit={activeUnitForMeanings}
+        collection={collection}
+        onBack={() => setActiveUnitForMeanings(null)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* ── 1. Top Breadcrumb & Navigation Bar ── */}
@@ -264,11 +279,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
-              <span className="font-mono text-[#5B8267]">
-                GET /api/knowledge-units?knowledgeCollectionId={collection.id.slice(0, 8)}...
-              </span>
-              <span>•</span>
-              <span>Tổng: <strong className="text-slate-700 dark:text-slate-200">{totalCount}</strong> mục tri thức</span>
+              <span>Tổng số: <strong className="text-slate-700 dark:text-slate-200">{totalCount}</strong> mục từ vựng & ngữ pháp</span>
             </p>
           </div>
         </div>
@@ -279,7 +290,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-semibold shadow-xs hover:shadow transition-all cursor-pointer h-9"
-            title="Tạo đơn vị tri thức mới (POST /api/knowledge-units)"
+            title="Thêm từ vựng mới"
           >
             <Plus className="w-4 h-4" />
             <span>Thêm từ vựng</span>
@@ -517,45 +528,54 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                     )}
                   </button>
 
-                    <div className="flex items-center gap-1.5">
-                      {item.audioKey && (
-                        <span className="p-1 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400" title={`Audio Key: ${item.audioKey}`}>
-                          <Volume2 className="w-3.5 h-3.5" />
-                        </span>
-                      )}
+                  <div className="flex items-center gap-1.5">
+                    {item.audioKey && (
+                      <span className="p-1 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400" title={`Audio Key: ${item.audioKey}`}>
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </span>
+                    )}
 
-                      <button
-                        type="button"
-                        onClick={() => setSelectedUnit(item)}
-                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                      >
-                        Chi tiết
-                      </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveUnitForMeanings(item)}
+                      className="p-1.5 rounded-lg border border-[#5B8267]/30 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] transition-colors cursor-pointer"
+                      title="Quản lý tầng ý nghĩa"
+                    >
+                      <Languages className="w-3.5 h-3.5" />
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setEditingUnit(item)}
-                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-600 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                        title="Chỉnh sửa từ vựng (PUT)"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedUnit(item)}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                    >
+                      Chi tiết
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setDeletingUnit(item)}
-                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                        title="Xóa từ vựng"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingUnit(item)}
+                      className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-600 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                      title="Chỉnh sửa từ vựng"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeletingUnit(item)}
+                      className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                      title="Xóa từ vựng"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* ── 7. Data Display: Table View ── */}
       {!isLoading && viewMode === "table" && items.length > 0 && (
@@ -570,7 +590,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                   <th className="py-3 px-4 w-28 text-center">Trình độ</th>
                   <th className="py-3 px-4 w-28 text-center">Nguồn</th>
                   <th className="py-3 px-4 w-28 text-center">Trạng thái</th>
-                  <th className="py-3 px-4 w-32 text-center">Thao tác</th>
+                  <th className="py-3 px-4 w-36 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-sans">
@@ -634,6 +654,15 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
+                            onClick={() => setActiveUnitForMeanings(item)}
+                            className="p-1 rounded-lg border border-[#5B8267]/30 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] transition-colors cursor-pointer"
+                            title="Quản lý tầng ý nghĩa"
+                          >
+                            <Languages className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => setSelectedUnit(item)}
                             className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                           >
@@ -644,7 +673,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                             type="button"
                             onClick={() => setEditingUnit(item)}
                             className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-600 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                            title="Chỉnh sửa từ vựng (PUT)"
+                            title="Chỉnh sửa từ vựng"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -817,6 +846,10 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
           proficiencyLevels={proficiencyLevels}
           isOpen={!!selectedUnit}
           onClose={() => setSelectedUnit(null)}
+          onOpenMeanings={(unit) => {
+            setSelectedUnit(null);
+            setActiveUnitForMeanings(unit);
+          }}
           onEdit={(unit) => {
             setSelectedUnit(null);
             setEditingUnit(unit);
@@ -966,8 +999,8 @@ function CreateKnowledgeUnitModal({
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Thêm Đơn vị Tri thức (Từ vựng) mới
               </h3>
-              <p className="text-[11px] font-mono text-[#5B8267]">
-                POST /api/knowledge-units
+              <p className="text-[11px] text-[#5B8267]">
+                Bộ sưu tập: {collection.name}
               </p>
             </div>
           </div>
@@ -1148,6 +1181,7 @@ interface UnitDetailModalProps {
   proficiencyLevels: ProficiencyLevelResponse[];
   isOpen: boolean;
   onClose: () => void;
+  onOpenMeanings?: (unit: KnowledgeUnitDto) => void;
   onEdit?: (unit: KnowledgeUnitDto) => void;
   onDelete?: (unit: KnowledgeUnitDto) => void;
 }
@@ -1157,11 +1191,38 @@ function KnowledgeUnitDetailModal({
   proficiencyLevels,
   isOpen,
   onClose,
+  onOpenMeanings,
   onEdit,
   onDelete,
 }: UnitDetailModalProps) {
   const [showRawJson, setShowRawJson] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Meanings preview state
+  const [meanings, setMeanings] = useState<KnowledgeMeaningDto[]>([]);
+  const [isLoadingMeanings, setIsLoadingMeanings] = useState<boolean>(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoadingMeanings(true);
+    knowledgeMeaningApi
+      .getKnowledgeMeanings({ knowledgeUnitId: unit.id })
+      .then((data) => {
+        if (isMounted) {
+          setMeanings(Array.isArray(data) ? [...data].sort((a, b) => a.sortOrder - b.sortOrder) : []);
+        }
+      })
+      .catch((err) => {
+        console.error("Lỗi khi tải meanings trong detail modal:", err);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingMeanings(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [unit.id]);
 
   if (!isOpen) return null;
 
@@ -1239,6 +1300,69 @@ function KnowledgeUnitDetailModal({
                 </span>
               )}
             </div>
+          </div>
+
+          {/* Meanings Preview Box (GET /api/knowledge-meanings) */}
+          <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                <Languages className="w-4 h-4 text-[#5B8267]" />
+                <span>Các tầng ý nghĩa (Meanings)</span>
+                <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-[#5B8267]/15 text-[#5B8267] font-bold">
+                  {meanings.length}
+                </span>
+              </div>
+
+              {onOpenMeanings && (
+                <button
+                  type="button"
+                  onClick={() => onOpenMeanings(unit)}
+                  className="text-[11px] font-semibold text-[#5B8267] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Mở trang quản lý</span>
+                  <ArrowLeft className="w-3 h-3 rotate-180" />
+                </button>
+              )}
+            </div>
+
+            {isLoadingMeanings ? (
+              <div className="py-4 flex items-center justify-center gap-2 text-slate-400 text-xs">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5B8267]" />
+                <span>Đang tải ý nghĩa ...</span>
+              </div>
+            ) : meanings.length === 0 ? (
+              <div className="py-3 text-center text-slate-400 text-[11px]">
+                Chưa có tầng ý nghĩa nào được định nghĩa cho từ vựng này.
+              </div>
+            ) : (
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                {meanings.map((m) => (
+                  <div
+                    key={m.id}
+                    className="p-2.5 rounded-lg border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-[#151f28] space-y-1"
+                  >
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-mono font-bold text-[#5B8267]">
+                        #{m.sortOrder}
+                      </span>
+                      {m.japaneseMeaning && (
+                        <span className="text-amber-700 dark:text-amber-300 font-sans truncate max-w-[200px]" title={m.japaneseMeaning}>
+                          {m.japaneseMeaning}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      {m.meaning || "(Không có nội dung ý nghĩa)"}
+                    </div>
+                    {m.description && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {m.description}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Metadata Grid */}
@@ -1332,7 +1456,7 @@ function KnowledgeUnitDetailModal({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
-                <span>Chỉnh sửa (PUT)</span>
+                <span>Chỉnh sửa</span>
               </button>
             )}
           </div>
@@ -1438,8 +1562,8 @@ function EditKnowledgeUnitModal({
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Chỉnh sửa Đơn vị Tri thức (Knowledge Unit)
               </h3>
-              <p className="text-[11px] font-mono text-blue-600 dark:text-blue-400">
-                PUT /api/knowledge-units/{unit.id.slice(0, 8)}...
+              <p className="text-[11px] text-blue-600 dark:text-blue-400">
+                Cập nhật thông tin từ vựng và ngữ pháp
               </p>
             </div>
           </div>
@@ -1599,7 +1723,7 @@ function EditKnowledgeUnitModal({
               ) : (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  <span>Lưu thay đổi (PUT)</span>
+                  <span>Lưu thay đổi</span>
                 </>
               )}
             </button>
