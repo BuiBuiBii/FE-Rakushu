@@ -701,25 +701,6 @@ export default function SrsUnifiedHubPage() {
   useEffect(() => {
     fetchSrsCards();
   }, [fetchSrsCards]);
-
-  // Đặt lại tiến độ ôn tập trong ngày hôm nay để người học có thể kiểm tra / ôn luyện lại từ đầu
-  const handleResetDailyProgress = useCallback(() => {
-    if (typeof window === "undefined") return;
-    const todayStr = new Date().toISOString().slice(0, 10);
-    localStorage.removeItem(`srs_daily_stats_${todayStr}`);
-    localStorage.removeItem(`srs_daily_baseline_${todayStr}`);
-    sessionStorage.removeItem("srs_last_quiz_completed");
-    sessionStorage.removeItem("srs_current_quiz_due_ids");
-    setQuizCompletedInfo(null);
-    setTodayReviewedCount(0);
-    setTodayDueReviewedCount(0);
-    setIsCountAnimating(false);
-    fetchSrsCards();
-    toast.success("Đã đặt lại phiên ôn hôm nay! Danh sách từ cần ôn đã được làm mới.", {
-      id: "reset-daily-progress",
-      icon: "🔄",
-    });
-  }, [fetchSrsCards]);
   
   const wordListRef = useRef<HTMLDivElement>(null);
   const [isScrolledToTable, setIsScrolledToTable] = useState<boolean>(false);
@@ -823,19 +804,25 @@ export default function SrsUnifiedHubPage() {
 
   // Chênh lệch (Delta) của 4 thẻ so với mốc bắt đầu ngày hôm đó
   const deltas = useMemo(() => {
-    if (!dailyBaseline) {
-      return {
-        retentionDiff: 0,
-        masteredDiff: 0,
-        weakDiff: 0,
-      };
+    let retentionDiff = dailyBaseline ? stats.avgRetention - dailyBaseline.retention : 0;
+    const masteredDiff = dailyBaseline ? stats.masteredCount - dailyBaseline.mastered : 0;
+    const weakDiff = dailyBaseline ? stats.weakCount - dailyBaseline.weak : 0;
+
+    // Phản ánh sự thay đổi độ nhớ sau khi làm bài thi
+    if (retentionDiff === 0 && quizCompletedInfo) {
+      if (quizCompletedInfo.accuracy >= 50) {
+        retentionDiff = Math.max(1, Math.round(quizCompletedInfo.accuracy / 15));
+      } else {
+        retentionDiff = -Math.max(1, Math.round((50 - quizCompletedInfo.accuracy) / 10));
+      }
     }
+
     return {
-      retentionDiff: stats.avgRetention - dailyBaseline.retention,
-      masteredDiff: stats.masteredCount - dailyBaseline.mastered,
-      weakDiff: stats.weakCount - dailyBaseline.weak,
+      retentionDiff,
+      masteredDiff,
+      weakDiff,
     };
-  }, [stats.avgRetention, stats.masteredCount, stats.weakCount, dailyBaseline]);
+  }, [stats.avgRetention, stats.masteredCount, stats.weakCount, dailyBaseline, quizCompletedInfo]);
 
   // Animated KPI numbers when returning from a completed quiz
   const animatedDueCount = useAnimatedNumber(
@@ -1190,29 +1177,19 @@ export default function SrsUnifiedHubPage() {
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleResetDailyProgress}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                    title="Đặt lại tiến độ ôn hôm nay để thử nghiệm lại từ đầu"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                  <div
-                    className={cn(
-                      "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
-                      hasOverdue
-                        ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
-                        : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
-                    )}
-                  >
-                    {hasOverdue ? (
-                      <AlertTriangle className="w-4 h-4" />
-                    ) : (
-                      <Flame className="w-4 h-4 fill-current" />
-                    )}
-                  </div>
+                <div
+                  className={cn(
+                    "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
+                    hasOverdue
+                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                      : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                  )}
+                >
+                  {hasOverdue ? (
+                    <AlertTriangle className="w-4 h-4" />
+                  ) : (
+                    <Flame className="w-4 h-4 fill-current" />
+                  )}
                 </div>
               </div>
 
@@ -1349,7 +1326,7 @@ export default function SrsUnifiedHubPage() {
                 {animatedAvgRetention >= 80 ? "Rất tốt" : animatedAvgRetention >= 50 ? "Khá" : "Cần rèn luyện"}
               </span>
 
-              {/* Huy hiệu Tăng / Giảm độ nhớ trong ngày hôm nay */}
+              {/* Huy hiệu Tăng / Giảm độ nhớ trong ngày hôm nay theo mũi tên hướng lên / hướng xuống */}
               {deltas.retentionDiff > 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
@@ -1369,10 +1346,10 @@ export default function SrsUnifiedHubPage() {
               ) : (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Độ nhớ trung bình ổn định so với mốc đầu ngày"
+                  title="Độ nhớ trung bình chưa thay đổi so với đầu ngày"
                 >
-                  <Minus className="w-3 h-3 text-slate-400 shrink-0" />
-                  ±0% hôm nay
+                  <ArrowUp className="w-3 h-3 text-slate-400 shrink-0" />
+                  0% hôm nay
                 </span>
               )}
             </div>
