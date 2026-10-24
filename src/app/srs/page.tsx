@@ -146,6 +146,7 @@ function mapSrsCardToSavedWord(
   dueCardIds?: Set<string>
 ): SavedSrsWord {
   const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const dueDate = card.dueAt ? new Date(card.dueAt) : now;
   const isDue = dueCardIds ? dueCardIds.has(card.cardId) : dueDate <= now;
 
@@ -153,9 +154,10 @@ function mapSrsCardToSavedWord(
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
   let dueText = "Đang ghi nhớ";
 
-  if (dueDate.getTime() < now.getTime() - 24 * 60 * 60 * 1000) {
+  if (dueDate.getTime() < startOfToday) {
     dueStatus = "overdue";
-    dueText = "Quá hạn";
+    const diffDays = Math.max(1, Math.floor((startOfToday - dueDate.getTime()) / (24 * 60 * 60 * 1000)));
+    dueText = `Quá hạn ${diffDays} ngày`;
   } else if (isDue || dueDate <= now) {
     dueStatus = "due_today";
     dueText = "Hôm nay (Due today)";
@@ -505,6 +507,7 @@ export default function SrsUnifiedHubPage() {
     let reviewedCardIds: string[] = [];
     let correctCardIds: string[] = [];
     let wrongCardIds: string[] = [];
+    let dailyDueReviewed = 0;
 
     if (typeof window !== "undefined") {
       try {
@@ -514,6 +517,11 @@ export default function SrsUnifiedHubPage() {
           if (Array.isArray(parsedDaily?.reviewedCardIds)) reviewedCardIds.push(...parsedDaily.reviewedCardIds);
           if (Array.isArray(parsedDaily?.correctCardIds)) correctCardIds.push(...parsedDaily.correctCardIds);
           if (Array.isArray(parsedDaily?.wrongCardIds)) wrongCardIds.push(...parsedDaily.wrongCardIds);
+          if (parsedDaily?.dueReviewed !== undefined) {
+            dailyDueReviewed = parsedDaily.dueReviewed;
+          } else if (Array.isArray(parsedDaily?.dueReviewedCardIds)) {
+            dailyDueReviewed = parsedDaily.dueReviewedCardIds.length;
+          }
         }
         const rawSession = sessionStorage.getItem("srs_last_quiz_completed");
         if (rawSession) {
@@ -522,6 +530,9 @@ export default function SrsUnifiedHubPage() {
           if (Array.isArray(parsedSession?.reviewedIds)) reviewedCardIds.push(...parsedSession.reviewedIds);
           if (Array.isArray(parsedSession?.correctCardIds)) correctCardIds.push(...parsedSession.correctCardIds);
           if (Array.isArray(parsedSession?.wrongCardIds)) wrongCardIds.push(...parsedSession.wrongCardIds);
+          if (dailyDueReviewed === 0 && parsedSession?.dueReviewed !== undefined) {
+            dailyDueReviewed = parsedSession.dueReviewed;
+          }
         }
       } catch {}
     }
@@ -600,7 +611,7 @@ export default function SrsUnifiedHubPage() {
         const dueCompletedIds = reviewedCardIds.filter((id) =>
           baseDueIds.some((did) => did === id)
         );
-        setTodayDueReviewedCount((prev) => Math.max(prev, dueCompletedIds.length));
+        setTodayDueReviewedCount((prev) => Math.max(prev, dueCompletedIds.length, dailyDueReviewed));
       }
 
       setWords(mappedWords);
@@ -665,7 +676,7 @@ export default function SrsUnifiedHubPage() {
         const dueCompletedIds = reviewedCardIds.filter((id) =>
           baseDueIds.some((did) => did === id)
         );
-        setTodayDueReviewedCount((prev) => Math.max(prev, dueCompletedIds.length));
+        setTodayDueReviewedCount((prev) => Math.max(prev, dueCompletedIds.length, dailyDueReviewed));
       }
 
       setWords(fallbackWords);
@@ -703,6 +714,10 @@ export default function SrsUnifiedHubPage() {
 
   // Phân nhóm từ vựng theo trạng thái học tập SM-2
   const statusGroups = useMemo(() => {
+    const overdue = words.filter((w) => w.dueStatus === "overdue");
+    const dueToday = words.filter(
+      (w) => w.dueStatus === "due_today" || (w.isDue && w.dueStatus !== "overdue")
+    );
     const due = words.filter(
       (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
     );
@@ -712,6 +727,8 @@ export default function SrsUnifiedHubPage() {
     const mastered = words.filter((w) => w.dueStatus === "solidified");
 
     return {
+      overdue,
+      dueToday,
       due,
       recent,
       learning,
@@ -724,6 +741,8 @@ export default function SrsUnifiedHubPage() {
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
     const total = words.length;
+    const overdueCount = statusGroups.overdue.length;
+    const dueTodayCount = statusGroups.dueToday.length;
     const dueCount = statusGroups.due.length;
     const recentCount = statusGroups.recent.length;
     const learningCount = statusGroups.learning.length;
@@ -736,6 +755,8 @@ export default function SrsUnifiedHubPage() {
 
     return {
       total,
+      overdueCount,
+      dueTodayCount,
       dueCount,
       recentCount,
       learningCount,
@@ -1115,71 +1136,159 @@ export default function SrsUnifiedHubPage() {
       {/* ── 2. Top Overview KPI Cards ──────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         {/* Card 1: Due Today (Primary Focal Point) */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent dark:from-amber-950/40 dark:via-amber-900/10 dark:to-transparent border-2 border-amber-300 dark:border-amber-800/60 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-              Cần ôn hôm nay
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Flame className="w-4 h-4 fill-current" />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-amber-900 dark:text-amber-200 transition-all">
-                {animatedDueCount}
-              </span>
-              <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                từ vựng
-              </span>
-              {/* Huy hiệu trạng thái: CHỈ hiển thị số từ CẦN ÔN thực sự đã giảm */}
-              {(todayDueReviewedCount > 0 || (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0)) ? (
-                <span
-                  className={cn(
-                    "px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 flex items-center gap-0.5 shadow-2xs",
-                    isCountAnimating && "animate-bounce"
-                  )}
-                  title={`Đã hoàn thành ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ cần ôn trong ngày hôm nay`}
-                >
-                  <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed} hôm nay
-                </span>
-              ) : stats.dueCount === 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs"
-                  title="Không còn từ nào trễ hạn hôm nay"
-                >
-                  <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
-                  Đã hoàn thành
-                </span>
-              ) : (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-0.5 shadow-2xs"
-                  title={`Có ${stats.dueCount} từ cần ôn tập hôm nay`}
-                >
-                  Chờ ôn tập
-                </span>
+        {(() => {
+          const hasOverdue = stats.overdueCount > 0 && stats.dueCount > 0;
+          return (
+            <div
+              className={cn(
+                "relative overflow-hidden rounded-2xl border-2 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300",
+                hasOverdue
+                  ? "bg-gradient-to-br from-rose-500/15 via-rose-500/5 to-transparent dark:from-rose-950/40 dark:via-rose-900/10 dark:to-transparent border-rose-300 dark:border-rose-800/60"
+                  : "bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent dark:from-amber-950/40 dark:via-amber-900/10 dark:to-transparent border-amber-300 dark:border-amber-800/60"
               )}
-            </div>
-            <p className="text-[11px] text-amber-700/90 dark:text-amber-400/90 mt-1">
-              {stats.dueCount === 0 && (todayDueReviewedCount > 0 || (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0))
-                ? `🎉 Bạn đã hoàn thành xuất sắc ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ cần ôn hôm nay!`
-                : stats.dueCount === 0
-                ? "🎉 Tuyệt vời! Bạn không còn từ nào cần ôn hôm nay."
-                : todayDueReviewedCount > 0
-                ? `Đã ôn ${todayDueReviewedCount} từ cần ôn hôm nay, còn lại ${stats.dueCount} từ cần hoàn thành.`
-                : "Đến lịch cần ôn hôm nay để tránh bị quên"}
-            </p>
-          </div>
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className={cn(
+                      "text-xs font-bold uppercase tracking-wider",
+                      hasOverdue ? "text-rose-800 dark:text-rose-300" : "text-amber-800 dark:text-amber-300"
+                    )}
+                  >
+                    Cần ôn hôm nay
+                  </span>
+                  {hasOverdue && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow-2xs">
+                      +{stats.overdueCount} quá hạn
+                    </span>
+                  )}
+                </div>
+                <div
+                  className={cn(
+                    "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
+                    hasOverdue
+                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                      : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                  )}
+                >
+                  {hasOverdue ? (
+                    <AlertTriangle className="w-4 h-4" />
+                  ) : (
+                    <Flame className="w-4 h-4 fill-current" />
+                  )}
+                </div>
+              </div>
 
-          <div className="pt-2 border-t border-amber-200/60 dark:border-amber-900/40 flex items-center justify-between text-[10px] text-amber-800 dark:text-amber-300 font-medium">
-            <span>Ưu tiên hoàn thành</span>
-            <span className="font-bold">
-              {stats.dueCount === 0 ? "Đã xong mục tiêu" : "Hôm nay"}
-            </span>
-          </div>
-        </div>
+              <div>
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span
+                    className={cn(
+                      "text-3xl sm:text-4xl font-black font-mono transition-all",
+                      hasOverdue ? "text-rose-900 dark:text-rose-200" : "text-amber-900 dark:text-amber-200"
+                    )}
+                  >
+                    {animatedDueCount}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs font-semibold",
+                      hasOverdue ? "text-rose-700 dark:text-rose-400" : "text-amber-700 dark:text-amber-400"
+                    )}
+                  >
+                    từ vựng
+                  </span>
+
+                  {/* Huy hiệu trạng thái: CHỈ hiển thị số từ CẦN ÔN thực sự đã giảm */}
+                  {todayDueReviewedCount > 0 ||
+                  (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0) ? (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 flex items-center gap-0.5 shadow-2xs",
+                          isCountAnimating && "animate-bounce"
+                        )}
+                        title={`Đã hoàn thành ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ cần ôn trong ngày hôm nay`}
+                      >
+                        <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed} hôm nay
+                      </span>
+                      {hasOverdue && (
+                        <span
+                          className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs"
+                          title={`Còn ${stats.overdueCount} từ quá hạn từ ngày trước chưa hoàn thành`}
+                        >
+                          còn {stats.overdueCount} quá hạn
+                        </span>
+                      )}
+                    </div>
+                  ) : stats.dueCount === 0 ? (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs"
+                      title="Không còn từ nào trễ hạn hôm nay"
+                    >
+                      <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+                      Đã hoàn thành
+                    </span>
+                  ) : hasOverdue ? (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-1 shadow-2xs"
+                      title={`Có ${stats.overdueCount} từ quá hạn từ hôm trước và ${stats.dueTodayCount} từ đến lịch hôm nay`}
+                    >
+                      <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                      +{stats.overdueCount} quá hạn
+                    </span>
+                  ) : (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-0.5 shadow-2xs"
+                      title={`Có ${stats.dueCount} từ cần ôn tập hôm nay`}
+                    >
+                      Chờ ôn tập
+                    </span>
+                  )}
+                </div>
+
+                <p
+                  className={cn(
+                    "text-[11px] mt-1 leading-relaxed",
+                    hasOverdue ? "text-rose-700/90 dark:text-rose-300/90" : "text-amber-700/90 dark:text-amber-400/90"
+                  )}
+                >
+                  {stats.dueCount === 0 &&
+                  (todayDueReviewedCount > 0 ||
+                    (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0))
+                    ? `🎉 Bạn đã hoàn thành xuất sắc cả ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ cần ôn hôm nay!`
+                    : stats.dueCount === 0
+                    ? "🎉 Tuyệt vời! Bạn không còn từ nào cần ôn hôm nay."
+                    : hasOverdue
+                    ? todayDueReviewedCount > 0
+                      ? `Đã ôn ${todayDueReviewedCount} từ hôm nay, còn lại ${stats.dueCount} từ vựng (gồm ${stats.overdueCount} từ quá hạn từ hôm qua).`
+                      : `Bao gồm ${stats.overdueCount} từ hôm qua chưa làm (quá hạn) + ${stats.dueTodayCount} từ đến lịch hôm nay.`
+                    : todayDueReviewedCount > 0
+                    ? `Đã ôn ${todayDueReviewedCount} từ, còn ${stats.dueCount} từ vựng cần hoàn thành.`
+                    : "Đến lịch cần ôn hôm nay để tránh bị quên"}
+                </p>
+              </div>
+
+              <div
+                className={cn(
+                  "pt-2 border-t flex items-center justify-between text-[10px] font-medium",
+                  hasOverdue
+                    ? "border-rose-200/60 dark:border-rose-900/40 text-rose-800 dark:text-rose-300"
+                    : "border-amber-200/60 dark:border-amber-900/40 text-amber-800 dark:text-amber-300"
+                )}
+              >
+                <span>{hasOverdue ? "Mức độ ưu tiên" : "Ưu tiên hoàn thành"}</span>
+                <span className="font-bold">
+                  {stats.dueCount === 0
+                    ? "Đã xong mục tiêu"
+                    : hasOverdue
+                    ? "Cần ôn gấp (Quá hạn)"
+                    : "Hôm nay"}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Card 2: Average Retention Score */}
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300">
