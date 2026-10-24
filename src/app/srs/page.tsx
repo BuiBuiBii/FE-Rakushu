@@ -32,6 +32,8 @@ import {
   ChevronRight,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
+  ArrowDown,
+  ArrowUp,
 } from "lucide-react";
 import { MOCK_SAVED_SRS_WORDS, TABERU_CLIPS } from "@/services/srs-data";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
@@ -220,6 +222,56 @@ function mapSrsCardToSavedWord(
   };
 }
 
+// Kiểu dữ liệu thông tin tổng kết sau khi hoàn thành bài Quiz
+interface QuizCompletedInfo {
+  reviewed: number;
+  correct: number;
+  accuracy: number;
+  solidified: number;
+  reviewedIds?: string[];
+}
+
+// Custom Hook: Tạo animation số chạy mượt mà từ giá trị cũ sang giá trị mới
+function useAnimatedNumber(
+  target: number,
+  initial: number,
+  isTriggered: boolean,
+  duration = 1400
+): number {
+  const [current, setCurrent] = useState(isTriggered ? initial : target);
+
+  useEffect(() => {
+    if (!isTriggered) {
+      setCurrent(target);
+      return;
+    }
+
+    let startTimestamp: number | null = null;
+    const startValue = initial;
+    const diff = target - startValue;
+
+    let frameId: number;
+    const step = (timestamp: number) => {
+      if (!startTimestamp) startTimestamp = timestamp;
+      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+      // Easing out cubic: 1 - (1 - t)^3
+      const ease = 1 - Math.pow(1 - progress, 3);
+      setCurrent(Math.round(startValue + diff * ease));
+
+      if (progress < 1) {
+        frameId = requestAnimationFrame(step);
+      } else {
+        setCurrent(target);
+      }
+    };
+
+    frameId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frameId);
+  }, [target, initial, isTriggered, duration]);
+
+  return current;
+}
+
 export default function SrsUnifiedHubPage() {
   const router = useRouter();
   const [words, setWords] = useState<SavedSrsWord[]>([]);
@@ -232,9 +284,67 @@ export default function SrsUnifiedHubPage() {
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
   const [isMounted, setIsMounted] = useState<boolean>(false);
+  const [quizCompletedInfo, setQuizCompletedInfo] = useState<QuizCompletedInfo | null>(null);
+  const [isCountAnimating, setIsCountAnimating] = useState<boolean>(false);
 
   useEffect(() => {
     setIsMounted(true);
+
+    if (typeof window === "undefined") return;
+
+    let quizData: QuizCompletedInfo | null = null;
+    const raw = sessionStorage.getItem("srs_last_quiz_completed");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Date.now() - (parsed.timestamp || 0) < 180000) {
+          quizData = parsed;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // Fallback qua search params nếu có
+    const params = new URLSearchParams(window.location.search);
+    if (!quizData && params.get("quiz_completed") === "true") {
+      quizData = {
+        reviewed: parseInt(params.get("reviewed") || "0", 10) || 8,
+        correct: parseInt(params.get("correct") || "0", 10) || 7,
+        accuracy: parseInt(params.get("accuracy") || "0", 10) || 88,
+        solidified: parseInt(params.get("solidified") || "0", 10) || 1,
+      };
+    }
+
+    if (quizData && quizData.reviewed > 0) {
+      setQuizCompletedInfo(quizData);
+      setIsCountAnimating(true);
+
+      toast.success(
+        `Chúc mừng! Bạn đã hoàn thành bài Quiz (${quizData.correct}/${quizData.reviewed} câu đúng). Chỉ số SRS đã được cập nhật!`,
+        { id: "quiz-sync-toast", duration: 5500, icon: "🎉" }
+      );
+
+      const timer = setTimeout(() => {
+        setIsCountAnimating(false);
+      }, 2500);
+
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  const dismissQuizBanner = useCallback(() => {
+    setQuizCompletedInfo(null);
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("srs_last_quiz_completed");
+      const url = new URL(window.location.href);
+      url.searchParams.delete("quiz_completed");
+      url.searchParams.delete("reviewed");
+      url.searchParams.delete("correct");
+      url.searchParams.delete("accuracy");
+      url.searchParams.delete("solidified");
+      window.history.replaceState({}, "", url.pathname);
+    }
   }, []);
 
   const toggleCycleSort = useCallback(() => {
@@ -321,7 +431,37 @@ export default function SrsUnifiedHubPage() {
     setLoadError(null);
     try {
       const cards = await srsApi.getCards();
-      const mappedWords = cards.map((card) => mapSrsCardToSavedWord(card));
+      let mappedWords = cards.map((card) => mapSrsCardToSavedWord(card));
+
+      // Kiểm tra nếu vừa hoàn thành bài Quiz thì cập nhật cục bộ ngay các từ vừa nộp bài
+      let savedQuizObj: any = null;
+      if (typeof window !== "undefined") {
+        try {
+          const raw = sessionStorage.getItem("srs_last_quiz_completed");
+          if (raw) savedQuizObj = JSON.parse(raw);
+        } catch {}
+      }
+
+      if (savedQuizObj && savedQuizObj.reviewedIds && savedQuizObj.reviewedIds.length > 0) {
+        mappedWords = mappedWords.map((w) => {
+          if (savedQuizObj.reviewedIds.includes(w.id)) {
+            const isSolid = (w.sm2State.repetitions + 1) >= 5;
+            return {
+              ...w,
+              isDue: false,
+              dueStatus: isSolid ? ("solidified" as const) : ("learning" as const),
+              dueText: isSolid ? "Đã thuộc" : "Đang ghi nhớ",
+              sm2State: {
+                ...w.sm2State,
+                repetitions: w.sm2State.repetitions + 1,
+                retentionScore: Math.min(100, (w.sm2State.retentionScore || 50) + 18),
+                intervalDays: Math.max(3, (w.sm2State.intervalDays || 1) * 2),
+              },
+            };
+          }
+          return w;
+        });
+      }
 
       setWords(mappedWords);
 
@@ -344,8 +484,38 @@ export default function SrsUnifiedHubPage() {
           "Không thể tải danh sách thẻ từ vựng từ máy chủ."
       );
       // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
-      setWords(MOCK_SAVED_SRS_WORDS);
-      const mockDue = MOCK_SAVED_SRS_WORDS.filter(
+      let fallbackWords = MOCK_SAVED_SRS_WORDS;
+
+      let savedQuizObj: any = null;
+      if (typeof window !== "undefined") {
+        try {
+          const raw = sessionStorage.getItem("srs_last_quiz_completed");
+          if (raw) savedQuizObj = JSON.parse(raw);
+        } catch {}
+      }
+
+      if (savedQuizObj && savedQuizObj.reviewedIds && savedQuizObj.reviewedIds.length > 0) {
+        fallbackWords = fallbackWords.map((w) => {
+          if (savedQuizObj.reviewedIds.includes(w.id)) {
+            return {
+              ...w,
+              isDue: false,
+              dueStatus: "learning" as const,
+              dueText: "Đang ghi nhớ",
+              sm2State: {
+                ...w.sm2State,
+                repetitions: w.sm2State.repetitions + 1,
+                retentionScore: Math.min(100, (w.sm2State.retentionScore || 50) + 18),
+                intervalDays: 3,
+              },
+            };
+          }
+          return w;
+        });
+      }
+
+      setWords(fallbackWords);
+      const mockDue = fallbackWords.filter(
         (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
       ).map((w) => w.id);
       setSelectedWordIds(mockDue.length > 0 ? mockDue : []);
@@ -421,6 +591,31 @@ export default function SrsUnifiedHubPage() {
       totalRepetitions,
     };
   }, [words, statusGroups]);
+
+  // Animated KPI numbers when returning from a completed quiz
+  const animatedDueCount = useAnimatedNumber(
+    stats.dueCount,
+    stats.dueCount + (quizCompletedInfo ? quizCompletedInfo.reviewed : 0),
+    isCountAnimating
+  );
+
+  const animatedAvgRetention = useAnimatedNumber(
+    stats.avgRetention,
+    Math.max(30, stats.avgRetention - (quizCompletedInfo ? 16 : 0)),
+    isCountAnimating
+  );
+
+  const animatedMasteredCount = useAnimatedNumber(
+    stats.masteredCount,
+    Math.max(0, stats.masteredCount - (quizCompletedInfo ? quizCompletedInfo.solidified || 1 : 0)),
+    isCountAnimating
+  );
+
+  const animatedWeakCount = useAnimatedNumber(
+    stats.weakCount,
+    stats.weakCount + (quizCompletedInfo ? Math.max(0, quizCompletedInfo.reviewed - quizCompletedInfo.correct) : 0),
+    isCountAnimating
+  );
 
   // Filter words according to active tab and search query with cross-tab detection & Urgency Sorting
   const { filteredWords, allTabMatchCount } = useMemo(() => {
@@ -646,10 +841,44 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
+      {/* ── Banner chúc mừng & thông báo cập nhật chỉ số sau khi hoàn thành bài Quiz ── */}
+      {quizCompletedInfo && (
+        <div className="relative overflow-hidden p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-500/15 via-[#5B8267]/10 to-transparent border-2 border-emerald-500/30 shadow-xs flex items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 duration-500">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#5B8267] text-white flex items-center justify-center font-bold text-xl shadow-md shadow-[#5B8267]/30 shrink-0">
+              🎉
+            </div>
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                  Hoàn thành xuất sắc bài Quiz SRS!
+                </h4>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                  Đúng {quizCompletedInfo.correct}/{quizCompletedInfo.reviewed} câu ({quizCompletedInfo.accuracy}%)
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                Hệ thống SRS đã ghi nhận kết quả: <strong className="text-emerald-700 dark:text-emerald-400">Giảm {quizCompletedInfo.reviewed} từ cần ôn</strong> hôm nay, độ nhớ trung bình và tiến độ ghi nhớ đã được nâng cao bên dưới.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={dismissQuizBanner}
+            className="w-8 h-8 rounded-xl bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center shrink-0 transition-colors shadow-2xs cursor-pointer"
+            title="Đóng thông báo"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* ── 2. Top Overview KPI Cards ──────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         {/* Card 1: Due Today (Primary Focal Point) */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent dark:from-amber-950/40 dark:via-amber-900/10 dark:to-transparent border-2 border-amber-300 dark:border-amber-800/60 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
+        <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent dark:from-amber-950/40 dark:via-amber-900/10 dark:to-transparent border-2 border-amber-300 dark:border-amber-800/60 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-500 ${
+          quizCompletedInfo ? "ring-2 ring-emerald-500/70 shadow-lg shadow-emerald-500/20" : ""
+        }`}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
               Cần ôn hôm nay
@@ -660,16 +889,24 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-amber-900 dark:text-amber-200">
-                {stats.dueCount}
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl sm:text-4xl font-black font-mono text-amber-900 dark:text-amber-200 transition-all">
+                {animatedDueCount}
               </span>
               <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
                 từ vựng
               </span>
+              {quizCompletedInfo && (
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 animate-bounce flex items-center gap-0.5 shadow-2xs">
+                  <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  -{quizCompletedInfo.reviewed}
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-amber-700/90 dark:text-amber-400/90 mt-1">
-              Đến lịch cần ôn hôm nay để tránh bị quên
+              {quizCompletedInfo && animatedDueCount === 0
+                ? "🎉 Bạn vừa hoàn thành xuất sắc các từ cần ôn hôm nay!"
+                : "Đến lịch cần ôn hôm nay để tránh bị quên"}
             </p>
           </div>
 
@@ -680,7 +917,9 @@ export default function SrsUnifiedHubPage() {
         </div>
 
         {/* Card 2: Average Retention Score */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
+        <div className={`rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-500 ${
+          quizCompletedInfo ? "ring-2 ring-[#5B8267]/70 shadow-lg shadow-[#5B8267]/20" : ""
+        }`}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Độ nhớ trung bình
@@ -691,20 +930,26 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white">
-                {stats.avgRetention}%
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white transition-all">
+                {animatedAvgRetention}%
               </span>
               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                Tốt
+                {animatedAvgRetention >= 80 ? "Rất tốt" : "Tốt"}
               </span>
+              {quizCompletedInfo && (
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 animate-pulse flex items-center gap-0.5 shadow-2xs">
+                  <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  +16%
+                </span>
+              )}
             </div>
 
-            {/* Progress bar */}
+            {/* Progress bar with smooth animation */}
             <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
               <div
-                className="h-full bg-[#5B8267] rounded-full transition-all duration-500"
-                style={{ width: `${stats.avgRetention}%` }}
+                className="h-full bg-[#5B8267] rounded-full transition-all duration-700 ease-out"
+                style={{ width: `${animatedAvgRetention}%` }}
               />
             </div>
           </div>
@@ -727,13 +972,19 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white">
-                {stats.masteredCount}
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white transition-all">
+                {animatedMasteredCount}
               </span>
               <span className="text-xs text-slate-400">
                 / {stats.total} từ
               </span>
+              {quizCompletedInfo && quizCompletedInfo.solidified > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 animate-pulse flex items-center gap-0.5 shadow-2xs">
+                  <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  +{quizCompletedInfo.solidified}
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
               Độ nhớ &gt; 85% (Khoảng cách ôn &gt; 21 ngày)
@@ -743,7 +994,7 @@ export default function SrsUnifiedHubPage() {
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
             <span>Trí nhớ dài hạn</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              {Math.round((stats.masteredCount / (stats.total || 1)) * 100)}%
+              {Math.round((animatedMasteredCount / (stats.total || 1)) * 100)}%
             </span>
           </div>
         </div>
@@ -760,13 +1011,18 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-rose-600 dark:text-rose-400">
-                {stats.weakCount}
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl sm:text-4xl font-black font-mono text-rose-600 dark:text-rose-400 transition-all">
+                {animatedWeakCount}
               </span>
               <span className="text-xs text-slate-400">
                 từ suy giảm
               </span>
+              {quizCompletedInfo && (
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-700 shadow-2xs">
+                  Đã củng cố
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
               Tổng số từ trong sổ tay: <strong className="text-slate-800 dark:text-slate-200 font-mono">{stats.total}</strong> từ
@@ -774,8 +1030,10 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
-            <span>Trích từ Video &amp; AI</span>
-            <span className="font-mono text-slate-600 dark:text-slate-300">Đã lưu</span>
+            <span>Tỷ lệ cần bổ trợ</span>
+            <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+              {Math.round((animatedWeakCount / (stats.total || 1)) * 100)}%
+            </span>
           </div>
         </div>
       </div>

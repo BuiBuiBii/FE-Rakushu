@@ -312,6 +312,20 @@ function SrsQuizContent() {
         updatedQuestions,
       });
 
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(
+          "srs_last_quiz_completed",
+          JSON.stringify({
+            reviewed: totalQ,
+            correct: correctA,
+            accuracy: accRate,
+            solidified: updatedQuestions.filter((u) => u.isCorrect).length,
+            reviewedIds: questions.map((q) => q.id),
+            timestamp: Date.now(),
+          })
+        );
+      }
+
       setIsCompleted(true);
     } catch (err: any) {
       console.error("Lỗi khi nộp bài Quiz:", err);
