@@ -22,6 +22,7 @@ import {
   Plus,
   Pencil,
   Trash2,
+  BookOpen,
   Loader2,
   Sparkles,
 } from "lucide-react";
@@ -35,6 +36,10 @@ import {
   UpdateKnowledgeCollectionRequestDto,
 } from "@/types/knowledge-collection";
 import { knowledgeCollectionApi } from "@/api/knowledge-collection.api";
+import {
+  KnowledgeUnitView,
+  KnowledgeUnitCollectionContext,
+} from "./knowledge-unit-view";
 
 interface KnowledgeCollectionViewProps {
   onTotalCountChange?: (count: number) => void;
@@ -70,6 +75,7 @@ export function KnowledgeCollectionView({
   const [selectedItem, setSelectedItem] = useState<KnowledgeCollectionDto | null>(null);
   const [editingItem, setEditingItem] = useState<KnowledgeCollectionDto | null>(null);
   const [deletingItem, setDeletingItem] = useState<KnowledgeCollectionDto | null>(null);
+  const [activeCollectionForUnits, setActiveCollectionForUnits] = useState<KnowledgeUnitCollectionContext | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -205,6 +211,16 @@ export function KnowledgeCollectionView({
       </span>
     );
   };
+
+  // When a collection is selected to view its Knowledge Units
+  if (activeCollectionForUnits) {
+    return (
+      <KnowledgeUnitView
+        collection={activeCollectionForUnits}
+        onBack={() => setActiveCollectionForUnits(null)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
@@ -525,6 +541,19 @@ export function KnowledgeCollectionView({
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        onClick={() => setActiveCollectionForUnits({
+                          id: item.id,
+                          name: item.name || "(Chưa đặt tên)",
+                          code: item.code,
+                          type: item.collectionType,
+                        })}
+                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/15 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors cursor-pointer"
+                        title="Xem danh sách từ vựng (Knowledge Units)"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setSelectedItem(item)}
                         className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:border-blue-300 text-slate-500 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 transition-colors cursor-pointer"
                         title="Xem chi tiết"
@@ -679,6 +708,20 @@ export function KnowledgeCollectionView({
 
                       <td className="py-3 px-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setActiveCollectionForUnits({
+                              id: item.id,
+                              name: item.name || "(Chưa đặt tên)",
+                              code: item.code,
+                              type: item.collectionType,
+                            })}
+                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/15 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors cursor-pointer"
+                            title="Xem danh sách từ vựng (Knowledge Units)"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => setSelectedItem(item)}
@@ -857,6 +900,10 @@ export function KnowledgeCollectionView({
           onClose={() => setSelectedItem(null)}
           onEdit={(item) => setEditingItem(item)}
           onDelete={(item) => setDeletingItem(item)}
+          onOpenUnits={(ctx) => {
+            setSelectedItem(null);
+            setActiveCollectionForUnits(ctx);
+          }}
         />
       )}
 
@@ -917,9 +964,10 @@ interface DetailModalProps {
   onClose: () => void;
   onEdit?: (item: KnowledgeCollectionDto) => void;
   onDelete?: (item: KnowledgeCollectionDto) => void;
+  onOpenUnits?: (context: KnowledgeUnitCollectionContext) => void;
 }
 
-function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelete }: DetailModalProps) {
+function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelete, onOpenUnits }: DetailModalProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showRawJson, setShowRawJson] = useState<boolean>(false);
 
@@ -1082,6 +1130,25 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenUnits && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenUnits({
+                    id: item.id,
+                    name: item.name || "(Chưa đặt tên)",
+                    code: item.code,
+                    type: item.collectionType,
+                  });
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Xem từ vựng (Units)</span>
+              </button>
+            )}
+
             {onDelete && (
               <button
                 type="button"

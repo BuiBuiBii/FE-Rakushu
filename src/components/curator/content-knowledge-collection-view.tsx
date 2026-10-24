@@ -26,6 +26,7 @@ import {
   Pencil,
   Trash2,
   Eye,
+  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -37,6 +38,10 @@ import {
 import { contentKnowledgeCollectionApi } from "@/api/content-knowledge-collection.api";
 import { contentCategoryApi } from "@/api/content-category.api";
 import { ContentCategoryResponse } from "@/types/content-category";
+import {
+  KnowledgeUnitView,
+  KnowledgeUnitCollectionContext,
+} from "./knowledge-unit-view";
 
 interface ContentKnowledgeCollectionViewProps {
   onTotalCountChange?: (count: number) => void;
@@ -58,6 +63,7 @@ export function ContentKnowledgeCollectionView({
   const [editingItem, setEditingItem] = useState<ContentKnowledgeCollectionDto | null>(null);
   const [deletingItem, setDeletingItem] = useState<ContentKnowledgeCollectionDto | null>(null);
   const [detailItemId, setDetailItemId] = useState<string | null>(null);
+  const [activeCollectionForUnits, setActiveCollectionForUnits] = useState<KnowledgeUnitCollectionContext | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Query parameters according to Swagger specification
@@ -151,6 +157,16 @@ export function ContentKnowledgeCollectionView({
   const totalPages = data?.totalPages ?? 1;
   const hasPreviousPage = data?.hasPreviousPage ?? pageNumber > 1;
   const hasNextPage = data?.hasNextPage ?? pageNumber < totalPages;
+
+  // When a collection is selected to view its Knowledge Units
+  if (activeCollectionForUnits) {
+    return (
+      <KnowledgeUnitView
+        collection={activeCollectionForUnits}
+        onBack={() => setActiveCollectionForUnits(null)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
@@ -417,6 +433,20 @@ export function ContentKnowledgeCollectionView({
                       </span>
                       <button
                         type="button"
+                        onClick={() => setActiveCollectionForUnits({
+                          id: item.knowledgeCollectionId,
+                          name: item.knowledgeCollectionName,
+                          code: item.knowledgeCollectionCode,
+                          categoryName: item.contentCategoryName,
+                          type: item.knowledgeCollectionType,
+                        })}
+                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/15 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors cursor-pointer"
+                        title="Xem danh sách từ vựng (Knowledge Units)"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setDetailItemId(item.id)}
                         className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:border-blue-300 text-slate-500 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 transition-colors cursor-pointer"
                         title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
@@ -540,9 +570,15 @@ export function ContentKnowledgeCollectionView({
                       <td className="py-3 px-4">
                         <button
                           type="button"
-                          onClick={() => setDetailItemId(item.id)}
+                          onClick={() => setActiveCollectionForUnits({
+                            id: item.knowledgeCollectionId,
+                            name: item.knowledgeCollectionName,
+                            code: item.knowledgeCollectionCode,
+                            categoryName: item.contentCategoryName,
+                            type: item.knowledgeCollectionType,
+                          })}
                           className="font-bold text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors text-left cursor-pointer"
-                          title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
+                          title="Mở danh sách từ vựng & tri thức của bộ sưu tập này"
                         >
                           {item.knowledgeCollectionName}
                         </button>
@@ -586,6 +622,21 @@ export function ContentKnowledgeCollectionView({
 
                       <td className="py-3 px-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setActiveCollectionForUnits({
+                              id: item.knowledgeCollectionId,
+                              name: item.knowledgeCollectionName,
+                              code: item.knowledgeCollectionCode,
+                              categoryName: item.contentCategoryName,
+                              type: item.knowledgeCollectionType,
+                            })}
+                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/15 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors cursor-pointer"
+                            title="Xem danh sách từ vựng (Knowledge Units)"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => setDetailItemId(item.id)}
@@ -746,6 +797,10 @@ export function ContentKnowledgeCollectionView({
           onDelete={(item) => {
             setDetailItemId(null);
             setDeletingItem(item);
+          }}
+          onOpenUnits={(ctx) => {
+            setDetailItemId(null);
+            setActiveCollectionForUnits(ctx);
           }}
         />
       )}
@@ -1618,6 +1673,7 @@ interface DetailModalProps {
   onClose: () => void;
   onEdit: (item: ContentKnowledgeCollectionDto) => void;
   onDelete: (item: ContentKnowledgeCollectionDto) => void;
+  onOpenUnits?: (context: KnowledgeUnitCollectionContext) => void;
 }
 
 function ContentKnowledgeCollectionDetailModal({
@@ -1626,6 +1682,7 @@ function ContentKnowledgeCollectionDetailModal({
   onClose,
   onEdit,
   onDelete,
+  onOpenUnits,
 }: DetailModalProps) {
   const [detailData, setDetailData] = useState<ContentKnowledgeCollectionDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -1895,6 +1952,25 @@ function ContentKnowledgeCollectionDetailModal({
           <div className="flex items-center gap-2">
             {detailData && (
               <>
+                {onOpenUnits && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenUnits({
+                        id: detailData.knowledgeCollectionId,
+                        name: detailData.knowledgeCollectionName,
+                        code: detailData.knowledgeCollectionCode,
+                        categoryName: detailData.contentCategoryName,
+                        type: detailData.knowledgeCollectionType,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4b6f56] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Xem từ vựng (Units)</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onDelete(detailData)}
@@ -1906,7 +1982,7 @@ function ContentKnowledgeCollectionDetailModal({
                 <button
                   type="button"
                   onClick={() => onEdit(detailData)}
-                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4b6f56] text-white font-semibold text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors cursor-pointer"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   <span>Chỉnh sửa</span>
