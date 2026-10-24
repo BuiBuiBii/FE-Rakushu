@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Banner nhắc nhở hoàn tất tạo hồ sơ (khi mất mạng hoặc gián đoạn trước đó)
   const renderIncompleteProfileBanner = () => {
-    if (!hasIncompleteProfile || pathname.startsWith("/create-profile")) return null;
+    if (!hasIncompleteProfile || pathname.startsWith("/create-profile") || pathname.startsWith("/srs/quiz")) return null;
     return (
       <div className="bg-gradient-to-r from-amber-500 via-[#E8A33D] to-[#5B8267] text-white px-4 md:pl-24 py-2.5 shadow-md flex items-center justify-between gap-3 text-xs shrink-0 z-40 animate-in fade-in slide-in-from-top-2 duration-300">
         <div className="flex items-center gap-2 min-w-0">

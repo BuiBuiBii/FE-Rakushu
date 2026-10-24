@@ -66,8 +66,8 @@ export function QuizQuestionCard({
               <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
                 {question.kanjiWord}
               </span>
-              {question.reading && (
-                <span className="text-xs text-slate-500">({question.reading})</span>
+              {question.reading && !question.kanjiWord.includes(question.reading) && (
+                <span className="text-xs text-slate-500 font-normal">({question.reading})</span>
               )}
             </div>
           )}

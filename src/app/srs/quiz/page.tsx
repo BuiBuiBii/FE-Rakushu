@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, Suspense } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { srsApi } from "@/api/srs.api";
@@ -38,11 +39,15 @@ import { cn } from "@/lib/utils";
  */
 function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[] {
   return attempt.questions.map((q, idx) => {
+    // Trích xuất từ khóa nếu prompt là câu hỏi dạng "Từ tiếng Nhật X có nghĩa là gì..."
+    const keywordMatch = q.prompt.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
+    const cleanWord = keywordMatch ? keywordMatch[1] : q.prompt;
+
     return {
       id: q.itemId,
       title: `Câu hỏi ${q.position || idx + 1}`,
       question: q.prompt,
-      kanjiWord: q.reading ? `${q.prompt} (${q.reading})` : q.prompt,
+      kanjiWord: cleanWord,
       reading: q.reading || "",
       originType: "saved_phrase",
       originContext: {
@@ -228,6 +233,11 @@ function SrsQuizContent() {
   const [showConfirmSubmitModal, setShowConfirmSubmitModal] = useState<boolean>(false);
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
   const [sessionResult, setSessionResult] = useState<QuizSessionResult | null>(null);
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // 1. Khởi tạo đề thi Quiz từ Backend qua API 2 (POST /api/srs/quiz-attempts)
   const initQuizAttempt = useCallback(async () => {
@@ -1027,14 +1037,28 @@ function SrsQuizContent() {
         )
       )}
 
-      {/* ── POPUP XÁC NHẬN NỘP BÀI (CONFIRMATION MODAL) ── */}
-      {showConfirmSubmitModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+      {/* ── POPUP XÁC NHẬN NỘP BÀI (CONFIRMATION MODAL DÙNG PORTAL TRÀN 100% MÀN HÌNH) ── */}
+      {isMounted && showConfirmSubmitModal && typeof document !== "undefined" && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowConfirmSubmitModal(false)}
+          className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+        >
           <div
-            className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200"
-            role="dialog"
-            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
           >
+            {/* Nút tắt X ở góc trên bên phải popup */}
+            <button
+              type="button"
+              onClick={() => setShowConfirmSubmitModal(false)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              title="Đóng popup (Esc)"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
             <div className="w-14 h-14 mx-auto rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-md shadow-[#5B8267]/20">
               <Sparkles className="w-7 h-7" />
             </div>
@@ -1088,7 +1112,8 @@ function SrsQuizContent() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
