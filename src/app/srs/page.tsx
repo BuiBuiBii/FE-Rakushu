@@ -1308,8 +1308,8 @@ export default function SrsUnifiedHubPage() {
                     từ vựng
                   </span>
 
-                  {/* Huy hiệu trạng thái: Không hiển thị huy hiệu nếu người dùng chưa thêm từ mới nào */}
-                  {stats.total === 0 ? null : (todayDueReviewedCount > 0 ||
+                  {/* Huy hiệu trạng thái: Bỏ "Không có từ cần ôn", chỉ hiển thị khi đã ôn (mũi tên ↓) hoặc có quá hạn (mũi tên ↑) */}
+                  {(todayDueReviewedCount > 0 ||
                   (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0)) ? (
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
@@ -1324,37 +1324,23 @@ export default function SrsUnifiedHubPage() {
                       </span>
                       {hasOverdue && (
                         <span
-                          className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs"
+                          className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs flex items-center gap-0.5"
                           title={`Còn ${stats.overdueCount} từ quá hạn từ ngày trước chưa hoàn thành`}
                         >
-                          còn {stats.overdueCount} quá hạn
+                          <ArrowUp className="w-2.5 h-2.5 text-rose-600 dark:text-rose-300 shrink-0" />
+                          +{stats.overdueCount} quá hạn
                         </span>
                       )}
                     </div>
-                  ) : stats.dueCount === 0 ? (
-                    <span
-                      className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs"
-                      title="Không có từ nào đến lịch cần ôn hôm nay"
-                    >
-                      <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
-                      Không có từ cần ôn
-                    </span>
                   ) : hasOverdue ? (
                     <span
-                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-1 shadow-2xs"
-                      title={`Có ${stats.overdueCount} từ quá hạn từ hôm trước và ${stats.dueTodayCount} từ đến lịch hôm nay`}
+                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-0.5 shadow-2xs"
+                      title={`Có ${stats.overdueCount} từ quá hạn từ hôm trước`}
                     >
-                      <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                      <ArrowUp className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
                       +{stats.overdueCount} quá hạn
                     </span>
-                  ) : (
-                    <span
-                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-0.5 shadow-2xs"
-                      title={`Có ${stats.dueCount} từ cần ôn tập hôm nay`}
-                    >
-                      Chờ ôn tập
-                    </span>
-                  )}
+                  ) : null}
                 </div>
 
                 <p
