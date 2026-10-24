@@ -1130,13 +1130,6 @@ export default function SrsUnifiedHubPage() {
     [selectedWordIds, filteredWords, words, activeWords, archivedWords, activeTab, router]
   );
 
-  const activeCount =
-    selectedWordIds.length > 0
-      ? selectedWordIds.length
-      : stats.dueCount > 0
-      ? stats.dueCount
-      : filteredWords.length;
-
   return (
     <div className="space-y-8 pb-36 pt-2 animate-in fade-in duration-300 w-full">
       {/* ── 1. Header: Breadcrumbs & Introduction ─────────────────────────── */}
@@ -1168,30 +1161,6 @@ export default function SrsUnifiedHubPage() {
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
             Hệ thống tự động nhắc bạn ôn tập đúng vào "thời điểm vàng" chuẩn bị quên, giúp bạn ghi nhớ từ vựng tiếng Nhật sâu sắc và lâu dài qua từng trích đoạn video Anime thực tế.
           </p>
-        </div>
-
-        {/* Action Buttons right in header */}
-        <div className="flex items-center gap-2.5 shrink-0 self-start md:self-auto flex-wrap">
-          <button
-            type="button"
-            onClick={handleStartFlashcards}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm text-slate-800 dark:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
-            title="Bắt đầu học Flashcard với các từ đã chọn"
-          >
-            <BookOpen className="w-4 h-4 text-[#5B8267] shrink-0" />
-            <span>Ôn Flashcard ({activeCount})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleStartQuiz("exam", "top")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 sm:px-5 rounded-2xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 hover:shadow-lg hover:shadow-[#5B8267]/35 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer group"
-            title="Bắt đầu làm bài trắc nghiệm Quiz với các từ đã chọn"
-          >
-            <BrainCircuit className="w-4 h-4 text-white shrink-0 group-hover:scale-110 transition-transform" />
-            <span>Làm bài Quiz ({activeCount})</span>
-            <ArrowRight className="w-4 h-4 text-white/80 group-hover:translate-x-0.5 transition-transform" />
-          </button>
         </div>
       </div>
 
@@ -1345,7 +1314,7 @@ export default function SrsUnifiedHubPage() {
 
                 <p
                   className={cn(
-                    "text-[11px] mt-1 leading-relaxed",
+                    "text-xs mt-1.5 leading-relaxed",
                     hasOverdue ? "text-rose-700/90 dark:text-rose-300/90" : "text-amber-700/90 dark:text-amber-400/90"
                   )}
                 >
@@ -1369,7 +1338,7 @@ export default function SrsUnifiedHubPage() {
 
               <div
                 className={cn(
-                  "pt-2 border-t flex items-center justify-between text-[10px] font-medium",
+                  "pt-2 border-t flex items-center justify-between text-[11px] font-medium",
                   hasOverdue
                     ? "border-rose-200/60 dark:border-rose-900/40 text-rose-800 dark:text-rose-300"
                     : "border-amber-200/60 dark:border-amber-900/40 text-amber-800 dark:text-amber-300"
@@ -1447,9 +1416,12 @@ export default function SrsUnifiedHubPage() {
                 style={{ width: `${animatedAvgRetention}%` }}
               />
             </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+              Chỉ số ghi nhớ bình quân trên toàn bộ từ vựng
+            </p>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
             <span>Mục tiêu dài hạn</span>
             <span className="font-mono font-bold text-slate-600 dark:text-slate-300">&gt; 80%</span>
           </div>
@@ -1502,12 +1474,12 @@ export default function SrsUnifiedHubPage() {
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
               Độ nhớ &gt; 85% (Khoảng cách ôn &gt; 21 ngày)
             </p>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
             <span>Trí nhớ dài hạn</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
               {Math.round((animatedMasteredCount / (stats.total || 1)) * 100)}%
@@ -1562,12 +1534,12 @@ export default function SrsUnifiedHubPage() {
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
               Tổng số từ trong sổ tay: <strong className="text-slate-800 dark:text-slate-200 font-mono">{stats.total}</strong> từ
             </p>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
             <span>Tỷ lệ cần bổ trợ</span>
             <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
               {Math.round((animatedWeakCount / (stats.total || 1)) * 100)}%
@@ -1753,15 +1725,6 @@ export default function SrsUnifiedHubPage() {
                     >
                       <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
                       <span>Chọn trí nhớ yếu ({stats.weakCount})</span>
-                    </button>
-
-                    {/* Chọn toàn bộ */}
-                    <button
-                      type="button"
-                      onClick={handleSelectAllWords}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border border-slate-200/80 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
-                    >
-                      <span>Chọn toàn bộ ({activeTab === "archived" ? archivedWords.length : stats.total})</span>
                     </button>
 
                     {selectedWordIds.length > 0 && (
