@@ -24,6 +24,12 @@ interface VideoHeaderBannerProps {
   video: StudioVideo;
   hasUnsavedChanges: boolean;
   isAligningAi: boolean;
+  completionInfo?: {
+    isFullyComplete: boolean;
+    completedCuesCount: number;
+    totalCues: number;
+    missingDetails: string[];
+  };
   onAiAutoAlign: () => void;
   onExportSrt: () => void;
   onExportJson: () => void;
@@ -35,6 +41,7 @@ export function VideoHeaderBanner({
   video,
   hasUnsavedChanges,
   isAligningAi,
+  completionInfo,
   onAiAutoAlign,
   onExportSrt,
   onExportJson,
@@ -97,19 +104,69 @@ export function VideoHeaderBanner({
               {video.proficiency}
             </span>
             <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${video.status === "approved"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                video.status === "approved"
                   ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                  : video.status === "reviewing"
+                  ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30"
+                  : video.status === "processing"
+                  ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30"
                   : video.status === "rejected"
-                    ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
-                    : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-                }`}
+                  ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
+                  : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+              }`}
             >
-              {video.status === "approved"
-                ? "Đã duyệt"
-                : video.status === "rejected"
-                  ? "Từ chối"
-                  : "Chờ duyệt"}
+              {video.status === "approved" ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Sẵn sàng (Ready)</span>
+                </>
+              ) : video.status === "reviewing" ? (
+                <>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Đang kiểm duyệt (Review)</span>
+                </>
+              ) : video.status === "processing" ? (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-sky-500 animate-pulse" />
+                  <span>Đang xử lý (Processing)</span>
+                </>
+              ) : video.status === "rejected" ? (
+                <span>Bị từ chối</span>
+              ) : (
+                <span>Chờ xử lý (Pending)</span>
+              )}
             </span>
+
+            {/* Checklist Step Progress Badge */}
+            {completionInfo && (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                  completionInfo.isFullyComplete
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                    : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                }`}
+                title={
+                  completionInfo.isFullyComplete
+                    ? "Tất cả các câu đã điền đủ thông tin từng bước (Thời gian, Tiếng Nhật, Bản dịch, Nhân vật)"
+                    : completionInfo.missingDetails.join(" • ")
+                }
+              >
+                {completionInfo.isFullyComplete ? (
+                  <>
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                    <span>Đã đủ thông tin từng bước (Review)</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    <span>
+                      {completionInfo.completedCuesCount}/{completionInfo.totalCues} câu đủ bước (Thiếu {completionInfo.missingDetails.length} mục)
+                    </span>
+                  </>
+                )}
+              </span>
+            )}
 
             {hasUnsavedChanges && (
               <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1.5 font-medium bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/25 text-xs">

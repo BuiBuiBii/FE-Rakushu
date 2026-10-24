@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   X,
   Sparkles,
@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   Info,
+  ListOrdered,
 } from "lucide-react";
 import {
   TranscriptLineDetail,
@@ -68,6 +69,14 @@ function formatToXX_XX(val: string | number | undefined | null): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+export interface ExistingCueSummary {
+  id: string;
+  startTime: number;
+  endTime: number;
+  japaneseText: string;
+  vietnameseMeaning?: string;
+}
+
 interface CreateSegmentKuromojiModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -80,6 +89,7 @@ interface CreateSegmentKuromojiModalProps {
     transcriptItems: TranscriptItem[];
     bunsetsus: TranscriptBunsetsu[];
     learningUnits: TranscriptLearningUnit[];
+    sequence?: number;
     insertAfterId?: string;
   }) => Promise<void>;
   availableSpeakers: TranscriptSpeaker[];
@@ -87,6 +97,7 @@ interface CreateSegmentKuromojiModalProps {
   defaultEndTime?: string;
   insertAfterId?: string;
   insertAfterSequence?: number;
+  existingCues?: ExistingCueSummary[];
 }
 
 export function CreateSegmentKuromojiModal({
@@ -98,6 +109,7 @@ export function CreateSegmentKuromojiModal({
   defaultEndTime = "00:00:03.0000000",
   insertAfterId,
   insertAfterSequence,
+  existingCues,
 }: CreateSegmentKuromojiModalProps) {
   const [text, setText] = useState("");
   const [subtitleText, setSubtitleText] = useState("");
@@ -105,17 +117,81 @@ export function CreateSegmentKuromojiModal({
   const [startTimeInput, setStartTimeInput] = useState(() => formatToXX_XX(defaultStartTime));
   const [endTimeInput, setEndTimeInput] = useState(() => formatToXX_XX(defaultEndTime));
 
+  // Placement & Sequence states
+  const [placementMode, setPlacementMode] = useState<"after" | "before" | "end" | "start">(() => {
+    if (insertAfterId) return "after";
+    return "end";
+  });
+
+  const [targetCueId, setTargetCueId] = useState<string>(() => {
+    if (insertAfterId) return insertAfterId;
+    if (existingCues && existingCues.length > 0) return existingCues[existingCues.length - 1].id;
+    return "";
+  });
+
   // Sync when default times change or modal re-opens
   useEffect(() => {
     if (isOpen) {
       setStartTimeInput(formatToXX_XX(defaultStartTime));
       setEndTimeInput(formatToXX_XX(defaultEndTime));
+
+      if (insertAfterId) {
+        setPlacementMode("after");
+        setTargetCueId(insertAfterId);
+      } else if (existingCues && existingCues.length > 0) {
+        setPlacementMode("end");
+        setTargetCueId(existingCues[existingCues.length - 1].id);
+      } else {
+        setPlacementMode("end");
+        setTargetCueId("");
+      }
     }
-  }, [isOpen, defaultStartTime, defaultEndTime]);
+  }, [isOpen, defaultStartTime, defaultEndTime, insertAfterId, existingCues]);
+
+  // Tính toán số thứ tự Sequence mục tiêu (luôn >= 1)
+  const computedSequence = useMemo(() => {
+    const list = existingCues || [];
+    if (list.length === 0) return 1;
+
+    if (placementMode === "start") return 1;
+    if (placementMode === "end") return list.length + 1;
+
+    const targetIdx = list.findIndex((c) => c.id === targetCueId);
+    if (targetIdx === -1) {
+      return list.length + 1;
+    }
+
+    if (placementMode === "after") {
+      return targetIdx + 2; // Ví dụ sau câu index 0 (câu #1) thì thành sequence 2
+    }
+    if (placementMode === "before") {
+      return targetIdx + 1; // Ví dụ trước câu index 0 (câu #1) thì thành sequence 1
+    }
+
+    return list.length + 1;
+  }, [existingCues, placementMode, targetCueId]);
+
+  // Hàm tự động căn chỉnh mốc thời gian theo câu được chọn
+  const syncTimestampWithTargetCue = (cueId: string, mode: "after" | "before") => {
+    const targetCue = existingCues?.find((c) => c.id === cueId);
+    if (!targetCue) return;
+
+    if (mode === "after") {
+      const startSec = targetCue.endTime;
+      const endSec = startSec + 3;
+      setStartTimeInput(formatToXX_XX(secondsToTimeSpan(startSec)));
+      setEndTimeInput(formatToXX_XX(secondsToTimeSpan(endSec)));
+    } else if (mode === "before") {
+      const endSec = targetCue.startTime;
+      const startSec = Math.max(0, endSec - 3);
+      setStartTimeInput(formatToXX_XX(secondsToTimeSpan(startSec)));
+      setEndTimeInput(formatToXX_XX(secondsToTimeSpan(endSec)));
+    }
+  };
 
   // Selected speaker
   const [selectedSpeakerLabel, setSelectedSpeakerLabel] = useState(
-    availableSpeakers[0]?.speakerLabel || "spk_0"
+    availableSpeakers[0]?.id || availableSpeakers[0]?.speakerLabel || "spk_0"
   );
 
   // Tokenization results
@@ -240,9 +316,9 @@ export function CreateSegmentKuromojiModal({
       }
 
       const chosenSpeaker =
-        availableSpeakers.find((s) => s.speakerLabel === selectedSpeakerLabel) || {
+        availableSpeakers.find((s) => s.id === selectedSpeakerLabel || s.speakerLabel === selectedSpeakerLabel) || {
           speakerLabel: selectedSpeakerLabel,
-          id: null,
+          id: selectedSpeakerLabel,
           name: null,
           japaneseName: null,
           themeColor: "#5B8267",
@@ -259,7 +335,8 @@ export function CreateSegmentKuromojiModal({
         transcriptItems: finalItems,
         bunsetsus: finalBunsetsus,
         learningUnits: finalLearningUnits,
-        insertAfterId,
+        sequence: computedSequence,
+        insertAfterId: placementMode === "after" ? targetCueId : undefined,
       });
 
       onClose();
@@ -313,6 +390,117 @@ export function CreateSegmentKuromojiModal({
             </div>
           )}
 
+          {/* ── Sequence & Placement Card ── */}
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#111822] border border-slate-200/90 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <ListOrdered className="w-4 h-4 text-[#5B8267]" />
+                <span>Vị trí số thứ tự phân đoạn (Sequence)</span>
+              </label>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">Số thứ tự tạo mới:</span>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#88be96] border border-[#5B8267]/30">
+                  Sequence #{computedSequence}
+                </span>
+                {existingCues && existingCues.length > 0 && (
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    / tổng {existingCues.length + 1}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {existingCues && existingCues.length > 0 ? (
+              <div className="space-y-2.5">
+                {/* Placement Mode Tabs */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-white dark:bg-[#0a1016] border border-slate-200 dark:border-slate-800 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPlacementMode("end")}
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "end"
+                        ? "bg-[#5B8267] text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      }`}
+                  >
+                    Ở cuối danh sách
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlacementMode("after");
+                      if (targetCueId) syncTimestampWithTargetCue(targetCueId, "after");
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "after"
+                        ? "bg-[#5B8267] text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      }`}
+                  >
+                    Đứng sau câu...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlacementMode("before");
+                      if (targetCueId) syncTimestampWithTargetCue(targetCueId, "before");
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "before"
+                        ? "bg-[#5B8267] text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      }`}
+                  >
+                    Đứng trước câu...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlacementMode("start");
+                      setStartTimeInput("00:00");
+                      setEndTimeInput("00:03");
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "start"
+                        ? "bg-[#5B8267] text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      }`}
+                  >
+                    Ở đầu câu (#1)
+                  </button>
+                </div>
+
+                {/* Target Cue Dropdown if "after" or "before" */}
+                {(placementMode === "after" || placementMode === "before") && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                      {placementMode === "after" ? "Đứng sau phân đoạn:" : "Đứng trước phân đoạn:"}
+                    </label>
+                    <select
+                      value={targetCueId}
+                      onChange={(e) => {
+                        const newId = e.target.value;
+                        setTargetCueId(newId);
+                        syncTimestampWithTargetCue(newId, placementMode);
+                      }}
+                      className="flex-1 px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-[#0a1016] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267] truncate"
+                    >
+                      {existingCues.map((c, idx) => {
+                        const startStr = formatToXX_XX(c.startTime);
+                        const endStr = formatToXX_XX(c.endTime);
+                        return (
+                          <option key={c.id} value={c.id}>
+                            #{idx + 1} [{startStr} → {endStr}]: {c.japaneseText}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                Video hiện chưa có câu thoại nào. Phân đoạn này sẽ được đặt làm câu đầu tiên (Sequence #1).
+              </p>
+            )}
+          </div>
+
           {/* Time & Speaker Row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -358,12 +546,14 @@ export function CreateSegmentKuromojiModal({
                   onChange={(e) => setSelectedSpeakerLabel(e.target.value)}
                   className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
                 >
-                  {availableSpeakers.map((spk) => (
-                    <option key={spk.speakerLabel} value={spk.speakerLabel}>
-                      {spk.speakerLabel} {spk.name ? `(${spk.name})` : ""}
-                    </option>
-                  ))}
-                  <option value="spk_new">+ Thêm người nói mới</option>
+                  {availableSpeakers.map((spk) => {
+                    const val = spk.id || spk.speakerLabel;
+                    return (
+                      <option key={val} value={val}>
+                        {spk.name || spk.speakerLabel} {spk.japaneseName ? `(${spk.japaneseName})` : ""}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>

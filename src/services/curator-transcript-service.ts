@@ -10,7 +10,9 @@ import {
   CreateTranscriptSegmentRequest,
 } from "@/types/curator-transcript";
 import mockTranscriptsData from "@/data/mock-transcripts.json";
-import { videoApi } from "@/api";
+import { videoApi, speakerApi } from "@/api";
+
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 // ============================================================================
 // CONFIGURATION: Sử dụng Backend API thực tế
@@ -123,6 +125,17 @@ export async function fetchVideoTranscriptDetail(
       }
     } catch (err) {
       console.warn("[curator-transcript-service] API error, falling back to mock:", err);
+      if (videoId && videoId !== "v1" && videoId !== "vid-01") {
+        return {
+          items: [],
+          pageNumber,
+          pageSize,
+          totalCount: 0,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        };
+      }
     }
   }
 
@@ -225,37 +238,81 @@ export async function updateSegmentContent(
     transcriptItems?: TranscriptItem[];
     bunsetsus?: TranscriptBunsetsu[];
     learningUnits?: TranscriptLearningUnit[];
+    videoId?: string;
+    speakerId?: string;
+    startTime?: string;
+    endTime?: string;
+    sequence?: number;
   }
 ): Promise<boolean> {
   const line = runtimeTranscriptItems.find((item) => item.id === lineId);
-  if (!line) return false;
+  if (line) {
+    line.text = updates.text;
 
-  line.text = updates.text;
+    if (updates.subtitleText !== undefined) {
+      if (line.subtitle) {
+        line.subtitle.text = updates.subtitleText;
+      } else {
+        line.subtitle = {
+          id: `sub-${Date.now()}`,
+          sequence: line.sequence,
+          languageCode: "VN",
+          text: updates.subtitleText,
+        };
+      }
+    }
 
-  if (updates.subtitleText !== undefined) {
-    if (line.subtitle) {
-      line.subtitle.text = updates.subtitleText;
-    } else {
-      line.subtitle = {
-        id: `sub-${Date.now()}`,
-        sequence: line.sequence,
-        languageCode: "VN",
-        text: updates.subtitleText,
-      };
+    if (updates.transcriptItems) {
+      line.transcriptItems = updates.transcriptItems;
+    }
+    if (updates.bunsetsus) {
+      line.bunsetsus = updates.bunsetsus;
+    }
+    if (updates.learningUnits) {
+      line.learningUnits = updates.learningUnits;
+    }
+
+    runtimeTranscriptItems = [...runtimeTranscriptItems];
+  }
+
+  // Gọi endpoint PUT /api/videos/{videoId}/transcript/segments/{segmentId} nếu videoId hợp lệ
+  if (USE_REAL_BACKEND_API && updates.videoId && lineId) {
+    try {
+      const itemsPayload: CreateTranscriptItemDto[] = (
+        updates.transcriptItems ||
+        line?.transcriptItems ||
+        []
+      ).map((it, idx) => ({
+        text: it.surface || it.text || "",
+        type:
+          it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、"
+            ? "Punctuation"
+            : "Pronunciation",
+        startTime: it.startTime || line?.startTime || "00:00:00.0000000",
+        endTime: it.endTime || line?.endTime || "00:00:03.0000000",
+        confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+        sequence: it.sequence ?? idx + 1,
+      }));
+
+      await videoApi.updateTranscriptSegment(updates.videoId, lineId, {
+        text: updates.text,
+        startTime: updates.startTime || line?.startTime,
+        endTime: updates.endTime || line?.endTime,
+        speakerId: updates.speakerId || line?.transcriptSpeaker?.id,
+        sequence: updates.sequence ?? line?.sequence,
+        subtitle: updates.subtitleText
+          ? {
+              text: updates.subtitleText,
+              languageCode: "VN",
+            }
+          : undefined,
+        items: itemsPayload.length > 0 ? itemsPayload : undefined,
+      });
+    } catch (err) {
+      console.warn(`[updateSegmentContent] Lỗi khi gọi PUT transcript/segments/${lineId}:`, err);
     }
   }
 
-  if (updates.transcriptItems) {
-    line.transcriptItems = updates.transcriptItems;
-  }
-  if (updates.bunsetsus) {
-    line.bunsetsus = updates.bunsetsus;
-  }
-  if (updates.learningUnits) {
-    line.learningUnits = updates.learningUnits;
-  }
-
-  runtimeTranscriptItems = [...runtimeTranscriptItems];
   return true;
 }
 
@@ -338,11 +395,52 @@ export async function createTranscriptSegment(
         sequence: it.sequence ?? idx + 1,
       }));
 
+      // Phân giải speakerId thực tế từ cơ sở dữ liệu
+      let resolvedSpeakerId = segmentData.transcriptSpeaker?.id;
+      if (!resolvedSpeakerId || !UUID_REGEX.test(resolvedSpeakerId)) {
+        try {
+          const pagedSpeakers = await speakerApi.getSpeakers({ pageSize: 50 });
+          if (pagedSpeakers?.items && pagedSpeakers.items.length > 0) {
+            resolvedSpeakerId = pagedSpeakers.items[0].id;
+          }
+        } catch {
+          // fallback
+        }
+      }
+
+      if (!resolvedSpeakerId || !UUID_REGEX.test(resolvedSpeakerId)) {
+        try {
+          const videoSpeakers = await speakerApi.getVideoSpeakers(segmentData.videoId);
+          if (videoSpeakers && videoSpeakers.length > 0) {
+            resolvedSpeakerId = videoSpeakers[0].id;
+          }
+        } catch {
+          // fallback
+        }
+      }
+
+      if (!resolvedSpeakerId || !UUID_REGEX.test(resolvedSpeakerId)) {
+        try {
+          const createdSpk = await speakerApi.createSpeaker({
+            code: segmentData.transcriptSpeaker?.speakerLabel || "spk_1",
+            name: segmentData.transcriptSpeaker?.name || "Người nói 1",
+            japaneseName: segmentData.transcriptSpeaker?.japaneseName || null,
+            themeColor: segmentData.transcriptSpeaker?.themeColor || "#5B8267",
+          });
+          if (createdSpk?.id) {
+            resolvedSpeakerId = createdSpk.id;
+          }
+        } catch (spkErr) {
+          console.warn("[createTranscriptSegment] Không thể resolve speaker backend:", spkErr);
+        }
+      }
+
+      if (!resolvedSpeakerId || !UUID_REGEX.test(resolvedSpeakerId)) {
+        resolvedSpeakerId = "00000000-0000-0000-0000-000000000000";
+      }
+
       const payload: CreateTranscriptSegmentRequest = {
-        speakerId:
-          segmentData.transcriptSpeaker?.id ||
-          segmentData.transcriptSpeaker?.speakerLabel ||
-          "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+        speakerId: resolvedSpeakerId,
         text: segmentData.text,
         startTime: segmentData.startTime,
         endTime: segmentData.endTime,
