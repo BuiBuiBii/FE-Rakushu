@@ -3,8 +3,10 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, BookOpen, Layers, MessageSquareQuote, ShieldCheck } from "lucide-react";
+import { BookOpen, Layers, MessageSquareQuote, ShieldCheck, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { authApi, clearAuthTokens } from "@/api";
+import { clearStoredUserRole } from "@/lib/role-auth";
 
 export function CuratorHeader() {
   const pathname = usePathname();
@@ -102,14 +104,22 @@ export function CuratorHeader() {
 
           {/* Right: Exit to Learner App & Curator Avatar */}
           <div className="flex items-center gap-3">
-            <Link
-              href="/video_library"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors min-h-[44px]"
-              title="Về giao diện học viên"
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await authApi.logout();
+                } catch {}
+                clearAuthTokens();
+                clearStoredUserRole();
+                window.location.href = "/login";
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors min-h-[44px] cursor-pointer"
+              title="Đăng xuất"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Về giao diện học</span>
-            </Link>
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Đăng xuất</span>
+            </button>
 
             <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
 

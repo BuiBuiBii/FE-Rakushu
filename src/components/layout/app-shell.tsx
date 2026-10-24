@@ -8,46 +8,112 @@ import { getAccessToken, profileApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
 import { ArrowRight, AlertTriangle } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import {
+  UserRole,
+  getStoredUserRole,
+  resolveCurrentUserRole,
+  getRoleDefaultRedirect,
+} from "@/lib/role-auth";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  // 1. Phân hệ Quản trị viên (Admin) và Kiểm định ngôn ngữ (Curator):
-  const isAdminOrCurator = pathname.startsWith("/admin") || pathname.startsWith("/curator");
-
-  // 2. Các trang Xác thực (Auth) & Thiết lập hồ sơ (Onboarding):
-  const isAuthOrOnboardingPage =
+  // 1. Phân loại Route
+  const isAdminRoute = pathname.startsWith("/admin");
+  const isCuratorRoute = pathname.startsWith("/curator");
+  const isAuthPage =
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/verify-email") ||
-    pathname.startsWith("/create-profile") ||
     pathname.startsWith("/reset-password");
+  const isCreateProfilePage = pathname.startsWith("/create-profile");
 
-  const isPublicPage = isAdminOrCurator || isAuthOrOnboardingPage;
-
-  // 3. State kiểm tra xác thực (Bảo đảm Server và Client initial render giống nhau 100%, tránh hydration mismatch)
+  // 2. State xác thực và phân quyền
   const [isMounted, setIsMounted] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authStatus, setAuthStatus] = useState<"checking" | "authorized" | "redirecting">("checking");
+  const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [hasIncompleteProfile, setHasIncompleteProfile] = useState(false);
 
+  // 3. Effect kiểm tra quyền truy cập theo vai trò (RBAC)
   useEffect(() => {
     setIsMounted(true);
-    if (isPublicPage) return;
 
     const token = getAccessToken();
-    if (!token) {
-      setIsAuthenticated(false);
-      router.replace("/login");
-    } else {
-      setIsAuthenticated(true);
-    }
-  }, [pathname, isPublicPage, router]);
 
-  // Kiểm tra trạng thái hồ sơ học viên: nếu chưa hoàn tất (do mất mạng hoặc gián đoạn) thì hiển thị nút quay lại
+    // Trường hợp 1: Người dùng CHƯA ĐĂNG NHẬP
+    if (!token) {
+      if (isAuthPage) {
+        setAuthStatus("authorized");
+        setUserRole(null);
+        return;
+      }
+      // Chưa đăng nhập mà truy cập admin, curator hoặc learner pages -> chuyển về login
+      setAuthStatus("redirecting");
+      router.replace("/login");
+      return;
+    }
+
+    // Trường hợp 2: Người dùng ĐÃ ĐĂNG NHẬP -> Xác định vai trò
+    const enforceRolePermission = async () => {
+      let role = getStoredUserRole();
+      if (!role) {
+        role = await resolveCurrentUserRole();
+      }
+      setUserRole(role);
+
+      // Nếu đã đăng nhập mà vào các trang Auth (/login, /register...) -> Chuyển về đúng phân hệ của vai trò
+      if (isAuthPage) {
+        setAuthStatus("redirecting");
+        const destination = role ? getRoleDefaultRedirect(role) : "/video_library";
+        router.replace(destination);
+        return;
+      }
+
+      // QUYỀN ADMIN: Chỉ được phép ở các route /admin
+      if (role === "admin") {
+        if (!isAdminRoute) {
+          // Admin KHÔNG ĐƯỢC PHÉP vào trang của learner hay curator -> ĐIỀU HƯỚNG VỀ /admin
+          setAuthStatus("redirecting");
+          router.replace("/admin");
+          return;
+        }
+        setAuthStatus("authorized");
+        return;
+      }
+
+      // QUYỀN CURATOR: Chỉ được phép ở các route /curator
+      if (role === "curator") {
+        if (!isCuratorRoute) {
+          // Curator KHÔNG ĐƯỢC PHÉP vào trang của learner hay admin -> ĐIỀU HƯỚNG VỀ /curator/videos
+          setAuthStatus("redirecting");
+          router.replace("/curator/videos");
+          return;
+        }
+        setAuthStatus("authorized");
+        return;
+      }
+
+      // QUYỀN LEARNER (hoặc người học thông thường):
+      if (role === "learner" || !role) {
+        if (isAdminRoute || isCuratorRoute) {
+          // Learner KHÔNG ĐƯỢC PHÉP vào admin hoặc curator -> ĐIỀU HƯỚNG VỀ /video_library
+          setAuthStatus("redirecting");
+          router.replace("/video_library");
+          return;
+        }
+        setAuthStatus("authorized");
+        return;
+      }
+    };
+
+    enforceRolePermission();
+  }, [pathname, isAuthPage, isAdminRoute, isCuratorRoute, router]);
+
+  // Kiểm tra trạng thái hồ sơ học viên (chỉ áp dụng cho Learner đã đăng nhập)
   useEffect(() => {
-    if (isPublicPage || !isAuthenticated) return;
+    if (authStatus !== "authorized" || userRole !== "learner" || isCreateProfilePage) return;
 
     let isSubscribed = true;
 
@@ -74,10 +140,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       isSubscribed = false;
       window.removeEventListener("rakushu_profile_updated", handleProfileUpdated);
     };
-  }, [isAuthenticated, isPublicPage, pathname]);
+  }, [authStatus, userRole, isCreateProfilePage, pathname]);
 
-  // Phân hệ Quản trị viên & Curator
-  if (isAdminOrCurator) {
+  // Chưa mount hoặc đang xác thực / chuyển hướng -> Hiển thị màn hình chờ bảo vệ
+  if (!isMounted || authStatus !== "authorized") {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-white dark:bg-slate-950 text-xs font-semibold text-slate-400 gap-2.5 select-none">
+        <span className="w-5 h-5 border-2 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
+        <span>Đang kiểm tra quyền truy cập...</span>
+      </div>
+    );
+  }
+
+  // 1. Phân hệ Quản trị viên (Admin)
+  if (isAdminRoute && userRole === "admin") {
     return (
       <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {children}
@@ -86,18 +162,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Các trang Xác thực (Auth)
-  if (isAuthOrOnboardingPage) {
-    if (pathname.startsWith("/create-profile")) {
-      return (
-        <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-          <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
-            {children}
-          </main>
-          <ThemeToggle />
-        </div>
-      );
-    }
+  // 2. Phân hệ Kiểm định ngôn ngữ (Curator)
+  if (isCuratorRoute && userRole === "curator") {
+    return (
+      <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        {children}
+        <ThemeToggle />
+      </div>
+    );
+  }
+
+  // 3. Các trang Xác thực (Auth)
+  if (isAuthPage) {
     return (
       <div className="min-h-screen w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {children}
@@ -105,12 +181,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Nếu chưa đăng nhập hoặc chưa mount trên client đối với các trang học viên -> Hiển thị màn hình chờ
-  if (!isPublicPage && (!isMounted || !isAuthenticated)) {
+  // 4. Trang tạo hồ sơ học viên (Onboarding)
+  if (isCreateProfilePage) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-white dark:bg-slate-950 text-xs font-semibold text-slate-400">
-        <span className="w-4 h-4 border-2 border-[#5B8267] border-t-transparent rounded-full animate-spin mr-2" />
-        <span>Đang kiểm tra đăng nhập...</span>
+      <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
+          {children}
+        </main>
+        <ThemeToggle />
       </div>
     );
   }
