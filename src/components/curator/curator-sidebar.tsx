@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   MessageSquareQuote,
   TrendingUp,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
@@ -36,6 +37,14 @@ export function CuratorSidebar() {
       isActive:
         pathname.startsWith("/curator/videos") ||
         pathname.startsWith("/curator/studio"),
+    },
+    {
+      id: "speakers",
+      label: "Người nói & Nhân vật",
+      shortLabel: "Nhân vật",
+      href: "/curator/speakers",
+      icon: Users,
+      isActive: pathname.startsWith("/curator/speakers"),
     },
     {
       id: "reports",
