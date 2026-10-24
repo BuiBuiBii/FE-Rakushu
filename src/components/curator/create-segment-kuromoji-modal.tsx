@@ -417,11 +417,10 @@ export function CreateSegmentKuromojiModal({
                   <button
                     type="button"
                     onClick={() => setPlacementMode("end")}
-                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${
-                      placementMode === "end"
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "end"
                         ? "bg-[#5B8267] text-white shadow-xs"
                         : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                    }`}
+                      }`}
                   >
                     Ở cuối danh sách
                   </button>
@@ -431,11 +430,10 @@ export function CreateSegmentKuromojiModal({
                       setPlacementMode("after");
                       if (targetCueId) syncTimestampWithTargetCue(targetCueId, "after");
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${
-                      placementMode === "after"
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "after"
                         ? "bg-[#5B8267] text-white shadow-xs"
                         : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                    }`}
+                      }`}
                   >
                     Đứng sau câu...
                   </button>
@@ -445,11 +443,10 @@ export function CreateSegmentKuromojiModal({
                       setPlacementMode("before");
                       if (targetCueId) syncTimestampWithTargetCue(targetCueId, "before");
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${
-                      placementMode === "before"
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "before"
                         ? "bg-[#5B8267] text-white shadow-xs"
                         : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                    }`}
+                      }`}
                   >
                     Đứng trước câu...
                   </button>
@@ -460,11 +457,10 @@ export function CreateSegmentKuromojiModal({
                       setStartTimeInput("00:00");
                       setEndTimeInput("00:03");
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${
-                      placementMode === "start"
+                    className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "start"
                         ? "bg-[#5B8267] text-white shadow-xs"
                         : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                    }`}
+                      }`}
                   >
                     Ở đầu câu (#1)
                   </button>

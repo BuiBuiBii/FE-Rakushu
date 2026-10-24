@@ -294,7 +294,14 @@ export function CuratorTranscriptDetailView({
   }) => {
     if (!editingSegmentLine) return;
     try {
-      await updateSegmentContent(editingSegmentLine.id, updatedData);
+      await updateSegmentContent(editingSegmentLine.id, {
+        ...updatedData,
+        videoId,
+        speakerId: editingSegmentLine.transcriptSpeaker?.id || undefined,
+        startTime: editingSegmentLine.startTime,
+        endTime: editingSegmentLine.endTime,
+        sequence: editingSegmentLine.sequence,
+      });
       setItems((prev) =>
         prev.map((it) =>
           it.id === editingSegmentLine.id
@@ -884,6 +891,52 @@ export function CuratorTranscriptDetailView({
                 </div>
               );
             })}
+
+            {/* Thanh phân trang Segment List */}
+            {filteredItems.length > 0 && (
+              <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-1.5 flex-wrap text-xs select-none">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Trang <span className="font-mono font-bold text-slate-700 dark:text-slate-200">{pageNumber}</span> / <span className="font-mono font-bold text-slate-700 dark:text-slate-200">{responseMeta?.totalPages || 1}</span> ({responseMeta?.totalCount || items.length} câu)
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={pageNumber <= 1}
+                    onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+                    className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1c2630] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    title="Trang trước"
+                    aria-label="Trang trước"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="font-mono px-2 py-0.5 rounded-md bg-[#5B8267]/15 text-[#5B8267] font-bold text-xs border border-[#5B8267]/30">
+                    {pageNumber}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={responseMeta ? (!responseMeta.hasNextPage && pageNumber >= (responseMeta.totalPages ?? 1)) : (pageNumber >= Math.max(1, Math.ceil(items.length / pageSize)))}
+                    onClick={() => setPageNumber((p) => p + 1)}
+                    className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1c2630] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    title="Trang sau"
+                    aria-label="Trang sau"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setPageNumber(1);
+                    }}
+                    className="ml-1 px-1.5 py-0.5 rounded-md bg-white dark:bg-[#1c2630] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-mono cursor-pointer"
+                  >
+                    <option value={10}>10/trang</option>
+                    <option value={20}>20/trang</option>
+                    <option value={50}>50/trang</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ── RIGHT COLUMN: Selected Segment Detail Panel (~62% width) ── */}

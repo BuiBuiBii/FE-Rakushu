@@ -201,3 +201,30 @@ export interface CreateTranscriptSegmentRequest {
   sequence?: number;
 }
 
+/**
+ * Request body for endpoint: PUT /api/videos/{videoId}/transcript/segments/{segmentId}
+ * Updates an existing transcript segment. Automatically reorders sequences if segment position changes.
+ */
+export interface UpdateSegmentRequest {
+  speakerId?: string | null;
+  text?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  subtitle?: CreateTranscriptSubtitleDto | null;
+  items?: CreateTranscriptItemDto[] | null;
+  sequence?: number | null;
+}
+
+/**
+ * Paginated list of TranscriptSegmentDetailDto
+ */
+export interface TranscriptSegmentDetailDtoPaginatedList {
+  items: TranscriptSegmentDetailDto[] | null;
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+

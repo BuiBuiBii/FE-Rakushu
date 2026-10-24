@@ -11,6 +11,7 @@ import {
   TranscriptDetailResponse,
   TranscriptSegmentDetailDto,
   CreateTranscriptSegmentRequest,
+  UpdateSegmentRequest,
 } from "@/types/curator-transcript";
 import { TranscriptSegmentBasicDtoPaginatedList } from "@/types/learner-transcript";
 
@@ -213,6 +214,23 @@ export const videoApi = {
     await axiosClient.delete(
       `/api/videos/${videoId}/transcript/segments/${segmentId}`
     );
+  },
+
+  /**
+   * 14. PUT /api/videos/{videoId}/transcript/segments/{segmentId} (Curator)
+   * Updates an existing transcript segment. Automatically reorders sequences if segment position changes.
+   */
+  updateTranscriptSegment: async (
+    videoId: string,
+    segmentId: string,
+    data: UpdateSegmentRequest
+  ): Promise<TranscriptSegmentDetailDto> => {
+    const response = await axiosClient.put<any>(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}`,
+      data
+    );
+    const resData = response.data?.data || response.data;
+    return resData as TranscriptSegmentDetailDto;
   },
 };
 

@@ -945,6 +945,43 @@ function CuratorStudioWorkspaceContent() {
       safeUpdateVideoStatus(video?.id || videoId, targetStatusName).catch((err) =>
         console.warn("Lỗi đồng bộ trạng thái video lên backend:", err)
       );
+
+      try {
+        const segmentId = updatedCue.originalSegment?.id || updatedCue.id;
+        const itemsPayload: CreateTranscriptItemDto[] = (updatedCue.transcriptItems || []).map((it, idx) => ({
+          text: it.surface || it.text || "",
+          type:
+            it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、"
+              ? "Punctuation"
+              : "Pronunciation",
+          startTime: it.startTime || secondsToTimeSpan(updatedCue.startTime),
+          endTime: it.endTime || secondsToTimeSpan(updatedCue.endTime),
+          confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+          sequence: it.sequence ?? idx + 1,
+        }));
+
+        videoApi
+          .updateTranscriptSegment(videoId, segmentId, {
+            text: updatedCue.japaneseText,
+            subtitle: updatedCue.vietnameseMeaning
+              ? {
+                  text: updatedCue.vietnameseMeaning,
+                  languageCode: "VN",
+                }
+              : null,
+            items: itemsPayload.length > 0 ? itemsPayload : undefined,
+            speakerId:
+              updatedCue.speakerId && UUID_REGEX.test(updatedCue.speakerId)
+                ? updatedCue.speakerId
+                : undefined,
+            startTime: secondsToTimeSpan(updatedCue.startTime),
+            endTime: secondsToTimeSpan(updatedCue.endTime),
+            sequence: updatedCue.originalSegment?.sequence || stepEditingCueIndex,
+          })
+          .catch((err) => console.warn("[handleSaveStepEditCue] Lỗi gọi PUT segment:", err));
+      } catch (putErr) {
+        console.warn("[handleSaveStepEditCue] Không thể gọi PUT segment:", putErr);
+      }
     }
 
     if (check.isFullyComplete) {
@@ -1270,6 +1307,47 @@ function CuratorStudioWorkspaceContent() {
 
     setEditingKuromojiCue(null);
     setHasUnsavedChanges(true);
+
+    if (videoId && videoId !== "v1" && videoId !== "vid-01") {
+      try {
+        const targetCue = cues.find((c) => c.id === cueId);
+        const segmentId = targetCue?.originalSegment?.id || cueId;
+        const itemsPayload: CreateTranscriptItemDto[] = (updatedData.transcriptItems || []).map((it, idx) => ({
+          text: it.surface || it.text || "",
+          type:
+            it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、"
+              ? "Punctuation"
+              : "Pronunciation",
+          startTime: it.startTime || secondsToTimeSpan(targetCue?.startTime ?? 0),
+          endTime: it.endTime || secondsToTimeSpan(targetCue?.endTime ?? 0),
+          confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+          sequence: it.sequence ?? idx + 1,
+        }));
+
+        videoApi
+          .updateTranscriptSegment(videoId, segmentId, {
+            text: updatedData.text,
+            subtitle: updatedData.subtitleText
+              ? {
+                  text: updatedData.subtitleText,
+                  languageCode: "VN",
+                }
+              : null,
+            items: itemsPayload.length > 0 ? itemsPayload : undefined,
+            speakerId:
+              targetCue?.speakerId && UUID_REGEX.test(targetCue.speakerId)
+                ? targetCue.speakerId
+                : undefined,
+            startTime: secondsToTimeSpan(targetCue?.startTime ?? 0),
+            endTime: secondsToTimeSpan(targetCue?.endTime ?? 0),
+            sequence: targetCue?.originalSegment?.sequence,
+          })
+          .catch((err) => console.warn("[handleSaveKuromojiModal] Lỗi gọi PUT segment:", err));
+      } catch (putErr) {
+        console.warn("[handleSaveKuromojiModal] Không thể gọi PUT segment:", putErr);
+      }
+    }
+
     showToast("✓ Đã cập nhật phân tích Kuromoji và bản dịch phụ đề!");
   };
 
@@ -1392,8 +1470,8 @@ function CuratorStudioWorkspaceContent() {
       newSegmentData.sequence && newSegmentData.sequence > 0
         ? newSegmentData.sequence
         : createInsertAfterSequence !== undefined && createInsertAfterSequence > 0
-        ? createInsertAfterSequence + 1
-        : Math.max(1, cues.length + 1);
+          ? createInsertAfterSequence + 1
+          : Math.max(1, cues.length + 1);
 
     // 3. Gọi endpoint POST /api/videos/{videoId}/transcript/segments nếu đang ở video thực
     let createdBackendSegment: TranscriptSegmentDetailDto | null = null;

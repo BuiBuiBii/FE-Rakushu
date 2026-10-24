@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Subtitles,
   Bookmark,
@@ -10,6 +10,8 @@ import {
   User,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   AlertTriangle,
   Pin,
   Clock,
@@ -156,6 +158,38 @@ export function CueStudioList({
   onToggleFilterLearningUnits,
   onResetFilters,
 }: CueStudioListProps) {
+  // ─── Pagination State ───────────────────────────────────────────────────────
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+
+  const totalItems = filteredCues.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+  // Tự động lùi trang nếu trang hiện tại vượt quá tổng số trang sau khi lọc
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
+
+  // Tự động chuyển đến trang chứa activeCue khi video đang chạy hoặc khi người dùng click
+  useEffect(() => {
+    if (!activeCueId) return;
+    const activeIndex = filteredCues.findIndex((c) => c.id === activeCueId);
+    if (activeIndex !== -1) {
+      const targetPage = Math.floor(activeIndex / pageSize) + 1;
+      if (targetPage !== currentPage) {
+        setCurrentPage(targetPage);
+      }
+    }
+  }, [activeCueId, filteredCues, pageSize, currentPage]);
+
+  const startIndex = (currentPage - 1) * pageSize;
+  const endIndex = Math.min(totalItems, startIndex + pageSize);
+  const paginatedCues = useMemo(() => {
+    return filteredCues.slice(startIndex, endIndex);
+  }, [filteredCues, startIndex, endIndex]);
+
   return (
     <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
       {/* Khung Header */}
@@ -242,7 +276,9 @@ export function CueStudioList({
             </button>
           </div>
         ) : (
-          filteredCues.map((cue, index) => {
+          paginatedCues.map((cue, index) => {
+            const absoluteIndex = startIndex + index;
+            const cueSequenceNum = (cue as any).originalSegment?.sequence || absoluteIndex + 1;
             const isActive = cue.id === activeCueId;
             const isEditing = cue.id === editingCueId;
             const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
@@ -283,7 +319,7 @@ export function CueStudioList({
                 <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800/80 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[11px] font-bold text-slate-400">
-                      #{index + 1}
+                      #{cueSequenceNum}
                     </span>
                     <button
                       type="button"
@@ -617,7 +653,7 @@ export function CueStudioList({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onEditKuromojiCue(cue, index + 1);
+                        onEditKuromojiCue(cue, cueSequenceNum);
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer min-h-[36px]"
                       title="Chỉnh sửa cú pháp câu với Kuromoji Tokenizer & Furigana"
@@ -631,7 +667,7 @@ export function CueStudioList({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onInsertAfter(cue.id, index + 1);
+                        onInsertAfter(cue.id, cueSequenceNum);
                       }}
                       className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[36px]"
                       title="Chèn thêm câu thoại mới ngay sau câu này"
@@ -659,6 +695,99 @@ export function CueStudioList({
           })
         )}
       </div>
+
+      {/* ── Footer Phân trang Segment (Tránh kéo dài vô tận) ── */}
+      {totalItems > 0 && (
+        <div className="px-3 py-2.5 sm:px-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111822]/80 shrink-0 flex items-center justify-between gap-2 flex-wrap text-xs select-none">
+          {/* Thông tin số lượng */}
+          <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+            <span>Hiển thị</span>
+            <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
+              {startIndex + 1}–{endIndex}
+            </span>
+            <span>/</span>
+            <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
+              {totalItems}
+            </span>
+            <span className="hidden sm:inline">câu</span>
+          </div>
+
+          {/* Điều hướng trang & nút số */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1c2630] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              title="Trang trước"
+              aria-label="Trang trước"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Các số trang */}
+            <div className="flex items-center gap-1">
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter((p) => {
+                  if (totalPages <= 5) return true;
+                  return p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1;
+                })
+                .map((p, idx, arr) => {
+                  const prev = arr[idx - 1];
+                  const showEllipsis = prev && p - prev > 1;
+                  return (
+                    <React.Fragment key={p}>
+                      {showEllipsis && (
+                        <span className="px-1 text-slate-400 font-mono text-[11px]">...</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage(p)}
+                        className={`min-w-[26px] h-[26px] px-1.5 rounded-lg text-xs font-mono font-semibold transition-all ${
+                          p === currentPage
+                            ? "bg-[#5B8267] text-white shadow-2xs font-bold"
+                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+            </div>
+
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1c2630] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              title="Trang sau"
+              aria-label="Trang sau"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Chọn số câu / trang */}
+          <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="hidden sm:inline">Mỗi trang:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                const nextSize = Number(e.target.value);
+                setPageSize(nextSize);
+                setCurrentPage(1);
+              }}
+              className="px-2 py-1 rounded-lg bg-white dark:bg-[#1c2630] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
+            >
+              <option value={5}>5 câu</option>
+              <option value={10}>10 câu</option>
+              <option value={20}>20 câu</option>
+              <option value={50}>50 câu</option>
+            </select>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
