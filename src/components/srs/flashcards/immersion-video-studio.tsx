@@ -134,7 +134,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [isPlaying]);
 
   return (
-    <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col justify-between space-y-4 min-h-[750px]">
+    <div className="flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col space-y-4">
       {/* 1. Word Header (Centered) */}
       <div className="text-center space-y-1">
         <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
@@ -308,7 +308,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
 
         {/* Video Canvas Scene */}
-        <div className="relative w-full aspect-video max-h-[440px] bg-black overflow-hidden flex items-center justify-center">
+        <div className="relative w-full aspect-video bg-black overflow-hidden flex items-center justify-center">
           <img
             src={activeClip.videoThumbnail}
             alt={card.word}

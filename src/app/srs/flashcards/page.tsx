@@ -148,7 +148,7 @@ function SrsFlashcardsContent() {
   return (
     <div className="flex flex-col min-h-screen bg-slate-100/70 dark:bg-slate-950 font-sans">
       {/* 0. Top Bar: Back to SRS Hub & Mode Switch */}
-      <header className="px-4 sm:px-6 lg:px-8 py-2.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between z-20">
+      <header className="w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 z-20 sticky top-0"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
             href="/srs"
@@ -199,10 +199,10 @@ function SrsFlashcardsContent() {
             <span>Chuyển sang làm Quiz</span>
           </Link>
         </div>
-      </header>
+      </div></header>
 
       {/* 1. Main 2-Column Content Studio */}
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col lg:flex-row gap-5 items-stretch">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col lg:flex-row gap-5 items-start">
         {/* Left Column: Cards Sidebar */}
         <FlashcardDeckSidebar
           cards={filteredCards}
