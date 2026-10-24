@@ -443,8 +443,38 @@ function SrsQuizContent() {
       const correctA = result.correctAnswers || 0;
       const accRate = Math.round((correctA / (totalQ || 1)) * 100);
 
+      // Tính toán số lượng từ CẦN ÔN thực sự có trong đề thi này
+      let knownDueIds: string[] = [];
+      const dueWordsParam = searchParams.get("dueWords")?.split(",").filter(Boolean);
+      if (dueWordsParam && dueWordsParam.length > 0) {
+        knownDueIds.push(...dueWordsParam);
+      }
+      if (typeof window !== "undefined") {
+        try {
+          const rawSessionDue = sessionStorage.getItem("srs_current_quiz_due_ids");
+          if (rawSessionDue) {
+            const parsed = JSON.parse(rawSessionDue);
+            if (Array.isArray(parsed)) knownDueIds.push(...parsed);
+          }
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const rawBase = localStorage.getItem(`srs_daily_baseline_${todayStr}`);
+          if (rawBase) {
+            const parsed = JSON.parse(rawBase);
+            if (Array.isArray(parsed?.dueCardIds)) knownDueIds.push(...parsed.dueCardIds);
+          }
+        } catch {}
+      }
+      knownDueIds = Array.from(new Set(knownDueIds));
+
+      const actualCardIds = quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
+      const dueCardIdsInQuiz = actualCardIds.filter((cId) =>
+        knownDueIds.some((did) => did === cId)
+      );
+      const dueCountInQuiz = dueCardIdsInQuiz.length;
+
       setSessionResult({
         totalQuestions: totalQ,
+        dueReviewedCount: dueCountInQuiz,
         correctCount: correctA,
         accuracyRate: accRate,
         xpEarned: correctA * 25 + 20,
@@ -454,7 +484,6 @@ function SrsQuizContent() {
 
       if (typeof window !== "undefined") {
         // Thu thập chính xác ID các thẻ đã ôn và kết quả đúng/sai từng từ
-        const actualCardIds = quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
         const correctCardIds: string[] = [];
         const wrongCardIds: string[] = [];
 
@@ -473,6 +502,7 @@ function SrsQuizContent() {
           const dailyKey = `srs_daily_stats_${todayStr}`;
           let currentDailyTotal = totalQ;
           let prevCardIds: string[] = [];
+          let prevDueCardIds: string[] = [];
           let prevCorrectIds: string[] = [];
           let prevWrongIds: string[] = [];
 
@@ -481,11 +511,13 @@ function SrsQuizContent() {
             const parsedDaily = JSON.parse(rawDaily);
             currentDailyTotal = (parsedDaily?.reviewed || 0) + totalQ;
             prevCardIds = Array.isArray(parsedDaily?.reviewedCardIds) ? parsedDaily.reviewedCardIds : [];
+            prevDueCardIds = Array.isArray(parsedDaily?.dueReviewedCardIds) ? parsedDaily.dueReviewedCardIds : [];
             prevCorrectIds = Array.isArray(parsedDaily?.correctCardIds) ? parsedDaily.correctCardIds : [];
             prevWrongIds = Array.isArray(parsedDaily?.wrongCardIds) ? parsedDaily.wrongCardIds : [];
           }
 
           const allReviewedCardIds = Array.from(new Set([...prevCardIds, ...actualCardIds]));
+          const allDueReviewedCardIds = Array.from(new Set([...prevDueCardIds, ...dueCardIdsInQuiz]));
           const allCorrectIds = Array.from(new Set([...prevCorrectIds, ...correctCardIds]));
           const allWrongIds = Array.from(new Set([...prevWrongIds, ...wrongCardIds]));
 
@@ -494,6 +526,8 @@ function SrsQuizContent() {
             JSON.stringify({
               date: todayStr,
               reviewed: currentDailyTotal,
+              dueReviewed: allDueReviewedCardIds.length,
+              dueReviewedCardIds: allDueReviewedCardIds,
               reviewedCardIds: allReviewedCardIds,
               correctCardIds: allCorrectIds,
               wrongCardIds: allWrongIds,
@@ -509,6 +543,8 @@ function SrsQuizContent() {
           "srs_last_quiz_completed",
           JSON.stringify({
             reviewed: totalQ,
+            dueReviewed: dueCountInQuiz,
+            dueReviewedCardIds: dueCardIdsInQuiz,
             correct: correctA,
             accuracy: accRate,
             solidified: updatedQuestions.filter((u) => u.isCorrect).length,
