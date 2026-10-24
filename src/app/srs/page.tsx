@@ -325,17 +325,12 @@ export default function SrsUnifiedHubPage() {
 
       setWords(mappedWords);
 
-      // Mặc định chọn trước các từ đến hạn, nếu không có từ đến hạn thì chuyển sang tab "all" và không ép chọn toàn bộ
-      const initialSelected = mappedWords
-        .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
-        .map((w) => w.id);
-      if (initialSelected.length > 0) {
-        setSelectedWordIds(initialSelected);
-        setActiveTab("due");
-      } else {
-        setSelectedWordIds([]);
-        setActiveTab("all");
-      }
+      // Không tự động chọn sẵn từ vựng khi mới vào trang (để selectedWordIds = [])
+      setSelectedWordIds([]);
+      const hasDue = mappedWords.some(
+        (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
+      );
+      setActiveTab(hasDue ? "due" : "all");
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
       setLoadError(
@@ -345,11 +340,11 @@ export default function SrsUnifiedHubPage() {
       );
       // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
       setWords(MOCK_SAVED_SRS_WORDS);
-      const mockDue = MOCK_SAVED_SRS_WORDS.filter(
+      const mockHasDue = MOCK_SAVED_SRS_WORDS.some(
         (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-      ).map((w) => w.id);
-      setSelectedWordIds(mockDue.length > 0 ? mockDue : []);
-      setActiveTab(mockDue.length > 0 ? "due" : "all");
+      );
+      setSelectedWordIds([]);
+      setActiveTab(mockHasDue ? "due" : "all");
     } finally {
       setIsLoading(false);
     }
@@ -654,7 +649,7 @@ export default function SrsUnifiedHubPage() {
               </span>
             </div>
             <p className="text-[11px] text-amber-700/90 dark:text-amber-400/90 mt-1">
-              Đến hạn ôn tập theo thuật toán SM-2
+              Đến lịch cần ôn hôm nay để tránh bị quên
             </p>
           </div>
 
@@ -783,9 +778,6 @@ export default function SrsUnifiedHubPage() {
                 </h3>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {words.length} từ vựng
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
-                  Đã chọn: {selectedWordIds.length} từ
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1084,8 +1076,8 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
-      {/* ── Floating Action Bar (Luôn bám ở đáy màn hình theo dõi quá trình cuộn, không cần lướt xuống cuối) ── */}
-      {words.length > 0 && (
+      {/* ── Floating Action Bar (Chỉ hiện lên khi người dùng đã chọn từ vựng, bám theo cuộn trang) ── */}
+      {selectedWordIds.length > 0 && (
         <div className="fixed bottom-3 sm:bottom-4 left-3 right-3 md:left-[96px] md:right-6 lg:left-[112px] lg:right-8 xl:left-[120px] xl:right-10 z-40 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/15 dark:shadow-black/60 ring-1 ring-slate-900/5 dark:ring-white/10">
             <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -1093,11 +1085,18 @@ export default function SrsUnifiedHubPage() {
                 {selectedWordIds.length}
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                  {selectedWordIds.length > 0
-                    ? `Đã chọn ${selectedWordIds.length} từ vựng để bắt đầu học`
-                    : "Chưa chọn từ cụ thể (Hệ thống sẽ lấy mặc định các từ đến hạn)"}
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                    Đã chọn {selectedWordIds.length} từ vựng để bắt đầu học
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedWordIds([])}
+                    className="text-xs text-slate-500 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400 underline underline-offset-2 transition-colors cursor-pointer shrink-0 ml-1"
+                  >
+                    Bỏ chọn
+                  </button>
+                </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                   Bấm chọn 1 trong 2 phương thức ôn tập để bắt đầu ngay:
                 </p>
@@ -1111,7 +1110,7 @@ export default function SrsUnifiedHubPage() {
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
               >
                 <BookOpen className="w-4 h-4 text-[#5B8267]" />
-                <span>Ôn Flashcard ({activeCount})</span>
+                <span>Ôn Flashcard ({selectedWordIds.length})</span>
               </button>
 
               <button
@@ -1120,7 +1119,7 @@ export default function SrsUnifiedHubPage() {
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               >
                 <BrainCircuit className="w-4 h-4" />
-                <span>Làm bài Quiz ({activeCount})</span>
+                <span>Làm bài Quiz ({selectedWordIds.length})</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
