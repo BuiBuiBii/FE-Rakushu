@@ -88,7 +88,7 @@ export interface CurationStepCheckResult {
  *  - Bước 3: Bản dịch tiếng Việt (có nội dung tiếng Việt)
  *  - Bước 4: Nhân vật (đã gán nhân vật luyện nói)
  */
-export function evaluateVideoStepCompletion(
+function evaluateVideoStepCompletion(
   video: StudioVideo | null,
   cues: SubtitleCue[]
 ): CurationStepCheckResult {
