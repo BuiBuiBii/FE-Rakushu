@@ -14,7 +14,6 @@ import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
-import { getQuizQuestionsForWordIds } from "@/services/srs-quiz-data";
 import toast from "react-hot-toast";
 import {
   ArrowRight,
@@ -28,7 +27,6 @@ import {
   Sparkles,
   Clock,
   WifiOff,
-  Play,
   ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -81,7 +79,6 @@ export interface ParsedQuizError {
   technicalDetail: string;
   type: "timeout" | "network" | "server" | "auth" | "eligibility" | "unknown";
   canRetry: boolean;
-  canFallback: boolean;
 }
 
 /**
@@ -114,11 +111,10 @@ function parseQuizApiError(err: any): ParsedQuizError {
       message:
         "Hệ thống đã đợi hơn 60 giây nhưng máy chủ chưa kịp hoàn tất tạo bộ câu hỏi Quiz. Điều này thường do dịch vụ AI đang bị quá tải hoặc đường truyền mạng chập chờn.",
       suggestion:
-        "Bạn có thể bấm 'Thử lại kết nối', hoặc chọn ngay 'Làm bài thi dự phòng' để bắt đầu học ngay mà không cần chờ AI.",
+        "Bạn có thể bấm 'Thử lại kết nối', hoặc quay lại Sổ tay SRS để chọn ít từ hơn (5 - 10 từ) giúp AI tạo đề nhanh hơn.",
       technicalDetail: err?.message || "timeout of 60000ms exceeded (POST /api/srs/quiz-attempts)",
       type: "timeout",
       canRetry: true,
-      canFallback: true,
     };
   }
 
@@ -134,11 +130,10 @@ function parseQuizApiError(err: any): ParsedQuizError {
       message:
         "Ứng dụng không thể kết nối tới máy chủ Backend (http://localhost:8080).",
       suggestion:
-        "Vui lòng kiểm tra lại kết nối mạng hoặc đảm bảo máy chủ backend đang chạy.",
+        "Vui lòng kiểm tra lại kết nối mạng hoặc đảm bảo máy chủ backend đang chạy, sau đó bấm 'Thử lại kết nối'.",
       technicalDetail: err?.message || "ERR_NETWORK: Connection refused",
       type: "network",
       canRetry: true,
-      canFallback: true,
     };
   }
 
@@ -149,11 +144,10 @@ function parseQuizApiError(err: any): ParsedQuizError {
       message:
         "Tài khoản của bạn đã hết phiên làm việc hoặc chưa được cấp quyền truy cập.",
       suggestion:
-        "Vui lòng đăng nhập lại tài khoản để tiếp tục quá trình ôn tập.",
+        "Vui lòng quay lại hoặc đăng nhập lại tài khoản để tiếp tục quá trình ôn tập.",
       technicalDetail: `HTTP ${status}: ${backendDetail || "Unauthorized"}`,
       type: "auth",
       canRetry: false,
-      canFallback: false,
     };
   }
 
@@ -171,7 +165,6 @@ function parseQuizApiError(err: any): ParsedQuizError {
       technicalDetail: `HTTP 400: ${backendDetail || "Invalid card selection"}`,
       type: "eligibility",
       canRetry: false,
-      canFallback: false,
     };
   }
 
@@ -182,11 +175,10 @@ function parseQuizApiError(err: any): ParsedQuizError {
       message:
         "Máy chủ xử lý đề thi gặp trục trặc nội bộ (HTTP 500). Đội ngũ kỹ thuật đang kiểm tra và khắc phục.",
       suggestion:
-        "Bạn có thể thử lại sau ít phút hoặc chọn làm bài thi dự phòng để không gián đoạn buổi học.",
+        "Bạn có thể bấm 'Thử lại kết nối' sau ít phút hoặc quay lại Sổ tay SRS.",
       technicalDetail: `HTTP ${status}: ${backendDetail || "Internal Server Error"}`,
       type: "server",
       canRetry: true,
-      canFallback: true,
     };
   }
 
@@ -198,11 +190,10 @@ function parseQuizApiError(err: any): ParsedQuizError {
       err?.message ||
       "Đã xảy ra lỗi không xác định trong quá trình khởi tạo đề thi.",
     suggestion:
-      "Vui lòng kiểm tra lại danh sách từ vựng đã chọn hoặc bấm thử lại.",
+      "Vui lòng quay lại kiểm tra danh sách từ vựng đã chọn hoặc bấm thử lại.",
     technicalDetail: err?.message || String(err),
     type: "unknown",
     canRetry: true,
-    canFallback: true,
   };
 }
 
@@ -273,7 +264,6 @@ function SrsQuizContent() {
           technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
           type: "eligibility",
           canRetry: false,
-          canFallback: false,
         });
         setIsLoadingQuiz(false);
         return;
@@ -323,39 +313,6 @@ function SrsQuizContent() {
       setIsLoadingQuiz(false);
     }
   }, [wordsParam, modeParam]);
-
-  // Kích hoạt bộ đề thi dự phòng (offline/local fallback) khi AI backend bị timeout hoặc gặp sự cố
-  const handleUseFallbackQuestions = useCallback(() => {
-    let cardIds: string[] = [];
-    if (wordsParam && wordsParam.trim()) {
-      cardIds = wordsParam
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-    }
-    const fallbackQuestions = getQuizQuestionsForWordIds(
-      cardIds.length > 0 ? cardIds : null
-    );
-    if (fallbackQuestions.length > 0) {
-      setAttemptId(`fallback-attempt-${Date.now()}`);
-      setQuestions(fallbackQuestions);
-      setQuizLoadError(null);
-      setCurrentIndex(0);
-      setAnswers({});
-      setSelectedOptionId(null);
-      setIsCompleted(false);
-      setSessionResult(null);
-      toast.success(
-        "Đã kích hoạt bộ đề thi dự phòng. Bạn có thể bắt đầu làm bài ngay!",
-        {
-          id: "quiz-fallback-active",
-          icon: "⚡",
-        }
-      );
-    } else {
-      toast.error("Không tìm thấy dữ liệu từ vựng dự phòng để tạo câu hỏi!");
-    }
-  }, [wordsParam]);
 
   useEffect(() => {
     initQuizAttempt();
@@ -419,67 +376,6 @@ function SrsQuizContent() {
 
     setIsSubmitting(true);
     setSubmitError(null);
-
-    // Xử lý nộp bài thi cho chế độ dự phòng (fallback attempt)
-    if (attemptId.startsWith("fallback-attempt-")) {
-      const updatedQuestions = questions.map((q, idx) => {
-        const userSelected = finalAnswers[idx];
-        const isCorrect = userSelected === q.correctOptionId;
-        return {
-          question: {
-            ...q,
-            adaptiveFeedback: {
-              ...q.adaptiveFeedback,
-              correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
-              correctExplanation: isCorrect
-                ? "Bạn đã ghi nhớ rất tốt từ vựng này!"
-                : `Đáp án chính xác là ${q.correctOptionId}.`,
-              wrongExplanation: isCorrect
-                ? ""
-                : `Bạn đã chọn đáp án ${userSelected}, nhưng đáp án chính xác là ${q.correctOptionId}.`,
-            },
-          },
-          userSelectedId: userSelected,
-          isCorrect,
-          previousRetention: q.sm2State?.retentionScore || 50,
-          newRetention: isCorrect
-            ? Math.min(95, (q.sm2State?.retentionScore || 50) + 20)
-            : Math.max(30, (q.sm2State?.retentionScore || 50) - 20),
-          newIntervalDays: isCorrect ? 3 : 1,
-        };
-      });
-
-      const totalQ = questions.length;
-      const correctA = updatedQuestions.filter((u) => u.isCorrect).length;
-      const accRate = Math.round((correctA / (totalQ || 1)) * 100);
-
-      setSessionResult({
-        totalQuestions: totalQ,
-        correctCount: correctA,
-        accuracyRate: accRate,
-        xpEarned: correctA * 25 + 20,
-        solidifiedCount: updatedQuestions.filter((u) => u.isCorrect).length,
-        updatedQuestions,
-      });
-
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem(
-          "srs_last_quiz_completed",
-          JSON.stringify({
-            reviewed: totalQ,
-            correct: correctA,
-            accuracy: accRate,
-            solidified: updatedQuestions.filter((u) => u.isCorrect).length,
-            reviewedIds: questions.map((q) => q.id),
-            timestamp: Date.now(),
-          })
-        );
-      }
-
-      setIsCompleted(true);
-      setIsSubmitting(false);
-      return;
-    }
 
     try {
       const submissionAnswers = questions.map((q, idx) => ({
@@ -628,11 +524,6 @@ function SrsQuizContent() {
       return;
     }
 
-    if (attemptId.startsWith("fallback-attempt-")) {
-      handleUseFallbackQuestions();
-      return;
-    }
-
     setIsLoadingQuiz(true);
     setQuizLoadError(null);
     setSubmitError(null);
@@ -741,22 +632,11 @@ function SrsQuizContent() {
 
         {/* Các nút hành động */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-          {quizLoadError.canFallback && (
-            <button
-              type="button"
-              onClick={handleUseFallbackQuestions}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Làm bài thi dự phòng ngay</span>
-            </button>
-          )}
-
           {quizLoadError.canRetry && (
             <button
               type="button"
               onClick={initQuizAttempt}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer active:scale-95"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Thử lại kết nối</span>
@@ -765,7 +645,7 @@ function SrsQuizContent() {
 
           <Link
             href="/srs"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium text-xs transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Về Sổ tay SRS</span>
