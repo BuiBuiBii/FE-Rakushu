@@ -467,38 +467,68 @@ export default function SrsUnifiedHubPage() {
   const fetchSrsCards = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
+
+    // Lấy danh sách ID thẻ đã ôn tập hôm nay từ localStorage và sessionStorage
+    let reviewedCardIds: string[] = [];
+    let correctCardIds: string[] = [];
+    let wrongCardIds: string[] = [];
+
+    if (typeof window !== "undefined") {
+      try {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const rawDaily = localStorage.getItem(`srs_daily_stats_${todayStr}`);
+        if (rawDaily) {
+          const parsedDaily = JSON.parse(rawDaily);
+          if (Array.isArray(parsedDaily?.reviewedCardIds)) reviewedCardIds.push(...parsedDaily.reviewedCardIds);
+          if (Array.isArray(parsedDaily?.correctCardIds)) correctCardIds.push(...parsedDaily.correctCardIds);
+          if (Array.isArray(parsedDaily?.wrongCardIds)) wrongCardIds.push(...parsedDaily.wrongCardIds);
+        }
+        const rawSession = sessionStorage.getItem("srs_last_quiz_completed");
+        if (rawSession) {
+          const parsedSession = JSON.parse(rawSession);
+          if (Array.isArray(parsedSession?.reviewedCardIds)) reviewedCardIds.push(...parsedSession.reviewedCardIds);
+          if (Array.isArray(parsedSession?.reviewedIds)) reviewedCardIds.push(...parsedSession.reviewedIds);
+          if (Array.isArray(parsedSession?.correctCardIds)) correctCardIds.push(...parsedSession.correctCardIds);
+          if (Array.isArray(parsedSession?.wrongCardIds)) wrongCardIds.push(...parsedSession.wrongCardIds);
+        }
+      } catch {}
+    }
+    reviewedCardIds = Array.from(new Set(reviewedCardIds));
+
+    const applyReviewUpdates = (item: SavedSrsWord): SavedSrsWord => {
+      const isReviewed = reviewedCardIds.some(
+        (rid) => rid === item.id || rid === item.word || rid === item.reading
+      );
+      if (!isReviewed) return item;
+
+      const isWrong = wrongCardIds.some(
+        (wid) => wid === item.id || wid === item.word || wid === item.reading
+      );
+      const nextReps = isWrong ? Math.max(0, item.sm2State.repetitions - 1) : item.sm2State.repetitions + 1;
+      const isSolid = !isWrong && nextReps >= 5;
+
+      return {
+        ...item,
+        isDue: false,
+        dueStatus: isSolid ? ("solidified" as const) : ("learning" as const),
+        dueText: isSolid ? "Đã thuộc" : isWrong ? "Cần củng cố" : "Đã ôn hôm nay",
+        sm2State: {
+          ...item.sm2State,
+          repetitions: nextReps,
+          retentionScore: isWrong
+            ? Math.max(25, (item.sm2State.retentionScore || 50) - 20)
+            : Math.min(100, (item.sm2State.retentionScore || 50) + 18),
+          intervalDays: isWrong ? 1 : Math.max(3, (item.sm2State.intervalDays || 1) * 2),
+        },
+      };
+    };
+
     try {
       const cards = await srsApi.getCards();
       let mappedWords = cards.map((card) => mapSrsCardToSavedWord(card));
 
-      // Kiểm tra nếu vừa hoàn thành bài Quiz thì cập nhật cục bộ ngay các từ vừa nộp bài
-      let savedQuizObj: any = null;
-      if (typeof window !== "undefined") {
-        try {
-          const raw = sessionStorage.getItem("srs_last_quiz_completed");
-          if (raw) savedQuizObj = JSON.parse(raw);
-        } catch {}
-      }
-
-      if (savedQuizObj && savedQuizObj.reviewedIds && savedQuizObj.reviewedIds.length > 0) {
-        mappedWords = mappedWords.map((w) => {
-          if (savedQuizObj.reviewedIds.includes(w.id)) {
-            const isSolid = (w.sm2State.repetitions + 1) >= 5;
-            return {
-              ...w,
-              isDue: false,
-              dueStatus: isSolid ? ("solidified" as const) : ("learning" as const),
-              dueText: isSolid ? "Đã thuộc" : "Đang ghi nhớ",
-              sm2State: {
-                ...w.sm2State,
-                repetitions: w.sm2State.repetitions + 1,
-                retentionScore: Math.min(100, (w.sm2State.retentionScore || 50) + 18),
-                intervalDays: Math.max(3, (w.sm2State.intervalDays || 1) * 2),
-              },
-            };
-          }
-          return w;
-        });
+      if (reviewedCardIds.length > 0) {
+        mappedWords = mappedWords.map(applyReviewUpdates);
       }
 
       setWords(mappedWords);
@@ -524,32 +554,8 @@ export default function SrsUnifiedHubPage() {
       // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
       let fallbackWords = MOCK_SAVED_SRS_WORDS;
 
-      let savedQuizObj: any = null;
-      if (typeof window !== "undefined") {
-        try {
-          const raw = sessionStorage.getItem("srs_last_quiz_completed");
-          if (raw) savedQuizObj = JSON.parse(raw);
-        } catch {}
-      }
-
-      if (savedQuizObj && savedQuizObj.reviewedIds && savedQuizObj.reviewedIds.length > 0) {
-        fallbackWords = fallbackWords.map((w) => {
-          if (savedQuizObj.reviewedIds.includes(w.id)) {
-            return {
-              ...w,
-              isDue: false,
-              dueStatus: "learning" as const,
-              dueText: "Đang ghi nhớ",
-              sm2State: {
-                ...w.sm2State,
-                repetitions: w.sm2State.repetitions + 1,
-                retentionScore: Math.min(100, (w.sm2State.retentionScore || 50) + 18),
-                intervalDays: 3,
-              },
-            };
-          }
-          return w;
-        });
+      if (reviewedCardIds.length > 0) {
+        fallbackWords = fallbackWords.map(applyReviewUpdates);
       }
 
       setWords(fallbackWords);
@@ -630,6 +636,49 @@ export default function SrsUnifiedHubPage() {
     };
   }, [words, statusGroups]);
 
+  // Lưu trữ và duy trì Baseline của ngày hôm nay để so sánh tăng / giảm cho cả 4 thẻ
+  const dailyBaseline = useMemo(() => {
+    if (typeof window === "undefined" || words.length === 0) return null;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const baselineKey = `srs_daily_baseline_${todayStr}`;
+    try {
+      const raw = localStorage.getItem(baselineKey);
+      if (raw) {
+        return JSON.parse(raw);
+      }
+      // Khởi tạo baseline từ lúc bắt đầu ngày hôm nay
+      const baseRetention = Math.round(
+        words.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (words.length || 1)
+      );
+      const initialBase = {
+        date: todayStr,
+        retention: baseRetention,
+        mastered: statusGroups.mastered.length,
+        weak: statusGroups.weak.length,
+      };
+      localStorage.setItem(baselineKey, JSON.stringify(initialBase));
+      return initialBase;
+    } catch {
+      return null;
+    }
+  }, [words.length, statusGroups.mastered.length, statusGroups.weak.length]);
+
+  // Chênh lệch (Delta) của 4 thẻ so với mốc bắt đầu ngày hôm đó
+  const deltas = useMemo(() => {
+    if (!dailyBaseline) {
+      return {
+        retentionDiff: 0,
+        masteredDiff: 0,
+        weakDiff: 0,
+      };
+    }
+    return {
+      retentionDiff: stats.avgRetention - dailyBaseline.retention,
+      masteredDiff: stats.masteredCount - dailyBaseline.mastered,
+      weakDiff: stats.weakCount - dailyBaseline.weak,
+    };
+  }, [stats.avgRetention, stats.masteredCount, stats.weakCount, dailyBaseline]);
+
   // Animated KPI numbers when returning from a completed quiz
   const animatedDueCount = useAnimatedNumber(
     stats.dueCount,
@@ -639,19 +688,19 @@ export default function SrsUnifiedHubPage() {
 
   const animatedAvgRetention = useAnimatedNumber(
     stats.avgRetention,
-    Math.max(30, stats.avgRetention - (quizCompletedInfo ? 16 : 0)),
+    dailyBaseline?.retention ?? stats.avgRetention,
     isCountAnimating
   );
 
   const animatedMasteredCount = useAnimatedNumber(
     stats.masteredCount,
-    Math.max(0, stats.masteredCount - (quizCompletedInfo ? quizCompletedInfo.solidified || 1 : 0)),
+    dailyBaseline?.mastered ?? stats.masteredCount,
     isCountAnimating
   );
 
   const animatedWeakCount = useAnimatedNumber(
     stats.weakCount,
-    stats.weakCount + (quizCompletedInfo ? Math.max(0, quizCompletedInfo.reviewed - quizCompletedInfo.correct) : 0),
+    dailyBaseline?.weak ?? stats.weakCount,
     isCountAnimating
   );
 
@@ -981,19 +1030,37 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div>
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white transition-all">
                 {animatedAvgRetention}%
               </span>
               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                {animatedAvgRetention >= 80 ? "Rất tốt" : "Tốt"}
+                {animatedAvgRetention >= 80 ? "Rất tốt" : animatedAvgRetention >= 50 ? "Khá" : "Cần rèn luyện"}
               </span>
-              {quizCompletedInfo && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 animate-pulse flex items-center gap-0.5 shadow-2xs">
-                  <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                  +16%
+
+              {/* Huy hiệu Tăng / Giảm độ nhớ trong ngày hôm nay */}
+              {deltas.retentionDiff !== 0 ? (
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs",
+                    deltas.retentionDiff > 0
+                      ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                      : "bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700"
+                  )}
+                  title={`Độ nhớ đã ${deltas.retentionDiff > 0 ? "tăng" : "giảm"} ${Math.abs(deltas.retentionDiff)}% so với đầu ngày`}
+                >
+                  {deltas.retentionDiff > 0 ? (
+                    <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ) : (
+                    <ArrowDown className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
+                  )}
+                  {deltas.retentionDiff > 0 ? `+${deltas.retentionDiff}%` : `${deltas.retentionDiff}%`} hôm nay
                 </span>
-              )}
+              ) : todayReviewedCount > 0 ? (
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                  ±0% hôm nay
+                </span>
+              ) : null}
             </div>
 
             {/* Progress bar with smooth animation */}
@@ -1006,7 +1073,7 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
-            <span>Mục tiêu nền tảng</span>
+            <span>Mục tiêu dài hạn</span>
             <span className="font-mono font-bold text-slate-600 dark:text-slate-300">&gt; 80%</span>
           </div>
         </div>
@@ -1023,19 +1090,37 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div>
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white transition-all">
                 {animatedMasteredCount}
               </span>
               <span className="text-xs text-slate-400">
                 / {stats.total} từ
               </span>
-              {quizCompletedInfo && quizCompletedInfo.solidified > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 animate-pulse flex items-center gap-0.5 shadow-2xs">
-                  <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                  +{quizCompletedInfo.solidified}
+
+              {/* Huy hiệu Tăng / Giảm từ thành thạo */}
+              {deltas.masteredDiff !== 0 ? (
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs",
+                    deltas.masteredDiff > 0
+                      ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                      : "bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700"
+                  )}
+                  title={`Số từ thành thạo đã ${deltas.masteredDiff > 0 ? "tăng" : "giảm"} ${Math.abs(deltas.masteredDiff)} từ`}
+                >
+                  {deltas.masteredDiff > 0 ? (
+                    <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ) : (
+                    <ArrowDown className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
+                  )}
+                  {deltas.masteredDiff > 0 ? `+${deltas.masteredDiff}` : deltas.masteredDiff} hôm nay
                 </span>
-              )}
+              ) : todayReviewedCount > 0 ? (
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                  0 từ mới
+                </span>
+              ) : null}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
               Độ nhớ &gt; 85% (Khoảng cách ôn &gt; 21 ngày)
@@ -1062,18 +1147,37 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div>
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-3xl sm:text-4xl font-black font-mono text-rose-600 dark:text-rose-400 transition-all">
                 {animatedWeakCount}
               </span>
               <span className="text-xs text-slate-400">
                 từ suy giảm
               </span>
-              {quizCompletedInfo && (
-                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-700 shadow-2xs">
-                  Đã củng cố
+
+              {/* Huy hiệu Tăng / Giảm từ cần củng cố */}
+              {deltas.weakDiff !== 0 ? (
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs",
+                    deltas.weakDiff > 0
+                      ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
+                      : "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                  )}
+                  title={deltas.weakDiff > 0 ? `Có thêm ${deltas.weakDiff} từ cần củng cố` : `Đã củng cố thành công ${Math.abs(deltas.weakDiff)} từ`}
+                >
+                  {deltas.weakDiff > 0 ? (
+                    <ArrowUp className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                  ) : (
+                    <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  )}
+                  {deltas.weakDiff > 0 ? `+${deltas.weakDiff} cần ôn` : `${deltas.weakDiff} đã củng cố`}
                 </span>
-              )}
+              ) : todayReviewedCount > 0 ? (
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                  Ổn định
+                </span>
+              ) : null}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
               Tổng số từ trong sổ tay: <strong className="text-slate-800 dark:text-slate-200 font-mono">{stats.total}</strong> từ

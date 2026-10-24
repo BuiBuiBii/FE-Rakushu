@@ -212,6 +212,7 @@ function SrsQuizContent() {
 
   // State quản lý bài thi từ API
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [quizCardIds, setQuizCardIds] = useState<string[]>([]);
   const [questions, setQuestions] = useState<SrsQuizQuestion[]>([]);
   const [isLoadingQuiz, setIsLoadingQuiz] = useState<boolean>(true);
   const [quizLoadError, setQuizLoadError] = useState<ParsedQuizError | null>(null);
@@ -257,6 +258,7 @@ function SrsQuizContent() {
 
       // Đảm bảo cardIds là mảng unique và tối đa 50 từ theo quy định của Backend
       const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
+      setQuizCardIds(uniqueCardIds);
 
       if (uniqueCardIds.length < 2) {
         setQuizLoadError({
@@ -441,21 +443,51 @@ function SrsQuizContent() {
       });
 
       if (typeof window !== "undefined") {
-        // Lưu trữ tổng số từ đã ôn trong ngày hôm nay vào localStorage
+        // Thu thập chính xác ID các thẻ đã ôn và kết quả đúng/sai từng từ
+        const actualCardIds = quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
+        const correctCardIds: string[] = [];
+        const wrongCardIds: string[] = [];
+
+        questions.forEach((q, idx) => {
+          const cId = actualCardIds[idx] || q.id;
+          if (updatedQuestions[idx]?.isCorrect) {
+            correctCardIds.push(cId);
+          } else {
+            wrongCardIds.push(cId);
+          }
+        });
+
+        // Lưu trữ tổng số từ và kết quả ôn trong ngày hôm nay vào localStorage
         try {
           const todayStr = new Date().toISOString().slice(0, 10);
           const dailyKey = `srs_daily_stats_${todayStr}`;
           let currentDailyTotal = totalQ;
+          let prevCardIds: string[] = [];
+          let prevCorrectIds: string[] = [];
+          let prevWrongIds: string[] = [];
+
           const rawDaily = localStorage.getItem(dailyKey);
           if (rawDaily) {
             const parsedDaily = JSON.parse(rawDaily);
             currentDailyTotal = (parsedDaily?.reviewed || 0) + totalQ;
+            prevCardIds = Array.isArray(parsedDaily?.reviewedCardIds) ? parsedDaily.reviewedCardIds : [];
+            prevCorrectIds = Array.isArray(parsedDaily?.correctCardIds) ? parsedDaily.correctCardIds : [];
+            prevWrongIds = Array.isArray(parsedDaily?.wrongCardIds) ? parsedDaily.wrongCardIds : [];
           }
+
+          const allReviewedCardIds = Array.from(new Set([...prevCardIds, ...actualCardIds]));
+          const allCorrectIds = Array.from(new Set([...prevCorrectIds, ...correctCardIds]));
+          const allWrongIds = Array.from(new Set([...prevWrongIds, ...wrongCardIds]));
+
           localStorage.setItem(
             dailyKey,
             JSON.stringify({
               date: todayStr,
               reviewed: currentDailyTotal,
+              reviewedCardIds: allReviewedCardIds,
+              correctCardIds: allCorrectIds,
+              wrongCardIds: allWrongIds,
+              lastAccuracy: accRate,
               timestamp: Date.now(),
             })
           );
@@ -470,7 +502,10 @@ function SrsQuizContent() {
             correct: correctA,
             accuracy: accRate,
             solidified: updatedQuestions.filter((u) => u.isCorrect).length,
-            reviewedIds: questions.map((q) => q.id),
+            reviewedIds: actualCardIds,
+            reviewedCardIds: actualCardIds,
+            correctCardIds,
+            wrongCardIds,
             timestamp: Date.now(),
           })
         );
