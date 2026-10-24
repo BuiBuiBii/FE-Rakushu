@@ -360,15 +360,22 @@ export default function SrsUnifiedHubPage() {
   }, [fetchSrsCards]);
   
   const wordListRef = useRef<HTMLDivElement>(null);
-  const [isScrolledToTable, setIsScrolledToTable] = useState<boolean>(false);
+  const tableHeaderActionsRef = useRef<HTMLDivElement>(null);
+  const firstWordRef = useRef<HTMLDivElement>(null);
+  const [isScrolledToWords, setIsScrolledToWords] = useState<boolean>(false);
 
   useEffect(() => {
     const handleScroll = () => {
-      if (!wordListRef.current) return;
-      const rect = wordListRef.current.getBoundingClientRect();
-      // Hiện thanh nổi khi người dùng cuộn đến gần hoặc vào trong khu vực bảng từ vựng
-      const inTableRange = rect.top <= window.innerHeight - 80;
-      setIsScrolledToTable(inTableRange);
+      if (!tableHeaderActionsRef.current || !wordListRef.current) return;
+      const headerRect = tableHeaderActionsRef.current.getBoundingClientRect();
+      const listRect = wordListRef.current.getBoundingClientRect();
+
+      // Bắt đầu hiện thanh nổi khi cụm nút ở đầu bảng bị cuộn khuất lên trên (bắt đầu từ vị trí từ số 1)
+      // và vẫn đang nằm trong phạm vi hiển thị của bảng
+      const isPastHeader = headerRect.bottom <= 70;
+      const isInList = listRect.bottom >= 150;
+
+      setIsScrolledToWords(isPastHeader && isInList);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -383,16 +390,9 @@ export default function SrsUnifiedHubPage() {
       (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
     );
     const recent = words.filter(isWordRecentlySaved);
-    const learning = words.filter(
-      (w) =>
-        w.sm2State.repetitions > 0 &&
-        w.dueStatus !== "solidified" &&
-        w.sm2State.retentionScore < 85
-    );
+    const learning = words.filter((w) => w.dueStatus === "learning");
     const weak = words.filter((w) => w.sm2State.retentionScore < 60);
-    const mastered = words.filter(
-      (w) => w.sm2State.retentionScore >= 85 || w.dueStatus === "solidified"
-    );
+    const mastered = words.filter((w) => w.dueStatus === "solidified");
 
     return {
       due,
@@ -498,6 +498,12 @@ export default function SrsUnifiedHubPage() {
     const learningIds = statusGroups.learning.map((w) => w.id);
     setSelectedWordIds(learningIds);
   }, [statusGroups.learning]);
+
+  // Quick preset: Chọn các từ đã thuộc
+  const handleSelectMasteredWords = useCallback(() => {
+    const masteredIds = statusGroups.mastered.map((w) => w.id);
+    setSelectedWordIds(masteredIds);
+  }, [statusGroups.mastered]);
 
   // Quick preset: Chọn các từ trí nhớ yếu
   const handleSelectWeakWords = useCallback(() => {
@@ -808,7 +814,7 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           {/* Quick Action buttons right in the table header */}
-          <div className="flex items-center gap-2.5 self-start md:self-auto flex-wrap">
+          <div ref={tableHeaderActionsRef} className="flex items-center gap-2.5 self-start md:self-auto flex-wrap">
             <button
               type="button"
               onClick={handleStartFlashcards}
@@ -959,6 +965,18 @@ export default function SrsUnifiedHubPage() {
                       </button>
                     )}
 
+                    {/* Chọn từ đã thuộc */}
+                    {stats.masteredCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleSelectMasteredWords}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-200/90 dark:border-emerald-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>Chọn đã thuộc ({stats.masteredCount})</span>
+                      </button>
+                    )}
+
                     {/* Chọn từ trí nhớ yếu */}
                     <button
                       type="button"
@@ -1080,7 +1098,7 @@ export default function SrsUnifiedHubPage() {
                     </div>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div ref={firstWordRef} className="space-y-1.5">
                     {filteredWords.map((word, idx) => (
                       <SrsWordListRow
                         key={word.id}
@@ -1097,8 +1115,8 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
-      {/* ── Floating Action Bar (Chỉ hiện lên khi có từ vựng được chọn VÀ người dùng đã cuộn xuống bảng) ── */}
-      {selectedWordIds.length > 0 && isScrolledToTable && (
+      {/* ── Floating Action Bar (Chỉ hiện lên khi có từ vựng được chọn VÀ người dùng đã cuộn qua header bảng tới từ số 1) ── */}
+      {selectedWordIds.length > 0 && isScrolledToWords && (
         <div className="fixed bottom-3 sm:bottom-4 left-3 right-3 md:left-[96px] md:right-6 lg:left-[112px] lg:right-8 xl:left-[120px] xl:right-10 z-40 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/15 dark:shadow-black/60 ring-1 ring-slate-900/5 dark:ring-white/10">
             <div className="flex items-center gap-3 w-full sm:w-auto">
