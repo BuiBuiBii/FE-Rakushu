@@ -19,6 +19,7 @@ import {
   Edit3,
   Trash2,
   Network,
+  BookOpen,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -27,6 +28,7 @@ import {
   isPunctuationToken,
   TranscriptItem,
 } from "./types";
+import { TranscriptLearningUnit } from "@/types/curator-transcript";
 
 /**
  * Khoanh vùng trực tiếp những từ bị đỏ (độ tin cậy thấp < 80%) trong chuỗi furigana HTML
@@ -121,6 +123,7 @@ interface CueStudioListProps {
   onTimestampEnforce: (cue: SubtitleCue, index: number) => void;
   onToggleFilterLearningUnits: () => void;
   onResetFilters: () => void;
+  onViewLearningUnitDetail?: (cue: SubtitleCue, lu: TranscriptLearningUnit) => void;
 }
 
 export function CueStudioList({
@@ -157,6 +160,7 @@ export function CueStudioList({
   onTimestampEnforce,
   onToggleFilterLearningUnits,
   onResetFilters,
+  onViewLearningUnitDetail,
 }: CueStudioListProps) {
   // ─── Pagination State ───────────────────────────────────────────────────────
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -572,6 +576,49 @@ export function CueStudioList({
                         <span>Cú pháp phụ thuộc</span>
                       </button>
                     </div>
+
+                    {/* Learning Units (Đơn vị học tập) in Segment */}
+                    {cue.learningUnits && cue.learningUnits.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-dashed border-slate-200/70 dark:border-slate-800/70">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-[#7ba989] flex items-center gap-1">
+                          <BookOpen className="w-3 h-3" />
+                          Đơn vị học tập ({cue.learningUnits.length}):
+                        </span>
+                        {cue.learningUnits.map((lu) => {
+                          const expr =
+                            lu.tokenSurface ||
+                            lu.knowledgeUnit?.expression ||
+                            "Từ vựng";
+                          const read = lu.reading || lu.knowledgeUnit?.reading;
+                          const jlpt =
+                            lu.jlptLevel ||
+                            lu.knowledgeUnit?.proficiencyLevel ||
+                            "N3";
+                          return (
+                            <button
+                              key={lu.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onViewLearningUnitDetail?.(cue, lu);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-japanese bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-all cursor-pointer shadow-2xs hover:scale-102"
+                              title={`Xem chi tiết đơn vị học tập: ${expr}`}
+                            >
+                              <span className="font-bold">{expr}</span>
+                              {read && read !== expr && (
+                                <span className="text-[9.5px] opacity-75">
+                                  ({read})
+                                </span>
+                              )}
+                              <span className="text-[8.5px] px-1 py-0.2 rounded bg-[#5B8267] text-white font-sans font-bold">
+                                {jlpt}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
 

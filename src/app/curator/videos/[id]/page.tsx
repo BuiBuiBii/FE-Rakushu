@@ -37,6 +37,7 @@ import {
   BunsetsuInspectorModal,
   PinOovModal,
   CharacterManagementModal,
+  LearningUnitDetailModal,
   MOCK_STUDIO_VIDEOS,
   MOCK_TRANSCRIPT_STUDIO_CUES,
   MOCK_TRANSCRIPT_STUDIO_CHARACTERS,
@@ -322,6 +323,13 @@ function CuratorStudioWorkspaceContent() {
   const [selectedPinPos, setSelectedPinPos] = useState<string>("noun");
   const [pinTagType, setPinTagType] = useState<"Slang" | "Neologism" | "Dialect" | "Jargon">("Slang");
   const [pinNuanceNote, setPinNuanceNote] = useState<string>("");
+
+  // Learning Unit Detail Modal State
+  const [viewingLearningUnit, setViewingLearningUnit] = useState<{
+    segmentId: string;
+    learningUnitId: string;
+    fallbackUnit?: TranscriptLearningUnit | null;
+  } | null>(null);
 
   // Studio feedback toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -1988,6 +1996,13 @@ function CuratorStudioWorkspaceContent() {
                   setSelectedSpeakerFilter("all");
                   setFilterOnlyLearningUnits(false);
                 }}
+                onViewLearningUnitDetail={(cue, lu) =>
+                  setViewingLearningUnit({
+                    segmentId: cue.id,
+                    learningUnitId: lu.id,
+                    fallbackUnit: lu,
+                  })
+                }
               />
             </>
           ) : (
@@ -2004,6 +2019,13 @@ function CuratorStudioWorkspaceContent() {
                 onSaveCue={handleSaveStepEditCue}
                 onCancel={() => setActiveStudioTab("list")}
                 onOpenAddCharacterModal={() => handleOpenCharManagementModal()}
+                onViewLearningUnitDetail={(cue, lu) =>
+                  setViewingLearningUnit({
+                    segmentId: cue.id,
+                    learningUnitId: lu.id,
+                    fallbackUnit: lu,
+                  })
+                }
               />
             ) : (
               <div className="bg-white dark:bg-[#121920] rounded-2xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-sm">
@@ -2143,6 +2165,18 @@ function CuratorStudioWorkspaceContent() {
         onChangeAddColor={setAddCharColor}
         onAddNewCharacter={handleAddNewCharacter}
       />
+
+      {/* ── Learning Unit Detail Modal (GET /api/videos/{videoId}/segments/{segmentId}/learning-units/{learningUnitId}) ── */}
+      {viewingLearningUnit && (
+        <LearningUnitDetailModal
+          isOpen={!!viewingLearningUnit}
+          onClose={() => setViewingLearningUnit(null)}
+          videoId={videoId}
+          segmentId={viewingLearningUnit.segmentId}
+          learningUnitId={viewingLearningUnit.learningUnitId}
+          fallbackUnit={viewingLearningUnit.fallbackUnit}
+        />
+      )}
 
       {/* ── Confirm Delete Cue Modal ── */}
       {deletingCue && (

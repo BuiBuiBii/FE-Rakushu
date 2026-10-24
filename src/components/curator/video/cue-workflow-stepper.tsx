@@ -177,6 +177,7 @@ interface CueWorkflowStepperProps {
   onSaveCue: (updatedCue: SubtitleCue) => void;
   onCancel: () => void;
   onOpenAddCharacterModal?: () => void;
+  onViewLearningUnitDetail?: (cue: SubtitleCue, lu: TranscriptLearningUnit) => void;
 }
 
 export function CueWorkflowStepper({
@@ -190,6 +191,7 @@ export function CueWorkflowStepper({
   onSaveCue,
   onCancel,
   onOpenAddCharacterModal,
+  onViewLearningUnitDetail,
 }: CueWorkflowStepperProps) {
   // Current active step in stepper
   const [currentStep, setCurrentStep] = useState<StepperStepId>("timestamp");
@@ -1250,8 +1252,16 @@ export function CueWorkflowStepper({
                           </div>
                         </div>
 
-                        {/* Action: Delete only */}
-                        <div className="flex items-center shrink-0 pt-0.5">
+                        {/* Action: View detail & Delete */}
+                        <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => onViewLearningUnitDetail?.(cue, unit)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer"
+                            title="Xem chi tiết đơn vị học tập từ API"
+                          >
+                            <Info className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteLearningUnit(unit.id)}
