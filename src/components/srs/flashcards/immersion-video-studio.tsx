@@ -134,10 +134,10 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [isPlaying]);
 
   return (
-    <div className="flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col space-y-4">
+    <div className="flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col space-y-3.5">
       {/* 1. Word Header (Centered) */}
       <div className="text-center space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
           {card.romaji}
         </h1>
         <div className="flex items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
@@ -195,7 +195,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
 
         {/* Video Canvas Scene */}
-        <div className="relative w-full aspect-video bg-black overflow-hidden flex items-center justify-center">
+        <div className="relative w-full aspect-video max-h-[260px] sm:max-h-[300px] lg:max-h-[320px] bg-black overflow-hidden flex items-center justify-center">
           <img
             src={activeClip.videoThumbnail}
             alt={card.word}
@@ -214,12 +214,12 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                 speakJapanese(activeClip.sentenceRomaji);
               }
             }}
-            className="absolute z-10 w-14 h-14 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all"
+            className="absolute z-10 w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all"
           >
             {isPlaying ? (
-              <Pause className="w-6 h-6 fill-white" />
+              <Pause className="w-5 h-5 fill-white" />
             ) : (
-              <Play className="w-6 h-6 fill-white ml-1" />
+              <Play className="w-5 h-5 fill-white ml-0.5" />
             )}
           </button>
 
@@ -318,9 +318,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       </div>
 
       {/* 3. Context Sentence Card (Dynamic according to active clip) */}
-      <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 bg-white dark:bg-slate-900/80 text-center space-y-2.5 shadow-2xs">
+      <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 bg-white dark:bg-slate-900/80 text-center space-y-2 shadow-2xs">
         {/* Japanese Furigana Sentence */}
-        <div className="text-lg sm:text-xl font-medium text-slate-900 dark:text-slate-100 leading-relaxed flex items-center justify-center flex-wrap gap-x-1 gap-y-2">
+        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-relaxed flex items-center justify-center flex-wrap gap-x-1 gap-y-1.5">
           {activeClip.sentenceTokens.map((token, idx) => {
             if (token.isTargetWord) {
               return (
