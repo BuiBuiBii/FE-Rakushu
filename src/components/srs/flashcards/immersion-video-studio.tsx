@@ -158,120 +158,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 2. Multi-Video Collection Strip (Authentic Context Clips) */}
-      <div className="bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 sm:p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <Film className="w-3.5 h-3.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                  Bộ sưu tập video ngữ cảnh
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
-                  {clips.length} video
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block truncate">
-                Xem nhiều nhân vật trong anime và phim tài liệu sử dụng từ "{card.word}"
-              </p>
-            </div>
-          </div>
-
-          {/* Stepper for clips */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400 mr-1">
-              Clip {selectedClipIndex + 1}/{clips.length}
-            </span>
-            <button
-              type="button"
-              disabled={selectedClipIndex === 0}
-              onClick={handlePrevClip}
-              title="Clip ngữ cảnh trước"
-              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              disabled={selectedClipIndex === clips.length - 1}
-              onClick={handleNextClip}
-              title="Clip ngữ cảnh tiếp theo"
-              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Video Clips Cards List (Scrollable horizontally) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {clips.map((clip, idx) => {
-            const isSelected = idx === selectedClipIndex;
-            return (
-              <button
-                key={clip.id || idx}
-                type="button"
-                onClick={() => handleSelectClip(idx)}
-                className={`relative group rounded-xl p-2 text-left transition-all duration-200 flex flex-col justify-between ${
-                  isSelected
-                    ? "border-2 border-[#5B8267] bg-white dark:bg-slate-900 shadow-sm ring-2 ring-[#5B8267]/20"
-                    : "border border-slate-200 dark:border-slate-700/80 bg-white/70 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
-                }`}
-              >
-                {/* Thumbnail Preview */}
-                <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-slate-950 mb-1.5 border border-slate-200/60 dark:border-slate-800">
-                  <img
-                    src={clip.videoThumbnail}
-                    alt={clip.videoTitle}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition-colors" />
-
-                  {/* Timestamp badge */}
-                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-black/75 text-white backdrop-blur-xs">
-                    {clip.timestamp}
-                  </span>
-
-                  {/* Active Playing Indicator */}
-                  {isSelected && (
-                    <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#5B8267] text-white text-[9px] font-bold flex items-center gap-1 shadow-xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                      <span>Đang chọn</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Clip Meta */}
-                <div className="space-y-0.5 min-w-0 w-full">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                      Cảnh {idx + 1}
-                    </span>
-                    {clip.characterSpeaker && (
-                      <span className="text-[9px] font-medium text-[#5B8267] dark:text-emerald-400 truncate max-w-[80px]">
-                        {clip.characterSpeaker}
-                      </span>
-                    )}
-                  </div>
-
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
-                    {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
-                  </h4>
-
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate font-mono">
-                    {clip.clipInterval}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 3. Video Player Frame (Wide & Prominent) */}
+      {/* 2. Video Player Frame (Wide & Prominent) */}
       <div className="w-full bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-md flex flex-col relative group">
         {/* Top Video Header Overlay */}
         <div className="px-4 py-2.5 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
@@ -430,7 +317,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 4. Context Sentence Card (Dynamic according to active clip) */}
+      {/* 3. Context Sentence Card (Dynamic according to active clip) */}
       <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 bg-white dark:bg-slate-900/80 text-center space-y-2.5 shadow-2xs">
         {/* Japanese Furigana Sentence */}
         <div className="text-lg sm:text-xl font-medium text-slate-900 dark:text-slate-100 leading-relaxed flex items-center justify-center flex-wrap gap-x-1 gap-y-2">
@@ -534,6 +421,120 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           )}
         </div>
       </div>
+
+      {/* 4. Multi-Video Collection Strip (Authentic Context Clips) */}
+      <div className="bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 sm:p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Film className="w-3.5 h-3.5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                  Bộ sưu tập video ngữ cảnh
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                  {clips.length} video
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block truncate">
+                Xem nhiều nhân vật trong anime và phim tài liệu sử dụng từ "{card.word}"
+              </p>
+            </div>
+          </div>
+
+          {/* Stepper for clips */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400 mr-1">
+              Clip {selectedClipIndex + 1}/{clips.length}
+            </span>
+            <button
+              type="button"
+              disabled={selectedClipIndex === 0}
+              onClick={handlePrevClip}
+              title="Clip ngữ cảnh trước"
+              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={selectedClipIndex === clips.length - 1}
+              onClick={handleNextClip}
+              title="Clip ngữ cảnh tiếp theo"
+              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Video Clips Cards List (Scrollable horizontally) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {clips.map((clip, idx) => {
+            const isSelected = idx === selectedClipIndex;
+            return (
+              <button
+                key={clip.id || idx}
+                type="button"
+                onClick={() => handleSelectClip(idx)}
+                className={`relative group rounded-xl p-2 text-left transition-all duration-200 flex flex-col justify-between ${
+                  isSelected
+                    ? "border-2 border-[#5B8267] bg-white dark:bg-slate-900 shadow-sm ring-2 ring-[#5B8267]/20"
+                    : "border border-slate-200 dark:border-slate-700/80 bg-white/70 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
+                }`}
+              >
+                {/* Thumbnail Preview */}
+                <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-slate-950 mb-1.5 border border-slate-200/60 dark:border-slate-800">
+                  <img
+                    src={clip.videoThumbnail}
+                    alt={clip.videoTitle}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition-colors" />
+
+                  {/* Timestamp badge */}
+                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-black/75 text-white backdrop-blur-xs">
+                    {clip.timestamp}
+                  </span>
+
+                  {/* Active Playing Indicator */}
+                  {isSelected && (
+                    <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#5B8267] text-white text-[9px] font-bold flex items-center gap-1 shadow-xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                      <span>Đang chọn</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Clip Meta */}
+                <div className="space-y-0.5 min-w-0 w-full">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      Cảnh {idx + 1}
+                    </span>
+                    {clip.characterSpeaker && (
+                      <span className="text-[9px] font-medium text-[#5B8267] dark:text-emerald-400 truncate max-w-[80px]">
+                        {clip.characterSpeaker}
+                      </span>
+                    )}
+                  </div>
+
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                    {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
+                  </h4>
+
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate font-mono">
+                    {clip.clipInterval}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
 
       {/* 5. Session & SM-2 Bar */}
       <div className="pt-2 flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
