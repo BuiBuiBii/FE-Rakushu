@@ -608,8 +608,12 @@ export default function SrsUnifiedHubPage() {
           }
         } catch {}
 
+        const rawDueIds = rawWords
+          .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
+          .map((w) => w.id);
+        const allDueBaselineIds = Array.from(new Set([...baseDueIds, ...rawDueIds]));
         const dueCompletedIds = reviewedCardIds.filter((id) =>
-          baseDueIds.some((did) => did === id)
+          allDueBaselineIds.some((did) => did === id)
         );
         setTodayDueReviewedCount((prev) => Math.max(prev, dueCompletedIds.length, dailyDueReviewed));
       }
@@ -673,8 +677,12 @@ export default function SrsUnifiedHubPage() {
           }
         } catch {}
 
+        const rawDueIds = fallbackWords
+          .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
+          .map((w) => w.id);
+        const allDueBaselineIds = Array.from(new Set([...baseDueIds, ...rawDueIds]));
         const dueCompletedIds = reviewedCardIds.filter((id) =>
-          baseDueIds.some((did) => did === id)
+          allDueBaselineIds.some((did) => did === id)
         );
         setTodayDueReviewedCount((prev) => Math.max(prev, dueCompletedIds.length, dailyDueReviewed));
       }
@@ -692,6 +700,25 @@ export default function SrsUnifiedHubPage() {
 
   useEffect(() => {
     fetchSrsCards();
+  }, [fetchSrsCards]);
+
+  // Đặt lại tiến độ ôn tập trong ngày hôm nay để người học có thể kiểm tra / ôn luyện lại từ đầu
+  const handleResetDailyProgress = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    localStorage.removeItem(`srs_daily_stats_${todayStr}`);
+    localStorage.removeItem(`srs_daily_baseline_${todayStr}`);
+    sessionStorage.removeItem("srs_last_quiz_completed");
+    sessionStorage.removeItem("srs_current_quiz_due_ids");
+    setQuizCompletedInfo(null);
+    setTodayReviewedCount(0);
+    setTodayDueReviewedCount(0);
+    setIsCountAnimating(false);
+    fetchSrsCards();
+    toast.success("Đã đặt lại phiên ôn hôm nay! Danh sách từ cần ôn đã được làm mới.", {
+      id: "reset-daily-progress",
+      icon: "🔄",
+    });
   }, [fetchSrsCards]);
   
   const wordListRef = useRef<HTMLDivElement>(null);
@@ -1163,19 +1190,29 @@ export default function SrsUnifiedHubPage() {
                     </span>
                   )}
                 </div>
-                <div
-                  className={cn(
-                    "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
-                    hasOverdue
-                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
-                      : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
-                  )}
-                >
-                  {hasOverdue ? (
-                    <AlertTriangle className="w-4 h-4" />
-                  ) : (
-                    <Flame className="w-4 h-4 fill-current" />
-                  )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleResetDailyProgress}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                    title="Đặt lại tiến độ ôn hôm nay để thử nghiệm lại từ đầu"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                  <div
+                    className={cn(
+                      "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
+                      hasOverdue
+                        ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                        : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                    )}
+                  >
+                    {hasOverdue ? (
+                      <AlertTriangle className="w-4 h-4" />
+                    ) : (
+                      <Flame className="w-4 h-4 fill-current" />
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1207,7 +1244,7 @@ export default function SrsUnifiedHubPage() {
                           "px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 flex items-center gap-0.5 shadow-2xs",
                           isCountAnimating && "animate-bounce"
                         )}
-                        title={`Đã hoàn thành ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ cần ôn trong ngày hôm nay`}
+                        title={`Đã giảm ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ cần ôn trong ngày hôm nay`}
                       >
                         <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed} hôm nay
@@ -1224,10 +1261,10 @@ export default function SrsUnifiedHubPage() {
                   ) : stats.dueCount === 0 ? (
                     <span
                       className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs"
-                      title="Không còn từ nào trễ hạn hôm nay"
+                      title="Không có từ nào đến lịch cần ôn hôm nay"
                     >
                       <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
-                      Đã hoàn thành
+                      Không có từ cần ôn
                     </span>
                   ) : hasOverdue ? (
                     <span
@@ -1256,9 +1293,9 @@ export default function SrsUnifiedHubPage() {
                   {stats.dueCount === 0 &&
                   (todayDueReviewedCount > 0 ||
                     (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0))
-                    ? `🎉 Bạn đã hoàn thành xuất sắc cả ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ cần ôn hôm nay!`
+                    ? `Đã ôn ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ, còn 0 từ vựng cần hoàn thành.`
                     : stats.dueCount === 0
-                    ? "🎉 Tuyệt vời! Bạn không còn từ nào cần ôn hôm nay."
+                    ? "Hôm nay không có từ vựng nào đến lịch cần ôn. Hãy tiếp tục lưu thêm từ mới nhé!"
                     : hasOverdue
                     ? todayDueReviewedCount > 0
                       ? `Đã ôn ${todayDueReviewedCount} từ hôm nay, còn lại ${stats.dueCount} từ vựng (gồm ${stats.overdueCount} từ quá hạn từ hôm qua).`
@@ -1280,7 +1317,9 @@ export default function SrsUnifiedHubPage() {
                 <span>{hasOverdue ? "Mức độ ưu tiên" : "Ưu tiên hoàn thành"}</span>
                 <span className="font-bold">
                   {stats.dueCount === 0
-                    ? "Đã xong mục tiêu"
+                    ? todayDueReviewedCount > 0
+                      ? "Đã hoàn tất hôm nay"
+                      : "Không có lịch ôn"
                     : hasOverdue
                     ? "Cần ôn gấp (Quá hạn)"
                     : "Hôm nay"}
