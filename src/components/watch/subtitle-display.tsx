@@ -10,6 +10,7 @@ interface SubtitleDisplayProps {
   isCinematic: boolean;
   selectedTokenId?: string;
   onSelectToken?: (token: WordToken) => void;
+  showTranslation?: boolean;
 }
 
 export function SubtitleDisplay({
@@ -17,6 +18,7 @@ export function SubtitleDisplay({
   isCinematic,
   selectedTokenId,
   onSelectToken,
+  showTranslation = true,
 }: SubtitleDisplayProps) {
   return (
     <div className="flex-1 flex flex-col items-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40">
@@ -208,14 +210,16 @@ export function SubtitleDisplay({
       </div>
 
       {/* Vietnamese Translation Text */}
-      <p
-        className={cn(
-          "text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-1 leading-snug",
-          isCinematic ? "text-slate-200" : "text-slate-700"
-        )}
-      >
-        {currentSubtitle.vietnamese}
-      </p>
+      {showTranslation && (
+        <p
+          className={cn(
+            "text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-1 leading-snug",
+            isCinematic ? "text-slate-200" : "text-slate-700"
+          )}
+        >
+          {currentSubtitle.vietnamese}
+        </p>
+      )}
     </div>
   );
 }

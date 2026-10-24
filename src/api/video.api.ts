@@ -7,7 +7,12 @@ import {
   UpdateVideoRequest,
   UpdateVideoStatusRequest,
 } from "@/types/video-api";
-import { TranscriptDetailResponse, TranscriptSegmentDetailDto } from "@/types/curator-transcript";
+import {
+  TranscriptDetailResponse,
+  TranscriptSegmentDetailDto,
+  CreateTranscriptSegmentRequest,
+  UpdateSegmentRequest,
+} from "@/types/curator-transcript";
 import { TranscriptSegmentBasicDtoPaginatedList } from "@/types/learner-transcript";
 
 export const videoApi = {
@@ -43,11 +48,35 @@ export const videoApi = {
   getCuratedVideos: async (
     params?: GetLearnerVideosParams
   ): Promise<GetLearnerVideosResponse> => {
-    const response = await axiosClient.get<GetLearnerVideosResponse>(
+    const response = await axiosClient.get<any>(
       "/api/videos/curated",
       { params }
     );
-    return response.data;
+    const data = response.data;
+    if (data && Array.isArray(data.items)) {
+      return data as GetLearnerVideosResponse;
+    }
+    if (data && data.data && Array.isArray(data.data.items)) {
+      return data.data as GetLearnerVideosResponse;
+    }
+    if (Array.isArray(data)) {
+      return {
+        items: data,
+        pageNumber: 1,
+        totalPages: 1,
+        totalCount: data.length,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      };
+    }
+    return {
+      items: [],
+      pageNumber: 1,
+      totalPages: 1,
+      totalCount: 0,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    };
   },
 
   /**
@@ -157,6 +186,53 @@ export const videoApi = {
     );
     return response.data;
   },
+
+  /**
+   * 12. POST /api/videos/{videoId}/transcript/segments (Curator)
+   * Creates a new transcript segment with speaker, subtitle and transcript items. Automatically reorders sequences if needed.
+   */
+  createTranscriptSegment: async (
+    videoId: string,
+    data: CreateTranscriptSegmentRequest
+  ): Promise<TranscriptSegmentDetailDto> => {
+    const response = await axiosClient.post<any>(
+      `/api/videos/${videoId}/transcript/segments`,
+      data
+    );
+    const resData = response.data?.data || response.data;
+    return resData as TranscriptSegmentDetailDto;
+  },
+
+  /**
+   * 13. DELETE /api/videos/{videoId}/transcript/segments/{segmentId} (Curator)
+   * Deletes a transcript segment and automatically reorders remaining segments.
+   */
+  deleteTranscriptSegment: async (
+    videoId: string,
+    segmentId: string
+  ): Promise<void> => {
+    await axiosClient.delete(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}`
+    );
+  },
+
+  /**
+   * 14. PUT /api/videos/{videoId}/transcript/segments/{segmentId} (Curator)
+   * Updates an existing transcript segment. Automatically reorders sequences if segment position changes.
+   */
+  updateTranscriptSegment: async (
+    videoId: string,
+    segmentId: string,
+    data: UpdateSegmentRequest
+  ): Promise<TranscriptSegmentDetailDto> => {
+    const response = await axiosClient.put<any>(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}`,
+      data
+    );
+    const resData = response.data?.data || response.data;
+    return resData as TranscriptSegmentDetailDto;
+  },
 };
+
 
 

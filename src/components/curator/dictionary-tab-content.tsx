@@ -10,7 +10,17 @@
  */
 
 import React, { useState, useMemo, useEffect } from "react";
-import { RefreshCw, Plus, CheckCircle2, ArrowLeft, Layers, Hash } from "lucide-react";
+import {
+  RefreshCw,
+  Plus,
+  CheckCircle2,
+  ArrowLeft,
+  Layers,
+  Hash,
+  FolderTree,
+  BookOpen,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { DictionaryFilterBar } from "@/components/curator/dictionary-filter-bar";
 import { DictionaryEntriesList } from "@/components/curator/dictionary-entries-list";
 import { DictionaryWordModal } from "@/components/curator/dictionary-word-modal";
@@ -19,6 +29,8 @@ import {
   DictionaryCategoryView,
   getEntryCategoryCode,
 } from "@/components/curator/dictionary-category-view";
+import { ContentKnowledgeCollectionView } from "@/components/curator/content-knowledge-collection-view";
+import { KnowledgeCollectionView } from "@/components/curator/knowledge-collection-view";
 import { INITIAL_CATEGORIES_DATA } from "@/services/curator-categories-data";
 import {
   INITIAL_DICTIONARY_METRICS,
@@ -37,6 +49,14 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
   const [entries, setEntries] = useState<CustomDictionaryEntry[]>(INITIAL_DICTIONARY_ENTRIES);
   const [isReindexing, setIsReindexing] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+
+  // Sub-navigation:
+  // "knowledge-collections": Bộ sưu tập Tri thức (Master - GET /api/knowledge-collections)
+  // "content-collections": Liên kết theo Thể loại (Content Links - GET /api/content-knowledge-collections)
+  // "categories": Kho từ vựng & Thể loại (Entries)
+  const [subTab, setSubTab] = useState<"knowledge-collections" | "content-collections" | "categories">("knowledge-collections");
+  const [masterCollectionsTotal, setMasterCollectionsTotal] = useState<number | null>(null);
+  const [contentCollectionsTotal, setContentCollectionsTotal] = useState<number | null>(null);
 
   // Category view state: null = Show category cards grid; string (e.g. "anime" or "all") = Show word list for that category
   const [selectedCategoryCode, setSelectedCategoryCode] = useState<string | null>(null);
@@ -263,134 +283,242 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
         </div>
       )}
 
-      {/* ── View Mode: Khi chưa chọn thể loại cụ thể -> Hiển thị dạng Thẻ Thể loại ── */}
-      {selectedCategoryCode === null ? (
-        <DictionaryCategoryView
-          entries={entries}
-          onSelectCategory={(categoryCode) => {
-            setSelectedCategoryCode(categoryCode);
-            handleResetFilter();
-          }}
-          searchQuery={categorySearchQuery}
-          onSearchChange={setCategorySearchQuery}
-          onAddWord={handleOpenAddModal}
-          onReindex={handleReindexFts5}
-          isReindexing={isReindexing}
-        />
-      ) : (
-        /* ── Khi đã nhấp vào xem thể loại: Hiển thị các từ cùng chung thể loại ── */
-        <div className="space-y-5 animate-in fade-in duration-200">
-          {/* Header Banner của Thể loại đang chọn */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-xs">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setSelectedCategoryCode(null)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition-colors cursor-pointer shrink-0"
-                title="Quay lại danh sách thẻ thể loại"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Quay lại các Thể loại</span>
-              </button>
+      {/* ── Sub-navigation: Bộ sưu tập Tri thức (Master) vs Liên kết theo Thể loại vs Kho Từ vựng ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-1.5 rounded-2xl bg-slate-100 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#0e161e] border border-slate-200/60 dark:border-slate-800/60 shadow-2xs">
+          {/* Tab 1: GET /api/knowledge-collections */}
+          <button
+            type="button"
+            onClick={() => setSubTab("knowledge-collections")}
+            className={cn(
+              "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              subTab === "knowledge-collections"
+                ? "bg-[#5B8267] text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <FolderTree className="w-3.5 h-3.5" />
+            <span>Bộ sưu tập Tri thức (Master)</span>
+            <span
+              className={cn(
+                "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                subTab === "knowledge-collections"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+              )}
+            >
+              {masterCollectionsTotal ?? "API"}
+            </span>
+          </button>
 
-              <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 shrink-0 hidden sm:block" />
+          {/* Tab 2: GET /api/content-knowledge-collections */}
+          <button
+            type="button"
+            onClick={() => setSubTab("content-collections")}
+            className={cn(
+              "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              subTab === "content-collections"
+                ? "bg-[#5B8267] text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Liên kết theo Thể loại (Content Links)</span>
+            <span
+              className={cn(
+                "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                subTab === "content-collections"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+              )}
+            >
+              {contentCollectionsTotal ?? "API"}
+            </span>
+          </button>
 
-              <div className="flex items-center gap-2.5 min-w-0">
-                {currentCategory && (
-                  <>
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 border shadow-2xs"
-                      style={{
-                        backgroundColor: `${currentCategory.badgeColor}18`,
-                        borderColor: `${currentCategory.badgeColor}35`,
-                      }}
-                    >
-                      {currentCategory.icon}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h2 className="font-japanese font-bold text-base text-slate-900 dark:text-white truncate">
-                          {currentCategory.nameJa} • {currentCategory.nameVi}
-                        </h2>
-                        <span
-                          className="hidden md:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono font-bold text-white shadow-2xs shrink-0"
-                          style={{ backgroundColor: currentCategory.badgeColor }}
-                        >
-                          <Hash className="w-2.5 h-2.5" />
-                          {currentCategory.code}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {scopedEntries.length} từ đã nạp trong thể loại này
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Quick switcher & Action buttons */}
-            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-              <select
-                value={selectedCategoryCode || ""}
-                onChange={(e) => setSelectedCategoryCode(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
-              >
-                {INITIAL_CATEGORIES_DATA.map((cat) => {
-                  const count = entries.filter((e) => getEntryCategoryCode(e) === cat.code).length;
-                  return (
-                    <option key={cat.code} value={cat.code}>
-                      {cat.icon} {cat.nameVi} ({count} từ)
-                    </option>
-                  );
-                })}
-              </select>
-
-              <button
-                type="button"
-                onClick={handleReindexFts5}
-                disabled={isReindexing}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer h-9"
-                title="Tái tạo chỉ mục FTS5"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isReindexing ? "animate-spin text-[#5B8267]" : ""}`} />
-                <span className="hidden md:inline">{isReindexing ? "Re-index..." : "Re-index"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenAddModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer h-9"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Thêm từ mới</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Filter Bar */}
-          <DictionaryFilterBar
-            filterState={filterState}
-            onFilterChange={handleFilterChange}
-            tagCounts={tagCounts}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            totalResults={filteredEntries.length}
-          />
-
-          {/* Entries List (Card View & Table View) */}
-          <DictionaryEntriesList
-            entries={filteredEntries}
-            viewMode={viewMode}
-            onViewDetail={handleOpenDetailModal}
-            onEdit={handleOpenEditModal}
-            onToggleArchive={handleToggleArchive}
-            onDelete={handleDeleteEntry}
-            isLoading={isReindexing}
-            onRetry={handleReindexFts5}
-            onResetFilter={handleResetFilter}
-          />
+          {/* Tab 3: Entries */}
+          <button
+            type="button"
+            onClick={() => setSubTab("categories")}
+            className={cn(
+              "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
+              subTab === "categories"
+                ? "bg-[#5B8267] text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            )}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Kho từ vựng &amp; Thể loại (Entries)</span>
+            <span
+              className={cn(
+                "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                subTab === "categories"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+              )}
+            >
+              {(currentTotal / 1000).toFixed(1)}k
+            </span>
+          </button>
         </div>
+
+        <div className="text-[11px] text-slate-400 px-2 hidden md:flex items-center gap-1.5">
+          <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+          <span>
+            {subTab === "knowledge-collections" && "GET /api/knowledge-collections • Dữ liệu trực tiếp từ API"}
+            {subTab === "content-collections" && "GET /api/content-knowledge-collections • Dữ liệu trực tiếp từ API"}
+            {subTab === "categories" && "Kho từ điển FTS5 • Dữ liệu hệ thống"}
+          </span>
+        </div>
+      </div>
+
+      {/* ── SubTab 1: Kho Bộ sưu tập Tri thức Master (GET /api/knowledge-collections có phân trang) ── */}
+      {subTab === "knowledge-collections" && (
+        <KnowledgeCollectionView
+          onTotalCountChange={(count: number) => setMasterCollectionsTotal(count)}
+        />
+      )}
+
+      {/* ── SubTab 2: Liên kết theo Thể loại (GET /api/content-knowledge-collections) ── */}
+      {subTab === "content-collections" && (
+        <ContentKnowledgeCollectionView
+          onTotalCountChange={(count: number) => setContentCollectionsTotal(count)}
+        />
+      )}
+
+      {/* ── SubTab 3: Kho từ vựng & Thể loại ── */}
+      {subTab === "categories" && (
+        <>
+          {/* View Mode: Khi chưa chọn thể loại cụ thể -> Hiển thị dạng Thẻ Thể loại */}
+          {selectedCategoryCode === null ? (
+            <DictionaryCategoryView
+              entries={entries}
+              onSelectCategory={(categoryCode) => {
+                setSelectedCategoryCode(categoryCode);
+                handleResetFilter();
+              }}
+              searchQuery={categorySearchQuery}
+              onSearchChange={setCategorySearchQuery}
+              onAddWord={handleOpenAddModal}
+              onReindex={handleReindexFts5}
+              isReindexing={isReindexing}
+            />
+          ) : (
+            /* Khi đã nhấp vào xem thể loại: Hiển thị các từ cùng chung thể loại */
+            <div className="space-y-5 animate-in fade-in duration-200">
+              {/* Header Banner của Thể loại đang chọn */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-xs">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoryCode(null)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition-colors cursor-pointer shrink-0"
+                    title="Quay lại danh sách thẻ thể loại"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Quay lại các Thể loại</span>
+                  </button>
+
+                  <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 shrink-0 hidden sm:block" />
+
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {currentCategory && (
+                      <>
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 border shadow-2xs"
+                          style={{
+                            backgroundColor: `${currentCategory.badgeColor}18`,
+                            borderColor: `${currentCategory.badgeColor}35`,
+                          }}
+                        >
+                          {currentCategory.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h2 className="font-japanese font-bold text-base text-slate-900 dark:text-white truncate">
+                              {currentCategory.nameJa} • {currentCategory.nameVi}
+                            </h2>
+                            <span
+                              className="hidden md:inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] font-mono font-bold text-white shadow-2xs shrink-0"
+                              style={{ backgroundColor: currentCategory.badgeColor }}
+                            >
+                              <Hash className="w-2.5 h-2.5" />
+                              {currentCategory.code}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {scopedEntries.length} từ đã nạp trong thể loại này
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Quick switcher & Action buttons */}
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+                  <select
+                    value={selectedCategoryCode || ""}
+                    onChange={(e) => setSelectedCategoryCode(e.target.value)}
+                    className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
+                  >
+                    {INITIAL_CATEGORIES_DATA.map((cat) => {
+                      const count = entries.filter((e) => getEntryCategoryCode(e) === cat.code).length;
+                      return (
+                        <option key={cat.code} value={cat.code}>
+                          {cat.icon} {cat.nameVi} ({count} từ)
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={handleReindexFts5}
+                    disabled={isReindexing}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer h-9"
+                    title="Tái tạo chỉ mục FTS5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isReindexing ? "animate-spin text-[#5B8267]" : ""}`} />
+                    <span className="hidden md:inline">{isReindexing ? "Re-index..." : "Re-index"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenAddModal}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer h-9"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Thêm từ mới</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter Bar */}
+              <DictionaryFilterBar
+                filterState={filterState}
+                onFilterChange={handleFilterChange}
+                tagCounts={tagCounts}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                totalResults={filteredEntries.length}
+              />
+
+              {/* Entries List (Card View & Table View) */}
+              <DictionaryEntriesList
+                entries={filteredEntries}
+                viewMode={viewMode}
+                onViewDetail={handleOpenDetailModal}
+                onEdit={handleOpenEditModal}
+                onToggleArchive={handleToggleArchive}
+                onDelete={handleDeleteEntry}
+                isLoading={isReindexing}
+                onRetry={handleReindexFts5}
+                onResetFilter={handleResetFilter}
+              />
+            </div>
+          )}
+        </>
       )}
 
       {/* View Word Detail Modal */}

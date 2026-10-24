@@ -549,11 +549,10 @@ export function CueWorkflowStepper({
             type="button"
             onClick={handleCompleteAndSave}
             disabled={isInvalidStep1}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shadow-xs ${
-              isInvalidStep1
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shadow-xs ${isInvalidStep1
                 ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
                 : "bg-[#5B8267] text-white hover:bg-[#4a6b54] cursor-pointer"
-            }`}
+              }`}
             title={isInvalidStep1 ? "Không thể lưu do có lỗi mốc thời gian" : "Lưu ngay thay đổi"}
           >
             <Check className="w-3.5 h-3.5" />
@@ -1329,11 +1328,10 @@ export function CueWorkflowStepper({
               type="button"
               onClick={goToNextStep}
               disabled={isInvalidStep1}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
-                isInvalidStep1
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${isInvalidStep1
                   ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
                   : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm cursor-pointer"
-              }`}
+                }`}
               title={isInvalidStep1 ? "Không thể tiếp tục do có lỗi trùng mốc thời gian" : `Tiếp tục: ${STEPS[currentStepIndex + 1].shortTitle}`}
             >
               <span>Tiếp tục: {STEPS[currentStepIndex + 1].shortTitle}</span>
@@ -1344,11 +1342,10 @@ export function CueWorkflowStepper({
               type="button"
               onClick={handleCompleteAndSave}
               disabled={isInvalidStep1}
-              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                isInvalidStep1
+              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isInvalidStep1
                   ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
                   : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer animate-pulse"
-              }`}
+                }`}
               title={isInvalidStep1 ? "Không thể lưu do có lỗi trùng mốc thời gian" : "Lưu thay đổi & Hoàn thành"}
             >
               <Check className="w-4 h-4" />

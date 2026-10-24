@@ -166,3 +166,65 @@ export interface TranscriptDetailResponse {
 
 export type TranscriptSegmentDetailDto = TranscriptLineDetail;
 
+/**
+ * DTO for creating transcript item (AWS Transcribe item)
+ */
+export interface CreateTranscriptItemDto {
+  text: string;
+  type: "Pronunciation" | "Punctuation" | string;
+  startTime: string;
+  endTime: string;
+  confidence: number;
+  sequence: number;
+}
+
+/**
+ * DTO for subtitle translation when creating a segment
+ */
+export interface CreateTranscriptSubtitleDto {
+  text: string;
+  languageCode: string;
+}
+
+/**
+ * Request body for endpoint: POST /api/videos/{videoId}/transcript/segments
+ * Creates a new transcript segment with speaker, subtitle and transcript items.
+ * Automatically reorders sequences if needed.
+ */
+export interface CreateTranscriptSegmentRequest {
+  speakerId: string;
+  text: string;
+  startTime: string;
+  endTime: string;
+  subtitle?: CreateTranscriptSubtitleDto | null;
+  items?: CreateTranscriptItemDto[];
+  sequence?: number;
+}
+
+/**
+ * Request body for endpoint: PUT /api/videos/{videoId}/transcript/segments/{segmentId}
+ * Updates an existing transcript segment. Automatically reorders sequences if segment position changes.
+ */
+export interface UpdateSegmentRequest {
+  speakerId?: string | null;
+  text?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  subtitle?: CreateTranscriptSubtitleDto | null;
+  items?: CreateTranscriptItemDto[] | null;
+  sequence?: number | null;
+}
+
+/**
+ * Paginated list of TranscriptSegmentDetailDto
+ */
+export interface TranscriptSegmentDetailDtoPaginatedList {
+  items: TranscriptSegmentDetailDto[] | null;
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+

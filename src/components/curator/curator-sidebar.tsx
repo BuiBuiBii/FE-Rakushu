@@ -13,9 +13,13 @@ import {
   ShieldCheck,
   MessageSquareQuote,
   TrendingUp,
+  Users,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
+import { authApi, clearAuthTokens } from "@/api";
+import { clearStoredUserRole } from "@/lib/role-auth";
 
 export function CuratorSidebar() {
   // Mặc định thu gọn để tối ưu không gian hiển thị thẻ từ vựng
@@ -36,6 +40,14 @@ export function CuratorSidebar() {
       isActive:
         pathname.startsWith("/curator/videos") ||
         pathname.startsWith("/curator/studio"),
+    },
+    {
+      id: "speakers",
+      label: "Người nói & Nhân vật",
+      shortLabel: "Nhân vật",
+      href: "/curator/speakers",
+      icon: Users,
+      isActive: pathname.startsWith("/curator/speakers"),
     },
     {
       id: "reports",
@@ -223,14 +235,22 @@ export function CuratorSidebar() {
 
         {/* Footer Area: Curator Info & Return to learner app */}
         <div className="w-full pt-4 border-t border-slate-200 dark:border-slate-800/80 flex flex-col gap-2.5 pb-1">
-          {/* Return to main app button */}
-          <Link
-            href="/video_library"
-            className="flex items-center h-10 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/60 transition-colors overflow-hidden"
-            title={!isExpanded ? "Về giao diện học viên" : undefined}
+          {/* Đăng xuất khỏi phân hệ Curator */}
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await authApi.logout();
+              } catch {}
+              clearAuthTokens();
+              clearStoredUserRole();
+              window.location.href = "/login";
+            }}
+            className="flex items-center h-10 w-full rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-colors overflow-hidden cursor-pointer"
+            title={!isExpanded ? "Đăng xuất" : undefined}
           >
             <div className="w-11 h-10 flex items-center justify-center shrink-0">
-              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <LogOut className="w-4 h-4 shrink-0" />
             </div>
             <span
               className={cn(
@@ -240,9 +260,9 @@ export function CuratorSidebar() {
                   : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
               )}
             >
-              Về giao diện học viên
+              Đăng xuất
             </span>
-          </Link>
+          </button>
 
           {/* Curator user preview (Avatar giữ nguyên vị trí, text trượt mở êm ru) */}
           <div
