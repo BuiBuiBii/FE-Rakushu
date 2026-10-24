@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Search,
   CheckCircle2,
@@ -129,9 +130,36 @@ export default function CuratorVideosPage() {
     category?: string;
   } | null>(null);
 
+  const router = useRouter();
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleStartCuration = async (
+    id: string,
+    title: string,
+    currentStatus: IngestionRequestStatus
+  ) => {
+    setActionLoadingId(id);
+    try {
+      // Khi curator bấm nút kiểm duyệt một video đang chờ, trạng thái sẽ để là Processing (4)
+      if (currentStatus === "pending_review" || currentStatus === "draft") {
+        try {
+          await videoApi.updateVideoStatus(id, { newStatus: "Processing" });
+        } catch {
+          await videoApi.updateVideoStatus(id, { newStatus: VideoStatus.Processing });
+        }
+        showToast(`✓ Bắt đầu kiểm duyệt 「${title}」. Trạng thái chuyển sang Đang xử lý (Processing).`);
+      }
+      router.push(`/curator/videos/${id}`);
+    } catch (err) {
+      console.warn("Lỗi khi chuyển trạng thái sang Processing:", err);
+      router.push(`/curator/videos/${id}`);
+    } finally {
+      setActionLoadingId(null);
+    }
   };
 
   const handleReviewStatus = async (
@@ -783,34 +811,55 @@ export default function CuratorVideosPage() {
                                 <span>Xem video</span>
                                 <ArrowRight className="w-3 h-3 shrink-0" />
                               </Link>
+                            ) : req.status === "reviewing" ? (
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleReviewStatus(req.id, req.title, "Ready")
+                                  }
+                                  disabled={actionLoadingId === req.id}
+                                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-xs disabled:opacity-60 cursor-pointer"
+                                  title="Phê duyệt sang Sẵn sàng (Ready = 6)"
+                                >
+                                  {actionLoadingId === req.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>Duyệt</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartCuration(req.id, req.title, req.status)}
+                                  disabled={actionLoadingId === req.id}
+                                  className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold border border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 active:scale-[0.98] transition-all cursor-pointer"
+                                  title="Vào chỉnh sửa thông tin video"
+                                >
+                                  <span>Sửa</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                              </div>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleReviewStatus(
-                                    req.id,
-                                    req.title,
-                                    req.status === "reviewing" ? "Ready" : "Reviewing"
-                                  )
+                                  handleStartCuration(req.id, req.title, req.status)
                                 }
                                 disabled={actionLoadingId === req.id}
                                 className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-xs w-full max-w-[125px] disabled:opacity-60 cursor-pointer"
-                                title={
-                                  req.status === "reviewing"
-                                    ? "Phê duyệt sang Sẵn sàng (Ready = 6)"
-                                    : "Chuyển sang Đang kiểm duyệt (Reviewing = 5)"
-                                }
+                                title="Vào thẳng thông tin video để chỉnh sửa (Trạng thái chuyển sang Processing)"
                               >
                                 {actionLoadingId === req.id ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                 ) : (
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <Sparkles className="w-3.5 h-3.5" />
                                 )}
                                 <span>
                                   {actionLoadingId === req.id
-                                    ? "Đang lưu..."
-                                    : req.status === "reviewing"
-                                    ? "Duyệt (Ready)"
+                                    ? "Đang vào..."
+                                    : req.status === "engine_processing"
+                                    ? "Tiếp tục sửa"
                                     : "Kiểm duyệt"}
                                 </span>
                               </button>
@@ -945,34 +994,55 @@ export default function CuratorVideosPage() {
                           <span>Xem video</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
+                      ) : req.status === "reviewing" ? (
+                        <div className="flex items-center justify-center gap-1.5 w-full">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleReviewStatus(req.id, req.title, "Ready")
+                            }
+                            disabled={actionLoadingId === req.id}
+                            className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60 cursor-pointer"
+                            title="Phê duyệt sang Sẵn sàng (Ready = 6)"
+                          >
+                            {actionLoadingId === req.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            )}
+                            <span>Duyệt</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStartCuration(req.id, req.title, req.status)}
+                            disabled={actionLoadingId === req.id}
+                            className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 transition-colors cursor-pointer"
+                            title="Vào chỉnh sửa thông tin video"
+                          >
+                            <span>Sửa</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                        </div>
                       ) : (
                         <button
                           type="button"
                           onClick={() =>
-                            handleReviewStatus(
-                              req.id,
-                              req.title,
-                              req.status === "reviewing" ? "Ready" : "Reviewing"
-                            )
+                            handleStartCuration(req.id, req.title, req.status)
                           }
                           disabled={actionLoadingId === req.id}
                           className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
-                          title={
-                            req.status === "reviewing"
-                              ? "Phê duyệt sang Sẵn sàng (Ready = 6)"
-                              : "Chuyển sang Đang kiểm duyệt (Reviewing = 5)"
-                          }
+                          title="Vào thẳng thông tin video để chỉnh sửa (Trạng thái chuyển sang Processing)"
                         >
                           {actionLoadingId === req.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <Sparkles className="w-3.5 h-3.5" />
                           )}
                           <span>
                             {actionLoadingId === req.id
-                              ? "Đang lưu..."
-                              : req.status === "reviewing"
-                              ? "Duyệt (Ready)"
+                              ? "Đang vào..."
+                              : req.status === "engine_processing"
+                              ? "Tiếp tục sửa"
                               : "Kiểm duyệt"}
                           </span>
                         </button>

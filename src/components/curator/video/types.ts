@@ -124,7 +124,7 @@ export interface StudioVideo {
   japaneseSnippet: string;
   category: "Anime" | "News" | "Vlog" | "Drama" | "Lecture" | "Business";
   proficiency: "N5" | "N4" | "N3" | "N2" | "N1";
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "processing" | "reviewing" | "approved" | "rejected";
   thumbnailUrl: string;
   durationSeconds: number;
   durationFormatted: string;
