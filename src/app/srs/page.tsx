@@ -574,7 +574,7 @@ export default function SrsUnifiedHubPage() {
       : filteredWords.length;
 
   return (
-    <div className="space-y-8 pb-24 pt-2 animate-in fade-in duration-300 w-full">
+    <div className="space-y-8 pb-36 pt-2 animate-in fade-in duration-300 w-full">
       {/* ── 1. Header: Breadcrumbs & Introduction ─────────────────────────── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
         <div className="space-y-1.5">
@@ -1079,50 +1079,54 @@ export default function SrsUnifiedHubPage() {
                       />
                     ))}
                   </div>
-
-                  {/* Bottom Sticky Action Footer */}
-                  <div className="sticky bottom-4 z-30 flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-xl mt-4">
-                    <div className="flex items-center gap-3">
-                      <span className="w-10 h-10 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] font-black text-sm flex items-center justify-center shrink-0 font-mono">
-                        {selectedWordIds.length}
-                      </span>
-                      <div>
-                        <p className="text-sm font-bold text-slate-900 dark:text-white">
-                          {selectedWordIds.length > 0
-                            ? `Đã chọn ${selectedWordIds.length} từ vựng để bắt đầu học`
-                            : "Chưa chọn từ cụ thể (Hệ thống sẽ lấy mặc định các từ đến hạn)"}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Bấm chọn 1 trong 2 phương thức ôn tập để bắt đầu ngay:
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                      <button
-                        type="button"
-                        onClick={handleStartFlashcards}
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer"
-                      >
-                        <BookOpen className="w-4 h-4 text-[#5B8267]" />
-                        <span>Ôn Flashcard ({activeCount})</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleStartQuiz("exam", "bottom")}
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 transition-all hover:scale-[1.02] cursor-pointer"
-                      >
-                        <BrainCircuit className="w-4 h-4" />
-                        <span>Làm bài Quiz ({activeCount})</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
                 </div>
               )}
         </div>
       </div>
+
+      {/* ── Floating Action Bar (Luôn bám ở đáy màn hình theo dõi quá trình cuộn, không cần lướt xuống cuối) ── */}
+      {words.length > 0 && (
+        <div className="fixed bottom-3 sm:bottom-4 left-3 right-3 md:left-[96px] md:right-6 lg:left-[112px] lg:right-8 xl:left-[120px] xl:right-10 z-40 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/15 dark:shadow-black/60 ring-1 ring-slate-900/5 dark:ring-white/10">
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <span className="w-10 h-10 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] font-black text-sm flex items-center justify-center shrink-0 font-mono">
+                {selectedWordIds.length}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                  {selectedWordIds.length > 0
+                    ? `Đã chọn ${selectedWordIds.length} từ vựng để bắt đầu học`
+                    : "Chưa chọn từ cụ thể (Hệ thống sẽ lấy mặc định các từ đến hạn)"}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  Bấm chọn 1 trong 2 phương thức ôn tập để bắt đầu ngay:
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+              <button
+                type="button"
+                onClick={handleStartFlashcards}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
+              >
+                <BookOpen className="w-4 h-4 text-[#5B8267]" />
+                <span>Ôn Flashcard ({activeCount})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleStartQuiz("exam", "bottom")}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-md shadow-[#5B8267]/25 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              >
+                <BrainCircuit className="w-4 h-4" />
+                <span>Làm bài Quiz ({activeCount})</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Modal Xem Nhanh Clip Video Ngữ Cảnh (Render bằng Portal vào document.body để che phủ 100% màn hình, không bị lỗi đè bởi Banner hay Sidebar) ── */}
       {isMounted && previewWord && currentClip && createPortal(
