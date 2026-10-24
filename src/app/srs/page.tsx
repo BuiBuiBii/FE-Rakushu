@@ -1115,11 +1115,7 @@ export default function SrsUnifiedHubPage() {
       {/* ── 2. Top Overview KPI Cards ──────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         {/* Card 1: Due Today (Primary Focal Point) */}
-        <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent dark:from-amber-950/40 dark:via-amber-900/10 dark:to-transparent border-2 border-amber-300 dark:border-amber-800/60 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-500 ${
-          (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0) || (stats.dueCount === 0 && todayDueReviewedCount > 0)
-            ? "ring-2 ring-emerald-500/70 shadow-lg shadow-emerald-500/20"
-            : ""
-        }`}>
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent dark:from-amber-950/40 dark:via-amber-900/10 dark:to-transparent border-2 border-amber-300 dark:border-amber-800/60 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
               Cần ôn hôm nay
@@ -1186,9 +1182,7 @@ export default function SrsUnifiedHubPage() {
         </div>
 
         {/* Card 2: Average Retention Score */}
-        <div className={`rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-500 ${
-          quizCompletedInfo ? "ring-2 ring-[#5B8267]/70 shadow-lg shadow-[#5B8267]/20" : ""
-        }`}>
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Độ nhớ trung bình
