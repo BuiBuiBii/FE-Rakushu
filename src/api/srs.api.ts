@@ -15,25 +15,30 @@ import {
  */
 export const srsApi = {
   /**
-   * 1. Lấy danh sách thẻ SRS active đã đến hạn hoặc quá hạn cần ôn tập hôm nay
-   * Endpoint: GET /api/srs/cards/due
+   * 1. Lấy toàn bộ danh sách thẻ SRS của user hiện tại, đã được Backend sắp xếp theo lịch ôn tập
+   * Endpoint: GET /api/srs/cards (API mới nhất gộp cả active và due)
    * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
    * Trả về: Mảng các thẻ từ vựng SrsCardDto[]
    */
-  getDueCards: async (): Promise<SrsCardDto[]> => {
-    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/due");
+  getCards: async (): Promise<SrsCardDto[]> => {
+    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards");
     return response.data;
   },
 
   /**
-   * 2. Lấy toàn bộ danh sách thẻ SRS active của user (kể cả thẻ chưa đến hạn)
-   * Endpoint: GET /api/srs/cards/active
-   * Yêu cầu: Đã đăng nhập (tự động gắn Bearer Token qua axiosClient)
-   * Trả về: Mảng các thẻ từ vựng SrsCardDto[]
+   * [Tương thích ngược]: Lấy toàn bộ thẻ SRS (gọi sang GET /api/srs/cards)
    */
   getActiveCards: async (): Promise<SrsCardDto[]> => {
-    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/active");
-    return response.data;
+    return srsApi.getCards();
+  },
+
+  /**
+   * [Tương thích ngược]: Lấy các thẻ đã đến hạn (lọc từ getCards với dueAt <= NOW)
+   */
+  getDueCards: async (): Promise<SrsCardDto[]> => {
+    const cards = await srsApi.getCards();
+    const now = new Date();
+    return cards.filter((c) => c.dueAt && new Date(c.dueAt) <= now);
   },
 
   /**

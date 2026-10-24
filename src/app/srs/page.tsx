@@ -139,11 +139,11 @@ function isWordRecentlySaved(word: SavedSrsWord): boolean {
 // Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
 function mapSrsCardToSavedWord(
   card: SrsCardDto,
-  dueCardIds: Set<string>
+  dueCardIds?: Set<string>
 ): SavedSrsWord {
-  const isDue = dueCardIds.has(card.cardId);
   const now = new Date();
   const dueDate = card.dueAt ? new Date(card.dueAt) : now;
+  const isDue = dueCardIds ? dueCardIds.has(card.cardId) : dueDate <= now;
 
   // Xác định trạng thái hạn ôn tập
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
@@ -315,20 +315,13 @@ export default function SrsUnifiedHubPage() {
     };
   }, [previewWord, handlePrevClip, handleNextClip]);
 
-  // Gọi API lấy danh sách thẻ thật từ Backend
+  // Gọi API lấy danh sách thẻ thật từ Backend qua GET /api/srs/cards
   const fetchSrsCards = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const [activeCards, dueCards] = await Promise.all([
-        srsApi.getActiveCards(),
-        srsApi.getDueCards().catch(() => [] as SrsCardDto[]),
-      ]);
-
-      const dueCardIds = new Set(dueCards.map((c) => c.cardId));
-      const mappedWords = activeCards.map((card) =>
-        mapSrsCardToSavedWord(card, dueCardIds)
-      );
+      const cards = await srsApi.getCards();
+      const mappedWords = cards.map((card) => mapSrsCardToSavedWord(card));
 
       setWords(mappedWords);
 

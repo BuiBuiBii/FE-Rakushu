@@ -115,9 +115,9 @@ function SrsQuizContent() {
           .filter(Boolean);
       }
 
-      // Nếu không có cardIds từ URL, lấy danh sách thẻ active từ API
+      // Nếu không có cardIds từ URL, lấy danh sách thẻ từ API GET /api/srs/cards
       if (cardIds.length === 0) {
-        const activeCards = await srsApi.getActiveCards();
+        const activeCards = await srsApi.getCards();
         cardIds = activeCards.map((c) => c.cardId);
       }
 
