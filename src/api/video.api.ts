@@ -7,7 +7,11 @@ import {
   UpdateVideoRequest,
   UpdateVideoStatusRequest,
 } from "@/types/video-api";
-import { TranscriptDetailResponse, TranscriptSegmentDetailDto } from "@/types/curator-transcript";
+import {
+  TranscriptDetailResponse,
+  TranscriptSegmentDetailDto,
+  CreateTranscriptSegmentRequest,
+} from "@/types/curator-transcript";
 import { TranscriptSegmentBasicDtoPaginatedList } from "@/types/learner-transcript";
 
 export const videoApi = {
@@ -181,6 +185,22 @@ export const videoApi = {
     );
     return response.data;
   },
+
+  /**
+   * 12. POST /api/videos/{videoId}/transcript/segments (Curator)
+   * Creates a new transcript segment with speaker, subtitle and transcript items. Automatically reorders sequences if needed.
+   */
+  createTranscriptSegment: async (
+    videoId: string,
+    data: CreateTranscriptSegmentRequest
+  ): Promise<TranscriptSegmentDetailDto> => {
+    const response = await axiosClient.post<TranscriptSegmentDetailDto>(
+      `/api/videos/${videoId}/transcript/segments`,
+      data
+    );
+    return response.data;
+  },
 };
+
 
 

@@ -15,6 +15,9 @@ import {
   TranscriptBunsetsu,
   TranscriptLearningUnit,
   TranscriptSpeaker,
+  CreateTranscriptItemDto,
+  CreateTranscriptSegmentRequest,
+  TranscriptSegmentDetailDto,
 } from "@/types/curator-transcript";
 import { secondsToTimeSpan } from "@/services/kuromoji-service";
 import {
@@ -360,8 +363,8 @@ function CuratorStudioWorkspaceContent() {
           const rawItems = Array.isArray(val.items)
             ? val.items
             : Array.isArray(val)
-            ? (val as any[])
-            : [];
+              ? (val as any[])
+              : [];
 
           if (rawItems.length > 0) {
             const normalizedItems = rawItems.map(normalizeSegmentItem);
@@ -571,7 +574,7 @@ function CuratorStudioWorkspaceContent() {
         .catch((err) => {
           console.warn("Video playback error, retrying:", err);
           setTimeout(() => {
-            v.play().then(() => setIsPlaying(true)).catch(() => {});
+            v.play().then(() => setIsPlaying(true)).catch(() => { });
           }, 80);
         });
     } else {
@@ -703,11 +706,11 @@ function CuratorStudioWorkspaceContent() {
       prev.map((c) =>
         c.id === cueId
           ? {
-              ...c,
-              japaneseText: editedText,
-              vietnameseMeaning: editedMeaning,
-              furiganaHtml: editedText,
-            }
+            ...c,
+            japaneseText: editedText,
+            vietnameseMeaning: editedMeaning,
+            furiganaHtml: editedText,
+          }
           : c
       )
     );
@@ -804,8 +807,8 @@ function CuratorStudioWorkspaceContent() {
         targetToken.pos?.includes("動詞")
           ? "godan_verb"
           : targetToken.pos?.includes("形容詞")
-          ? "i_adjective"
-          : "noun"
+            ? "i_adjective"
+            : "noun"
       );
     } else {
       setSelectedPinToken(cue.japaneseText);
@@ -873,10 +876,10 @@ function CuratorStudioWorkspaceContent() {
       prev.map((c) =>
         c.id === pinOovCue.id
           ? {
-              ...c,
-              isOovPinned: true,
-              pinnedOovToken: tokenSurface,
-            }
+            ...c,
+            isOovPinned: true,
+            pinnedOovToken: tokenSurface,
+          }
           : c
       )
     );
@@ -1026,6 +1029,64 @@ function CuratorStudioWorkspaceContent() {
     const endTime = timeSpanToSeconds(newSegmentData.endTime);
     const furiganaHtml = generateFuriganaHtml(newSegmentData.bunsetsus) || newSegmentData.text;
 
+    // 1. Phân giải speakerId chuẩn UUID cho endpoint POST /api/videos/{videoId}/transcript/segments
+    let speakerId = newSegmentData.speaker?.id || newSegmentData.speaker?.speakerLabel || "";
+    const matchedSpeaker = availableTranscriptSpeakers.find(
+      (s) => s.speakerLabel === newSegmentData.speaker?.speakerLabel || s.id === speakerId
+    );
+    if (matchedSpeaker?.id && matchedSpeaker.id.length > 10) {
+      speakerId = matchedSpeaker.id;
+    }
+    if (!speakerId && availableTranscriptSpeakers[0]?.id) {
+      speakerId = availableTranscriptSpeakers[0].id;
+    }
+
+    // 2. Chuyển đổi transcriptItems sang CreateTranscriptItemDto
+    const itemsPayload: CreateTranscriptItemDto[] = (newSegmentData.transcriptItems || []).map((it, idx) => ({
+      text: it.surface || it.text || "",
+      type:
+        it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、"
+          ? "Punctuation"
+          : "Pronunciation",
+      startTime: it.startTime || newSegmentData.startTime,
+      endTime: it.endTime || newSegmentData.endTime,
+      confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+      sequence: it.sequence ?? idx + 1,
+    }));
+
+    const sequenceNum =
+      (createInsertAfterSequence !== undefined ? createInsertAfterSequence + 1 : cues.length + 1) || 0;
+
+    // 3. Gọi endpoint POST /api/videos/{videoId}/transcript/segments nếu đang ở video thực
+    let createdBackendSegment: TranscriptSegmentDetailDto | null = null;
+    if (videoId && videoId !== "v1" && videoId !== "vid-01") {
+      try {
+        const createPayload: CreateTranscriptSegmentRequest = {
+          speakerId: speakerId || "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+          text: newSegmentData.text,
+          startTime: newSegmentData.startTime,
+          endTime: newSegmentData.endTime,
+          subtitle: newSegmentData.subtitleText
+            ? {
+              text: newSegmentData.subtitleText,
+              languageCode: "VN",
+            }
+            : null,
+          items: itemsPayload,
+          sequence: sequenceNum,
+        };
+
+        createdBackendSegment = await videoApi.createTranscriptSegment(videoId, createPayload);
+      } catch (err) {
+        console.warn(
+          "[handleCreateSegmentSuccess] Không thể gọi API POST transcript/segments, chuyển sang lưu nội bộ:",
+          err
+        );
+      }
+    }
+
+    const newSegmentId = createdBackendSegment?.id || `seg-${Date.now()}`;
+
     const newBunsetsuList: Bunsetsu[] = (newSegmentData.bunsetsus || []).map((b, bIdx) => {
       const tokens: Token[] = (b.tokens || []).map((t) => ({
         surface: t.surface,
@@ -1048,7 +1109,6 @@ function CuratorStudioWorkspaceContent() {
       };
     });
 
-    const newSegmentId = `seg-${Date.now()}`;
     const newCue: SubtitleCue = {
       id: newSegmentId,
       startTime,
@@ -1061,9 +1121,9 @@ function CuratorStudioWorkspaceContent() {
       speakerId: newSegmentData.speaker?.speakerLabel || "spk_0",
       isLearningUnit: (newSegmentData.learningUnits?.length || 0) > 0,
       transcriptItems: newSegmentData.transcriptItems || [],
-      originalSegment: {
+      originalSegment: createdBackendSegment || {
         id: newSegmentId,
-        sequence: (createInsertAfterSequence ?? cues.length) + 1,
+        sequence: sequenceNum,
         startTime: newSegmentData.startTime,
         endTime: newSegmentData.endTime,
         text: newSegmentData.text,
@@ -1096,7 +1156,11 @@ function CuratorStudioWorkspaceContent() {
     setCreateInsertAfterId(undefined);
     setCreateInsertAfterSequence(undefined);
     setHasUnsavedChanges(true);
-    showToast("✓ Đã thêm câu thoại mới với Kuromoji Tokenizer!");
+    showToast(
+      createdBackendSegment
+        ? "✓ Đã tạo phân đoạn thoại mới thành công lên hệ thống!"
+        : "✓ Đã thêm câu thoại mới với Kuromoji Tokenizer!"
+    );
   };
 
   const handleSaveTimestampEnforcer = async (updatedItems: TranscriptItem[]) => {
@@ -1159,11 +1223,11 @@ function CuratorStudioWorkspaceContent() {
       prev.map((c) =>
         c.id === editingCharId
           ? {
-              ...c,
-              name: editCharName.trim(),
-              japaneseName: editCharJaName.trim() || undefined,
-              badgeColor: editCharColor,
-            }
+            ...c,
+            name: editCharName.trim(),
+            japaneseName: editCharJaName.trim() || undefined,
+            badgeColor: editCharColor,
+          }
           : c
       )
     );
@@ -1389,11 +1453,10 @@ function CuratorStudioWorkspaceContent() {
             <button
               type="button"
               onClick={() => setActiveStudioTab("list")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeStudioTab === "list"
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeStudioTab === "list"
                   ? "bg-white dark:bg-[#1c2630] text-slate-900 dark:text-white shadow-xs border border-slate-200/60 dark:border-slate-700/60"
                   : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40"
-              }`}
+                }`}
             >
               <Users className="w-3.5 h-3.5 text-[#5B8267]" />
               <span>Nhân vật &amp; Phân đoạn</span>
@@ -1413,11 +1476,10 @@ function CuratorStudioWorkspaceContent() {
                   handleStartStepEdit(targetCue, targetIdx > 0 ? targetIdx : 1);
                 }
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeStudioTab === "edit-stepper"
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeStudioTab === "edit-stepper"
                   ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30"
                   : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40"
-              }`}
+                }`}
             >
               <Edit3 className="w-3.5 h-3.5 text-[#5B8267]" />
               <span>Chỉnh sửa từng bước</span>

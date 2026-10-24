@@ -31,11 +31,10 @@ const KpiCard: React.FC<{
   accent?: boolean;
 }> = ({ title, value, subtitle, accent }) => (
   <div
-    className={`rounded-lg bg-white dark:bg-[#151f28] p-4 border shadow-sm flex flex-col items-start transition-all hover:border-[#5B8267]/50 ${
-      accent
+    className={`rounded-lg bg-white dark:bg-[#151f28] p-4 border shadow-sm flex flex-col items-start transition-all hover:border-[#5B8267]/50 ${accent
         ? "border-[#5B8267]/40"
         : "border-slate-200 dark:border-slate-800"
-    }`}
+      }`}
   >
     <span className="text-xs text-slate-500 dark:text-slate-400 mb-1">{title}</span>
     <span className="text-2xl font-bold font-mono text-[#5B8267] dark:text-[#7ba989]">{value}</span>
@@ -67,9 +66,9 @@ const TAB_CONFIG: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: "oov",        label: "Duyệt từ mới & Slang (OOV)", icon: Layers },
-  { id: "dictionary", label: "Kho từ điển",              icon: BookOpen },
-];
+    { id: "oov", label: "Duyệt từ mới & Slang (OOV)", icon: Layers },
+    { id: "dictionary", label: "Kho từ điển", icon: BookOpen },
+  ];
 
 // ─── Main content (needs useSearchParams → must be inside Suspense) ───────────
 
@@ -212,11 +211,10 @@ function KnowledgeContent() {
               return (
                 <button
                   key={tab.id}
-                  className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${
-                    activeTab === tab.id
+                  className={`pb-3 text-sm font-medium transition-colors relative whitespace-nowrap flex-shrink-0 flex items-center gap-2 ${activeTab === tab.id
                       ? "text-[#5B8267] font-semibold"
                       : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-                  }`}
+                    }`}
                   onClick={() => setActiveTab(tab.id)}
                 >
                   <Icon className="w-4 h-4 shrink-0" />

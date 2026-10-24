@@ -6,6 +6,8 @@ import {
   TranscriptLearningUnit,
   TranscriptBunsetsu,
   TranscriptToken,
+  CreateTranscriptItemDto,
+  CreateTranscriptSegmentRequest,
 } from "@/types/curator-transcript";
 import mockTranscriptsData from "@/data/mock-transcripts.json";
 import { videoApi } from "@/api";
@@ -311,14 +313,65 @@ export function loadDraftFromLocalStorage(videoId: string): TranscriptLineDetail
 
 /**
  * Thêm một Segment mới vào danh sách (chèn sau một phân đoạn cụ thể hoặc vào cuối)
+ * Hỗ trợ đồng bộ trực tiếp lên Backend qua POST /api/videos/{videoId}/transcript/segments
  */
 export async function createTranscriptSegment(
   segmentData: Omit<TranscriptLineDetail, "id" | "sequence"> & {
     id?: string;
     sequence?: number;
     insertAfterId?: string;
+    videoId?: string;
   }
 ): Promise<TranscriptLineDetail> {
+  // 1. Gọi backend API POST /api/videos/{videoId}/transcript/segments nếu videoId hợp lệ
+  if (USE_REAL_BACKEND_API && segmentData.videoId) {
+    try {
+      const itemsPayload: CreateTranscriptItemDto[] = (segmentData.transcriptItems || []).map((it, idx) => ({
+        text: it.surface || it.text || "",
+        type:
+          it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、"
+            ? "Punctuation"
+            : "Pronunciation",
+        startTime: it.startTime || segmentData.startTime,
+        endTime: it.endTime || segmentData.endTime,
+        confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
+        sequence: it.sequence ?? idx + 1,
+      }));
+
+      const payload: CreateTranscriptSegmentRequest = {
+        speakerId:
+          segmentData.transcriptSpeaker?.id ||
+          segmentData.transcriptSpeaker?.speakerLabel ||
+          "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+        text: segmentData.text,
+        startTime: segmentData.startTime,
+        endTime: segmentData.endTime,
+        subtitle: segmentData.subtitle
+          ? {
+            text: segmentData.subtitle.text,
+            languageCode: segmentData.subtitle.languageCode || "VN",
+          }
+          : null,
+        items: itemsPayload,
+        sequence: segmentData.sequence || 0,
+      };
+
+      const created = await videoApi.createTranscriptSegment(segmentData.videoId, payload);
+      if (created) {
+        const normalized = normalizeSegmentItem(created);
+        runtimeTranscriptItems.push(normalized);
+        runtimeTranscriptItems.sort((a, b) => (a.sequence || 0) - (b.sequence || 0));
+        return normalized;
+      }
+    } catch (err) {
+      console.warn(
+        `[createTranscriptSegment] Không thể gọi API POST transcript/segments cho video ${segmentData.videoId}, chuyển sang lưu local:`,
+        err
+      );
+    }
+  }
+
+  // 2. Fallback lưu runtime items
   const newId = segmentData.id || `seg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
   let insertIndex = runtimeTranscriptItems.length;
