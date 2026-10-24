@@ -334,7 +334,7 @@ function CuratorStudioWorkspaceContent() {
   const leftColumnRef = useRef<HTMLDivElement>(null);
   const cuesContainerRef = useRef<HTMLDivElement>(null);
   const lastScrolledCueIdRef = useRef<string | null>(null);
-  const [leftColumnHeight, setLeftColumnHeight] = useState<number | null>(null);
+
 
   // Step-by-Step Editor Tab States (Tabs above character card)
   const [activeStudioTab, setActiveStudioTab] = useState<"list" | "edit-stepper">("list");
@@ -421,30 +421,7 @@ function CuratorStudioWorkspaceContent() {
     return result;
   }, [cues, selectedSpeakerFilter, filterOnlyLearningUnits, characters]);
 
-  // Sync right column height strictly with left column
-  useEffect(() => {
-    if (activeTab !== "studio") return;
-    const updateHeight = () => {
-      if (leftColumnRef.current && window.innerWidth >= 1024) {
-        setLeftColumnHeight(leftColumnRef.current.offsetHeight);
-      } else {
-        setLeftColumnHeight(null);
-      }
-    };
 
-    updateHeight();
-    const el = leftColumnRef.current;
-    if (!el) return;
-
-    const ro = new ResizeObserver(updateHeight);
-    ro.observe(el);
-    window.addEventListener("resize", updateHeight);
-
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", updateHeight);
-    };
-  }, [activeTab]);
 
   // ─── Initialize Data ────────────────────────────────────────────────────────
 
@@ -1906,8 +1883,7 @@ function CuratorStudioWorkspaceContent() {
             RIGHT COLUMN: Subtitle Cue Studio List & Bunsetsu Actions (5 Cols)
         ══════════════════════════════════════════════════════════════════════ */}
         <div
-          className="lg:col-span-5 flex flex-col space-y-2.5 min-h-0 w-full"
-          style={leftColumnHeight ? { height: `${leftColumnHeight}px`, maxHeight: `${leftColumnHeight}px` } : undefined}
+          className="lg:col-span-5 flex flex-col space-y-2.5 min-h-0 w-full lg:sticky lg:top-4 lg:self-start lg:h-[calc(100vh-100px)] lg:max-h-[calc(100vh-100px)]"
         >
           {/* ── Studio Right Column Tab Bar: Danh sách vs Chỉnh sửa từng bước (Trên Card Nhân vật) ── */}
           <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#121920] rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs shrink-0 select-none">
