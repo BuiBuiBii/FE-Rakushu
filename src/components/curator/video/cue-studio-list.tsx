@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   Subtitles,
   Bookmark,
@@ -172,17 +172,22 @@ export function CueStudioList({
     }
   }, [totalPages, currentPage]);
 
-  // Tự động chuyển đến trang chứa activeCue khi video đang chạy hoặc khi người dùng click
+  // Chỉ tự động nhảy trang khi video đang phát (playback) và activeCue thực sự chuyển sang câu mới
+  const prevActiveCueIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (!activeCueId) return;
-    const activeIndex = filteredCues.findIndex((c) => c.id === activeCueId);
-    if (activeIndex !== -1) {
-      const targetPage = Math.floor(activeIndex / pageSize) + 1;
-      if (targetPage !== currentPage) {
+    if (isPlaying && activeCueId !== prevActiveCueIdRef.current) {
+      prevActiveCueIdRef.current = activeCueId;
+      const activeIndex = filteredCues.findIndex((c) => c.id === activeCueId);
+      if (activeIndex !== -1) {
+        const targetPage = Math.floor(activeIndex / pageSize) + 1;
         setCurrentPage(targetPage);
       }
+    } else if (!isPlaying) {
+      prevActiveCueIdRef.current = activeCueId;
     }
-  }, [activeCueId, filteredCues, pageSize, currentPage]);
+  }, [activeCueId, isPlaying, filteredCues, pageSize]);
 
   const startIndex = (currentPage - 1) * pageSize;
   const endIndex = Math.min(totalItems, startIndex + pageSize);
@@ -308,7 +313,7 @@ export function CueStudioList({
                     onSeekTo(cue.startTime);
                   }
                 }}
-                className={`relative group rounded-2xl p-3 sm:p-3.5 transition-all cursor-pointer border ${
+                className={`w-full block relative group rounded-2xl p-3 sm:p-3.5 transition-all cursor-pointer border ${
                   isActive
                     ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-[#5B8267] dark:border-[#5B8267] shadow-sm"
                     : "bg-white dark:bg-[#121920] border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
@@ -526,15 +531,18 @@ export function CueStudioList({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-1.5 my-2">
+                  <div className="space-y-2 my-2.5">
                     <div
-                      className="font-japanese text-base font-bold text-slate-900 dark:text-white furigana-line"
+                      className="font-japanese text-base font-bold text-slate-900 dark:text-white furigana-line block w-full break-words select-text"
                       style={{ lineHeight: 2.2 }}
                       dangerouslySetInnerHTML={{ __html: highlightedFuriganaHtml }}
                     />
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                      {cue.vietnameseMeaning}
-                    </p>
+                    <div className="block w-full text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 font-medium leading-relaxed bg-slate-50/80 dark:bg-[#16202c]/80 px-2.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-800/60">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1.5 select-none">
+                        Dịch:
+                      </span>
+                      <span>{cue.vietnameseMeaning || <span className="italic text-slate-400">Chưa có bản dịch</span>}</span>
+                    </div>
 
                     {/* Bunsetsu Chunks Quick Preview */}
                     <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
