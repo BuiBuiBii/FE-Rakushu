@@ -41,6 +41,7 @@ import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
 import { SrsCardDto } from "@/types/srs-api";
+import { cn } from "@/lib/utils";
 
 type FilterTab = "all" | "due" | "recent" | "learning" | "weak" | "mastered";
 
@@ -285,6 +286,7 @@ export default function SrsUnifiedHubPage() {
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [quizCompletedInfo, setQuizCompletedInfo] = useState<QuizCompletedInfo | null>(null);
+  const [todayReviewedCount, setTodayReviewedCount] = useState<number>(0);
   const [isCountAnimating, setIsCountAnimating] = useState<boolean>(false);
 
   useEffect(() => {
@@ -292,6 +294,23 @@ export default function SrsUnifiedHubPage() {
 
     if (typeof window === "undefined") return;
 
+    // 1. Tải dữ liệu ôn tập trong ngày hôm nay từ localStorage (lưu giữ suốt 24h của ngày đó)
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dailyKey = `srs_daily_stats_${todayStr}`;
+    let dailyReviewed = 0;
+    try {
+      const rawDaily = localStorage.getItem(dailyKey);
+      if (rawDaily) {
+        const parsedDaily = JSON.parse(rawDaily);
+        if (parsedDaily?.reviewed) {
+          dailyReviewed = parsedDaily.reviewed;
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
+    // 2. Kiểm tra nếu vừa hoàn thành Quiz để chạy animation đếm số
     let quizData: QuizCompletedInfo | null = null;
     const raw = sessionStorage.getItem("srs_last_quiz_completed");
     if (raw) {
@@ -320,6 +339,23 @@ export default function SrsUnifiedHubPage() {
       setQuizCompletedInfo(quizData);
       setIsCountAnimating(true);
 
+      // Đồng bộ vào localStorage để lưu giữ số lượng giảm suốt cả ngày
+      const updatedTotal = Math.max(dailyReviewed, quizData.reviewed);
+      dailyReviewed = updatedTotal;
+      try {
+        localStorage.setItem(
+          dailyKey,
+          JSON.stringify({
+            date: todayStr,
+            reviewed: updatedTotal,
+            timestamp: Date.now(),
+          })
+        );
+      } catch (e) {
+        console.error(e);
+      }
+      setTodayReviewedCount(dailyReviewed);
+
       toast.success(
         `Chúc mừng! Bạn đã hoàn thành bài Quiz (${quizData.correct}/${quizData.reviewed} câu đúng). Chỉ số SRS đã được cập nhật!`,
         { id: "quiz-sync-toast", duration: 5500, icon: "🎉" }
@@ -330,6 +366,8 @@ export default function SrsUnifiedHubPage() {
       }, 2500);
 
       return () => clearTimeout(timer);
+    } else {
+      setTodayReviewedCount(dailyReviewed);
     }
   }, []);
 
@@ -877,7 +915,9 @@ export default function SrsUnifiedHubPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         {/* Card 1: Due Today (Primary Focal Point) */}
         <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent dark:from-amber-950/40 dark:via-amber-900/10 dark:to-transparent border-2 border-amber-300 dark:border-amber-800/60 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-500 ${
-          quizCompletedInfo ? "ring-2 ring-emerald-500/70 shadow-lg shadow-emerald-500/20" : ""
+          quizCompletedInfo || (stats.dueCount === 0 && todayReviewedCount > 0)
+            ? "ring-2 ring-emerald-500/70 shadow-lg shadow-emerald-500/20"
+            : ""
         }`}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
@@ -889,30 +929,41 @@ export default function SrsUnifiedHubPage() {
           </div>
 
           <div>
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-3xl sm:text-4xl font-black font-mono text-amber-900 dark:text-amber-200 transition-all">
                 {animatedDueCount}
               </span>
               <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
                 từ vựng
               </span>
-              {quizCompletedInfo && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 animate-bounce flex items-center gap-0.5 shadow-2xs">
-                  <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                  -{quizCompletedInfo.reviewed}
+              {/* Huy hiệu hiển thị số từ đã giảm trong ngày hôm nay (lưu giữ suốt 24h) */}
+              {(todayReviewedCount > 0 || quizCompletedInfo) && (
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 flex items-center gap-0.5 shadow-2xs",
+                    isCountAnimating && "animate-bounce"
+                  )}
+                  title={`Đã hoàn thành ${todayReviewedCount || quizCompletedInfo?.reviewed} từ cần ôn trong ngày hôm nay`}
+                >
+                  <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  -{todayReviewedCount || quizCompletedInfo?.reviewed} hôm nay
                 </span>
               )}
             </div>
             <p className="text-[11px] text-amber-700/90 dark:text-amber-400/90 mt-1">
-              {quizCompletedInfo && animatedDueCount === 0
-                ? "🎉 Bạn vừa hoàn thành xuất sắc các từ cần ôn hôm nay!"
+              {stats.dueCount === 0 && (todayReviewedCount > 0 || quizCompletedInfo)
+                ? `🎉 Bạn đã hoàn thành xuất sắc ${todayReviewedCount || quizCompletedInfo?.reviewed} từ cần ôn hôm nay!`
+                : todayReviewedCount > 0
+                ? `Đã ôn ${todayReviewedCount} từ hôm nay, còn lại ${stats.dueCount} từ cần hoàn thành.`
                 : "Đến lịch cần ôn hôm nay để tránh bị quên"}
             </p>
           </div>
 
           <div className="pt-2 border-t border-amber-200/60 dark:border-amber-900/40 flex items-center justify-between text-[10px] text-amber-800 dark:text-amber-300 font-medium">
             <span>Ưu tiên hoàn thành</span>
-            <span className="font-bold">Hôm nay</span>
+            <span className="font-bold">
+              {stats.dueCount === 0 && todayReviewedCount > 0 ? "Đã xong mục tiêu" : "Hôm nay"}
+            </span>
           </div>
         </div>
 

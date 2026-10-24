@@ -441,6 +441,28 @@ function SrsQuizContent() {
       });
 
       if (typeof window !== "undefined") {
+        // Lưu trữ tổng số từ đã ôn trong ngày hôm nay vào localStorage
+        try {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const dailyKey = `srs_daily_stats_${todayStr}`;
+          let currentDailyTotal = totalQ;
+          const rawDaily = localStorage.getItem(dailyKey);
+          if (rawDaily) {
+            const parsedDaily = JSON.parse(rawDaily);
+            currentDailyTotal = (parsedDaily?.reviewed || 0) + totalQ;
+          }
+          localStorage.setItem(
+            dailyKey,
+            JSON.stringify({
+              date: todayStr,
+              reviewed: currentDailyTotal,
+              timestamp: Date.now(),
+            })
+          );
+        } catch (storageErr) {
+          console.error("Lỗi lưu trữ daily stats:", storageErr);
+        }
+
         sessionStorage.setItem(
           "srs_last_quiz_completed",
           JSON.stringify({
