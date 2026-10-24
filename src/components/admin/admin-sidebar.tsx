@@ -12,9 +12,12 @@ import {
   BarChart3,
   Activity,
   Receipt,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
+import { authApi, clearAuthTokens } from "@/api";
+import { clearStoredUserRole } from "@/lib/role-auth";
 
 export function AdminSidebar() {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
@@ -184,26 +187,42 @@ export function AdminSidebar() {
 
       {/* Footer Area: Admin Info & Return to learner app */}
       <div className={cn("w-full pt-4 border-t border-slate-800/80 flex flex-col", isCollapsed ? "items-center gap-3" : "gap-3")}>
-        {/* Return to main app button */}
+        {/* Đăng xuất khỏi phân hệ Admin */}
         {isCollapsed ? (
-          <Link
-            href="/video_library"
-            className="group relative flex items-center justify-center w-11 h-11 rounded-2xl text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors mx-auto"
-            title="Về giao diện học viên"
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await authApi.logout();
+              } catch {}
+              clearAuthTokens();
+              clearStoredUserRole();
+              window.location.href = "/login";
+            }}
+            className="group relative flex items-center justify-center w-11 h-11 rounded-2xl text-slate-400 hover:text-red-400 hover:bg-red-950/30 transition-colors mx-auto cursor-pointer"
+            title="Đăng xuất"
           >
-            <ArrowLeft className="w-5 h-5 shrink-0" />
+            <LogOut className="w-5 h-5 shrink-0" />
             <div className="absolute left-full ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-xl border border-slate-700/80 opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
-              Về giao diện học viên
+              Đăng xuất
             </div>
-          </Link>
+          </button>
         ) : (
-          <Link
-            href="/video_library"
-            className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors"
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await authApi.logout();
+              } catch {}
+              clearAuthTokens();
+              clearStoredUserRole();
+              window.location.href = "/login";
+            }}
+            className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-red-400 hover:bg-red-950/30 transition-colors cursor-pointer w-full text-left"
           >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span>Về giao diện học viên</span>
-          </Link>
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>Đăng xuất</span>
+          </button>
         )}
 
         {/* Admin user preview */}

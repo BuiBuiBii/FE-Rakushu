@@ -10,6 +10,7 @@ import { LearnerProfileResponse } from "@/types/profile";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { setStoredUserRole } from "@/lib/role-auth";
 
 /**
  * Trích xuất an toàn payload từ JWT token
@@ -75,11 +76,14 @@ async function determineRedirectUrl(loginResponse?: any): Promise<string> {
 
   const normalized = String(role).toLowerCase();
   if (normalized.includes("admin")) {
+    setStoredUserRole("admin");
     return "/admin";
   }
   if (normalized.includes("curator")) {
+    setStoredUserRole("curator");
     return "/curator/videos";
   }
+  setStoredUserRole("learner");
   return "/video_library";
 }
 

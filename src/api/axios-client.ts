@@ -28,6 +28,7 @@ export const clearAuthTokens = (): void => {
   if (typeof window === "undefined") return;
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem("rakushu_user_role");
 };
 
 export const API_BASE_URL: string = (
