@@ -544,44 +544,19 @@ export function CueStudioList({
                       <span>{cue.vietnameseMeaning || <span className="italic text-slate-400">Chưa có bản dịch</span>}</span>
                     </div>
 
-                    {/* Bunsetsu Chunks Quick Preview */}
                     <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        {cue.bunsetsuList.map((b) => {
-                          const lowToken = lowConfidenceTokens.find((it) => {
-                            const w = it.surface || it.text;
-                            return w && b.surface.includes(w);
-                          });
-                          return (
-                            <span
-                              key={b.id}
-                              className={`px-2 py-0.5 rounded text-[10px] font-japanese flex items-center gap-1 transition-all ${
-                                lowToken
-                                  ? "bg-red-50/90 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-2 border-red-500 ring-2 ring-red-400/20 font-bold shadow-2xs"
-                                  : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                              }`}
-                              title={
-                                lowToken
-                                  ? `Chứa từ độ tin cậy AI thấp: ${lowToken.surface || lowToken.text} (${Math.round((lowToken.confidence ?? 0) * 100)}%)`
-                                  : undefined
-                              }
-                            >
-                              <strong>{b.surface}</strong>
-                              <span
-                                className={`text-[9px] font-mono ${
-                                  lowToken ? "text-red-600 dark:text-red-400 font-bold" : "text-[#5B8267]"
-                                }`}
-                              >
-                                ({b.relation})
-                              </span>
-                              {lowToken && (
-                                <span className="text-[9px] font-mono font-bold px-1 rounded bg-red-200 dark:bg-red-900/80 text-red-800 dark:text-red-200">
-                                  {Math.round((lowToken.confidence ?? 0) * 100)}%
-                                </span>
-                              )}
+                        {cue.bunsetsuList.map((b) => (
+                          <span
+                            key={b.id}
+                            className="px-2 py-0.5 rounded text-[10px] font-japanese flex items-center gap-1 transition-all bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                          >
+                            <strong>{b.surface}</strong>
+                            <span className="text-[9px] font-mono text-[#5B8267]">
+                              ({b.relation})
                             </span>
-                          );
-                        })}
+                          </span>
+                        ))}
                       </div>
 
                       <button
