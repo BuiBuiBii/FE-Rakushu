@@ -1172,39 +1172,6 @@ export default function SrsUnifiedHubPage() {
 
         {/* Action Buttons right in header */}
         <div className="flex items-center gap-2.5 shrink-0 self-start md:self-auto flex-wrap">
-          {selectedWordIds.length > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={handleArchiveSelected}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
-                title={activeTab === "archived" ? "Khôi phục các từ đã chọn về danh mục học tập" : "Lưu trữ các từ đã chọn (ẩn khỏi danh mục học)"}
-              >
-                {activeTab === "archived" ? (
-                  <>
-                    <ArchiveRestore className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>Khôi phục ({selectedWordIds.length})</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span>Lưu trữ ({selectedWordIds.length})</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm text-rose-700 dark:text-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer shadow-xs active:scale-95"
-                title="Xóa các từ đã chọn khỏi sổ tay"
-              >
-                <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
-                <span>Xóa ({selectedWordIds.length})</span>
-              </button>
-            </>
-          )}
-
           <button
             type="button"
             onClick={handleStartFlashcards}
@@ -1812,45 +1779,14 @@ export default function SrsUnifiedHubPage() {
                     </button>
 
                     {selectedWordIds.length > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handleArchiveSelected}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
-                          title={activeTab === "archived" ? "Khôi phục từ đã chọn" : "Lưu trữ từ đã chọn"}
-                        >
-                          {activeTab === "archived" ? (
-                            <>
-                              <ArchiveRestore className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Khôi phục ({selectedWordIds.length})</span>
-                            </>
-                          ) : (
-                            <>
-                              <Archive className="w-3.5 h-3.5 text-slate-500" />
-                              <span>Lưu trữ ({selectedWordIds.length})</span>
-                            </>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteModal(true)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
-                          title="Xóa từ đã chọn khỏi sổ tay"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                          <span>Xóa ({selectedWordIds.length})</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleDeselectAll}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-medium"
-                        >
-                          <X className="w-3 h-3" />
-                          <span>Bỏ chọn ({selectedWordIds.length})</span>
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={handleDeselectAll}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-medium"
+                      >
+                        <X className="w-3 h-3" />
+                        <span>Bỏ chọn ({selectedWordIds.length})</span>
+                      </button>
                     )}
                   </div>
 
@@ -1961,8 +1897,8 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
-      {/* ── Floating Action Bar (Chỉ hiện lên khi có từ vựng được chọn VÀ người dùng đang ở khu vực bảng) ── */}
-      {selectedWordIds.length > 0 && isScrolledToTable && (
+      {/* ── Floating Action Bar (Chỉ hiện lên khi có từ vựng được chọn) ── */}
+      {selectedWordIds.length > 0 && (
         <div className="fixed bottom-3 sm:bottom-4 left-3 right-3 md:left-[96px] md:right-6 lg:left-[112px] lg:right-8 xl:left-[120px] xl:right-10 z-40 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/15 dark:shadow-black/60 ring-1 ring-slate-900/5 dark:ring-white/10">
             <div className="flex items-center gap-3 w-full sm:w-auto">
