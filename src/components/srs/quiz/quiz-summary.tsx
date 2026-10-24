@@ -455,7 +455,7 @@ export function QuizSummary({ result, onRestart }: QuizSummaryProps) {
                   ? () => setSelectedIndex((prev) => (prev !== null ? prev + 1 : 0))
                   : undefined
               }
-              nextButtonLabel="Xem câu tiếp theo →"
+              nextButtonLabel="Xem câu tiếp theo"
               isLastQuestion={selectedIndex === updatedQuestions.length - 1}
             />
           ) : (

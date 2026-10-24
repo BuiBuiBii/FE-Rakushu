@@ -28,6 +28,8 @@ import {
   Clock,
   WifiOff,
   ShieldAlert,
+  CheckCircle2,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -222,6 +224,7 @@ function SrsQuizContent() {
   // State nộp bài và tổng kết điểm
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showConfirmSubmitModal, setShowConfirmSubmitModal] = useState<boolean>(false);
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
   const [sessionResult, setSessionResult] = useState<QuizSessionResult | null>(null);
 
@@ -233,6 +236,7 @@ function SrsQuizContent() {
     setCurrentIndex(0);
     setSelectedOptionId(null);
     setAnswers({});
+    setShowConfirmSubmitModal(false);
     setIsCompleted(false);
     setSessionResult(null);
 
@@ -463,7 +467,33 @@ function SrsQuizContent() {
     }
   };
 
-  // 5. Nút Câu tiếp theo / Hoàn thành
+  // 5. Yêu cầu nộp bài: kiểm tra nếu còn sót câu thì chuyển tới câu đó và nhắc nhở (không có nút Thử lại)
+  // Nếu đã chọn đầy đủ 100% câu hỏi ➔ Mở popup xác nhận nộp bài
+  const handleRequestSubmit = (overrideAnswers?: Record<number, string>) => {
+    if (isSubmitting) return;
+
+    const currentAns = selectedOptionId || answers[currentIndex];
+    const finalAnswers: Record<number, string> = {
+      ...answers,
+      ...(currentAns ? { [currentIndex]: currentAns } : {}),
+      ...(overrideAnswers || {}),
+    };
+
+    // Kiểm tra câu chưa trả lời
+    const unansweredIndex = questions.findIndex((_, idx) => !finalAnswers[idx]);
+    if (unansweredIndex !== -1) {
+      handleNavigateToQuestion(unansweredIndex);
+      setSubmitError(
+        `Bạn chưa chọn đáp án cho Câu ${unansweredIndex + 1}. Vui lòng chọn đáp án trước khi nộp bài!`
+      );
+      return;
+    }
+
+    // Đã hoàn tất mọi câu hỏi ➔ Mở popup xác nhận
+    setShowConfirmSubmitModal(true);
+  };
+
+  // 6. Nút Câu tiếp theo / Hoàn thành
   const handleConfirmAndNext = () => {
     if (!currentQuestion || isSubmitting) return;
 
@@ -476,9 +506,9 @@ function SrsQuizContent() {
     const updatedAnswers = { ...answers, [currentIndex]: currentAnswer };
     setAnswers(updatedAnswers);
 
-    // Nếu ở câu cuối cùng ➔ Tiến hành nộp bài chấm điểm
+    // Nếu ở câu cuối cùng ➔ Kiểm tra và mở popup xác nhận nộp bài
     if (isLastQuestion) {
-      handleSubmitQuiz(updatedAnswers);
+      handleRequestSubmit(updatedAnswers);
       return;
     }
 
@@ -491,16 +521,22 @@ function SrsQuizContent() {
     }
   };
 
-  // 6. Phím tắt Enter để chuyển câu nhanh (chỉ hoạt động khi ĐÃ chọn đáp án)
+  // 7. Phím tắt Enter để chuyển câu nhanh (chỉ hoạt động khi ĐÃ chọn đáp án)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && showConfirmSubmitModal) {
+        setShowConfirmSubmitModal(false);
+        return;
+      }
+
       const hasChosen = Boolean(selectedOptionId || answers[currentIndex]);
       if (
         e.key === "Enter" &&
         hasChosen &&
         !isCompleted &&
         !isLoadingQuiz &&
-        !isSubmitting
+        !isSubmitting &&
+        !showConfirmSubmitModal
       ) {
         handleConfirmAndNext();
       }
@@ -515,9 +551,10 @@ function SrsQuizContent() {
     isLoadingQuiz,
     isSubmitting,
     isLastQuestion,
+    showConfirmSubmitModal,
   ]);
 
-  // 7. Làm lại bài thi qua API 4 (POST /api/srs/quiz-attempts/{id}/retry)
+  // 8. Làm lại bài thi qua API 4 (POST /api/srs/quiz-attempts/{id}/retry)
   const handleRestart = async () => {
     if (!attemptId) {
       initQuizAttempt();
@@ -527,6 +564,7 @@ function SrsQuizContent() {
     setIsLoadingQuiz(true);
     setQuizLoadError(null);
     setSubmitError(null);
+    setShowConfirmSubmitModal(false);
 
     try {
       const newAttempt = await srsApi.retryQuizAttempt(attemptId);
@@ -682,21 +720,45 @@ function SrsQuizContent() {
         />
       )}
 
-      {/* Thông báo lỗi khi nộp bài thất bại */}
+      {/* Thông báo lỗi khi nộp bài thất bại hoặc nhắc nhở chưa chọn đáp án */}
       {submitError && (
-        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{submitError}</span>
+        <div
+          className={cn(
+            "p-3.5 sm:p-4 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-200",
+            submitError.includes("chưa chọn đáp án")
+              ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200"
+              : "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200"
+          )}
+        >
+          <div className="flex items-center gap-2.5">
+            {submitError.includes("chưa chọn đáp án") ? (
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span className="font-medium">{submitError}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => handleSubmitQuiz()}
-            disabled={isSubmitting}
-            className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 transition-colors"
-          >
-            {isSubmitting ? "Đang gửi..." : "Thử lại"}
-          </button>
+
+          {/* Nếu là lỗi API máy chủ thì mới hiện nút Thử lại. Nếu là sót câu chưa chọn thì KHÔNG hiện nút thử lại */}
+          {!submitError.includes("chưa chọn đáp án") ? (
+            <button
+              type="button"
+              onClick={() => handleSubmitQuiz()}
+              disabled={isSubmitting}
+              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 transition-colors cursor-pointer"
+            >
+              {isSubmitting ? "Đang gửi..." : "Thử lại"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSubmitError(null)}
+              className="p-1 rounded-lg text-amber-700/60 hover:text-amber-900 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors shrink-0 cursor-pointer"
+              title="Đóng thông báo"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       )}
 
@@ -807,13 +869,26 @@ function SrsQuizContent() {
                     <>
                       <span>
                         {isLastQuestion
-                          ? "Hoàn thành & Xem kết quả"
+                          ? "Hoàn thành & Nộp bài"
                           : "Câu tiếp theo"}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
                 </button>
+
+                {/* Nút nộp bài sớm nếu đã trả lời xong toàn bộ câu hỏi */}
+                {isAllAnswered && !isLastQuestion && (
+                  <button
+                    type="button"
+                    onClick={() => handleRequestSubmit()}
+                    disabled={isSubmitting}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-[#5B8267]/40 text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/5 hover:bg-[#5B8267]/10 font-bold text-xs transition-colors cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Đã trả lời đủ các câu • Nộp bài ngay</span>
+                  </button>
+                )}
 
                 <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
                   {currentAnswer ? (
@@ -893,6 +968,70 @@ function SrsQuizContent() {
         sessionResult && (
           <QuizSummary result={sessionResult} onRestart={handleRestart} />
         )
+      )}
+
+      {/* ── POPUP XÁC NHẬN NỘP BÀI (CONFIRMATION MODAL) ── */}
+      {showConfirmSubmitModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div
+            className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-md shadow-[#5B8267]/20">
+              <Sparkles className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                Xác nhận nộp bài thi
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                Bạn đã hoàn thành đầy đủ{" "}
+                <strong className="text-[#5B8267] font-bold">
+                  {questions.length}/{questions.length}
+                </strong>{" "}
+                câu hỏi. Bạn có chắc chắn muốn nộp bài để hệ thống chấm điểm và ghi nhận tiến độ SRS không?
+              </p>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1">
+              <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Cập nhật sau khi nộp:</span>
+              </div>
+              <p>• Hệ thống sẽ tự động cập nhật độ nhớ và dãn cách ngày ôn theo thuật toán SM-2.</p>
+            </div>
+
+            <div className="flex items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowConfirmSubmitModal(false)}
+                className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
+              >
+                Kiểm tra lại
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowConfirmSubmitModal(false);
+                  handleSubmitQuiz();
+                }}
+                disabled={isSubmitting}
+                className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang nộp...</span>
+                  </>
+                ) : (
+                  <span>Xác nhận nộp</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
