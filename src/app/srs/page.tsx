@@ -35,6 +35,9 @@ import {
   ArrowDown,
   ArrowUp,
   Minus,
+  Archive,
+  ArchiveRestore,
+  Trash2,
 } from "lucide-react";
 import { MOCK_SAVED_SRS_WORDS, TABERU_CLIPS } from "@/services/srs-data";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
@@ -44,7 +47,7 @@ import { srsApi } from "@/api/srs.api";
 import { SrsCardDto } from "@/types/srs-api";
 import { cn } from "@/lib/utils";
 
-type FilterTab = "all" | "due" | "recent" | "learning" | "weak" | "mastered";
+type FilterTab = "all" | "due" | "recent" | "learning" | "weak" | "mastered" | "archived";
 
 // Helper: Remove Vietnamese tones and lowercase for accent-insensitive search
 function normalizeSearchText(str: string): string {
@@ -293,11 +296,22 @@ export default function SrsUnifiedHubPage() {
   const [todayReviewedCount, setTodayReviewedCount] = useState<number>(0);
   const [todayDueReviewedCount, setTodayDueReviewedCount] = useState<number>(0);
   const [isCountAnimating, setIsCountAnimating] = useState<boolean>(false);
+  const [archivedCardIds, setArchivedCardIds] = useState<string[]>([]);
+  const [deletedCardIds, setDeletedCardIds] = useState<string[]>([]);
+  const [confirmDeleteModal, setConfirmDeleteModal] = useState<boolean>(false);
 
   useEffect(() => {
     setIsMounted(true);
 
     if (typeof window === "undefined") return;
+
+    // Tải danh sách từ lưu trữ và từ đã xóa
+    try {
+      const rawArchived = localStorage.getItem("srs_archived_card_ids");
+      if (rawArchived) setArchivedCardIds(JSON.parse(rawArchived));
+      const rawDeleted = localStorage.getItem("srs_deleted_card_ids");
+      if (rawDeleted) setDeletedCardIds(JSON.parse(rawDeleted));
+    } catch {}
 
     // 1. Tải dữ liệu ôn tập trong ngày hôm nay từ localStorage (lưu giữ suốt 24h của ngày đó)
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -720,19 +734,34 @@ export default function SrsUnifiedHubPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Phân nhóm từ vựng theo trạng thái học tập SM-2
+  // Phân tách từ vựng đang học và từ vựng đã lưu trữ (loại bỏ từ đã xóa)
+  const { activeWords, archivedWords } = useMemo(() => {
+    const valid = words.filter((w) => !deletedCardIds.includes(w.id));
+    const active: SavedSrsWord[] = [];
+    const archived: SavedSrsWord[] = [];
+    for (const w of valid) {
+      if (archivedCardIds.includes(w.id)) {
+        archived.push(w);
+      } else {
+        active.push(w);
+      }
+    }
+    return { activeWords: active, archivedWords: archived };
+  }, [words, deletedCardIds, archivedCardIds]);
+
+  // Phân nhóm từ vựng theo trạng thái học tập SM-2 (chỉ tính trên từ vựng đang học activeWords)
   const statusGroups = useMemo(() => {
-    const overdue = words.filter((w) => w.dueStatus === "overdue");
-    const dueToday = words.filter(
+    const overdue = activeWords.filter((w) => w.dueStatus === "overdue");
+    const dueToday = activeWords.filter(
       (w) => w.dueStatus === "due_today" || (w.isDue && w.dueStatus !== "overdue")
     );
-    const due = words.filter(
+    const due = activeWords.filter(
       (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
     );
-    const recent = words.filter(isWordRecentlySaved);
-    const learning = words.filter((w) => w.dueStatus === "learning");
-    const weak = words.filter((w) => w.sm2State.retentionScore < 60);
-    const mastered = words.filter((w) => w.dueStatus === "solidified");
+    const recent = activeWords.filter(isWordRecentlySaved);
+    const learning = activeWords.filter((w) => w.dueStatus === "learning");
+    const weak = activeWords.filter((w) => w.sm2State.retentionScore < 60);
+    const mastered = activeWords.filter((w) => w.dueStatus === "solidified");
 
     return {
       overdue,
@@ -742,13 +771,14 @@ export default function SrsUnifiedHubPage() {
       learning,
       weak,
       mastered,
-      all: words,
+      all: activeWords,
+      archived: archivedWords,
     };
-  }, [words]);
+  }, [activeWords, archivedWords]);
 
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
-    const total = words.length;
+    const total = activeWords.length;
     const overdueCount = statusGroups.overdue.length;
     const dueTodayCount = statusGroups.dueToday.length;
     const dueCount = statusGroups.due.length;
@@ -756,10 +786,11 @@ export default function SrsUnifiedHubPage() {
     const learningCount = statusGroups.learning.length;
     const weakCount = statusGroups.weak.length;
     const masteredCount = statusGroups.mastered.length;
+    const archivedCount = archivedWords.length;
     const avgRetention = Math.round(
-      words.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (total || 1)
+      activeWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (total || 1)
     );
-    const totalRepetitions = words.reduce((acc, curr) => acc + curr.sm2State.repetitions, 0);
+    const totalRepetitions = activeWords.reduce((acc, curr) => acc + curr.sm2State.repetitions, 0);
 
     return {
       total,
@@ -770,14 +801,15 @@ export default function SrsUnifiedHubPage() {
       learningCount,
       weakCount,
       masteredCount,
+      archivedCount,
       avgRetention,
       totalRepetitions,
     };
-  }, [words, statusGroups]);
+  }, [activeWords, archivedWords, statusGroups]);
 
   // Lưu trữ và duy trì Baseline của ngày hôm nay để so sánh tăng / giảm cho cả 4 thẻ
   const dailyBaseline = useMemo(() => {
-    if (typeof window === "undefined" || words.length === 0) return null;
+    if (typeof window === "undefined" || activeWords.length === 0) return null;
     const todayStr = new Date().toISOString().slice(0, 10);
     const baselineKey = `srs_daily_baseline_${todayStr}`;
     try {
@@ -787,7 +819,7 @@ export default function SrsUnifiedHubPage() {
       }
       // Khởi tạo baseline từ lúc bắt đầu ngày hôm nay
       const baseRetention = Math.round(
-        words.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (words.length || 1)
+        activeWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (activeWords.length || 1)
       );
       const initialBase = {
         date: todayStr,
@@ -800,7 +832,7 @@ export default function SrsUnifiedHubPage() {
     } catch {
       return null;
     }
-  }, [words.length, statusGroups.mastered.length, statusGroups.weak.length]);
+  }, [activeWords.length, statusGroups.mastered.length, statusGroups.weak.length]);
 
   // Chênh lệch (Delta) của 4 thẻ so với mốc bắt đầu ngày hôm đó
   const deltas = useMemo(() => {
@@ -852,12 +884,13 @@ export default function SrsUnifiedHubPage() {
   // Filter words according to active tab and search query with cross-tab detection & Urgency Sorting
   const { filteredWords, allTabMatchCount } = useMemo(() => {
     let list: SavedSrsWord[] = [];
-    let allMatches = words.length;
+    const pool = activeTab === "archived" ? archivedWords : activeWords;
+    let allMatches = pool.length;
 
-    // Nếu người dùng đang gõ tìm kiếm: Tìm kiếm thông minh trên toàn bộ từ vựng
+    // Nếu người dùng đang gõ tìm kiếm: Tìm kiếm thông minh trên pool từ vựng tương ứng
     if (searchQuery.trim()) {
-      list = words.filter((w) => wordMatchesQuery(w, searchQuery));
-      allMatches = list.length;
+      list = pool.filter((w) => wordMatchesQuery(w, searchQuery));
+      allMatches = activeWords.filter((w) => wordMatchesQuery(w, searchQuery)).length;
     } else {
       // Nếu không gõ tìm kiếm: Lọc theo tab danh mục đang chọn
       if (activeTab === "due") {
@@ -870,8 +903,10 @@ export default function SrsUnifiedHubPage() {
         list = statusGroups.weak;
       } else if (activeTab === "mastered") {
         list = statusGroups.mastered;
+      } else if (activeTab === "archived") {
+        list = archivedWords;
       } else {
-        list = words;
+        list = activeWords;
       }
     }
 
@@ -886,7 +921,7 @@ export default function SrsUnifiedHubPage() {
       filteredWords: sortedWords,
       allTabMatchCount: allMatches,
     };
-  }, [words, activeTab, searchQuery, sortCycleOrder, statusGroups]);
+  }, [activeWords, archivedWords, activeTab, searchQuery, sortCycleOrder, statusGroups]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -931,25 +966,83 @@ export default function SrsUnifiedHubPage() {
     setSelectedWordIds(weakIds);
   }, [statusGroups.weak]);
 
-  // Quick preset: Chọn toàn bộ từ vựng trong sổ tay
+  // Quick preset: Chọn toàn bộ từ vựng trong sổ tay (theo tab hiện tại)
   const handleSelectAllWords = useCallback(() => {
-    setSelectedWordIds(words.map((w) => w.id));
-  }, [words]);
+    const pool = activeTab === "archived" ? archivedWords : activeWords;
+    setSelectedWordIds(pool.map((w) => w.id));
+  }, [activeTab, archivedWords, activeWords]);
 
   // Deselect all
   const handleDeselectAll = useCallback(() => {
     setSelectedWordIds([]);
   }, []);
 
+  // Xử lý lưu trữ hoặc khôi phục (bỏ lưu trữ) các từ đã chọn
+  const handleArchiveSelected = useCallback(() => {
+    if (selectedWordIds.length === 0) return;
+
+    if (activeTab === "archived") {
+      // Bỏ lưu trữ (Khôi phục lại danh sách học tập)
+      const nextArchived = archivedCardIds.filter((id) => !selectedWordIds.includes(id));
+      setArchivedCardIds(nextArchived);
+      try {
+        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+      } catch {}
+      toast.success(`Đã khôi phục ${selectedWordIds.length} từ vựng về lại danh mục học tập!`, {
+        id: "srs-unarchive-success",
+      });
+      setSelectedWordIds([]);
+    } else {
+      // Lưu trữ từ vựng (Ẩn khỏi danh mục học tập và tab Tất cả)
+      const nextArchived = Array.from(new Set([...archivedCardIds, ...selectedWordIds]));
+      setArchivedCardIds(nextArchived);
+      try {
+        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+      } catch {}
+      toast.success(
+        `Đã chuyển ${selectedWordIds.length} từ vựng vào mục Lưu trữ. Bạn có thể xem lại bất kỳ lúc nào ở tab "Lưu trữ".`,
+        {
+          id: "srs-archive-success",
+        }
+      );
+      setSelectedWordIds([]);
+    }
+  }, [selectedWordIds, activeTab, archivedCardIds]);
+
+  // Xử lý xác nhận xóa từ vựng đã chọn khỏi sổ tay
+  const handleConfirmDelete = useCallback(() => {
+    if (selectedWordIds.length === 0) return;
+
+    const count = selectedWordIds.length;
+    const nextDeleted = Array.from(new Set([...deletedCardIds, ...selectedWordIds]));
+    setDeletedCardIds(nextDeleted);
+    const nextArchived = archivedCardIds.filter((id) => !selectedWordIds.includes(id));
+    setArchivedCardIds(nextArchived);
+
+    try {
+      localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
+      localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+    } catch {}
+
+    toast.success(`Đã xóa ${count} từ vựng khỏi sổ tay ôn tập.`, {
+      id: "srs-delete-success",
+    });
+    setSelectedWordIds([]);
+    setConfirmDeleteModal(false);
+  }, [selectedWordIds, deletedCardIds, archivedCardIds]);
+
   // Navigate to Flashcards Studio
   const handleStartFlashcards = useCallback(() => {
     let targetWords: SavedSrsWord[] = [];
+    const pool = activeTab === "archived" ? archivedWords : activeWords;
     if (selectedWordIds.length > 0) {
-      targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+      targetWords = (activeTab === "archived" ? archivedWords : words).filter((w) =>
+        selectedWordIds.includes(w.id)
+      );
     } else if (filteredWords.length > 0) {
       targetWords = filteredWords;
     } else {
-      targetWords = words;
+      targetWords = pool;
     }
 
     if (targetWords.length === 0) {
@@ -971,18 +1064,21 @@ export default function SrsUnifiedHubPage() {
     }
 
     router.push(`/srs/flashcards?words=${targetWords.map((w) => w.id).join(",")}`);
-  }, [selectedWordIds, filteredWords, words, router]);
+  }, [selectedWordIds, filteredWords, words, activeWords, archivedWords, activeTab, router]);
 
   // Navigate to Smart Quiz directly (Hỗ trợ báo lỗi qua react-hot-toast cả khi ở trên và khi cuộn xuống dưới)
   const handleStartQuiz = useCallback(
     (mode: "exam" | "practice" = "exam", triggerPosition: "top" | "bottom" = "top") => {
       let targetWords: SavedSrsWord[] = [];
+      const pool = activeTab === "archived" ? archivedWords : activeWords;
       if (selectedWordIds.length > 0) {
-        targetWords = words.filter((w) => selectedWordIds.includes(w.id));
+        targetWords = (activeTab === "archived" ? archivedWords : words).filter((w) =>
+          selectedWordIds.includes(w.id)
+        );
       } else if (filteredWords.length > 0) {
         targetWords = filteredWords;
       } else {
-        targetWords = words;
+        targetWords = pool;
       }
 
       const toastPosition = triggerPosition === "bottom" ? "bottom-center" : "top-center";
@@ -1031,7 +1127,7 @@ export default function SrsUnifiedHubPage() {
       params.set("status", activeTab);
       router.push(`/srs/quiz?${params.toString()}`);
     },
-    [selectedWordIds, filteredWords, words, activeTab, router]
+    [selectedWordIds, filteredWords, words, activeWords, archivedWords, activeTab, router]
   );
 
   const activeCount =
@@ -1076,6 +1172,39 @@ export default function SrsUnifiedHubPage() {
 
         {/* Action Buttons right in header */}
         <div className="flex items-center gap-2.5 shrink-0 self-start md:self-auto flex-wrap">
+          {selectedWordIds.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={handleArchiveSelected}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
+                title={activeTab === "archived" ? "Khôi phục các từ đã chọn về danh mục học tập" : "Lưu trữ các từ đã chọn (ẩn khỏi danh mục học)"}
+              >
+                {activeTab === "archived" ? (
+                  <>
+                    <ArchiveRestore className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Khôi phục ({selectedWordIds.length})</span>
+                  </>
+                ) : (
+                  <>
+                    <Archive className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span>Lưu trữ ({selectedWordIds.length})</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteModal(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm text-rose-700 dark:text-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer shadow-xs active:scale-95"
+                title="Xóa các từ đã chọn khỏi sổ tay"
+              >
+                <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
+                <span>Xóa ({selectedWordIds.length})</span>
+              </button>
+            </>
+          )}
+
           <button
             type="button"
             onClick={handleStartFlashcards}
@@ -1212,9 +1341,9 @@ export default function SrsUnifiedHubPage() {
                     từ vựng
                   </span>
 
-                  {/* Huy hiệu trạng thái: CHỈ hiển thị số từ CẦN ÔN thực sự đã giảm */}
-                  {todayDueReviewedCount > 0 ||
-                  (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0) ? (
+                  {/* Huy hiệu trạng thái: Không hiển thị huy hiệu nếu người dùng chưa thêm từ mới nào */}
+                  {stats.total === 0 ? null : (todayDueReviewedCount > 0 ||
+                  (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0)) ? (
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
                         className={cn(
@@ -1267,9 +1396,11 @@ export default function SrsUnifiedHubPage() {
                     hasOverdue ? "text-rose-700/90 dark:text-rose-300/90" : "text-amber-700/90 dark:text-amber-400/90"
                   )}
                 >
-                  {stats.dueCount === 0 &&
-                  (todayDueReviewedCount > 0 ||
-                    (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0))
+                  {stats.total === 0
+                    ? "Chưa có từ vựng nào trong sổ tay học tập."
+                    : stats.dueCount === 0 &&
+                      (todayDueReviewedCount > 0 ||
+                        (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0))
                     ? `Đã ôn ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ, còn 0 từ vựng cần hoàn thành.`
                     : stats.dueCount === 0
                     ? "Hôm nay không có từ vựng nào đến lịch cần ôn. Hãy tiếp tục lưu thêm từ mới nhé!"
@@ -1293,7 +1424,9 @@ export default function SrsUnifiedHubPage() {
               >
                 <span>{hasOverdue ? "Mức độ ưu tiên" : "Ưu tiên hoàn thành"}</span>
                 <span className="font-bold">
-                  {stats.dueCount === 0
+                  {stats.total === 0
+                    ? "Chưa có từ"
+                    : stats.dueCount === 0
                     ? todayDueReviewedCount > 0
                       ? "Đã hoàn tất hôm nay"
                       : "Không có lịch ôn"
@@ -1507,7 +1640,7 @@ export default function SrsUnifiedHubPage() {
                   Danh mục từ vựng trong sổ tay ôn tập
                 </h3>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                  {words.length} từ vựng
+                  {activeTab === "archived" ? `${archivedWords.length} từ lưu trữ` : `${stats.total} từ vựng`}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1531,6 +1664,7 @@ export default function SrsUnifiedHubPage() {
                       { id: "learning", label: "Đang học", count: stats.learningCount, icon: BookOpen, color: "text-sky-500" },
                       { id: "weak", label: "Trí nhớ yếu", count: stats.weakCount, icon: AlertTriangle, color: "text-rose-500" },
                       { id: "mastered", label: "Đã thuộc", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
+                      { id: "archived", label: "Lưu trữ", count: stats.archivedCount, icon: Archive, color: "text-slate-500" },
                     ].map((tab) => {
                       const isActive = activeTab === tab.id;
                       const Icon = tab.icon;
@@ -1674,24 +1808,55 @@ export default function SrsUnifiedHubPage() {
                       onClick={handleSelectAllWords}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border border-slate-200/80 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
-                      <span>Chọn toàn bộ ({words.length})</span>
+                      <span>Chọn toàn bộ ({activeTab === "archived" ? archivedWords.length : stats.total})</span>
                     </button>
 
                     {selectedWordIds.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleDeselectAll}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-medium"
-                      >
-                        <X className="w-3 h-3" />
-                        <span>Bỏ chọn ({selectedWordIds.length})</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleArchiveSelected}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
+                          title={activeTab === "archived" ? "Khôi phục từ đã chọn" : "Lưu trữ từ đã chọn"}
+                        >
+                          {activeTab === "archived" ? (
+                            <>
+                              <ArchiveRestore className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>Khôi phục ({selectedWordIds.length})</span>
+                            </>
+                          ) : (
+                            <>
+                              <Archive className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Lưu trữ ({selectedWordIds.length})</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteModal(true)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
+                          title="Xóa từ đã chọn khỏi sổ tay"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                          <span>Xóa ({selectedWordIds.length})</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleDeselectAll}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-medium"
+                        >
+                          <X className="w-3 h-3" />
+                          <span>Bỏ chọn ({selectedWordIds.length})</span>
+                        </button>
+                      </>
                     )}
                   </div>
 
                   <div className="flex items-center gap-3 ml-auto text-slate-500 dark:text-slate-400">
                     <span>
-                      Hiển thị: <strong className="text-slate-800 dark:text-slate-200 font-bold">{filteredWords.length}</strong> / {words.length} từ
+                      Hiển thị: <strong className="text-slate-800 dark:text-slate-200 font-bold">{filteredWords.length}</strong> / {activeTab === "archived" ? archivedWords.length : stats.total} từ
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold">
                       Đang chọn: {selectedWordIds.length} từ
@@ -1823,7 +1988,36 @@ export default function SrsUnifiedHubPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={handleArchiveSelected}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
+                title={activeTab === "archived" ? "Khôi phục về danh mục học tập" : "Lưu trữ các từ đã chọn"}
+              >
+                {activeTab === "archived" ? (
+                  <>
+                    <ArchiveRestore className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Khôi phục</span>
+                  </>
+                ) : (
+                  <>
+                    <Archive className="w-4 h-4 text-slate-500" />
+                    <span>Lưu trữ</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteModal(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-rose-700 dark:text-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer shadow-xs active:scale-95"
+                title="Xóa các từ đã chọn khỏi sổ tay"
+              >
+                <Trash2 className="w-4 h-4 text-rose-500" />
+                <span>Xóa</span>
+              </button>
+
               <button
                 type="button"
                 onClick={handleStartFlashcards}
@@ -2005,6 +2199,52 @@ export default function SrsUnifiedHubPage() {
                 <span>Xem đầy đủ tập phim</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── Modal Xác Nhận Xóa Từ Vựng (Portal) ── */}
+      {isMounted && confirmDeleteModal && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setConfirmDeleteModal(false)}
+          className="fixed inset-0 z-[99999] w-screen h-screen bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-5 sm:p-6 space-y-4 animate-in zoom-in-95 duration-200"
+          >
+            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+              <div className="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-950/60 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                Xác nhận xóa từ vựng
+              </h3>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Bạn có chắc chắn muốn xóa <strong>{selectedWordIds.length} từ vựng</strong> đã chọn khỏi sổ tay ôn tập không? Hành động này sẽ loại bỏ từ khỏi toàn bộ danh sách ôn tập.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteModal(false)}
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 shadow-md shadow-rose-600/25 transition-all cursor-pointer"
+              >
+                Xác nhận xóa
+              </button>
             </div>
           </div>
         </div>,
