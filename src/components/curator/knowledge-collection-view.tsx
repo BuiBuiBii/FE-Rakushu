@@ -15,7 +15,6 @@ import {
   LayoutGrid,
   Table as TableIcon,
   X,
-  Eye,
   Calendar,
   Globe,
   Info,
@@ -230,9 +229,9 @@ export function KnowledgeCollectionView({
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <FolderTree className="w-5 h-5 text-[#5B8267]" />
-              <span>Bộ sưu tập Tri thức (Knowledge Collections)</span>
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                GET /api/knowledge-collections
+              <span>Bộ sưu tập Tri thức</span>
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+                Kho tri thức
               </span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -245,7 +244,7 @@ export function KnowledgeCollectionView({
               type="button"
               onClick={() => setIsCreateModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-semibold shadow-xs hover:shadow transition-all cursor-pointer h-9"
-              title="Tạo bộ sưu tập tri thức mới (POST /api/knowledge-collections)"
+              title="Tạo bộ sưu tập tri thức mới"
             >
               <Plus className="w-4 h-4" />
               <span>Tạo bộ sưu tập</span>
@@ -303,7 +302,7 @@ export function KnowledgeCollectionView({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm theo từ khóa (searchTerm)..."
+              placeholder="Tìm kiếm theo từ khóa..."
               className="w-full pl-9 pr-3 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 h-9"
             />
           </div>
@@ -524,9 +523,14 @@ export function KnowledgeCollectionView({
                       </div>
                       <div className="min-w-0">
                         <h3
-                          onClick={() => setSelectedItem(item)}
+                          onClick={() => setActiveCollectionForUnits({
+                            id: item.id,
+                            name: item.name || "(Chưa đặt tên)",
+                            code: item.code,
+                            type: item.collectionType,
+                          })}
                           className="font-bold text-sm text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-[#88be96] transition-colors cursor-pointer"
-                          title="Xem chi tiết"
+                          title="Mở danh sách từ vựng của bộ sưu tập này"
                         >
                           {item.name || "(Chưa đặt tên)"}
                         </h3>
@@ -548,23 +552,15 @@ export function KnowledgeCollectionView({
                           type: item.collectionType,
                         })}
                         className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/15 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors cursor-pointer"
-                        title="Xem danh sách từ vựng (Knowledge Units)"
+                        title="Xem danh sách từ vựng"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => setSelectedItem(item)}
-                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:border-blue-300 text-slate-500 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                        title="Xem chi tiết"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => setEditingItem(item)}
                         className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-amber-50 hover:border-amber-300 text-slate-500 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400 transition-colors cursor-pointer"
-                        title="Chỉnh sửa bộ sưu tập (PUT /api/knowledge-collections/{id})"
+                        title="Chỉnh sửa bộ sưu tập"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -572,7 +568,7 @@ export function KnowledgeCollectionView({
                         type="button"
                         onClick={() => setDeletingItem(item)}
                         className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 hover:border-rose-300 text-slate-500 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                        title="Xóa bộ sưu tập (DELETE /api/knowledge-collections/{id})"
+                        title="Xóa bộ sưu tập"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -608,17 +604,17 @@ export function KnowledgeCollectionView({
                     type="button"
                     onClick={() => handleCopyId(item.id)}
                     className="inline-flex items-center gap-1 font-mono text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                    title="Sao chép ID"
+                    title="Sao chép mã"
                   >
                     {isCopied ? (
                       <>
                         <Check className="w-3 h-3 text-emerald-500" />
-                        <span className="text-emerald-600 font-semibold">Đã chép ID</span>
+                        <span className="text-emerald-600 font-semibold">Đã chép mã</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3 h-3" />
-                        <span>ID: {item.id.slice(0, 8)}...</span>
+                        <span>Mã: {item.id.slice(0, 8)}...</span>
                       </>
                     )}
                   </button>
@@ -661,9 +657,14 @@ export function KnowledgeCollectionView({
                       <td className="py-3 px-4">
                         <button
                           type="button"
-                          onClick={() => setSelectedItem(item)}
+                          onClick={() => setActiveCollectionForUnits({
+                            id: item.id,
+                            name: item.name || "(Chưa đặt tên)",
+                            code: item.code,
+                            type: item.collectionType,
+                          })}
                           className="font-bold text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors text-left cursor-pointer"
-                          title="Xem chi tiết"
+                          title="Mở danh sách từ vựng của bộ sưu tập này"
                         >
                           {item.name || "(Chưa đặt tên)"}
                         </button>
@@ -717,25 +718,16 @@ export function KnowledgeCollectionView({
                               type: item.collectionType,
                             })}
                             className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/15 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors cursor-pointer"
-                            title="Xem danh sách từ vựng (Knowledge Units)"
+                            title="Xem danh sách từ vựng"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
                           </button>
 
                           <button
                             type="button"
-                            onClick={() => setSelectedItem(item)}
-                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:border-blue-300 text-slate-500 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                            title="Xem chi tiết"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
                             onClick={() => setEditingItem(item)}
                             className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-amber-50 hover:border-amber-300 text-slate-500 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400 transition-colors cursor-pointer"
-                            title="Chỉnh sửa bộ sưu tập (PUT /api/knowledge-collections/{id})"
+                            title="Chỉnh sửa bộ sưu tập"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -744,7 +736,7 @@ export function KnowledgeCollectionView({
                             type="button"
                             onClick={() => setDeletingItem(item)}
                             className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 hover:border-rose-300 text-slate-500 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                            title="Xóa bộ sưu tập (DELETE /api/knowledge-collections/{id})"
+                            title="Xóa bộ sưu tập"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -753,7 +745,7 @@ export function KnowledgeCollectionView({
                             type="button"
                             onClick={() => handleCopyId(item.id)}
                             className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-mono text-[10px] text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                            title="Sao chép ID"
+                            title="Sao chép mã"
                           >
                             {isCopied ? (
                               <Check className="w-3 h-3 text-emerald-500" />
@@ -995,7 +987,7 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
                 Chi tiết Bộ sưu tập Tri thức
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                KnowledgeCollectionDto • Dữ liệu từ API
+                Thông tin bộ sưu tập tri thức
               </p>
             </div>
           </div>
@@ -1062,7 +1054,7 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {/* ID */}
               <div className="sm:col-span-2 space-y-1">
-                <span className="text-[11px] text-slate-400 font-medium">ID (UUID):</span>
+                <span className="text-[11px] text-slate-400 font-medium">Mã bộ sưu tập:</span>
                 <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
                   <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 select-all break-all">
                     {item.id}
@@ -1080,7 +1072,7 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
 
               {/* CreatedAt */}
               <div className="space-y-1">
-                <span className="text-[11px] text-slate-400 font-medium">Ngày tạo (createdAt):</span>
+                <span className="text-[11px] text-slate-400 font-medium">Ngày tạo:</span>
                 <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 font-mono text-[11px]">
                   {item.createdAt ? new Date(item.createdAt).toLocaleString("vi-VN") : "N/A"}
                 </div>
@@ -1088,7 +1080,7 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
 
               {/* UpdatedAt */}
               <div className="space-y-1">
-                <span className="text-[11px] text-slate-400 font-medium">Cập nhật lần cuối (updatedAt):</span>
+                <span className="text-[11px] text-slate-400 font-medium">Cập nhật lần cuối:</span>
                 <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 font-mono text-[11px]">
                   {item.updatedAt ? new Date(item.updatedAt).toLocaleString("vi-VN") : "N/A"}
                 </div>
@@ -1104,7 +1096,7 @@ function KnowledgeCollectionDetailModal({ item, isOpen, onClose, onEdit, onDelet
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
             >
               <Info className="w-3.5 h-3.5 text-blue-500" />
-              <span>{showRawJson ? "Ẩn JSON phản hồi từ API" : "Xem JSON phản hồi từ API (GET /api/knowledge-collections)"}</span>
+              <span>{showRawJson ? "Ẩn dữ liệu JSON" : "Xem dữ liệu chi tiết dạng JSON"}</span>
             </button>
 
             {showRawJson && (
@@ -1286,8 +1278,8 @@ function CreateKnowledgeCollectionModal({ isOpen, onClose, onSuccess }: CreateMo
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Tạo bộ sưu tập tri thức mới
               </h3>
-              <p className="text-[11px] font-mono text-[#5B8267]">
-                POST /api/knowledge-collections
+              <p className="text-[11px] text-slate-400">
+                Điền thông tin để tạo bộ sưu tập mới
               </p>
             </div>
           </div>
@@ -1551,8 +1543,8 @@ function EditKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: Edit
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Chỉnh sửa bộ sưu tập tri thức
               </h3>
-              <p className="text-[11px] font-mono text-amber-600 dark:text-amber-400">
-                PUT /api/knowledge-collections/{item.id.slice(0, 8)}...
+              <p className="text-[11px] text-slate-400">
+                Cập nhật thông tin bộ sưu tập
               </p>
             </div>
           </div>
@@ -1774,8 +1766,8 @@ function DeleteKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: De
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Xóa bộ sưu tập tri thức
               </h3>
-              <p className="text-[11px] font-mono text-rose-600 dark:text-rose-400">
-                DELETE /api/knowledge-collections/{item.id.slice(0, 8)}...
+              <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80 font-medium">
+                Hành động này không thể hoàn tác
               </p>
             </div>
           </div>
@@ -1809,7 +1801,7 @@ function DeleteKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: De
               <strong className="text-slate-800 dark:text-white">{item.name || "N/A"}</strong>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-400 font-medium">Mã (Code):</span>
+              <span className="text-slate-400 font-medium">Mã bộ sưu tập:</span>
               <span className="font-mono text-slate-700 dark:text-slate-300">{item.code || "N/A"}</span>
             </div>
             <div className="flex items-center justify-between">
@@ -1817,7 +1809,7 @@ function DeleteKnowledgeCollectionModal({ item, isOpen, onClose, onSuccess }: De
               <span className="text-slate-700 dark:text-slate-300">{item.collectionType} • {item.scope}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-400 font-medium">ID:</span>
+              <span className="text-slate-400 font-medium">Mã định danh:</span>
               <span className="font-mono text-[10px] text-slate-500 select-all">{item.id}</span>
             </div>
           </div>

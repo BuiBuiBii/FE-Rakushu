@@ -163,7 +163,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
         setErrorMessage(
           resData?.detail ||
           err?.message ||
-          "Không thể kết nối đến máy chủ API /api/knowledge-units."
+          "Không thể kết nối đến máy chủ. Vui lòng thử lại sau."
         );
       }
     } finally {
@@ -513,17 +513,17 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                     type="button"
                     onClick={() => handleCopyId(item.id)}
                     className="inline-flex items-center gap-1 font-mono hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                    title="Sao chép ID"
+                    title="Sao chép mã"
                   >
                     {isCopied ? (
                       <>
                         <Check className="w-3 h-3 text-emerald-500" />
-                        <span className="text-emerald-600 font-semibold">Đã chép ID</span>
+                        <span className="text-emerald-600 font-semibold">Đã chép mã</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3 h-3" />
-                        <span>ID: {item.id.slice(0, 8)}...</span>
+                        <span>Mã: {item.id.slice(0, 8)}...</span>
                       </>
                     )}
                   </button>
@@ -608,7 +608,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                           {item.expression || "(Không có biểu thức)"}
                         </div>
                         <div className="text-[10px] text-slate-400 font-mono">
-                          ID: {item.id.slice(0, 14)}...
+                          Mã: {item.id.slice(0, 14)}...
                         </div>
                       </td>
 
@@ -1250,10 +1250,10 @@ function KnowledgeUnitDetailModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Chi tiết Đơn vị Tri thức (Knowledge Unit)
+                Chi tiết Đơn vị Tri thức
               </h3>
               <p className="text-[11px] font-mono text-[#5B8267]">
-                ID: {unit.id.slice(0, 16)}...
+                Mã: {unit.id.slice(0, 16)}...
               </p>
             </div>
           </div>
@@ -1368,7 +1368,7 @@ function KnowledgeUnitDetailModal({
           {/* Metadata Grid */}
           <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-slate-400 font-medium">Knowledge Unit ID:</span>
+              <span className="text-slate-400 font-medium">Mã từ vựng:</span>
               <button
                 type="button"
                 onClick={() => copyText(unit.id, "unitId")}
@@ -1379,12 +1379,12 @@ function KnowledgeUnitDetailModal({
               </button>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-400 font-medium">Collection ID:</span>
+              <span className="text-slate-400 font-medium">Mã bộ sưu tập:</span>
               <span className="font-mono text-[10px] text-slate-500 select-all">{unit.knowledgeCollectionId}</span>
             </div>
             {unit.audioKey && (
               <div className="flex items-center justify-between">
-                <span className="text-slate-400 font-medium">Audio Key:</span>
+                <span className="text-slate-400 font-medium">Khóa âm thanh:</span>
                 <span className="font-mono text-[11px] text-blue-600 dark:text-blue-400">{unit.audioKey}</span>
               </div>
             )}
@@ -1406,7 +1406,7 @@ function KnowledgeUnitDetailModal({
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
             >
               <Info className="w-3.5 h-3.5 text-blue-500" />
-              <span>{showRawJson ? "Ẩn JSON phản hồi từ API" : "Xem JSON phản hồi từ API (GET /api/knowledge-units)"}</span>
+              <span>{showRawJson ? "Ẩn dữ liệu JSON" : "Xem dữ liệu chi tiết dạng JSON"}</span>
             </button>
 
             {showRawJson && (
@@ -1433,7 +1433,7 @@ function KnowledgeUnitDetailModal({
                 type="button"
                 onClick={() => onDelete(unit)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-colors cursor-pointer"
-                title="Xóa đơn vị tri thức (DELETE)"
+                title="Xóa đơn vị tri thức"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Xóa</span>
@@ -1595,7 +1595,7 @@ function EditKnowledgeUnitModal({
               {collection.name}
             </div>
             <div className="font-mono text-[10px] text-slate-400">
-              ID: {collection.id}
+              Mã: {collection.id}
             </div>
           </div>
 
@@ -1803,7 +1803,7 @@ function DeleteKnowledgeUnitModal({
             {unit.expression || "(Không có biểu thức)"}
           </div>
           <div className="font-mono text-[10px] text-slate-400">
-            ID: {unit.id}
+            Mã: {unit.id}
           </div>
         </div>
 

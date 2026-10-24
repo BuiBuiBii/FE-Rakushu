@@ -38,6 +38,8 @@ import {
 import { contentKnowledgeCollectionApi } from "@/api/content-knowledge-collection.api";
 import { contentCategoryApi } from "@/api/content-category.api";
 import { ContentCategoryResponse } from "@/types/content-category";
+import { knowledgeCollectionApi } from "@/api/knowledge-collection.api";
+import { KnowledgeCollectionDto } from "@/types/knowledge-collection";
 import {
   KnowledgeUnitView,
   KnowledgeUnitCollectionContext,
@@ -187,12 +189,11 @@ export function ContentKnowledgeCollectionView({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Create / Attach New Collection (POST /api/content-knowledge-collections) */}
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4b6f56] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer h-9 shrink-0"
-              title="Gắn bộ sưu tập tri thức vào danh mục (POST /api/content-knowledge-collections)"
+              title="Gắn bộ sưu tập tri thức vào danh mục"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Gắn bộ sưu tập mới</span>
@@ -202,8 +203,8 @@ export function ContentKnowledgeCollectionView({
               type="button"
               onClick={fetchCollections}
               disabled={isLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer h-9"
-              title="Tải lại từ API"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer h-9"
+              title="Làm mới dữ liệu"
             >
               <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin text-[#5B8267]")} />
               <span className="hidden sm:inline">Làm mới</span>
@@ -250,7 +251,7 @@ export function ContentKnowledgeCollectionView({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm theo từ khóa (searchTerm)..."
+              placeholder="Tìm kiếm theo từ khóa..."
               className="w-full pl-9 pr-3 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 h-9"
             />
           </div>
@@ -413,9 +414,15 @@ export function ContentKnowledgeCollectionView({
                       </div>
                       <div className="min-w-0">
                         <h3
-                          onClick={() => setDetailItemId(item.id)}
+                          onClick={() => setActiveCollectionForUnits({
+                            id: item.knowledgeCollectionId,
+                            name: item.knowledgeCollectionName,
+                            code: item.knowledgeCollectionCode,
+                            categoryName: item.contentCategoryName,
+                            type: item.knowledgeCollectionType,
+                          })}
                           className="font-bold text-sm text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-[#88be96] transition-colors cursor-pointer"
-                          title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
+                          title="Mở danh sách từ vựng của bộ sưu tập này"
                         >
                           {item.knowledgeCollectionName}
                         </h3>
@@ -429,7 +436,7 @@ export function ContentKnowledgeCollectionView({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                        Priority #{item.priority}
+                        Ưu tiên #{item.priority}
                       </span>
                       <button
                         type="button"
@@ -441,23 +448,15 @@ export function ContentKnowledgeCollectionView({
                           type: item.knowledgeCollectionType,
                         })}
                         className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/15 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors cursor-pointer"
-                        title="Xem danh sách từ vựng (Knowledge Units)"
+                        title="Xem danh sách từ vựng"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDetailItemId(item.id)}
-                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:border-blue-300 text-slate-500 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                        title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => setEditingItem(item)}
                         className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/10 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors cursor-pointer"
-                        title="Chỉnh sửa ưu tiên & trạng thái (PUT)"
+                        title="Chỉnh sửa ưu tiên & trạng thái"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -465,7 +464,7 @@ export function ContentKnowledgeCollectionView({
                         type="button"
                         onClick={() => setDeletingItem(item)}
                         className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:border-red-300 text-slate-400 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors cursor-pointer"
-                        title="Gỡ bộ sưu tập khỏi danh mục (DELETE)"
+                        title="Gỡ bộ sưu tập khỏi danh mục"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -512,17 +511,17 @@ export function ContentKnowledgeCollectionView({
                     type="button"
                     onClick={() => handleCopyId(item.id)}
                     className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                    title="Sao chép ID"
+                    title="Sao chép mã liên kết"
                   >
                     {isCopied ? (
                       <>
                         <Check className="w-3 h-3 text-emerald-500" />
-                        <span className="text-emerald-600">Đã chép ID</span>
+                        <span className="text-emerald-600">Đã chép mã</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3 h-3" />
-                        <span>ID: {item.id.slice(0, 8)}...</span>
+                        <span>Mã: {item.id.slice(0, 8)}...</span>
                       </>
                     )}
                   </button>
@@ -583,7 +582,7 @@ export function ContentKnowledgeCollectionView({
                           {item.knowledgeCollectionName}
                         </button>
                         <div className="text-[10px] text-slate-400 font-mono">
-                          KID: {item.knowledgeCollectionId.slice(0, 18)}...
+                          Mã bộ sưu tập: {item.knowledgeCollectionId.slice(0, 8)}...
                         </div>
                       </td>
 
@@ -632,25 +631,16 @@ export function ContentKnowledgeCollectionView({
                               type: item.knowledgeCollectionType,
                             })}
                             className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/15 hover:border-[#5B8267]/40 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#88be96] transition-colors cursor-pointer"
-                            title="Xem danh sách từ vựng (Knowledge Units)"
+                            title="Xem danh sách từ vựng"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
                           </button>
 
                           <button
                             type="button"
-                            onClick={() => setDetailItemId(item.id)}
-                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:border-blue-300 text-slate-500 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                            title="Xem chi tiết (GET /api/content-knowledge-collections/{id})"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
                             onClick={() => setEditingItem(item)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267]/10 hover:border-[#5B8267]/40 text-[#5B8267] dark:text-[#7ba989] font-semibold text-[11px] transition-colors cursor-pointer"
-                            title="Chỉnh sửa ưu tiên & trạng thái (PUT)"
+                            title="Chỉnh sửa ưu tiên & trạng thái"
                           >
                             <Pencil className="w-3 h-3" />
                             <span>Sửa</span>
@@ -660,7 +650,7 @@ export function ContentKnowledgeCollectionView({
                             type="button"
                             onClick={() => setDeletingItem(item)}
                             className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:border-red-300 text-slate-400 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors cursor-pointer"
-                            title="Gỡ bộ sưu tập khỏi danh mục (DELETE)"
+                            title="Gỡ bộ sưu tập khỏi danh mục"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -669,7 +659,7 @@ export function ContentKnowledgeCollectionView({
                             type="button"
                             onClick={() => handleCopyId(item.id)}
                             className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-mono text-[10px] text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                            title="Sao chép ID"
+                            title="Sao chép mã"
                           >
                             {isCopied ? (
                               <Check className="w-3 h-3 text-emerald-500" />
@@ -831,35 +821,147 @@ function CreateContentKnowledgeCollectionModal({
   existingItems,
   preselectedCategoryId,
 }: CreateModalProps) {
-  // Extract unique existing collections (name, code, type, id)
-  const knownCollections = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; code: string; type?: string }>();
-    existingItems.forEach((item) => {
-      if (item.knowledgeCollectionId && !map.has(item.knowledgeCollectionId)) {
-        map.set(item.knowledgeCollectionId, {
-          id: item.knowledgeCollectionId,
-          name: item.knowledgeCollectionName,
-          code: item.knowledgeCollectionCode,
-          type: item.knowledgeCollectionType,
-        });
-      }
-    });
-    return Array.from(map.values());
-  }, [existingItems]);
+  // 1. Content Categories / Interests created by curator (GET /api/content-categories)
+  const [categories, setCategories] = useState<ContentCategoryResponse[]>(availableCategories || []);
+  const [isLoadingCategories, setIsLoadingCategories] = useState<boolean>(true);
+
+  // 2. Knowledge Collections from API (GET /api/knowledge-collections)
+  const [apiCollections, setApiCollections] = useState<KnowledgeCollectionDto[]>([]);
+  const [isLoadingCollections, setIsLoadingCollections] = useState<boolean>(true);
+  const [collectionSearchFilter, setCollectionSearchFilter] = useState<string>("");
+
+  // Helper: Translate collection types into natural Vietnamese
+  const translateCollectionType = (type?: string) => {
+    switch (type) {
+      case "Word":
+        return "Từ vựng";
+      case "Collocation":
+        return "Cụm từ";
+      case "Grammar":
+        return "Ngữ pháp";
+      case "Terminology":
+        return "Thuật ngữ";
+      case "ProperNoun":
+        return "Danh từ riêng";
+      case "Mixed":
+        return "Hỗn hợp";
+      default:
+        return type || "Chung";
+    }
+  };
 
   // Form fields matching CreateContentKnowledgeCollectionRequestDto
   const [contentCategoryId, setContentCategoryId] = useState<string>(
     preselectedCategoryId || (availableCategories[0]?.id ?? "")
   );
-  const [knowledgeCollectionId, setKnowledgeCollectionId] = useState<string>(
-    knownCollections[0]?.id ?? ""
-  );
+  const [knowledgeCollectionId, setKnowledgeCollectionId] = useState<string>("");
   const [isManualInput, setIsManualInput] = useState<boolean>(false);
   const [priority, setPriority] = useState<number>(1);
 
   // Status & error handling
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Fetch real content categories from API
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoadingCategories(true);
+    contentCategoryApi
+      .getAll()
+      .then((cats) => {
+        if (isMounted && Array.isArray(cats)) {
+          setCategories(cats);
+          setContentCategoryId((prev) => {
+            if (prev && cats.some((c) => c.id === prev)) return prev;
+            if (preselectedCategoryId && cats.some((c) => c.id === preselectedCategoryId)) {
+              return preselectedCategoryId;
+            }
+            return cats[0]?.id ?? "";
+          });
+        }
+      })
+      .catch((err) => {
+        console.warn("[CreateModal] Không thể tải danh mục nội dung từ API:", err);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingCategories(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [preselectedCategoryId]);
+
+  // Fetch real knowledge collections from API
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoadingCollections(true);
+    knowledgeCollectionApi
+      .getKnowledgeCollections({ pageSize: 100 })
+      .then((res) => {
+        if (isMounted && res?.items && Array.isArray(res.items)) {
+          setApiCollections(res.items);
+        }
+      })
+      .catch((err) => {
+        console.warn("[CreateModal] Không thể tải bộ sưu tập tri thức từ API:", err);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingCollections(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Combine real collections from API with any from current page for maximum resilience
+  const combinedCollections = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; code: string; type?: string }>();
+
+    // 1. From real API
+    apiCollections.forEach((col) => {
+      map.set(col.id, {
+        id: col.id,
+        name: col.name || "Bộ sưu tập không tên",
+        code: col.code || "",
+        type: col.collectionType,
+      });
+    });
+
+    // 2. From existing items on page (fallback)
+    existingItems.forEach((item) => {
+      if (item.knowledgeCollectionId && !map.has(item.knowledgeCollectionId)) {
+        map.set(item.knowledgeCollectionId, {
+          id: item.knowledgeCollectionId,
+          name: item.knowledgeCollectionName || "Bộ sưu tập",
+          code: item.knowledgeCollectionCode || "",
+          type: item.knowledgeCollectionType,
+        });
+      }
+    });
+
+    return Array.from(map.values());
+  }, [apiCollections, existingItems]);
+
+  // Filter collections by search query
+  const filteredCollections = useMemo(() => {
+    if (!collectionSearchFilter.trim()) return combinedCollections;
+    const q = collectionSearchFilter.toLowerCase().trim();
+    return combinedCollections.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        (c.code && c.code.toLowerCase().includes(q)) ||
+        (c.type && c.type.toLowerCase().includes(q))
+    );
+  }, [combinedCollections, collectionSearchFilter]);
+
+  // Auto-select first collection once available
+  useEffect(() => {
+    if (!knowledgeCollectionId && combinedCollections.length > 0) {
+      setKnowledgeCollectionId(combinedCollections[0].id);
+    }
+  }, [knowledgeCollectionId, combinedCollections]);
 
   // Compute highest existing priority for the selected category to suggest next sequence
   const nextSuggestedPriority = useMemo(() => {
@@ -919,7 +1021,7 @@ function CreateContentKnowledgeCollectionModal({
       // Direct POST API call (NO MOCK DATA)
       await contentKnowledgeCollectionApi.createContentKnowledgeCollection(payload);
 
-      const chosenCollection = knownCollections.find((c) => c.id === collId);
+      const chosenCollection = combinedCollections.find((c) => c.id === collId);
       const collectionName = chosenCollection?.name ? `"${chosenCollection.name}"` : "Bộ sưu tập";
 
       onSuccess(
@@ -1030,75 +1132,127 @@ function CreateContentKnowledgeCollectionModal({
             </div>
           )}
 
-          {/* 1. Danh mục nội dung (Only shows category name) */}
+          {/* 1. Danh mục nội dung / sở thích từ API */}
           <div className="space-y-1.5">
-            <label className="block font-semibold text-slate-700 dark:text-slate-200">
-              Danh mục nội dung <span className="text-red-500">*</span>
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                Danh mục nội dung (Sở thích) <span className="text-red-500">*</span>
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                {isLoadingCategories ? (
+                  <>
+                    <Loader2 className="w-3 h-3 animate-spin text-[#5B8267]" />
+                    <span>Đang tải danh mục...</span>
+                  </>
+                ) : (
+                  <span className="font-medium text-[#5B8267]">
+                    {categories.length} danh mục khả dụng
+                  </span>
+                )}
+              </div>
+            </div>
+
             <select
               value={contentCategoryId}
               onChange={(e) => setContentCategoryId(e.target.value)}
-              disabled={isSubmitting}
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10 cursor-pointer"
+              disabled={isSubmitting || isLoadingCategories}
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10 cursor-pointer disabled:opacity-60"
             >
-              <option value="">-- Chọn danh mục nội dung --</option>
-              {availableCategories.map((c) => (
+              <option value="">-- Chọn danh mục nội dung / sở thích --</option>
+              {categories.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {c.name} {c.japaneseName ? `(${c.japaneseName})` : ""}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* 2. Bộ sưu tập tri thức (Shows collection names only, no raw IDs) */}
+          {/* 2. Bộ sưu tập tri thức từ API */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="block font-semibold text-slate-700 dark:text-slate-200">
-                Bộ sưu tập tri thức <span className="text-red-500">*</span>
-              </label>
-              {knownCollections.length > 0 && (
+              <div className="flex items-center gap-2">
+                <label className="block font-semibold text-slate-700 dark:text-slate-200">
+                  Bộ sưu tập tri thức <span className="text-red-500">*</span>
+                </label>
+                {isLoadingCollections ? (
+                  <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                    <Loader2 className="w-3 h-3 animate-spin text-[#5B8267]" />
+                    <span>Đang tải...</span>
+                  </div>
+                ) : (
+                  <span className="text-[11px] font-medium text-[#5B8267]">
+                    {combinedCollections.length} bộ sưu tập
+                  </span>
+                )}
+              </div>
+
+              {combinedCollections.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     if (!isManualInput) {
                       setIsManualInput(true);
-                      setKnowledgeCollectionId(""); // Clear so user can type/paste fresh UUID
+                      setKnowledgeCollectionId("");
                     } else {
                       setIsManualInput(false);
-                      setKnowledgeCollectionId(knownCollections[0]?.id ?? "");
+                      setKnowledgeCollectionId(combinedCollections[0]?.id ?? "");
                     }
                   }}
                   className="text-[11px] text-[#5B8267] hover:underline font-medium cursor-pointer"
                 >
-                  {isManualInput ? "← Chọn theo tên bộ sưu tập" : "+ Nhập mã UUID tùy chỉnh"}
+                  {isManualInput ? "← Chọn từ danh sách có sẵn" : "+ Nhập mã bộ sưu tập thủ công"}
                 </button>
               )}
             </div>
 
-            {!isManualInput && knownCollections.length > 0 ? (
+            {!isManualInput && combinedCollections.length > 0 ? (
               <div className="space-y-2.5">
-                {/* Clean dropdown showing collection names */}
+                {/* Search box if there are more than 4 collections */}
+                {combinedCollections.length > 4 && (
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={collectionSearchFilter}
+                      onChange={(e) => setCollectionSearchFilter(e.target.value)}
+                      placeholder="Tìm nhanh bộ sưu tập theo tên hoặc mã..."
+                      className="w-full pl-8 pr-7 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] h-8"
+                    />
+                    {collectionSearchFilter && (
+                      <button
+                        type="button"
+                        onClick={() => setCollectionSearchFilter("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Dropdown with all collections */}
                 <select
                   value={knowledgeCollectionId}
                   onChange={(e) => setKnowledgeCollectionId(e.target.value)}
-                  disabled={isSubmitting}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10 cursor-pointer"
+                  disabled={isSubmitting || isLoadingCollections}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10 cursor-pointer disabled:opacity-60"
                 >
                   <option value="">-- Chọn bộ sưu tập tri thức --</option>
-                  {knownCollections.map((col) => (
+                  {filteredCollections.map((col) => (
                     <option key={col.id} value={col.id}>
-                      {col.name} {col.code ? `(${col.code})` : ""}
+                      {col.name} {col.code ? `(${col.code})` : ""} • [
+                      {translateCollectionType(col.type)}]
                     </option>
                   ))}
                 </select>
 
-                {/* Quick selectable chips showing collection names */}
+                {/* Quick selectable chips showing top collections */}
                 <div className="space-y-1">
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     Chọn nhanh:
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {knownCollections.map((col) => {
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+                    {filteredCollections.slice(0, 10).map((col) => {
                       const isSelected = knowledgeCollectionId === col.id;
                       return (
                         <button
@@ -1112,7 +1266,8 @@ function CreateContentKnowledgeCollectionModal({
                               : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#5B8267]/60"
                           )}
                         >
-                          <span>{col.name}</span>
+                          <BookOpen className="w-3 h-3 shrink-0" />
+                          <span className="truncate max-w-[180px]">{col.name}</span>
                         </button>
                       );
                     })}
@@ -1126,7 +1281,7 @@ function CreateContentKnowledgeCollectionModal({
                     type="text"
                     value={knowledgeCollectionId}
                     onChange={(e) => setKnowledgeCollectionId(e.target.value)}
-                    placeholder="Dán hoặc nhập mã UUID bộ sưu tập..."
+                    placeholder="Dán hoặc nhập mã bộ sưu tập..."
                     disabled={isSubmitting}
                     className="w-full pl-3 pr-24 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10"
                   />
@@ -1158,7 +1313,7 @@ function CreateContentKnowledgeCollectionModal({
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Dán hoặc nhập mã UUID bộ sưu tập (ví dụ: 30000000-0000-0000-0000-000000000001).
+                  Dán hoặc nhập mã bộ sưu tập tương ứng.
                 </p>
               </div>
             )}
@@ -1303,11 +1458,11 @@ function UpdateContentKnowledgeCollectionModal({
       } else if (status === 404) {
         setFormError(
           resData?.detail ||
-            "Không tìm thấy bản ghi bộ sưu tập tri thức cần cập nhật (404 Not Found)."
+            "Không tìm thấy bản ghi bộ sưu tập tri thức cần cập nhật."
         );
       } else if (status === 500) {
         setFormError(
-          "Máy chủ gặp sự cố khi xử lý cập nhật (500 Internal Server Error). Vui lòng thử lại sau."
+          "Máy chủ gặp sự cố khi xử lý cập nhật. Vui lòng thử lại sau."
         );
       } else {
         setFormError(
@@ -1530,11 +1685,11 @@ function DeleteContentKnowledgeCollectionModal({
       if (status === 404) {
         setErrorMessage(
           resData?.detail ||
-            "Không tìm thấy bản ghi bộ sưu tập tri thức cần gỡ bỏ (404 Not Found)."
+            "Không tìm thấy bản ghi bộ sưu tập tri thức cần gỡ bỏ."
         );
       } else if (status === 500) {
         setErrorMessage(
-          "Máy chủ gặp sự cố khi xử lý gỡ bộ sưu tập (500 Internal Server Error). Vui lòng thử lại sau."
+          "Máy chủ gặp sự cố khi xử lý gỡ bộ sưu tập. Vui lòng thử lại sau."
         );
       } else {
         setErrorMessage(
@@ -1736,16 +1891,11 @@ function ContentKnowledgeCollectionDetailModal({
               <Eye className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                  Chi tiết Liên kết Tri thức
-                </h3>
-                <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-500/30">
-                  GET /{id.slice(0, 8)}...
-                </span>
-              </div>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                Chi tiết Liên kết Tri thức
+              </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                /api/content-knowledge-collections/{'{id}'}
+                Thông tin liên kết bộ sưu tập với danh mục
               </p>
             </div>
           </div>
@@ -1860,7 +2010,7 @@ function ContentKnowledgeCollectionDetailModal({
 
                   {/* Association ID */}
                   <div className="sm:col-span-2 space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800/60">
-                    <span className="text-[11px] text-slate-400 font-medium">Mã liên kết (id):</span>
+                    <span className="text-[11px] text-slate-400 font-medium">Mã liên kết:</span>
                     <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
                       <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 select-all break-all">
                         {detailData.id}
@@ -1878,7 +2028,7 @@ function ContentKnowledgeCollectionDetailModal({
 
                   {/* Content Category ID */}
                   <div className="space-y-1">
-                    <span className="text-[11px] text-slate-400 font-medium">Content Category ID:</span>
+                    <span className="text-[11px] text-slate-400 font-medium">Mã danh mục:</span>
                     <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
                       <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 truncate" title={detailData.contentCategoryId}>
                         {detailData.contentCategoryId.slice(0, 16)}...
@@ -1896,7 +2046,7 @@ function ContentKnowledgeCollectionDetailModal({
 
                   {/* Knowledge Collection ID */}
                   <div className="space-y-1">
-                    <span className="text-[11px] text-slate-400 font-medium">Knowledge Collection ID:</span>
+                    <span className="text-[11px] text-slate-400 font-medium">Mã bộ sưu tập:</span>
                     <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
                       <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 truncate" title={detailData.knowledgeCollectionId}>
                         {detailData.knowledgeCollectionId.slice(0, 16)}...
@@ -1922,7 +2072,7 @@ function ContentKnowledgeCollectionDetailModal({
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
                 >
                   <Info className="w-3.5 h-3.5 text-blue-500" />
-                  <span>{showRawJson ? "Ẩn JSON phản hồi từ API" : "Xem JSON phản hồi từ API (GET /api/content-knowledge-collections/{id})"}</span>
+                  <span>{showRawJson ? "Ẩn dữ liệu JSON" : "Xem dữ liệu chi tiết dạng JSON"}</span>
                 </button>
 
                 {showRawJson && (
