@@ -360,22 +360,15 @@ export default function SrsUnifiedHubPage() {
   }, [fetchSrsCards]);
   
   const wordListRef = useRef<HTMLDivElement>(null);
-  const tableHeaderActionsRef = useRef<HTMLDivElement>(null);
-  const firstWordRef = useRef<HTMLDivElement>(null);
-  const [isScrolledToWords, setIsScrolledToWords] = useState<boolean>(false);
+  const [isScrolledToTable, setIsScrolledToTable] = useState<boolean>(false);
 
   useEffect(() => {
     const handleScroll = () => {
-      if (!tableHeaderActionsRef.current || !wordListRef.current) return;
-      const headerRect = tableHeaderActionsRef.current.getBoundingClientRect();
-      const listRect = wordListRef.current.getBoundingClientRect();
-
-      // Bắt đầu hiện thanh nổi khi cụm nút ở đầu bảng bị cuộn khuất lên trên (bắt đầu từ vị trí từ số 1)
-      // và vẫn đang nằm trong phạm vi hiển thị của bảng
-      const isPastHeader = headerRect.bottom <= 70;
-      const isInList = listRect.bottom >= 150;
-
-      setIsScrolledToWords(isPastHeader && isInList);
+      if (!wordListRef.current) return;
+      const rect = wordListRef.current.getBoundingClientRect();
+      // Hiện thanh nổi khi người dùng cuộn đến khu vực bảng từ vựng
+      const inTableRange = rect.top <= window.innerHeight - 80 && rect.bottom >= 150;
+      setIsScrolledToTable(inTableRange);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -812,28 +805,6 @@ export default function SrsUnifiedHubPage() {
               </p>
             </div>
           </div>
-
-          {/* Quick Action buttons right in the table header */}
-          <div ref={tableHeaderActionsRef} className="flex items-center gap-2.5 self-start md:self-auto flex-wrap">
-            <button
-              type="button"
-              onClick={handleStartFlashcards}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl font-bold text-xs text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-              <span>Ôn Flashcard ({activeCount})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleStartQuiz("exam", "top")}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs text-white bg-[#5B8267] hover:bg-[#4a6b54] shadow-sm shadow-[#5B8267]/25 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <BrainCircuit className="w-3.5 h-3.5 text-white" />
-              <span>Làm bài Quiz ({activeCount})</span>
-              <ArrowRight className="w-3.5 h-3.5 text-white/80" />
-            </button>
-          </div>
         </div>
 
         {/* Permanent Word List Content Area (Luôn mở cố định) */}
@@ -1098,7 +1069,7 @@ export default function SrsUnifiedHubPage() {
                     </div>
                   </div>
 
-                  <div ref={firstWordRef} className="space-y-1.5">
+                  <div className="space-y-1.5">
                     {filteredWords.map((word, idx) => (
                       <SrsWordListRow
                         key={word.id}
@@ -1115,8 +1086,8 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
-      {/* ── Floating Action Bar (Chỉ hiện lên khi có từ vựng được chọn VÀ người dùng đã cuộn qua header bảng tới từ số 1) ── */}
-      {selectedWordIds.length > 0 && isScrolledToWords && (
+      {/* ── Floating Action Bar (Chỉ hiện lên khi có từ vựng được chọn VÀ người dùng đang ở khu vực bảng) ── */}
+      {selectedWordIds.length > 0 && isScrolledToTable && (
         <div className="fixed bottom-3 sm:bottom-4 left-3 right-3 md:left-[96px] md:right-6 lg:left-[112px] lg:right-8 xl:left-[120px] xl:right-10 z-40 transition-all duration-300 animate-in fade-in slide-in-from-bottom-4">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/15 dark:shadow-black/60 ring-1 ring-slate-900/5 dark:ring-white/10">
             <div className="flex items-center gap-3 w-full sm:w-auto">
