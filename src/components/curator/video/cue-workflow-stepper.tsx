@@ -28,6 +28,7 @@ import {
   BookOpen,
   Highlighter,
   MousePointerClick,
+  Pencil,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -252,6 +253,7 @@ export function CueWorkflowStepper({
   const [selectedMeaningId, setSelectedMeaningId] = useState<string | null>(null);
   const [isSubmittingLu, setIsSubmittingLu] = useState<boolean>(false);
   const [addLuError, setAddLuError] = useState<string | null>(null);
+  const [editingLuId, setEditingLuId] = useState<string | null>(null);
 
   // Character-level text highlight & Token range states
   const [selectedCharStart, setSelectedCharStart] = useState<number>(0);
@@ -752,8 +754,49 @@ export function CueWorkflowStepper({
     }
   };
 
-  // ── Step 5 Learning Unit CRUD Helpers (POST API) ───
-  const handleAddLearningUnit = async () => {
+  // ── Step 5 Learning Unit CRUD Helpers (POST & PUT API) ───
+  const handleStartEditLu = (unit: TranscriptLearningUnit) => {
+    setEditingLuId(unit.id);
+    setIsAddingLu(true);
+    setAddLuError(null);
+
+    // 1. Gán lại Đơn vị tri thức
+    if (unit.knowledgeUnit) {
+      setSelectedKu({
+        id: unit.knowledgeUnit.id,
+        expression: unit.knowledgeUnit.expression || unit.expression || "",
+        reading: unit.knowledgeUnit.reading || unit.reading || "",
+        knowledgeType: (unit.knowledgeUnit.knowledgeType as any) || unit.type || "Word",
+        proficiencyLevelId: unit.knowledgeUnit.proficiencyLevel || unit.jlptLevel || "N3",
+        sourceType: (unit.knowledgeUnit.sourceType as any) || "Defined",
+        isActive: true,
+      } as any as KnowledgeUnitDto);
+      setKuSearchTerm(unit.knowledgeUnit.expression || unit.expression || "");
+    } else {
+      setSelectedKu(null);
+      setKuSearchTerm(unit.expression || unit.tokenSurface || "");
+    }
+
+    // 2. Gán nét nghĩa đã dùng
+    setSelectedMeaningId(unit.knowledgeMeaning?.id || null);
+
+    // 3. Gán phạm vi token & highlight ký tự
+    const sTok = unit.startTokenIndex ?? unit.startIndex ?? 0;
+    const eTok = unit.endTokenIndex ?? unit.endIndex ?? sTok;
+    setSelectedStartIndex(sTok);
+    setSelectedEndIndex(eTok);
+
+    if (tokenOffsets.length > 0) {
+      const firstTok = tokenOffsets.find((t) => t.tokenIndex === sTok);
+      const lastTok = [...tokenOffsets].reverse().find((t) => t.tokenIndex === eTok);
+      if (firstTok && lastTok) {
+        setSelectedCharStart(firstTok.charStart);
+        setSelectedCharEnd(lastTok.charEnd);
+      }
+    }
+  };
+
+  const handleSaveLearningUnit = async () => {
     if (!selectedMeaningId || !selectedKu) return;
     setIsSubmittingLu(true);
     setAddLuError(null);
@@ -765,62 +808,117 @@ export function CueWorkflowStepper({
     const safeEndIndex = Math.min(Math.max(safeStartIndex, selectedEndIndex), maxTokenIdx);
 
     try {
-      if (videoId && cue.id) {
-        await learningUnitApi.addSegmentLearningUnit(videoId, cue.id, {
-          knowledgeMeaningId: selectedMeaningId,
+      if (editingLuId) {
+        // ── PUT /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId} ──
+        if (videoId && cue.id) {
+          await learningUnitApi.updateSegmentLearningUnit(videoId, cue.id, editingLuId, {
+            knowledgeMeaningId: selectedMeaningId,
+            startTokenIndex: safeStartIndex,
+            endTokenIndex: safeEndIndex,
+          });
+        }
+
+        setLearningUnits((prev) =>
+          prev.map((u) => {
+            if (u.id === editingLuId) {
+              return {
+                ...u,
+                knowledgeUnit: {
+                  id: selectedKu.id,
+                  expression: selectedKu.expression || "",
+                  reading: selectedKu.reading || "",
+                  knowledgeType: selectedKu.knowledgeType,
+                  proficiencyLevel: selectedKu.proficiencyLevelId || "N3",
+                  sourceType: selectedKu.sourceType,
+                  isActive: true,
+                },
+                knowledgeMeaning: {
+                  id: selectedMeaningId,
+                  sortOrder: targetMeaning?.sortOrder ?? 1,
+                  meaning: targetMeaning?.meaning || "Chưa có giải nghĩa",
+                  japaneseMeaning: targetMeaning?.japaneseMeaning || undefined,
+                  description: targetMeaning?.description || undefined,
+                  alternativeMeaningCount: meaningsList.length,
+                  alternativeMeanings: meaningsList,
+                },
+                startIndex: safeStartIndex,
+                endIndex: safeEndIndex,
+                startTokenIndex: safeStartIndex,
+                endTokenIndex: safeEndIndex,
+                expression: selectedKu.expression || u.expression,
+                reading: selectedKu.reading || u.reading,
+                meaningVi: targetMeaning?.meaning || u.meaningVi,
+                meaning: targetMeaning?.meaning || u.meaning,
+                jlptLevel: selectedKu.proficiencyLevelId || u.jlptLevel,
+                type: selectedKu.knowledgeType || u.type,
+              };
+            }
+            return u;
+          })
+        );
+      } else {
+        // ── POST /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units ──
+        if (videoId && cue.id) {
+          await learningUnitApi.addSegmentLearningUnit(videoId, cue.id, {
+            knowledgeMeaningId: selectedMeaningId,
+            startTokenIndex: safeStartIndex,
+            endTokenIndex: safeEndIndex,
+          });
+        }
+
+        const newUnit: TranscriptLearningUnit = {
+          id: `lu-${Date.now()}`,
+          knowledgeUnit: {
+            id: selectedKu.id,
+            expression: selectedKu.expression || "",
+            reading: selectedKu.reading || "",
+            knowledgeType: selectedKu.knowledgeType,
+            proficiencyLevel: selectedKu.proficiencyLevelId || "N3",
+            sourceType: selectedKu.sourceType,
+            isActive: true,
+          },
+          knowledgeMeaning: {
+            id: selectedMeaningId,
+            sortOrder: targetMeaning?.sortOrder ?? 1,
+            meaning: targetMeaning?.meaning || "Chưa có giải nghĩa",
+            japaneseMeaning: targetMeaning?.japaneseMeaning || undefined,
+            description: targetMeaning?.description || undefined,
+            alternativeMeaningCount: meaningsList.length,
+            alternativeMeanings: meaningsList,
+          },
+          startIndex: safeStartIndex,
+          endIndex: safeEndIndex,
           startTokenIndex: safeStartIndex,
           endTokenIndex: safeEndIndex,
-        });
-      }
-
-      const newUnit: TranscriptLearningUnit = {
-        id: `lu-${Date.now()}`,
-        knowledgeUnit: {
-          id: selectedKu.id,
+          confidence: 1,
+          detectionMethod: "CuratorManual",
+          isReviewed: true,
+          isApproved: true,
+          tokenSurface: selectedKu.expression || "",
           expression: selectedKu.expression || "",
           reading: selectedKu.reading || "",
-          knowledgeType: selectedKu.knowledgeType,
-          proficiencyLevel: selectedKu.proficiencyLevelId || "N3",
-          sourceType: selectedKu.sourceType,
-          isActive: true,
-        },
-        knowledgeMeaning: {
-          id: selectedMeaningId,
-          sortOrder: targetMeaning?.sortOrder ?? 1,
-          meaning: targetMeaning?.meaning || "Chưa có giải nghĩa",
-          japaneseMeaning: targetMeaning?.japaneseMeaning || undefined,
-          description: targetMeaning?.description || undefined,
-          alternativeMeaningCount: meaningsList.length,
-          alternativeMeanings: meaningsList,
-        },
-        startIndex: safeStartIndex,
-        endIndex: safeEndIndex,
-        startTokenIndex: safeStartIndex,
-        endTokenIndex: safeEndIndex,
-        confidence: 1,
-        detectionMethod: "CuratorManual",
-        isReviewed: true,
-        isApproved: true,
-        tokenSurface: selectedKu.expression || "",
-        expression: selectedKu.expression || "",
-        reading: selectedKu.reading || "",
-        meaningVi: targetMeaning?.meaning || "",
-        meaning: targetMeaning?.meaning || "",
-        jlptLevel: selectedKu.proficiencyLevelId || "N3",
-        type: selectedKu.knowledgeType,
-      };
+          meaningVi: targetMeaning?.meaning || "",
+          meaning: targetMeaning?.meaning || "",
+          jlptLevel: selectedKu.proficiencyLevelId || "N3",
+          type: selectedKu.knowledgeType,
+        };
 
-      setLearningUnits((prev) => [...prev, newUnit]);
+        setLearningUnits((prev) => [...prev, newUnit]);
+      }
+
       setIsAddingLu(false);
+      setEditingLuId(null);
       setSelectedKu(null);
       setSelectedMeaningId(null);
       setKuSearchTerm("");
     } catch (err: any) {
-      console.error("Lỗi khi gọi POST addSegmentLearningUnit:", err);
+      console.error("Lỗi khi lưu Learning Unit:", err);
       const msg =
         err?.response?.data?.message ||
         err?.message ||
-        "Không thể thêm đơn vị học tập vào phân đoạn.";
+        (editingLuId
+          ? "Không thể cập nhật đơn vị học tập trong phân đoạn."
+          : "Không thể thêm đơn vị học tập vào phân đoạn.");
       setAddLuError(msg);
     } finally {
       setIsSubmittingLu(false);
@@ -1345,7 +1443,16 @@ export function CueWorkflowStepper({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsAddingLu(!isAddingLu)}
+                  onClick={() => {
+                    if (isAddingLu && !editingLuId) {
+                      setIsAddingLu(false);
+                    } else {
+                      setEditingLuId(null);
+                      setIsAddingLu(true);
+                      setSelectedKu(null);
+                      setSelectedMeaningId(null);
+                    }
+                  }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1353,18 +1460,23 @@ export function CueWorkflowStepper({
                 </button>
               </div>
 
-              {/* Add New Learning Unit Form via Knowledge Units & Token Range */}
+              {/* Add/Edit Learning Unit Form via Knowledge Units & Token Range */}
               {isAddingLu && (
                 <div className="p-3.5 sm:p-4 rounded-xl border border-[#5B8267]/30 bg-[#5B8267]/5 dark:bg-[#5B8267]/10 space-y-4 animate-in fade-in duration-150">
                   <div className="flex items-center justify-between border-b border-[#5B8267]/20 pb-2.5">
                     <span className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
                       <BookOpen className="w-4 h-4 text-[#5B8267]" />
-                      <span>Thêm Đơn vị học tập (POST /api/videos/.../learning-units)</span>
+                      <span>
+                        {editingLuId
+                          ? "Chỉnh sửa Đơn vị học tập (PUT /api/videos/.../learning-units)"
+                          : "Thêm Đơn vị học tập (POST /api/videos/.../learning-units)"}
+                      </span>
                     </span>
                     <button
                       type="button"
                       onClick={() => {
                         setIsAddingLu(false);
+                        setEditingLuId(null);
                         setSelectedKu(null);
                         setSelectedMeaningId(null);
                       }}
@@ -1655,6 +1767,7 @@ export function CueWorkflowStepper({
                       type="button"
                       onClick={() => {
                         setIsAddingLu(false);
+                        setEditingLuId(null);
                         setSelectedKu(null);
                         setSelectedMeaningId(null);
                       }}
@@ -1664,7 +1777,7 @@ export function CueWorkflowStepper({
                     </button>
                     <button
                       type="button"
-                      onClick={handleAddLearningUnit}
+                      onClick={handleSaveLearningUnit}
                       disabled={!selectedKu || !selectedMeaningId || isSubmittingLu}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer"
                     >
@@ -1676,7 +1789,11 @@ export function CueWorkflowStepper({
                       ) : (
                         <>
                           <Check className="w-3.5 h-3.5" />
-                          <span>✓ Lưu đơn vị vào phân đoạn</span>
+                          <span>
+                            {editingLuId
+                              ? "✓ Cập nhật đơn vị vào phân đoạn"
+                              : "✓ Lưu đơn vị vào phân đoạn"}
+                          </span>
                         </>
                       )}
                     </button>
@@ -1793,7 +1910,7 @@ export function CueWorkflowStepper({
                           </div>
                         </div>
 
-                        {/* Action: View detail & Delete */}
+                        {/* Action: View detail, Edit & Delete */}
                         <div className="flex items-center gap-1 shrink-0 pt-0.5">
                           <button
                             type="button"
@@ -1802,6 +1919,14 @@ export function CueWorkflowStepper({
                             title="Xem chi tiết đơn vị học tập từ API"
                           >
                             <Info className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditLu(unit)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors cursor-pointer"
+                            title="Chỉnh sửa đơn vị học tập này (PUT /api/videos/.../learning-units/{id})"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"

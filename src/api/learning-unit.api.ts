@@ -4,6 +4,7 @@ import {
   LearningUnitSummaryDtoPaginatedList,
   LearningUnitDto,
   AddLearningUnitRequest,
+  UpdateLearningUnitRequest,
 } from "@/types/learning-unit";
 
 export const learningUnitApi = {
@@ -50,6 +51,23 @@ export const learningUnitApi = {
   ): Promise<any> => {
     const response = await axiosClient.post<any>(
       `/api/videos/${videoId}/transcript/segments/${segmentId}/learning-units`,
+      data
+    );
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * 4. PUT /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId} (Curator)
+   * Updates a learning unit of a segment (full update). The knowledge meaning must exist and its knowledge unit must be active.
+   */
+  updateSegmentLearningUnit: async (
+    videoId: string,
+    segmentId: string,
+    learningUnitId: string,
+    data: UpdateLearningUnitRequest
+  ): Promise<any> => {
+    const response = await axiosClient.put<any>(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}/learning-units/${learningUnitId}`,
       data
     );
     return response.data?.data || response.data;

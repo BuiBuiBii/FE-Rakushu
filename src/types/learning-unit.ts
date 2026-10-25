@@ -91,3 +91,13 @@ export interface AddLearningUnitRequest {
   startTokenIndex: number; // int32
   endTokenIndex: number; // int32
 }
+
+/**
+ * 4. UpdateLearningUnitRequest (PUT /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId})
+ */
+export interface UpdateLearningUnitRequest {
+  knowledgeMeaningId: string; // uuid
+  startTokenIndex: number; // int32
+  endTokenIndex: number; // int32
+}
+
