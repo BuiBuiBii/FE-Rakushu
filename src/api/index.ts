@@ -19,4 +19,5 @@ export * from "./knowledge-collection.api";
 export * from "./knowledge-unit.api";
 export * from "./knowledge-meaning.api";
 export * from "./speaker.api";
+export * from "./learning-unit.api";
 

@@ -624,7 +624,7 @@ export function UploadStepTwo({
             <div className="flex items-center justify-between">
               <label className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Chuỗi bài giảng (Series)</span>
+                <span>Series</span>
               </label>
               <div className="flex items-center gap-2">
                 {isLoadingSeries && (

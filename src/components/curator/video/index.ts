@@ -11,3 +11,4 @@ export * from "./pin-oov-modal";
 export * from "./character-management-modal";
 export * from "./cue-workflow-stepper";
 export * from "./curator-subtitle-display";
+export * from "./learning-unit-detail-modal";

@@ -49,6 +49,8 @@ export interface KnowledgeUnitCollectionContext {
   code?: string | null;
   categoryName?: string;
   type?: string;
+  priority?: number;
+  isActive?: boolean;
 }
 
 interface KnowledgeUnitViewProps {

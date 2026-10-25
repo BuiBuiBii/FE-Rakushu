@@ -57,6 +57,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
   const [subTab, setSubTab] = useState<"knowledge-collections" | "content-collections" | "categories">("knowledge-collections");
   const [masterCollectionsTotal, setMasterCollectionsTotal] = useState<number | null>(null);
   const [contentCollectionsTotal, setContentCollectionsTotal] = useState<number | null>(null);
+  const [isViewingCollectionDetail, setIsViewingCollectionDetail] = useState<boolean>(false);
 
   // Category view state: null = Show category cards grid; string (e.g. "anime" or "all") = Show word list for that category
   const [selectedCategoryCode, setSelectedCategoryCode] = useState<string | null>(null);
@@ -283,94 +284,96 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
         </div>
       )}
 
-      {/* ── Sub-navigation: Bộ sưu tập Tri thức (Master) vs Liên kết theo Thể loại vs Kho Từ vựng ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-1.5 rounded-2xl bg-slate-100 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800">
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#0e161e] border border-slate-200/60 dark:border-slate-800/60 shadow-2xs">
-          {/* Tab 1: GET /api/knowledge-collections */}
-          <button
-            type="button"
-            onClick={() => setSubTab("knowledge-collections")}
-            className={cn(
-              "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
-              subTab === "knowledge-collections"
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            )}
-          >
-            <FolderTree className="w-3.5 h-3.5" />
-            <span>Bộ sưu tập Tri thức (Master)</span>
-            <span
+      {/* ── Sub-navigation: Bộ sưu tập Tri thức (Master) vs Liên kết theo Thể loại vs Kho Từ vựng (Ẩn khi đang xem sâu vào Knowledge Collection bên trong) ── */}
+      {!isViewingCollectionDetail && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-1.5 rounded-2xl bg-slate-100 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#0e161e] border border-slate-200/60 dark:border-slate-800/60 shadow-2xs">
+            {/* Tab 1: GET /api/knowledge-collections */}
+            <button
+              type="button"
+              onClick={() => setSubTab("knowledge-collections")}
               className={cn(
-                "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 subTab === "knowledge-collections"
-                  ? "bg-white/20 text-white"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                  ? "bg-[#5B8267] text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               )}
             >
-              {masterCollectionsTotal ?? "API"}
-            </span>
-          </button>
+              <FolderTree className="w-3.5 h-3.5" />
+              <span>Bộ sưu tập Tri thức (Master)</span>
+              <span
+                className={cn(
+                  "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                  subTab === "knowledge-collections"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                )}
+              >
+                {masterCollectionsTotal ?? "API"}
+              </span>
+            </button>
 
-          {/* Tab 2: GET /api/content-knowledge-collections */}
-          <button
-            type="button"
-            onClick={() => setSubTab("content-collections")}
-            className={cn(
-              "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
-              subTab === "content-collections"
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            )}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Liên kết theo Thể loại (Content Links)</span>
-            <span
+            {/* Tab 2: GET /api/content-knowledge-collections */}
+            <button
+              type="button"
+              onClick={() => setSubTab("content-collections")}
               className={cn(
-                "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 subTab === "content-collections"
-                  ? "bg-white/20 text-white"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                  ? "bg-[#5B8267] text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               )}
             >
-              {contentCollectionsTotal ?? "API"}
-            </span>
-          </button>
+              <Layers className="w-3.5 h-3.5" />
+              <span>Liên kết theo Thể loại (Content Links)</span>
+              <span
+                className={cn(
+                  "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                  subTab === "content-collections"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                )}
+              >
+                {contentCollectionsTotal ?? "API"}
+              </span>
+            </button>
 
-          {/* Tab 3: Entries */}
-          <button
-            type="button"
-            onClick={() => setSubTab("categories")}
-            className={cn(
-              "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
-              subTab === "categories"
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            )}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Kho từ vựng &amp; Thể loại (Entries)</span>
-            <span
+            {/* Tab 3: Entries */}
+            <button
+              type="button"
+              onClick={() => setSubTab("categories")}
               className={cn(
-                "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 subTab === "categories"
-                  ? "bg-white/20 text-white"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                  ? "bg-[#5B8267] text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               )}
             >
-              {(currentTotal / 1000).toFixed(1)}k
-            </span>
-          </button>
-        </div>
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Kho từ vựng &amp; Thể loại (Entries)</span>
+              <span
+                className={cn(
+                  "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
+                  subTab === "categories"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                )}
+              >
+                {(currentTotal / 1000).toFixed(1)}k
+              </span>
+            </button>
+          </div>
 
-        <div className="text-[11px] text-slate-400 px-2 hidden md:flex items-center gap-1.5">
-          <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-          <span>
-            {subTab === "knowledge-collections" && "GET /api/knowledge-collections • Dữ liệu trực tiếp từ API"}
-            {subTab === "content-collections" && "GET /api/content-knowledge-collections • Dữ liệu trực tiếp từ API"}
-            {subTab === "categories" && "Kho từ điển FTS5 • Dữ liệu hệ thống"}
-          </span>
+          <div className="text-[11px] text-slate-400 px-2 hidden md:flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+            <span>
+              {subTab === "knowledge-collections" && "GET /api/knowledge-collections • Dữ liệu trực tiếp từ API"}
+              {subTab === "content-collections" && "GET /api/content-knowledge-collections • Dữ liệu trực tiếp từ API"}
+              {subTab === "categories" && "Kho từ điển FTS5 • Dữ liệu hệ thống"}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ── SubTab 1: Kho Bộ sưu tập Tri thức Master (GET /api/knowledge-collections có phân trang) ── */}
       {subTab === "knowledge-collections" && (
@@ -383,6 +386,7 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
       {subTab === "content-collections" && (
         <ContentKnowledgeCollectionView
           onTotalCountChange={(count: number) => setContentCollectionsTotal(count)}
+          onViewingDetailChange={setIsViewingCollectionDetail}
         />
       )}
 
