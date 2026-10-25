@@ -23,42 +23,35 @@ export const srsApi = {
   // =====================================================================
 
   /**
-   * 1.1 Lấy danh sách từ vựng SRS theo bộ lọc trạng thái (API Mới Chuẩn)
-   * Endpoint: GET /api/srs/items?status={Active|Suspended|Learning|Review|Ignored}
-   * @param status Trạng thái học tập: "Active" (mặc định), "Suspended", "Learning", "Review", "Ignored"
+   * 1.1 Lấy danh sách từ vựng SRS theo bộ lọc trạng thái
+   * Endpoint: GET /api/srs/cards/active (Fallback lấy thẻ Active trực tiếp từ Swagger)
    */
   getItems: async (status?: SrsItemStatus): Promise<SrsItemDto[]> => {
     try {
-      const response = await axiosClient.get<SrsItemDto[]>("/api/srs/items", {
-        params: status ? { status } : undefined,
-      });
-      return response.data;
+      // Nếu lọc Review/Due, gọi API /api/srs/cards/due, ngược lại lấy tất cả active qua /api/srs/cards/active
+      const cards =
+        status === "Review"
+          ? await srsApi.getDueCards()
+          : await srsApi.getActiveCards();
+
+      return cards.map((c) => ({
+        id: c.cardId,
+        knowledgeMeaningId: undefined,
+        learningUnitId: c.learningUnitId,
+        expression: c.expression,
+        reading: c.reading,
+        meaning: c.meaning,
+        status: "Active" as SrsItemStatus,
+        dueAt: c.dueAt,
+        intervalDays: c.intervalDays,
+        easinessFactor: 2.5,
+        repetitions: c.repetitions,
+        lapses: 0,
+      }));
     } catch (err: any) {
-      // Cơ chế Fallback tương thích: Nếu server dev chưa deploy /api/srs/items, gọi sang /api/srs/cards
+      // Nếu 404 (chưa có từ nào trong kho), trả về mảng rỗng []
       if (err?.response?.status === 404) {
-        try {
-          const fallbackCards = await srsApi.getCards();
-          return fallbackCards.map((c) => ({
-            id: c.cardId,
-            knowledgeMeaningId: undefined,
-            learningUnitId: c.learningUnitId,
-            expression: c.expression,
-            reading: c.reading,
-            meaning: c.meaning,
-            status: "Active" as SrsItemStatus,
-            dueAt: c.dueAt,
-            intervalDays: c.intervalDays,
-            easinessFactor: 2.5,
-            repetitions: c.repetitions,
-            lapses: 0,
-          }));
-        } catch (fallbackErr: any) {
-          // Nếu cả /cards cũng 404 (người dùng chưa có từ vựng nào trong kho), trả về mảng rỗng []
-          if (fallbackErr?.response?.status === 404) {
-            return [];
-          }
-          throw fallbackErr;
-        }
+        return [];
       }
       throw err;
     }
@@ -112,9 +105,11 @@ export const srsApi = {
   createQuizAttempt: async (
     payload: CreateQuizAttemptRequest
   ): Promise<QuizAttemptDto> => {
-    // Chuẩn hóa payload: Ưu tiên itemIds, nếu caller cũ gửi cardIds thì map sang itemIds
+    // Chuẩn hóa payload: Gửi cả cardIds và itemIds để tương thích 100% với DTO của Backend C#
+    const idList = payload.cardIds !== undefined ? payload.cardIds : payload.itemIds ?? null;
     const normalizedPayload = {
-      itemIds: payload.itemIds !== undefined ? payload.itemIds : payload.cardIds ?? null,
+      cardIds: idList,
+      itemIds: idList,
       questionFormat: payload.questionFormat || "MC",
       ...(payload.attemptMode ? { attemptMode: payload.attemptMode } : {}),
     };
@@ -179,28 +174,29 @@ export const srsApi = {
   // =====================================================================
 
   /**
-   * [Tương thích ngược]: Lấy danh sách thẻ SRS dạng SrsCardDto[]
-   * Endpoint: GET /api/srs/cards
+   * Lấy toàn bộ thẻ SRS đang hoạt động (Active) của người dùng hiện tại
+   * Endpoint: GET /api/srs/cards/active
    */
-  getCards: async (): Promise<SrsCardDto[]> => {
-    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards");
+  getActiveCards: async (): Promise<SrsCardDto[]> => {
+    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/active");
     return response.data;
   },
 
   /**
-   * [Tương thích ngược]: Lấy toàn bộ thẻ SRS active
+   * Lấy các thẻ SRS đã đến hạn ôn tập (Due)
+   * Endpoint: GET /api/srs/cards/due
    */
-  getActiveCards: async (): Promise<SrsCardDto[]> => {
-    return srsApi.getCards();
+  getDueCards: async (): Promise<SrsCardDto[]> => {
+    const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/due");
+    return response.data;
   },
 
   /**
-   * [Tương thích ngược]: Lấy các thẻ đã đến hạn (lọc từ dueAt <= now)
+   * [Tương thích ngược]: Lấy danh sách thẻ SRS
+   * Mặc định gọi sang getActiveCards
    */
-  getDueCards: async (): Promise<SrsCardDto[]> => {
-    const cards = await srsApi.getCards();
-    const now = new Date();
-    return cards.filter((c) => c.dueAt && new Date(c.dueAt) <= now);
+  getCards: async (): Promise<SrsCardDto[]> => {
+    return srsApi.getActiveCards();
   },
 
   /**
