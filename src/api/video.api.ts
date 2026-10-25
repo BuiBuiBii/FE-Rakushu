@@ -304,6 +304,20 @@ export const videoApi = {
     );
     return response.data?.data || response.data;
   },
+
+  /**
+   * 19. DELETE /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId} (Curator)
+   * Removes a learning unit from a segment.
+   */
+  removeSegmentLearningUnit: async (
+    videoId: string,
+    segmentId: string,
+    learningUnitId: string
+  ): Promise<void> => {
+    await axiosClient.delete(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}/learning-units/${learningUnitId}`
+    );
+  },
 };
 
 

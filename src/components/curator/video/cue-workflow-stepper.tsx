@@ -254,6 +254,7 @@ export function CueWorkflowStepper({
   const [isSubmittingLu, setIsSubmittingLu] = useState<boolean>(false);
   const [addLuError, setAddLuError] = useState<string | null>(null);
   const [editingLuId, setEditingLuId] = useState<string | null>(null);
+  const [deletingLuId, setDeletingLuId] = useState<string | null>(null);
 
   // Character-level text highlight & Token range states
   const [selectedCharStart, setSelectedCharStart] = useState<number>(0);
@@ -858,16 +859,22 @@ export function CueWorkflowStepper({
         );
       } else {
         // ── POST /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units ──
+        let createdUnitId = `lu-${Date.now()}`;
         if (videoId && cue.id) {
-          await learningUnitApi.addSegmentLearningUnit(videoId, cue.id, {
+          const res = await learningUnitApi.addSegmentLearningUnit(videoId, cue.id, {
             knowledgeMeaningId: selectedMeaningId,
             startTokenIndex: safeStartIndex,
             endTokenIndex: safeEndIndex,
           });
+          if (res?.id) {
+            createdUnitId = res.id;
+          } else if (typeof res === "string") {
+            createdUnitId = res;
+          }
         }
 
         const newUnit: TranscriptLearningUnit = {
-          id: `lu-${Date.now()}`,
+          id: createdUnitId,
           knowledgeUnit: {
             id: selectedKu.id,
             expression: selectedKu.expression || "",
@@ -925,8 +932,34 @@ export function CueWorkflowStepper({
     }
   };
 
-  const handleDeleteLearningUnit = (id: string) => {
-    setLearningUnits((prev) => prev.filter((u) => u.id !== id));
+  // ── DELETE /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId} ──
+  const handleDeleteLearningUnit = async (id: string) => {
+    if (!window.confirm("Bạn có chắc chắn muốn xóa đơn vị học tập này khỏi phân đoạn?")) {
+      return;
+    }
+
+    setDeletingLuId(id);
+    try {
+      if (videoId && cue.id && !id.startsWith("lu-")) {
+        await learningUnitApi.removeSegmentLearningUnit(videoId, cue.id, id);
+      }
+      setLearningUnits((prev) => prev.filter((u) => u.id !== id));
+      if (editingLuId === id) {
+        setIsAddingLu(false);
+        setEditingLuId(null);
+        setSelectedKu(null);
+        setSelectedMeaningId(null);
+      }
+    } catch (err: any) {
+      console.error("Lỗi khi xóa Learning Unit:", err);
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Không thể xóa đơn vị học tập khỏi phân đoạn.";
+      alert(msg);
+    } finally {
+      setDeletingLuId(null);
+    }
   };
 
   // ── Final Save ─────────────────────────────────────────────────────────────
@@ -1931,10 +1964,19 @@ export function CueWorkflowStepper({
                           <button
                             type="button"
                             onClick={() => handleDeleteLearningUnit(unit.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
-                            title="Xóa đơn vị học tập này"
+                            disabled={deletingLuId === unit.id}
+                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                              deletingLuId === unit.id
+                                ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
+                                : "text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                            }`}
+                            title="Xóa đơn vị học tập này khỏi phân đoạn"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            {deletingLuId === unit.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-red-500" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
                           </button>
                         </div>
                       </div>
