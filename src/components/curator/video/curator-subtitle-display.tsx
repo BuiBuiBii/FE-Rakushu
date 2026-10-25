@@ -1,9 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { SubtitleCue, CharacterSpeaker } from "./types";
 import { cn } from "@/lib/utils";
-import { Bookmark } from "lucide-react";
+import { Sparkles, BookOpen } from "lucide-react";
 
 interface CuratorSubtitleDisplayProps {
   currentCue: SubtitleCue | null;
@@ -11,11 +11,222 @@ interface CuratorSubtitleDisplayProps {
   className?: string;
 }
 
+interface InteractiveToken {
+  id: string;
+  kanji: string;
+  furigana?: string;
+  romaji?: string;
+  meaning?: string;
+  japaneseMeaning?: string;
+  description?: string;
+  jlpt?: string;
+  collection?: string;
+  type?: string;
+  sinoVietnamese?: string;
+  hasMeaning: boolean;
+}
+
+/**
+ * Phân tích và trích xuất tokens từ SubtitleCue:
+ * Kết hợp thông tin từ `learningUnits` và `bunsetsuList` để hiển thị phụ đề tương tác có hover popover
+ * giống hệt như SubtitleDisplay của bên Learner.
+ */
+function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
+  const text = cue.japaneseText || "";
+  if (!text) return [];
+
+  // 1. Chuẩn hóa danh sách Learning Units
+  const rawUnits = cue.learningUnits || [];
+  const normalizedUnits: Array<{
+    id: string;
+    startIndex: number;
+    endIndex: number;
+    expression: string;
+    reading?: string;
+    meaning?: string;
+    japaneseMeaning?: string;
+    description?: string;
+    jlpt?: string;
+    collection?: string;
+    type?: string;
+  }> = [];
+
+  for (const lu of rawUnits) {
+    const expr = lu.tokenSurface || lu.knowledgeUnit?.expression || "";
+    let sIdx = lu.startIndex;
+    let eIdx = lu.endIndex;
+
+    // Nếu thiếu startIndex/endIndex, tự động định vị trong text
+    if ((sIdx === undefined || sIdx === null || sIdx < 0) && expr) {
+      sIdx = text.indexOf(expr);
+      if (sIdx >= 0) {
+        eIdx = sIdx + expr.length;
+      }
+    }
+
+    if (
+      sIdx !== undefined &&
+      sIdx !== null &&
+      sIdx >= 0 &&
+      eIdx !== undefined &&
+      eIdx !== null &&
+      eIdx > sIdx &&
+      eIdx <= text.length
+    ) {
+      normalizedUnits.push({
+        id: lu.id || `lu-${sIdx}`,
+        startIndex: sIdx,
+        endIndex: eIdx,
+        expression: expr || text.slice(sIdx, eIdx),
+        reading: lu.reading || lu.knowledgeUnit?.reading,
+        meaning: lu.meaningVi || lu.knowledgeMeaning?.meaning,
+        japaneseMeaning: lu.knowledgeMeaning?.japaneseMeaning,
+        description: lu.knowledgeMeaning?.description,
+        jlpt: lu.jlptLevel || lu.knowledgeUnit?.proficiencyLevel,
+        collection: lu.knowledgeUnit?.knowledgeCollection?.name || "Bộ sưu tập tri thức",
+        type: lu.knowledgeUnit?.knowledgeType || "Từ vựng",
+      });
+    }
+  }
+
+  // Sắp xếp theo startIndex tăng dần
+  normalizedUnits.sort((a, b) => a.startIndex - b.startIndex);
+
+  // Lọc non-overlapping units
+  const validUnits: typeof normalizedUnits = [];
+  let lastEnd = 0;
+  for (const u of normalizedUnits) {
+    if (u.startIndex >= lastEnd) {
+      validUnits.push(u);
+      lastEnd = u.endIndex;
+    }
+  }
+
+  // 2. Thu thập danh sách tokens từ bunsetsu để bổ sung Furigana cho từ thông thường
+  const bunsetsuTokens: Array<{ surface: string; furigana?: string; meaningVi?: string; pos?: string }> = [];
+  if (cue.bunsetsuList) {
+    for (const b of cue.bunsetsuList) {
+      if (b.tokens) {
+        for (const t of b.tokens) {
+          bunsetsuTokens.push({
+            surface: t.surface,
+            furigana: t.furigana && t.furigana !== t.surface ? t.furigana : undefined,
+            meaningVi: t.meaningVi,
+            pos: t.pos,
+          });
+        }
+      }
+    }
+  }
+
+  const findFuriganaForText = (str: string): string | undefined => {
+    const found = bunsetsuTokens.find((t) => t.surface === str);
+    return found?.furigana;
+  };
+
+  const splitNormalText = (str: string, offset: number): InteractiveToken[] => {
+    if (!str) return [];
+    const tokens: InteractiveToken[] = [];
+    let rem = str;
+    let idx = offset;
+
+    while (rem.length > 0) {
+      let matched = false;
+      for (const bt of bunsetsuTokens) {
+        if (bt.surface && rem.startsWith(bt.surface)) {
+          tokens.push({
+            id: `norm-${idx}`,
+            kanji: bt.surface,
+            furigana: bt.furigana,
+            hasMeaning: false,
+          });
+          rem = rem.slice(bt.surface.length);
+          idx += bt.surface.length;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        tokens.push({
+          id: `norm-${idx}`,
+          kanji: rem[0],
+          hasMeaning: false,
+        });
+        rem = rem.slice(1);
+        idx += 1;
+      }
+    }
+
+    return tokens;
+  };
+
+  const result: InteractiveToken[] = [];
+  let cur = 0;
+
+  for (const u of validUnits) {
+    // Đoạn text trước learning unit
+    if (u.startIndex > cur) {
+      const normalText = text.slice(cur, u.startIndex);
+      result.push(...splitNormalText(normalText, cur));
+    }
+
+    // Đoạn text learning unit
+    const unitText = text.slice(u.startIndex, u.endIndex);
+    const hasKanji = /[\u4e00-\u9faf]/.test(unitText);
+    const furigana =
+      u.reading && u.reading !== unitText
+        ? u.reading
+        : hasKanji
+        ? findFuriganaForText(unitText)
+        : undefined;
+
+    result.push({
+      id: u.id,
+      kanji: unitText,
+      furigana,
+      meaning: u.meaning || "Từ vựng trọng tâm trong video",
+      japaneseMeaning: u.japaneseMeaning,
+      description: u.description,
+      jlpt: u.jlpt,
+      collection: u.collection,
+      type: u.type,
+      hasMeaning: true,
+    });
+
+    cur = u.endIndex;
+  }
+
+  // Đoạn text còn lại sau cùng
+  if (cur < text.length) {
+    const remainingText = text.slice(cur);
+    result.push(...splitNormalText(remainingText, cur));
+  }
+
+  // Fallback nếu không có learning unit nào
+  if (result.length === 0) {
+    if (bunsetsuTokens.length > 0) {
+      result.push(...splitNormalText(text, 0));
+    } else {
+      result.push({
+        id: "t-0",
+        kanji: text,
+        hasMeaning: false,
+      });
+    }
+  }
+
+  return result;
+}
+
 export function CuratorSubtitleDisplay({
   currentCue,
-  speaker,
   className,
 }: CuratorSubtitleDisplayProps) {
+  const tokens = useMemo(() => {
+    if (!currentCue) return [];
+    return extractInteractiveTokens(currentCue);
+  }, [currentCue]);
+
   if (!currentCue) {
     return (
       <div className={cn("w-full flex flex-col items-center select-none py-2", className)}>
@@ -29,56 +240,186 @@ export function CuratorSubtitleDisplay({
   }
 
   return (
-    <div className={cn("w-full flex flex-col items-center gap-1.5 select-none py-1", className)}>
-      {/* Active Subtitle Furigana Pill (Learner style: Dark glassmorphic, large furigana font) */}
+    <div className={cn("w-full flex flex-col items-center gap-1.5 select-none py-1 relative z-40", className)}>
+      {/* Active Subtitle Furigana Pill (Learner style: Dark glassmorphic, inline natural flow, interactive hover popover) */}
       <div
         className={cn(
           "w-full rounded-2xl px-6 py-3.5 sm:py-4 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300",
-          "bg-slate-900/90 dark:bg-[#121920]/95 backdrop-blur-xl border border-slate-700/60 max-w-3xl relative"
+          "bg-slate-900/90 dark:bg-[#121920]/95 backdrop-blur-xl border border-slate-700/60 max-w-3xl relative z-40"
         )}
       >
-        {/* Speaker indicator & Learning unit badge */}
-        {(speaker || currentCue.isLearningUnit) && (
-          <div className="flex items-center justify-between gap-2 mb-1.5 px-1 text-[11px]">
-            {speaker ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: speaker.badgeColor || "#5B8267" }}
-                />
-                <span>{speaker.name}</span>
-                {speaker.japaneseName && (
-                  <span className="text-slate-400 font-japanese text-[10px]">
-                    ({speaker.japaneseName})
-                  </span>
-                )}
-              </span>
-            ) : (
-              <span />
-            )}
+        {/* Japanese text with Furigana & interactive hover cards */}
+        <div className="font-japanese text-xl sm:text-2xl font-bold tracking-normal inline-block text-center leading-[2.6]">
+          {tokens.map((token) => {
+            const hasMeaning = token.hasMeaning && !!token.meaning;
+            const hasKanji = /[\u4e00-\u9faf]/.test(token.kanji);
+            const hasRuby =
+              hasKanji &&
+              !!token.furigana &&
+              token.furigana !== token.kanji;
 
-            {currentCue.isLearningUnit && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                <Bookmark className="w-3 h-3 fill-emerald-400 text-emerald-400" />
-                <span>Đơn vị học tập</span>
-              </span>
-            )}
-          </div>
-        )}
+            if (hasMeaning) {
+              return (
+                <div
+                  key={token.id}
+                  className="relative inline-block group/token align-baseline"
+                >
+                  <button
+                    type="button"
+                    className={cn(
+                      "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
+                      "border-b-2 border-dashed",
+                      "text-white border-emerald-400/90 hover:border-emerald-300 hover:bg-emerald-500/20 rounded-xs"
+                    )}
+                  >
+                    {hasRuby ? (
+                      <ruby className="font-japanese">
+                        {token.kanji}
+                        <rt className="text-[10px] sm:text-[11px] font-medium font-japanese select-none leading-none pb-0.5 text-emerald-300 font-semibold">
+                          {token.furigana}
+                        </rt>
+                      </ruby>
+                    ) : (
+                      token.kanji
+                    )}
+                  </button>
 
-        {/* Japanese Furigana text line */}
-        <div
-          className="font-japanese text-xl sm:text-2xl font-bold tracking-normal inline-block text-center leading-[2.6] text-white/95 [&_ruby]:font-japanese [&_rt]:text-[11px] sm:[&_rt]:text-[12px] [&_rt]:font-semibold [&_rt]:text-emerald-300 [&_rt]:leading-none [&_rt]:pb-0.5 [&_rt]:select-none"
-          dangerouslySetInnerHTML={{
-            __html: currentCue.furiganaHtml || currentCue.japaneseText || "",
-          }}
-        />
+                  {/* Rich Detail Hover Card Popover khi hover lên từ (Hiển thị ở phía TRÊN từ) */}
+                  <div
+                    className={cn(
+                      "absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 z-[100] pointer-events-none",
+                      "opacity-0 scale-95 translate-y-1 group-hover/token:opacity-100 group-hover/token:scale-100 group-hover/token:translate-y-0",
+                      "group-hover/token:pointer-events-auto transition-all duration-200 ease-out",
+                      "w-72 sm:w-80 cursor-default select-text"
+                    )}
+                  >
+                    <div className="relative bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-2xl p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.3)] text-left space-y-2 text-slate-800 dark:text-slate-100 ring-1 ring-black/5">
+                      {/* Mũi tên tam giác hướng XUỐNG dưới trỏ về từ đang hover */}
+                      <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-slate-900 border-r border-b border-slate-200/90 dark:border-slate-700 rotate-45 z-10" />
+
+                      {/* 1. Header: Tag Collection / Type & Cấp độ JLPT */}
+                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#476852] dark:text-emerald-300 border border-[#5B8267]/25 flex items-center gap-1">
+                          <Sparkles className="w-2.5 h-2.5 text-[#5B8267]" />
+                          <span>
+                            {token.collection || token.type || "Từ vựng trọng tâm"}
+                          </span>
+                        </span>
+                        {token.jlpt && (
+                          <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/35">
+                            {token.jlpt}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* 2. Từ Kanji, Furigana & Romaji */}
+                      <div className="pt-0.5">
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="font-japanese text-xl font-bold text-slate-900 dark:text-white tracking-wide">
+                            {token.kanji}
+                          </span>
+                          {token.furigana && token.furigana !== token.kanji && (
+                            <span className="font-japanese text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
+                              【{token.furigana}】
+                            </span>
+                          )}
+                        </div>
+
+                        {(token.sinoVietnamese || token.romaji) && (
+                          <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500 dark:text-slate-300 flex-wrap">
+                            {token.sinoVietnamese && (
+                              <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded text-[10px] font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                                Hán-Việt: {token.sinoVietnamese}
+                              </span>
+                            )}
+                            {token.romaji && (
+                              <span className="font-mono text-slate-400 italic text-[10px]">
+                                {token.romaji}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3. Nghĩa tiếng Việt (Vietnamese Meaning) nổi bật */}
+                      <div className="p-2.5 rounded-xl bg-[#5B8267]/5 dark:bg-slate-800/60 border border-[#5B8267]/20 dark:border-slate-700 space-y-0.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 block">
+                          Ý nghĩa chi tiết:
+                        </span>
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                          {token.meaning}
+                        </p>
+                      </div>
+
+                      {/* 4. Định nghĩa tiếng Nhật gốc (nếu có) */}
+                      {token.japaneseMeaning && (
+                        <div className="p-2 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/5 space-y-0.5">
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block">
+                            Định nghĩa Nhật-Nhật:
+                          </span>
+                          <p className="font-japanese text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed">
+                            {token.japaneseMeaning}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* 5. Ngữ cảnh & câu ví dụ chi tiết (nếu có) */}
+                      {token.description && (
+                        <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed italic border-l-2 border-[#5B8267] pl-2 py-0.5">
+                          {token.description}
+                        </div>
+                      )}
+
+                      {/* 6. Footer ghi chú */}
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
+                          <BookOpen className="w-3 h-3" />
+                          <span>Đơn vị học tập video</span>
+                        </span>
+                        <span className="text-[9px] text-slate-400 font-mono">
+                          Flashcard SRS
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            // Từ / trợ từ / dấu câu thông thường
+            if (hasRuby) {
+              return (
+                <ruby
+                  key={token.id}
+                  className="font-japanese text-white/95 align-baseline"
+                >
+                  {token.kanji}
+                  <rt className="text-[10px] sm:text-[11px] font-medium font-japanese text-slate-300/80 leading-none pb-0.5 select-none">
+                    {token.furigana}
+                  </rt>
+                </ruby>
+              );
+            }
+
+            return (
+              <span
+                key={token.id}
+                className="font-japanese text-white/95 align-baseline"
+              >
+                {token.kanji}
+              </span>
+            );
+          })}
+        </div>
       </div>
 
       {/* Vietnamese Translation Text (Learner style) */}
-      <p className="text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-0.5 text-slate-700 dark:text-slate-200 leading-snug">
-        {currentCue.vietnameseMeaning}
-      </p>
+      {currentCue.vietnameseMeaning && (
+        <p className="text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-0.5 text-slate-700 dark:text-slate-200 leading-snug">
+          {currentCue.vietnameseMeaning}
+        </p>
+      )}
     </div>
   );
 }
+
