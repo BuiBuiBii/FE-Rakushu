@@ -263,14 +263,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // 5. Flashcards Studio: Cần Sidebar + Khung tràn viền cho 2-column immersion studio
+  // 5. Flashcards Studio: Cần Sidebar + Khung tràn viền cho 2-column immersion studio (độc lập cuộn bên phải)
   if (pathname.startsWith("/srs/flashcards")) {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         {renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-slate-100/70 dark:bg-slate-950">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-slate-100/70 dark:bg-slate-950">
+          <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-slate-100/70 dark:bg-slate-950">
             {children}
           </main>
         </div>

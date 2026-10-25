@@ -146,9 +146,9 @@ function SrsFlashcardsContent() {
   }, [shortcutsEnabled, handleRate, handlePrevious, handleNext]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-100/70 dark:bg-slate-950 font-sans">
+    <div className="flex flex-col h-full bg-slate-100/70 dark:bg-slate-950 font-sans overflow-hidden">
       {/* 0. Top Bar: Back to SRS Hub & Mode Switch */}
-      <header className="w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 z-20 sticky top-0">
+      <header className="w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 z-20 shrink-0">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
@@ -204,8 +204,8 @@ function SrsFlashcardsContent() {
       </header>
 
       {/* 1. Main 2-Column Content Studio */}
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col lg:flex-row gap-5 items-start">
-        {/* Left Column: Cards Sidebar */}
+      <main className="flex-1 min-h-0 w-full px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex flex-col lg:flex-row gap-5 overflow-y-auto lg:overflow-hidden">
+        {/* Left Column: Cards Sidebar (Cố định ở bên trái, không chạy theo khi cuộn bên phải) */}
         <FlashcardDeckSidebar
           cards={filteredCards}
           selectedCardId={currentCard.id}
@@ -219,16 +219,18 @@ function SrsFlashcardsContent() {
           completedCount={completedCount}
         />
 
-        {/* Right Column: Immersion Studio */}
-        <ImmersionVideoStudio
-          card={currentCard}
-          currentIndex={currentIndex}
-          totalCards={deck.length}
-          completedCount={completedCount}
-          onPrevious={handlePrevious}
-          onNext={handleNext}
-          onRate={handleRate}
-        />
+        {/* Right Column: Immersion Studio (Cuộn độc lập khi người dùng cuộn chuột xem chi tiết) */}
+        <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto pr-0 lg:pr-1 pb-6 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+          <ImmersionVideoStudio
+            card={currentCard}
+            currentIndex={currentIndex}
+            totalCards={deck.length}
+            completedCount={completedCount}
+            onPrevious={handlePrevious}
+            onNext={handleNext}
+            onRate={handleRate}
+          />
+        </div>
       </main>
 
 
