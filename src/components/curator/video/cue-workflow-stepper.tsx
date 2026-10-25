@@ -1152,7 +1152,7 @@ export function CueWorkflowStepper({
               {learningUnits.length === 0 ? (
                 <div className="py-6 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Chưa có đơn vị học tập nào cho phân đoạn này trong mock-transcripts.
+                    Chưa có đơn vị học tập nào cho phân đoạn này.
                   </p>
                   <p className="text-[11px] text-slate-400">
                     Bấm &ldquo;Thêm đơn vị học tập&rdquo; ở trên để tạo mới.

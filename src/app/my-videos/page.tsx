@@ -181,7 +181,7 @@ export default function MyVideosPage() {
           setCuratorCats(cats);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const fetchVideos = useCallback(async (page: number = 1, showRefreshSpinner = false) => {
@@ -527,7 +527,7 @@ export default function MyVideosPage() {
             className="min-h-[44px] px-4 py-2.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold shadow-2xs inline-flex items-center gap-2 active:scale-98 transition-all shrink-0 cursor-pointer"
           >
             <Layers className="w-4 h-4 text-[#5B8267]" />
-            <span>Chuỗi bài giảng</span>
+            <span>Series</span>
           </Link>
 
           <Link
@@ -825,8 +825,8 @@ export default function MyVideosPage() {
             toast.type === "error"
               ? "bg-slate-900/95 text-white border-rose-500/40 shadow-rose-950/20"
               : toast.type === "info"
-              ? "bg-slate-900/95 text-white border-sky-500/40 shadow-sky-950/20"
-              : "bg-slate-900/95 text-white border-emerald-500/40 shadow-emerald-950/20"
+                ? "bg-slate-900/95 text-white border-sky-500/40 shadow-sky-950/20"
+                : "bg-slate-900/95 text-white border-emerald-500/40 shadow-emerald-950/20"
           )}
         >
           {toast.type === "error" && (

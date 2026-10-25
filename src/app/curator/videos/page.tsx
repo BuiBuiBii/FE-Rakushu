@@ -33,7 +33,6 @@ import {
   IngestionRequest,
   IngestionRequestStatus,
   CopyrightStatus,
-  mockIngestionRequests,
 } from "@/types/curator-requests";
 import { mapLearnerVideoToIngestionRequest } from "@/services/curator-requests-mapper";
 import { videoApi } from "@/api";
@@ -304,8 +303,7 @@ export default function CuratorVideosPage() {
             hasPreviousPage: data.hasPreviousPage || false,
           }));
         } else {
-          // Fallback mock nếu response rỗng
-          setRequests(mockIngestionRequests);
+          setRequests([]);
         }
       } catch (err: any) {
         console.error("Lỗi khi gọi GET /api/videos:", err);
@@ -316,10 +314,9 @@ export default function CuratorVideosPage() {
           err?.message ||
           "Không thể kết nối đến máy chủ API.";
         setApiError(
-          `[HTTP ${status || "Error"}${statusText ? ` - ${statusText}` : ""}]: ${msg}. Đang hiển thị dữ liệu giả định để kiểm thử giao diện.`
+          `[HTTP ${status || "Error"}${statusText ? ` - ${statusText}` : ""}]: ${msg}.`
         );
-        // Fallback to mock data on error so page does not break
-        setRequests(mockIngestionRequests);
+        setRequests([]);
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);

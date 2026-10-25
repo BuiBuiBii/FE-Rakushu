@@ -24,7 +24,6 @@ interface LearningUnitDetailModalProps {
   videoId: string;
   segmentId: string;
   learningUnitId: string;
-  fallbackUnit?: TranscriptLearningUnit | null;
 }
 
 export function LearningUnitDetailModal({
@@ -33,7 +32,6 @@ export function LearningUnitDetailModal({
   videoId,
   segmentId,
   learningUnitId,
-  fallbackUnit,
 }: LearningUnitDetailModalProps) {
   const [data, setData] = useState<LearningUnitDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -54,47 +52,12 @@ export function LearningUnitDetailModal({
       })
       .catch((err) => {
         if (!isMounted) return;
-        console.warn("Could not fetch LearningUnit detail from API, using fallback:", err);
-        // Fallback gracefully to prop data if API is 404/mock
-        if (fallbackUnit) {
-          setData({
-            id: fallbackUnit.id,
-            transcriptSegmentId: segmentId,
-            startTokenIndex: fallbackUnit.startIndex ?? 0,
-            endTokenIndex: fallbackUnit.endIndex ?? 0,
-            confidence: fallbackUnit.confidence ?? 1.0,
-            isReviewed: fallbackUnit.isReviewed ?? fallbackUnit.isApproved ?? true,
-            detectionMethod: fallbackUnit.detectionMethod ?? "System",
-            knowledgeUnit: fallbackUnit.knowledgeUnit
-              ? {
-                  id: fallbackUnit.knowledgeUnit.id,
-                  expression: fallbackUnit.knowledgeUnit.expression || fallbackUnit.tokenSurface || "",
-                  reading: fallbackUnit.knowledgeUnit.reading || fallbackUnit.reading || "",
-                  knowledgeType: fallbackUnit.knowledgeUnit.knowledgeType || "Word",
-                  proficiencyLevel: fallbackUnit.knowledgeUnit.proficiencyLevel || fallbackUnit.jlptLevel || "N3",
-                  sourceType: fallbackUnit.knowledgeUnit.sourceType || "Defined",
-                  audioKey: fallbackUnit.knowledgeUnit.audioKey,
-                  isActive: fallbackUnit.knowledgeUnit.isActive ?? true,
-                  knowledgeCollection: fallbackUnit.knowledgeUnit.knowledgeCollection,
-                }
-              : undefined,
-            knowledgeMeaning: fallbackUnit.knowledgeMeaning
-              ? {
-                  id: fallbackUnit.knowledgeMeaning.id,
-                  meaning: fallbackUnit.knowledgeMeaning.meaning || fallbackUnit.meaningVi || "",
-                  japaneseMeaning: fallbackUnit.knowledgeMeaning.japaneseMeaning,
-                  description: fallbackUnit.knowledgeMeaning.description,
-                  alternativeMeaningCount: fallbackUnit.knowledgeMeaning.alternativeMeaningCount,
-                  alternativeMeanings: fallbackUnit.knowledgeMeaning.alternativeMeanings,
-                }
-              : undefined,
-            totalMeaningCount: fallbackUnit.knowledgeMeaning?.alternativeMeaningCount
-              ? fallbackUnit.knowledgeMeaning.alternativeMeaningCount + 1
-              : 1,
-          });
-        } else {
-          setError("Không thể tải thông tin chi tiết đơn vị học tập.");
-        }
+        console.error("Lỗi khi tải chi tiết Learning Unit từ API:", err);
+        const msg =
+          err?.response?.data?.message ||
+          err?.message ||
+          "Không thể tải thông tin chi tiết đơn vị học tập từ máy chủ.";
+        setError(msg);
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);
@@ -103,42 +66,18 @@ export function LearningUnitDetailModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, videoId, segmentId, learningUnitId, fallbackUnit]);
+  }, [isOpen, videoId, segmentId, learningUnitId]);
 
   if (!isOpen) return null;
 
-  const expr =
-    data?.knowledgeUnit?.expression ||
-    fallbackUnit?.tokenSurface ||
-    fallbackUnit?.knowledgeUnit?.expression ||
-    "Đơn vị học tập";
-  const reading =
-    data?.knowledgeUnit?.reading ||
-    fallbackUnit?.reading ||
-    fallbackUnit?.knowledgeUnit?.reading;
-  const kType =
-    data?.knowledgeUnit?.knowledgeType ||
-    fallbackUnit?.knowledgeUnit?.knowledgeType ||
-    "Word";
-  const jlpt =
-    data?.knowledgeUnit?.proficiencyLevel ||
-    fallbackUnit?.jlptLevel ||
-    fallbackUnit?.knowledgeUnit?.proficiencyLevel ||
-    "N3";
-  const meaningVi =
-    data?.knowledgeMeaning?.meaning ||
-    fallbackUnit?.meaningVi ||
-    fallbackUnit?.knowledgeMeaning?.meaning ||
-    "Chưa có giải nghĩa";
-  const meaningJa =
-    data?.knowledgeMeaning?.japaneseMeaning ||
-    fallbackUnit?.knowledgeMeaning?.japaneseMeaning;
-  const colName =
-    data?.knowledgeUnit?.knowledgeCollection?.name ||
-    fallbackUnit?.knowledgeUnit?.knowledgeCollection?.name;
-  const colDesc =
-    data?.knowledgeUnit?.knowledgeCollection?.description ||
-    fallbackUnit?.knowledgeUnit?.knowledgeCollection?.description;
+  const expr = data?.knowledgeUnit?.expression || "Đơn vị học tập";
+  const reading = data?.knowledgeUnit?.reading;
+  const kType = data?.knowledgeUnit?.knowledgeType || "Word";
+  const jlpt = data?.knowledgeUnit?.proficiencyLevel || "N3";
+  const meaningVi = data?.knowledgeMeaning?.meaning || "Chưa có giải nghĩa";
+  const meaningJa = data?.knowledgeMeaning?.japaneseMeaning;
+  const colName = data?.knowledgeUnit?.knowledgeCollection?.name;
+  const colDesc = data?.knowledgeUnit?.knowledgeCollection?.description;
   const totalMeanings = data?.totalMeaningCount ?? 1;
 
   // Type label & badge styling

@@ -38,9 +38,6 @@ import {
   PinOovModal,
   CharacterManagementModal,
   LearningUnitDetailModal,
-  MOCK_STUDIO_VIDEOS,
-  MOCK_TRANSCRIPT_STUDIO_CUES,
-  MOCK_TRANSCRIPT_STUDIO_CHARACTERS,
   DEFAULT_MEDIA_METADATA,
   DEFAULT_POLICY_INFO,
   buildStudioCuesFromTranscript,
@@ -234,48 +231,44 @@ function mapLearnerVideoToStudioVideo(
   }
 
   // Cues & Characters
-  const isMockVideo = item.id === "v1" || item.id === "vid-01";
-  const fallbackMock = isMockVideo ? (MOCK_STUDIO_VIDEOS[item.id] || MOCK_STUDIO_VIDEOS["v1"]) : null;
-  const cues = customCues !== undefined ? customCues : (fallbackMock?.cues || []);
-  const characterSpeakers =
-    customCharacters !== undefined ? customCharacters : (fallbackMock?.characterSpeakers || []);
+  const cues = customCues !== undefined ? customCues : [];
+  const characterSpeakers = customCharacters !== undefined ? customCharacters : [];
 
   return {
     id: item.id,
     title: item.title || "Video chưa đặt tiêu đề",
-    description: item.description || (isMockVideo ? fallbackMock?.description : "Video học tiếng Nhật do học viên tải lên"),
-    japaneseSnippet:
-      cues[0]?.japaneseText || item.title || (isMockVideo ? fallbackMock?.japaneseSnippet : "") || "",
+    description: item.description || "Video học tiếng Nhật do học viên tải lên",
+    japaneseSnippet: cues[0]?.japaneseText || item.title || "",
     category: validCategory,
-    proficiency: ((item as any).proficiency || (isMockVideo ? fallbackMock?.proficiency : "N5") || "N5") as any,
+    proficiency: ((item as any).proficiency || "N5") as any,
     status: mappedStatus,
     thumbnailUrl: thumbnail,
-    durationSeconds: durSecs || (isMockVideo ? fallbackMock?.durationSeconds : 0) || 97,
+    durationSeconds: durSecs || 0,
     durationFormatted: durStr,
     src: finalVideoUrl,
-    asrConfidence: (isMockVideo ? fallbackMock?.asrConfidence : 98.6) || 98.6,
-    syncLatencyMs: (isMockVideo ? fallbackMock?.syncLatencyMs : 14) || 14,
-    uploaderName: item.learner?.fullName || (isMockVideo ? fallbackMock?.uploaderName : "") || "Học viên",
-    uploaderEmail: item.learner?.email || (isMockVideo ? fallbackMock?.uploaderEmail : "") || "learner@rakushu.edu.vn",
-    uploaderRole: item.learner ? "Video Học viên (Learner)" : (isMockVideo ? fallbackMock?.uploaderRole : "") || "Video Tuyển chọn",
-    uploaderAvatar: (isMockVideo ? fallbackMock?.uploaderAvatar : "") || "",
+    asrConfidence: 98.6,
+    syncLatencyMs: 14,
+    uploaderName: item.learner?.fullName || "Học viên",
+    uploaderEmail: item.learner?.email || "learner@rakushu.edu.vn",
+    uploaderRole: item.learner ? "Video Học viên (Learner)" : "Video Tuyển chọn",
+    uploaderAvatar: "",
     sourceOrigin:
       item.sourceType === "ImportedFromExternal" || item.sourceUrl
         ? "Trích xuất từ đường dẫn URL (External)"
         : "Tải lên tệp cục bộ (Local MP4 Upload)",
     videoType: item.learner ? "Learner" : "Curated",
-    seriesName: item.series?.name || (isMockVideo ? fallbackMock?.seriesName : undefined),
-    viewsCount: (isMockVideo ? fallbackMock?.viewsCount : 0) || 0,
+    seriesName: item.series?.name,
+    viewsCount: 0,
     submittedAt: item.createdAt
       ? new Date(item.createdAt).toLocaleDateString("vi-VN")
-      : (isMockVideo ? fallbackMock?.submittedAt : "") || "Vừa xong",
+      : "Vừa xong",
     cues,
     characterSpeakers,
-    imitationStatus: (isMockVideo ? fallbackMock?.imitationStatus : "ready") || "ready",
-    mediaMetadata: (isMockVideo ? fallbackMock?.mediaMetadata : DEFAULT_MEDIA_METADATA) || DEFAULT_MEDIA_METADATA,
-    policyInfo: (isMockVideo ? fallbackMock?.policyInfo : DEFAULT_POLICY_INFO) || DEFAULT_POLICY_INFO,
-    linguisticMetrics: (isMockVideo ? fallbackMock?.linguisticMetrics : undefined),
-    timelineSteps: (isMockVideo ? fallbackMock?.timelineSteps : undefined),
+    imitationStatus: "ready",
+    mediaMetadata: DEFAULT_MEDIA_METADATA,
+    policyInfo: DEFAULT_POLICY_INFO,
+    linguisticMetrics: undefined,
+    timelineSteps: undefined,
   };
 }
 
@@ -328,7 +321,6 @@ function CuratorStudioWorkspaceContent() {
   const [viewingLearningUnit, setViewingLearningUnit] = useState<{
     segmentId: string;
     learningUnitId: string;
-    fallbackUnit?: TranscriptLearningUnit | null;
   } | null>(null);
 
   // Studio feedback toast
@@ -504,7 +496,7 @@ function CuratorStudioWorkspaceContent() {
             // Video thực tế nhưng chưa có phân đoạn transcript nào từ backend
             realCues = [];
           }
-        } else if (apiVideo && videoId !== "v1" && videoId !== "vid-01") {
+        } else if (apiVideo) {
           // Chưa có transcript từ backend
           realCues = [];
         }
@@ -533,42 +525,17 @@ function CuratorStudioWorkspaceContent() {
           return;
         }
 
-        // Hoặc nếu có transcript từ API nhưng video chưa có trong DB (chỉ áp dụng cho ID mock kiểm thử)
-        if (realCues && realCues.length > 0 && (videoId === "v1" || videoId === "vid-01")) {
-          const fallbackVideo = MOCK_STUDIO_VIDEOS[videoId] || MOCK_STUDIO_VIDEOS["v1"];
-          if (fallbackVideo) {
-            const mergedVideo: StudioVideo = {
-              ...fallbackVideo,
-              cues: realCues,
-              characterSpeakers: realCharacters || fallbackVideo.characterSpeakers,
-            };
-            setVideo(mergedVideo);
-            setCues(realCues);
-            setCharacters(realCharacters || fallbackVideo.characterSpeakers || []);
-            setDuration(fallbackVideo.durationSeconds);
-            setLoading(false);
-            return;
-          }
-        }
+        // Không tìm thấy video trong hệ thống
+        setLoadError(true);
       } catch (err) {
         console.warn(
           `[CuratorStudio] Lỗi khi nạp dữ liệu từ backend cho video ${videoId}:`,
           err
         );
+        setLoadError(true);
       }
 
       if (!isMounted) return;
-
-      // 2. Fallback nếu là video mock ID ("v1", "v2"...)
-      if (videoId in MOCK_STUDIO_VIDEOS) {
-        const fallbackVideo = MOCK_STUDIO_VIDEOS[videoId];
-        setVideo(fallbackVideo);
-        setCues(fallbackVideo.cues);
-        setCharacters(fallbackVideo.characterSpeakers || []);
-        setDuration(fallbackVideo.durationSeconds);
-      } else {
-        setLoadError(true);
-      }
       setLoading(false);
     }
 
@@ -2000,7 +1967,6 @@ function CuratorStudioWorkspaceContent() {
                   setViewingLearningUnit({
                     segmentId: cue.id,
                     learningUnitId: lu.id,
-                    fallbackUnit: lu,
                   })
                 }
               />
@@ -2023,7 +1989,6 @@ function CuratorStudioWorkspaceContent() {
                   setViewingLearningUnit({
                     segmentId: cue.id,
                     learningUnitId: lu.id,
-                    fallbackUnit: lu,
                   })
                 }
               />
@@ -2174,7 +2139,6 @@ function CuratorStudioWorkspaceContent() {
           videoId={videoId}
           segmentId={viewingLearningUnit.segmentId}
           learningUnitId={viewingLearningUnit.learningUnitId}
-          fallbackUnit={viewingLearningUnit.fallbackUnit}
         />
       )}
 

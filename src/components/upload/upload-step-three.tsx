@@ -206,7 +206,7 @@ export function UploadStepThree({
             <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 shadow-2xs space-y-1.5">
               <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Chuỗi bài giảng (Series)</span>
+                <span>Series</span>
               </span>
               {selectedSeries ? (
                 <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
