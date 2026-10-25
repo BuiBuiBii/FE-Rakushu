@@ -512,9 +512,6 @@ function CuratorStudioWorkspaceContent() {
             safeUpdateVideoStatus(apiVideo.id, "Processing").catch((err) =>
               console.warn("Không thể đồng bộ Processing lên backend:", err)
             );
-          } else if (studioVideo.status !== "approved" && studioVideo.status !== "rejected") {
-            const check = evaluateVideoStepCompletion(studioVideo, studioVideo.cues);
-            studioVideo.status = check.isFullyComplete ? "reviewing" : "processing";
           }
 
           setVideo(studioVideo);
@@ -884,20 +881,7 @@ function CuratorStudioWorkspaceContent() {
     setActiveStudioTab("list");
     setStepEditingCue(null);
 
-    // Đánh giá trạng thái hoàn thành từng bước của video
-    const check = evaluateVideoStepCompletion(video, nextCues);
-    const newStudioStatus = check.isFullyComplete ? "reviewing" : "processing";
-    const targetStatusName: VideoStatusName = check.isFullyComplete ? "Reviewing" : "Processing";
-
-    if (video && video.status !== "approved" && video.status !== "rejected") {
-      setVideo({ ...video, status: newStudioStatus });
-    }
-
     if (videoId && videoId !== "v1" && videoId !== "vid-01") {
-      safeUpdateVideoStatus(video?.id || videoId, targetStatusName).catch((err) =>
-        console.warn("Lỗi đồng bộ trạng thái video lên backend:", err)
-      );
-
       try {
         const segmentId = updatedCue.originalSegment?.id || updatedCue.id;
         const itemsPayload: CreateTranscriptItemDto[] = (updatedCue.transcriptItems || []).map((it, idx) => ({
@@ -936,16 +920,7 @@ function CuratorStudioWorkspaceContent() {
       }
     }
 
-    if (check.isFullyComplete) {
-      showToast(
-        `🎉 Đã lưu phân đoạn #${stepEditingCueIndex}. Đã nhập đủ thông tin từng bước! Trạng thái video chuyển sang "Đang kiểm duyệt" (Review).`
-      );
-    } else {
-      const missingHint = check.missingDetails[0] || "Còn thông tin chưa hoàn thành";
-      showToast(
-        `✓ Đã lưu phân đoạn #${stepEditingCueIndex}. (${missingHint} → Trạng thái video vẫn là "Đang xử lý" - Processing).`
-      );
-    }
+    showToast(`✓ Đã lưu thay đổi phân đoạn #${stepEditingCueIndex}!`);
   };
 
   const handleDeleteCue = (cueId: string) => {
@@ -1106,29 +1081,8 @@ function CuratorStudioWorkspaceContent() {
 
   // Export & Save Handlers
   const handleSaveWorkspace = async () => {
-    const check = evaluateVideoStepCompletion(video, cues);
-    const newStudioStatus = check.isFullyComplete ? "reviewing" : "processing";
-    const targetStatusName: VideoStatusName = check.isFullyComplete ? "Reviewing" : "Processing";
-
-    if (video && video.status !== "approved" && video.status !== "rejected") {
-      setVideo({ ...video, status: newStudioStatus });
-    }
-
-    if (videoId && videoId !== "v1" && videoId !== "vid-01") {
-      await safeUpdateVideoStatus(video?.id || videoId, targetStatusName);
-    }
-
     setHasUnsavedChanges(false);
-
-    if (check.isFullyComplete) {
-      showToast(
-        "✓ Đã lưu toàn bộ dữ liệu. Đã nhập đủ thông tin từng bước → Trạng thái video là 'Đang kiểm duyệt' (Review)!"
-      );
-    } else {
-      showToast(
-        `✓ Đã lưu toàn bộ dữ liệu. (${check.missingDetails.join(", ")}) → Trạng thái video vẫn là 'Đang xử lý' (Processing).`
-      );
-    }
+    showToast("✓ Đã lưu toàn bộ dữ liệu làm việc!");
   };
 
   const handlePublishApprove = async () => {
