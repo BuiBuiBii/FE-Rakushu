@@ -56,6 +56,18 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "PROFILE.ALREADY_EXISTS": "Hồ sơ của bạn đã được khởi tạo trước đó.",
   "PROFILE.UPDATE_FAILED": "Cập nhật thông tin hồ sơ thất bại. Vui lòng thử lại!",
   "PROFILE.INVALID_DATA": "Dữ liệu hồ sơ học viên không hợp lệ. Vui lòng kiểm tra lại!",
+  // SRS & Spaced Repetition System
+  "SRS.ITEM_NOT_FOUND": "Không tìm thấy thẻ từ vựng với ID đã chỉ định hoặc không thuộc về bạn.",
+  "SRS.INVALID_STATUS": "Trạng thái bộ lọc từ vựng không hợp lệ.",
+  "SRS.ITEM_NOT_REVIEWABLE": "Từ vựng đang bị tạm dừng hoặc đã xóa, không thể tham gia ôn tập.",
+  "SRS.INVALID_ITEM_STATUS_TRANSITION": "Thao tác chuyển đổi trạng thái thẻ từ vựng không hợp lệ.",
+  "SRS.ITEM_ALREADY_IGNORED": "Thẻ từ vựng này đã được xóa trước đó.",
+  "SRS.NO_DUE_ITEMS": "Hiện tại không có từ vựng nào đến hạn ôn tập để tạo bài kiểm tra.",
+  "QUIZ_ATTEMPT.NOT_FOUND": "Không tìm thấy bài thi với mã đã cung cấp.",
+  "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED": "Bài thi trước chưa được nộp hoàn thành, không thể xem kết quả hoặc thi lại.",
+  "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY": "Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại.",
+  "QUIZ_ATTEMPT.INVALID_RETRY_MODE": "Chế độ thi lại không hợp lệ.",
+
 
   // Payments & Subscriptions
   "PAYMENT.FAILED": "Giao dịch thanh toán không thành công. Vui lòng thử lại!",

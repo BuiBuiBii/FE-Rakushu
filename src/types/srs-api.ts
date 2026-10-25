@@ -4,6 +4,82 @@
  */
 
 /**
+ * Trạng thái học tập của thẻ từ vựng trong hệ thống SRS (chuẩn mới)
+ */
+export type SrsItemStatus = "Active" | "Suspended" | "Learning" | "Review" | "Ignored";
+
+/**
+ * DTO Thẻ từ vựng SRS theo đặc tả kỹ thuật chuẩn mới (GET /api/srs/items)
+ */
+export interface SrsItemDto {
+  /** ID duy nhất của thẻ từ vựng (SrsItemId - GUID/UUID) */
+  id: string;
+
+  /** ID của nghĩa tri thức tiếng Nhật liên kết (nếu có) */
+  knowledgeMeaningId?: string;
+
+  /** ID của đơn vị học tập / bài học gốc */
+  learningUnitId?: string;
+
+  /** Từ hoặc cụm từ tiếng Nhật (Kanji / Kana) */
+  expression: string;
+
+  /** Cách đọc Hiragana / Furigana */
+  reading: string;
+
+  /** Nghĩa tiếng Việt */
+  meaning: string;
+
+  /** Mô tả phụ hoặc từ loại (ví dụ: Động từ nhóm 2) */
+  description?: string;
+
+  /** Trạng thái học hiện tại: Active, Suspended, Learning, Review, Ignored */
+  status: SrsItemStatus;
+
+  /** Thời điểm đến hạn ôn tập (chuẩn ISO 8601) */
+  dueAt: string;
+
+  /** Khoảng cách ngày ôn tập theo thuật toán SM-2 */
+  intervalDays: number;
+
+  /** Hệ số dễ dàng Easiness Factor (SM-2 EF, mặc định 2.5) */
+  easinessFactor: number;
+
+  /** Số lần ôn tập thành công liên tiếp */
+  repetitions: number;
+
+  /** Số lần bị quên / trả lời sai (Lapses) */
+  lapses: number;
+
+  /** Thời điểm ôn tập gần nhất */
+  lastReviewAt?: string | null;
+
+  /** Thời điểm tạo thẻ */
+  createdAt?: string;
+
+  /** Thời điểm cập nhật thẻ */
+  updatedAt?: string;
+}
+
+/**
+ * Mã lỗi chuẩn của hệ thống SRS (theo tài liệu kỹ thuật Backend)
+ */
+export const SrsErrorCode = {
+  ITEM_NOT_FOUND: "SRS.ITEM_NOT_FOUND",
+  INVALID_STATUS: "SRS.INVALID_STATUS",
+  ITEM_NOT_REVIEWABLE: "SRS.ITEM_NOT_REVIEWABLE",
+  INVALID_ITEM_STATUS_TRANSITION: "SRS.INVALID_ITEM_STATUS_TRANSITION",
+  ITEM_ALREADY_IGNORED: "SRS.ITEM_ALREADY_IGNORED",
+  NO_DUE_ITEMS: "SRS.NO_DUE_ITEMS",
+  QUIZ_ATTEMPT_NOT_FOUND: "QUIZ_ATTEMPT.NOT_FOUND",
+  QUIZ_ATTEMPT_NOT_COMPLETED: "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED",
+  QUIZ_ATTEMPT_NO_MISTAKES_TO_RETRY: "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY",
+  QUIZ_ATTEMPT_INVALID_RETRY_MODE: "QUIZ_ATTEMPT.INVALID_RETRY_MODE",
+} as const;
+
+export type SrsErrorCodeType = (typeof SrsErrorCode)[keyof typeof SrsErrorCode];
+
+/**
  * DTO đại diện cho 1 thẻ từ vựng SRS.
  * Trả về từ:
  * - GET /api/srs/cards/due   (Các thẻ đến hạn ôn hôm nay)
@@ -75,10 +151,15 @@ export interface SrsCardDto {
  */
 export interface CreateQuizAttemptRequest {
   /**
-   * Mảng chứa các ID của thẻ muốn đưa vào bài Quiz (lấy từ cardId của API 1)
-   * Ví dụ: ["76000000-0000-0000-0000-000000000003", ...]
+   * Mảng ID thẻ từ vựng muốn đưa vào bài Quiz (lấy từ id của SrsItemDto).
+   * Nếu truyền null hoặc không gửi, Backend sẽ tự động gom toàn bộ từ đến hạn (chế độ SrsReview).
    */
-  cardIds: string[];
+  itemIds?: string[] | null;
+
+  /**
+   * [Tương thích ngược] Mảng chứa cardIds cũ
+   */
+  cardIds?: string[];
 
   /**
    * Chế độ làm bài:
@@ -150,6 +231,11 @@ export interface QuizQuestionDto {
    * Danh sách các lựa chọn để học viên bấm (thường gồm 4 lựa chọn A, B, C, D)
    */
   choices: QuizChoiceDto[];
+
+  /**
+   * Thời điểm ôn tập tiếp theo sau khi cập nhật SM-2 (ISO 8601)
+   */
+  nextReviewAt?: string;
 }
 
 /**
@@ -226,6 +312,18 @@ export interface SubmitQuizAttemptRequest {
 /**
  * Kết quả chấm điểm chi tiết cho MỘT câu hỏi
  */
+/**
+ * Gói tham số khi làm lại bài thi (POST /api/srs/quiz-attempts/{attemptId}/retry)
+ */
+export interface RetryQuizAttemptRequest {
+  /**
+   * Chế độ làm lại:
+   * - "All": Làm lại toàn bộ câu hỏi (mặc định)
+   * - "MistakesOnly": Chỉ làm lại các câu học viên đã trả lời sai
+   */
+  retryMode?: "All" | "MistakesOnly";
+}
+
 export interface QuizQuestionResultDto {
   /**
    * ID câu hỏi
