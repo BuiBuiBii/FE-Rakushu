@@ -290,6 +290,7 @@ function SrsQuizContent() {
       try {
         // Thử tạo bài thi với SrsReview trước
         attempt = await srsApi.createQuizAttempt({
+          itemIds: uniqueCardIds,
           cardIds: uniqueCardIds,
           attemptMode: "SrsReview",
           questionFormat: "MC",
@@ -309,8 +310,9 @@ function SrsQuizContent() {
             firstErrorDetail
           );
           attempt = await srsApi.createQuizAttempt({
+            itemIds: uniqueCardIds,
             cardIds: uniqueCardIds,
-            attemptMode: "Practice",
+            attemptMode: "CustomPractice",
             questionFormat: "MC",
           });
         } else {
@@ -657,8 +659,8 @@ function SrsQuizContent() {
     showConfirmSubmitModal,
   ]);
 
-  // 8. Làm lại bài thi qua API 4 (POST /api/srs/quiz-attempts/{id}/retry)
-  const handleRestart = async () => {
+  // 8. Làm lại bài thi qua API chuẩn (POST /api/srs/quiz-attempts/{id}/retry)
+  const handleRestart = async (retryMode: "All" | "MistakesOnly" = "All") => {
     if (!attemptId) {
       initQuizAttempt();
       return;
@@ -670,7 +672,7 @@ function SrsQuizContent() {
     setShowConfirmSubmitModal(false);
 
     try {
-      const newAttempt = await srsApi.retryQuizAttempt(attemptId);
+      const newAttempt = await srsApi.retryQuizAttempt(attemptId, { retryMode });
       setAttemptId(newAttempt.attemptId);
       const mapped = mapQuizAttemptDtoToQuestions(newAttempt);
       setQuestions(mapped);
@@ -681,6 +683,12 @@ function SrsQuizContent() {
       setSessionResult(null);
     } catch (err: any) {
       console.error("Lỗi khi retry bài Quiz:", err);
+      const errCode = err?.response?.data?.errorCode;
+      if (errCode === "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY") {
+        toast.success("Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại!");
+        setIsLoadingQuiz(false);
+        return;
+      }
       // Fallback nếu không retry được thì tạo bài thi mới
       initQuizAttempt();
     } finally {
@@ -1069,7 +1077,7 @@ function SrsQuizContent() {
       ) : (
         /* 3. Quiz Summary with Score, Ranking & AI Feedback */
         sessionResult && (
-          <QuizSummary result={sessionResult} onRestart={handleRestart} />
+          <QuizSummary result={sessionResult} onRestart={() => handleRestart("All")} onRetryMistakes={() => handleRestart("MistakesOnly")} />
         )
       )}
 

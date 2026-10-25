@@ -44,7 +44,8 @@ import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
-import { SrsCardDto } from "@/types/srs-api";
+import { SrsCardDto, SrsItemDto } from "@/types/srs-api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 type FilterTab = "all" | "due" | "recent" | "learning" | "weak" | "mastered" | "archived";
@@ -145,13 +146,14 @@ function isWordRecentlySaved(word: SavedSrsWord): boolean {
 
 // Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
 function mapSrsCardToSavedWord(
-  card: SrsCardDto,
+  card: SrsCardDto | SrsItemDto,
   dueCardIds?: Set<string>
 ): SavedSrsWord {
+  const cardId = "id" in card && card.id ? card.id : (card as SrsCardDto).cardId;
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const dueDate = card.dueAt ? new Date(card.dueAt) : now;
-  const isDue = dueCardIds ? dueCardIds.has(card.cardId) : dueDate <= now;
+  const isDue = dueCardIds ? dueCardIds.has(cardId) : dueDate <= now;
 
   // Xác định trạng thái hạn ôn tập
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
@@ -200,7 +202,7 @@ function mapSrsCardToSavedWord(
   }
 
   return {
-    id: card.cardId,
+    id: cardId,
     word: card.expression,
     reading: card.reading,
     romaji: card.reading,
@@ -581,8 +583,16 @@ export default function SrsUnifiedHubPage() {
     };
 
     try {
-      const cards = await srsApi.getCards();
-      const rawWords = cards.map((card) => mapSrsCardToSavedWord(card));
+      const items = await srsApi.getItems();
+      const rawWords = items.map((card) => mapSrsCardToSavedWord(card));
+
+      // Tự động đồng bộ các từ đang bị Suspend từ Backend vào danh mục lưu trữ
+      const backendSuspendedIds = items
+        .filter((item) => "status" in item && item.status === "Suspended")
+        .map((item) => ("id" in item && item.id ? item.id : (item as any).cardId));
+      if (backendSuspendedIds.length > 0) {
+        setArchivedCardIds((prev) => Array.from(new Set([...prev, ...backendSuspendedIds])));
+      }
 
       // Lưu trữ daily baseline mốc ban đầu (khi chưa áp dụng ôn tập hôm nay)
       if (typeof window !== "undefined") {
@@ -977,58 +987,113 @@ export default function SrsUnifiedHubPage() {
     setSelectedWordIds([]);
   }, []);
 
-  // Xử lý lưu trữ hoặc khôi phục (bỏ lưu trữ) các từ đã chọn
-  const handleArchiveSelected = useCallback(() => {
+  // Xử lý lưu trữ (Suspend) hoặc khôi phục (Resume) các từ đã chọn qua API Backend
+  const handleArchiveSelected = useCallback(async () => {
     if (selectedWordIds.length === 0) return;
+    const targetIds = [...selectedWordIds];
 
     if (activeTab === "archived") {
-      // Bỏ lưu trữ (Khôi phục lại danh sách học tập)
-      const nextArchived = archivedCardIds.filter((id) => !selectedWordIds.includes(id));
-      setArchivedCardIds(nextArchived);
+      // 1. Khôi phục lại danh sách học tập (Gọi PATCH /api/srs/items/{id}/resume)
+      const toastId = toast.loading(`Đang khôi phục ${targetIds.length} từ vựng...`);
       try {
-        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-      } catch {}
-      toast.success(`Đã khôi phục ${selectedWordIds.length} từ vựng về lại danh mục học tập!`, {
-        id: "srs-unarchive-success",
-      });
-      setSelectedWordIds([]);
-    } else {
-      // Lưu trữ từ vựng (Ẩn khỏi danh mục học tập và tab Tất cả)
-      const nextArchived = Array.from(new Set([...archivedCardIds, ...selectedWordIds]));
-      setArchivedCardIds(nextArchived);
-      try {
-        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-      } catch {}
-      toast.success(
-        `Đã chuyển ${selectedWordIds.length} từ vựng vào mục Lưu trữ. Bạn có thể xem lại bất kỳ lúc nào ở tab "Lưu trữ".`,
-        {
-          id: "srs-archive-success",
+        const results = await Promise.allSettled(
+          targetIds.map((id) => srsApi.resumeItem(id))
+        );
+        const successCount = results.filter((r) => r.status === "fulfilled").length;
+
+        // Cập nhật state lạc quan (Optimistic Update)
+        const nextArchived = archivedCardIds.filter((id) => !targetIds.includes(id));
+        setArchivedCardIds(nextArchived);
+        try {
+          localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+        } catch {}
+
+        if (successCount > 0) {
+          toast.success(`Đã khôi phục ${successCount}/${targetIds.length} từ vựng về lại lộ trình học tập!`, {
+            id: toastId,
+          });
+        } else {
+          const firstErr = (results[0] as PromiseRejectedResult)?.reason;
+          toast.error(getApiErrorMessage(firstErr, "Không thể khôi phục từ vựng. Vui lòng thử lại!"), {
+            id: toastId,
+          });
         }
-      );
-      setSelectedWordIds([]);
+        setSelectedWordIds([]);
+      } catch (err: any) {
+        toast.error(getApiErrorMessage(err, "Không thể khôi phục từ vựng."), { id: toastId });
+      }
+    } else {
+      // 2. Lưu trữ từ vựng (Gọi PATCH /api/srs/items/{id}/suspend)
+      const toastId = toast.loading(`Đang lưu trữ ${targetIds.length} từ vựng...`);
+      try {
+        const results = await Promise.allSettled(
+          targetIds.map((id) => srsApi.suspendItem(id))
+        );
+        const successCount = results.filter((r) => r.status === "fulfilled").length;
+
+        const nextArchived = Array.from(new Set([...archivedCardIds, ...targetIds]));
+        setArchivedCardIds(nextArchived);
+        try {
+          localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+        } catch {}
+
+        if (successCount > 0) {
+          toast.success(
+            `Đã chuyển ${successCount}/${targetIds.length} từ vựng vào mục Lưu trữ. Không xuất hiện trong bài Quiz nữa.`,
+            { id: toastId }
+          );
+        } else {
+          const firstErr = (results[0] as PromiseRejectedResult)?.reason;
+          toast.error(getApiErrorMessage(firstErr, "Không thể lưu trữ từ vựng. Vui lòng thử lại!"), {
+            id: toastId,
+          });
+        }
+        setSelectedWordIds([]);
+      } catch (err: any) {
+        toast.error(getApiErrorMessage(err, "Không thể lưu trữ từ vựng."), { id: toastId });
+      }
     }
   }, [selectedWordIds, activeTab, archivedCardIds]);
 
-  // Xử lý xác nhận xóa từ vựng đã chọn khỏi sổ tay
-  const handleConfirmDelete = useCallback(() => {
+  // Xử lý xác nhận xóa từ vựng đã chọn khỏi sổ tay (Gọi DELETE /api/srs/items/{id})
+  const handleConfirmDelete = useCallback(async () => {
     if (selectedWordIds.length === 0) return;
+    const targetIds = [...selectedWordIds];
+    const count = targetIds.length;
 
-    const count = selectedWordIds.length;
-    const nextDeleted = Array.from(new Set([...deletedCardIds, ...selectedWordIds]));
-    setDeletedCardIds(nextDeleted);
-    const nextArchived = archivedCardIds.filter((id) => !selectedWordIds.includes(id));
-    setArchivedCardIds(nextArchived);
-
+    const toastId = toast.loading(`Đang xóa ${count} từ vựng...`);
     try {
-      localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
-      localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-    } catch {}
+      const results = await Promise.allSettled(
+        targetIds.map((id) => srsApi.deleteItem(id))
+      );
+      const successCount = results.filter((r) => r.status === "fulfilled").length;
 
-    toast.success(`Đã xóa ${count} từ vựng khỏi sổ tay ôn tập.`, {
-      id: "srs-delete-success",
-    });
-    setSelectedWordIds([]);
-    setConfirmDeleteModal(false);
+      const nextDeleted = Array.from(new Set([...deletedCardIds, ...targetIds]));
+      setDeletedCardIds(nextDeleted);
+      const nextArchived = archivedCardIds.filter((id) => !targetIds.includes(id));
+      setArchivedCardIds(nextArchived);
+
+      try {
+        localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
+        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+      } catch {}
+
+      if (successCount > 0) {
+        toast.success(`Đã xóa ${successCount}/${count} từ vựng khỏi sổ tay ôn tập.`, {
+          id: toastId,
+        });
+      } else {
+        const firstErr = (results[0] as PromiseRejectedResult)?.reason;
+        toast.error(getApiErrorMessage(firstErr, "Không thể xóa từ vựng. Vui lòng thử lại!"), {
+          id: toastId,
+        });
+      }
+      setSelectedWordIds([]);
+      setConfirmDeleteModal(false);
+    } catch (err: any) {
+      toast.error(getApiErrorMessage(err, "Lỗi khi xóa từ vựng."), { id: toastId });
+      setConfirmDeleteModal(false);
+    }
   }, [selectedWordIds, deletedCardIds, archivedCardIds]);
 
   // Navigate to Flashcards Studio
