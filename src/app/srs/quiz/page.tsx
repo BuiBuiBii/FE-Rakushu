@@ -286,11 +286,11 @@ function SrsQuizContent() {
       const invalidMockIds = cardIds.filter((id) => !isGuid(id));
       if (invalidMockIds.length > 0) {
         setQuizLoadError({
-          title: "Dữ liệu mẫu không hợp lệ",
+          title: "Sổ tay chưa có từ vựng đã lưu",
           message:
-            "Hệ thống chỉ tạo bài Quiz từ các từ vựng THẬT trong cơ sở dữ liệu tài khoản của bạn. Các mã mẫu cũ (Mock data) không được chấp nhận.",
+            "Bài thi Quiz trắc nghiệm cần các từ vựng thật đã được lưu trong sổ tay để tạo bộ câu hỏi và các phương án A, B, C, D.",
           suggestion:
-            "Vui lòng quay lại Sổ tay SRS hoặc xem video để lưu từ vựng thật vào sổ tay trước khi làm bài thi trắc nghiệm nhé!",
+            "Hãy vào khám phá video bài học và bấm 'Lưu vào sổ tay' để thêm từ mới trước khi làm bài Quiz nhé!",
           technicalDetail: `Phát hiện ID không hợp lệ: ${invalidMockIds.slice(0, 3).join(", ")}${invalidMockIds.length > 3 ? "..." : ""}`,
           type: "eligibility",
           canRetry: false,
@@ -801,7 +801,7 @@ function SrsQuizContent() {
       : isAuth
       ? ShieldAlert
       : isEligibility
-      ? AlertTriangle
+      ? BookOpen
       : AlertCircle;
 
     const iconColorClasses = isTimeout
@@ -810,6 +810,8 @@ function SrsQuizContent() {
       ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
       : isAuth
       ? "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+      : isEligibility
+      ? "bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/60 shadow-2xs"
       : "bg-rose-500/10 text-rose-600 dark:text-rose-400";
 
     return (
@@ -834,12 +836,40 @@ function SrsQuizContent() {
 
         {/* Khung gợi ý xử lý thân thiện */}
         {quizLoadError.suggestion && (
-          <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-left space-y-1">
-            <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Gợi ý xử lý</span>
+          <div
+            className={cn(
+              "p-3.5 rounded-2xl text-left space-y-1 border",
+              isEligibility
+                ? "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-800/60"
+                : "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200/70 dark:border-amber-800/60"
+            )}
+          >
+            <div
+              className={cn(
+                "text-[11px] font-bold flex items-center gap-1.5 uppercase tracking-wider",
+                isEligibility
+                  ? "text-emerald-800 dark:text-emerald-300"
+                  : "text-amber-800 dark:text-amber-300"
+              )}
+            >
+              <Sparkles
+                className={cn(
+                  "w-3.5 h-3.5",
+                  isEligibility
+                    ? "text-[#5B8267] dark:text-emerald-400"
+                    : "text-amber-600 dark:text-amber-400"
+                )}
+              />
+              <span>{isEligibility ? "Gợi ý học tập" : "Gợi ý xử lý"}</span>
             </div>
-            <p className="text-xs text-amber-900/90 dark:text-amber-200 leading-relaxed font-medium">
+            <p
+              className={cn(
+                "text-xs leading-relaxed font-medium",
+                isEligibility
+                  ? "text-emerald-900/90 dark:text-emerald-200"
+                  : "text-amber-900/90 dark:text-amber-200"
+              )}
+            >
               {quizLoadError.suggestion}
             </p>
           </div>
@@ -847,24 +877,45 @@ function SrsQuizContent() {
 
         {/* Các nút hành động */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-          {quizLoadError.canRetry && (
-            <button
-              type="button"
-              onClick={initQuizAttempt}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Thử lại kết nối</span>
-            </button>
-          )}
+          {isEligibility ? (
+            <>
+              <Link
+                href="/video_library"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Khám phá video bài học</span>
+              </Link>
+              <Link
+                href="/srs"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Về Sổ tay SRS</span>
+              </Link>
+            </>
+          ) : (
+            <>
+              {quizLoadError.canRetry && (
+                <button
+                  type="button"
+                  onClick={initQuizAttempt}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Thử lại kết nối</span>
+                </button>
+              )}
 
-          <Link
-            href="/srs"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Về Sổ tay SRS</span>
-          </Link>
+              <Link
+                href="/srs"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Về Sổ tay SRS</span>
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Chi tiết kỹ thuật thu gọn cho lập trình viên */}

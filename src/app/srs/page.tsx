@@ -640,13 +640,20 @@ export default function SrsUnifiedHubPage() {
       }
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
-      const errMsg = getApiErrorMessage(
-        err,
-        "Không thể tải danh sách thẻ từ vựng từ máy chủ."
-      );
-      setLoadError(errMsg);
-      setWords([]);
-      setSelectedWordIds([]);
+      // Nếu là lỗi 404 (chưa có từ vựng nào trong kho tài khoản), coi như kho từ đang trống (0 từ)
+      if (err?.response?.status === 404) {
+        setLoadError(null);
+        setWords([]);
+        setSelectedWordIds([]);
+      } else {
+        const errMsg = getApiErrorMessage(
+          err,
+          "Không thể tải danh sách thẻ từ vựng từ máy chủ."
+        );
+        setLoadError(errMsg);
+        setWords([]);
+        setSelectedWordIds([]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -1776,22 +1783,24 @@ export default function SrsUnifiedHubPage() {
                   </button>
                 </div>
               ) : words.length === 0 ? (
-                <div className="text-center py-16 bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl space-y-3 p-6">
-                  <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-[#5B8267]">
-                    <BookOpen className="w-6 h-6" />
+                <div className="text-center py-20 bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl space-y-4 p-8 max-w-lg mx-auto shadow-2xs">
+                  <div className="w-16 h-16 mx-auto rounded-3xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center text-[#5B8267]">
+                    <BookOpen className="w-8 h-8" />
                   </div>
-                  <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                    Sổ tay từ vựng của bạn chưa có dữ liệu
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                    Khi xem video hoặc học bài, hãy bấm nút <strong>&quot;Lưu vào sổ tay&quot;</strong> để hệ thống SRS lên lịch nhắc bạn ôn tập mỗi ngày.
-                  </p>
+                  <div className="space-y-1.5">
+                    <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+                      Sổ tay từ vựng của bạn chưa có dữ liệu
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                      Sổ tay SRS của bạn hiện tại đang trống. Khi xem video hoặc học bài, hãy bấm nút <strong>&quot;Lưu vào sổ tay&quot;</strong> để hệ thống tạo thẻ học và lên lịch ôn tập cho bạn nhé!
+                    </p>
+                  </div>
                   <Link
                     href="/video_library"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-colors shadow-2xs"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all hover:-translate-y-0.5"
                   >
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>Khám phá video bài học</span>
+                    <Layers className="w-4 h-4" />
+                    <span>Khám phá video bài học ngay</span>
                   </Link>
                 </div>
               ) : filteredWords.length === 0 ? (

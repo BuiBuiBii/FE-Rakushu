@@ -36,21 +36,29 @@ export const srsApi = {
     } catch (err: any) {
       // Cơ chế Fallback tương thích: Nếu server dev chưa deploy /api/srs/items, gọi sang /api/srs/cards
       if (err?.response?.status === 404) {
-        const fallbackCards = await srsApi.getCards();
-        return fallbackCards.map((c) => ({
-          id: c.cardId,
-          knowledgeMeaningId: undefined,
-          learningUnitId: c.learningUnitId,
-          expression: c.expression,
-          reading: c.reading,
-          meaning: c.meaning,
-          status: "Active" as SrsItemStatus,
-          dueAt: c.dueAt,
-          intervalDays: c.intervalDays,
-          easinessFactor: 2.5,
-          repetitions: c.repetitions,
-          lapses: 0,
-        }));
+        try {
+          const fallbackCards = await srsApi.getCards();
+          return fallbackCards.map((c) => ({
+            id: c.cardId,
+            knowledgeMeaningId: undefined,
+            learningUnitId: c.learningUnitId,
+            expression: c.expression,
+            reading: c.reading,
+            meaning: c.meaning,
+            status: "Active" as SrsItemStatus,
+            dueAt: c.dueAt,
+            intervalDays: c.intervalDays,
+            easinessFactor: 2.5,
+            repetitions: c.repetitions,
+            lapses: 0,
+          }));
+        } catch (fallbackErr: any) {
+          // Nếu cả /cards cũng 404 (người dùng chưa có từ vựng nào trong kho), trả về mảng rỗng []
+          if (fallbackErr?.response?.status === 404) {
+            return [];
+          }
+          throw fallbackErr;
+        }
       }
       throw err;
     }
