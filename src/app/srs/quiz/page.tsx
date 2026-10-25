@@ -158,7 +158,26 @@ function parseQuizApiError(err: any): ParsedQuizError {
     };
   }
 
-  // 4. Lỗi điều kiện thẻ (400 - Thẻ chưa đủ điều kiện / chưa đến hạn)
+  // 4. Lỗi không có thẻ đến hạn hôm nay (404 / NO_DUE_ITEMS)
+  if (
+    status === 404 ||
+    fullRaw.includes("no_due_items") ||
+    fullRaw.includes("no due") ||
+    fullRaw.includes("không có từ vựng")
+  ) {
+    return {
+      title: "Hôm nay không có từ nào cần ôn tập",
+      message:
+        "Tuyệt vời! Tất cả các từ vựng trong sổ tay của bạn hiện tại đều chưa đến hạn ôn tập hôm nay.",
+      suggestion:
+        "Bạn có thể quay lại Sổ tay SRS để chọn các từ muốn luyện tập tự do, hoặc xem thêm video để lưu từ mới nhé!",
+      technicalDetail: `HTTP ${status}: ${backendDetail || "No due items"}`,
+      type: "eligibility",
+      canRetry: false,
+    };
+  }
+
+  // 5. Lỗi điều kiện thẻ (400 - Thẻ chưa đủ điều kiện / chưa đến hạn)
   if (
     status === 400 &&
     (fullRaw.includes("eligible") || fullRaw.includes("between 2 and 50"))
@@ -260,24 +279,19 @@ function SrsQuizContent() {
           .filter(Boolean);
       }
 
-      // Nếu không có cardIds từ URL, lấy danh sách thẻ từ API GET /api/srs/cards
-      if (cardIds.length === 0) {
-        const activeCards = await srsApi.getCards();
-        cardIds = activeCards.map((c) => c.cardId);
-      }
+      // Kiểm tra định dạng GUID hợp lệ: loại bỏ hoàn toàn các ID mẫu hoặc dữ liệu giả lập (mock data)
+      const isGuid = (val: string) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
-      // Đảm bảo cardIds là mảng unique và tối đa 50 từ theo quy định của Backend
-      const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
-      setQuizCardIds(uniqueCardIds);
-
-      if (uniqueCardIds.length < 2) {
+      const invalidMockIds = cardIds.filter((id) => !isGuid(id));
+      if (invalidMockIds.length > 0) {
         setQuizLoadError({
-          title: "Số lượng từ chưa đủ để làm Quiz",
+          title: "Sổ tay chưa có từ vựng đã lưu",
           message:
-            "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+            "Bài thi Quiz trắc nghiệm cần các từ vựng thật đã được lưu trong sổ tay để tạo bộ câu hỏi và các phương án A, B, C, D.",
           suggestion:
-            "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
-          technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+            "Hãy vào khám phá video bài học và bấm 'Lưu vào sổ tay' để thêm từ mới trước khi làm bài Quiz nhé!",
+          technicalDetail: `Phát hiện ID không hợp lệ: ${invalidMockIds.slice(0, 3).join(", ")}${invalidMockIds.length > 3 ? "..." : ""}`,
           type: "eligibility",
           canRetry: false,
         });
@@ -287,34 +301,88 @@ function SrsQuizContent() {
 
       let attempt: QuizAttemptDto;
 
-      try {
-        // Thử tạo bài thi với SrsReview trước
-        attempt = await srsApi.createQuizAttempt({
-          cardIds: uniqueCardIds,
-          attemptMode: "SrsReview",
-          questionFormat: "MC",
-        });
-      } catch (firstErr: any) {
-        const firstErrorDetail =
-          firstErr?.response?.data?.detail || firstErr?.response?.data?.message || "";
-
-        // Nếu Backend báo lỗi thẻ không "eligible" cho SrsReview (do các thẻ chưa đến hạn ôn hôm nay),
-        // tự động fallback sang chế độ Practice để học viên vẫn tạo được đề và luyện tập bình thường
-        if (
-          firstErr?.response?.status === 400 &&
-          firstErrorDetail.toLowerCase().includes("eligible")
-        ) {
-          console.warn(
-            "Thẻ chưa đến hạn SM-2, tự động fallback sang chế độ Practice...",
-            firstErrorDetail
-          );
+      // Trường hợp 1: Không có cardIds cụ thể -> Backend tự động bốc toàn bộ thẻ đến hạn hôm nay (itemIds: null)
+      if (cardIds.length === 0) {
+        try {
           attempt = await srsApi.createQuizAttempt({
-            cardIds: uniqueCardIds,
-            attemptMode: "Practice",
+            itemIds: null,
+            attemptMode: "SrsReview",
             questionFormat: "MC",
           });
-        } else {
-          throw firstErr;
+        } catch (autoErr: any) {
+          const autoDetail = autoErr?.response?.data?.detail || autoErr?.response?.data?.message || "";
+          const autoCode = autoErr?.response?.data?.errorCode || "";
+          if (
+            autoErr?.response?.status === 404 ||
+            autoCode === "SRS.NO_DUE_ITEMS" ||
+            autoDetail.toLowerCase().includes("no due") ||
+            autoDetail.toLowerCase().includes("không có từ vựng")
+          ) {
+            setQuizLoadError({
+              title: "Hôm nay không có từ nào cần ôn tập",
+              message:
+                "Tuyệt vời! Tất cả các từ vựng trong sổ tay của bạn hiện tại đều chưa đến hạn ôn tập.",
+              suggestion:
+                "Bạn có thể quay lại Sổ tay SRS để chọn các từ muốn luyện tập tự do, hoặc xem thêm video để lưu từ mới nhé!",
+              technicalDetail: "SRS.NO_DUE_ITEMS: Không có thẻ đến hạn hôm nay",
+              type: "eligibility",
+              canRetry: false,
+            });
+            setIsLoadingQuiz(false);
+            return;
+          }
+          throw autoErr;
+        }
+      } else {
+        // Trường hợp 2: Người dùng tick chọn các từ vựng cụ thể từ Sổ tay
+        const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
+        setQuizCardIds(uniqueCardIds);
+
+        if (uniqueCardIds.length < 2) {
+          setQuizLoadError({
+            title: "Số lượng từ chưa đủ để làm Quiz",
+            message:
+              "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+            suggestion:
+              "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
+            technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+            type: "eligibility",
+            canRetry: false,
+          });
+          setIsLoadingQuiz(false);
+          return;
+        }
+
+        try {
+          attempt = await srsApi.createQuizAttempt({
+            itemIds: uniqueCardIds,
+            cardIds: uniqueCardIds,
+            attemptMode: "SrsReview",
+            questionFormat: "MC",
+          });
+        } catch (firstErr: any) {
+          const firstErrorDetail =
+            firstErr?.response?.data?.detail || firstErr?.response?.data?.message || "";
+
+          // Nếu Backend báo lỗi thẻ không "eligible" cho SrsReview (do các thẻ chưa đến hạn ôn hôm nay),
+          // tự động fallback sang chế độ CustomPractice để học viên vẫn tạo được đề và luyện tập bình thường
+          if (
+            firstErr?.response?.status === 400 &&
+            (firstErrorDetail.toLowerCase().includes("eligible") || firstErrorDetail.toLowerCase().includes("due"))
+          ) {
+            console.warn(
+              "Thẻ chưa đến hạn SM-2, tự động fallback sang chế độ Practice...",
+              firstErrorDetail
+            );
+            attempt = await srsApi.createQuizAttempt({
+              itemIds: uniqueCardIds,
+              cardIds: uniqueCardIds,
+              attemptMode: "CustomPractice",
+              questionFormat: "MC",
+            });
+          } else {
+            throw firstErr;
+          }
         }
       }
 
@@ -657,8 +725,8 @@ function SrsQuizContent() {
     showConfirmSubmitModal,
   ]);
 
-  // 8. Làm lại bài thi qua API 4 (POST /api/srs/quiz-attempts/{id}/retry)
-  const handleRestart = async () => {
+  // 8. Làm lại bài thi qua API chuẩn (POST /api/srs/quiz-attempts/{id}/retry)
+  const handleRestart = async (retryMode: "All" | "MistakesOnly" = "All") => {
     if (!attemptId) {
       initQuizAttempt();
       return;
@@ -670,7 +738,7 @@ function SrsQuizContent() {
     setShowConfirmSubmitModal(false);
 
     try {
-      const newAttempt = await srsApi.retryQuizAttempt(attemptId);
+      const newAttempt = await srsApi.retryQuizAttempt(attemptId, { retryMode });
       setAttemptId(newAttempt.attemptId);
       const mapped = mapQuizAttemptDtoToQuestions(newAttempt);
       setQuestions(mapped);
@@ -681,6 +749,12 @@ function SrsQuizContent() {
       setSessionResult(null);
     } catch (err: any) {
       console.error("Lỗi khi retry bài Quiz:", err);
+      const errCode = err?.response?.data?.errorCode;
+      if (errCode === "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY") {
+        toast.success("Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại!");
+        setIsLoadingQuiz(false);
+        return;
+      }
       // Fallback nếu không retry được thì tạo bài thi mới
       initQuizAttempt();
     } finally {
@@ -727,7 +801,7 @@ function SrsQuizContent() {
       : isAuth
       ? ShieldAlert
       : isEligibility
-      ? AlertTriangle
+      ? BookOpen
       : AlertCircle;
 
     const iconColorClasses = isTimeout
@@ -736,6 +810,8 @@ function SrsQuizContent() {
       ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
       : isAuth
       ? "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+      : isEligibility
+      ? "bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/60 shadow-2xs"
       : "bg-rose-500/10 text-rose-600 dark:text-rose-400";
 
     return (
@@ -760,12 +836,40 @@ function SrsQuizContent() {
 
         {/* Khung gợi ý xử lý thân thiện */}
         {quizLoadError.suggestion && (
-          <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-left space-y-1">
-            <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Gợi ý xử lý</span>
+          <div
+            className={cn(
+              "p-3.5 rounded-2xl text-left space-y-1 border",
+              isEligibility
+                ? "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-800/60"
+                : "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200/70 dark:border-amber-800/60"
+            )}
+          >
+            <div
+              className={cn(
+                "text-[11px] font-bold flex items-center gap-1.5 uppercase tracking-wider",
+                isEligibility
+                  ? "text-emerald-800 dark:text-emerald-300"
+                  : "text-amber-800 dark:text-amber-300"
+              )}
+            >
+              <Sparkles
+                className={cn(
+                  "w-3.5 h-3.5",
+                  isEligibility
+                    ? "text-[#5B8267] dark:text-emerald-400"
+                    : "text-amber-600 dark:text-amber-400"
+                )}
+              />
+              <span>{isEligibility ? "Gợi ý học tập" : "Gợi ý xử lý"}</span>
             </div>
-            <p className="text-xs text-amber-900/90 dark:text-amber-200 leading-relaxed font-medium">
+            <p
+              className={cn(
+                "text-xs leading-relaxed font-medium",
+                isEligibility
+                  ? "text-emerald-900/90 dark:text-emerald-200"
+                  : "text-amber-900/90 dark:text-amber-200"
+              )}
+            >
               {quizLoadError.suggestion}
             </p>
           </div>
@@ -773,24 +877,45 @@ function SrsQuizContent() {
 
         {/* Các nút hành động */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-          {quizLoadError.canRetry && (
-            <button
-              type="button"
-              onClick={initQuizAttempt}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Thử lại kết nối</span>
-            </button>
-          )}
+          {isEligibility ? (
+            <>
+              <Link
+                href="/video_library"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Khám phá video bài học</span>
+              </Link>
+              <Link
+                href="/srs"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Về Sổ tay SRS</span>
+              </Link>
+            </>
+          ) : (
+            <>
+              {quizLoadError.canRetry && (
+                <button
+                  type="button"
+                  onClick={initQuizAttempt}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Thử lại kết nối</span>
+                </button>
+              )}
 
-          <Link
-            href="/srs"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Về Sổ tay SRS</span>
-          </Link>
+              <Link
+                href="/srs"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Về Sổ tay SRS</span>
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Chi tiết kỹ thuật thu gọn cho lập trình viên */}
@@ -1069,7 +1194,7 @@ function SrsQuizContent() {
       ) : (
         /* 3. Quiz Summary with Score, Ranking & AI Feedback */
         sessionResult && (
-          <QuizSummary result={sessionResult} onRestart={handleRestart} />
+          <QuizSummary result={sessionResult} onRestart={() => handleRestart("All")} onRetryMistakes={() => handleRestart("MistakesOnly")} />
         )
       )}
 

@@ -39,12 +39,13 @@ import {
   ArchiveRestore,
   Trash2,
 } from "lucide-react";
-import { MOCK_SAVED_SRS_WORDS, TABERU_CLIPS } from "@/services/srs-data";
+import { TABERU_CLIPS } from "@/services/srs-data";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
-import { SrsCardDto } from "@/types/srs-api";
+import { SrsCardDto, SrsItemDto } from "@/types/srs-api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 type FilterTab = "all" | "due" | "recent" | "learning" | "weak" | "mastered" | "archived";
@@ -145,13 +146,14 @@ function isWordRecentlySaved(word: SavedSrsWord): boolean {
 
 // Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
 function mapSrsCardToSavedWord(
-  card: SrsCardDto,
+  card: SrsCardDto | SrsItemDto,
   dueCardIds?: Set<string>
 ): SavedSrsWord {
+  const cardId = "id" in card && card.id ? card.id : (card as SrsCardDto).cardId;
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const dueDate = card.dueAt ? new Date(card.dueAt) : now;
-  const isDue = dueCardIds ? dueCardIds.has(card.cardId) : dueDate <= now;
+  const isDue = dueCardIds ? dueCardIds.has(cardId) : dueDate <= now;
 
   // Xác định trạng thái hạn ôn tập
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
@@ -186,21 +188,10 @@ function mapSrsCardToSavedWord(
     videoTitle = TABERU_CLIPS[0].videoTitle;
     timestamp = TABERU_CLIPS[0].timestamp;
     videoThumbnail = TABERU_CLIPS[0].videoThumbnail;
-  } else {
-    const mockMatch = MOCK_SAVED_SRS_WORDS.find(
-      (m) => m.word === card.expression || m.reading === card.reading
-    );
-    if (mockMatch) {
-      videoClips = mockMatch.videoClips;
-      videoCount = mockMatch.videoCount || (mockMatch.videoClips ? mockMatch.videoClips.length : 1);
-      videoTitle = mockMatch.videoTitle;
-      timestamp = mockMatch.timestamp;
-      videoThumbnail = mockMatch.videoThumbnail;
-    }
   }
 
   return {
-    id: card.cardId,
+    id: cardId,
     word: card.expression,
     reading: card.reading,
     romaji: card.reading,
@@ -451,12 +442,6 @@ export default function SrsUnifiedHubPage() {
     if (previewWord.word === "食べる" || previewWord.word.includes("食")) {
       return TABERU_CLIPS;
     }
-    const mockMatch = MOCK_SAVED_SRS_WORDS.find(
-      (m) => m.word === previewWord.word || m.reading === previewWord.reading
-    );
-    if (mockMatch?.videoClips && mockMatch.videoClips.length > 0) {
-      return mockMatch.videoClips;
-    }
     return [
       {
         id: `${previewWord.id}-default`,
@@ -581,8 +566,16 @@ export default function SrsUnifiedHubPage() {
     };
 
     try {
-      const cards = await srsApi.getCards();
-      const rawWords = cards.map((card) => mapSrsCardToSavedWord(card));
+      const items = await srsApi.getItems();
+      const rawWords = items.map((card) => mapSrsCardToSavedWord(card));
+
+      // Tự động đồng bộ các từ đang bị Suspend từ Backend vào danh mục lưu trữ
+      const backendSuspendedIds = items
+        .filter((item) => "status" in item && item.status === "Suspended")
+        .map((item) => ("id" in item && item.id ? item.id : (item as any).cardId));
+      if (backendSuspendedIds.length > 0) {
+        setArchivedCardIds((prev) => Array.from(new Set([...prev, ...backendSuspendedIds])));
+      }
 
       // Lưu trữ daily baseline mốc ban đầu (khi chưa áp dụng ôn tập hôm nay)
       if (typeof window !== "undefined") {
@@ -647,66 +640,20 @@ export default function SrsUnifiedHubPage() {
       }
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
-      setLoadError(
-        err?.response?.data?.message ||
-          err?.message ||
+      // Nếu là lỗi 404 (chưa có từ vựng nào trong kho tài khoản), coi như kho từ đang trống (0 từ)
+      if (err?.response?.status === 404) {
+        setLoadError(null);
+        setWords([]);
+        setSelectedWordIds([]);
+      } else {
+        const errMsg = getApiErrorMessage(
+          err,
           "Không thể tải danh sách thẻ từ vựng từ máy chủ."
-      );
-      // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
-      let fallbackWords = MOCK_SAVED_SRS_WORDS;
-
-      if (typeof window !== "undefined") {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const baselineKey = `srs_daily_baseline_${todayStr}`;
-        if (!localStorage.getItem(baselineKey) && fallbackWords.length > 0) {
-          const baseDueWords = fallbackWords.filter(
-            (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-          );
-          const baseRetention = Math.round(
-            fallbackWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (fallbackWords.length || 1)
-          );
-          const initialBase = {
-            date: todayStr,
-            retention: baseRetention,
-            mastered: fallbackWords.filter((w) => w.dueStatus === "solidified").length,
-            weak: fallbackWords.filter((w) => w.sm2State.retentionScore < 60).length,
-            due: baseDueWords.length,
-            dueCardIds: baseDueWords.map((w) => w.id),
-          };
-          localStorage.setItem(baselineKey, JSON.stringify(initialBase));
-        }
-      }
-
-      if (reviewedCardIds.length > 0) {
-        fallbackWords = fallbackWords.map(applyReviewUpdates);
-        setTodayReviewedCount((prev) => Math.max(prev, reviewedCardIds.length));
-
-        // Lấy danh sách ID các từ thực sự là Cần ôn (DUE) lúc đầu ngày
-        let baseDueIds: string[] = [];
-        try {
-          const rawBase = localStorage.getItem(`srs_daily_baseline_${todayStr}`);
-          if (rawBase) {
-            const parsed = JSON.parse(rawBase);
-            if (Array.isArray(parsed?.dueCardIds)) baseDueIds = parsed.dueCardIds;
-          }
-        } catch {}
-
-        const rawDueIds = fallbackWords
-          .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
-          .map((w) => w.id);
-        const allDueBaselineIds = Array.from(new Set([...baseDueIds, ...rawDueIds]));
-        const dueCompletedIds = reviewedCardIds.filter((id) =>
-          allDueBaselineIds.some((did) => did === id)
         );
-        setTodayDueReviewedCount((prev) => Math.max(prev, dueCompletedIds.length, dailyDueReviewed));
+        setLoadError(errMsg);
+        setWords([]);
+        setSelectedWordIds([]);
       }
-
-      setWords(fallbackWords);
-      const mockDue = fallbackWords.filter(
-        (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-      ).map((w) => w.id);
-      setSelectedWordIds(mockDue.length > 0 ? mockDue : []);
-      setActiveTab(mockDue.length > 0 ? "due" : "all");
     } finally {
       setIsLoading(false);
     }
@@ -977,58 +924,113 @@ export default function SrsUnifiedHubPage() {
     setSelectedWordIds([]);
   }, []);
 
-  // Xử lý lưu trữ hoặc khôi phục (bỏ lưu trữ) các từ đã chọn
-  const handleArchiveSelected = useCallback(() => {
+  // Xử lý lưu trữ (Suspend) hoặc khôi phục (Resume) các từ đã chọn qua API Backend
+  const handleArchiveSelected = useCallback(async () => {
     if (selectedWordIds.length === 0) return;
+    const targetIds = [...selectedWordIds];
 
     if (activeTab === "archived") {
-      // Bỏ lưu trữ (Khôi phục lại danh sách học tập)
-      const nextArchived = archivedCardIds.filter((id) => !selectedWordIds.includes(id));
-      setArchivedCardIds(nextArchived);
+      // 1. Khôi phục lại danh sách học tập (Gọi PATCH /api/srs/items/{id}/resume)
+      const toastId = toast.loading(`Đang khôi phục ${targetIds.length} từ vựng...`);
       try {
-        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-      } catch {}
-      toast.success(`Đã khôi phục ${selectedWordIds.length} từ vựng về lại danh mục học tập!`, {
-        id: "srs-unarchive-success",
-      });
-      setSelectedWordIds([]);
-    } else {
-      // Lưu trữ từ vựng (Ẩn khỏi danh mục học tập và tab Tất cả)
-      const nextArchived = Array.from(new Set([...archivedCardIds, ...selectedWordIds]));
-      setArchivedCardIds(nextArchived);
-      try {
-        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-      } catch {}
-      toast.success(
-        `Đã chuyển ${selectedWordIds.length} từ vựng vào mục Lưu trữ. Bạn có thể xem lại bất kỳ lúc nào ở tab "Lưu trữ".`,
-        {
-          id: "srs-archive-success",
+        const results = await Promise.allSettled(
+          targetIds.map((id) => srsApi.resumeItem(id))
+        );
+        const successCount = results.filter((r) => r.status === "fulfilled").length;
+
+        // Cập nhật state lạc quan (Optimistic Update)
+        const nextArchived = archivedCardIds.filter((id) => !targetIds.includes(id));
+        setArchivedCardIds(nextArchived);
+        try {
+          localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+        } catch {}
+
+        if (successCount > 0) {
+          toast.success(`Đã khôi phục ${successCount}/${targetIds.length} từ vựng về lại lộ trình học tập!`, {
+            id: toastId,
+          });
+        } else {
+          const firstErr = (results[0] as PromiseRejectedResult)?.reason;
+          toast.error(getApiErrorMessage(firstErr, "Không thể khôi phục từ vựng. Vui lòng thử lại!"), {
+            id: toastId,
+          });
         }
-      );
-      setSelectedWordIds([]);
+        setSelectedWordIds([]);
+      } catch (err: any) {
+        toast.error(getApiErrorMessage(err, "Không thể khôi phục từ vựng."), { id: toastId });
+      }
+    } else {
+      // 2. Lưu trữ từ vựng (Gọi PATCH /api/srs/items/{id}/suspend)
+      const toastId = toast.loading(`Đang lưu trữ ${targetIds.length} từ vựng...`);
+      try {
+        const results = await Promise.allSettled(
+          targetIds.map((id) => srsApi.suspendItem(id))
+        );
+        const successCount = results.filter((r) => r.status === "fulfilled").length;
+
+        const nextArchived = Array.from(new Set([...archivedCardIds, ...targetIds]));
+        setArchivedCardIds(nextArchived);
+        try {
+          localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+        } catch {}
+
+        if (successCount > 0) {
+          toast.success(
+            `Đã chuyển ${successCount}/${targetIds.length} từ vựng vào mục Lưu trữ. Không xuất hiện trong bài Quiz nữa.`,
+            { id: toastId }
+          );
+        } else {
+          const firstErr = (results[0] as PromiseRejectedResult)?.reason;
+          toast.error(getApiErrorMessage(firstErr, "Không thể lưu trữ từ vựng. Vui lòng thử lại!"), {
+            id: toastId,
+          });
+        }
+        setSelectedWordIds([]);
+      } catch (err: any) {
+        toast.error(getApiErrorMessage(err, "Không thể lưu trữ từ vựng."), { id: toastId });
+      }
     }
   }, [selectedWordIds, activeTab, archivedCardIds]);
 
-  // Xử lý xác nhận xóa từ vựng đã chọn khỏi sổ tay
-  const handleConfirmDelete = useCallback(() => {
+  // Xử lý xác nhận xóa từ vựng đã chọn khỏi sổ tay (Gọi DELETE /api/srs/items/{id})
+  const handleConfirmDelete = useCallback(async () => {
     if (selectedWordIds.length === 0) return;
+    const targetIds = [...selectedWordIds];
+    const count = targetIds.length;
 
-    const count = selectedWordIds.length;
-    const nextDeleted = Array.from(new Set([...deletedCardIds, ...selectedWordIds]));
-    setDeletedCardIds(nextDeleted);
-    const nextArchived = archivedCardIds.filter((id) => !selectedWordIds.includes(id));
-    setArchivedCardIds(nextArchived);
-
+    const toastId = toast.loading(`Đang xóa ${count} từ vựng...`);
     try {
-      localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
-      localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-    } catch {}
+      const results = await Promise.allSettled(
+        targetIds.map((id) => srsApi.deleteItem(id))
+      );
+      const successCount = results.filter((r) => r.status === "fulfilled").length;
 
-    toast.success(`Đã xóa ${count} từ vựng khỏi sổ tay ôn tập.`, {
-      id: "srs-delete-success",
-    });
-    setSelectedWordIds([]);
-    setConfirmDeleteModal(false);
+      const nextDeleted = Array.from(new Set([...deletedCardIds, ...targetIds]));
+      setDeletedCardIds(nextDeleted);
+      const nextArchived = archivedCardIds.filter((id) => !targetIds.includes(id));
+      setArchivedCardIds(nextArchived);
+
+      try {
+        localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
+        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
+      } catch {}
+
+      if (successCount > 0) {
+        toast.success(`Đã xóa ${successCount}/${count} từ vựng khỏi sổ tay ôn tập.`, {
+          id: toastId,
+        });
+      } else {
+        const firstErr = (results[0] as PromiseRejectedResult)?.reason;
+        toast.error(getApiErrorMessage(firstErr, "Không thể xóa từ vựng. Vui lòng thử lại!"), {
+          id: toastId,
+        });
+      }
+      setSelectedWordIds([]);
+      setConfirmDeleteModal(false);
+    } catch (err: any) {
+      toast.error(getApiErrorMessage(err, "Lỗi khi xóa từ vựng."), { id: toastId });
+      setConfirmDeleteModal(false);
+    }
   }, [selectedWordIds, deletedCardIds, archivedCardIds]);
 
   // Navigate to Flashcards Studio
@@ -1751,7 +1753,57 @@ export default function SrsUnifiedHubPage() {
               </div>
 
               {/* Word Rows List */}
-              {filteredWords.length === 0 ? (
+              {isLoading ? (
+                <div className="space-y-3 py-4">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <div
+                      key={i}
+                      className="h-16 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse border border-slate-200/50 dark:border-slate-800"
+                    />
+                  ))}
+                </div>
+              ) : loadError && words.length === 0 ? (
+                <div className="text-center py-16 bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl space-y-3 p-6">
+                  <div className="w-12 h-12 mx-auto rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center text-rose-500">
+                    <AlertTriangle className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                    Không thể tải dữ liệu từ máy chủ
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    {loadError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={fetchSrsCards}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Thử lại</span>
+                  </button>
+                </div>
+              ) : words.length === 0 ? (
+                <div className="text-center py-20 bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl space-y-4 p-8 max-w-lg mx-auto shadow-2xs">
+                  <div className="w-16 h-16 mx-auto rounded-3xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center text-[#5B8267]">
+                    <BookOpen className="w-8 h-8" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+                      Sổ tay từ vựng của bạn chưa có dữ liệu
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                      Sổ tay SRS của bạn hiện tại đang trống. Khi xem video hoặc học bài, hãy bấm nút <strong>&quot;Lưu vào sổ tay&quot;</strong> để hệ thống tạo thẻ học và lên lịch ôn tập cho bạn nhé!
+                    </p>
+                  </div>
+                  <Link
+                    href="/video_library"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all hover:-translate-y-0.5"
+                  >
+                    <Layers className="w-4 h-4" />
+                    <span>Khám phá video bài học ngay</span>
+                  </Link>
+                </div>
+              ) : filteredWords.length === 0 ? (
                 <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
                   <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                     Không tìm thấy từ vựng nào phù hợp với &quot;{searchQuery}&quot;

@@ -31,6 +31,50 @@ interface ImmersionVideoStudioProps {
   onRate: (grade: SM2Grade) => void;
 }
 
+/**
+ * Helper: Đánh dấu (highlight) từ khóa mục tiêu trong câu Romaji hoặc câu dịch tiếng Việt
+ * tạo sự đồng bộ thẩm mỹ với các ô badge ở dòng tiếng Nhật trên đầu.
+ */
+function renderHighlightedText(
+  fullText: string,
+  searchPhrases: string[],
+  extraHighlightClass?: string
+): React.ReactNode {
+  if (!fullText) return fullText;
+
+  const validPhrases = searchPhrases
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2)
+    .sort((a, b) => b.length - a.length);
+
+  if (validPhrases.length === 0) return fullText;
+
+  const escaped = validPhrases.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const regex = new RegExp(`(${escaped.join("|")})`, "gi");
+
+  const parts = fullText.split(regex);
+  if (parts.length <= 1) return fullText;
+
+  return parts.map((part, idx) => {
+    const isMatch = validPhrases.some(
+      (phrase) => phrase.toLowerCase() === part.toLowerCase()
+    );
+    if (isMatch) {
+      return (
+        <span
+          key={idx}
+          className={`inline-flex items-center px-1.5 py-0.5 rounded-md border border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold mx-0.5 align-middle ${
+            extraHighlightClass || ""
+          }`}
+        >
+          {part}
+        </span>
+      );
+    }
+    return part;
+  });
+}
+
 export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   card,
   currentIndex,
@@ -79,6 +123,52 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const activeClip = useMemo(() => {
     return clips[selectedClipIndex] || clips[0];
   }, [clips, selectedClipIndex]);
+
+  // Danh sách các từ khóa mục tiêu để đánh dấu trong câu Romaji
+  const romajiCandidates = useMemo(() => {
+    const set = new Set<string>();
+    if (card.romaji) {
+      set.add(card.romaji.trim());
+      const parts = card.romaji.split(/[-–—/]/);
+      parts.forEach((p) => {
+        if (p.trim().length >= 3) set.add(p.trim());
+      });
+      if (card.romaji.toLowerCase().endsWith("eru") || card.romaji.toLowerCase().endsWith("iru")) {
+        set.add(card.romaji.slice(0, -2).trim());
+      } else if (card.romaji.toLowerCase().endsWith("u")) {
+        set.add(card.romaji.slice(0, -1).trim());
+      }
+    }
+    return Array.from(set).filter((s) => s.length >= 2).sort((a, b) => b.length - a.length);
+  }, [card.romaji]);
+
+  // Danh sách các cụm từ nghĩa mục tiêu để đánh dấu trong câu dịch tiếng Việt
+  const viCandidates = useMemo(() => {
+    const set = new Set<string>();
+    if (card.meaning) {
+      set.add(card.meaning.trim());
+      const noParens = card.meaning.replace(/\([^)]*\)/g, "").trim();
+      if (noParens) set.add(noParens);
+
+      const parts = card.meaning.split(/[;,/]/);
+      parts.forEach((part) => {
+        const cleaned = part.replace(/\([^)]*\)/g, "").trim();
+        if (cleaned.length >= 2) {
+          set.add(cleaned);
+        }
+        const words = cleaned.split(/\s+/);
+        if (words.length > 1) {
+          for (let i = 0; i < words.length; i++) {
+            for (let j = i + 2; j <= words.length; j++) {
+              const sub = words.slice(i, j).join(" ").trim();
+              if (sub.length >= 3) set.add(sub);
+            }
+          }
+        }
+      });
+    }
+    return Array.from(set).filter((s) => s.length >= 2).sort((a, b) => b.length - a.length);
+  }, [card.meaning]);
 
   // Play audio using Web Speech API
   const speakJapanese = (text: string) => {
@@ -358,14 +448,14 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
 
         {/* Romaji */}
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
-          {activeClip.sentenceRomaji}
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono leading-relaxed">
+          {renderHighlightedText(activeClip.sentenceRomaji, romajiCandidates)}
         </p>
 
         {/* Translation */}
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic">
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic leading-relaxed">
           <span className="font-bold text-slate-400 mr-1.5 not-italic">文</span>
-          "{activeClip.sentenceVi}"
+          &ldquo;{renderHighlightedText(activeClip.sentenceVi, viCandidates, "not-italic")}&rdquo;
         </p>
 
         {/* Action Buttons */}
