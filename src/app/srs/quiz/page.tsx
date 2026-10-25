@@ -158,7 +158,26 @@ function parseQuizApiError(err: any): ParsedQuizError {
     };
   }
 
-  // 4. Lỗi điều kiện thẻ (400 - Thẻ chưa đủ điều kiện / chưa đến hạn)
+  // 4. Lỗi không có thẻ đến hạn hôm nay (404 / NO_DUE_ITEMS)
+  if (
+    status === 404 ||
+    fullRaw.includes("no_due_items") ||
+    fullRaw.includes("no due") ||
+    fullRaw.includes("không có từ vựng")
+  ) {
+    return {
+      title: "Hôm nay không có từ nào cần ôn tập",
+      message:
+        "Tuyệt vời! Tất cả các từ vựng trong sổ tay của bạn hiện tại đều chưa đến hạn ôn tập hôm nay.",
+      suggestion:
+        "Bạn có thể quay lại Sổ tay SRS để chọn các từ muốn luyện tập tự do, hoặc xem thêm video để lưu từ mới nhé!",
+      technicalDetail: `HTTP ${status}: ${backendDetail || "No due items"}`,
+      type: "eligibility",
+      canRetry: false,
+    };
+  }
+
+  // 5. Lỗi điều kiện thẻ (400 - Thẻ chưa đủ điều kiện / chưa đến hạn)
   if (
     status === 400 &&
     (fullRaw.includes("eligible") || fullRaw.includes("between 2 and 50"))
@@ -260,24 +279,19 @@ function SrsQuizContent() {
           .filter(Boolean);
       }
 
-      // Nếu không có cardIds từ URL, lấy danh sách thẻ từ API GET /api/srs/cards
-      if (cardIds.length === 0) {
-        const activeCards = await srsApi.getCards();
-        cardIds = activeCards.map((c) => c.cardId);
-      }
+      // Kiểm tra định dạng GUID hợp lệ: loại bỏ hoàn toàn các ID mẫu hoặc dữ liệu giả lập (mock data)
+      const isGuid = (val: string) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
-      // Đảm bảo cardIds là mảng unique và tối đa 50 từ theo quy định của Backend
-      const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
-      setQuizCardIds(uniqueCardIds);
-
-      if (uniqueCardIds.length < 2) {
+      const invalidMockIds = cardIds.filter((id) => !isGuid(id));
+      if (invalidMockIds.length > 0) {
         setQuizLoadError({
-          title: "Số lượng từ chưa đủ để làm Quiz",
+          title: "Dữ liệu mẫu không hợp lệ",
           message:
-            "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+            "Hệ thống chỉ tạo bài Quiz từ các từ vựng THẬT trong cơ sở dữ liệu tài khoản của bạn. Các mã mẫu cũ (Mock data) không được chấp nhận.",
           suggestion:
-            "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
-          technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+            "Vui lòng quay lại Sổ tay SRS hoặc xem video để lưu từ vựng thật vào sổ tay trước khi làm bài thi trắc nghiệm nhé!",
+          technicalDetail: `Phát hiện ID không hợp lệ: ${invalidMockIds.slice(0, 3).join(", ")}${invalidMockIds.length > 3 ? "..." : ""}`,
           type: "eligibility",
           canRetry: false,
         });
@@ -287,36 +301,88 @@ function SrsQuizContent() {
 
       let attempt: QuizAttemptDto;
 
-      try {
-        // Thử tạo bài thi với SrsReview trước
-        attempt = await srsApi.createQuizAttempt({
-          itemIds: uniqueCardIds,
-          cardIds: uniqueCardIds,
-          attemptMode: "SrsReview",
-          questionFormat: "MC",
-        });
-      } catch (firstErr: any) {
-        const firstErrorDetail =
-          firstErr?.response?.data?.detail || firstErr?.response?.data?.message || "";
+      // Trường hợp 1: Không có cardIds cụ thể -> Backend tự động bốc toàn bộ thẻ đến hạn hôm nay (itemIds: null)
+      if (cardIds.length === 0) {
+        try {
+          attempt = await srsApi.createQuizAttempt({
+            itemIds: null,
+            attemptMode: "SrsReview",
+            questionFormat: "MC",
+          });
+        } catch (autoErr: any) {
+          const autoDetail = autoErr?.response?.data?.detail || autoErr?.response?.data?.message || "";
+          const autoCode = autoErr?.response?.data?.errorCode || "";
+          if (
+            autoErr?.response?.status === 404 ||
+            autoCode === "SRS.NO_DUE_ITEMS" ||
+            autoDetail.toLowerCase().includes("no due") ||
+            autoDetail.toLowerCase().includes("không có từ vựng")
+          ) {
+            setQuizLoadError({
+              title: "Hôm nay không có từ nào cần ôn tập",
+              message:
+                "Tuyệt vời! Tất cả các từ vựng trong sổ tay của bạn hiện tại đều chưa đến hạn ôn tập.",
+              suggestion:
+                "Bạn có thể quay lại Sổ tay SRS để chọn các từ muốn luyện tập tự do, hoặc xem thêm video để lưu từ mới nhé!",
+              technicalDetail: "SRS.NO_DUE_ITEMS: Không có thẻ đến hạn hôm nay",
+              type: "eligibility",
+              canRetry: false,
+            });
+            setIsLoadingQuiz(false);
+            return;
+          }
+          throw autoErr;
+        }
+      } else {
+        // Trường hợp 2: Người dùng tick chọn các từ vựng cụ thể từ Sổ tay
+        const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
+        setQuizCardIds(uniqueCardIds);
 
-        // Nếu Backend báo lỗi thẻ không "eligible" cho SrsReview (do các thẻ chưa đến hạn ôn hôm nay),
-        // tự động fallback sang chế độ Practice để học viên vẫn tạo được đề và luyện tập bình thường
-        if (
-          firstErr?.response?.status === 400 &&
-          firstErrorDetail.toLowerCase().includes("eligible")
-        ) {
-          console.warn(
-            "Thẻ chưa đến hạn SM-2, tự động fallback sang chế độ Practice...",
-            firstErrorDetail
-          );
+        if (uniqueCardIds.length < 2) {
+          setQuizLoadError({
+            title: "Số lượng từ chưa đủ để làm Quiz",
+            message:
+              "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+            suggestion:
+              "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
+            technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+            type: "eligibility",
+            canRetry: false,
+          });
+          setIsLoadingQuiz(false);
+          return;
+        }
+
+        try {
           attempt = await srsApi.createQuizAttempt({
             itemIds: uniqueCardIds,
             cardIds: uniqueCardIds,
-            attemptMode: "CustomPractice",
+            attemptMode: "SrsReview",
             questionFormat: "MC",
           });
-        } else {
-          throw firstErr;
+        } catch (firstErr: any) {
+          const firstErrorDetail =
+            firstErr?.response?.data?.detail || firstErr?.response?.data?.message || "";
+
+          // Nếu Backend báo lỗi thẻ không "eligible" cho SrsReview (do các thẻ chưa đến hạn ôn hôm nay),
+          // tự động fallback sang chế độ CustomPractice để học viên vẫn tạo được đề và luyện tập bình thường
+          if (
+            firstErr?.response?.status === 400 &&
+            (firstErrorDetail.toLowerCase().includes("eligible") || firstErrorDetail.toLowerCase().includes("due"))
+          ) {
+            console.warn(
+              "Thẻ chưa đến hạn SM-2, tự động fallback sang chế độ Practice...",
+              firstErrorDetail
+            );
+            attempt = await srsApi.createQuizAttempt({
+              itemIds: uniqueCardIds,
+              cardIds: uniqueCardIds,
+              attemptMode: "CustomPractice",
+              questionFormat: "MC",
+            });
+          } else {
+            throw firstErr;
+          }
         }
       }
 

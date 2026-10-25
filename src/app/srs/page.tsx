@@ -39,7 +39,7 @@ import {
   ArchiveRestore,
   Trash2,
 } from "lucide-react";
-import { MOCK_SAVED_SRS_WORDS, TABERU_CLIPS } from "@/services/srs-data";
+import { TABERU_CLIPS } from "@/services/srs-data";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
@@ -188,17 +188,6 @@ function mapSrsCardToSavedWord(
     videoTitle = TABERU_CLIPS[0].videoTitle;
     timestamp = TABERU_CLIPS[0].timestamp;
     videoThumbnail = TABERU_CLIPS[0].videoThumbnail;
-  } else {
-    const mockMatch = MOCK_SAVED_SRS_WORDS.find(
-      (m) => m.word === card.expression || m.reading === card.reading
-    );
-    if (mockMatch) {
-      videoClips = mockMatch.videoClips;
-      videoCount = mockMatch.videoCount || (mockMatch.videoClips ? mockMatch.videoClips.length : 1);
-      videoTitle = mockMatch.videoTitle;
-      timestamp = mockMatch.timestamp;
-      videoThumbnail = mockMatch.videoThumbnail;
-    }
   }
 
   return {
@@ -453,12 +442,6 @@ export default function SrsUnifiedHubPage() {
     if (previewWord.word === "食べる" || previewWord.word.includes("食")) {
       return TABERU_CLIPS;
     }
-    const mockMatch = MOCK_SAVED_SRS_WORDS.find(
-      (m) => m.word === previewWord.word || m.reading === previewWord.reading
-    );
-    if (mockMatch?.videoClips && mockMatch.videoClips.length > 0) {
-      return mockMatch.videoClips;
-    }
     return [
       {
         id: `${previewWord.id}-default`,
@@ -657,66 +640,13 @@ export default function SrsUnifiedHubPage() {
       }
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
-      setLoadError(
-        err?.response?.data?.message ||
-          err?.message ||
-          "Không thể tải danh sách thẻ từ vựng từ máy chủ."
+      const errMsg = getApiErrorMessage(
+        err,
+        "Không thể tải danh sách thẻ từ vựng từ máy chủ."
       );
-      // Fallback về mock data nếu xảy ra lỗi (ví dụ chưa đăng nhập hoặc BE chưa có dữ liệu) để tránh vỡ giao diện
-      let fallbackWords = MOCK_SAVED_SRS_WORDS;
-
-      if (typeof window !== "undefined") {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const baselineKey = `srs_daily_baseline_${todayStr}`;
-        if (!localStorage.getItem(baselineKey) && fallbackWords.length > 0) {
-          const baseDueWords = fallbackWords.filter(
-            (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-          );
-          const baseRetention = Math.round(
-            fallbackWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (fallbackWords.length || 1)
-          );
-          const initialBase = {
-            date: todayStr,
-            retention: baseRetention,
-            mastered: fallbackWords.filter((w) => w.dueStatus === "solidified").length,
-            weak: fallbackWords.filter((w) => w.sm2State.retentionScore < 60).length,
-            due: baseDueWords.length,
-            dueCardIds: baseDueWords.map((w) => w.id),
-          };
-          localStorage.setItem(baselineKey, JSON.stringify(initialBase));
-        }
-      }
-
-      if (reviewedCardIds.length > 0) {
-        fallbackWords = fallbackWords.map(applyReviewUpdates);
-        setTodayReviewedCount((prev) => Math.max(prev, reviewedCardIds.length));
-
-        // Lấy danh sách ID các từ thực sự là Cần ôn (DUE) lúc đầu ngày
-        let baseDueIds: string[] = [];
-        try {
-          const rawBase = localStorage.getItem(`srs_daily_baseline_${todayStr}`);
-          if (rawBase) {
-            const parsed = JSON.parse(rawBase);
-            if (Array.isArray(parsed?.dueCardIds)) baseDueIds = parsed.dueCardIds;
-          }
-        } catch {}
-
-        const rawDueIds = fallbackWords
-          .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
-          .map((w) => w.id);
-        const allDueBaselineIds = Array.from(new Set([...baseDueIds, ...rawDueIds]));
-        const dueCompletedIds = reviewedCardIds.filter((id) =>
-          allDueBaselineIds.some((did) => did === id)
-        );
-        setTodayDueReviewedCount((prev) => Math.max(prev, dueCompletedIds.length, dailyDueReviewed));
-      }
-
-      setWords(fallbackWords);
-      const mockDue = fallbackWords.filter(
-        (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
-      ).map((w) => w.id);
-      setSelectedWordIds(mockDue.length > 0 ? mockDue : []);
-      setActiveTab(mockDue.length > 0 ? "due" : "all");
+      setLoadError(errMsg);
+      setWords([]);
+      setSelectedWordIds([]);
     } finally {
       setIsLoading(false);
     }
@@ -1816,7 +1746,55 @@ export default function SrsUnifiedHubPage() {
               </div>
 
               {/* Word Rows List */}
-              {filteredWords.length === 0 ? (
+              {isLoading ? (
+                <div className="space-y-3 py-4">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <div
+                      key={i}
+                      className="h-16 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse border border-slate-200/50 dark:border-slate-800"
+                    />
+                  ))}
+                </div>
+              ) : loadError && words.length === 0 ? (
+                <div className="text-center py-16 bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl space-y-3 p-6">
+                  <div className="w-12 h-12 mx-auto rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center text-rose-500">
+                    <AlertTriangle className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                    Không thể tải dữ liệu từ máy chủ
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    {loadError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={fetchSrsCards}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Thử lại</span>
+                  </button>
+                </div>
+              ) : words.length === 0 ? (
+                <div className="text-center py-16 bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl space-y-3 p-6">
+                  <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-[#5B8267]">
+                    <BookOpen className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                    Sổ tay từ vựng của bạn chưa có dữ liệu
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    Khi xem video hoặc học bài, hãy bấm nút <strong>&quot;Lưu vào sổ tay&quot;</strong> để hệ thống SRS lên lịch nhắc bạn ôn tập mỗi ngày.
+                  </p>
+                  <Link
+                    href="/video_library"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] transition-colors shadow-2xs"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Khám phá video bài học</span>
+                  </Link>
+                </div>
+              ) : filteredWords.length === 0 ? (
                 <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
                   <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                     Không tìm thấy từ vựng nào phù hợp với &quot;{searchQuery}&quot;
