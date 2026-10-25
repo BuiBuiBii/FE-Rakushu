@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Clock,
   Languages,
@@ -23,6 +23,11 @@ import {
   Layers,
   Tag,
   Network,
+  Search,
+  Loader2,
+  BookOpen,
+  Highlighter,
+  MousePointerClick,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -41,6 +46,9 @@ import {
 } from "@/services/kuromoji-service";
 import { TranscriptBunsetsu, TranscriptItem, TranscriptLearningUnit } from "@/types/curator-transcript";
 import { BunsetsuInspectorModal } from "./bunsetsu-inspector-modal";
+import { knowledgeUnitApi, knowledgeMeaningApi, learningUnitApi } from "@/api";
+import { KnowledgeUnitDto } from "@/types/knowledge-unit";
+import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
 
 // ── Schema Helpers for Curator mock-transcripts Learning Unit ────────────────
 export function getLuExpression(u: TranscriptLearningUnit): string {
@@ -167,6 +175,7 @@ export interface TokenOverlapError {
 }
 
 interface CueWorkflowStepperProps {
+  videoId?: string;
   cue: SubtitleCue;
   cueIndex: number;
   totalCues: number;
@@ -181,6 +190,7 @@ interface CueWorkflowStepperProps {
 }
 
 export function CueWorkflowStepper({
+  videoId,
   cue,
   cueIndex,
   totalCues,
@@ -231,15 +241,26 @@ export function CueWorkflowStepper({
     return [];
   });
 
-  // State for adding a new Learning Unit
+  // State for adding a new Learning Unit via Knowledge Unit selection & Token Range
   const [isAddingLu, setIsAddingLu] = useState<boolean>(false);
-  const [newLuSurface, setNewLuSurface] = useState<string>("");
-  const [newLuReading, setNewLuReading] = useState<string>("");
-  const [newLuMeaning, setNewLuMeaning] = useState<string>("");
-  const [newLuJapaneseMeaning, setNewLuJapaneseMeaning] = useState<string>("");
-  const [newLuType, setNewLuType] = useState<string>("Word"); // Word, Terminology, Collocation, Grammar, ProperNoun
-  const [newLuJlpt, setNewLuJlpt] = useState<string>("N3");
-  const [newLuCollection, setNewLuCollection] = useState<string>("Business Domain");
+  const [kuSearchTerm, setKuSearchTerm] = useState<string>("");
+  const [kuList, setKuList] = useState<KnowledgeUnitDto[]>([]);
+  const [isLoadingKu, setIsLoadingKu] = useState<boolean>(false);
+  const [selectedKu, setSelectedKu] = useState<KnowledgeUnitDto | null>(null);
+  const [meaningsList, setMeaningsList] = useState<KnowledgeMeaningDto[]>([]);
+  const [isLoadingMeanings, setIsLoadingMeanings] = useState<boolean>(false);
+  const [selectedMeaningId, setSelectedMeaningId] = useState<string | null>(null);
+  const [isSubmittingLu, setIsSubmittingLu] = useState<boolean>(false);
+  const [addLuError, setAddLuError] = useState<string | null>(null);
+
+  // Character-level text highlight & Token range states
+  const [selectedCharStart, setSelectedCharStart] = useState<number>(0);
+  const [selectedCharEnd, setSelectedCharEnd] = useState<number>(0);
+  const [selectedStartIndex, setSelectedStartIndex] = useState<number>(0);
+  const [selectedEndIndex, setSelectedEndIndex] = useState<number>(0);
+  const isDraggingChar = useRef<boolean>(false);
+  const dragStartChar = useRef<number>(0);
+  const textHighlightContainerRef = useRef<HTMLDivElement>(null);
 
   // Sync state if cue prop changes
   useEffect(() => {
@@ -269,6 +290,312 @@ export function CueWorkflowStepper({
     () => STEPS.findIndex((s) => s.id === currentStep),
     [currentStep]
   );
+
+  // All tokens flattened from bunsetsuList or transcriptItems
+  const allTokens: Token[] = useMemo(() => {
+    const fromBunsetsu = bunsetsuList.flatMap((b) => b.tokens);
+    if (fromBunsetsu.length > 0) return fromBunsetsu;
+    if (transcriptItems && transcriptItems.length > 0) {
+      return transcriptItems.map((item) => ({
+        surface: item.text || "",
+        furigana: item.text || "",
+        upos: "NOUN",
+        pos: "Từ tố",
+      }));
+    }
+    return [
+      {
+        surface: japaneseText || "Nội dung câu",
+        furigana: japaneseText || "",
+        upos: "NOUN",
+        pos: "Từ tố",
+      },
+    ];
+  }, [bunsetsuList, transcriptItems, japaneseText]);
+
+  const totalTokens = allTokens.length;
+
+  // Selected highlighted substring in japaneseText
+  const selectedHighlightedText = useMemo(() => {
+    const text = japaneseText || "";
+    if (selectedCharEnd <= selectedCharStart) return "";
+    return text.slice(selectedCharStart, selectedCharEnd);
+  }, [japaneseText, selectedCharStart, selectedCharEnd]);
+
+  // Fetch active knowledge units when add panel is open
+  useEffect(() => {
+    if (!isAddingLu) return;
+    let isMounted = true;
+    setIsLoadingKu(true);
+    setAddLuError(null);
+
+    const timer = setTimeout(() => {
+      knowledgeUnitApi
+        .getKnowledgeUnits({
+          active: "true",
+          searchTerm: kuSearchTerm.trim() || undefined,
+          pageSize: 20,
+        })
+        .then((res) => {
+          if (!isMounted) return;
+          setKuList(res?.items || []);
+        })
+        .catch((err) => {
+          if (!isMounted) return;
+          console.warn("Lỗi khi tải danh sách Knowledge Units:", err);
+          setKuList([]);
+        })
+        .finally(() => {
+          if (isMounted) setIsLoadingKu(false);
+        });
+    }, 250);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [isAddingLu, kuSearchTerm]);
+
+  // Fetch meanings when a Knowledge Unit is selected
+  useEffect(() => {
+    if (!selectedKu) {
+      setMeaningsList([]);
+      setSelectedMeaningId(null);
+      return;
+    }
+    let isMounted = true;
+    setIsLoadingMeanings(true);
+    knowledgeMeaningApi
+      .getKnowledgeMeanings({ knowledgeUnitId: selectedKu.id })
+      .then((res) => {
+        if (!isMounted) return;
+        const list = Array.isArray(res) ? res : [];
+        setMeaningsList(list);
+        if (list.length > 0) {
+          setSelectedMeaningId(list[0].id);
+        } else {
+          setSelectedMeaningId(null);
+        }
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        console.warn("Lỗi khi tải danh sách meanings:", err);
+        setMeaningsList([]);
+        setSelectedMeaningId(null);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingMeanings(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedKu]);
+
+  // Map token boundaries to character offsets in japaneseText
+  const tokenOffsets = useMemo(() => {
+    const offsets: { tokenIndex: number; charStart: number; charEnd: number; surface: string }[] = [];
+    let currentPos = 0;
+    const text = japaneseText || "";
+
+    for (let i = 0; i < allTokens.length; i++) {
+      const surface = allTokens[i].surface || "";
+      if (!surface) continue;
+
+      const foundIdx = text.indexOf(surface, currentPos);
+      if (foundIdx !== -1) {
+        offsets.push({
+          tokenIndex: i,
+          charStart: foundIdx,
+          charEnd: foundIdx + surface.length,
+          surface,
+        });
+        currentPos = foundIdx + surface.length;
+      } else {
+        offsets.push({
+          tokenIndex: i,
+          charStart: currentPos,
+          charEnd: currentPos + surface.length,
+          surface,
+        });
+        currentPos += surface.length;
+      }
+    }
+    return offsets;
+  }, [allTokens, japaneseText]);
+
+  // Helper mapping character range [charStart, charEnd] -> [startTokenIndex, endTokenIndex]
+  const mapCharRangeToTokenRange = (
+    cStart: number,
+    cEnd: number,
+    offsets: { tokenIndex: number; charStart: number; charEnd: number; surface: string }[]
+  ): { startTokenIndex: number; endTokenIndex: number } => {
+    if (offsets.length === 0) return { startTokenIndex: 0, endTokenIndex: 0 };
+
+    let startTok = offsets[0].tokenIndex;
+    for (let i = 0; i < offsets.length; i++) {
+      if (cStart >= offsets[i].charStart && cStart < offsets[i].charEnd) {
+        startTok = offsets[i].tokenIndex;
+        break;
+      }
+      if (offsets[i].charStart > cStart) {
+        startTok = offsets[i].tokenIndex;
+        break;
+      }
+    }
+
+    const lastCharIdx = Math.max(cStart, cEnd - 1);
+    let endTok = offsets[offsets.length - 1].tokenIndex;
+    for (let i = offsets.length - 1; i >= 0; i--) {
+      if (lastCharIdx >= offsets[i].charStart && lastCharIdx < offsets[i].charEnd) {
+        endTok = offsets[i].tokenIndex;
+        break;
+      }
+      if (offsets[i].charEnd <= lastCharIdx) {
+        endTok = offsets[i].tokenIndex;
+        break;
+      }
+    }
+
+    if (startTok > endTok) {
+      endTok = startTok;
+    }
+
+    return { startTokenIndex: startTok, endTokenIndex: endTok };
+  };
+
+  // Helper applying character selection and synchronizing tokens + search term
+  const applyCharacterSelection = (start: number, end: number) => {
+    const text = japaneseText || "";
+    if (!text) return;
+    const clampedStart = Math.max(0, Math.min(start, text.length));
+    const clampedEnd = Math.max(clampedStart, Math.min(end, text.length));
+
+    if (clampedStart === clampedEnd) return;
+
+    setSelectedCharStart(clampedStart);
+    setSelectedCharEnd(clampedEnd);
+
+    const selectedSub = text.slice(clampedStart, clampedEnd).trim();
+    if (selectedSub) {
+      setKuSearchTerm(selectedSub);
+    }
+
+    const { startTokenIndex: sTok, endTokenIndex: eTok } = mapCharRangeToTokenRange(
+      clampedStart,
+      clampedEnd,
+      tokenOffsets
+    );
+    setSelectedStartIndex(sTok);
+    setSelectedEndIndex(eTok);
+  };
+
+  // Khi chọn một Đơn vị tri thức, tự động phát hiện số lượng token tương ứng để set vị trí chính xác
+  const handleSelectKu = (ku: KnowledgeUnitDto) => {
+    setSelectedKu(ku);
+    const expr = (ku.expression || "").trim();
+    if (!expr) return;
+
+    const text = japaneseText || "";
+    // 1. Tìm vị trí khớp bắt đầu từ hoặc gần selectedCharStart hiện tại
+    let foundIdx = text.indexOf(expr, selectedCharStart);
+    if (foundIdx === -1) {
+      foundIdx = text.indexOf(expr);
+    }
+
+    if (foundIdx !== -1) {
+      applyCharacterSelection(foundIdx, foundIdx + expr.length);
+    } else {
+      // 2. Nếu không tìm thấy chính xác trong chuỗi ký tự, tìm qua token surfaces
+      for (let s = 0; s < tokenOffsets.length; s++) {
+        let acc = "";
+        for (let e = s; e < tokenOffsets.length; e++) {
+          acc += tokenOffsets[e].surface || "";
+          if (acc === expr) {
+            applyCharacterSelection(tokenOffsets[s].charStart, tokenOffsets[e].charEnd);
+            return;
+          }
+        }
+      }
+    }
+  };
+
+  // Global mouseup để kết thúc kéo chuột
+  useEffect(() => {
+    const handleGlobalMouseUp = () => {
+      isDraggingChar.current = false;
+    };
+    window.addEventListener("mouseup", handleGlobalMouseUp);
+    return () => {
+      window.removeEventListener("mouseup", handleGlobalMouseUp);
+    };
+  }, []);
+
+  // Xử lý bôi đen văn bản bằng chuột theo chuẩn browser selection
+  const handleMouseUpSelection = () => {
+    isDraggingChar.current = false;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+
+    const range = sel.getRangeAt(0);
+    const container = textHighlightContainerRef.current;
+    if (!container || !container.contains(range.commonAncestorContainer)) return;
+
+    try {
+      const preRange = range.cloneRange();
+      preRange.selectNodeContents(container);
+      preRange.setEnd(range.startContainer, range.startOffset);
+      const rawStart = preRange.toString().length;
+      const rawEnd = rawStart + range.toString().length;
+
+      if (rawEnd > rawStart) {
+        applyCharacterSelection(rawStart, rawEnd);
+      }
+    } catch {
+      const selText = sel.toString().trim();
+      if (selText) {
+        const text = japaneseText || "";
+        const idx = text.indexOf(selText);
+        if (idx !== -1) {
+          applyCharacterSelection(idx, idx + selText.length);
+        }
+      }
+    }
+  };
+
+  const handleCharMouseDown = (charIdx: number) => {
+    isDraggingChar.current = true;
+    dragStartChar.current = charIdx;
+    applyCharacterSelection(charIdx, charIdx + 1);
+  };
+
+  const handleCharMouseEnter = (charIdx: number) => {
+    if (!isDraggingChar.current) return;
+    const start = Math.min(dragStartChar.current, charIdx);
+    const end = Math.max(dragStartChar.current, charIdx) + 1;
+    applyCharacterSelection(start, end);
+  };
+
+  const handleCharMouseUp = (charIdx: number) => {
+    if (isDraggingChar.current) {
+      const start = Math.min(dragStartChar.current, charIdx);
+      const end = Math.max(dragStartChar.current, charIdx) + 1;
+      applyCharacterSelection(start, end);
+      isDraggingChar.current = false;
+    }
+  };
+
+  // Khởi tạo vị trí highlight ký tự ban đầu khi mở panel thêm đơn vị học tập
+  useEffect(() => {
+    if (isAddingLu && japaneseText && selectedCharStart === 0 && selectedCharEnd === 0) {
+      if (tokenOffsets.length > 0) {
+        const first = tokenOffsets[0];
+        applyCharacterSelection(first.charStart, first.charEnd);
+      } else {
+        applyCharacterSelection(0, Math.min(2, japaneseText.length));
+      }
+    }
+  }, [isAddingLu, japaneseText, tokenOffsets]);
 
   const durationSec = useMemo(
     () => Math.max(0, endTime - startTime),
@@ -425,57 +752,79 @@ export function CueWorkflowStepper({
     }
   };
 
-  // ── Step 5 Learning Unit CRUD Helpers (Curator mock-transcripts schema) ───
-  const handleAddLearningUnit = () => {
-    if (!newLuSurface.trim()) return;
-    const nowId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const newUnit: TranscriptLearningUnit = {
-      id: `lu-${nowId}`,
-      knowledgeUnit: {
-        id: `ku-${nowId}`,
-        knowledgeType: newLuType,
-        sourceType: "Defined",
-        proficiencyLevel: newLuJlpt,
-        expression: newLuSurface.trim(),
-        reading: newLuReading.trim() || newLuSurface.trim(),
-        audioKey: null,
-        isActive: true,
-        knowledgeCollection: {
-          id: `kc-${nowId}`,
-          scope: newLuCollection.includes("Domain") ? "Domain" : "General",
-          type: "Mixed",
-          name: newLuCollection,
-          description: `Bộ sưu tập ${newLuCollection}`,
+  // ── Step 5 Learning Unit CRUD Helpers (POST API) ───
+  const handleAddLearningUnit = async () => {
+    if (!selectedMeaningId || !selectedKu) return;
+    setIsSubmittingLu(true);
+    setAddLuError(null);
+
+    const targetMeaning = meaningsList.find((m) => m.id === selectedMeaningId);
+
+    const maxTokenIdx = Math.max(0, totalTokens - 1);
+    const safeStartIndex = Math.min(Math.max(0, selectedStartIndex), maxTokenIdx);
+    const safeEndIndex = Math.min(Math.max(safeStartIndex, selectedEndIndex), maxTokenIdx);
+
+    try {
+      if (videoId && cue.id) {
+        await learningUnitApi.addSegmentLearningUnit(videoId, cue.id, {
+          knowledgeMeaningId: selectedMeaningId,
+          startTokenIndex: safeStartIndex,
+          endTokenIndex: safeEndIndex,
+        });
+      }
+
+      const newUnit: TranscriptLearningUnit = {
+        id: `lu-${Date.now()}`,
+        knowledgeUnit: {
+          id: selectedKu.id,
+          expression: selectedKu.expression || "",
+          reading: selectedKu.reading || "",
+          knowledgeType: selectedKu.knowledgeType,
+          proficiencyLevel: selectedKu.proficiencyLevelId || "N3",
+          sourceType: selectedKu.sourceType,
+          isActive: true,
         },
-      },
-      knowledgeMeaning: {
-        id: `km-${nowId}`,
-        sortOrder: 1,
-        meaning: newLuMeaning.trim() || "Chưa có nghĩa",
-        japaneseMeaning: newLuJapaneseMeaning.trim() || undefined,
-        description: undefined,
-        alternativeMeaningCount: 1,
-        alternativeMeanings: [],
-      },
-      detectionMethod: "CuratorManual",
-      confidence: 1,
-      isReviewed: true,
-      isApproved: true,
-      tokenSurface: newLuSurface.trim(),
-      expression: newLuSurface.trim(),
-      reading: newLuReading.trim() || newLuSurface.trim(),
-      meaningVi: newLuMeaning.trim() || "Chưa có nghĩa",
-      meaning: newLuMeaning.trim() || "Chưa có nghĩa",
-      jlptLevel: newLuJlpt,
-      type: newLuType,
-      collection: newLuCollection,
-    };
-    setLearningUnits((prev) => [...prev, newUnit]);
-    setNewLuSurface("");
-    setNewLuReading("");
-    setNewLuMeaning("");
-    setNewLuJapaneseMeaning("");
-    setIsAddingLu(false);
+        knowledgeMeaning: {
+          id: selectedMeaningId,
+          sortOrder: targetMeaning?.sortOrder ?? 1,
+          meaning: targetMeaning?.meaning || "Chưa có giải nghĩa",
+          japaneseMeaning: targetMeaning?.japaneseMeaning || undefined,
+          description: targetMeaning?.description || undefined,
+          alternativeMeaningCount: meaningsList.length,
+          alternativeMeanings: meaningsList,
+        },
+        startIndex: safeStartIndex,
+        endIndex: safeEndIndex,
+        startTokenIndex: safeStartIndex,
+        endTokenIndex: safeEndIndex,
+        confidence: 1,
+        detectionMethod: "CuratorManual",
+        isReviewed: true,
+        isApproved: true,
+        tokenSurface: selectedKu.expression || "",
+        expression: selectedKu.expression || "",
+        reading: selectedKu.reading || "",
+        meaningVi: targetMeaning?.meaning || "",
+        meaning: targetMeaning?.meaning || "",
+        jlptLevel: selectedKu.proficiencyLevelId || "N3",
+        type: selectedKu.knowledgeType,
+      };
+
+      setLearningUnits((prev) => [...prev, newUnit]);
+      setIsAddingLu(false);
+      setSelectedKu(null);
+      setSelectedMeaningId(null);
+      setKuSearchTerm("");
+    } catch (err: any) {
+      console.error("Lỗi khi gọi POST addSegmentLearningUnit:", err);
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Không thể thêm đơn vị học tập vào phân đoạn.";
+      setAddLuError(msg);
+    } finally {
+      setIsSubmittingLu(false);
+    }
   };
 
   const handleDeleteLearningUnit = (id: string) => {
@@ -1004,145 +1353,332 @@ export function CueWorkflowStepper({
                 </button>
               </div>
 
-              {/* Add New Learning Unit Form */}
+              {/* Add New Learning Unit Form via Knowledge Units & Token Range */}
               {isAddingLu && (
-                <div className="p-3.5 rounded-xl border border-[#5B8267]/30 bg-[#5B8267]/5 dark:bg-[#5B8267]/10 space-y-3 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between">
+                <div className="p-3.5 sm:p-4 rounded-xl border border-[#5B8267]/30 bg-[#5B8267]/5 dark:bg-[#5B8267]/10 space-y-4 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between border-b border-[#5B8267]/20 pb-2.5">
                     <span className="text-xs font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
-                      <Plus className="w-3.5 h-3.5 text-[#5B8267]" />
-                      <span>Thêm Đơn vị học tập mới (Curator Schema)</span>
+                      <BookOpen className="w-4 h-4 text-[#5B8267]" />
+                      <span>Thêm Đơn vị học tập (POST /api/videos/.../learning-units)</span>
                     </span>
                     <button
                       type="button"
-                      onClick={() => setIsAddingLu(false)}
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                      onClick={() => {
+                        setIsAddingLu(false);
+                        setSelectedKu(null);
+                        setSelectedMeaningId(null);
+                      }}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-md"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Mặt chữ (Expression / Kanji) *
-                      </label>
-                      <input
-                        type="text"
-                        value={newLuSurface}
-                        onChange={(e) => setNewLuSurface(e.target.value)}
-                        placeholder="VD: 初回訪問, 挨拶..."
-                        className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white font-japanese font-semibold focus:outline-none focus:border-[#5B8267]"
-                      />
+                  {/* ── 1. Character-level Mouse Drag & Highlight Selector ── */}
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#121922] border border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        <Highlighter className="w-3.5 h-3.5 text-[#5B8267]" />
+                        <span>Bôi đen văn bản bằng chuột theo ký tự ({japaneseText.length} ký tự)</span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          Ký tự: #{selectedCharStart} → #{selectedCharEnd}
+                        </span>
+                        <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] font-semibold border border-[#5B8267]/30">
+                          Token: #{selectedStartIndex} → #{selectedEndIndex} ({selectedEndIndex - selectedStartIndex + 1} tokens)
+                        </span>
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Cách đọc (Reading / Hiragana)
-                      </label>
-                      <input
-                        type="text"
-                        value={newLuReading}
-                        onChange={(e) => setNewLuReading(e.target.value)}
-                        placeholder="VD: しょかいほうもん, あいさつ..."
-                        className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white font-japanese focus:outline-none focus:border-[#5B8267]"
-                      />
+                    {/* Interactive Text Display with Mouse Character Highlighting */}
+                    <div
+                      ref={textHighlightContainerRef}
+                      onMouseUp={handleMouseUpSelection}
+                      className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#0f1720] border-2 border-[#5B8267]/30 hover:border-[#5B8267] transition-all cursor-text select-text relative"
+                      title="Quét chuột (bôi đen) đoạn văn bản bạn muốn gán đơn vị học tập"
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-400">
+                        <span className="flex items-center gap-1 text-[#5B8267] font-medium">
+                          <MousePointerClick className="w-3 h-3" />
+                          Dùng chuột bôi đen trực tiếp các ký tự dưới đây:
+                        </span>
+                        <span className="font-mono text-[10px]">
+                          Đã chọn {selectedCharEnd - selectedCharStart} ký tự
+                        </span>
+                      </div>
+
+                      {/* Character by character rendering with interactive click & drag */}
+                      <div className="font-japanese text-xl sm:text-2xl font-bold tracking-wider leading-relaxed flex items-center flex-wrap gap-y-1 select-none">
+                        {Array.from(japaneseText || "").map((char, cIdx) => {
+                          const isHighlighted = cIdx >= selectedCharStart && cIdx < selectedCharEnd;
+                          const isStartChar = cIdx === selectedCharStart;
+                          const isEndChar = cIdx === selectedCharEnd - 1;
+
+                          return (
+                            <span
+                              key={cIdx}
+                              onMouseDown={() => handleCharMouseDown(cIdx)}
+                              onMouseEnter={() => handleCharMouseEnter(cIdx)}
+                              onMouseUp={() => handleCharMouseUp(cIdx)}
+                              className={`transition-colors cursor-text inline-flex flex-col items-center select-none ${
+                                isHighlighted
+                                  ? "bg-[#5B8267] text-white shadow-xs"
+                                  : "text-slate-800 dark:text-slate-200 hover:bg-[#5B8267]/15"
+                              } ${isStartChar ? "rounded-l-md pl-1" : ""} ${isEndChar ? "rounded-r-md pr-1 mr-1" : ""}`}
+                            >
+                              <span className="px-0.5 leading-tight">{char}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Cấp độ JLPT (Proficiency)
-                      </label>
-                      <select
-                        value={newLuJlpt}
-                        onChange={(e) => setNewLuJlpt(e.target.value)}
-                        className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                      >
-                        <option value="N5">N5 (Cơ bản)</option>
-                        <option value="N4">N4 (Sơ cấp)</option>
-                        <option value="N3">N3 (Trung cấp)</option>
-                        <option value="N2">N2 (Thượng cấp)</option>
-                        <option value="N1">N1 (Cao cấp)</option>
-                      </select>
+                    {/* Highlighted text preview bar */}
+                    <div className="flex items-center justify-between gap-2 flex-wrap text-xs bg-slate-50 dark:bg-[#16202a] p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/60">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-slate-500 font-medium">Từ/cụm từ đang chọn:</span>
+                        <span className="font-japanese font-bold text-sm text-[#5B8267] bg-[#5B8267]/15 px-2.5 py-0.5 rounded-md border border-[#5B8267]/30">
+                          {selectedHighlightedText || "(Chưa quét chọn)"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                        <span>Phạm vi: Token #{selectedStartIndex} đến #{selectedEndIndex}</span>
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Loại kiến thức (KnowledgeType)
-                      </label>
-                      <select
-                        value={newLuType}
-                        onChange={(e) => setNewLuType(e.target.value)}
-                        className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                      >
-                        <option value="Word">Từ vựng (Word)</option>
-                        <option value="Terminology">Thuật ngữ (Terminology)</option>
-                        <option value="Collocation">Cụm từ / Quán dụng (Collocation)</option>
-                        <option value="Grammar">Ngữ pháp (Grammar)</option>
-                        <option value="ProperNoun">Danh từ riêng (ProperNoun)</option>
-                      </select>
-                    </div>
+                    {/* Quick Token Pickers */}
+                    {tokenOffsets.length > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Hoặc bấm chọn nhanh từ tố trong câu:
+                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {tokenOffsets.map((tok, idx) => {
+                            const isSelected = idx >= selectedStartIndex && idx <= selectedEndIndex;
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => {
+                                  applyCharacterSelection(tok.charStart, tok.charEnd);
+                                }}
+                                className={`px-2 py-1 rounded-lg text-xs font-japanese transition-all cursor-pointer border ${
+                                  isSelected
+                                    ? "bg-[#5B8267] text-white border-[#5B8267] font-bold shadow-xs scale-105"
+                                    : "bg-white dark:bg-[#121922] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
+                                }`}
+                                title={`Token #${idx} (Ký tự ${tok.charStart}-${tok.charEnd}): ${tok.surface}`}
+                              >
+                                <span className="text-[9px] font-mono opacity-60 mr-1">#{idx}</span>
+                                <span>{tok.surface}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Ý nghĩa tiếng Việt (Meaning) *
+                  {/* ── 2. Search & Select Knowledge Unit ── */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        Chọn Đơn vị tri thức (Knowledge Unit)
                       </label>
-                      <input
-                        type="text"
-                        value={newLuMeaning}
-                        onChange={(e) => setNewLuMeaning(e.target.value)}
-                        placeholder="VD: Chuyến thăm lần đầu, Lời chào hỏi..."
-                        className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                      />
+                      {selectedKu && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedKu(null);
+                            setSelectedMeaningId(null);
+                          }}
+                          className="text-[11px] text-[#5B8267] hover:underline cursor-pointer"
+                        >
+                          Chọn từ khác
+                        </button>
+                      )}
                     </div>
 
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Giải nghĩa tiếng Nhật (JapaneseMeaning)
-                      </label>
-                      <input
-                        type="text"
-                        value={newLuJapaneseMeaning}
-                        onChange={(e) => setNewLuJapaneseMeaning(e.target.value)}
-                        placeholder="VD: 初めて相手を訪ねること..."
-                        className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white font-japanese focus:outline-none focus:border-[#5B8267]"
-                      />
-                    </div>
+                    {!selectedKu ? (
+                      <div className="space-y-2">
+                        {/* Search Bar */}
+                        <div className="relative">
+                          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                          <input
+                            type="text"
+                            value={kuSearchTerm}
+                            onChange={(e) => setKuSearchTerm(e.target.value)}
+                            placeholder="Tìm kiếm từ vựng, ngữ pháp, thuật ngữ..."
+                            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                          />
+                        </div>
 
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Bộ sưu tập (KnowledgeCollection)
-                      </label>
-                      <select
-                        value={newLuCollection}
-                        onChange={(e) => setNewLuCollection(e.target.value)}
-                        className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                      >
-                        <option value="Business Domain">Business Domain (Thuật ngữ công sở)</option>
-                        <option value="IT Domain">IT Domain (Thuật ngữ IT)</option>
-                        <option value="Keigo (敬語)">Keigo (敬語 - Kính ngữ)</option>
-                        <option value="General Vocabulary">General Vocabulary (Từ vựng thông dụng)</option>
-                        <option value="Grammar Collection">Grammar Collection (Ngữ pháp)</option>
-                      </select>
-                    </div>
+                        {/* List of Knowledge Units */}
+                        <div className="max-h-48 overflow-y-auto space-y-1.5 p-1 rounded-xl bg-white dark:bg-[#121922] border border-slate-200 dark:border-slate-800">
+                          {isLoadingKu ? (
+                            <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
+                              <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
+                              <span>Đang tải danh sách tri thức...</span>
+                            </div>
+                          ) : kuList.length === 0 ? (
+                            <div className="py-6 text-center text-xs text-slate-400">
+                              Không tìm thấy đơn vị tri thức nào phù hợp.
+                            </div>
+                          ) : (
+                            kuList.map((ku) => (
+                              <button
+                                key={ku.id}
+                                type="button"
+                                onClick={() => handleSelectKu(ku)}
+                                className="w-full text-left p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 hover:border-[#5B8267]/50 hover:bg-[#5B8267]/5 transition-all flex items-center justify-between gap-2 cursor-pointer group"
+                              >
+                                <div className="space-y-0.5 min-w-0">
+                                  <div className="flex items-baseline gap-2">
+                                    <span className="font-japanese font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#5B8267]">
+                                      {ku.expression}
+                                    </span>
+                                    {ku.reading && ku.reading !== ku.expression && (
+                                      <span className="font-japanese text-xs text-slate-500 dark:text-slate-400">
+                                        【{ku.reading}】
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
+                                    {ku.knowledgeType}
+                                  </span>
+                                </div>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      /* Selected Knowledge Unit Banner */
+                      <div className="p-3 rounded-xl border border-[#5B8267]/40 bg-[#5B8267]/10 flex items-center justify-between gap-3">
+                        <div className="flex items-baseline gap-2">
+                          <span className="font-japanese font-bold text-base text-slate-900 dark:text-white">
+                            {selectedKu.expression}
+                          </span>
+                          {selectedKu.reading && (
+                            <span className="font-japanese text-xs text-[#5B8267] font-semibold">
+                              【{selectedKu.reading}】
+                            </span>
+                          )}
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#5B8267]/20 text-[#5B8267]">
+                            {selectedKu.knowledgeType}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-[#5B8267]">
+                          ✓ Đã chọn
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#5B8267]/20">
+                  {/* ── 3. Select Meaning of Selected Knowledge Unit ── */}
+                  {selectedKu && (
+                    <div className="space-y-2 animate-in fade-in duration-150">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        Chọn Nét nghĩa (Knowledge Meaning) *
+                      </label>
+
+                      {isLoadingMeanings ? (
+                        <div className="py-4 flex items-center justify-center gap-2 text-xs text-slate-400">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
+                          <span>Đang tải các nét nghĩa...</span>
+                        </div>
+                      ) : meaningsList.length === 0 ? (
+                        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-600 dark:text-amber-400">
+                          Đơn vị tri thức này chưa có nét nghĩa nào trong hệ thống.
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                          {meaningsList.map((m) => {
+                            const isSelected = selectedMeaningId === m.id;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => setSelectedMeaningId(m.id)}
+                                className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-start gap-2.5 cursor-pointer ${
+                                  isSelected
+                                    ? "bg-[#5B8267]/15 border-[#5B8267] shadow-xs"
+                                    : "bg-white dark:bg-[#121922] border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                                }`}
+                              >
+                                <div
+                                  className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${
+                                    isSelected
+                                      ? "border-[#5B8267] bg-[#5B8267] text-white"
+                                      : "border-slate-400"
+                                  }`}
+                                >
+                                  {isSelected && <Check className="w-2.5 h-2.5" />}
+                                </div>
+                                <div className="space-y-0.5 text-xs min-w-0">
+                                  <div className="font-semibold text-slate-900 dark:text-white">
+                                    {m.meaning || "Chưa có nghĩa"}
+                                  </div>
+                                  {m.japaneseMeaning && (
+                                    <div className="font-japanese text-[11px] text-slate-500 dark:text-slate-400 italic">
+                                      {m.japaneseMeaning}
+                                    </div>
+                                  )}
+                                  {m.description && (
+                                    <div className="text-[10px] text-slate-400">
+                                      {m.description}
+                                    </div>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Error display */}
+                  {addLuError && (
+                    <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
+                      ⚠️ {addLuError}
+                    </div>
+                  )}
+
+                  {/* Action buttons */}
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#5B8267]/20">
                     <button
                       type="button"
-                      onClick={() => setIsAddingLu(false)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors"
+                      onClick={() => {
+                        setIsAddingLu(false);
+                        setSelectedKu(null);
+                        setSelectedMeaningId(null);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     >
                       Hủy
                     </button>
                     <button
                       type="button"
                       onClick={handleAddLearningUnit}
-                      disabled={!newLuSurface.trim()}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer"
+                      disabled={!selectedKu || !selectedMeaningId || isSubmittingLu}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer"
                     >
-                      ✓ Lưu đơn vị
+                      {isSubmittingLu ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Đang lưu...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>✓ Lưu đơn vị vào phân đoạn</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -1213,6 +1749,11 @@ export function CueWorkflowStepper({
                             {unit.detectionMethod && (
                               <span className="text-[10px] text-slate-400 font-mono">
                                 [{unit.detectionMethod}]
+                              </span>
+                            )}
+                            {(unit.startTokenIndex !== undefined || unit.startIndex !== undefined) && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-[#5B8267] bg-[#5B8267]/10 border border-[#5B8267]/25">
+                                Token #{unit.startTokenIndex ?? unit.startIndex} → #{unit.endTokenIndex ?? unit.endIndex}
                               </span>
                             )}
                             {isReviewed && (

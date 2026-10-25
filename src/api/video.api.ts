@@ -18,6 +18,7 @@ import {
   GetVideoLearningUnitsParams,
   LearningUnitSummaryDtoPaginatedList,
   LearningUnitDto,
+  AddLearningUnitRequest,
 } from "@/types/learning-unit";
 
 export const videoApi = {
@@ -268,6 +269,22 @@ export const videoApi = {
     );
     const data = response.data?.data || response.data;
     return data as LearningUnitDto;
+  },
+
+  /**
+   * 17. POST /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units (Curator)
+   * Adds a learning unit to a segment. The knowledge meaning must exist and its knowledge unit must be active.
+   */
+  addSegmentLearningUnit: async (
+    videoId: string,
+    segmentId: string,
+    data: AddLearningUnitRequest
+  ): Promise<any> => {
+    const response = await axiosClient.post<any>(
+      `/api/videos/${videoId}/transcript/segments/${segmentId}/learning-units`,
+      data
+    );
+    return response.data?.data || response.data;
   },
 };
 

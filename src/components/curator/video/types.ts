@@ -498,7 +498,11 @@ export function buildStudioCuesFromTranscript(rawItems: any[]): SubtitleCue[] {
     });
 
     const learningUnits: TranscriptLearningUnit[] = Array.isArray(seg.learningUnits)
-      ? seg.learningUnits
+      ? seg.learningUnits.map((lu: any) => ({
+          ...lu,
+          startTokenIndex: lu.startTokenIndex ?? lu.startIndex,
+          endTokenIndex: lu.endTokenIndex ?? lu.endIndex,
+        }))
       : [];
     const isLearningUnit = learningUnits.length > 0;
 

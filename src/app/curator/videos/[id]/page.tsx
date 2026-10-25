@@ -1975,6 +1975,7 @@ function CuratorStudioWorkspaceContent() {
             /* ── Step-by-Step Editor (Workflow Stepper) without Popups ── */
             stepEditingCue ? (
               <CueWorkflowStepper
+                videoId={videoId}
                 cue={stepEditingCue}
                 cueIndex={stepEditingCueIndex}
                 totalCues={cues.length}

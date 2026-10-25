@@ -116,6 +116,8 @@ export interface TranscriptLearningUnit {
   };
   startIndex?: number;
   endIndex?: number;
+  startTokenIndex?: number;
+  endTokenIndex?: number;
   detectionMethod?: string;
   confidence?: number;
   isReviewed?: boolean;

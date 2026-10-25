@@ -82,3 +82,12 @@ export interface LearningUnitDto {
   knowledgeMeaning?: LearningUnitMeaningDto;
   totalMeaningCount?: number;
 }
+
+/**
+ * 3. AddLearningUnitRequest (POST /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units)
+ */
+export interface AddLearningUnitRequest {
+  knowledgeMeaningId: string; // uuid
+  startTokenIndex: number; // int32
+  endTokenIndex: number; // int32
+}
