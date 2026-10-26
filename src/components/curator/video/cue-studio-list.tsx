@@ -103,6 +103,7 @@ interface CueStudioListProps {
   speakerMenuCueId: string | null;
   filterOnlyLearningUnits: boolean;
   approvedLearningUnitsCount: number;
+  isReadOnly?: boolean;
   onSeekTo: (seconds: number) => void;
   onReplaySingle: (cue: SubtitleCue) => void;
   onToggleLearningUnit: (cue: SubtitleCue) => void;
@@ -140,6 +141,7 @@ export function CueStudioList({
   speakerMenuCueId,
   filterOnlyLearningUnits,
   approvedLearningUnitsCount,
+  isReadOnly = false,
   onSeekTo,
   onReplaySingle,
   onToggleLearningUnit,
@@ -233,8 +235,9 @@ export function CueStudioList({
         <button
           type="button"
           onClick={onAddNewCue}
-          className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 cursor-pointer"
-          title="Thêm câu phân đoạn phụ đề mới"
+          disabled={isReadOnly}
+          className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          title={isReadOnly ? "Hệ thống đang tự động xử lý, không thể thêm câu" : "Thêm câu phân đoạn phụ đề mới"}
           aria-label="Thêm câu mới"
         >
           <Plus className="w-4 h-4" />
@@ -349,21 +352,25 @@ export function CueStudioList({
                     <div className="relative">
                       <button
                         type="button"
+                        disabled={isReadOnly}
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (isReadOnly) return;
                           onSetSpeakerMenuCueId(speakerMenuCueId === cue.id ? null : cue.id);
                         }}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-all cursor-pointer max-w-[140px] truncate"
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-all max-w-[140px] truncate ${
+                          isReadOnly ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                        }`}
                         style={{
                           backgroundColor: `${speakerColor}15`,
                           borderColor: `${speakerColor}40`,
                           color: speakerColor,
                         }}
-                        title="Gán nhân vật cho câu thoại này"
+                        title={isReadOnly ? "Hệ thống đang xử lý, không thể đổi nhân vật" : "Gán nhân vật cho câu thoại này"}
                       >
                         <User className="w-3 h-3 shrink-0" />
                         <span className="truncate">{currentSpeaker?.name || "Chưa gán vai"}</span>
-                        <ChevronDown className="w-3 h-3 opacity-60 shrink-0" />
+                        {!isReadOnly && <ChevronDown className="w-3 h-3 opacity-60 shrink-0" />}
                       </button>
 
                       {speakerMenuCueId === cue.id && (
@@ -450,19 +457,25 @@ export function CueStudioList({
                     {/* Learning Unit (Flashcard) Toggle */}
                     <button
                       type="button"
+                      disabled={isReadOnly}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (isReadOnly) return;
                         onToggleLearningUnit(cue);
                       }}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all ${
+                        isReadOnly ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                      } ${
                         cue.isLearningUnit
                           ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 shadow-xs hover:bg-[#5B8267]/25"
                           : "bg-slate-100/70 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-400"
                       }`}
                       title={
-                        cue.isLearningUnit
-                          ? "Đạt chuẩn ngữ pháp – Học viên có thể lưu vào Flashcard. Bấm để bỏ duyệt."
-                          : "Chưa duyệt làm Learning Unit. Bấm để thẩm định và phê duyệt cho Flashcard."
+                        isReadOnly
+                          ? "Hệ thống đang tự động trích xuất học liệu, không thể thẩm định thủ công lúc này"
+                          : cue.isLearningUnit
+                            ? "Đạt chuẩn ngữ pháp – Học viên có thể lưu vào Flashcard. Bấm để bỏ duyệt."
+                            : "Chưa duyệt làm Learning Unit. Bấm để thẩm định và phê duyệt cho Flashcard."
                       }
                     >
                       <Bookmark className={`w-3 h-3 ${cue.isLearningUnit ? "fill-[#5B8267]" : ""}`} />
@@ -661,63 +674,71 @@ export function CueStudioList({
                     </button>
 
                     {/* Ghim OOV */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenPinOov(cue);
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] ${
-                        cue.isOovPinned
-                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25"
-                          : "text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
-                      }`}
-                      title="Ghim từ vựng / từ lóng (OOV) trong câu này vào hàng đợi kiểm định"
-                    >
-                      <Pin className={`w-3.5 h-3.5 ${cue.isOovPinned ? "fill-current" : ""}`} />
-                      <span>{cue.isOovPinned ? "Đã ghim OOV" : "Ghim OOV"}</span>
-                    </button>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenPinOov(cue);
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] ${
+                          cue.isOovPinned
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25"
+                            : "text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                        }`}
+                        title="Ghim từ vựng / từ lóng (OOV) trong câu này vào hàng đợi kiểm định"
+                      >
+                        <Pin className={`w-3.5 h-3.5 ${cue.isOovPinned ? "fill-current" : ""}`} />
+                        <span>{cue.isOovPinned ? "Đã ghim OOV" : "Ghim OOV"}</span>
+                      </button>
+                    )}
 
                     {/* Sửa câu (Kuromoji Tokenizer & Furigana) */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditKuromojiCue(cue, cueSequenceNum);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer min-h-[36px]"
-                      title="Chỉnh sửa cú pháp câu với Kuromoji Tokenizer & Furigana"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Sửa câu</span>
-                    </button>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditKuromojiCue(cue, cueSequenceNum);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer min-h-[36px]"
+                        title="Chỉnh sửa cú pháp câu với Kuromoji Tokenizer & Furigana"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Sửa câu</span>
+                      </button>
+                    )}
 
                     {/* Chèn câu sau */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onInsertAfter(cue.id, cueSequenceNum);
-                      }}
-                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[36px]"
-                      title="Chèn thêm câu thoại mới ngay sau câu này"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ Chèn sau</span>
-                    </button>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInsertAfter(cue.id, cueSequenceNum);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[36px]"
+                        title="Chèn thêm câu thoại mới ngay sau câu này"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>+ Chèn sau</span>
+                      </button>
+                    )}
 
                     {/* Delete Cue */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteCue(cue.id);
-                      }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer min-h-[36px]"
-                      title="Xóa câu này"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteCue(cue.id);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer min-h-[36px]"
+                        title="Xóa câu này"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

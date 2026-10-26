@@ -318,6 +318,14 @@ export const videoApi = {
       `/api/videos/${videoId}/transcript/segments/${segmentId}/learning-units/${learningUnitId}`
     );
   },
+
+  /**
+   * 20. PATCH /api/videos/{videoId}/transcript/is-reviewed (Curator)
+   * Marks the transcript of a video as reviewed.
+   */
+  markTranscriptReviewed: async (videoId: string): Promise<void> => {
+    await axiosClient.patch(`/api/videos/${videoId}/transcript/is-reviewed`);
+  },
 };
 
 

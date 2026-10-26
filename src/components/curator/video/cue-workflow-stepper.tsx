@@ -29,6 +29,7 @@ import {
   Highlighter,
   MousePointerClick,
   Pencil,
+  FolderTree,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -47,7 +48,13 @@ import {
 } from "@/services/kuromoji-service";
 import { TranscriptBunsetsu, TranscriptItem, TranscriptLearningUnit } from "@/types/curator-transcript";
 import { BunsetsuInspectorModal } from "./bunsetsu-inspector-modal";
-import { knowledgeUnitApi, knowledgeMeaningApi, learningUnitApi } from "@/api";
+import {
+  knowledgeUnitApi,
+  knowledgeMeaningApi,
+  learningUnitApi,
+  contentKnowledgeCollectionApi,
+  knowledgeCollectionApi,
+} from "@/api";
 import { KnowledgeUnitDto } from "@/types/knowledge-unit";
 import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
 
@@ -177,6 +184,8 @@ export interface TokenOverlapError {
 
 interface CueWorkflowStepperProps {
   videoId?: string;
+  contentCategoryId?: string;
+  contentCategoryName?: string;
   cue: SubtitleCue;
   cueIndex: number;
   totalCues: number;
@@ -192,6 +201,8 @@ interface CueWorkflowStepperProps {
 
 export function CueWorkflowStepper({
   videoId,
+  contentCategoryId,
+  contentCategoryName,
   cue,
   cueIndex,
   totalCues,
@@ -242,8 +253,14 @@ export function CueWorkflowStepper({
     return [];
   });
 
-  // State for adding a new Learning Unit via Knowledge Unit selection & Token Range
+  // State for adding a new Learning Unit via Hierarchical Pipeline: Content Category -> Collection -> KU -> Meaning
   const [isAddingLu, setIsAddingLu] = useState<boolean>(false);
+  const [collectionsList, setCollectionsList] = useState<
+    Array<{ id: string; name: string; code?: string; type?: string; priority?: number }>
+  >([]);
+  const [isLoadingCollections, setIsLoadingCollections] = useState<boolean>(false);
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
+  const [collectionSearchTerm, setCollectionSearchTerm] = useState<string>("");
   const [kuSearchTerm, setKuSearchTerm] = useState<string>("");
   const [kuList, setKuList] = useState<KnowledgeUnitDto[]>([]);
   const [isLoadingKu, setIsLoadingKu] = useState<boolean>(false);
@@ -255,6 +272,21 @@ export function CueWorkflowStepper({
   const [addLuError, setAddLuError] = useState<string | null>(null);
   const [editingLuId, setEditingLuId] = useState<string | null>(null);
   const [deletingLuId, setDeletingLuId] = useState<string | null>(null);
+
+  const selectedCollection = useMemo(
+    () => collectionsList.find((c) => c.id === selectedCollectionId) || null,
+    [collectionsList, selectedCollectionId]
+  );
+
+  const filteredCollections = useMemo(() => {
+    if (!collectionSearchTerm.trim()) return collectionsList;
+    const term = collectionSearchTerm.toLowerCase();
+    return collectionsList.filter(
+      (c) =>
+        c.name.toLowerCase().includes(term) ||
+        (c.code && c.code.toLowerCase().includes(term))
+    );
+  }, [collectionsList, collectionSearchTerm]);
 
   // Character-level text highlight & Token range states
   const [selectedCharStart, setSelectedCharStart] = useState<number>(0);
@@ -325,9 +357,89 @@ export function CueWorkflowStepper({
     return text.slice(selectedCharStart, selectedCharEnd);
   }, [japaneseText, selectedCharStart, selectedCharEnd]);
 
-  // Fetch active knowledge units when add panel is open
+  // 1. Fetch Content-Knowledge-Collections belonging to this video's Content Category
   useEffect(() => {
     if (!isAddingLu) return;
+    let isMounted = true;
+    setIsLoadingCollections(true);
+
+    const fetchFallback = (mounted: boolean) => {
+      knowledgeCollectionApi
+        .getKnowledgeCollections({ active: "true", pageSize: 50 })
+        .then((res) => {
+          if (!mounted) return;
+          const mapped = (res?.items || []).map((i) => ({
+            id: i.id,
+            name: i.name || "Bộ sưu tập",
+            code: i.code || undefined,
+            type: (i as any).type || undefined,
+          }));
+          setCollectionsList(mapped);
+          if (mapped.length === 1 && !selectedCollectionId) {
+            setSelectedCollectionId(mapped[0].id);
+          }
+        })
+        .catch((err) => {
+          if (!mounted) return;
+          console.warn("Lỗi tải Knowledge Collections fallback:", err);
+          setCollectionsList([]);
+        })
+        .finally(() => {
+          if (mounted) setIsLoadingCollections(false);
+        });
+    };
+
+    if (contentCategoryId) {
+      contentKnowledgeCollectionApi
+        .getContentKnowledgeCollections({
+          contentCategoryId,
+          active: "true",
+          pageSize: 100,
+        })
+        .then((res) => {
+          if (!isMounted) return;
+          const items = res?.items || [];
+          if (items.length > 0) {
+            const mapped = items.map((i) => ({
+              id: i.knowledgeCollectionId,
+              name: i.knowledgeCollectionName || "Bộ sưu tập",
+              code: i.knowledgeCollectionCode || undefined,
+              type: i.knowledgeCollectionType || undefined,
+              priority: i.priority,
+            }));
+            setCollectionsList(mapped);
+            if (mapped.length === 1 && !selectedCollectionId) {
+              setSelectedCollectionId(mapped[0].id);
+            }
+          } else {
+            fetchFallback(isMounted);
+          }
+        })
+        .catch((err) => {
+          if (!isMounted) return;
+          console.warn("Lỗi tải Content-Knowledge-Collections:", err);
+          fetchFallback(isMounted);
+        })
+        .finally(() => {
+          if (isMounted) setIsLoadingCollections(false);
+        });
+    } else {
+      fetchFallback(isMounted);
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isAddingLu, contentCategoryId]);
+
+  // 2. Fetch active Knowledge Units strictly belonging to selected Knowledge Collection
+  useEffect(() => {
+    if (!isAddingLu || !selectedCollectionId) {
+      if (!selectedCollectionId) {
+        setKuList([]);
+      }
+      return;
+    }
     let isMounted = true;
     setIsLoadingKu(true);
     setAddLuError(null);
@@ -335,9 +447,10 @@ export function CueWorkflowStepper({
     const timer = setTimeout(() => {
       knowledgeUnitApi
         .getKnowledgeUnits({
+          knowledgeCollectionId: selectedCollectionId,
           active: "true",
           searchTerm: kuSearchTerm.trim() || undefined,
-          pageSize: 20,
+          pageSize: 50,
         })
         .then((res) => {
           if (!isMounted) return;
@@ -357,7 +470,7 @@ export function CueWorkflowStepper({
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [isAddingLu, kuSearchTerm]);
+  }, [isAddingLu, selectedCollectionId, kuSearchTerm]);
 
   // Fetch meanings when a Knowledge Unit is selected
   useEffect(() => {
@@ -761,6 +874,12 @@ export function CueWorkflowStepper({
     setIsAddingLu(true);
     setAddLuError(null);
 
+    // 0. Gán lại Bộ sưu tập tri thức nếu có
+    const colId = (unit.knowledgeUnit as any)?.knowledgeCollection?.id || (unit as any).knowledgeCollectionId;
+    if (colId) {
+      setSelectedCollectionId(colId);
+    }
+
     // 1. Gán lại Đơn vị tri thức
     if (unit.knowledgeUnit) {
       setSelectedKu({
@@ -915,6 +1034,8 @@ export function CueWorkflowStepper({
 
       setIsAddingLu(false);
       setEditingLuId(null);
+      setSelectedCollectionId(null);
+      setCollectionSearchTerm("");
       setSelectedKu(null);
       setSelectedMeaningId(null);
       setKuSearchTerm("");
@@ -1479,11 +1600,16 @@ export function CueWorkflowStepper({
                   onClick={() => {
                     if (isAddingLu && !editingLuId) {
                       setIsAddingLu(false);
+                      setSelectedCollectionId(null);
+                      setCollectionSearchTerm("");
                     } else {
                       setEditingLuId(null);
                       setIsAddingLu(true);
+                      setSelectedCollectionId(null);
+                      setCollectionSearchTerm("");
                       setSelectedKu(null);
                       setSelectedMeaningId(null);
+                      setKuSearchTerm("");
                     }
                   }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
@@ -1501,8 +1627,8 @@ export function CueWorkflowStepper({
                       <BookOpen className="w-4 h-4 text-[#5B8267]" />
                       <span>
                         {editingLuId
-                          ? "Chỉnh sửa Đơn vị học tập (PUT /api/videos/.../learning-units)"
-                          : "Thêm Đơn vị học tập (POST /api/videos/.../learning-units)"}
+                          ? "Chỉnh sửa Đơn vị học tập"
+                          : "Thêm Đơn vị học tập"}
                       </span>
                     </span>
                     <button
@@ -1510,13 +1636,79 @@ export function CueWorkflowStepper({
                       onClick={() => {
                         setIsAddingLu(false);
                         setEditingLuId(null);
+                        setSelectedCollectionId(null);
+                        setCollectionSearchTerm("");
                         setSelectedKu(null);
                         setSelectedMeaningId(null);
+                        setKuSearchTerm("");
                       }}
                       className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-md"
+                      title="Đóng form"
                     >
                       <X className="w-4 h-4" />
                     </button>
+                  </div>
+
+                  {/* Hierarchical Pipeline Progress Bar */}
+                  <div className="p-2.5 rounded-xl bg-white dark:bg-[#121922] border border-slate-200 dark:border-slate-800 shadow-2xs">
+                    <div className="flex items-center gap-1.5 text-[11px] overflow-x-auto pb-0.5">
+                      {/* Step 1: Content Category */}
+                      <div className="flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] font-semibold border border-[#5B8267]/20">
+                        <span className="w-4 h-4 rounded-full bg-[#5B8267] text-white flex items-center justify-center text-[9px] font-bold">1</span>
+                        <span>Thể loại:</span>
+                        <span className="font-bold max-w-[130px] truncate" title={contentCategoryName || "Chưa có thể loại"}>
+                          {contentCategoryName || "Chưa có thể loại"}
+                        </span>
+                      </div>
+
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
+                      {/* Step 2: Knowledge Collection */}
+                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${
+                        selectedCollection
+                          ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
+                          : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
+                      }`}>
+                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
+                          selectedCollection ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                        }`}>2</span>
+                        <span>Bộ sưu tập:</span>
+                        <span className="font-bold max-w-[130px] truncate" title={selectedCollection?.name || "Chưa chọn"}>
+                          {selectedCollection ? selectedCollection.name : "Chưa chọn"}
+                        </span>
+                      </div>
+
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
+                      {/* Step 3: Knowledge Unit */}
+                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${
+                        selectedKu
+                          ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
+                          : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
+                      }`}>
+                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
+                          selectedKu ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                        }`}>3</span>
+                        <span>Đơn vị tri thức:</span>
+                        <span className="font-japanese font-bold max-w-[110px] truncate" title={selectedKu?.expression || "Chưa chọn"}>
+                          {selectedKu ? selectedKu.expression : "Chưa chọn"}
+                        </span>
+                      </div>
+
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
+                      {/* Step 4: Knowledge Meaning */}
+                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${
+                        selectedMeaningId
+                          ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
+                          : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
+                      }`}>
+                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
+                          selectedMeaningId ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                        }`}>4</span>
+                        <span>Nét nghĩa</span>
+                      </div>
+                    </div>
                   </div>
 
                   {/* ── 1. Character-level Mouse Drag & Highlight Selector ── */}
@@ -1626,11 +1818,133 @@ export function CueWorkflowStepper({
                     )}
                   </div>
 
-                  {/* ── 2. Search & Select Knowledge Unit ── */}
-                  <div className="space-y-2">
+                  {/* ── 2. Select Knowledge Collection (Belonging to Video's Content Category) ── */}
+                  <div className="space-y-2 p-3.5 rounded-xl bg-white dark:bg-[#121922] border border-slate-200 dark:border-slate-800">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        <FolderTree className="w-3.5 h-3.5 text-[#5B8267]" />
+                        <span>Bước 2: Chọn Bộ sưu tập tri thức (Knowledge Collection)</span>
+                        {contentCategoryName && (
+                          <span className="text-[10px] lowercase font-normal text-slate-400">
+                            (thuộc thể loại <strong className="text-slate-600 dark:text-slate-200">{contentCategoryName}</strong>)
+                          </span>
+                        )}
+                      </div>
+                      {selectedCollection && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCollectionId(null);
+                            setSelectedKu(null);
+                            setSelectedMeaningId(null);
+                          }}
+                          className="text-[11px] text-[#5B8267] hover:underline cursor-pointer"
+                        >
+                          Đổi bộ sưu tập khác
+                        </button>
+                      )}
+                    </div>
+
+                    {!selectedCollection ? (
+                      <div className="space-y-2">
+                        {/* Collection Search Bar */}
+                        {collectionsList.length > 4 && (
+                          <div className="relative">
+                            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                            <input
+                              type="text"
+                              value={collectionSearchTerm}
+                              onChange={(e) => setCollectionSearchTerm(e.target.value)}
+                              placeholder="Tìm kiếm bộ sưu tập theo tên hoặc mã..."
+                              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                            />
+                          </div>
+                        )}
+
+                        {/* List of Collections */}
+                        {isLoadingCollections ? (
+                          <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
+                            <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
+                            <span>Đang tải danh sách bộ sưu tập theo thể loại video...</span>
+                          </div>
+                        ) : filteredCollections.length === 0 ? (
+                          <div className="py-5 px-3 text-center text-xs text-slate-400 bg-slate-50 dark:bg-[#0e1620] rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-1">
+                            <p>Không có bộ sưu tập nào thuộc thể loại này.</p>
+                            <p className="text-[10px] text-slate-400">
+                              (Hãy kiểm tra tab liên kết thể loại trong Kho tri thức để gắn bộ sưu tập với thể loại video)
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-1">
+                            {filteredCollections.map((col) => (
+                              <button
+                                key={col.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCollectionId(col.id);
+                                  setSelectedKu(null);
+                                  setSelectedMeaningId(null);
+                                }}
+                                className="text-left p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[#5B8267] hover:bg-[#5B8267]/5 transition-all flex items-start gap-2.5 cursor-pointer group bg-white dark:bg-[#151e28]"
+                              >
+                                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-[#5B8267] group-hover:text-white transition-colors">
+                                  <FolderTree className="w-3.5 h-3.5" />
+                                </div>
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                  <div className="font-semibold text-xs text-slate-800 dark:text-slate-100 group-hover:text-[#5B8267] truncate">
+                                    {col.name}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    {col.code && (
+                                      <span className="text-[10px] font-mono text-slate-400">
+                                        {col.code}
+                                      </span>
+                                    )}
+                                    {col.type && (
+                                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-medium">
+                                        {col.type}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      /* Selected Collection Card Banner */
+                      <div className="p-3 rounded-xl border border-[#5B8267]/40 bg-[#5B8267]/10 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-[#5B8267] text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <FolderTree className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                              {selectedCollection.name}
+                            </div>
+                            <div className="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+                              {selectedCollection.code && (
+                                <span className="font-mono">Mã: {selectedCollection.code}</span>
+                              )}
+                              {selectedCollection.type && (
+                                <span>• Phân loại: {selectedCollection.type}</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-semibold text-[#5B8267] shrink-0">
+                          ✓ Đã chọn
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── 3. Search & Select Knowledge Unit (Belonging to Selected Collection) ── */}
+                  <div className="space-y-2 p-3.5 rounded-xl bg-white dark:bg-[#121922] border border-slate-200 dark:border-slate-800">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                        Chọn Đơn vị tri thức (Knowledge Unit)
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        Bước 3: Chọn Đơn vị tri thức (Knowledge Unit)
                       </label>
                       {selectedKu && (
                         <button
@@ -1646,7 +1960,11 @@ export function CueWorkflowStepper({
                       )}
                     </div>
 
-                    {!selectedKu ? (
+                    {!selectedCollectionId ? (
+                      <div className="py-5 text-center text-xs text-slate-400 bg-slate-50/60 dark:bg-[#0e1620] rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                        ⚠️ Vui lòng chọn <strong>Bộ sưu tập tri thức</strong> ở Bước 2 trước để tải danh sách từ vựng/ngữ pháp.
+                      </div>
+                    ) : !selectedKu ? (
                       <div className="space-y-2">
                         {/* Search Bar */}
                         <div className="relative">
@@ -1655,7 +1973,7 @@ export function CueWorkflowStepper({
                             type="text"
                             value={kuSearchTerm}
                             onChange={(e) => setKuSearchTerm(e.target.value)}
-                            placeholder="Tìm kiếm từ vựng, ngữ pháp, thuật ngữ..."
+                            placeholder="Tìm kiếm từ vựng, ngữ pháp trong bộ sưu tập này..."
                             className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
                           />
                         </div>
@@ -1665,11 +1983,11 @@ export function CueWorkflowStepper({
                           {isLoadingKu ? (
                             <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
                               <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
-                              <span>Đang tải danh sách tri thức...</span>
+                              <span>Đang tải danh sách tri thức của bộ sưu tập...</span>
                             </div>
                           ) : kuList.length === 0 ? (
                             <div className="py-6 text-center text-xs text-slate-400">
-                              Không tìm thấy đơn vị tri thức nào phù hợp.
+                              Không tìm thấy đơn vị tri thức nào phù hợp trong bộ sưu tập này.
                             </div>
                           ) : (
                             kuList.map((ku) => (
@@ -1724,11 +2042,11 @@ export function CueWorkflowStepper({
                     )}
                   </div>
 
-                  {/* ── 3. Select Meaning of Selected Knowledge Unit ── */}
+                  {/* ── 4. Select Meaning of Selected Knowledge Unit ── */}
                   {selectedKu && (
-                    <div className="space-y-2 animate-in fade-in duration-150">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                        Chọn Nét nghĩa (Knowledge Meaning) *
+                    <div className="space-y-2 p-3.5 rounded-xl bg-white dark:bg-[#121922] border border-slate-200 dark:border-slate-800 animate-in fade-in duration-150">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        Bước 4: Chọn Nét nghĩa (Knowledge Meaning) *
                       </label>
 
                       {isLoadingMeanings ? (
@@ -1801,8 +2119,11 @@ export function CueWorkflowStepper({
                       onClick={() => {
                         setIsAddingLu(false);
                         setEditingLuId(null);
+                        setSelectedCollectionId(null);
+                        setCollectionSearchTerm("");
                         setSelectedKu(null);
                         setSelectedMeaningId(null);
+                        setKuSearchTerm("");
                       }}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     >
