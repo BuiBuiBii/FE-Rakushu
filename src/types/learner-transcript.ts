@@ -5,6 +5,7 @@
 
 export interface LearnerLearningUnit {
   id: string;
+  segmentId?: string;
   startIndex: number;
   endIndex: number;
   collection: string; // e.g. "Business Domain" | "IT Domain" | "Keigo (敬語)" | "General Vocabulary" | "Grammar Collection"

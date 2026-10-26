@@ -1,0 +1,335 @@
+"use client";
+
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  X,
+  BookOpen,
+  Volume2,
+  Bookmark,
+  Check,
+  Tag,
+  AlertCircle,
+  Sparkles,
+} from "lucide-react";
+import { learningUnitApi } from "@/api/learning-unit.api";
+import { LearningUnitDto } from "@/types/learning-unit";
+import { cn } from "@/lib/utils";
+
+export interface LearnerLearningUnitModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  videoId: string;
+  segmentId: string;
+  learningUnitId: string;
+}
+
+export function LearnerLearningUnitModal({
+  isOpen,
+  onClose,
+  videoId,
+  segmentId,
+  learningUnitId,
+}: LearnerLearningUnitModalProps) {
+  const [data, setData] = useState<LearningUnitDto | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isSavedFlashcard, setIsSavedFlashcard] = useState<boolean>(false);
+  const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
+
+  // Keyboard shortcut: Escape to close
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  // Gọi API lấy detail của learning unit theo ID:
+  // GET /api/videos/{videoId}/segments/{segmentId}/learning-units/{learningUnitId}
+  useEffect(() => {
+    if (!isOpen || !learningUnitId) return;
+
+    let isMounted = true;
+    setIsLoading(true);
+    setError(null);
+    setData(null);
+
+    learningUnitApi
+      .getLearningUnitById(videoId, segmentId, learningUnitId)
+      .then((res) => {
+        if (!isMounted) return;
+        setData(res);
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        console.error("Lỗi khi tải chi tiết Learning Unit từ API:", err);
+        const msg =
+          err?.response?.data?.message ||
+          err?.message ||
+          "Không thể tải thông tin chi tiết đơn vị học tập từ máy chủ.";
+        setError(msg);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, videoId, segmentId, learningUnitId]);
+
+  // Phát âm tiếng Nhật (Web Speech API)
+  const handleSpeak = useCallback((text: string) => {
+    if (!text || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "ja-JP";
+      utterance.rate = 0.9;
+      utterance.onstart = () => setIsPlayingAudio(true);
+      utterance.onend = () => setIsPlayingAudio(false);
+      utterance.onerror = () => setIsPlayingAudio(false);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setIsPlayingAudio(false);
+    }
+  }, []);
+
+  if (!isOpen) return null;
+
+  const expr = data?.knowledgeUnit?.expression || "Đơn vị học tập";
+  const reading = data?.knowledgeUnit?.reading;
+  const kType = data?.knowledgeUnit?.knowledgeType || "Word";
+  const jlpt = data?.knowledgeUnit?.proficiencyLevel || "N3";
+  const meaningVi = data?.knowledgeMeaning?.meaning || "Chưa có giải nghĩa";
+  const meaningJa = data?.knowledgeMeaning?.japaneseMeaning;
+  const colName = data?.knowledgeUnit?.knowledgeCollection?.name;
+  const colDesc = data?.knowledgeUnit?.knowledgeCollection?.description;
+  const totalMeanings = data?.totalMeaningCount ?? 1;
+
+  // Type label & badge styling
+  let typeLabel = kType;
+  let typeBadgeClass =
+    "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+  if (kType === "Terminology") {
+    typeLabel = "Thuật ngữ chuyên ngành";
+    typeBadgeClass =
+      "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25";
+  } else if (kType === "Collocation") {
+    typeLabel = "Cụm từ / Quán dụng ngữ";
+    typeBadgeClass =
+      "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/25";
+  } else if (kType === "Grammar") {
+    typeLabel = "Mẫu ngữ pháp";
+    typeBadgeClass =
+      "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/25";
+  } else if (kType === "ProperNoun") {
+    typeLabel = "Danh từ riêng";
+    typeBadgeClass =
+      "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25";
+  } else if (kType === "Word") {
+    typeLabel = "Từ vựng";
+    typeBadgeClass =
+      "bg-emerald-500/10 text-[#476852] dark:text-emerald-400 border-[#5B8267]/25";
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg bg-white dark:bg-[#121920] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shrink-0">
+              <BookOpen className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span>Chi tiết Đơn vị Học tập</span>
+                <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/20">
+                  Learning Unit
+                </span>
+              </h3>
+              <p className="text-[11px] text-slate-400 font-mono truncate max-w-[240px]">
+                ID: {learningUnitId}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            title="Đóng (Esc)"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Content Body */}
+        <div className="p-5 overflow-y-auto space-y-4 text-xs">
+          {isLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center space-y-3">
+              <div className="w-8 h-8 border-2 border-[#5B8267] border-t-transparent rounded-full animate-spin" />
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Đang gọi API lấy chi tiết đơn vị học tập...
+              </p>
+            </div>
+          ) : error || !data ? (
+            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center gap-2.5">
+              <AlertCircle className="w-5 h-5 shrink-0" />
+              <span className="text-xs">{error || "Không tìm thấy dữ liệu đơn vị học tập."}</span>
+            </div>
+          ) : (
+            <>
+              {/* 1. Primary Headword Block */}
+              <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#16202c] border border-slate-200/80 dark:border-slate-800 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <span className="font-japanese text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-wide">
+                        {expr}
+                      </span>
+                      {reading && reading !== expr && (
+                        <span className="font-japanese text-sm sm:text-base text-[#5B8267] dark:text-emerald-400 font-semibold">
+                          【{reading}】
+                        </span>
+                      )}
+                    </div>
+                    {data.knowledgeUnit?.sourceType && (
+                      <span className="text-[10px] text-slate-400 font-mono block">
+                        Nguồn dữ liệu: {data.knowledgeUnit.sourceType}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Level & Type Badges */}
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {jlpt && (
+                      <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold font-mono bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
+                        {jlpt}
+                      </span>
+                    )}
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold border ${typeBadgeClass}`}
+                    >
+                      {typeLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {colName && (
+                  <div className="flex items-center gap-1.5 pt-1 text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-200/60 dark:border-slate-800/80">
+                    <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                      Bộ sưu tập:
+                    </span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {colName}
+                    </span>
+                    {colDesc && <span className="opacity-75">({colDesc})</span>}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Meaning & Explanation */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Nét nghĩa đang áp dụng</span>
+                  </h4>
+                  {totalMeanings > 1 && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+                      1 / {totalMeanings} nét nghĩa
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-500/10 space-y-1.5">
+                  <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
+                    {meaningVi}
+                  </div>
+                  {meaningJa && (
+                    <div className="font-japanese text-xs text-slate-600 dark:text-slate-300 italic border-l-2 border-[#5B8267] pl-2.5 py-0.5 mt-1">
+                      {meaningJa}
+                    </div>
+                  )}
+                  {data.knowledgeMeaning?.description && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 pt-1 leading-relaxed">
+                      {data.knowledgeMeaning.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 3. Audio & Actions */}
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleSpeak(expr)}
+                  className={cn(
+                    "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer",
+                    isPlayingAudio
+                      ? "bg-[#5B8267] text-white border-[#5B8267]"
+                      : "bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                  )}
+                >
+                  <Volume2 className={cn("w-4 h-4", isPlayingAudio && "animate-pulse")} />
+                  <span>{isPlayingAudio ? "Đang phát âm..." : "Nghe phát âm chuẩn"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsSavedFlashcard((prev) => !prev)}
+                  className={cn(
+                    "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer",
+                    isSavedFlashcard
+                      ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                      : "bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#476852] dark:text-emerald-300 border-[#5B8267]/30"
+                  )}
+                >
+                  {isSavedFlashcard ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Đã lưu vào Sổ tay</span>
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="w-4 h-4" />
+                      <span>Lưu vào Flashcard SRS</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+
+            </>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] flex items-center justify-between">
+          <span className="text-[11px] text-slate-400 font-mono truncate max-w-[320px]">
+            GET /api/videos/{videoId ? `${videoId.slice(0, 8)}...` : ""}/segments/{segmentId ? `${segmentId.slice(0, 8)}...` : ""}/learning-units/{learningUnitId ? `${learningUnitId.slice(0, 8)}...` : ""}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1902,6 +1902,12 @@ function CuratorStudioWorkspaceContent() {
           <CuratorSubtitleDisplay
             currentCue={displayCue}
             speaker={displaySpeaker}
+            onViewLearningUnitDetail={(cue, luId) =>
+              setViewingLearningUnit({
+                segmentId: cue.id,
+                learningUnitId: luId,
+              })
+            }
           />
 
           {/* 4. Keyboard Shortcut Guide Component */}

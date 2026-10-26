@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   X,
   BookOpen,
@@ -17,6 +17,7 @@ import {
 import { learningUnitApi } from "@/api/learning-unit.api";
 import { LearningUnitDto } from "@/types/learning-unit";
 import { TranscriptLearningUnit } from "@/types/curator-transcript";
+import { cn } from "@/lib/utils";
 
 interface LearningUnitDetailModalProps {
   isOpen: boolean;
@@ -36,6 +37,53 @@ export function LearningUnitDetailModal({
   const [data, setData] = useState<LearningUnitDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
+
+  // Phát âm tiếng Nhật (Hỗ trợ audioKey hoặc Web Speech API TTS)
+  const handleSpeak = useCallback((text: string, audioKey?: string | null) => {
+    if (typeof window === "undefined") return;
+
+    if (audioKey) {
+      try {
+        setIsPlayingAudio(true);
+        const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+        const audioUrl = audioKey.startsWith("http://") || audioKey.startsWith("https://")
+          ? audioKey
+          : `${baseUrl}/${audioKey.replace(/^\/+/, "")}`;
+        const audio = new Audio(audioUrl);
+        audio.onended = () => setIsPlayingAudio(false);
+        audio.onerror = () => {
+          fallbackSpeak(text);
+        };
+        audio.play().catch(() => fallbackSpeak(text));
+        return;
+      } catch {
+        fallbackSpeak(text);
+        return;
+      }
+    }
+
+    fallbackSpeak(text);
+  }, []);
+
+  const fallbackSpeak = (text: string) => {
+    if (!text || typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setIsPlayingAudio(false);
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "ja-JP";
+      utterance.rate = 0.9;
+      utterance.onstart = () => setIsPlayingAudio(true);
+      utterance.onend = () => setIsPlayingAudio(false);
+      utterance.onerror = () => setIsPlayingAudio(false);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setIsPlayingAudio(false);
+    }
+  };
 
   useEffect(() => {
     if (!isOpen || !learningUnitId) return;
@@ -157,7 +205,7 @@ export function LearningUnitDetailModal({
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#16202c] border border-slate-200/80 dark:border-slate-800 space-y-2">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-baseline gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-japanese text-2xl font-bold text-slate-900 dark:text-white">
                         {expr}
                       </span>
@@ -166,6 +214,19 @@ export function LearningUnitDetailModal({
                           【{reading}】
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => handleSpeak(expr, data?.knowledgeUnit?.audioKey)}
+                        className={cn(
+                          "p-1.5 rounded-lg border transition-all cursor-pointer",
+                          isPlayingAudio
+                            ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                            : "bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                        )}
+                        title="Nghe phát âm tiếng Nhật (Audio / TTS)"
+                      >
+                        <Volume2 className={cn("w-4 h-4", isPlayingAudio && "animate-pulse")} />
+                      </button>
                     </div>
                     {data?.knowledgeUnit?.sourceType && (
                       <span className="text-[10px] text-slate-400 font-mono">
@@ -229,37 +290,21 @@ export function LearningUnitDetailModal({
                 </div>
               </div>
 
-              {/* Transcript Segment Alignment Info */}
-              <div className="p-3 rounded-xl bg-slate-50/70 dark:bg-[#16202c]/70 border border-slate-200/60 dark:border-slate-800/60 space-y-1.5">
-                <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-                  Thông số gắn kết trong phân đoạn
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div>
-                    <span className="text-slate-400">Segment ID: </span>
-                    <span className="font-mono text-slate-700 dark:text-slate-300">
-                      {segmentId.slice(0, 8)}...
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Vị trí Token: </span>
-                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
-                      #{data?.startTokenIndex ?? 0} → #{data?.endTokenIndex ?? 0}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Độ tin cậy: </span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {Math.round((data?.confidence ?? 1.0) * 100)}%
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Dò tự động: </span>
-                    <span className="font-mono text-slate-600 dark:text-slate-400">
-                      {data?.detectionMethod || "NLP Model"}
-                    </span>
-                  </div>
-                </div>
+              {/* Audio Action Button */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleSpeak(expr, data?.knowledgeUnit?.audioKey)}
+                  className={cn(
+                    "w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer shadow-xs",
+                    isPlayingAudio
+                      ? "bg-[#5B8267] text-white border-[#5B8267]"
+                      : "bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                  )}
+                >
+                  <Volume2 className={cn("w-4 h-4 text-[#5B8267]", isPlayingAudio && "text-white animate-pulse")} />
+                  <span>{isPlayingAudio ? "Đang phát âm..." : "Nghe phát âm chuẩn (Audio / TTS)"}</span>
+                </button>
               </div>
             </>
           )}

@@ -8,6 +8,7 @@ import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
+import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
 import { cn } from "@/lib/utils";
 import { videoApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
@@ -34,6 +35,10 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [viewingLearningUnit, setViewingLearningUnit] = useState<{
+    segmentId: string;
+    learningUnitId: string;
+  } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -204,7 +209,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     if (videoRef.current) {
       videoRef.current.currentTime = timeInSeconds;
       if (videoRef.current.paused) {
-        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
       }
     }
   };
@@ -212,7 +217,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const handleTogglePlay = useCallback(() => {
     if (videoRef.current) {
       if (videoRef.current.paused) {
-        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
       } else {
         videoRef.current.pause();
         setIsPlaying(false);
@@ -377,6 +382,9 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 setSelectedToken(token);
                 setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
               }}
+              onViewLearningUnitDetail={(segmentId, learningUnitId) => {
+                setViewingLearningUnit({ segmentId, learningUnitId });
+              }}
             />
 
             {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
@@ -416,6 +424,9 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               setSelectedToken(token);
               setActiveTab("notes");
             }}
+            onViewLearningUnitDetail={(segmentId, learningUnitId) => {
+              setViewingLearningUnit({ segmentId, learningUnitId });
+            }}
           />
         </div>
       </div>
@@ -429,6 +440,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         onClick={() => setIsCinematic(false)}
         title="Nhấp vào vùng tối để bật đèn lại"
       />
+
+      {/* 4. Pop-up Chi tiết Đơn vị Học tập (Learning Unit Modal) - Trang riêng của Learner không có fallback data */}
+      {viewingLearningUnit && (
+        <LearnerLearningUnitModal
+          isOpen={!!viewingLearningUnit}
+          onClose={() => setViewingLearningUnit(null)}
+          videoId={params.videoId}
+          segmentId={viewingLearningUnit.segmentId}
+          learningUnitId={viewingLearningUnit.learningUnitId}
+        />
+      )}
     </div>
   );
 }

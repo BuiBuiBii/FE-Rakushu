@@ -32,6 +32,10 @@ interface ContextualPanelProps {
   activeTab?: WatchTabType;
   onTabChange?: (tab: WatchTabType) => void;
   onSelectToken?: (token: WordToken) => void;
+  onViewLearningUnitDetail?: (
+    segmentId: string,
+    learningUnitId: string
+  ) => void;
   className?: string;
 }
 
@@ -43,11 +47,12 @@ export function ContextualPanel({
   activeTab: externalActiveTab,
   onTabChange,
   onSelectToken,
+  onViewLearningUnitDetail,
   className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
   const [aiInputValue, setAiInputValue] = useState<string>("");
-  
+
   // Trạng thái phát lại câu 1 lần (tự động reset sau 1 giây, không lặp riết)
   const [replayingSubtitleId, setReplayingSubtitleId] = useState<string | null>(null);
 
@@ -333,6 +338,7 @@ export function ContextualPanel({
                         onClick={() => {
                           onSelectToken?.({
                             id: lu.id,
+                            segmentId: lu.segmentId || activeSub.id,
                             kanji: lu.expression,
                             furigana: lu.reading,
                             meaning: lu.meaning,
@@ -342,17 +348,27 @@ export function ContextualPanel({
                             collection: lu.collection,
                             type: lu.type,
                           });
+                          onViewLearningUnitDetail?.(
+                            lu.segmentId || activeSub.id,
+                            lu.id
+                          );
                         }}
                         className={cn(
-                          "w-full text-left p-2.5 rounded-xl border transition-all flex items-start justify-between gap-2 cursor-pointer",
+                          "w-full text-left p-2.5 rounded-xl border transition-all flex items-start justify-between gap-2 cursor-pointer group hover:shadow-xs",
                           isSelected
                             ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
                             : "bg-white hover:bg-slate-50 border-slate-200/80"
                         )}
+                        title={`Xem chi tiết Đơn vị học tập: ${lu.expression}`}
                       >
                         <div className="min-w-0">
-                          <div className="font-japanese font-bold text-sm text-slate-900">
-                            {lu.expression}
+                          <div className="font-japanese font-bold text-sm text-slate-900 flex items-center gap-2">
+                            <span>{lu.expression}</span>
+                            {lu.reading && lu.reading !== lu.expression && (
+                              <span className="text-[11px] font-normal text-[#5B8267]">
+                                【{lu.reading}】
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-slate-600 truncate mt-0.5">
                             {lu.meaning}
@@ -362,8 +378,9 @@ export function ContextualPanel({
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
                             {lu.collection}
                           </span>
-                          <span className="text-[9px] text-slate-400">
-                            {lu.type}
+                          <span className="text-[9px] text-[#5B8267] font-semibold flex items-center gap-0.5 group-hover:underline">
+                            <span>Chi tiết</span>
+                            <span>→</span>
                           </span>
                         </div>
                       </button>
@@ -784,6 +801,7 @@ export function ContextualPanel({
                                 onSeekSubtitle(sub.timeInSeconds, sub.id);
                                 onSelectToken?.({
                                   id: lu.id,
+                                  segmentId: lu.segmentId || sub.id,
                                   kanji: lu.expression,
                                   furigana: lu.reading,
                                   meaning: lu.meaning,
@@ -793,11 +811,16 @@ export function ContextualPanel({
                                   collection: lu.collection,
                                   type: lu.type,
                                 });
+                                onViewLearningUnitDetail?.(
+                                  lu.segmentId || sub.id,
+                                  lu.id
+                                );
                                 handleTabChange("notes");
                               }}
-                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors"
-                              title={`Xem giải thích: ${lu.expression} (${lu.meaning})`}
+                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
+                              title={`Xem chi tiết Đơn vị học tập: ${lu.expression} (${lu.meaning})`}
                             >
+                              <Sparkles className="w-2.5 h-2.5" />
                               <span className="font-japanese font-bold">{lu.expression}</span>
                               <span className="opacity-75">· {lu.meaning}</span>
                             </button>

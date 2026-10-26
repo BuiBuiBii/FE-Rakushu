@@ -178,11 +178,11 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
       text: line.text,
       subtitle: line.subtitle
         ? {
-            id: line.subtitle.id,
-            sequence: line.subtitle.sequence,
-            languageCode: line.subtitle.languageCode || "VN",
-            text: line.subtitle.text || "",
-          }
+          id: line.subtitle.id,
+          sequence: line.subtitle.sequence,
+          languageCode: line.subtitle.languageCode || "VN",
+          text: line.subtitle.text || "",
+        }
         : null,
       learningUnits,
     };
