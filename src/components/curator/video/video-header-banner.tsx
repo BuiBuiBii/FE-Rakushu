@@ -17,6 +17,7 @@ import {
   Film,
   Tag,
   Layers,
+  Archive,
 } from "lucide-react";
 import { StudioVideo } from "./types";
 
@@ -35,6 +36,8 @@ interface VideoHeaderBannerProps {
   onExportJson: () => void;
   onSaveWorkspace: () => void;
   onPublishApprove: () => void;
+  onToggleArchiveVideo?: () => void;
+  isArchiving?: boolean;
 }
 
 export function VideoHeaderBanner({
@@ -47,6 +50,8 @@ export function VideoHeaderBanner({
   onExportJson,
   onSaveWorkspace,
   onPublishApprove,
+  onToggleArchiveVideo,
+  isArchiving,
 }: VideoHeaderBannerProps) {
   return (
     <div className="space-y-3">
@@ -104,17 +109,18 @@ export function VideoHeaderBanner({
               {video.proficiency}
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                video.status === "approved"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${video.status === "approved"
                   ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                   : video.status === "reviewing"
-                  ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30"
-                  : video.status === "processing"
-                  ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30"
-                  : video.status === "rejected"
-                  ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
-                  : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-              }`}
+                    ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30"
+                    : video.status === "processing"
+                      ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30"
+                      : video.status === "rejected"
+                        ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
+                        : video.status === "archived"
+                          ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/30"
+                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+                }`}
             >
               {video.status === "approved" ? (
                 <>
@@ -133,6 +139,11 @@ export function VideoHeaderBanner({
                 </>
               ) : video.status === "rejected" ? (
                 <span>Bị từ chối</span>
+              ) : video.status === "archived" ? (
+                <>
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>Đã xóa mềm (Archived)</span>
+                </>
               ) : (
                 <span>Chờ xử lý (Pending)</span>
               )}
@@ -141,11 +152,10 @@ export function VideoHeaderBanner({
             {/* Checklist Step Progress Badge */}
             {completionInfo && (
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                  completionInfo.isFullyComplete
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${completionInfo.isFullyComplete
                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                     : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
-                }`}
+                  }`}
                 title={
                   completionInfo.isFullyComplete
                     ? "Tất cả các câu đã điền đủ thông tin từng bước (Thời gian, Tiếng Nhật, Bản dịch, Nhân vật)"
@@ -182,8 +192,9 @@ export function VideoHeaderBanner({
           <button
             type="button"
             onClick={onAiAutoAlign}
-            disabled={isAligningAi}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors disabled:opacity-50 min-h-[44px]"
+            disabled={isAligningAi || video.status === "processing"}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed min-h-[44px]"
+            title={video.status === "processing" ? "Hệ thống đang tự động xử lý, tạm khóa căn chỉnh AI" : undefined}
           >
             <Sparkles className={`w-3.5 h-3.5 ${isAligningAi ? "animate-spin" : ""}`} />
             <span>{isAligningAi ? "Đang đồng bộ AI..." : "Căn chỉnh AI"}</span>
@@ -212,20 +223,39 @@ export function VideoHeaderBanner({
           <button
             type="button"
             onClick={onSaveWorkspace}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/40 bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/20 transition-colors min-h-[44px]"
+            disabled={video.status === "processing"}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/40 bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed min-h-[44px]"
+            title={video.status === "processing" ? "Hệ thống đang tự động tạo phân đoạn & học liệu, không thể lưu thay đổi" : undefined}
           >
             <Save className="w-3.5 h-3.5" />
             <span>Lưu thay đổi</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onPublishApprove}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm transition-colors min-h-[44px]"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Duyệt xuất bản</span>
-          </button>
+          {/* Nút Xóa mềm (Archived) chỉ xuất hiện khi video đã được duyệt (Ready) */}
+          {onToggleArchiveVideo && video.status === "approved" && (
+            <button
+              type="button"
+              onClick={onToggleArchiveVideo}
+              disabled={isArchiving}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-rose-400/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-all min-h-[44px] cursor-pointer"
+              title="Xóa mềm (Chuyển video sang trạng thái Archived = 7)"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>Xóa mềm (Lưu trữ)</span>
+            </button>
+          )}
+
+          {/* Nút Duyệt xuất bản chỉ hiển thị khi video đang ở trạng thái Reviewing (đã tạo xong segment và học liệu) */}
+          {video.status === "reviewing" && (
+            <button
+              type="button"
+              onClick={onPublishApprove}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm transition-colors min-h-[44px] cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Duyệt xuất bản</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

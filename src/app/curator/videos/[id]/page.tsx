@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2 } from "lucide-react";
+import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2, Loader2 } from "lucide-react";
 
 import { updateStoredOovCandidate } from "@/services/curator-mock-data";
 import { SegmentKuromojiEditorModal } from "@/components/curator/segment-kuromoji-editor-modal";
@@ -216,11 +216,13 @@ function mapLearnerVideoToStudioVideo(
 
   // Status
   const statusLower = (item.status || "").toLowerCase();
-  let mappedStatus: "pending" | "processing" | "reviewing" | "approved" | "rejected" = "processing";
+  let mappedStatus: "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived" = "processing";
   if (["approved", "completed", "published", "ready", "6"].includes(statusLower)) {
     mappedStatus = "approved";
   } else if (["reviewing", "review", "5"].includes(statusLower)) {
     mappedStatus = "reviewing";
+  } else if (["archived", "archive", "7"].includes(statusLower)) {
+    mappedStatus = "archived";
   } else if (["processing", "engine_processing", "4"].includes(statusLower)) {
     mappedStatus = "processing";
   } else if (["rejected", "declined", "3"].includes(statusLower)) {
@@ -507,15 +509,6 @@ function CuratorStudioWorkspaceContent() {
         // Nếu có video từ backend API
         if (apiVideo) {
           const studioVideo = mapLearnerVideoToStudioVideo(apiVideo, realCues ?? [], realCharacters ?? []);
-
-          // Khi curator vào thẳng thông tin video để bắt đầu chỉnh sửa, trạng thái sẽ để là processing
-          const rawStatusLower = (apiVideo.status || "").toLowerCase();
-          if (["pending", "draft", "1", "2"].includes(rawStatusLower)) {
-            studioVideo.status = "processing";
-            safeUpdateVideoStatus(apiVideo.id, "Processing").catch((err) =>
-              console.warn("Không thể đồng bộ Processing lên backend:", err)
-            );
-          }
 
           setVideo(studioVideo);
           setCues(studioVideo.cues);
@@ -836,6 +829,10 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
+    if (video?.status === "processing") {
+      showToast("⏳ Video đang ở trạng thái Processing, vui lòng đợi chuyển sang Reviewing để chỉnh sửa.");
+      return;
+    }
     setStepEditingCue(cue);
     setStepEditingCueIndex(seq);
     setActiveStudioTab("edit-stepper");
@@ -904,9 +901,9 @@ function CuratorStudioWorkspaceContent() {
             text: updatedCue.japaneseText,
             subtitle: updatedCue.vietnameseMeaning
               ? {
-                  text: updatedCue.vietnameseMeaning,
-                  languageCode: "VN",
-                }
+                text: updatedCue.vietnameseMeaning,
+                languageCode: "VN",
+              }
               : null,
             items: itemsPayload.length > 0 ? itemsPayload : undefined,
             speakerId:
@@ -918,15 +915,31 @@ function CuratorStudioWorkspaceContent() {
             sequence: updatedCue.originalSegment?.sequence || stepEditingCueIndex,
           })
           .catch((err) => console.warn("[handleSaveStepEditCue] Lỗi gọi PUT segment:", err));
+
+        // Tự động chuyển trạng thái video sang Reviewing khi curator hoàn tất điền thông tin và lưu
+        if (video?.status !== "approved" && video?.status !== "archived") {
+          safeUpdateVideoStatus(video?.id || videoId, "Reviewing").catch((err) =>
+            console.warn("[handleSaveStepEditCue] Lỗi tự động chuyển sang Reviewing:", err)
+          );
+        }
       } catch (putErr) {
         console.warn("[handleSaveStepEditCue] Không thể gọi PUT segment:", putErr);
       }
     }
 
-    showToast(`✓ Đã lưu thay đổi phân đoạn #${stepEditingCueIndex}!`);
+    if (video && video.status !== "approved" && video.status !== "archived") {
+      setVideo((prev) => (prev ? { ...prev, status: "reviewing" } : prev));
+      showToast(`✓ Đã lưu phân đoạn #${stepEditingCueIndex} & chuyển video sang Đang kiểm duyệt (Reviewing)!`);
+    } else {
+      showToast(`✓ Đã lưu thay đổi phân đoạn #${stepEditingCueIndex}!`);
+    }
   };
 
   const handleDeleteCue = (cueId: string) => {
+    if (video?.status === "processing") {
+      showToast("⏳ Video đang ở trạng thái Processing, không thể xóa phân đoạn lúc này.");
+      return;
+    }
     const target = cues.find((c) => c.id === cueId);
     if (target) {
       setDeletingCue(target);
@@ -1107,6 +1120,28 @@ function CuratorStudioWorkspaceContent() {
     showToast("🎉 Video đã được phê duyệt thành công sang Sẵn sàng (Ready)!");
   };
 
+  // Tính năng Xóa mềm (Archived) dành cho video đã được duyệt (Ready)
+  const [isArchiving, setIsArchiving] = useState(false);
+  const handleToggleArchiveVideo = async () => {
+    if (!video || video.status !== "approved") return;
+    const confirmMsg = `Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${video.title}」? Sau khi xóa mềm, video sẽ không còn hiển thị cho học viên.`;
+    if (!window.confirm(confirmMsg)) return;
+
+    setIsArchiving(true);
+    try {
+      if (videoId && videoId !== "v1" && videoId !== "vid-01") {
+        await safeUpdateVideoStatus(video.id || videoId, "Archived");
+      }
+      setVideo((prev) => (prev ? { ...prev, status: "archived" } : prev));
+      showToast("📦 Đã xóa mềm (lưu trữ) video thành công!");
+    } catch (err: any) {
+      console.error("Lỗi khi cập nhật trạng thái xóa mềm:", err);
+      showToast("⚠️ Không thể cập nhật trạng thái xóa mềm.");
+    } finally {
+      setIsArchiving(false);
+    }
+  };
+
   const handleExportSrt = () => {
     let srtContent = "";
     cues.forEach((c, idx) => {
@@ -1238,9 +1273,9 @@ function CuratorStudioWorkspaceContent() {
             text: updatedData.text,
             subtitle: updatedData.subtitleText
               ? {
-                  text: updatedData.subtitleText,
-                  languageCode: "VN",
-                }
+                text: updatedData.subtitleText,
+                languageCode: "VN",
+              }
               : null,
             items: itemsPayload.length > 0 ? itemsPayload : undefined,
             speakerId:
@@ -1754,7 +1789,32 @@ function CuratorStudioWorkspaceContent() {
         onExportJson={handleExportJson}
         onSaveWorkspace={handleSaveWorkspace}
         onPublishApprove={handlePublishApprove}
+        onToggleArchiveVideo={handleToggleArchiveVideo}
+        isArchiving={isArchiving}
       />
+
+      {/* ── Processing State Lock Notification Banner ── */}
+      {video?.status === "processing" && (
+        <div className="bg-gradient-to-r from-sky-500/10 via-sky-500/15 to-indigo-500/10 border border-sky-400/30 rounded-2xl p-4 sm:p-5 flex items-start sm:items-center gap-3.5 shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+            <Loader2 className="w-5 h-5 animate-spin" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="font-bold text-sm text-sky-950 dark:text-sky-100">
+                Hệ thống đang tự động xử lý video (Trạng thái: Processing = 4)
+              </h4>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/30">
+                Chế độ chỉ đọc (Đang khóa thao tác)
+              </span>
+            </div>
+            <p className="text-xs text-sky-800 dark:text-sky-300/90 mt-1 leading-relaxed">
+              Hệ thống đang trong quá trình tự động tạo các phân đoạn (segments), trích xuất đơn vị học tập (learning units) và dịch nghĩa song ngữ.
+              Curator hiện <strong>không thể chỉnh sửa</strong> video này. Sau khi hệ thống hoàn tất và chuyển sang trạng thái <strong>Đang kiểm duyệt (Reviewing = 5)</strong>, bạn sẽ được phép bắt đầu chỉnh sửa.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* ── Studio Workspace Grid (7 Cols Left : 5 Cols Right) ── */}
       <div
@@ -1891,6 +1951,7 @@ function CuratorStudioWorkspaceContent() {
                 speakerMenuCueId={speakerMenuCueId}
                 filterOnlyLearningUnits={filterOnlyLearningUnits}
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
+                isReadOnly={video?.status === "processing"}
                 onSeekTo={seekTo}
                 onReplaySingle={handleReplaySingle}
                 onToggleLearningUnit={handleToggleLearningUnit}

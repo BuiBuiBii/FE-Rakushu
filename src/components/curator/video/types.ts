@@ -128,7 +128,7 @@ export interface StudioVideo {
   contentCategoryId?: string;
   contentCategoryName?: string;
   proficiency: "N5" | "N4" | "N3" | "N2" | "N1";
-  status: "pending" | "processing" | "reviewing" | "approved" | "rejected";
+  status: "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived";
   thumbnailUrl: string;
   durationSeconds: number;
   durationFormatted: string;
@@ -503,10 +503,10 @@ export function buildStudioCuesFromTranscript(rawItems: any[]): SubtitleCue[] {
 
     const learningUnits: TranscriptLearningUnit[] = Array.isArray(seg.learningUnits)
       ? seg.learningUnits.map((lu: any) => ({
-          ...lu,
-          startTokenIndex: lu.startTokenIndex ?? lu.startIndex,
-          endTokenIndex: lu.endTokenIndex ?? lu.endIndex,
-        }))
+        ...lu,
+        startTokenIndex: lu.startTokenIndex ?? lu.startIndex,
+        endTokenIndex: lu.endTokenIndex ?? lu.endIndex,
+      }))
       : [];
     const isLearningUnit = learningUnits.length > 0;
 
