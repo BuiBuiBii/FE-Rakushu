@@ -138,7 +138,7 @@ export function VideoStatusCard({
             {/* Status Pills */}
             {isProcessing && (
               <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 shadow-2xs">
-                <span>AI đang phân tích</span>
+                <span>Hệ thống đang xử lý</span>
               </span>
             )}
 
@@ -191,23 +191,20 @@ export function VideoStatusCard({
             </div>
           )}
 
-          {/* 0. Panel: AI đang phân tích (Processing by Whisper AI Engine) */}
+          {/* 0. Panel: Hệ thống đang phân tích (Processing) */}
           {isProcessing && (
-            <div className="mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-violet-50/90 via-indigo-50/80 to-purple-50/90 dark:from-violet-950/30 dark:via-indigo-950/20 dark:to-purple-950/30 border border-violet-200/90 dark:border-violet-800/40 text-xs space-y-2.5">
+            <div className="mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-violet-50/90 via-indigo-50/80 to-purple-50/90 dark:from-violet-950/30 dark:via-indigo-950/20 dark:to-purple-950/30 border border-violet-200/90 dark:border-violet-800/40 text-xs space-y-2">
               <div className="flex items-center justify-between text-violet-900 dark:text-violet-200 font-bold">
-                <span>AI Engine đang nhận diện &amp; phân tích nội dung</span>
-                <span className="text-[10px] font-mono font-bold text-violet-700 dark:text-violet-300 px-2 py-0.5 rounded-md bg-violet-200/70 dark:bg-violet-900/60">
-                  {video.processingProgress !== undefined ? `${video.processingProgress}%` : "Đang xử lý"}
+                <span className="flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-600 dark:text-violet-400 shrink-0" />
+                  <span>Hệ thống đang nhận diện &amp; phân tích nội dung</span>
+                </span>
+                <span className="text-[10px] font-medium text-violet-700 dark:text-violet-300 px-2 py-0.5 rounded-md bg-violet-200/70 dark:bg-violet-900/60 shrink-0">
+                  Đang xử lý
                 </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-violet-100 dark:bg-violet-900/50 overflow-hidden shadow-inner">
-                <div
-                  className="h-full bg-gradient-to-r from-violet-500 via-indigo-500 to-[#5B8267] rounded-full transition-all duration-500"
-                  style={{ width: `${video.processingProgress ?? 65}%` }}
-                />
-              </div>
               <p className="text-[11px] text-violet-700 dark:text-violet-300 leading-relaxed">
-                {video.processingStage || "Hệ thống Whisper AI đang bóc tách âm thanh, nhận diện phụ đề tiếng Nhật tự động, phiên âm Furigana và trích xuất điểm ngữ pháp."}
+                {video.processingStage || "Hệ thống đang bóc tách âm thanh, nhận diện phụ đề tiếng Nhật tự động, phiên âm Furigana và trích xuất điểm ngữ pháp."}
               </p>
             </div>
           )}

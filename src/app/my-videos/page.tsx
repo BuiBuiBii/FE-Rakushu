@@ -145,7 +145,7 @@ function mapLearnerVideoToImportedVideo(
       mappedStatus === "pending_review"
         ? "Đang chờ Curator kiểm tra & phê duyệt"
         : mappedStatus === "processing"
-          ? "AI Engine đang xử lý bóc tách phụ đề & ngữ pháp"
+          ? "Hệ thống đang xử lý bóc tách phụ đề & ngữ pháp"
           : mappedStatus === "approved"
             ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
             : mappedStatus === "rejected"

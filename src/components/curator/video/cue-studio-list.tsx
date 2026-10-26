@@ -659,39 +659,6 @@ export function CueStudioList({
                   )}
 
                   <div className="flex items-center gap-1">
-                    {/* Inspect Bunsetsu Modal Trigger */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onInspectBunsetsu(cue);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#2E90D9] hover:bg-[#2E90D9]/10 transition-colors font-semibold min-h-[36px] cursor-pointer"
-                      title="Xem chi tiết phân tích ngữ pháp Bunsetsu & Token"
-                    >
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>Xem phân tích</span>
-                    </button>
-
-                    {/* Ghim OOV */}
-                    {!isReadOnly && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenPinOov(cue);
-                        }}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] ${
-                          cue.isOovPinned
-                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25"
-                            : "text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
-                        }`}
-                        title="Ghim từ vựng / từ lóng (OOV) trong câu này vào hàng đợi kiểm định"
-                      >
-                        <Pin className={`w-3.5 h-3.5 ${cue.isOovPinned ? "fill-current" : ""}`} />
-                        <span>{cue.isOovPinned ? "Đã ghim OOV" : "Ghim OOV"}</span>
-                      </button>
-                    )}
 
                     {/* Sửa câu (Kuromoji Tokenizer & Furigana) */}
                     {!isReadOnly && (

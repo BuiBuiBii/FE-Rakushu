@@ -926,23 +926,12 @@ function CuratorStudioWorkspaceContent() {
           })
           .catch((err) => console.warn("[handleSaveStepEditCue] Lỗi gọi PUT segment:", err));
 
-        // Tự động chuyển trạng thái video sang Reviewing khi curator hoàn tất điền thông tin và lưu
-        if (video?.status !== "approved" && video?.status !== "archived") {
-          safeUpdateVideoStatus(video?.id || videoId, "Reviewing").catch((err) =>
-            console.warn("[handleSaveStepEditCue] Lỗi tự động chuyển sang Reviewing:", err)
-          );
-        }
       } catch (putErr) {
         console.warn("[handleSaveStepEditCue] Không thể gọi PUT segment:", putErr);
       }
     }
 
-    if (video && video.status !== "approved" && video.status !== "archived") {
-      setVideo((prev) => (prev ? { ...prev, status: "reviewing" } : prev));
-      showToast(`✓ Đã lưu phân đoạn #${stepEditingCueIndex} & chuyển video sang Đang kiểm duyệt (Reviewing)!`);
-    } else {
-      showToast(`✓ Đã lưu thay đổi phân đoạn #${stepEditingCueIndex}!`);
-    }
+    showToast(`✓ Đã lưu thay đổi phân đoạn #${stepEditingCueIndex}!`);
   };
 
   const handleDeleteCue = (cueId: string) => {

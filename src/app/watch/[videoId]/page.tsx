@@ -204,7 +204,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     if (videoRef.current) {
       videoRef.current.currentTime = timeInSeconds;
       if (videoRef.current.paused) {
-        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
       }
     }
   };
@@ -212,7 +212,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const handleTogglePlay = useCallback(() => {
     if (videoRef.current) {
       if (videoRef.current.paused) {
-        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
       } else {
         videoRef.current.pause();
         setIsPlaying(false);

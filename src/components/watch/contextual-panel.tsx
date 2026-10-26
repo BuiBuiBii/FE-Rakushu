@@ -47,7 +47,7 @@ export function ContextualPanel({
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
   const [aiInputValue, setAiInputValue] = useState<string>("");
-  
+
   // Trạng thái phát lại câu 1 lần (tự động reset sau 1 giây, không lặp riết)
   const [replayingSubtitleId, setReplayingSubtitleId] = useState<string | null>(null);
 
