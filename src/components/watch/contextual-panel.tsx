@@ -12,6 +12,7 @@ import {
   Users,
   User,
   ChevronDown,
+  ExternalLink,
 } from "lucide-react";
 import { SubtitleItem, WatchTabType, WordToken } from "@/types/watch";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ interface ContextualPanelProps {
   activeTab?: WatchTabType;
   onTabChange?: (tab: WatchTabType) => void;
   onSelectToken?: (token: WordToken) => void;
+  onViewLearningUnitDetail?: (segmentId: string, learningUnitId: string) => void;
   className?: string;
 }
 
@@ -43,6 +45,7 @@ export function ContextualPanel({
   activeTab: externalActiveTab,
   onTabChange,
   onSelectToken,
+  onViewLearningUnitDetail,
   className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
@@ -288,7 +291,7 @@ export function ContextualPanel({
               )}
 
               {/* Nút [⭐ Lưu vào Flashcard SRS] - Phối hợp: 🔵 Xanh trời (#2E90D9) + ⭐ Cam mật ong (#E8A33D) -> Chuyển 🟢 Xanh matcha (#5B8267) khi đã lưu */}
-              <div className="pt-1.5">
+              <div className="pt-1.5 space-y-2">
                 <button
                   type="button"
                   onClick={handleToggleSaveFlashcard}
@@ -311,6 +314,27 @@ export function ContextualPanel({
                     </>
                   )}
                 </button>
+
+                {/* Nút Xem chi tiết Đơn vị học tập (Popup Detail Modal via GET /api/videos/.../learning-units/...) */}
+                {activeSub?.learningUnits && activeSub.learningUnits.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const matchedLu =
+                        activeSub.learningUnits?.find(
+                          (u) => u.id === currentToken.id || u.expression === currentToken.kanji
+                        ) || activeSub.learningUnits?.[0];
+                      if (matchedLu) {
+                        onViewLearningUnitDetail?.(activeSub.id, matchedLu.id);
+                      }
+                    }}
+                    className="w-full py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 border border-[#5B8267]/30 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] active:scale-[0.98] cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Xem chi tiết Learning Unit (Pop-up)</span>
+                    <ExternalLink className="w-3 h-3 ml-0.5 opacity-70" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -342,28 +366,38 @@ export function ContextualPanel({
                             collection: lu.collection,
                             type: lu.type,
                           });
+                          onViewLearningUnitDetail?.(activeSub.id, lu.id);
                         }}
                         className={cn(
-                          "w-full text-left p-2.5 rounded-xl border transition-all flex items-start justify-between gap-2 cursor-pointer",
+                          "w-full text-left p-2.5 rounded-xl border transition-all flex items-start justify-between gap-2 cursor-pointer group/unit",
                           isSelected
                             ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
                             : "bg-white hover:bg-slate-50 border-slate-200/80"
                         )}
+                        title={`Nhấp để mở chi tiết đơn vị học tập: ${lu.expression}`}
                       >
-                        <div className="min-w-0">
-                          <div className="font-japanese font-bold text-sm text-slate-900">
-                            {lu.expression}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-japanese font-bold text-sm text-slate-900 group-hover/unit:text-[#5B8267] transition-colors">
+                              {lu.expression}
+                            </span>
+                            {lu.reading && lu.reading !== lu.expression && (
+                              <span className="text-[11px] font-japanese text-[#5B8267]">
+                                【{lu.reading}】
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-slate-600 truncate mt-0.5">
                             {lu.meaning}
                           </div>
                         </div>
                         <div className="flex flex-col items-end gap-1 shrink-0">
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
-                            {lu.collection}
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/60 flex items-center gap-1">
+                            <span>{lu.collection}</span>
+                            <ExternalLink className="w-2.5 h-2.5 opacity-60" />
                           </span>
-                          <span className="text-[9px] text-slate-400">
-                            {lu.type}
+                          <span className="text-[9px] text-[#5B8267] font-semibold">
+                            {lu.jlptLevel || lu.type}
                           </span>
                         </div>
                       </button>
@@ -794,12 +828,14 @@ export function ContextualPanel({
                                   type: lu.type,
                                 });
                                 handleTabChange("notes");
+                                onViewLearningUnitDetail?.(sub.id, lu.id);
                               }}
-                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors"
-                              title={`Xem giải thích: ${lu.expression} (${lu.meaning})`}
+                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
+                              title={`Xem chi tiết pop-up: ${lu.expression} (${lu.meaning})`}
                             >
                               <span className="font-japanese font-bold">{lu.expression}</span>
                               <span className="opacity-75">· {lu.meaning}</span>
+                              <ExternalLink className="w-2.5 h-2.5 ml-0.5 opacity-60" />
                             </button>
                           ))}
                         </div>

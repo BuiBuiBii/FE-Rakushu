@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Sparkles, BookOpen } from "lucide-react";
+import { Sparkles, BookOpen, ExternalLink } from "lucide-react";
 import { WordToken, SubtitleItem } from "@/types/watch";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ interface SubtitleDisplayProps {
   isCinematic: boolean;
   selectedTokenId?: string;
   onSelectToken?: (token: WordToken) => void;
+  onViewLearningUnitDetail?: (segmentId: string, learningUnitId: string) => void;
   showTranslation?: boolean;
 }
 
@@ -18,6 +19,7 @@ export function SubtitleDisplay({
   isCinematic,
   selectedTokenId,
   onSelectToken,
+  onViewLearningUnitDetail,
   showTranslation = true,
 }: SubtitleDisplayProps) {
   return (
@@ -63,7 +65,12 @@ export function SubtitleDisplay({
                 >
                   <button
                     type="button"
-                    onClick={() => onSelectToken?.(enrichedToken)}
+                    onClick={() => {
+                      onSelectToken?.(enrichedToken);
+                      if (matchedUnit) {
+                        onViewLearningUnitDetail?.(currentSubtitle.id, matchedUnit.id);
+                      }
+                    }}
                     className={cn(
                       "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
                       "border-b-2 border-dashed",
@@ -180,12 +187,27 @@ export function SubtitleDisplay({
                         </div>
                       )}
 
-                      {/* 6. Footer hướng dẫn tương tác */}
+                      {/* 6. Footer hướng dẫn tương tác & Xem chi tiết pop-up */}
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                        <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
-                          <BookOpen className="w-3 h-3" />
-                          <span>Nhấp để mở ghi chú</span>
-                        </span>
+                        {matchedUnit && onViewLearningUnitDetail ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onViewLearningUnitDetail(currentSubtitle.id, matchedUnit.id);
+                            }}
+                            className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            <span>Mở pop-up chi tiết</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </button>
+                        ) : (
+                          <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
+                            <BookOpen className="w-3 h-3" />
+                            <span>Nhấp để mở ghi chú</span>
+                          </span>
+                        )}
                         <span className="text-[9px] text-slate-400 font-mono">
                           Flashcard SRS
                         </span>

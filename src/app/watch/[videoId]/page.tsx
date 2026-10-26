@@ -15,6 +15,7 @@ import {
   fetchLearnerTranscript,
   mapLearnerTranscriptToSubtitleItems,
 } from "@/services/learner-transcript-service";
+import { LearningUnitDetailModal } from "@/components/curator/video/learning-unit-detail-modal";
 
 interface WatchPageProps {
   params: {
@@ -34,6 +35,10 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [viewingLearningUnit, setViewingLearningUnit] = useState<{
+    segmentId: string;
+    learningUnitId: string;
+  } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -259,6 +264,13 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeSubtitles, activeSubtitleId, handleTogglePlay]);
 
+  const handleOpenLearningUnitModal = useCallback(
+    (segmentId: string, learningUnitId: string) => {
+      setViewingLearningUnit({ segmentId, learningUnitId });
+    },
+    []
+  );
+
   if (isLoading) {
     return (
       <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] text-[#0f172a] select-none">
@@ -377,6 +389,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 setSelectedToken(token);
                 setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
               }}
+              onViewLearningUnitDetail={handleOpenLearningUnitModal}
             />
 
             {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
@@ -416,9 +429,21 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               setSelectedToken(token);
               setActiveTab("notes");
             }}
+            onViewLearningUnitDetail={handleOpenLearningUnitModal}
           />
         </div>
       </div>
+
+      {/* Pop-up Chi tiết Đơn vị học tập (Learning Unit Detail Modal via GET /api/videos/{videoId}/segments/{segmentId}/learning-units/{id}) */}
+      {viewingLearningUnit && (
+        <LearningUnitDetailModal
+          isOpen={!!viewingLearningUnit}
+          onClose={() => setViewingLearningUnit(null)}
+          videoId={params.videoId}
+          segmentId={viewingLearningUnit.segmentId}
+          learningUnitId={viewingLearningUnit.learningUnitId}
+        />
+      )}
 
       {/* 3. Full Screen Dark Overlay (z-40): Dims background, header, left sidebar and right panel */}
       <div
