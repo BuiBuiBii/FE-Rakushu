@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2, Loader2 } from "lucide-react";
+import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2, Loader2, ShieldCheck } from "lucide-react";
 
 import { updateStoredOovCandidate } from "@/services/curator-mock-data";
 import { SegmentKuromojiEditorModal } from "@/components/curator/segment-kuromoji-editor-modal";
@@ -332,6 +333,15 @@ function CuratorStudioWorkspaceContent() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isAligningAi, setIsAligningAi] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  // Modal xác nhận "Đã kiểm định" (/api/videos/{videoId}/transcript/is-reviewed)
+  const [isConfirmReviewedModalOpen, setIsConfirmReviewedModalOpen] = useState(false);
+  const [isMarkingReviewed, setIsMarkingReviewed] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Tab state & Studio Workspace Ref for Auto-scroll
   const [activeTab, setActiveTab] = useState<"studio" | "transcript">("studio");
@@ -1142,6 +1152,31 @@ function CuratorStudioWorkspaceContent() {
     }
   };
 
+  // Handler mở popup xác nhận hoàn tất kiểm định
+  const handleOpenMarkReviewedModal = () => {
+    setIsConfirmReviewedModalOpen(true);
+  };
+
+  // Handler gọi API PATCH /api/videos/{videoId}/transcript/is-reviewed
+  const handleConfirmMarkReviewed = async () => {
+    if (!videoId) return;
+    setIsMarkingReviewed(true);
+    try {
+      if (videoId !== "v1" && videoId !== "vid-01") {
+        await videoApi.markTranscriptReviewed(videoId);
+      }
+      setVideo((prev) => (prev ? { ...prev, isTranscriptReviewed: true } : prev));
+      setIsConfirmReviewedModalOpen(false);
+      showToast("✓ Đã xác nhận kiểm định toàn bộ thông tin video và phụ đề thành công!");
+    } catch (err: any) {
+      console.error("Lỗi khi gọi PATCH /api/videos/{videoId}/transcript/is-reviewed:", err);
+      const errMsg = err?.response?.data?.message || err?.message || "Không thể xác nhận kiểm định.";
+      showToast(`⚠️ Lỗi: ${errMsg}`);
+    } finally {
+      setIsMarkingReviewed(false);
+    }
+  };
+
   const handleExportSrt = () => {
     let srtContent = "";
     cues.forEach((c, idx) => {
@@ -1791,6 +1826,8 @@ function CuratorStudioWorkspaceContent() {
         onPublishApprove={handlePublishApprove}
         onToggleArchiveVideo={handleToggleArchiveVideo}
         isArchiving={isArchiving}
+        onMarkTranscriptReviewed={handleOpenMarkReviewedModal}
+        isMarkingReviewed={isMarkingReviewed}
       />
 
       {/* ── Processing State Lock Notification Banner ── */}
@@ -1805,12 +1842,12 @@ function CuratorStudioWorkspaceContent() {
                 Hệ thống đang tự động xử lý video (Trạng thái: Processing = 4)
               </h4>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/30">
-                Chế độ chỉ đọc (Đang khóa thao tác)
+                Chế độ xem trước (Chỉ đọc)
               </span>
             </div>
             <p className="text-xs text-sky-800 dark:text-sky-300/90 mt-1 leading-relaxed">
-              Hệ thống đang trong quá trình tự động tạo các phân đoạn (segments), trích xuất đơn vị học tập (learning units) và dịch nghĩa song ngữ.
-              Curator hiện <strong>không thể chỉnh sửa</strong> video này. Sau khi hệ thống hoàn tất và chuyển sang trạng thái <strong>Đang kiểm duyệt (Reviewing = 5)</strong>, bạn sẽ được phép bắt đầu chỉnh sửa.
+              Hệ thống đang trong quá trình tự động phân đoạn (segments), trích xuất đơn vị học tập và dịch nghĩa song ngữ.
+              Curator hiện có thể <strong>xem video, nghe phát âm và theo dõi danh sách phụ đề</strong>. Sau khi hệ thống hoàn tất và chuyển sang trạng thái <strong>Đang kiểm duyệt (Reviewing = 5)</strong>, bạn sẽ được mở khóa toàn bộ quyền chỉnh sửa và duyệt xuất bản.
             </p>
           </div>
         </div>
@@ -2207,6 +2244,62 @@ function CuratorStudioWorkspaceContent() {
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Xác nhận xoá</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Xác Nhận Hoàn Tất Kiểm Định Video (PATCH /api/videos/{videoId}/transcript/is-reviewed) ── */}
+      {isConfirmReviewedModalOpen && (
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-900/50 shadow-inner">
+                <ShieldCheck className="w-6 h-6 stroke-[2.2]" />
+              </div>
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">
+                  Xác nhận hoàn tất kiểm định
+                </h3>
+                <div className="p-3 rounded-2xl bg-teal-50/80 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-900/40">
+                  <p className="text-xs font-bold text-teal-900 dark:text-teal-200 leading-relaxed">
+                    &ldquo;Bạn ấn nút này đồng nghĩa với việc tất cả thông tin ở đây đã đúng hết&rdquo;
+                  </p>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
+                  Hệ thống sẽ cập nhật trạng thái kiểm định cho toàn bộ phân đoạn (segments), từ vựng, ngữ pháp và bản dịch của bài học{" "}
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">&ldquo;{video?.title || "Video này"}&rdquo;</span>.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={isMarkingReviewed}
+                onClick={() => setIsConfirmReviewedModalOpen(false)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={isMarkingReviewed}
+                onClick={handleConfirmMarkReviewed}
+                className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-teal-600/25 inline-flex items-center gap-2 transition-all cursor-pointer active:scale-98"
+              >
+                {isMarkingReviewed ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang ghi nhận...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Xác nhận đã kiểm định</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

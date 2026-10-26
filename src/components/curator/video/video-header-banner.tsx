@@ -18,6 +18,8 @@ import {
   Tag,
   Layers,
   Archive,
+  ShieldCheck,
+  Loader2,
 } from "lucide-react";
 import { StudioVideo } from "./types";
 
@@ -38,6 +40,8 @@ interface VideoHeaderBannerProps {
   onPublishApprove: () => void;
   onToggleArchiveVideo?: () => void;
   isArchiving?: boolean;
+  onMarkTranscriptReviewed?: () => void;
+  isMarkingReviewed?: boolean;
 }
 
 export function VideoHeaderBanner({
@@ -52,6 +56,8 @@ export function VideoHeaderBanner({
   onPublishApprove,
   onToggleArchiveVideo,
   isArchiving,
+  onMarkTranscriptReviewed,
+  isMarkingReviewed,
 }: VideoHeaderBannerProps) {
   return (
     <div className="space-y-3">
@@ -110,16 +116,16 @@ export function VideoHeaderBanner({
             </span>
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${video.status === "approved"
-                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                  : video.status === "reviewing"
-                    ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30"
-                    : video.status === "processing"
-                      ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30"
-                      : video.status === "rejected"
-                        ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
-                        : video.status === "archived"
-                          ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/30"
-                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                : video.status === "reviewing"
+                  ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30"
+                  : video.status === "processing"
+                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30"
+                    : video.status === "rejected"
+                      ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
+                      : video.status === "archived"
+                        ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/30"
+                        : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
                 }`}
             >
               {video.status === "approved" ? (
@@ -153,8 +159,8 @@ export function VideoHeaderBanner({
             {completionInfo && (
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${completionInfo.isFullyComplete
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                    : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
                   }`}
                 title={
                   completionInfo.isFullyComplete
@@ -244,6 +250,36 @@ export function VideoHeaderBanner({
               <span>Xóa mềm (Lưu trữ)</span>
             </button>
           )}
+
+          {/* Nút Đã kiểm định (Curator xác nhận toàn bộ thông tin phụ đề & học liệu đã đúng khi video đang xử lý).
+              Khi hệ thống chạy xong và chuyển sang trạng thái Reviewing/Ready thì nút này sẽ biến mất. */}
+          {onMarkTranscriptReviewed &&
+            video.status !== "reviewing" &&
+            video.status !== "approved" &&
+            video.status !== "archived" && (
+              <button
+                type="button"
+                onClick={onMarkTranscriptReviewed}
+                disabled={isMarkingReviewed || video.isTranscriptReviewed}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                  video.isTranscriptReviewed
+                    ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300"
+                    : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98]"
+                }`}
+                title={
+                  video.isTranscriptReviewed
+                    ? "Đã ghi nhận kiểm định. Đang chờ hệ thống xử lý hoàn tất để chuyển sang Reviewing."
+                    : "Xác nhận toàn bộ thông tin phụ đề và học liệu đã đúng"
+                }
+              >
+                {isMarkingReviewed ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                )}
+                <span>{video.isTranscriptReviewed ? "Đã kiểm định ✓" : "Đã kiểm định"}</span>
+              </button>
+            )}
 
           {/* Nút Duyệt xuất bản chỉ hiển thị khi video đang ở trạng thái Reviewing (đã tạo xong segment và học liệu) */}
           {video.status === "reviewing" && (

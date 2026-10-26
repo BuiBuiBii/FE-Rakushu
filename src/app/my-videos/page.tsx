@@ -364,9 +364,14 @@ export default function MyVideosPage() {
     showToast("🎉 Đã cập nhật thông tin bài học thành công!", "success");
   };
 
-  // Handler: Mở modal xác nhận HỦY yêu cầu kiểm duyệt / tiến trình
+  // Handler: Mở modal xác nhận HỦY yêu cầu kiểm duyệt (Chỉ cho phép khi Pending)
   const handleCancel = (id: string) => {
     const target = videos.find((v) => v.id === id);
+    if (!target) return;
+    if (target.status !== "pending_review") {
+      showToast("Chỉ có thể hủy yêu cầu khi video đang ở trạng thái chờ duyệt (Pending)!", "error");
+      return;
+    }
     const videoTitle = target?.title || "yêu cầu này";
     setCancelTarget({
       id,
@@ -424,9 +429,18 @@ export default function MyVideosPage() {
   const isValidGuid = (val: string) =>
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
-  // Handler: Mở xác nhận xóa video (thay thế window.confirm)
+  // Handler: Mở xác nhận xóa video (Chỉ cho phép khi Pending hoặc Đã hủy/Từ chối, cấm khi Processing hoặc Approved)
   const handleDeleteRequest = (id: string) => {
     const target = videos.find((v) => v.id === id);
+    if (!target) return;
+    if (target.status === "processing") {
+      showToast("Video đang được AI phân tích (Processing), không thể xóa!", "error");
+      return;
+    }
+    if (target.status === "approved" || target.status === "completed") {
+      showToast("Video đã được phê duyệt và xử lý xong, không thể xóa!", "error");
+      return;
+    }
     const videoTitle = target?.title || "video này";
     setDeleteTarget({
       id,

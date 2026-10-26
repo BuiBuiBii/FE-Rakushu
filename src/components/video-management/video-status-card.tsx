@@ -292,7 +292,7 @@ export function VideoStatusCard({
 
           {/* Action CTAs */}
           <div className="flex items-center gap-2">
-            {/* Nếu đã duyệt -> Nút Vào học */}
+            {/* Nếu đã duyệt -> Nút Vào học và Chỉnh sửa (Đã xử lý xong, không cho phép hủy hoặc xóa) */}
             {isApproved && (
               <>
                 <Link
@@ -311,44 +311,15 @@ export function VideoStatusCard({
                 >
                   <Edit3 className="w-4 h-4" />
                 </button>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => onDelete?.(video.id)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Xóa video khỏi danh sách"
-                >
-                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
-                </button>
               </>
             )}
 
-            {/* Nếu đang xử lý AI */}
+            {/* Nếu đang xử lý AI -> Đang khóa thao tác, không cho phép hủy hoặc xóa */}
             {isProcessing && (
-              <>
-                <div className="min-h-[40px] px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold text-xs inline-flex items-center select-none shadow-2xs">
-                  <span>AI đang phân tích...</span>
-                </div>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => onCancel?.(video.id)}
-                  className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Hủy tiến trình"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Hủy</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => onDelete?.(video.id)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Xóa video này"
-                >
-                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
-                </button>
-              </>
+              <div className="min-h-[40px] px-4 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold text-xs inline-flex items-center gap-2 select-none shadow-2xs">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-600 dark:text-violet-400" />
+                <span>AI đang phân tích & bóc tách dữ liệu...</span>
+              </div>
             )}
 
             {/* Nếu đang kiểm tra (chờ duyệt) */}

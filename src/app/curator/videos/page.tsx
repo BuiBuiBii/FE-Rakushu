@@ -141,8 +141,10 @@ export default function CuratorVideosPage() {
     title: string,
     currentStatus: IngestionRequestStatus
   ) => {
+    // Nếu video đang ở trạng thái engine_processing: Cho phép Curator vào xem video và phụ đề (chế độ chỉ đọc)
     if (currentStatus === "engine_processing") {
-      showToast(`⏳ Video 「${title}」 đang trong quá trình tạo phân đoạn & học liệu của hệ thống. Vui lòng chờ đến khi chuyển sang Reviewing.`);
+      setActionLoadingId(id);
+      router.push(`/curator/videos/${id}`);
       return;
     }
 
@@ -890,12 +892,14 @@ export default function CuratorVideosPage() {
                             ) : req.status === "engine_processing" ? (
                               <button
                                 type="button"
-                                disabled
-                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 opacity-80 cursor-not-allowed w-full max-w-[130px]"
-                                title="Hệ thống đang tự động tạo phân đoạn, đơn vị học tập và dịch nghĩa. Vui lòng chờ đến khi chuyển sang Reviewing."
+                                onClick={() => handleStartCuration(req.id, req.title, req.status)}
+                                disabled={actionLoadingId === req.id}
+                                className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/40 hover:bg-sky-500/25 active:scale-[0.98] transition-all cursor-pointer w-full max-w-[135px]"
+                                title="Vào xem video và theo dõi tiến trình phụ đề AI (Chế độ chỉ đọc)"
                               >
                                 <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
-                                <span>Đang xử lý AI...</span>
+                                <span>Xem video</span>
+                                <ArrowRight className="w-3 h-3 ml-0.5" />
                               </button>
                             ) : req.status === "rejected" ? (
                               <span className="text-xs text-rose-500 font-medium">Bị từ chối</span>
@@ -1122,12 +1126,14 @@ export default function CuratorVideosPage() {
                       ) : req.status === "engine_processing" ? (
                         <button
                           type="button"
-                          disabled
-                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 opacity-80 cursor-not-allowed"
-                          title="Hệ thống đang tự động tạo phân đoạn, đơn vị học tập và dịch nghĩa. Vui lòng chờ đến khi chuyển sang Reviewing."
+                          onClick={() => handleStartCuration(req.id, req.title, req.status)}
+                          disabled={actionLoadingId === req.id}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/40 hover:bg-sky-500/25 active:scale-[0.98] transition-all cursor-pointer"
+                          title="Vào xem video và theo dõi tiến trình phụ đề AI (Chế độ chỉ đọc)"
                         >
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
-                          <span>Hệ thống đang xử lý AI...</span>
+                          <span>Xem video (Đang xử lý AI)</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       ) : req.status === "rejected" ? (
                         <div className="w-full text-center py-1">

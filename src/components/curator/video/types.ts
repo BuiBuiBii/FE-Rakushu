@@ -152,6 +152,7 @@ export interface StudioVideo {
   imitationStatus?: ImitationReadinessStatus;
   characterSpeakers?: CharacterSpeaker[];
   learningUnitsCount?: number;
+  isTranscriptReviewed?: boolean;
 }
 
 // ─── Default Fallback Schemas ────────────────────────────────────────────────
