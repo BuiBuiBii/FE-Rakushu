@@ -258,6 +258,9 @@ function mapLearnerVideoToStudioVideo(
         : "Tải lên tệp cục bộ (Local MP4 Upload)",
     videoType: item.learner ? "Learner" : "Curated",
     seriesName: item.series?.name,
+    contentCategory: item.contentCategory,
+    contentCategoryId: item.contentCategory?.id,
+    contentCategoryName: item.contentCategory?.name,
     viewsCount: 0,
     submittedAt: item.createdAt
       ? new Date(item.createdAt).toLocaleDateString("vi-VN")
@@ -1930,6 +1933,8 @@ function CuratorStudioWorkspaceContent() {
             stepEditingCue ? (
               <CueWorkflowStepper
                 videoId={videoId}
+                contentCategoryId={video?.contentCategoryId || video?.contentCategory?.id}
+                contentCategoryName={video?.contentCategoryName || video?.contentCategory?.name}
                 cue={stepEditingCue}
                 cueIndex={stepEditingCueIndex}
                 totalCues={cues.length}

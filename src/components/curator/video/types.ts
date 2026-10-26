@@ -1,4 +1,5 @@
 import { CharacterSpeaker, ImitationReadinessStatus } from "@/types/curator";
+import { VideoContentCategory } from "@/types/video-api";
 import {
   TranscriptLineDetail,
   TranscriptItem,
@@ -123,6 +124,9 @@ export interface StudioVideo {
   description?: string;
   japaneseSnippet: string;
   category: "Anime" | "News" | "Vlog" | "Drama" | "Lecture" | "Business";
+  contentCategory?: VideoContentCategory | null;
+  contentCategoryId?: string;
+  contentCategoryName?: string;
   proficiency: "N5" | "N4" | "N3" | "N2" | "N1";
   status: "pending" | "processing" | "reviewing" | "approved" | "rejected";
   thumbnailUrl: string;
