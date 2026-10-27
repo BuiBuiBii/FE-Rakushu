@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   RotateCcw,
+  Lock,
 } from "lucide-react";
 import { videoApi, profileApi, seriesApi } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
@@ -400,130 +401,54 @@ export default function EditVideoPage() {
               </h2>
             </div>
 
-            {/* 1. Thể loại nội dung - Custom Dropdown */}
+            {/* 1. Thể loại nội dung - Read-only */}
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Thể loại nội dung (Content Category)</span>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
+                  <span>Thể loại nội dung (Content Category)</span>
+                </span>
+                <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md flex items-center gap-1 border border-slate-200/60 dark:border-slate-700/60">
+                  <Lock className="w-3 h-3 text-slate-400" /> Cố định
+                </span>
               </label>
 
-              <div className="relative" ref={categoryDropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsCategoryDropdownOpen((prev) => !prev)}
-                  style={
-                    selectedCategory
-                      ? {
-                        backgroundColor: `${selectedCategoryColor}18`,
-                        borderColor: `${selectedCategoryColor}60`,
-                        boxShadow: isCategoryDropdownOpen
-                          ? `0 0 0 3px ${selectedCategoryColor}30`
-                          : `0 2px 8px ${selectedCategoryColor}15`,
-                      }
-                      : undefined
-                  }
-                  className={cn(
-                    "w-full rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none transition-all duration-300 flex items-center justify-between gap-2 text-left cursor-pointer border",
-                    selectedCategory
-                      ? "hover:brightness-95"
-                      : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white",
-                    isCategoryDropdownOpen && !selectedCategory && "ring-2 ring-slate-400 ring-offset-1"
-                  )}
-                >
-                  {selectedCategory ? (
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div
+                className="w-full rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center justify-between gap-2 border bg-slate-100/90 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-not-allowed select-none opacity-90"
+              >
+                {selectedCategory ? (
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span
+                      className="px-2.5 py-0.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0"
+                      style={{
+                        backgroundColor: selectedCategoryColor,
+                        color: "#ffffff",
+                      }}
+                    >
+                      <Tag className="w-3 h-3" />
+                      <span>{selectedCategory.name}</span>
+                    </span>
+
+                    {selectedCategory.japaneseName && (
                       <span
-                        className="px-2.5 py-0.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0"
+                        className="text-[11px] font-semibold truncate px-2 py-0.5 rounded-md"
                         style={{
-                          backgroundColor: selectedCategoryColor,
-                          color: "#ffffff",
+                          backgroundColor: `${selectedCategoryColor}22`,
+                          color: selectedCategoryColor,
                         }}
                       >
-                        <Tag className="w-3 h-3" />
-                        <span>{selectedCategory.name}</span>
+                        ({selectedCategory.japaneseName})
                       </span>
-
-                      {selectedCategory.japaneseName && (
-                        <span
-                          className="text-[11px] font-semibold truncate px-2 py-0.5 rounded-md"
-                          style={{
-                            backgroundColor: `${selectedCategoryColor}22`,
-                            color: selectedCategoryColor,
-                          }}
-                        >
-                          ({selectedCategory.japaneseName})
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-slate-400 font-normal">-- Chọn thể loại nội dung --</span>
-                  )}
-                  <ChevronDown
-                    className={cn(
-                      "w-4 h-4 transition-transform duration-200 shrink-0",
-                      isCategoryDropdownOpen && "rotate-180"
                     )}
-                    style={{ color: selectedCategory ? selectedCategoryColor : "#94a3b8" }}
-                  />
-                </button>
-
-                {isCategoryDropdownOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 p-1.5 space-y-0.5 max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
-                    {categories.map((c) => {
-                      const color = getCategoryColor(c);
-                      const isSelected = c.id === contentCategoryId;
-
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setContentCategoryId(c.id);
-                            setIsCategoryDropdownOpen(false);
-                          }}
-                          style={
-                            isSelected
-                              ? {
-                                backgroundColor: `${color}18`,
-                                borderColor: `${color}40`,
-                              }
-                              : undefined
-                          }
-                          className={cn(
-                            "w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer border border-transparent",
-                            isSelected
-                              ? "shadow-2xs text-[#5B8267] dark:text-emerald-400"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-                          )}
-                        >
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <span
-                              className="px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs shrink-0"
-                              style={{
-                                backgroundColor: isSelected ? color : `${color}20`,
-                                color: isSelected ? "#ffffff" : color,
-                              }}
-                            >
-                              <Tag className="w-3 h-3" />
-                              <span className="truncate max-w-[140px]">{c.name}</span>
-                            </span>
-
-                            {c.japaneseName && (
-                              <span className="text-[11px] font-japanese font-medium text-slate-500 truncate">
-                                ({c.japaneseName})
-                              </span>
-                            )}
-                          </div>
-
-                          {isSelected && (
-                            <Check className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 stroke-[2.5] shrink-0" />
-                          )}
-                        </button>
-                      );
-                    })}
                   </div>
+                ) : (
+                  <span className="text-slate-400 font-normal">-- Chưa thiết lập thể loại nội dung --</span>
                 )}
+                <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               </div>
+              <p className="text-[11px] text-slate-400 dark:text-slate-500 italic">
+                Thể loại nội dung được cố định sau khi tạo bài học và không thể thay đổi.
+              </p>
             </div>
 
             {/* 2. Chuỗi bài giảng & Thứ tự hiển thị */}

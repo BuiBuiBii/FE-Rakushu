@@ -12,6 +12,7 @@ import {
   Loader2,
   AlertCircle,
   Check,
+  Lock,
 } from "lucide-react";
 import { ImportedVideo } from "@/types/video-management";
 import { UpdateVideoRequest } from "@/types/video-api";
@@ -262,31 +263,32 @@ export function EditVideoModal({
             />
           </div>
 
-          {/* 3. Thể loại nội dung (contentCategoryId) */}
+          {/* 3. Thể loại nội dung (contentCategoryId) - Read-only */}
           <div className="space-y-1.5">
             <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Thể loại nội dung (contentCategoryId)</span>
+                <span>Thể loại nội dung</span>
               </span>
-              {isLoadingCategories && (
-                <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                  <Loader2 className="w-3 h-3 animate-spin" /> Đang tải...
-                </span>
-              )}
+              <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-md flex items-center gap-1 border border-slate-200/60 dark:border-slate-700/60">
+                <Lock className="w-3 h-3 text-slate-400" /> Cố định
+              </span>
             </label>
             <select
               value={contentCategoryId}
-              onChange={(e) => setContentCategoryId(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 cursor-pointer"
+              disabled
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium focus:outline-none cursor-not-allowed opacity-85 select-none"
             >
-              <option value="">-- Chọn danh mục bài học --</option>
+              <option value="">-- Chưa thiết lập thể loại --</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} {c.japaneseName ? `(${c.japaneseName})` : ""}
                 </option>
               ))}
             </select>
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 italic">
+              Thể loại nội dung được cố định sau khi tạo video và không thể thay đổi.
+            </p>
           </div>
 
           {/* 4. Series ID & Thứ tự hiển thị (sortOrder) */}

@@ -3,6 +3,8 @@
  * OpenAPI Endpoints: /api/knowledge-units
  */
 
+import { ProficiencyLevelDto } from "./proficiency-level";
+
 export type KnowledgeUnitSourceType = "Defined" | "OovDetected";
 
 export type KnowledgeUnitType =
@@ -16,6 +18,7 @@ export interface KnowledgeUnitDto {
   id: string; // uuid
   knowledgeCollectionId: string; // uuid
   proficiencyLevelId: string; // uuid
+  proficiencyLevel?: ProficiencyLevelDto | null;
   knowledgeType: KnowledgeUnitType;
   expression: string | null;
   reading: string | null;

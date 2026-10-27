@@ -3,6 +3,8 @@
  * OpenAPI Group: Learning Units
  */
 
+import { ProficiencyLevelDto } from "./proficiency-level";
+
 export type LearningUnitType =
   | "Word"
   | "Collocation"
@@ -12,32 +14,31 @@ export type LearningUnitType =
 
 export interface LearningUnitKnowledgeCollectionDto {
   id: string;
-  scope?: string;
-  type?: string;
-  name?: string;
-  description?: string;
+  code?: string | null;
+  name?: string | null;
+  collectionType?: string | null;
+  description?: string | null;
 }
 
 export interface LearningUnitKnowledgeUnitDto {
   id: string;
   knowledgeType?: string;
-  sourceType?: string;
-  proficiencyLevel?: string;
   expression: string;
-  reading?: string;
-  audioKey?: string | null;
+  reading?: string | null;
   isActive?: boolean;
+  audioKey?: string | null;
+  sourceType?: string | null;
   knowledgeCollection?: LearningUnitKnowledgeCollectionDto | null;
+  proficiencyLevel?: ProficiencyLevelDto | null;
 }
 
 export interface LearningUnitMeaningDto {
   id: string;
   sortOrder?: number;
   meaning: string;
-  japaneseMeaning?: string;
-  description?: string;
-  alternativeMeaningCount?: number;
-  alternativeMeanings?: any[];
+  japaneseMeaning?: string | null;
+  description?: string | null;
+  isUsed?: boolean;
 }
 
 export interface LearningUnitSummaryDto {
@@ -50,6 +51,8 @@ export interface LearningUnitSummaryDto {
   detectionMethod?: string | null;
   knowledgeUnit?: LearningUnitKnowledgeUnitDto;
   knowledgeMeaning?: LearningUnitMeaningDto;
+  totalMeaningCount?: number;
+  meanings?: LearningUnitMeaningDto[];
 }
 
 export interface LearningUnitSummaryDtoPaginatedList {
@@ -81,6 +84,7 @@ export interface LearningUnitDto {
   knowledgeUnit?: LearningUnitKnowledgeUnitDto;
   knowledgeMeaning?: LearningUnitMeaningDto;
   totalMeaningCount?: number;
+  meanings?: LearningUnitMeaningDto[];
 }
 
 /**

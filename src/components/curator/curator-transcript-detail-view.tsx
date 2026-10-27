@@ -1205,7 +1205,12 @@ export function CuratorTranscriptDetailView({
                         const surface = lu.knowledgeUnit?.expression || lu.tokenSurface || "";
                         const reading = lu.knowledgeUnit?.reading || lu.reading || "";
                         const meaning = lu.knowledgeMeaning?.meaning || lu.meaningVi || "";
-                        const level = lu.knowledgeUnit?.proficiencyLevel || lu.jlptLevel || "";
+                        const rawLvl =
+                          lu.knowledgeUnit?.proficiencyLevel || lu.jlptLevel;
+                        const level =
+                          (typeof rawLvl === "object" && rawLvl !== null
+                            ? rawLvl.name || rawLvl.code
+                            : rawLvl) || "";
                         const collectionName = lu.knowledgeUnit?.knowledgeCollection?.name;
 
                         return (

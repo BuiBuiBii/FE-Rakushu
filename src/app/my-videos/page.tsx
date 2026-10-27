@@ -145,7 +145,7 @@ function mapLearnerVideoToImportedVideo(
       mappedStatus === "pending_review"
         ? "Đang chờ Curator kiểm tra & phê duyệt"
         : mappedStatus === "processing"
-          ? "AI Engine đang xử lý bóc tách phụ đề & ngữ pháp"
+          ? "Hệ thống đang xử lý bóc tách phụ đề & ngữ pháp"
           : mappedStatus === "approved"
             ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
             : mappedStatus === "rejected"
@@ -306,17 +306,12 @@ export default function MyVideosPage() {
   }, [videos, statusFilter, categoryFilter, searchQuery]);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [editingVideo, setEditingVideo] = useState<ImportedVideo | null>(null);
   const [toast, setToast] = useState<{
     message: string;
     type?: "success" | "error" | "info";
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
-    id: string;
-    title: string;
-  } | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<{
     id: string;
     title: string;
   } | null>(null);
@@ -364,47 +359,6 @@ export default function MyVideosPage() {
     showToast("🎉 Đã cập nhật thông tin bài học thành công!", "success");
   };
 
-  // Handler: Mở modal xác nhận HỦY yêu cầu kiểm duyệt (Chỉ cho phép khi Pending)
-  const handleCancel = (id: string) => {
-    const target = videos.find((v) => v.id === id);
-    if (!target) return;
-    if (target.status !== "pending_review") {
-      showToast("Chỉ có thể hủy yêu cầu khi video đang ở trạng thái chờ duyệt (Pending)!", "error");
-      return;
-    }
-    const videoTitle = target?.title || "yêu cầu này";
-    setCancelTarget({
-      id,
-      title: videoTitle,
-    });
-  };
-
-  // Handler: Thực thi Hủy yêu cầu kiểm duyệt
-  const executeCancel = async (id: string) => {
-    setCancelingId(id);
-    try {
-      setVideos((prev) =>
-        prev.map((v) =>
-          v.id === id
-            ? {
-                ...v,
-                status: "canceled",
-                cancelReason: "Đã hủy yêu cầu kiểm duyệt bởi người học.",
-                processingStage: undefined,
-              }
-            : v
-        )
-      );
-      setCancelTarget(null);
-      showToast("Đã hủy yêu cầu kiểm duyệt video thành công!", "info");
-    } catch (err: any) {
-      console.error("Lỗi khi hủy video:", err);
-      showToast("Không thể hủy yêu cầu video. Vui lòng thử lại!", "error");
-    } finally {
-      setCancelingId(null);
-    }
-  };
-
   // Handler: Gửi lại yêu cầu duyệt (cho video bị từ chối hoặc đã hủy)
   const handleRetry = (id: string) => {
     setVideos((prev) =>
@@ -429,16 +383,12 @@ export default function MyVideosPage() {
   const isValidGuid = (val: string) =>
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
-  // Handler: Mở xác nhận xóa video (Chỉ cho phép khi Pending hoặc Đã hủy/Từ chối, cấm khi Processing hoặc Approved)
+  // Handler: Mở xác nhận xóa video (Chỉ cho phép khi Pending hoặc Bị từ chối)
   const handleDeleteRequest = (id: string) => {
     const target = videos.find((v) => v.id === id);
     if (!target) return;
-    if (target.status === "processing") {
-      showToast("Video đang được AI phân tích (Processing), không thể xóa!", "error");
-      return;
-    }
-    if (target.status === "approved" || target.status === "completed") {
-      showToast("Video đã được phê duyệt và xử lý xong, không thể xóa!", "error");
+    if (target.status !== "pending_review" && target.status !== "rejected") {
+      showToast("Chỉ có thể xóa video khi đang ở trạng thái chờ duyệt (Pending) hoặc bị từ chối (Rejected)!", "error");
       return;
     }
     const videoTitle = target?.title || "video này";
@@ -754,11 +704,10 @@ export default function MyVideosPage() {
               <VideoStatusCard
                 key={video.id}
                 video={video}
-                onCancel={handleCancel}
                 onRetry={handleRetry}
                 onDelete={handleDeleteRequest}
                 onEdit={handleEdit}
-                isDeleting={deletingId === video.id || cancelingId === video.id}
+                isDeleting={deletingId === video.id}
               />
             ))}
           </div>
@@ -840,60 +789,7 @@ export default function MyVideosPage() {
         onSuccess={handleEditSuccess}
       />
 
-      {/* Modal Xác Nhận HỦY Yêu Cầu Kiểm Duyệt */}
-      {isMounted && cancelTarget && createPortal(
-        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-100 dark:border-amber-900/50">
-                <XCircle className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <div className="space-y-1 flex-1 min-w-0">
-                <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">
-                  Hủy yêu cầu kiểm duyệt?
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Bạn có chắc muốn hủy yêu cầu kiểm duyệt cho bài học{" "}
-                  <span className="font-bold text-slate-900 dark:text-white break-words">
-                    &ldquo;{cancelTarget.title}&rdquo;
-                  </span>
-                  ? Trạng thái bài học sẽ chuyển về &ldquo;Đã hủy&rdquo; và bạn có thể gửi lại yêu cầu bất kỳ lúc nào.
-                </p>
-              </div>
-            </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                disabled={Boolean(cancelingId)}
-                onClick={() => setCancelTarget(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
-              >
-                Quay lại
-              </button>
-              <button
-                type="button"
-                disabled={Boolean(cancelingId)}
-                onClick={() => executeCancel(cancelTarget.id)}
-                className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-amber-600/25 inline-flex items-center gap-2 transition-all cursor-pointer active:scale-98"
-              >
-                {cancelingId === cancelTarget.id ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang hủy...</span>
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>Xác nhận hủy</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
 
       {/* Modal Xác Nhận XÓA Video Khỏi Hệ Thống */}
       {isMounted && deleteTarget && createPortal(

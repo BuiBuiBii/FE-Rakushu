@@ -73,7 +73,10 @@ export function mapLearningItemToLearnerUnit(
     expression: item.knowledgeUnit?.expression || "",
     meaning: item.knowledgeMeaning?.meaning || "",
     reading: item.knowledgeUnit?.reading,
-    jlptLevel: item.knowledgeUnit?.proficiencyLevel,
+    jlptLevel:
+      (typeof item.knowledgeUnit?.proficiencyLevel === "object"
+        ? item.knowledgeUnit?.proficiencyLevel?.name || item.knowledgeUnit?.proficiencyLevel?.code
+        : item.knowledgeUnit?.proficiencyLevel) || "N3",
     japaneseMeaning: item.knowledgeMeaning?.japaneseMeaning,
     description: item.knowledgeMeaning?.description,
     confidence: item.confidence,
@@ -153,7 +156,13 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
         expression: expr,
         meaning: lu.meaning || lu.knowledgeMeaning?.meaning || "",
         reading: lu.reading || meta.reading || lu.knowledgeUnit?.reading || expr,
-        jlptLevel: lu.jlptLevel || meta.jlptLevel || lu.knowledgeUnit?.proficiencyLevel || "N3",
+        jlptLevel:
+          (typeof lu.knowledgeUnit?.proficiencyLevel === "object"
+            ? lu.knowledgeUnit?.proficiencyLevel?.name || lu.knowledgeUnit?.proficiencyLevel?.code
+            : lu.knowledgeUnit?.proficiencyLevel) ||
+          (typeof lu.jlptLevel === "string" ? lu.jlptLevel : lu.jlptLevel?.name) ||
+          meta.jlptLevel ||
+          "N3",
         japaneseMeaning: lu.japaneseMeaning || lu.knowledgeMeaning?.japaneseMeaning,
         description: lu.description || meta.sampleSentence || lu.knowledgeMeaning?.description,
         confidence: lu.confidence ?? 0.98,

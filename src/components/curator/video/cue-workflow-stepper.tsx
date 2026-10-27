@@ -54,9 +54,11 @@ import {
   learningUnitApi,
   contentKnowledgeCollectionApi,
   knowledgeCollectionApi,
+  proficiencyLevelApi,
 } from "@/api";
 import { KnowledgeUnitDto } from "@/types/knowledge-unit";
 import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
+import { ProficiencyLevelResponse } from "@/types/proficiency-level";
 
 // ── Schema Helpers for Curator mock-transcripts Learning Unit ────────────────
 export function getLuExpression(u: TranscriptLearningUnit): string {
@@ -75,8 +77,42 @@ export function getLuJapaneseMeaning(u: TranscriptLearningUnit): string {
   return u.knowledgeMeaning?.japaneseMeaning || "";
 }
 
-export function getLuJlptLevel(u: TranscriptLearningUnit): string {
-  return u.knowledgeUnit?.proficiencyLevel || u.jlptLevel || "N5";
+export function getProficiencyLevelName(
+  pl: string | ProficiencyLevelResponse | null | undefined,
+  levels?: ProficiencyLevelResponse[]
+): string {
+  if (!pl) return "N3";
+  if (typeof pl === "object") {
+    return pl.code || pl.name || pl.japaneseName || "N3";
+  }
+  if (typeof pl === "string") {
+    if (levels && levels.length > 0) {
+      const found = levels.find(
+        (l) =>
+          l.id?.toLowerCase() === pl.toLowerCase() ||
+          l.code?.toLowerCase() === pl.toLowerCase() ||
+          l.name?.toLowerCase() === pl.toLowerCase()
+      );
+      if (found) {
+        return found.code || found.name || "N3";
+      }
+    }
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pl);
+    if (!isUuid) {
+      return pl;
+    }
+    return "N3";
+  }
+  return "N3";
+}
+
+export function getLuJlptLevel(
+  u: TranscriptLearningUnit,
+  proficiencyLevels?: ProficiencyLevelResponse[]
+): string {
+  const ku = u.knowledgeUnit;
+  const pl = ku?.proficiencyLevel || (ku as any)?.proficiencyLevelId || u.jlptLevel;
+  return getProficiencyLevelName(pl, proficiencyLevels);
 }
 
 export function getLuKnowledgeType(u: TranscriptLearningUnit): string {
@@ -252,6 +288,26 @@ export function CueWorkflowStepper({
     }
     return [];
   });
+
+  // Cached proficiency levels list from API
+  const [proficiencyLevels, setProficiencyLevels] = useState<ProficiencyLevelResponse[]>([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    proficiencyLevelApi
+      .getAll()
+      .then((levels) => {
+        if (isMounted && Array.isArray(levels)) {
+          setProficiencyLevels(levels);
+        }
+      })
+      .catch((err) => {
+        console.warn("Không thể tải danh sách cấp độ năng lực:", err);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // State for adding a new Learning Unit via Hierarchical Pipeline: Content Category -> Collection -> KU -> Meaning
   const [isAddingLu, setIsAddingLu] = useState<boolean>(false);
@@ -882,12 +938,27 @@ export function CueWorkflowStepper({
 
     // 1. Gán lại Đơn vị tri thức
     if (unit.knowledgeUnit) {
+      const profObj =
+        typeof unit.knowledgeUnit.proficiencyLevel === "object" &&
+        unit.knowledgeUnit.proficiencyLevel !== null
+          ? unit.knowledgeUnit.proficiencyLevel
+          : null;
+      const profId =
+        profObj?.id ||
+        (typeof unit.knowledgeUnit.proficiencyLevel === "string"
+          ? unit.knowledgeUnit.proficiencyLevel
+          : "") ||
+        (typeof unit.jlptLevel === "string" ? unit.jlptLevel : "") ||
+        "N3";
+
       setSelectedKu({
         id: unit.knowledgeUnit.id,
+        knowledgeCollectionId: colId || "",
         expression: unit.knowledgeUnit.expression || unit.expression || "",
         reading: unit.knowledgeUnit.reading || unit.reading || "",
         knowledgeType: (unit.knowledgeUnit.knowledgeType as any) || unit.type || "Word",
-        proficiencyLevelId: unit.knowledgeUnit.proficiencyLevel || unit.jlptLevel || "N3",
+        proficiencyLevelId: profId,
+        proficiencyLevel: profObj,
         sourceType: (unit.knowledgeUnit.sourceType as any) || "Defined",
         isActive: true,
       } as any as KnowledgeUnitDto);
@@ -928,6 +999,12 @@ export function CueWorkflowStepper({
     const safeEndIndex = Math.min(Math.max(safeStartIndex, selectedEndIndex), maxTokenIdx);
 
     try {
+      const profObj =
+        selectedKu.proficiencyLevel ||
+        proficiencyLevels.find((p) => p.id === selectedKu.proficiencyLevelId) ||
+        null;
+      const profCode = profObj?.code || profObj?.name || "N3";
+
       if (editingLuId) {
         // ── PUT /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId} ──
         if (videoId && cue.id) {
@@ -948,7 +1025,8 @@ export function CueWorkflowStepper({
                   expression: selectedKu.expression || "",
                   reading: selectedKu.reading || "",
                   knowledgeType: selectedKu.knowledgeType,
-                  proficiencyLevel: selectedKu.proficiencyLevelId || "N3",
+                  proficiencyLevelId: selectedKu.proficiencyLevelId,
+                  proficiencyLevel: profObj,
                   sourceType: selectedKu.sourceType,
                   isActive: true,
                 },
@@ -969,7 +1047,7 @@ export function CueWorkflowStepper({
                 reading: selectedKu.reading || u.reading,
                 meaningVi: targetMeaning?.meaning || u.meaningVi,
                 meaning: targetMeaning?.meaning || u.meaning,
-                jlptLevel: selectedKu.proficiencyLevelId || u.jlptLevel,
+                jlptLevel: profCode,
                 type: selectedKu.knowledgeType || u.type,
               };
             }
@@ -999,7 +1077,8 @@ export function CueWorkflowStepper({
             expression: selectedKu.expression || "",
             reading: selectedKu.reading || "",
             knowledgeType: selectedKu.knowledgeType,
-            proficiencyLevel: selectedKu.proficiencyLevelId || "N3",
+            proficiencyLevelId: selectedKu.proficiencyLevelId,
+            proficiencyLevel: profObj,
             sourceType: selectedKu.sourceType,
             isActive: true,
           },
@@ -1025,7 +1104,7 @@ export function CueWorkflowStepper({
           reading: selectedKu.reading || "",
           meaningVi: targetMeaning?.meaning || "",
           meaning: targetMeaning?.meaning || "",
-          jlptLevel: selectedKu.proficiencyLevelId || "N3",
+          jlptLevel: profCode,
           type: selectedKu.knowledgeType,
         };
 
@@ -1665,8 +1744,8 @@ export function CueWorkflowStepper({
 
                       {/* Step 2: Knowledge Collection */}
                       <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${selectedCollection
-                          ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
-                          : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
+                        ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
+                        : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
                         }`}>
                         <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${selectedCollection ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                           }`}>2</span>
@@ -1680,8 +1759,8 @@ export function CueWorkflowStepper({
 
                       {/* Step 3: Knowledge Unit */}
                       <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${selectedKu
-                          ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
-                          : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
+                        ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
+                        : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
                         }`}>
                         <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${selectedKu ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                           }`}>3</span>
@@ -1695,8 +1774,8 @@ export function CueWorkflowStepper({
 
                       {/* Step 4: Knowledge Meaning */}
                       <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${selectedMeaningId
-                          ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
-                          : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
+                        ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
+                        : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
                         }`}>
                         <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${selectedMeaningId ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                           }`}>4</span>
@@ -1753,8 +1832,8 @@ export function CueWorkflowStepper({
                               onMouseEnter={() => handleCharMouseEnter(cIdx)}
                               onMouseUp={() => handleCharMouseUp(cIdx)}
                               className={`transition-colors cursor-text inline-flex flex-col items-center select-none ${isHighlighted
-                                  ? "bg-[#5B8267] text-white shadow-xs"
-                                  : "text-slate-800 dark:text-slate-200 hover:bg-[#5B8267]/15"
+                                ? "bg-[#5B8267] text-white shadow-xs"
+                                : "text-slate-800 dark:text-slate-200 hover:bg-[#5B8267]/15"
                                 } ${isStartChar ? "rounded-l-md pl-1" : ""} ${isEndChar ? "rounded-r-md pr-1 mr-1" : ""}`}
                             >
                               <span className="px-0.5 leading-tight">{char}</span>
@@ -1795,8 +1874,8 @@ export function CueWorkflowStepper({
                                   applyCharacterSelection(tok.charStart, tok.charEnd);
                                 }}
                                 className={`px-2 py-1 rounded-lg text-xs font-japanese transition-all cursor-pointer border ${isSelected
-                                    ? "bg-[#5B8267] text-white border-[#5B8267] font-bold shadow-xs scale-105"
-                                    : "bg-white dark:bg-[#121922] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
+                                  ? "bg-[#5B8267] text-white border-[#5B8267] font-bold shadow-xs scale-105"
+                                  : "bg-white dark:bg-[#121922] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
                                   }`}
                                 title={`Token #${idx} (Ký tự ${tok.charStart}-${tok.charEnd}): ${tok.surface}`}
                               >
@@ -2060,14 +2139,14 @@ export function CueWorkflowStepper({
                                 type="button"
                                 onClick={() => setSelectedMeaningId(m.id)}
                                 className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-start gap-2.5 cursor-pointer ${isSelected
-                                    ? "bg-[#5B8267]/15 border-[#5B8267] shadow-xs"
-                                    : "bg-white dark:bg-[#121922] border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                                  ? "bg-[#5B8267]/15 border-[#5B8267] shadow-xs"
+                                  : "bg-white dark:bg-[#121922] border-slate-200 dark:border-slate-800 hover:border-slate-300"
                                   }`}
                               >
                                 <div
                                   className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${isSelected
-                                      ? "border-[#5B8267] bg-[#5B8267] text-white"
-                                      : "border-slate-400"
+                                    ? "border-[#5B8267] bg-[#5B8267] text-white"
+                                    : "border-slate-400"
                                     }`}
                                 >
                                   {isSelected && <Check className="w-2.5 h-2.5" />}
@@ -2162,10 +2241,9 @@ export function CueWorkflowStepper({
                     const read = getLuReading(unit);
                     const mean = getLuMeaning(unit);
                     const jaMean = getLuJapaneseMeaning(unit);
-                    const jlpt = getLuJlptLevel(unit);
+                    const jlpt = getLuJlptLevel(unit, proficiencyLevels);
                     const kType = getLuKnowledgeType(unit);
                     const colName = getLuCollectionName(unit);
-                    const isReviewed = unit.isReviewed ?? unit.isApproved ?? true;
 
                     // Type label & badge styling
                     let typeLabel = kType;
@@ -2205,11 +2283,6 @@ export function CueWorkflowStepper({
                             {colName && (
                               <span className="px-1.5 py-0.5 rounded text-[10px] text-slate-500 bg-slate-200/70 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700">
                                 {colName}
-                              </span>
-                            )}
-                            {isReviewed && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                Đã duyệt
                               </span>
                             )}
                           </div>
@@ -2267,8 +2340,8 @@ export function CueWorkflowStepper({
                             onClick={() => handleDeleteLearningUnit(unit.id)}
                             disabled={deletingLuId === unit.id}
                             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${deletingLuId === unit.id
-                                ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
-                                : "text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                              ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
+                              : "text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
                               }`}
                             title="Xóa đơn vị học tập này khỏi phân đoạn"
                           >
@@ -2300,7 +2373,7 @@ export function CueWorkflowStepper({
                   👤 <strong>Nhân vật:</strong> {currentSpeaker ? currentSpeaker.name : "Chưa gán"}
                 </p>
                 <p>
-                  📚 <strong>Đơn vị học tập:</strong> {learningUnits.length} đơn vị ({learningUnits.filter(u => (u.isReviewed ?? u.isApproved ?? true)).length} đã duyệt)
+                  📚 <strong>Đơn vị học tập:</strong> {learningUnits.length} đơn vị
                 </p>
               </div>
 

@@ -76,11 +76,13 @@ export interface LearnerKnowledgeCollection {
   description?: string;
 }
 
+import { ProficiencyLevelResponse } from "./proficiency-level";
+
 export interface LearnerKnowledgeUnitDetail {
   id: string;
   knowledgeType?: string;
   sourceType?: string;
-  proficiencyLevel?: string;
+  proficiencyLevel?: string | ProficiencyLevelResponse | null;
   expression: string;
   reading?: string;
   audioKey?: string | null;
