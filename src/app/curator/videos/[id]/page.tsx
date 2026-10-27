@@ -1830,25 +1830,16 @@ function CuratorStudioWorkspaceContent() {
         isMarkingReviewed={isMarkingReviewed}
       />
 
-      {/* ── Processing State Lock Notification Banner ── */}
+      {/* ── Processing State Notification Banner ── */}
       {video?.status === "processing" && (
-        <div className="bg-gradient-to-r from-sky-500/10 via-sky-500/15 to-indigo-500/10 border border-sky-400/30 rounded-2xl p-4 sm:p-5 flex items-start sm:items-center gap-3.5 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
-            <Loader2 className="w-5 h-5 animate-spin" />
+        <div className="bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-xs">
+          <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+            <Loader2 className="w-4 h-4 animate-spin" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h4 className="font-bold text-sm text-sky-950 dark:text-sky-100">
-                Hệ thống đang tự động xử lý video (Trạng thái: Processing = 4)
-              </h4>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/30">
-                Chế độ xem trước (Chỉ đọc)
-              </span>
-            </div>
-            <p className="text-xs text-sky-800 dark:text-sky-300/90 mt-1 leading-relaxed">
-              Hệ thống đang trong quá trình tự động phân đoạn (segments), trích xuất đơn vị học tập và dịch nghĩa song ngữ.
-              Curator hiện có thể <strong>xem video, nghe phát âm và theo dõi danh sách phụ đề</strong>. Sau khi hệ thống hoàn tất và chuyển sang trạng thái <strong>Đang kiểm duyệt (Reviewing = 5)</strong>, bạn sẽ được mở khóa toàn bộ quyền chỉnh sửa và duyệt xuất bản.
-            </p>
+            <h4 className="font-bold text-sm text-sky-900 dark:text-sky-200">
+              Hệ thống đang xử lý
+            </h4>
           </div>
         </div>
       )}
