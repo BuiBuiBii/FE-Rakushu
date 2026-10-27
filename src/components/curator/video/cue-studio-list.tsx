@@ -215,11 +215,10 @@ export function CueStudioList({
           <button
             type="button"
             onClick={onToggleFilterLearningUnits}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${
-              filterOnlyLearningUnits
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${filterOnlyLearningUnits
                 ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
                 : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
-            }`}
+              }`}
             title="Bấm để lọc xem riêng các câu đã thẩm định làm Flashcard"
           >
             <Bookmark className="w-3 h-3" />
@@ -315,11 +314,10 @@ export function CueStudioList({
                     onSeekTo(cue.startTime);
                   }
                 }}
-                className={`w-full block relative group rounded-2xl p-3 sm:p-3.5 transition-all cursor-pointer border ${
-                  isActive
+                className={`w-full block relative group rounded-2xl p-3 sm:p-3.5 transition-all cursor-pointer border ${isActive
                     ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-[#5B8267] dark:border-[#5B8267] shadow-sm"
                     : "bg-white dark:bg-[#121920] border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
-                }`}
+                  }`}
               >
 
                 {/* Card Top: Sequence, Timestamp, Speaker Assign & Badges */}
@@ -368,13 +366,11 @@ export function CueStudioList({
                         if (isReadOnly) return;
                         onToggleLearningUnit(cue);
                       }}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all ${
-                        isReadOnly ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
-                      } ${
-                        cue.isLearningUnit
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all ${isReadOnly ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                        } ${cue.isLearningUnit
                           ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 shadow-xs hover:bg-[#5B8267]/25"
                           : "bg-slate-100/70 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-400"
-                      }`}
+                        }`}
                       title={
                         isReadOnly
                           ? "Hệ thống đang tự động trích xuất học liệu, không thể thẩm định thủ công lúc này"
@@ -632,11 +628,10 @@ export function CueStudioList({
                       <button
                         type="button"
                         onClick={() => setCurrentPage(p)}
-                        className={`min-w-[26px] h-[26px] px-1.5 rounded-lg text-xs font-mono font-semibold transition-all ${
-                          p === currentPage
+                        className={`min-w-[26px] h-[26px] px-1.5 rounded-lg text-xs font-mono font-semibold transition-all ${p === currentPage
                             ? "bg-[#5B8267] text-white shadow-2xs font-bold"
                             : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
-                        }`}
+                          }`}
                       >
                         {p}
                       </button>

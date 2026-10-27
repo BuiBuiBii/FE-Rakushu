@@ -1153,8 +1153,8 @@ export function CueWorkflowStepper({
             onClick={handleCompleteAndSave}
             disabled={isInvalidStep1}
             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shadow-xs ${isInvalidStep1
-                ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
-                : "bg-[#5B8267] text-white hover:bg-[#4a6b54] cursor-pointer"
+              ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+              : "bg-[#5B8267] text-white hover:bg-[#4a6b54] cursor-pointer"
               }`}
             title={isInvalidStep1 ? "Không thể lưu do có lỗi mốc thời gian" : "Lưu ngay thay đổi"}
           >
@@ -1664,14 +1664,12 @@ export function CueWorkflowStepper({
                       <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
 
                       {/* Step 2: Knowledge Collection */}
-                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${
-                        selectedCollection
+                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${selectedCollection
                           ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
                           : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
-                      }`}>
-                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
-                          selectedCollection ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                        }`}>2</span>
+                        }`}>
+                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${selectedCollection ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                          }`}>2</span>
                         <span>Bộ sưu tập:</span>
                         <span className="font-bold max-w-[130px] truncate" title={selectedCollection?.name || "Chưa chọn"}>
                           {selectedCollection ? selectedCollection.name : "Chưa chọn"}
@@ -1681,14 +1679,12 @@ export function CueWorkflowStepper({
                       <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
 
                       {/* Step 3: Knowledge Unit */}
-                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${
-                        selectedKu
+                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${selectedKu
                           ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
                           : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
-                      }`}>
-                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
-                          selectedKu ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                        }`}>3</span>
+                        }`}>
+                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${selectedKu ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                          }`}>3</span>
                         <span>Đơn vị tri thức:</span>
                         <span className="font-japanese font-bold max-w-[110px] truncate" title={selectedKu?.expression || "Chưa chọn"}>
                           {selectedKu ? selectedKu.expression : "Chưa chọn"}
@@ -1698,14 +1694,12 @@ export function CueWorkflowStepper({
                       <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
 
                       {/* Step 4: Knowledge Meaning */}
-                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${
-                        selectedMeaningId
+                      <div className={`flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg transition-all border ${selectedMeaningId
                           ? "bg-[#5B8267]/10 text-[#5B8267] font-semibold border-[#5B8267]/20"
                           : "bg-slate-100 dark:bg-slate-800/60 text-slate-500 border-transparent"
-                      }`}>
-                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
-                          selectedMeaningId ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                        }`}>4</span>
+                        }`}>
+                        <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${selectedMeaningId ? "bg-[#5B8267] text-white" : "bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                          }`}>4</span>
                         <span>Nét nghĩa</span>
                       </div>
                     </div>
@@ -1758,11 +1752,10 @@ export function CueWorkflowStepper({
                               onMouseDown={() => handleCharMouseDown(cIdx)}
                               onMouseEnter={() => handleCharMouseEnter(cIdx)}
                               onMouseUp={() => handleCharMouseUp(cIdx)}
-                              className={`transition-colors cursor-text inline-flex flex-col items-center select-none ${
-                                isHighlighted
+                              className={`transition-colors cursor-text inline-flex flex-col items-center select-none ${isHighlighted
                                   ? "bg-[#5B8267] text-white shadow-xs"
                                   : "text-slate-800 dark:text-slate-200 hover:bg-[#5B8267]/15"
-                              } ${isStartChar ? "rounded-l-md pl-1" : ""} ${isEndChar ? "rounded-r-md pr-1 mr-1" : ""}`}
+                                } ${isStartChar ? "rounded-l-md pl-1" : ""} ${isEndChar ? "rounded-r-md pr-1 mr-1" : ""}`}
                             >
                               <span className="px-0.5 leading-tight">{char}</span>
                             </span>
@@ -1801,11 +1794,10 @@ export function CueWorkflowStepper({
                                 onClick={() => {
                                   applyCharacterSelection(tok.charStart, tok.charEnd);
                                 }}
-                                className={`px-2 py-1 rounded-lg text-xs font-japanese transition-all cursor-pointer border ${
-                                  isSelected
+                                className={`px-2 py-1 rounded-lg text-xs font-japanese transition-all cursor-pointer border ${isSelected
                                     ? "bg-[#5B8267] text-white border-[#5B8267] font-bold shadow-xs scale-105"
                                     : "bg-white dark:bg-[#121922] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
-                                }`}
+                                  }`}
                                 title={`Token #${idx} (Ký tự ${tok.charStart}-${tok.charEnd}): ${tok.surface}`}
                               >
                                 <span className="text-[9px] font-mono opacity-60 mr-1">#{idx}</span>
@@ -2067,18 +2059,16 @@ export function CueWorkflowStepper({
                                 key={m.id}
                                 type="button"
                                 onClick={() => setSelectedMeaningId(m.id)}
-                                className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-start gap-2.5 cursor-pointer ${
-                                  isSelected
+                                className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-start gap-2.5 cursor-pointer ${isSelected
                                     ? "bg-[#5B8267]/15 border-[#5B8267] shadow-xs"
                                     : "bg-white dark:bg-[#121922] border-slate-200 dark:border-slate-800 hover:border-slate-300"
-                                }`}
+                                  }`}
                               >
                                 <div
-                                  className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${
-                                    isSelected
+                                  className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${isSelected
                                       ? "border-[#5B8267] bg-[#5B8267] text-white"
                                       : "border-slate-400"
-                                  }`}
+                                    }`}
                                 >
                                   {isSelected && <Check className="w-2.5 h-2.5" />}
                                 </div>
@@ -2276,11 +2266,10 @@ export function CueWorkflowStepper({
                             type="button"
                             onClick={() => handleDeleteLearningUnit(unit.id)}
                             disabled={deletingLuId === unit.id}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                              deletingLuId === unit.id
+                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${deletingLuId === unit.id
                                 ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
                                 : "text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
-                            }`}
+                              }`}
                             title="Xóa đơn vị học tập này khỏi phân đoạn"
                           >
                             {deletingLuId === unit.id ? (
@@ -2358,8 +2347,8 @@ export function CueWorkflowStepper({
               onClick={goToNextStep}
               disabled={isInvalidStep1}
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${isInvalidStep1
-                  ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
-                  : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm cursor-pointer"
+                ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm cursor-pointer"
                 }`}
               title={isInvalidStep1 ? "Không thể tiếp tục do có lỗi trùng mốc thời gian" : `Tiếp tục: ${STEPS[currentStepIndex + 1].shortTitle}`}
             >
@@ -2372,8 +2361,8 @@ export function CueWorkflowStepper({
               onClick={handleCompleteAndSave}
               disabled={isInvalidStep1}
               className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isInvalidStep1
-                  ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
-                  : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer animate-pulse"
+                ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer animate-pulse"
                 }`}
               title={isInvalidStep1 ? "Không thể lưu do có lỗi trùng mốc thời gian" : "Lưu thay đổi & Hoàn thành"}
             >
