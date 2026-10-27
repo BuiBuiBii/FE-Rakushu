@@ -9,17 +9,15 @@ import {
   RotateCcw,
   User,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
-  Pin,
   Clock,
-  Layers,
   Edit3,
   Trash2,
   BookOpen,
   Loader2,
+  Network,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -115,10 +113,10 @@ interface CueStudioListProps {
   onSaveEditCue: (cueId: string) => void;
   onChangeEditedText: (text: string) => void;
   onChangeEditedMeaning: (meaning: string) => void;
-  onInspectBunsetsu: (cue: SubtitleCue) => void;
-  onOpenPinOov: (cue: SubtitleCue) => void;
+  onInspectBunsetsu?: (cue: SubtitleCue) => void;
+  onOpenPinOov?: (cue: SubtitleCue) => void;
   onEditKuromojiCue: (cue: SubtitleCue, index: number) => void;
-  onInsertAfter: (cueId: string, index: number) => void;
+  onInsertAfter?: (cueId: string, index: number) => void;
   onDeleteCue: (cueId: string) => void;
   onAddNewCue: () => void;
   onTimestampEnforce: (cue: SubtitleCue, index: number) => void;
@@ -396,13 +394,6 @@ export function CueStudioList({
                       </span>
                     )}
 
-                    {cue.isOovPinned && (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
-                        <Pin className="w-3 h-3 text-amber-600 fill-amber-600" />
-                        <span>OOV: {cue.pinnedOovToken}</span>
-                      </span>
-                    )}
-
                     {cue.transcriptItems?.some((it) => !it.startTime || !it.endTime) && (
                       <button
                         type="button"
@@ -467,6 +458,24 @@ export function CueStudioList({
                       </span>
                       <span>{cue.vietnameseMeaning || <span className="italic text-slate-400">Chưa có bản dịch</span>}</span>
                     </div>
+
+                    {/* Cú pháp phụ thuộc (Interactive Syntax Tree) */}
+                    {onInspectBunsetsu && (
+                      <div className="pt-0.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onInspectBunsetsu(cue);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shrink-0 cursor-pointer shadow-2xs"
+                          title="Xem sơ đồ cây quan hệ cú pháp phụ thuộc 係り受け (Interactive Syntax Tree)"
+                        >
+                          <Network className="w-3.5 h-3.5" />
+                          <span>Cú pháp phụ thuộc</span>
+                        </button>
+                      </div>
+                    )}
 
 
                     {/* Learning Units (Đơn vị học tập) in Segment */}
@@ -538,40 +547,6 @@ export function CueStudioList({
                   )}
 
                   <div className="flex items-center gap-1">
-                    {/* Inspect Bunsetsu Modal Trigger */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onInspectBunsetsu(cue);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#2E90D9] hover:bg-[#2E90D9]/10 transition-colors font-semibold min-h-[36px] cursor-pointer"
-                      title="Xem chi tiết phân tích ngữ pháp Bunsetsu & Token"
-                    >
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>Xem phân tích</span>
-                    </button>
-
-                    {/* Ghim OOV */}
-                    {!isReadOnly && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenPinOov(cue);
-                        }}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] ${
-                          cue.isOovPinned
-                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25"
-                            : "text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
-                        }`}
-                        title="Ghim từ vựng / từ lóng (OOV) trong câu này vào hàng đợi kiểm định"
-                      >
-                        <Pin className={`w-3.5 h-3.5 ${cue.isOovPinned ? "fill-current" : ""}`} />
-                        <span>{cue.isOovPinned ? "Đã ghim OOV" : "Ghim OOV"}</span>
-                      </button>
-                    )}
-
                     {/* Sửa câu (Kuromoji Tokenizer & Furigana) */}
                     {!isReadOnly && (
                       <button
@@ -585,22 +560,6 @@ export function CueStudioList({
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Sửa câu</span>
-                      </button>
-                    )}
-
-                    {/* Chèn câu sau */}
-                    {!isReadOnly && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onInsertAfter(cue.id, cueSequenceNum);
-                        }}
-                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[36px]"
-                        title="Chèn thêm câu thoại mới ngay sau câu này"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>+ Chèn sau</span>
                       </button>
                     )}
 
