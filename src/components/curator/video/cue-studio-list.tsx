@@ -18,6 +18,7 @@ import {
   BookOpen,
   Loader2,
   Network,
+  Sparkles,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -123,6 +124,8 @@ interface CueStudioListProps {
   onToggleFilterLearningUnits: () => void;
   onResetFilters: () => void;
   onViewLearningUnitDetail?: (cue: SubtitleCue, lu: TranscriptLearningUnit) => void;
+  videoStatus?: string;
+  onStartGenerateTranscript?: () => void;
 }
 
 export function CueStudioList({
@@ -140,6 +143,8 @@ export function CueStudioList({
   filterOnlyLearningUnits,
   approvedLearningUnitsCount,
   isReadOnly = false,
+  videoStatus,
+  onStartGenerateTranscript,
   onSeekTo,
   onReplaySingle,
   onToggleLearningUnit,
@@ -247,24 +252,54 @@ export function CueStudioList({
         className="p-3 sm:p-4 space-y-3 flex-1 overflow-y-auto min-h-0 pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#5B8267]/50"
       >
         {cues.length === 0 ? (
-          <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center mx-auto">
-              <Loader2 className="w-6 h-6 animate-spin text-[#5B8267]" />
+          videoStatus === "processing" ? (
+            <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center mx-auto">
+                <Loader2 className="w-6 h-6 animate-spin text-[#5B8267]" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-800 dark:text-white flex items-center justify-center gap-2">
+                  <span>Đang tạo văn bản</span>
+                  <span className="inline-flex gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce [animation-delay:-0.3s]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce [animation-delay:-0.15s]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce" />
+                  </span>
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
+                  Hệ thống đang tự động nhận diện giọng nói và tạo văn bản phân đoạn cho video này. Vui lòng chờ trong giây lát...
+                </p>
+              </div>
             </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-800 dark:text-white flex items-center justify-center gap-2">
-                <span>Đang tạo văn bản</span>
-                <span className="inline-flex gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce" />
-                </span>
-              </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
-                Hệ thống đang tự động nhận diện giọng nói và tạo văn bản phân đoạn cho video này. Vui lòng chờ trong giây lát...
-              </p>
+          ) : (
+            <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+                <Subtitles className="w-6 h-6" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-800 dark:text-white">
+                  Chưa tạo văn bản phân đoạn
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
+                  {videoStatus === "draft"
+                    ? "Video này đang ở trạng thái Bản nháp. Hãy bấm nút 'Tạo văn bản' để kích hoạt AI nhận diện giọng nói và bóc tách câu thoại."
+                    : "Video này đang chờ kiểm định và chưa được tạo văn bản. Hãy bấm nút 'Tạo văn bản' để kích hoạt AI bóc tách câu thoại."}
+                </p>
+                {onStartGenerateTranscript && (
+                  <div className="mt-3.5">
+                    <button
+                      type="button"
+                      onClick={onStartGenerateTranscript}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Tạo văn bản ngay</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )
         ) : filteredCues.length === 0 ? (
           <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
             <Bookmark className="w-8 h-8 mx-auto opacity-40 text-slate-400" />

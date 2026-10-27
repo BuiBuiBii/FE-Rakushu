@@ -95,6 +95,7 @@ export interface IngestionRequest {
   reviewedAt?: string;
   reviewedByCuratorId?: string;
   reviewedByCuratorName?: string;
+  isCuratorUpload?: boolean;
 }
 
 // ==========================================

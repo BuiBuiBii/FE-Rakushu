@@ -75,18 +75,25 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
     "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
   const finalVideoUrl = resolvedVideoUrl || SAMPLE_PREVIEW_URL;
 
+  // Xác định video do Curator upload hay Learner gửi yêu cầu
+  const isCurator =
+    item.sourceType?.toLowerCase() === "curated" ||
+    Boolean(item.slug && item.slug.toLowerCase().startsWith("curator/")) ||
+    (!item.learner?.id && item.sourceType?.toLowerCase() !== "uploadedbylearner") ||
+    Boolean(item.learner?.fullName && /curator|biên tập|tuyển chọn|admin/i.test(item.learner.fullName));
+
   return {
     id: item.id,
     requestNumber: reqNumber,
     title: item.title || "Video chưa đặt tiêu đề",
     learner: {
-      id: item.learner?.id || "learner-default",
-      learnerId: item.learner?.id || "learner-default",
-      learnerName: item.learner?.fullName || "Học viên",
-      learnerEmail: item.learner?.email || "learner@rakushu.edu.vn",
+      id: item.learner?.id || (isCurator ? "curator-admin" : "learner-default"),
+      learnerId: item.learner?.id || (isCurator ? "curator-admin" : "learner-default"),
+      learnerName: item.learner?.fullName || (isCurator ? "Ban biên tập (Curator)" : "Học viên"),
+      learnerEmail: item.learner?.email || (isCurator ? "curator@rakushu.edu.vn" : "learner@rakushu.edu.vn"),
       learnerAvatar: "",
-      packageName: "Gói Hội viên Tiêu chuẩn",
-      packageTier: "Standard",
+      packageName: isCurator ? "Ban biên tập" : "Gói Hội viên Tiêu chuẩn",
+      packageTier: isCurator ? "Pro Studio" : "Standard",
       maxVideosPerRequest: 1,
       remainingMinutes: 120,
       totalMinutes: 180,
@@ -95,6 +102,7 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
       status: "active",
     },
     status: mappedStatus,
+    isCuratorUpload: isCurator,
     copyright: {
       status:
         mappedStatus === "completed"
@@ -136,7 +144,7 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
         codec: "H.264 / AAC",
         audioChannels: "Stereo -> Mono 16kHz",
         audioSampleRate: "48.0 kHz",
-        category: item.contentCategory?.name || "Chưa phân loại",
+        category: item.contentCategory?.name || (item as any).category || (item as any).contentCategoryName || "Chưa phân loại",
         description: item.description,
       },
     ],
