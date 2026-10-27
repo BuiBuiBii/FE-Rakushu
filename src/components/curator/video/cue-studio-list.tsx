@@ -489,10 +489,16 @@ export function CueStudioList({
                           const read = lu.reading || lu.knowledgeUnit?.reading;
                           const rawLevel =
                             lu.knowledgeUnit?.proficiencyLevel || lu.jlptLevel;
-                          const jlpt =
+                          let jlpt =
                             (typeof rawLevel === "object" && rawLevel !== null
-                              ? rawLevel.name || rawLevel.code
+                              ? rawLevel.code || rawLevel.name
                               : rawLevel) || "N3";
+                          if (
+                            typeof jlpt === "string" &&
+                            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jlpt)
+                          ) {
+                            jlpt = "N3";
+                          }
                           return (
                             <button
                               key={lu.id}

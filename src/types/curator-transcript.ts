@@ -94,6 +94,7 @@ export interface TranscriptLearningUnit {
     id: string;
     knowledgeType?: string;
     sourceType?: string;
+    proficiencyLevelId?: string | null;
     proficiencyLevel?: string | ProficiencyLevelResponse | null;
     expression?: string;
     reading?: string;
