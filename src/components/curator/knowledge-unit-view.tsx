@@ -1210,9 +1210,6 @@ function KnowledgeUnitDetailModal({
   onEdit,
   onDelete,
 }: UnitDetailModalProps) {
-  const [showRawJson, setShowRawJson] = useState<boolean>(false);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
   // Meanings preview state
   const [meanings, setMeanings] = useState<KnowledgeMeaningDto[]>([]);
   const [isLoadingMeanings, setIsLoadingMeanings] = useState<boolean>(true);
@@ -1241,14 +1238,6 @@ function KnowledgeUnitDetailModal({
 
   if (!isOpen) return null;
 
-  const copyText = (text: string, key: string) => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
-    }
-  };
-
   const prof =
     unit.proficiencyLevel ||
     proficiencyLevels.find((p) => p.id === unit.proficiencyLevelId);
@@ -1269,9 +1258,6 @@ function KnowledgeUnitDetailModal({
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Chi tiết Đơn vị Tri thức
               </h3>
-              <p className="text-[11px] font-mono text-[#5B8267]">
-                Mã: {unit.id.slice(0, 16)}...
-              </p>
             </div>
           </div>
           <button
@@ -1384,21 +1370,6 @@ function KnowledgeUnitDetailModal({
 
           {/* Metadata Grid */}
           <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400 font-medium">Mã từ vựng:</span>
-              <button
-                type="button"
-                onClick={() => copyText(unit.id, "unitId")}
-                className="font-mono text-[10px] text-slate-600 dark:text-slate-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
-              >
-                <span>{unit.id}</span>
-                {copiedKey === "unitId" ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-              </button>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400 font-medium">Mã bộ sưu tập:</span>
-              <span className="font-mono text-[10px] text-slate-500 select-all">{unit.knowledgeCollectionId}</span>
-            </div>
             {unit.audioKey && (
               <div className="flex items-center justify-between">
                 <span className="text-slate-400 font-medium">Khóa âm thanh:</span>
@@ -1413,32 +1384,6 @@ function KnowledgeUnitDetailModal({
               <span className="text-slate-400 font-medium">Cập nhật lần cuối:</span>
               <span className="text-slate-600 dark:text-slate-300">{new Date(unit.updatedAt).toLocaleString("vi-VN")}</span>
             </div>
-          </div>
-
-          {/* Raw JSON Toggle */}
-          <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() => setShowRawJson(!showRawJson)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-            >
-              <Info className="w-3.5 h-3.5 text-blue-500" />
-              <span>{showRawJson ? "Ẩn dữ liệu JSON" : "Xem dữ liệu chi tiết dạng JSON"}</span>
-            </button>
-
-            {showRawJson && (
-              <div className="relative p-3 rounded-xl bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto border border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => copyText(JSON.stringify(unit, null, 2), "json")}
-                  className="absolute top-2 right-2 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] inline-flex items-center gap-1 cursor-pointer"
-                >
-                  {copiedKey === "json" ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  <span>{copiedKey === "json" ? "Đã chép" : "Sao chép JSON"}</span>
-                </button>
-                <pre className="pr-16 leading-relaxed">{JSON.stringify(unit, null, 2)}</pre>
-              </div>
-            )}
           </div>
         </div>
 
