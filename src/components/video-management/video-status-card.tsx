@@ -362,15 +362,6 @@ export function VideoStatusCard({
                 >
                   <Edit3 className="w-4 h-4" />
                 </button>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => onDelete?.(video.id)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Xóa video bị từ chối này"
-                >
-                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin text-rose-500" /> : <Trash2 className="w-4 h-4" />}
-                </button>
               </>
             )}
 

@@ -383,12 +383,12 @@ export default function MyVideosPage() {
   const isValidGuid = (val: string) =>
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
-  // Handler: Mở xác nhận xóa video (Chỉ cho phép khi Pending hoặc Bị từ chối)
+  // Handler: Mở xác nhận xóa video (Chỉ cho phép khi Pending)
   const handleDeleteRequest = (id: string) => {
     const target = videos.find((v) => v.id === id);
     if (!target) return;
-    if (target.status !== "pending_review" && target.status !== "rejected") {
-      showToast("Chỉ có thể xóa video khi đang ở trạng thái chờ duyệt (Pending) hoặc bị từ chối (Rejected)!", "error");
+    if (target.status !== "pending_review") {
+      showToast("Chỉ có thể xóa video khi đang ở trạng thái chờ duyệt (Pending)!", "error");
       return;
     }
     const videoTitle = target?.title || "video này";
