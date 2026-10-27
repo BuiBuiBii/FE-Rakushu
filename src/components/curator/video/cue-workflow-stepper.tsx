@@ -2217,16 +2217,6 @@ export function CueWorkflowStepper({
                                 {colName}
                               </span>
                             )}
-                            {unit.detectionMethod && (
-                              <span className="text-[10px] text-slate-400 font-mono">
-                                [{unit.detectionMethod}]
-                              </span>
-                            )}
-                            {(unit.startTokenIndex !== undefined || unit.startIndex !== undefined) && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-[#5B8267] bg-[#5B8267]/10 border border-[#5B8267]/25">
-                                Token #{unit.startTokenIndex ?? unit.startIndex} → #{unit.endTokenIndex ?? unit.endIndex}
-                              </span>
-                            )}
                             {isReviewed && (
                               <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                 Đã duyệt
