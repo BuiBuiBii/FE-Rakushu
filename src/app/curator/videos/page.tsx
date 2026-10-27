@@ -603,13 +603,12 @@ export default function CuratorVideosPage() {
               <table className="w-full min-w-[1020px] table-fixed text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    <th className="py-3.5 pl-5 pr-3 w-[26%]">Mã &amp; Video nạp</th>
+                    <th className="py-3.5 pl-5 pr-3 w-[28%]">Mã &amp; Video nạp</th>
                     <th className="py-3.5 px-3 w-[18%]">Người nạp (Học viên)</th>
-                    <th className="py-3.5 px-3 w-[16%]">Nội dung &amp; Thể loại</th>
-                    <th className="py-3.5 px-3 w-[12%]">Thời lượng &amp; Dung lượng</th>
-                    <th className="py-3.5 px-3 w-[12%] text-center">Bản quyền</th>
-                    <th className="py-3.5 px-3 w-[12%] text-center">Trạng thái</th>
-                    <th className="py-3.5 pl-3 pr-5 w-[14%] text-center">Thao tác</th>
+                    <th className="py-3.5 px-3 w-[18%]">Nội dung &amp; Thể loại</th>
+                    <th className="py-3.5 px-3 w-[14%]">Thời lượng &amp; Dung lượng</th>
+                    <th className="py-3.5 px-3 w-[11%] text-center">Trạng thái</th>
+                    <th className="py-3.5 pl-3 pr-5 w-[11%] text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -748,30 +747,6 @@ export default function CuratorVideosPage() {
                             <span className="text-[11px] text-slate-400 dark:text-slate-500">
                               {totalSizeFormatted}
                             </span>
-                          </div>
-                        </td>
-
-                        {/* Bản quyền */}
-                        <td className="py-3.5 px-3 align-middle whitespace-nowrap text-center">
-                          <div className="flex items-center justify-center">
-                            {req.copyright.status === "passed" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[120px]">
-                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                <span>Hợp lệ</span>
-                              </span>
-                            )}
-                            {req.copyright.status === "unverified" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[120px]">
-                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                                <span>Chưa duyệt</span>
-                              </span>
-                            )}
-                            {req.copyright.status === "flagged" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[120px]">
-                                <XCircle className="w-3.5 h-3.5 shrink-0" />
-                                <span>Vi phạm</span>
-                              </span>
-                            )}
                           </div>
                         </td>
 
