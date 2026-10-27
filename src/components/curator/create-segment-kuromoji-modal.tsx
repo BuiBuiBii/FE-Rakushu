@@ -689,7 +689,9 @@ export function CreateSegmentKuromojiModal({
                         {lu.meaningVi && <span className="text-[11px] text-slate-600 dark:text-slate-300">· {lu.meaningVi}</span>}
                         {lu.jlptLevel && (
                           <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-purple-200 text-purple-800">
-                            {lu.jlptLevel}
+                            {typeof lu.jlptLevel === "string"
+                              ? lu.jlptLevel
+                              : lu.jlptLevel?.name || lu.jlptLevel?.code}
                           </span>
                         )}
                       </span>

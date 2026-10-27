@@ -77,6 +77,8 @@ export interface TranscriptItem {
   posCode?: string;
 }
 
+import { ProficiencyLevelResponse } from "./proficiency-level";
+
 /**
  * Đơn vị học tập (Flashcard / Learning Unit) gắn liền với Segment
  */
@@ -85,14 +87,14 @@ export interface TranscriptLearningUnit {
   tokenSurface?: string;
   reading?: string;
   meaningVi?: string;
-  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string;
+  jlptLevel?: "N5" | "N4" | "N3" | "N2" | "N1" | string | ProficiencyLevelResponse | null;
   pos?: string;
   isApproved?: boolean;
   knowledgeUnit?: {
     id: string;
     knowledgeType?: string;
     sourceType?: string;
-    proficiencyLevel?: string;
+    proficiencyLevel?: string | ProficiencyLevelResponse | null;
     expression?: string;
     reading?: string;
     audioKey?: string | null;

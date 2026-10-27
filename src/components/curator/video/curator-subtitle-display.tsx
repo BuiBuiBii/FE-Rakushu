@@ -83,7 +83,12 @@ function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
         meaning: lu.meaningVi || lu.knowledgeMeaning?.meaning,
         japaneseMeaning: lu.knowledgeMeaning?.japaneseMeaning,
         description: lu.knowledgeMeaning?.description,
-        jlpt: lu.jlptLevel || lu.knowledgeUnit?.proficiencyLevel,
+        jlpt:
+          (typeof lu.knowledgeUnit?.proficiencyLevel === "object"
+            ? lu.knowledgeUnit?.proficiencyLevel?.name || lu.knowledgeUnit?.proficiencyLevel?.code
+            : lu.knowledgeUnit?.proficiencyLevel) ||
+          (typeof lu.jlptLevel === "string" ? lu.jlptLevel : lu.jlptLevel?.name) ||
+          "N3",
         collection: lu.knowledgeUnit?.knowledgeCollection?.name || "Bộ sưu tập tri thức",
         type: lu.knowledgeUnit?.knowledgeType || "Từ vựng",
       });
@@ -178,8 +183,8 @@ function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
       u.reading && u.reading !== unitText
         ? u.reading
         : hasKanji
-        ? findFuriganaForText(unitText)
-        : undefined;
+          ? findFuriganaForText(unitText)
+          : undefined;
 
     result.push({
       id: u.id,

@@ -186,8 +186,15 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
     }
   };
 
-  // Helper to map proficiencyLevelId to code / name
-  const getProficiencyLabel = (profId: string) => {
+  // Helper to map proficiencyLevelId or direct proficiencyLevel object to code / name
+  const getProficiencyLabel = (
+    profId?: string | null,
+    profDto?: ProficiencyLevelResponse | null
+  ) => {
+    if (profDto) {
+      return profDto.name || profDto.code || null;
+    }
+    if (!profId) return null;
     const found = proficiencyLevels.find((p) => p.id === profId);
     if (!found) return null;
     return found.code || found.name || profId.slice(0, 4);
@@ -460,7 +467,10 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {items.map((item) => {
             const isCopied = copiedId === item.id;
-            const profLabel = getProficiencyLabel(item.proficiencyLevelId);
+            const profLabel = getProficiencyLabel(
+              item.proficiencyLevelId,
+              item.proficiencyLevel
+            );
 
             return (
               <div
@@ -598,7 +608,10 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-sans">
                 {items.map((item) => {
                   const isCopied = copiedId === item.id;
-                  const profLabel = getProficiencyLabel(item.proficiencyLevelId);
+                  const profLabel = getProficiencyLabel(
+                    item.proficiencyLevelId,
+                    item.proficiencyLevel
+                  );
 
                   return (
                     <tr
@@ -1236,7 +1249,9 @@ function KnowledgeUnitDetailModal({
     }
   };
 
-  const prof = proficiencyLevels.find((p) => p.id === unit.proficiencyLevelId);
+  const prof =
+    unit.proficiencyLevel ||
+    proficiencyLevels.find((p) => p.id === unit.proficiencyLevelId);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">

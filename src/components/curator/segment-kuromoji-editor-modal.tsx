@@ -521,7 +521,11 @@ export function SegmentKuromojiEditorModal({
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {lu.meaningVi} ({lu.jlptLevel || "N5"})
+                      {lu.meaningVi} (
+                      {typeof lu.jlptLevel === "string"
+                        ? lu.jlptLevel
+                        : lu.jlptLevel?.name || lu.jlptLevel?.code || "N5"}
+                      )
                     </div>
                   </div>
                   <button

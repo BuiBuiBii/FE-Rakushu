@@ -104,7 +104,10 @@ export function LearnerLearningUnitModal({
   const expr = data?.knowledgeUnit?.expression || "Đơn vị học tập";
   const reading = data?.knowledgeUnit?.reading;
   const kType = data?.knowledgeUnit?.knowledgeType || "Word";
-  const jlpt = data?.knowledgeUnit?.proficiencyLevel || "N3";
+  const jlpt =
+    data?.knowledgeUnit?.proficiencyLevel?.name ||
+    data?.knowledgeUnit?.proficiencyLevel?.code ||
+    "N3";
   const meaningVi = data?.knowledgeMeaning?.meaning || "Chưa có giải nghĩa";
   const meaningJa = data?.knowledgeMeaning?.japaneseMeaning;
   const colName = data?.knowledgeUnit?.knowledgeCollection?.name;

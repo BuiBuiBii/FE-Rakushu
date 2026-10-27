@@ -216,8 +216,8 @@ export function CueStudioList({
             type="button"
             onClick={onToggleFilterLearningUnits}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${filterOnlyLearningUnits
-                ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
-                : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
+              ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+              : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
               }`}
             title="Bấm để lọc xem riêng các câu đã thẩm định làm Flashcard"
           >
@@ -315,8 +315,8 @@ export function CueStudioList({
                   }
                 }}
                 className={`w-full block relative group rounded-2xl p-3 sm:p-3.5 transition-all cursor-pointer border ${isActive
-                    ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-[#5B8267] dark:border-[#5B8267] shadow-sm"
-                    : "bg-white dark:bg-[#121920] border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
+                  ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-[#5B8267] dark:border-[#5B8267] shadow-sm"
+                  : "bg-white dark:bg-[#121920] border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
                   }`}
               >
 
@@ -487,10 +487,12 @@ export function CueStudioList({
                             lu.knowledgeUnit?.expression ||
                             "Từ vựng";
                           const read = lu.reading || lu.knowledgeUnit?.reading;
+                          const rawLevel =
+                            lu.knowledgeUnit?.proficiencyLevel || lu.jlptLevel;
                           const jlpt =
-                            lu.jlptLevel ||
-                            lu.knowledgeUnit?.proficiencyLevel ||
-                            "N3";
+                            (typeof rawLevel === "object" && rawLevel !== null
+                              ? rawLevel.name || rawLevel.code
+                              : rawLevel) || "N3";
                           return (
                             <button
                               key={lu.id}
@@ -629,8 +631,8 @@ export function CueStudioList({
                         type="button"
                         onClick={() => setCurrentPage(p)}
                         className={`min-w-[26px] h-[26px] px-1.5 rounded-lg text-xs font-mono font-semibold transition-all ${p === currentPage
-                            ? "bg-[#5B8267] text-white shadow-2xs font-bold"
-                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+                          ? "bg-[#5B8267] text-white shadow-2xs font-bold"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
                           }`}
                       >
                         {p}
