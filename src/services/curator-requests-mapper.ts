@@ -100,8 +100,8 @@ export function mapLearnerVideoToIngestionRequest(item: LearnerVideoItem): Inges
         mappedStatus === "completed"
           ? "passed"
           : mappedStatus === "rejected"
-          ? "flagged"
-          : "unverified",
+            ? "flagged"
+            : "unverified",
       hasLicenseDeclaration: true,
       isCommercialAllowed: false,
       sourcePlatform: isUrl ? "YouTube" : "Direct Upload",

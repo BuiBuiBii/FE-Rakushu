@@ -142,15 +142,13 @@ function mapLearnerVideoToImportedVideo(
     seriesId: item.series?.id,
     sortOrder: item.sortOrder || 0,
     processingStage:
-      mappedStatus === "pending_review"
-        ? "Đang chờ Curator kiểm tra & phê duyệt"
-        : mappedStatus === "processing"
-          ? "Hệ thống đang xử lý bóc tách phụ đề & ngữ pháp"
-          : mappedStatus === "approved"
-            ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
-            : mappedStatus === "rejected"
-              ? "Yêu cầu bị từ chối kiểm duyệt"
-              : undefined,
+      mappedStatus === "pending_review" || mappedStatus === "processing"
+        ? "Đang tải video"
+        : mappedStatus === "approved"
+          ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+          : mappedStatus === "rejected"
+            ? "Yêu cầu bị từ chối"
+            : undefined,
   };
 }
 
@@ -263,12 +261,13 @@ export default function MyVideosPage() {
   // Filtered videos according to Moderation Flow (Flow 1: Digestion)
   const filteredVideos = useMemo(() => {
     return videos.filter((video) => {
-      // 1. Status filter: Đang xử lý AI | Đang kiểm tra | Đã duyệt | Bị từ chối | Đã hủy
+      // 1. Status filter: Đang tải video | Đã duyệt | Bị từ chối | Đã hủy
       if (statusFilter !== "all") {
-        if (statusFilter === "processing" && video.status !== "processing") {
-          return false;
-        }
-        if (statusFilter === "pending_review" && video.status !== "pending_review") {
+        if (
+          (statusFilter === "pending_review" || statusFilter === "processing") &&
+          video.status !== "pending_review" &&
+          video.status !== "processing"
+        ) {
           return false;
         }
         if (
@@ -370,13 +369,13 @@ export default function MyVideosPage() {
             rejectReason: undefined,
             cancelReason: undefined,
             curatorFeedback: undefined,
-            processingStage: "Đã gửi lại yêu cầu: Đang chờ Curator thẩm định lại",
+            processingStage: "Đang tải video",
             importedAt: "Vừa xong",
           }
           : v
       )
     );
-    showToast("Đã gửi lại yêu cầu thẩm định bài học!", "info");
+    showToast("Đã gửi lại yêu cầu tải video!", "info");
   };
 
   // Kiểm tra UUID hợp lệ trước khi gọi backend API
@@ -388,7 +387,7 @@ export default function MyVideosPage() {
     const target = videos.find((v) => v.id === id);
     if (!target) return;
     if (target.status !== "pending_review") {
-      showToast("Chỉ có thể xóa video khi đang ở trạng thái chờ duyệt (Pending)!", "error");
+      showToast("Chỉ có thể xóa video khi đang ở trạng thái đang tải video!", "error");
       return;
     }
     const videoTitle = target?.title || "video này";
@@ -467,14 +466,14 @@ export default function MyVideosPage() {
           id: `imp-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
           requestId: randomReqNumber,
           title: cleanName || f.name,
-          japaneseTitle: "新規インポート動画・キュレーター審査中",
+          japaneseTitle: "新規インポート動画・読み込み中",
           sourceType: "upload",
           fileName: f.name,
           thumbnail: thumbnails[idx % thumbnails.length],
           category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
           description: data.description,
           status: "pending_review",
-          processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền",
+          processingStage: "Đang tải video",
           importedAt: "Vừa xong",
         };
       });
@@ -488,8 +487,8 @@ export default function MyVideosPage() {
         title:
           data.type === "url"
             ? "Video tiếng Nhật mới nhập từ URL"
-            : "Video mới tải lên",
-        japaneseTitle: "新規インポート動画・キュレーター審査中",
+            : "Video tiếng Nhật mới",
+        japaneseTitle: "新規インポート動画・読み込み中",
         sourceUrl: data.type === "url" ? data.value : undefined,
         sourceType: data.type,
         fileName: data.type === "upload" ? data.value : undefined,
@@ -497,7 +496,7 @@ export default function MyVideosPage() {
         category: data.category || "🎙 Podcast (Đàm thoại tự nhiên & Phỏng vấn)",
         description: data.description,
         status: "pending_review",
-        processingStage: "Yêu cầu vừa gửi: Đang chờ Curator kiểm tra tính hợp lệ & bản quyền",
+        processingStage: "Đang tải video",
         importedAt: "Vừa xong",
       };
 
@@ -607,24 +606,14 @@ export default function MyVideosPage() {
           </button>
           <button
             type="button"
-            onClick={() => setStatusFilter("processing")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center cursor-pointer ${statusFilter === "processing"
-              ? "bg-violet-600 text-white shadow-2xs shadow-violet-600/25"
-              : "bg-violet-50 dark:bg-violet-950/30 text-violet-700 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800/40 hover:bg-violet-100 dark:hover:bg-violet-900/40"
-              }`}
-          >
-            <span>AI đang phân tích ({stats.processing})</span>
-          </button>
-          <button
-            type="button"
             onClick={() => setStatusFilter("pending_review")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "pending_review"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "pending_review" || statusFilter === "processing"
               ? "bg-[#E8A33D] text-white shadow-2xs shadow-[#E8A33D]/25"
               : "bg-amber-50 dark:bg-amber-950/30 text-[#9A5C05] dark:text-[#E8A33D] border border-amber-200/80 dark:border-amber-900/30 hover:bg-amber-100"
               }`}
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Đang kiểm tra ({stats.pendingReview})</span>
+            <Loader2 className={`w-3.5 h-3.5 ${statusFilter === "pending_review" || statusFilter === "processing" ? "animate-spin" : ""}`} />
+            <span>Đang tải video ({stats.pendingReview + stats.processing})</span>
           </button>
           <button
             type="button"
