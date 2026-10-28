@@ -25,9 +25,9 @@ import {
   X,
   Plus,
   Loader2,
-  ExternalLink,
   User,
   Archive,
+  Trash2,
 } from "lucide-react";
 import {
   IngestionRequest,
@@ -149,7 +149,7 @@ export default function CuratorVideosPage() {
     }
 
     // Khi video đang ở trạng thái pending hoặc draft:
-    // Bấm nút "Kiểm duyệt" sẽ chuyển trạng thái sang Processing để kích hoạt hệ thống tự động tạo segment
+    // Bấm nút "Tạo văn bản" sẽ chuyển trạng thái sang Processing để kích hoạt hệ thống tự động tạo segment
     if (currentStatus === "pending_review" || currentStatus === "draft") {
       setActionLoadingId(id);
       try {
@@ -166,7 +166,7 @@ export default function CuratorVideosPage() {
           )
         );
 
-        showToast(`✓ Bắt đầu kiểm duyệt 「${title}」. Hệ thống đang tự động tạo phân đoạn và học liệu tiếng Nhật...`);
+        showToast(`✓ Bắt đầu tạo văn bản 「${title}」. Hệ thống đang tự động tạo phân đoạn và học liệu tiếng Nhật...`);
       } catch (err: any) {
         console.warn("Lỗi khi chuyển trạng thái sang Processing:", err);
         showToast("⚠️ Không thể chuyển trạng thái sang Processing.");
@@ -280,6 +280,47 @@ export default function CuratorVideosPage() {
     }
   };
   const handleQuickApprove = handleReviewStatus;
+
+  const handleDeleteVideo = async (id: string, title: string) => {
+    if (
+      !window.confirm(
+        `Bạn có chắc chắn muốn xóa vĩnh viễn video bản nháp「${title}」? Thao tác này không thể hoàn tác.`
+      )
+    ) {
+      return;
+    }
+
+    setActionLoadingId(id);
+    try {
+      await videoApi.deleteVideo(id);
+      setRequests((prev) => prev.filter((r) => r.id !== id));
+      setPagination((prev) => ({
+        ...prev,
+        totalCount: Math.max(0, prev.totalCount - 1),
+      }));
+      showToast(`✓ Đã xóa video bản nháp 「${title}」 thành công.`);
+    } catch (err: any) {
+      console.error("Lỗi khi xóa video bản nháp:", err);
+      const statusCode = err?.response?.status;
+      if (statusCode === 404) {
+        setRequests((prev) => prev.filter((r) => r.id !== id));
+        setPagination((prev) => ({
+          ...prev,
+          totalCount: Math.max(0, prev.totalCount - 1),
+        }));
+        showToast(`Video 「${title}」 đã được xóa khỏi hệ thống.`);
+      } else {
+        const data = err?.response?.data;
+        const msg =
+          (typeof data === "string" ? data : data?.message || data?.title) ||
+          err?.message ||
+          "Không thể xóa video bản nháp.";
+        showToast(`⚠️ [HTTP ${err?.response?.status || "Lỗi"}]: ${msg}`);
+      }
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
 
   // Debounce search query
   useEffect(() => {
@@ -701,8 +742,14 @@ export default function CuratorVideosPage() {
                                 <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate max-w-[110px] block leading-tight">
                                   {req.learner.learnerName}
                                 </span>
-                                <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-                                  {req.learner.packageTier}
+                                <span
+                                  className={`text-[9px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 border ${
+                                    req.isCuratorUpload
+                                      ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
+                                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                                  }`}
+                                >
+                                  {req.isCuratorUpload ? "Curator" : req.learner.packageTier}
                                 </span>
                               </div>
                               <span className="text-[10px] text-slate-400 block font-mono truncate max-w-[140px] mt-0.5">
@@ -804,10 +851,11 @@ export default function CuratorVideosPage() {
                             {req.status === "completed" ? (
                               <div className="flex items-center justify-center gap-1.5">
                                 <Link
-                                  href={`/watch/${req.id}`}
+                                  href={`/curator/videos/${req.id}`}
                                   className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-xs"
+                                  title="Vào xem thông tin chi tiết và phụ đề video bên trong"
                                 >
-                                  <span>Xem video</span>
+                                  <span>Chi tiết</span>
                                   <ArrowRight className="w-3 h-3 shrink-0" />
                                 </Link>
                                 <button
@@ -887,7 +935,7 @@ export default function CuratorVideosPage() {
                                   }
                                   disabled={actionLoadingId === req.id}
                                   className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] active:scale-[0.98] transition-all shadow-xs disabled:opacity-60 cursor-pointer"
-                                  title="Bắt đầu kiểm duyệt (Chuyển sang Processing để hệ thống tự động tạo phân đoạn)"
+                                  title="Bắt đầu tạo văn bản (Chuyển sang Processing để hệ thống tự động tạo phân đoạn)"
                                 >
                                   {actionLoadingId === req.id ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -895,22 +943,34 @@ export default function CuratorVideosPage() {
                                     <Sparkles className="w-3.5 h-3.5" />
                                   )}
                                   <span>
-                                    {actionLoadingId === req.id ? "Đang xử lý..." : "Kiểm duyệt"}
+                                    {actionLoadingId === req.id ? "Đang xử lý..." : "Tạo văn bản"}
                                   </span>
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (window.confirm(`Bạn có chắc chắn muốn từ chối video「${req.title}」?`)) {
-                                      handleReviewStatus(req.id, req.title, "Rejected");
-                                    }
-                                  }}
-                                  disabled={actionLoadingId === req.id}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-transparent hover:border-rose-400/30 cursor-pointer"
-                                  title="Từ chối video này (Chuyển sang Bị từ chối)"
-                                >
-                                  <XCircle className="w-3.5 h-3.5" />
-                                </button>
+                                {req.status === "draft" && req.isCuratorUpload ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteVideo(req.id, req.title)}
+                                    disabled={actionLoadingId === req.id}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-transparent hover:border-rose-400/30 cursor-pointer"
+                                    title="Xóa vĩnh viễn video bản nháp này"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (window.confirm(`Bạn có chắc chắn muốn từ chối video「${req.title}」?`)) {
+                                        handleReviewStatus(req.id, req.title, "Rejected");
+                                      }
+                                    }}
+                                    disabled={actionLoadingId === req.id}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-transparent hover:border-rose-400/30 cursor-pointer"
+                                    title="Từ chối video này (Chuyển sang Bị từ chối)"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                               </div>
                             )}
                           </div>
@@ -995,9 +1055,14 @@ export default function CuratorVideosPage() {
                           <div className="w-6 h-6 rounded-full bg-[#5B8267]/15 flex items-center justify-center text-[10px] font-bold text-[#5B8267] dark:text-[#7ba989] shrink-0 font-mono">
                             {getInitials(req.learner.learnerName)}
                           </div>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[120px] text-[11px]">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[100px] text-[11px]">
                             {req.learner.learnerName}
                           </span>
+                          {req.isCuratorUpload && (
+                            <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] shrink-0 border border-[#5B8267]/30">
+                              Curator
+                            </span>
+                          )}
                         </div>
 
                         {/* Status badge (7 VideoStatus) */}
@@ -1038,10 +1103,11 @@ export default function CuratorVideosPage() {
                       {req.status === "completed" ? (
                         <div className="flex items-center gap-1.5 w-full">
                           <Link
-                            href={`/watch/${req.id}`}
+                            href={`/curator/videos/${req.id}`}
                             className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
+                            title="Vào xem thông tin chi tiết và phụ đề video bên trong"
                           >
-                            <span>Xem video</span>
+                            <span>Chi tiết</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
                           <button
@@ -1123,7 +1189,7 @@ export default function CuratorVideosPage() {
                             }
                             disabled={actionLoadingId === req.id}
                             className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
-                            title="Bắt đầu kiểm duyệt (Chuyển sang Processing để hệ thống tự động tạo phân đoạn)"
+                            title="Bắt đầu tạo văn bản (Chuyển sang Processing để hệ thống tự động tạo phân đoạn)"
                           >
                             {actionLoadingId === req.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1131,22 +1197,34 @@ export default function CuratorVideosPage() {
                               <Sparkles className="w-3.5 h-3.5" />
                             )}
                             <span>
-                              {actionLoadingId === req.id ? "Đang xử lý..." : "Kiểm duyệt"}
+                              {actionLoadingId === req.id ? "Đang xử lý..." : "Tạo văn bản"}
                             </span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (window.confirm(`Bạn có chắc chắn muốn từ chối video「${req.title}」?`)) {
-                                handleReviewStatus(req.id, req.title, "Rejected");
-                              }
-                            }}
-                            disabled={actionLoadingId === req.id}
-                            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-slate-200 dark:border-slate-700 hover:border-rose-400/40 cursor-pointer"
-                            title="Từ chối video này"
-                          >
-                            <XCircle className="w-4 h-4" />
-                          </button>
+                          {req.status === "draft" && req.isCuratorUpload ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteVideo(req.id, req.title)}
+                              disabled={actionLoadingId === req.id}
+                              className="p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-slate-200 dark:border-slate-700 hover:border-rose-400/40 cursor-pointer"
+                              title="Xóa vĩnh viễn video bản nháp này"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Bạn có chắc chắn muốn từ chối video「${req.title}」?`)) {
+                                  handleReviewStatus(req.id, req.title, "Rejected");
+                                }
+                              }}
+                              disabled={actionLoadingId === req.id}
+                              className="p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-slate-200 dark:border-slate-700 hover:border-rose-400/40 cursor-pointer"
+                              title="Từ chối video này"
+                            >
+                              <XCircle className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>

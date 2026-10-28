@@ -50,7 +50,7 @@ import {
   cueToTranscriptLineDetail,
 } from "@/components/curator/video";
 import { OovCandidate } from "@/types/curator";
-import { videoApi, speakerApi } from "@/api";
+import { videoApi, speakerApi, contentCategoryApi, seriesApi } from "@/api";
 import { LearnerVideoItem, VideoStatus, VideoStatusName } from "@/types/video-api";
 import { normalizeSegmentItem } from "@/services/curator-transcript-service";
 
@@ -164,7 +164,9 @@ function evaluateVideoStepCompletion(
 function mapLearnerVideoToStudioVideo(
   item: LearnerVideoItem,
   customCues?: SubtitleCue[],
-  customCharacters?: CharacterSpeaker[]
+  customCharacters?: CharacterSpeaker[],
+  allCategories?: { id: string; name: string }[],
+  allSeries?: { id: string; name: string }[]
 ): StudioVideo {
   // Resolve thumbnail
   const thumbnailAsset = item.mediaAssets?.find(
@@ -207,17 +209,28 @@ function mapLearnerVideoToStudioVideo(
   }
   const finalVideoUrl = resolvedVideoUrl || "/sample-video.mp4";
 
-  // Category
-  const catName = item.contentCategory?.name || "Anime";
-  const validCategory = (
-    ["Anime", "News", "Vlog", "Drama", "Lecture", "Business"].includes(catName)
-      ? catName
-      : "Anime"
-  ) as "Anime" | "News" | "Vlog" | "Drama" | "Lecture" | "Business";
+  // Category resolution: lấy đúng tên thể loại thật từ backend (không gượng ép về Anime)
+  let categoryName = item.contentCategory?.name || "";
+  const catId = item.contentCategory?.id || (item as any).contentCategoryId;
+  if (!categoryName && catId && allCategories) {
+    const matchedCat = allCategories.find((c) => c.id === catId);
+    if (matchedCat) categoryName = matchedCat.name;
+  }
+  if (!categoryName) {
+    categoryName = (item as any).category || (item as any).contentCategoryName || "Chưa phân loại";
+  }
+
+  // Series resolution: lấy đúng chuỗi bài học nếu có, không tự gán mock data
+  let seriesName = item.series?.name || "";
+  const seriesId = item.series?.id || (item as any).seriesId;
+  if (!seriesName && seriesId && allSeries) {
+    const matched = allSeries.find((s) => s.id === seriesId);
+    if (matched) seriesName = matched.name;
+  }
 
   // Status
   const statusLower = (item.status || "").toLowerCase();
-  let mappedStatus: "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived" = "processing";
+  let mappedStatus: "draft" | "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived" = "pending";
   if (["approved", "completed", "published", "ready", "6"].includes(statusLower)) {
     mappedStatus = "approved";
   } else if (["reviewing", "review", "5"].includes(statusLower)) {
@@ -228,21 +241,30 @@ function mapLearnerVideoToStudioVideo(
     mappedStatus = "processing";
   } else if (["rejected", "declined", "3"].includes(statusLower)) {
     mappedStatus = "rejected";
+  } else if (["draft", "1"].includes(statusLower)) {
+    mappedStatus = "draft";
   } else {
-    // Khi curator mở video để chỉnh sửa, trạng thái mặc định chuyển sang processing
-    mappedStatus = "processing";
+    mappedStatus = "pending";
   }
 
   // Cues & Characters
   const cues = customCues !== undefined ? customCues : [];
   const characterSpeakers = customCharacters !== undefined ? customCharacters : [];
 
+  // Xác định video do Curator upload hay Learner gửi yêu cầu
+  const isCurator =
+    item.sourceType?.toLowerCase() === "curated" ||
+    Boolean(item.slug && item.slug.toLowerCase().startsWith("curator/")) ||
+    (!item.learner?.id && item.sourceType?.toLowerCase() !== "uploadedbylearner") ||
+    Boolean(item.learner?.fullName && /curator|biên tập|tuyển chọn|admin/i.test(item.learner.fullName)) ||
+    Boolean(item.learner?.email && /curator|admin/i.test(item.learner.email));
+
   return {
     id: item.id,
     title: item.title || "Video chưa đặt tiêu đề",
-    description: item.description || "Video học tiếng Nhật do học viên tải lên",
+    description: item.description || (isCurator ? "Video học tiếng Nhật tuyển chọn từ Curator" : "Video học tiếng Nhật do học viên tải lên"),
     japaneseSnippet: cues[0]?.japaneseText || item.title || "",
-    category: validCategory,
+    category: categoryName,
     proficiency: ((item as any).proficiency || "N5") as any,
     status: mappedStatus,
     thumbnailUrl: thumbnail,
@@ -251,19 +273,19 @@ function mapLearnerVideoToStudioVideo(
     src: finalVideoUrl,
     asrConfidence: 98.6,
     syncLatencyMs: 14,
-    uploaderName: item.learner?.fullName || "Học viên",
-    uploaderEmail: item.learner?.email || "learner@rakushu.edu.vn",
-    uploaderRole: item.learner ? "Video Học viên (Learner)" : "Video Tuyển chọn",
+    uploaderName: item.learner?.fullName || (isCurator ? "Ban biên tập (Curator)" : "Học viên"),
+    uploaderEmail: item.learner?.email || (isCurator ? "curator@rakushu.edu.vn" : "learner@rakushu.edu.vn"),
+    uploaderRole: isCurator ? "Ban biên tập (Curator)" : "Video Học viên (Learner)",
     uploaderAvatar: "",
     sourceOrigin:
       item.sourceType === "ImportedFromExternal" || item.sourceUrl
         ? "Trích xuất từ đường dẫn URL (External)"
         : "Tải lên tệp cục bộ (Local MP4 Upload)",
-    videoType: item.learner ? "Learner" : "Curated",
-    seriesName: item.series?.name,
+    videoType: isCurator ? "Curated" : "Learner",
+    seriesName: seriesName || undefined,
     contentCategory: item.contentCategory,
-    contentCategoryId: item.contentCategory?.id,
-    contentCategoryName: item.contentCategory?.name,
+    contentCategoryId: catId,
+    contentCategoryName: categoryName,
     viewsCount: 0,
     submittedAt: item.createdAt
       ? new Date(item.createdAt).toLocaleDateString("vi-VN")
@@ -451,10 +473,14 @@ function CuratorStudioWorkspaceContent() {
         // - GET /api/videos/{id}
         // - GET /api/videos/{id}/transcript/detail
         // - GET /api/videos/{id}/speakers
-        const [videoRes, transcriptRes, speakersRes] = await Promise.allSettled([
+        // - GET /api/content-categories
+        // - GET /api/series
+        const [videoRes, transcriptRes, speakersRes, categoriesRes, seriesRes] = await Promise.allSettled([
           videoApi.getVideoById(videoId),
           videoApi.getVideoTranscriptDetail(videoId),
           speakerApi.getVideoSpeakers(videoId),
+          contentCategoryApi.getAll(),
+          seriesApi.getAll(),
         ]);
 
         if (!isMounted) return;
@@ -518,7 +544,16 @@ function CuratorStudioWorkspaceContent() {
 
         // Nếu có video từ backend API
         if (apiVideo) {
-          const studioVideo = mapLearnerVideoToStudioVideo(apiVideo, realCues ?? [], realCharacters ?? []);
+          const allCategories = categoriesRes.status === "fulfilled" && Array.isArray(categoriesRes.value) ? categoriesRes.value : [];
+          const allSeries = seriesRes.status === "fulfilled" && Array.isArray(seriesRes.value) ? seriesRes.value : [];
+
+          const studioVideo = mapLearnerVideoToStudioVideo(
+            apiVideo,
+            realCues ?? [],
+            realCharacters ?? [],
+            allCategories,
+            allSeries
+          );
 
           setVideo(studioVideo);
           setCues(studioVideo.cues);
@@ -1772,6 +1807,23 @@ function CuratorStudioWorkspaceContent() {
     return characters.find((c) => c.id === displayCue.speakerId);
   }, [characters, displayCue]);
 
+  const [isGeneratingTranscript, setIsGeneratingTranscript] = useState(false);
+
+  const handleStartGenerateTranscript = async () => {
+    if (!video) return;
+    setIsGeneratingTranscript(true);
+    try {
+      await safeUpdateVideoStatus(video.id, "Processing");
+      setVideo((prev) => (prev ? { ...prev, status: "processing" } : prev));
+      showToast(`✓ Bắt đầu tạo văn bản 「${video.title}」. Hệ thống đang tự động tạo phân đoạn và học liệu tiếng Nhật...`);
+    } catch (err: any) {
+      console.warn("Lỗi khi chuyển trạng thái sang Processing:", err);
+      showToast("⚠️ Không thể chuyển trạng thái sang Processing.");
+    } finally {
+      setIsGeneratingTranscript(false);
+    }
+  };
+
   // ─── Render: Loading State ──────────────────────────────────────────────────
 
   if (loading) {
@@ -1828,6 +1880,8 @@ function CuratorStudioWorkspaceContent() {
         isArchiving={isArchiving}
         onMarkTranscriptReviewed={handleOpenMarkReviewedModal}
         isMarkingReviewed={isMarkingReviewed}
+        onStartGenerateTranscript={handleStartGenerateTranscript}
+        isGeneratingTranscript={isGeneratingTranscript}
       />
 
       {/* ── Processing State Notification Banner ── */}
@@ -1986,6 +2040,8 @@ function CuratorStudioWorkspaceContent() {
                 filterOnlyLearningUnits={filterOnlyLearningUnits}
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
                 isReadOnly={video?.status === "processing"}
+                videoStatus={video?.status}
+                onStartGenerateTranscript={handleStartGenerateTranscript}
                 onSeekTo={seekTo}
                 onReplaySingle={handleReplaySingle}
                 onToggleLearningUnit={handleToggleLearningUnit}

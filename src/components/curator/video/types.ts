@@ -123,12 +123,12 @@ export interface StudioVideo {
   title: string;
   description?: string;
   japaneseSnippet: string;
-  category: "Anime" | "News" | "Vlog" | "Drama" | "Lecture" | "Business";
+  category: string;
   contentCategory?: VideoContentCategory | null;
   contentCategoryId?: string;
   contentCategoryName?: string;
   proficiency: "N5" | "N4" | "N3" | "N2" | "N1";
-  status: "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived";
+  status: "draft" | "pending" | "processing" | "reviewing" | "approved" | "rejected" | "archived";
   thumbnailUrl: string;
   durationSeconds: number;
   durationFormatted: string;

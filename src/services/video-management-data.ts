@@ -208,15 +208,13 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
     seriesId: item.series?.id,
     sortOrder: item.sortOrder || 0,
     processingStage:
-      mappedStatus === "pending_review"
-        ? "Đang chờ Curator kiểm tra & phê duyệt"
-        : mappedStatus === "processing"
-          ? "Hệ thống đang xử lý bóc tách phụ đề & ngữ pháp"
-          : mappedStatus === "approved"
-            ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
-            : mappedStatus === "rejected"
-              ? "Yêu cầu bị từ chối kiểm duyệt"
-              : undefined,
+      mappedStatus === "pending_review" || mappedStatus === "processing"
+        ? "Đang tải video"
+        : mappedStatus === "approved"
+          ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+          : mappedStatus === "rejected"
+            ? "Yêu cầu bị từ chối"
+            : undefined,
   };
 }
 
