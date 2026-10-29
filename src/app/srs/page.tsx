@@ -48,7 +48,7 @@ import { SrsCardDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
-type FilterTab = "all" | "due" | "recent" | "learning" | "weak" | "mastered" | "archived";
+type FilterTab = "all" | "due" | "recent" | "learning" | "mastered" | "archived";
 
 // Helper: Remove Vietnamese tones and lowercase for accent-insensitive search
 function normalizeSearchText(str: string): string {
@@ -128,20 +128,9 @@ function getReviewUrgencyScore(word: SavedSrsWord): number {
   return word.sm2State.intervalDays || 1;
 }
 
-// Helper: Kiểm tra một từ có phải là từ mới lưu hay không (chưa ôn lần nào hoặc lưu trong 7 ngày gần nhất)
+// Helper: Kiểm tra một từ có phải là từ mới lưu hay không (chưa từng ôn tập hoặc làm quiz lần nào: repetitions === 0)
 function isWordRecentlySaved(word: SavedSrsWord): boolean {
-  if (word.sm2State.repetitions === 0) {
-    return true;
-  }
-  if (word.savedDate) {
-    const savedTime = new Date(word.savedDate).getTime();
-    if (!isNaN(savedTime)) {
-      const diffMs = Date.now() - savedTime;
-      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-      return diffMs >= 0 && diffMs <= sevenDaysMs;
-    }
-  }
-  return false;
+  return word.sm2State.repetitions === 0;
 }
 
 // Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
@@ -157,7 +146,11 @@ function mapSrsCardToSavedWord(
 
   // Xác định trạng thái hạn ôn tập
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
-  let dueText = "Đang ghi nhớ";
+  let dueText = card.repetitions === 0 
+    ? "Từ mới lưu" 
+    : card.repetitions < 3 
+    ? `Đang học (${card.repetitions}/3)` 
+    : `Ôn tập (${card.intervalDays} ngày)`;
 
   if (dueDate.getTime() < startOfToday) {
     dueStatus = "overdue";
@@ -165,10 +158,14 @@ function mapSrsCardToSavedWord(
     dueText = `Quá hạn ${diffDays} ngày`;
   } else if (isDue || dueDate <= now) {
     dueStatus = "due_today";
-    dueText = "Hôm nay (Due today)";
-  } else if (card.repetitions >= 5) {
+    dueText = card.repetitions === 0 
+      ? "Hôm nay (Từ mới)" 
+      : card.repetitions < 3 
+      ? `Hôm nay (Đang học ${card.repetitions}/3)` 
+      : "Hôm nay (Ôn tập)";
+  } else if (card.repetitions >= 3) {
     dueStatus = "solidified";
-    dueText = `Đã thuộc (${card.intervalDays} ngày)`;
+    dueText = `Ôn tập (${card.intervalDays} ngày)`;
   }
 
   // Ước lượng retention score dựa trên số lần ôn tập (repetitions)
@@ -216,7 +213,7 @@ function mapSrsCardToSavedWord(
     isDue: isDue || dueDate <= now,
     dueStatus,
     dueText,
-    tags: ["SRS", `Ôn ${card.repetitions} lần`],
+    tags: ["SRS", card.repetitions === 0 ? "Chưa ôn lần nào" : `Ôn ${card.repetitions} lần`],
   };
 }
 
@@ -546,21 +543,43 @@ export default function SrsUnifiedHubPage() {
       const isWrong = wrongCardIds.some(
         (wid) => wid === item.id || wid === item.word || wid === item.reading
       );
-      const nextReps = isWrong ? Math.max(0, item.sm2State.repetitions - 1) : item.sm2State.repetitions + 1;
-      const isSolid = !isWrong && nextReps >= 5;
+      // Quy tắc chuyển đổi trạng thái SM-2:
+      // - Nếu đúng: tăng repetitions. Đạt mốc 1-2 lần là "Đang học (1/3, 2/3)", làm lần thứ 3 đúng (reps >= 3) là chuyển qua "Ôn tập"!
+      // - Nếu sai khi đang ở "Đang học" (reps < 3): tiếp tục ở lại đang học (reps = 1, interval = 1 ngày)
+      // - Nếu sai khi đang ở bên "Ôn tập" (reps >= 3): "bay lại đang học" -> lapse reset reps về 1, interval = 1 ngày!
+      const nextReps = isWrong ? 1 : item.sm2State.repetitions + 1;
+      const isSolid = !isWrong && nextReps >= 3;
+      const isGraduatedToReview = !isWrong && nextReps === 3;
+
+      let dueText = "Đã ôn hôm nay";
+      if (isSolid) {
+        dueText = nextReps === 3 ? "Đạt chuẩn qua Ôn tập (3/3)" : `Ôn tập (${nextReps} lần)`;
+      } else if (isWrong) {
+        dueText = item.sm2State.repetitions >= 3 ? "Làm sai (Rớt về Đang học)" : "Cần củng cố (Đang học)";
+      } else {
+        dueText = `Đang học (${nextReps}/3)`;
+      }
 
       return {
         ...item,
         isDue: false,
         dueStatus: isSolid ? ("solidified" as const) : ("learning" as const),
-        dueText: isSolid ? "Đã thuộc" : isWrong ? "Cần củng cố" : "Đã ôn hôm nay",
+        dueText,
         sm2State: {
           ...item.sm2State,
           repetitions: nextReps,
           retentionScore: isWrong
-            ? Math.max(25, (item.sm2State.retentionScore || 50) - 20)
+            ? Math.max(25, (item.sm2State.retentionScore || 50) - 25)
             : Math.min(100, (item.sm2State.retentionScore || 50) + 18),
-          intervalDays: isWrong ? 1 : Math.max(3, (item.sm2State.intervalDays || 1) * 2),
+          intervalDays: isWrong
+            ? 1
+            : nextReps === 1
+            ? 1
+            : nextReps === 2
+            ? 2
+            : nextReps === 3
+            ? 4
+            : Math.max(6, (item.sm2State.intervalDays || 1) * 2),
         },
       };
     };
@@ -591,8 +610,8 @@ export default function SrsUnifiedHubPage() {
           const initialBase = {
             date: todayStr,
             retention: baseRetention,
-            mastered: rawWords.filter((w) => w.dueStatus === "solidified").length,
-            weak: rawWords.filter((w) => w.sm2State.retentionScore < 60).length,
+            mastered: rawWords.filter((w) => w.dueStatus === "solidified" || w.sm2State.repetitions >= 3).length,
+            learning: rawWords.filter((w) => w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3).length,
             due: baseDueWords.length,
             dueCardIds: baseDueWords.map((w) => w.id),
           };
@@ -705,10 +724,17 @@ export default function SrsUnifiedHubPage() {
     const due = activeWords.filter(
       (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
     );
+    // 1. "Mới lưu / Từ mới": Các từ vừa lưu khi xem video, chưa ôn tập hoặc làm quiz lần nào (repetitions === 0)
     const recent = activeWords.filter(isWordRecentlySaved);
-    const learning = activeWords.filter((w) => w.dueStatus === "learning");
-    const weak = activeWords.filter((w) => w.sm2State.retentionScore < 60);
-    const mastered = activeWords.filter((w) => w.dueStatus === "solidified");
+
+    // 2. "Đang học": Giai đoạn học ngắn hạn (repetitions = 1 hoặc 2, chưa đạt 3 lần đúng liên tiếp, hoặc bị rớt từ Ôn tập về)
+    // Gộp cả "Trí nhớ yếu" vào đây vì trạng thái learning là đã học ngắn hạn chưa thuộc
+    const learning = activeWords.filter(
+      (w) => w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified"
+    );
+
+    // 3. "Ôn tập": Các từ làm đúng từ 3 lần trở lên (hoặc trạng thái solidified - chu kỳ lặp lại ngắt quãng)
+    const mastered = activeWords.filter((w) => w.dueStatus === "solidified" || w.sm2State.repetitions >= 3);
 
     return {
       overdue,
@@ -716,7 +742,6 @@ export default function SrsUnifiedHubPage() {
       due,
       recent,
       learning,
-      weak,
       mastered,
       all: activeWords,
       archived: archivedWords,
@@ -731,7 +756,6 @@ export default function SrsUnifiedHubPage() {
     const dueCount = statusGroups.due.length;
     const recentCount = statusGroups.recent.length;
     const learningCount = statusGroups.learning.length;
-    const weakCount = statusGroups.weak.length;
     const masteredCount = statusGroups.mastered.length;
     const archivedCount = archivedWords.length;
     const avgRetention = Math.round(
@@ -746,7 +770,6 @@ export default function SrsUnifiedHubPage() {
       dueCount,
       recentCount,
       learningCount,
-      weakCount,
       masteredCount,
       archivedCount,
       avgRetention,
@@ -772,20 +795,20 @@ export default function SrsUnifiedHubPage() {
         date: todayStr,
         retention: baseRetention,
         mastered: statusGroups.mastered.length,
-        weak: statusGroups.weak.length,
+        learning: statusGroups.learning.length,
       };
       localStorage.setItem(baselineKey, JSON.stringify(initialBase));
       return initialBase;
     } catch {
       return null;
     }
-  }, [activeWords.length, statusGroups.mastered.length, statusGroups.weak.length]);
+  }, [activeWords.length, statusGroups.mastered.length, statusGroups.learning.length]);
 
   // Chênh lệch (Delta) của 4 thẻ so với mốc bắt đầu ngày hôm đó
   const deltas = useMemo(() => {
     let retentionDiff = dailyBaseline ? stats.avgRetention - dailyBaseline.retention : 0;
     const masteredDiff = dailyBaseline ? stats.masteredCount - dailyBaseline.mastered : 0;
-    const weakDiff = dailyBaseline ? stats.weakCount - dailyBaseline.weak : 0;
+    const learningDiff = dailyBaseline ? stats.learningCount - (dailyBaseline.learning ?? stats.learningCount) : 0;
 
     // Phản ánh sự thay đổi độ nhớ sau khi làm bài thi
     if (retentionDiff === 0 && quizCompletedInfo) {
@@ -799,9 +822,9 @@ export default function SrsUnifiedHubPage() {
     return {
       retentionDiff,
       masteredDiff,
-      weakDiff,
+      learningDiff,
     };
-  }, [stats.avgRetention, stats.masteredCount, stats.weakCount, dailyBaseline, quizCompletedInfo]);
+  }, [stats.avgRetention, stats.masteredCount, stats.learningCount, dailyBaseline, quizCompletedInfo]);
 
   // Animated KPI numbers when returning from a completed quiz
   const animatedDueCount = useAnimatedNumber(
@@ -822,9 +845,9 @@ export default function SrsUnifiedHubPage() {
     isCountAnimating
   );
 
-  const animatedWeakCount = useAnimatedNumber(
-    stats.weakCount,
-    dailyBaseline?.weak ?? stats.weakCount,
+  const animatedLearningCount = useAnimatedNumber(
+    stats.learningCount,
+    dailyBaseline?.learning ?? stats.learningCount,
     isCountAnimating
   );
 
@@ -846,8 +869,6 @@ export default function SrsUnifiedHubPage() {
         list = statusGroups.recent;
       } else if (activeTab === "learning") {
         list = statusGroups.learning;
-      } else if (activeTab === "weak") {
-        list = statusGroups.weak;
       } else if (activeTab === "mastered") {
         list = statusGroups.mastered;
       } else if (activeTab === "archived") {
@@ -906,12 +927,6 @@ export default function SrsUnifiedHubPage() {
     const masteredIds = statusGroups.mastered.map((w) => w.id);
     setSelectedWordIds(masteredIds);
   }, [statusGroups.mastered]);
-
-  // Quick preset: Chọn các từ trí nhớ yếu
-  const handleSelectWeakWords = useCallback(() => {
-    const weakIds = statusGroups.weak.map((w) => w.id);
-    setSelectedWordIds(weakIds);
-  }, [statusGroups.weak]);
 
   // Quick preset: Chọn toàn bộ từ vựng trong sổ tay (theo tab hiện tại)
   const handleSelectAllWords = useCallback(() => {
@@ -992,6 +1007,18 @@ export default function SrsUnifiedHubPage() {
     }
   }, [selectedWordIds, activeTab, archivedCardIds]);
 
+  // Thống kê phân loại từ chọn xóa: Từ mới lưu (xóa cứng) vs Từ đã có lịch sử kiểm tra (xóa mềm)
+  const deleteSummary = useMemo(() => {
+    const selected = words.filter((w) => selectedWordIds.includes(w.id));
+    const newWords = selected.filter((w) => w.sm2State.repetitions === 0);
+    const quizzedWords = selected.filter((w) => w.sm2State.repetitions > 0);
+    return {
+      total: selected.length,
+      newWordsCount: newWords.length,
+      quizzedWordsCount: quizzedWords.length,
+    };
+  }, [words, selectedWordIds]);
+
   // Xử lý xác nhận xóa từ vựng đã chọn khỏi sổ tay (Gọi DELETE /api/srs/items/{id})
   const handleConfirmDelete = useCallback(async () => {
     if (selectedWordIds.length === 0) return;
@@ -1016,9 +1043,22 @@ export default function SrsUnifiedHubPage() {
       } catch {}
 
       if (successCount > 0) {
-        toast.success(`Đã xóa ${successCount}/${count} từ vựng khỏi sổ tay ôn tập.`, {
-          id: toastId,
-        });
+        if (deleteSummary.quizzedWordsCount > 0 && deleteSummary.newWordsCount > 0) {
+          toast.success(
+            `Đã xóa ${successCount} từ vựng (${deleteSummary.newWordsCount} từ mới xóa cứng, ${deleteSummary.quizzedWordsCount} từ đã thi xóa mềm bảo toàn dữ liệu).`,
+            { id: toastId, duration: 4000 }
+          );
+        } else if (deleteSummary.quizzedWordsCount > 0) {
+          toast.success(
+            `Đã xóa mềm ${successCount} từ vựng khỏi sổ tay (bảo toàn lịch sử thi và điểm số).`,
+            { id: toastId, duration: 3500 }
+          );
+        } else {
+          toast.success(`Đã xóa hoàn toàn ${successCount} từ mới lưu khỏi cơ sở dữ liệu.`, {
+            id: toastId,
+            duration: 3000,
+          });
+        }
       } else {
         const firstErr = (results[0] as PromiseRejectedResult)?.reason;
         toast.error(getApiErrorMessage(firstErr, "Không thể xóa từ vựng. Vui lòng thử lại!"), {
@@ -1031,7 +1071,7 @@ export default function SrsUnifiedHubPage() {
       toast.error(getApiErrorMessage(err, "Lỗi khi xóa từ vựng."), { id: toastId });
       setConfirmDeleteModal(false);
     }
-  }, [selectedWordIds, deletedCardIds, archivedCardIds]);
+  }, [selectedWordIds, deletedCardIds, archivedCardIds, deleteSummary]);
 
   // Navigate to Flashcards Studio
   const handleStartFlashcards = useCallback(() => {
@@ -1433,7 +1473,7 @@ export default function SrsUnifiedHubPage() {
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Đã thành thạo
+              Ôn tập (Dài hạn)
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
@@ -1449,11 +1489,11 @@ export default function SrsUnifiedHubPage() {
                 / {stats.total} từ
               </span>
 
-              {/* Huy hiệu Tăng / Giảm từ thành thạo */}
+              {/* Huy hiệu Tăng / Giảm từ ôn tập */}
               {deltas.masteredDiff > 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Số từ thành thạo đã tăng ${deltas.masteredDiff} từ so với đầu ngày`}
+                  title={`Số từ trong nhóm Ôn tập đã tăng ${deltas.masteredDiff} từ so với đầu ngày`}
                 >
                   <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   +{deltas.masteredDiff} hôm nay
@@ -1461,7 +1501,7 @@ export default function SrsUnifiedHubPage() {
               ) : deltas.masteredDiff < 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                  title={`Số từ thành thạo đã giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
+                  title={`Số từ trong nhóm Ôn tập đã giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
                 >
                   <ArrowDown className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                   {deltas.masteredDiff} hôm nay
@@ -1469,7 +1509,7 @@ export default function SrsUnifiedHubPage() {
               ) : (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Số từ thành thạo ổn định so với đầu ngày"
+                  title="Số từ trong danh mục Ôn tập ổn định so với đầu ngày"
                 >
                   <Minus className="w-3 h-3 text-slate-400 shrink-0" />
                   Ổn định
@@ -1477,7 +1517,7 @@ export default function SrsUnifiedHubPage() {
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Độ nhớ &gt; 85% (Khoảng cách ôn &gt; 21 ngày)
+              Từ đã nắm vững (Chu kỳ lặp lại ngắt quãng &gt; 6 ngày)
             </p>
           </div>
 
@@ -1493,43 +1533,43 @@ export default function SrsUnifiedHubPage() {
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Cần củng cố (&lt;60%)
+              Đang học (Ngắn hạn)
             </span>
-            <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <AlertTriangle className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+              <BookOpen className="w-4 h-4" />
             </div>
           </div>
 
           <div>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-rose-600 dark:text-rose-400 transition-all">
-                {animatedWeakCount}
+              <span className="text-3xl sm:text-4xl font-black font-mono text-sky-600 dark:text-sky-400 transition-all">
+                {animatedLearningCount}
               </span>
               <span className="text-xs text-slate-400">
-                từ suy giảm
+                từ giai đoạn 1-2 lần
               </span>
 
-              {/* Huy hiệu Tăng / Giảm từ cần củng cố */}
-              {deltas.weakDiff < 0 ? (
+              {/* Huy hiệu Tăng / Giảm từ đang học */}
+              {deltas.learningDiff > 0 ? (
+                <span
+                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-700"
+                  title={`Có thêm ${deltas.learningDiff} từ đang trong giai đoạn học ngắn hạn`}
+                >
+                  <ArrowUp className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                  +{deltas.learningDiff} hôm nay
+                </span>
+              ) : deltas.learningDiff < 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Đã củng cố thành công ${Math.abs(deltas.weakDiff)} từ so với đầu ngày`}
+                  title={`Đã có ${Math.abs(deltas.learningDiff)} từ hoàn thành 3 lần đúng để lên Ôn tập`}
                 >
                   <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  {deltas.weakDiff} đã củng cố
-                </span>
-              ) : deltas.weakDiff > 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                  title={`Có thêm ${deltas.weakDiff} từ cần củng cố do làm chưa chính xác`}
-                >
-                  <ArrowUp className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
-                  +{deltas.weakDiff} cần ôn
+                  {deltas.learningDiff} lên Ôn tập
                 </span>
               ) : (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Số từ cần củng cố ổn định so với đầu ngày"
+                  title="Số lượng từ đang học ổn định"
                 >
                   <Minus className="w-3 h-3 text-slate-400 shrink-0" />
                   Ổn định
@@ -1537,14 +1577,14 @@ export default function SrsUnifiedHubPage() {
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Tổng số từ trong sổ tay: <strong className="text-slate-800 dark:text-slate-200 font-mono">{stats.total}</strong> từ
+              Cần đạt 3 lần đúng liên tiếp để chuyển sang Ôn tập
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Tỷ lệ cần bổ trợ</span>
-            <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-              {Math.round((animatedWeakCount / (stats.total || 1)) * 100)}%
+            <span>Mục tiêu chuyển Ôn tập</span>
+            <span className="font-mono font-bold text-sky-600 dark:text-sky-400">
+              3 lần đúng liên tiếp
             </span>
           </div>
         </div>
@@ -1587,10 +1627,9 @@ export default function SrsUnifiedHubPage() {
                     {[
                       { id: "all", label: "Tất cả", count: stats.total, icon: Layers },
                       { id: "due", label: "Cần ôn", count: stats.dueCount, icon: Flame, color: "text-amber-500 fill-amber-500" },
-                      { id: "recent", label: "Mới lưu", count: stats.recentCount, icon: Sparkles, color: "text-indigo-500" },
+                      { id: "recent", label: "Từ mới", count: stats.recentCount, icon: Sparkles, color: "text-indigo-500" },
                       { id: "learning", label: "Đang học", count: stats.learningCount, icon: BookOpen, color: "text-sky-500" },
-                      { id: "weak", label: "Trí nhớ yếu", count: stats.weakCount, icon: AlertTriangle, color: "text-rose-500" },
-                      { id: "mastered", label: "Đã thuộc", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
+                      { id: "mastered", label: "Ôn tập", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
                       { id: "archived", label: "Lưu trữ", count: stats.archivedCount, icon: Archive, color: "text-slate-500" },
                     ].map((tab) => {
                       const isActive = activeTab === tab.id;
@@ -1692,7 +1731,7 @@ export default function SrsUnifiedHubPage() {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 font-bold border border-indigo-200/90 dark:border-indigo-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                      <span>Chọn mới lưu ({stats.recentCount})</span>
+                      <span>Chọn từ mới ({stats.recentCount})</span>
                     </button>
 
                     {/* Chọn từ đang học */}
@@ -1707,7 +1746,7 @@ export default function SrsUnifiedHubPage() {
                       </button>
                     )}
 
-                    {/* Chọn từ đã thuộc */}
+                    {/* Chọn từ ôn tập */}
                     {stats.masteredCount > 0 && (
                       <button
                         type="button"
@@ -1715,19 +1754,9 @@ export default function SrsUnifiedHubPage() {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-200/90 dark:border-emerald-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        <span>Chọn đã thuộc ({stats.masteredCount})</span>
+                        <span>Chọn ôn tập ({stats.masteredCount})</span>
                       </button>
                     )}
-
-                    {/* Chọn từ trí nhớ yếu */}
-                    <button
-                      type="button"
-                      onClick={handleSelectWeakWords}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-400 font-bold border border-rose-200/90 dark:border-rose-900/60 transition-all cursor-pointer shadow-2xs active:scale-95"
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Chọn trí nhớ yếu ({stats.weakCount})</span>
-                    </button>
 
                     {selectedWordIds.length > 0 && (
                       <button
@@ -1804,12 +1833,41 @@ export default function SrsUnifiedHubPage() {
                   </Link>
                 </div>
               ) : filteredWords.length === 0 ? (
-                <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
+                <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+                    {activeTab === "recent" ? (
+                      <Sparkles className="w-6 h-6 text-indigo-400" />
+                    ) : activeTab === "learning" ? (
+                      <BookOpen className="w-6 h-6 text-sky-400" />
+                    ) : activeTab === "due" ? (
+                      <CheckCircle2 className="w-6 h-6 text-[#5B8267]" />
+                    ) : (
+                      <Search className="w-6 h-6" />
+                    )}
+                  </div>
                   <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                    Không tìm thấy từ vựng nào phù hợp với &quot;{searchQuery}&quot;
+                    {searchQuery
+                      ? `Không tìm thấy từ vựng nào phù hợp với "${searchQuery}"`
+                      : activeTab === "recent"
+                      ? "Không có từ mới nào đang chờ ôn tập"
+                      : activeTab === "learning"
+                      ? "Chưa có từ vựng nào trong danh sách đang học (1-2 lần đúng)"
+                      : activeTab === "due"
+                      ? "Tuyệt vời! Không có từ vựng nào đến hạn ôn hôm nay"
+                      : activeTab === "mastered"
+                      ? "Chưa có từ vựng nào đạt mốc ôn tập (≥ 3 lần ôn)"
+                      : "Không có từ vựng nào trong mục này"}
                   </p>
-                  <p className="text-xs text-slate-400">
-                    Hãy thử xóa từ khóa tìm kiếm hoặc chọn tab khác.
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    {searchQuery
+                      ? "Hãy thử xóa từ khóa tìm kiếm hoặc chọn tab khác."
+                      : activeTab === "recent"
+                      ? "Tất cả các từ vựng bạn lưu đã được đưa vào lộ trình ôn tập (đã làm Quiz ít nhất 1 lần). Hãy xem video để khám phá và lưu thêm từ mới nhé!"
+                      : activeTab === "learning"
+                      ? "Các từ đang học ngắn hạn (1-2 lần đúng hoặc làm sai rớt về) sẽ nằm ở đây cho đến khi bạn làm đúng đủ 3 lần để chuyển sang phần Ôn tập."
+                      : activeTab === "due"
+                      ? "Bạn đã hoàn thành tốt các chu kỳ ôn tập. Hãy quay lại vào ngày mai hoặc luyện tập thêm từ mới."
+                      : "Hãy chọn tab khác hoặc xem thêm bài học."}
                   </p>
                   {searchQuery && (
                     <button
@@ -2163,9 +2221,47 @@ export default function SrsUnifiedHubPage() {
               </h3>
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Bạn có chắc chắn muốn xóa <strong>{selectedWordIds.length} từ vựng</strong> đã chọn khỏi sổ tay ôn tập không? Hành động này sẽ loại bỏ từ khỏi toàn bộ danh sách ôn tập.
-            </p>
+            <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-3">
+              <p>
+                Bạn có chắc chắn muốn xóa <strong>{selectedWordIds.length} từ vựng</strong> đã chọn khỏi sổ tay ôn tập không?
+              </p>
+
+              {deleteSummary.newWordsCount > 0 && deleteSummary.quizzedWordsCount === 0 && (
+                <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-900/50 text-xs text-amber-900 dark:text-amber-300 space-y-1">
+                  <p className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-400">
+                    <span>⚡ Xóa trực tiếp khỏi Cơ sở dữ liệu ({deleteSummary.newWordsCount} từ)</span>
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300/90">
+                    Các từ này mới lưu từ video và chưa từng tham gia bài kiểm tra nào. Hệ thống sẽ xóa vĩnh viễn khỏi Database ngay lập tức.
+                  </p>
+                </div>
+              )}
+
+              {deleteSummary.quizzedWordsCount > 0 && deleteSummary.newWordsCount === 0 && (
+                <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/90 dark:border-indigo-900/50 text-xs text-indigo-900 dark:text-indigo-300 space-y-1">
+                  <p className="font-bold flex items-center gap-1.5 text-indigo-800 dark:text-indigo-400">
+                    <span>🛡️ Xóa mềm bảo toàn dữ liệu ({deleteSummary.quizzedWordsCount} từ)</span>
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-indigo-700 dark:text-indigo-300/90">
+                    Các từ này đã có lịch sử làm bài kiểm tra. Hệ thống sẽ xóa mềm (ẩn khỏi danh sách ôn tập) để bảo toàn điểm số và kết quả các bài thi đã làm.
+                  </p>
+                </div>
+              )}
+
+              {deleteSummary.newWordsCount > 0 && deleteSummary.quizzedWordsCount > 0 && (
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 space-y-2">
+                  <p className="font-bold text-slate-800 dark:text-white">Chi tiết phương thức xử lý:</p>
+                  <ul className="space-y-1.5 text-[11px] list-disc list-inside text-slate-600 dark:text-slate-300">
+                    <li>
+                      <strong className="text-amber-700 dark:text-amber-400">{deleteSummary.newWordsCount} từ mới lưu</strong>: Xóa trực tiếp khỏi Database (vì chưa phát sinh dữ liệu bài thi).
+                    </li>
+                    <li>
+                      <strong className="text-indigo-700 dark:text-indigo-400">{deleteSummary.quizzedWordsCount} từ đã từng thi</strong>: Xóa mềm để bảo toàn tính toàn vẹn lịch sử làm bài.
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button

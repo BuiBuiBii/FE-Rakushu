@@ -193,9 +193,11 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             }`}
           />
           <span>
-            {word.sm2State.repetitions > 0
-              ? `Ôn ${word.sm2State.repetitions} lần`
-              : "Chưa ôn"}
+            {word.sm2State.repetitions === 0
+              ? "Chưa ôn"
+              : word.sm2State.repetitions < 3
+              ? `Đang học (${word.sm2State.repetitions}/3)`
+              : `Ôn tập (${word.sm2State.repetitions} lần)`}
           </span>
         </span>
 
@@ -217,7 +219,13 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             ? "Đã quá hạn ôn tập"
             : word.dueStatus === "due_today" || word.isDue
             ? "Đến hạn hôm nay"
-            : `Kế tiếp sau ${word.sm2State.intervalDays} ngày`}
+            : word.sm2State.repetitions === 0
+            ? "Từ mới nạp từ video"
+            : word.sm2State.repetitions < 3
+            ? `Cần thêm ${3 - word.sm2State.repetitions} lần đúng để lên Ôn tập`
+            : word.sm2State.intervalDays
+            ? `Kế tiếp sau ${word.sm2State.intervalDays} ngày`
+            : "Chu kỳ lặp lại ngắt quãng"}
         </span>
       </div>
 
