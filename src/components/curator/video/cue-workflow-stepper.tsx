@@ -1583,12 +1583,20 @@ export function CueWorkflowStepper({
                         }`}
                     >
                       <div className="flex items-center gap-2.5 truncate">
-                        <span
-                          className="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
-                          style={{ backgroundColor: ch.badgeColor }}
-                        >
-                          {ch.name.charAt(0)}
-                        </span>
+                        {ch.avatarUrl ? (
+                          <img
+                            src={ch.avatarUrl}
+                            alt={ch.name}
+                            className="w-7 h-7 rounded-full object-cover shrink-0 shadow-xs border border-white/20"
+                          />
+                        ) : (
+                          <span
+                            className="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
+                            style={{ backgroundColor: ch.badgeColor }}
+                          >
+                            {ch.name.charAt(0)}
+                          </span>
+                        )}
                         <div className="truncate">
                           <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
                             {ch.name}
@@ -2369,9 +2377,30 @@ export function CueWorkflowStepper({
                 <p>
                   ⏱ <strong>Thời lượng:</strong> {formatSecondsToTimestamp(startTime)} → {formatSecondsToTimestamp(endTime)} ({durationSec.toFixed(2)}s)
                 </p>
-                <p>
-                  👤 <strong>Nhân vật:</strong> {currentSpeaker ? currentSpeaker.name : "Chưa gán"}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <span>👤 <strong>Nhân vật:</strong></span>
+                  {currentSpeaker ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
+                      {currentSpeaker.avatarUrl ? (
+                        <img
+                          src={currentSpeaker.avatarUrl}
+                          alt={currentSpeaker.name}
+                          className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                        />
+                      ) : (
+                        <span
+                          className="w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: currentSpeaker.badgeColor }}
+                        >
+                          {currentSpeaker.name.charAt(0)}
+                        </span>
+                      )}
+                      <span>{currentSpeaker.name}</span>
+                    </span>
+                  ) : (
+                    <span>Chưa gán</span>
+                  )}
+                </div>
                 <p>
                   📚 <strong>Đơn vị học tập:</strong> {learningUnits.length} đơn vị
                 </p>

@@ -271,6 +271,20 @@ export function CueStudioList({
                 </p>
               </div>
             </div>
+          ) : videoStatus?.toLowerCase() === "rejected" ? (
+            <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-rose-300 dark:border-rose-900/60 text-slate-400 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-rose-600 dark:text-rose-400">
+                  Video đã bị từ chối
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
+                  Video này đã bị từ chối nên không thể tạo văn bản.
+                </p>
+              </div>
+            </div>
           ) : (
             <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
@@ -378,7 +392,7 @@ export function CueStudioList({
 
                     {/* Speaker Badge (Static, không dropdown) */}
                     <span
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border max-w-[140px] truncate select-none"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border max-w-[160px] truncate select-none"
                       style={{
                         backgroundColor: `${speakerColor}15`,
                         borderColor: `${speakerColor}40`,
@@ -386,7 +400,26 @@ export function CueStudioList({
                       }}
                       title={currentSpeaker ? `Nhân vật: ${currentSpeaker.name}` : "Chưa gán vai"}
                     >
-                      <User className="w-3 h-3 shrink-0" />
+                      {currentSpeaker ? (
+                        currentSpeaker.avatarUrl ? (
+                          <img
+                            src={currentSpeaker.avatarUrl}
+                            alt={currentSpeaker.name}
+                            className="w-3.5 h-3.5 rounded-full object-cover shrink-0 border border-white/40 shadow-2xs"
+                          />
+                        ) : (
+                          <span
+                            className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0 shadow-2xs"
+                            style={{ backgroundColor: speakerColor }}
+                          >
+                            {currentSpeaker.name.charAt(0).toUpperCase()}
+                          </span>
+                        )
+                      ) : (
+                        <span className="w-3.5 h-3.5 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                          <User className="w-2.5 h-2.5" />
+                        </span>
+                      )}
                       <span className="truncate">{currentSpeaker?.name || "Chưa gán vai"}</span>
                     </span>
                   </div>

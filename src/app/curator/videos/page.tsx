@@ -740,11 +740,10 @@ export default function CuratorVideosPage() {
                                   {req.learner.learnerName}
                                 </span>
                                 <span
-                                  className={`text-[9px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 border ${
-                                    req.isCuratorUpload
+                                  className={`text-[9px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 border ${req.isCuratorUpload
                                       ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
                                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                                  }`}
+                                    }`}
                                 >
                                   {req.isCuratorUpload ? "Curator" : req.learner.packageTier}
                                 </span>
