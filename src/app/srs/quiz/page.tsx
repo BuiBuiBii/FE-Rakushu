@@ -44,7 +44,7 @@ function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[
     const cleanWord = keywordMatch ? keywordMatch[1] : q.prompt;
 
     return {
-      id: q.itemId,
+      id: q.questionId || q.itemId || (q as any).id || `q-${idx}`,
       title: `Câu hỏi ${q.position || idx + 1}`,
       question: q.prompt,
       kanjiWord: cleanWord,
@@ -154,6 +154,20 @@ function parseQuizApiError(err: any): ParsedQuizError {
         "Vui lòng quay lại hoặc đăng nhập lại tài khoản để tiếp tục quá trình ôn tập.",
       technicalDetail: `HTTP ${status}: ${backendDetail || "Unauthorized"}`,
       type: "auth",
+      canRetry: false,
+    };
+  }
+
+  // 3b. Đang có bài thi dở dang (409 / ACTIVE_ATTEMPT_EXISTS)
+  if (status === 409 || fullRaw.includes("active_attempt") || fullRaw.includes("active attempt") || fullRaw.includes("in progress")) {
+    return {
+      title: "Bạn đang có một bài thi chưa hoàn tất",
+      message:
+        "Theo quy định của hệ thống, mỗi người học chỉ được phép tồn tại duy nhất 1 bài thi đang dở dang (InProgress) có hiệu lực trong 60 phút.",
+      suggestion:
+        "Bạn có thể tiếp tục làm bài thi cũ, hoặc bấm 'Hủy bài thi' để giải phóng khóa và tạo bài mới.",
+      technicalDetail: `HTTP 409: ${backendDetail || "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS"}`,
+      type: "eligibility",
       canRetry: false,
     };
   }
@@ -476,8 +490,9 @@ function SrsQuizContent() {
 
       // Chuyển đổi dữ liệu kết quả từ Backend sang QuizSessionResult cho component QuizSummary
       const updatedQuestions = result.results.map((r, idx) => {
+        const rId = r.questionId || r.itemId || (r as any).id;
         const q =
-          questions.find((item) => item.id === r.itemId) || questions[idx];
+          questions.find((item) => item.id === rId) || questions[idx];
         const isCorrect = r.isCorrect;
 
         return {

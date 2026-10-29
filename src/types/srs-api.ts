@@ -9,6 +9,26 @@
 export type SrsItemStatus = "Active" | "Suspended" | "Learning" | "Review" | "Ignored";
 
 /**
+ * Bộ lọc trạng thái từ vựng khi gọi GET /api/srs/items?status={status}
+ */
+export type SrsItemStatusFilter =
+  | "All"
+  | "Due_today"
+  | "Overdue"
+  | "Learning"
+  | "Review"
+  | "Suspended"
+  | SrsItemStatus;
+
+/**
+ * Gói dữ liệu gửi lên khi lưu một từ vựng vào Sổ tay cá nhân: POST /api/srs/items
+ */
+export interface SaveSrsItemRequest {
+  /** ID của nghĩa từ vựng (MeaningId - GUID/UUID) */
+  meaningId: string;
+}
+
+/**
  * DTO Thẻ từ vựng SRS theo đặc tả kỹ thuật chuẩn mới (GET /api/srs/items)
  */
 export interface SrsItemDto {
@@ -65,12 +85,19 @@ export interface SrsItemDto {
  * Mã lỗi chuẩn của hệ thống SRS (theo tài liệu kỹ thuật Backend)
  */
 export const SrsErrorCode = {
+  // Sổ tay từ vựng (SAVED_ITEM & SRS)
+  SAVED_ITEM_ALREADY_EXISTS: "SAVED_ITEM.ALREADY_EXISTS",
+  SAVED_ITEM_NOT_FOUND: "SAVED_ITEM.NOT_FOUND",
   ITEM_NOT_FOUND: "SRS.ITEM_NOT_FOUND",
   INVALID_STATUS: "SRS.INVALID_STATUS",
   ITEM_NOT_REVIEWABLE: "SRS.ITEM_NOT_REVIEWABLE",
   INVALID_ITEM_STATUS_TRANSITION: "SRS.INVALID_ITEM_STATUS_TRANSITION",
   ITEM_ALREADY_IGNORED: "SRS.ITEM_ALREADY_IGNORED",
   NO_DUE_ITEMS: "SRS.NO_DUE_ITEMS",
+  // Bài thi Quiz (QUIZ_ATTEMPT)
+  QUIZ_ATTEMPT_ACTIVE_ATTEMPT_EXISTS: "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS",
+  QUIZ_ATTEMPT_EXPIRED: "QUIZ_ATTEMPT.EXPIRED",
+  QUIZ_ATTEMPT_NO_MISTAKES: "QUIZ_ATTEMPT.NO_MISTAKES",
   QUIZ_ATTEMPT_NOT_FOUND: "QUIZ_ATTEMPT.NOT_FOUND",
   QUIZ_ATTEMPT_NOT_COMPLETED: "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED",
   QUIZ_ATTEMPT_NO_MISTAKES_TO_RETRY: "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY",
@@ -201,6 +228,9 @@ export interface QuizQuestionDto {
    * BẮT BUỘC lưu lại để gửi kèm đáp án khi nộp bài ở API Submit!
    * Ví dụ: "e2f1c45b-a587-4099-9b68-4a2ee5bebf3e"
    */
+  /** ID của câu hỏi theo chuẩn Swagger mới (POST /api/srs/quiz-attempts/{id}/submit) */
+  questionId?: string;
+  /** [Tương thích ngược] ID của câu hỏi */
   itemId: string;
 
   /**
@@ -285,6 +315,9 @@ export interface QuizAnswerSubmissionDto {
    * ID của câu hỏi (lấy từ itemId của QuizQuestionDto)
    * Ví dụ: "e2f1c45b-a587-4099-9b68-4a2ee5bebf3e"
    */
+  /** ID của câu hỏi theo chuẩn Swagger mới (POST /api/srs/quiz-attempts/{id}/submit) */
+  questionId?: string;
+  /** [Tương thích ngược] ID của câu hỏi */
   itemId: string;
 
   /**
@@ -315,6 +348,15 @@ export interface SubmitQuizAttemptRequest {
 /**
  * Gói tham số khi làm lại bài thi (POST /api/srs/quiz-attempts/{attemptId}/retry)
  */
+/**
+ * Phản hồi khi hủy bài thi: POST /api/srs/quiz-attempts/{id}/cancel
+ */
+export interface CancelQuizAttemptResponse {
+  attemptId: string;
+  status: "Abandoned" | string;
+  message?: string;
+}
+
 export interface RetryQuizAttemptRequest {
   /**
    * Chế độ làm lại:
@@ -328,6 +370,9 @@ export interface QuizQuestionResultDto {
   /**
    * ID câu hỏi
    */
+  /** ID của câu hỏi theo chuẩn Swagger mới (POST /api/srs/quiz-attempts/{id}/submit) */
+  questionId?: string;
+  /** [Tương thích ngược] ID của câu hỏi */
   itemId: string;
 
   /**

@@ -88,6 +88,8 @@ function SrsFlashcardsContent() {
   // Rate with SM-2
   const handleRate = useCallback(
     (grade: SM2Grade) => {
+      const ratedCard = deck[currentIndex];
+
       // Mark card as completed in deck
       setDeck((prev) =>
         prev.map((item, idx) => {
@@ -102,12 +104,59 @@ function SrsFlashcardsContent() {
         })
       );
 
+      // Lưu trữ tiến độ ôn tập vào localStorage và sessionStorage để trang /srs nhận diện từ đã được ôn
+      if (ratedCard?.id && typeof window !== "undefined") {
+        try {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const dailyKey = `srs_daily_stats_${todayStr}`;
+          const rawDaily = localStorage.getItem(dailyKey);
+          const parsed = rawDaily ? JSON.parse(rawDaily) : {};
+          const prevReviewed: string[] = Array.isArray(parsed?.reviewedCardIds) ? parsed.reviewedCardIds : [];
+          if (!prevReviewed.includes(ratedCard.id)) {
+            const nextReviewed = [...prevReviewed, ratedCard.id];
+            localStorage.setItem(
+              dailyKey,
+              JSON.stringify({
+                ...parsed,
+                date: todayStr,
+                reviewed: (parsed.reviewed || 0) + 1,
+                reviewedCardIds: nextReviewed,
+                correctCardIds: Array.from(new Set([...(parsed.correctCardIds || []), ratedCard.id])),
+                timestamp: Date.now(),
+              })
+            );
+          }
+
+          // Cập nhật session storage
+          const rawSession = sessionStorage.getItem("srs_last_quiz_completed");
+          const parsedSession = rawSession ? JSON.parse(rawSession) : {};
+          const sessionReviewed: string[] = Array.isArray(parsedSession?.reviewedCardIds)
+            ? parsedSession.reviewedCardIds
+            : [];
+          if (!sessionReviewed.includes(ratedCard.id)) {
+            sessionStorage.setItem(
+              "srs_last_quiz_completed",
+              JSON.stringify({
+                ...parsedSession,
+                reviewed: (parsedSession.reviewed || 0) + 1,
+                reviewedCardIds: [...sessionReviewed, ratedCard.id],
+                reviewedIds: [...sessionReviewed, ratedCard.id],
+                correctCardIds: Array.from(new Set([...(parsedSession.correctCardIds || []), ratedCard.id])),
+                timestamp: Date.now(),
+              })
+            );
+          }
+        } catch (err) {
+          console.error("Lỗi khi lưu tiến độ ôn thẻ Flashcard:", err);
+        }
+      }
+
       // Auto advance to next card if enabled
       if (currentIndex < deck.length - 1) {
         setSelectedCardId(deck[currentIndex + 1].id);
       }
     },
-    [currentIndex, deck.length]
+    [currentIndex, deck]
   );
 
   // Global Keyboard Shortcuts

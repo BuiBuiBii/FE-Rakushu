@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { SubtitleItem, WatchTabType, WordToken } from "@/types/watch";
 import { cn } from "@/lib/utils";
+import toast from "react-hot-toast";
+import { srsApi } from "@/api/srs.api";
 
 interface LearnerCharacterSpeaker {
   id: string;
@@ -142,16 +144,43 @@ export function ContextualPanel({
 
   const isTokenSaved = savedTokenIds.has(currentToken.id);
 
-  const handleToggleSaveFlashcard = () => {
+  const handleToggleSaveFlashcard = async () => {
+    const isCurrentlySaved = savedTokenIds.has(currentToken.id);
+    
+    // Optimistic state update
     setSavedTokenIds((prev) => {
       const next = new Set(prev);
-      if (next.has(currentToken.id)) {
+      if (isCurrentlySaved) {
         next.delete(currentToken.id);
       } else {
         next.add(currentToken.id);
       }
       return next;
     });
+
+    if (!isCurrentlySaved) {
+      toast.success(`Đã lưu "${currentToken.kanji}" vào Từ mới trong Sổ tay SRS!`, {
+        id: `srs-save-${currentToken.id}`,
+        duration: 3000,
+        icon: "✨",
+      });
+
+      // Nếu có learningUnitId hợp lệ, gọi Backend đăng ký vào SRS
+      if (currentToken.id && !currentToken.id.startsWith("tok-")) {
+        try {
+          await srsApi.enrollNote({
+            learningUnitId: currentToken.id,
+          });
+        } catch (err) {
+          console.warn("Lưu từ vào Backend SRS thất bại (tiếp tục lưu trữ local):", err);
+        }
+      }
+    } else {
+      toast(`Đã gỡ "${currentToken.kanji}" khỏi Sổ tay SRS`, {
+        id: `srs-save-${currentToken.id}`,
+        duration: 2500,
+      });
+    }
   };
 
   // Hàm xử lý phát lại câu ĐÚNG 1 LẦN (bấm 1 lần là phát lại rồi thôi, không giữ lặp mãi)
