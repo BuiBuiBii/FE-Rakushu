@@ -217,7 +217,7 @@ export function CreateSegmentKuromojiModal({
 
     if (!isJapaneseText(text.trim())) {
       setErrorMessage(
-        "Văn bản không phải là chữ Nhật! Kuromoji chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
+        "Văn bản không phải là chữ Nhật! Hệ thống chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
       );
       return;
     }
@@ -246,7 +246,7 @@ export function CreateSegmentKuromojiModal({
       setHasTokenized(true);
     } catch (err: any) {
       console.error("Lỗi phân rã Kuromoji:", err);
-      setErrorMessage(err?.message || "Không thể phân rã từ bằng Kuromoji. Vui lòng kiểm tra lại văn bản.");
+      setErrorMessage(err?.message || "Không thể phân rã từ. Vui lòng kiểm tra lại văn bản.");
     } finally {
       setIsTokenizing(false);
     }
@@ -367,7 +367,7 @@ export function CreateSegmentKuromojiModal({
                 )}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Tự động phân tích ngữ pháp, từ tố &amp; gợi ý từ vựng bằng Kuromoji
+                Tự động phân tích ngữ pháp, từ tố &amp; gợi ý từ vựng
               </p>
             </div>
           </div>
@@ -576,7 +576,7 @@ export function CreateSegmentKuromojiModal({
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                <span>Phân rã bằng Kuromoji</span>
+                <span>Phân rã</span>
               </button>
             </div>
             <textarea
@@ -618,7 +618,7 @@ export function CreateSegmentKuromojiModal({
                   )}
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
                     {validation?.isValid
-                      ? "Phân rã Kuromoji thành công! Mốc thời gian hoàn toàn hợp lệ."
+                      ? "Phân rã thành công! Mốc thời gian hoàn toàn hợp lệ."
                       : `Phát hiện ${validation?.missingItemCount || 0} từ cần kiểm tra mốc thời gian.`}
                   </span>
                 </div>

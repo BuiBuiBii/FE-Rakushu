@@ -158,13 +158,7 @@ export function LearnerLearningUnitModal({
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>Chi tiết Đơn vị Học tập</span>
-                <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/20">
-                  Learning Unit
-                </span>
               </h3>
-              <p className="text-[11px] text-slate-400 font-mono truncate max-w-[240px]">
-                ID: {learningUnitId}
-              </p>
             </div>
           </div>
           <button
@@ -320,10 +314,7 @@ export function LearnerLearningUnitModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] flex items-center justify-between">
-          <span className="text-[11px] text-slate-400 font-mono truncate max-w-[320px]">
-            GET /api/videos/{videoId ? `${videoId.slice(0, 8)}...` : ""}/segments/{segmentId ? `${segmentId.slice(0, 8)}...` : ""}/learning-units/{learningUnitId ? `${learningUnitId.slice(0, 8)}...` : ""}
-          </span>
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}

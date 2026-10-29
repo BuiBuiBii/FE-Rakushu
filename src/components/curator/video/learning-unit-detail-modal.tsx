@@ -174,11 +174,8 @@ export function LearningUnitDetailModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Chi tiết Đơn vị Học tập (Learning Unit)
+                Chi tiết Đơn vị Học tập
               </h3>
-              <p className="text-[11px] text-slate-400 font-mono">
-                ID: {learningUnitId}
-              </p>
             </div>
           </div>
           <button
@@ -314,10 +311,7 @@ export function LearningUnitDetailModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-[#151f28] flex items-center justify-between">
-          <span className="text-[11px] text-slate-400">
-            Endpoint: GET /api/videos/{`{videoId}`}/segments/{`{segmentId}`}/learning-units/{`{id}`}
-          </span>
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-[#151f28] flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}
