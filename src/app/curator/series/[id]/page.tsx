@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -41,9 +42,15 @@ import { LearnerVideoItem } from "@/types/video-api";
 import { cn } from "@/lib/utils";
 
 export default function CuratorSeriesDetailPage() {
+  const [isMounted, setIsMounted] = useState<boolean>(false);
   const params = useParams();
   const router = useRouter();
   const rawId = (params?.id as string) || "";
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
 
   // 1. State chính
   const [series, setSeries] = useState<SeriesResponse | null>(null);
@@ -74,6 +81,19 @@ export default function CuratorSeriesDetailPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Khóa cuộn trang nền khi mở modal
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isEditModalOpen || isDeleteModalOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isEditModalOpen, isDeleteModalOpen]);
 
   // 5. State gỡ video khỏi series
   const [detachingVideoId, setDetachingVideoId] = useState<string | null>(null);
@@ -652,9 +672,12 @@ export default function CuratorSeriesDetailPage() {
       </div>
 
       {/* ── Modal Sửa Series ── */}
-      {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="fixed inset-0" onClick={() => !isUpdatingSeries && setIsEditModalOpen(false)} />
+      {isMounted && isEditModalOpen && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => !isUpdatingSeries && setIsEditModalOpen(false)}
+          />
 
           <div className="relative w-full max-w-2xl bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden z-10 animate-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/40">
@@ -761,15 +784,19 @@ export default function CuratorSeriesDetailPage() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── Modal Xóa Series ── */}
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="fixed inset-0" onClick={() => !isDeleting && setIsDeleteModalOpen(false)} />
+      {isMounted && isDeleteModalOpen && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => !isDeleting && setIsDeleteModalOpen(false)}
+          />
 
-          <div className="relative w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 z-10 space-y-4">
+          <div className="relative w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 z-10 space-y-4 animate-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-600 flex items-center justify-center">
               <Trash2 className="w-6 h-6" />
             </div>
@@ -809,7 +836,8 @@ export default function CuratorSeriesDetailPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

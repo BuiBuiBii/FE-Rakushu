@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   FolderKanban,
@@ -48,10 +49,15 @@ import {
 import { cn } from "@/lib/utils";
 
 export default function CuratorSeriesPage() {
+  const [isMounted, setIsMounted] = useState<boolean>(false);
   const [seriesList, setSeriesList] = useState<SeriesResponse[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Search & Filter & View
   const [searchQuery, setSearchQuery] = useState("");
@@ -97,6 +103,19 @@ export default function CuratorSeriesPage() {
     setToastMessage({ text, type });
     setTimeout(() => setToastMessage(null), 3500);
   };
+
+  // Khóa cuộn trang nền khi mở modal
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isModalOpen || seriesToDelete) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isModalOpen, seriesToDelete]);
 
   // 1. Tải danh sách series từ API chung (Curator xem toàn bộ series hệ thống)
   const fetchSeries = useCallback(async (isRefresh = false) => {
@@ -1163,10 +1182,10 @@ export default function CuratorSeriesPage() {
       )}
 
       {/* ── 5. Modal Tạo mới / Chỉnh sửa Series ── */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+      {isMounted && isModalOpen && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div
-            className="fixed inset-0"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
             onClick={() => {
               if (!isSubmitting) setIsModalOpen(false);
             }}
@@ -1479,13 +1498,17 @@ export default function CuratorSeriesPage() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── 6. Modal Xác nhận Xóa Series ── */}
-      {seriesToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="fixed inset-0" onClick={handleCloseDeleteModal} />
+      {isMounted && seriesToDelete && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={handleCloseDeleteModal}
+          />
 
           <div className="relative w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 z-10 space-y-4 animate-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
@@ -1544,7 +1567,8 @@ export default function CuratorSeriesPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Users,
@@ -23,8 +24,10 @@ import {
   ShieldCheck,
   User,
   Mic,
+  Upload,
+  Loader2,
 } from "lucide-react";
-import { speakerApi } from "@/api";
+import { speakerApi, storageApi } from "@/api";
 import {
   SpeakerDto,
   CreateSpeakerRequestDto,
@@ -120,6 +123,11 @@ export default function CuratorSpeakersPage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
 
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   // Modal States
   const [isUpsertModalOpen, setIsUpsertModalOpen] = useState<boolean>(false);
   const [editingSpeaker, setEditingSpeaker] = useState<SpeakerDto | null>(null);
@@ -132,11 +140,28 @@ export default function CuratorSpeakersPage() {
   const [formCode, setFormCode] = useState<string>("");
   const [formThemeColor, setFormThemeColor] = useState<string>("#5B8267");
   const [formAvatarKey, setFormAvatarKey] = useState<string>("");
+  const [selectedAvatarFile, setSelectedAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string>("");
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [formDescription, setFormDescription] = useState<string>("");
 
   // Delete Confirm Modal
   const [deleteTarget, setDeleteTarget] = useState<SpeakerDto | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+
+  // Khóa cuộn trang nền khi mở modal
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isUpsertModalOpen || deleteTarget) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isUpsertModalOpen, deleteTarget]);
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -220,6 +245,9 @@ export default function CuratorSpeakersPage() {
     setFormCode(`spk_${Date.now().toString(36).slice(-4)}`);
     setFormThemeColor("#5B8267");
     setFormAvatarKey("");
+    setSelectedAvatarFile(null);
+    setAvatarPreviewUrl("");
+    if (avatarInputRef.current) avatarInputRef.current.value = "";
     setFormDescription("");
     setFormErrors({});
     setIsUpsertModalOpen(true);
@@ -233,9 +261,54 @@ export default function CuratorSpeakersPage() {
     setFormCode(speaker.code || "");
     setFormThemeColor(speaker.themeColor || "#5B8267");
     setFormAvatarKey(speaker.avatarKey || "");
+    setSelectedAvatarFile(null);
+    setAvatarPreviewUrl(speaker.avatarUrl || speaker.avatarKey || "");
+    if (avatarInputRef.current) avatarInputRef.current.value = "";
     setFormDescription(speaker.description || "");
     setFormErrors({});
     setIsUpsertModalOpen(true);
+  };
+
+  // Xử lý chọn tệp ảnh đại diện từ máy tính
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setFormErrors((prev) => ({
+        ...prev,
+        avatar: "Vui lòng chọn đúng tệp hình ảnh (PNG, JPG, WebP...).",
+      }));
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setFormErrors((prev) => ({
+        ...prev,
+        avatar: "Kích thước ảnh đại diện không được vượt quá 5MB.",
+      }));
+      return;
+    }
+
+    setFormErrors((prev) => {
+      const copy = { ...prev };
+      delete copy.avatar;
+      return copy;
+    });
+
+    setSelectedAvatarFile(file);
+    const objectUrl = URL.createObjectURL(file);
+    setAvatarPreviewUrl(objectUrl);
+  };
+
+  // Xử lý gỡ ảnh đại diện
+  const handleRemoveAvatar = () => {
+    setSelectedAvatarFile(null);
+    setAvatarPreviewUrl("");
+    setFormAvatarKey("");
+    if (avatarInputRef.current) {
+      avatarInputRef.current.value = "";
+    }
   };
 
   // Validate form
@@ -255,6 +328,22 @@ export default function CuratorSpeakersPage() {
 
     setIsSubmitting(true);
     try {
+      let finalAvatarKey = formAvatarKey.trim() || null;
+
+      // Nếu người dùng chọn tệp ảnh mới, tải lên S3 qua storageApi
+      if (selectedAvatarFile) {
+        setIsUploadingAvatar(true);
+        try {
+          const { key } = await storageApi.uploadFile(selectedAvatarFile);
+          finalAvatarKey = key;
+        } finally {
+          setIsUploadingAvatar(false);
+        }
+      } else if (!avatarPreviewUrl) {
+        // Người dùng đã bấm xóa ảnh
+        finalAvatarKey = null;
+      }
+
       if (editingSpeaker) {
         // PUT /api/speakers/{speakerId}
         const updatePayload: UpdateSpeakerRequestDto = {
@@ -262,7 +351,7 @@ export default function CuratorSpeakersPage() {
           japaneseName: formJapaneseName.trim() || null,
           code: formCode.trim() || null,
           themeColor: formThemeColor.trim() || null,
-          avatarKey: formAvatarKey.trim() || null,
+          avatarKey: finalAvatarKey,
           description: formDescription.trim() || null,
         };
 
@@ -275,7 +364,7 @@ export default function CuratorSpeakersPage() {
           japaneseName: formJapaneseName.trim() || null,
           code: formCode.trim() || null,
           themeColor: formThemeColor.trim() || null,
-          avatarKey: formAvatarKey.trim() || null,
+          avatarKey: finalAvatarKey,
           description: formDescription.trim() || null,
         };
 
@@ -294,6 +383,7 @@ export default function CuratorSpeakersPage() {
       setFormErrors((prev) => ({ ...prev, submit: msg }));
     } finally {
       setIsSubmitting(false);
+      setIsUploadingAvatar(false);
     }
   };
 
@@ -635,11 +725,16 @@ export default function CuratorSpeakersPage() {
       )}
 
       {/* ── Modal Thêm mới / Chỉnh sửa Người nói ── */}
-      {isUpsertModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-lg bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      {isMounted && isUpsertModalOpen && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => !isSubmitting && setIsUpsertModalOpen(false)}
+          />
+
+          <div className="relative w-full max-w-lg bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] z-10 animate-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/40 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
                   {editingSpeaker ? <Edit3 className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
@@ -657,7 +752,8 @@ export default function CuratorSpeakersPage() {
               <button
                 type="button"
                 onClick={() => setIsUpsertModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg"
+                disabled={isSubmitting}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -752,9 +848,9 @@ export default function CuratorSpeakersPage() {
                       key={col.hex}
                       type="button"
                       onClick={() => setFormThemeColor(col.hex)}
-                      className={`w-5 h-5 rounded-full border transition-transform ${
+                      className={`w-5 h-5 rounded-full border transition-transform cursor-pointer ${
                         formThemeColor.toLowerCase() === col.hex.toLowerCase()
-                          ? "scale-125 border-black dark:border-white shadow-xs"
+                           ? "scale-125 border-black dark:border-white shadow-xs"
                           : "border-transparent hover:scale-110"
                       }`}
                       style={{ backgroundColor: col.hex }}
@@ -764,18 +860,83 @@ export default function CuratorSpeakersPage() {
                 </div>
               </div>
 
-              {/* Avatar Storage Key */}
+              {/* Ảnh đại diện (Tải bằng tệp từ máy tính) */}
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Khóa ảnh đại diện (Avatar Storage Key)
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+                  Ảnh đại diện (Avatar)
                 </label>
+
                 <input
-                  type="text"
-                  value={formAvatarKey}
-                  onChange={(e) => setFormAvatarKey(e.target.value)}
-                  placeholder="Ví dụ: speakers/naruto-avatar.png (tùy chọn)"
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]/20"
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
+                  onChange={handleAvatarFileChange}
+                  className="hidden"
                 />
+
+                <div className="flex items-center gap-4 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
+                  {/* Avatar Preview */}
+                  <div
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="relative w-16 h-16 rounded-full overflow-hidden shrink-0 border-2 shadow-xs cursor-pointer group flex items-center justify-center transition-all hover:scale-105"
+                    style={{ borderColor: formThemeColor }}
+                    title="Bấm để chọn ảnh đại diện"
+                  >
+                    {avatarPreviewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={avatarPreviewUrl}
+                        alt="Avatar Preview"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLElement).style.display = "none";
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="w-full h-full flex items-center justify-center text-white font-bold text-base"
+                        style={{ backgroundColor: formThemeColor }}
+                      >
+                        {getInitials(formName || formCode || "SP")}
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                      <Upload className="w-5 h-5 drop-shadow-md" />
+                    </div>
+                  </div>
+
+                  {/* Upload Controls */}
+                  <div className="flex-1 space-y-1.5 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => avatarInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer shadow-2xs"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-[#5B8267]" />
+                        <span>{avatarPreviewUrl ? "Đổi ảnh khác" : "Tải ảnh từ máy tính"}</span>
+                      </button>
+
+                      {avatarPreviewUrl && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveAvatar}
+                          className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                        >
+                          Xóa ảnh
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      Định dạng hỗ trợ: PNG, JPG, WebP (tối đa 5MB). Tệp ảnh sẽ được tự động tải lên lưu trữ S3 khi lưu.
+                    </p>
+
+                    {formErrors.avatar && (
+                      <p className="text-[11px] text-red-500 font-medium">{formErrors.avatar}</p>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Mô tả */}
@@ -793,12 +954,12 @@ export default function CuratorSpeakersPage() {
               </div>
 
               {/* Modal Footer Actions */}
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsUpsertModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   Hủy
                 </button>
@@ -809,8 +970,8 @@ export default function CuratorSpeakersPage() {
                 >
                   {isSubmitting ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Đang lưu...</span>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{isUploadingAvatar ? "Đang tải ảnh lên..." : "Đang lưu..."}</span>
                     </span>
                   ) : (
                     <span>{editingSpeaker ? "✓ Cập nhật" : "✓ Tạo người nói"}</span>
@@ -819,13 +980,19 @@ export default function CuratorSpeakersPage() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── Modal Xác nhận Xóa ── */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-sm bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+      {isMounted && deleteTarget && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => !isDeleting && setDeleteTarget(null)}
+          />
+
+          <div className="relative w-full max-w-sm bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4 z-10 animate-in zoom-in-95 duration-200">
             <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950/40 text-red-600 flex items-center justify-center mx-auto">
               <Trash2 className="w-5 h-5" />
             </div>
@@ -848,7 +1015,7 @@ export default function CuratorSpeakersPage() {
                 type="button"
                 onClick={() => setDeleteTarget(null)}
                 disabled={isDeleting}
-                className="px-3 py-1.5 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="px-3 py-1.5 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 Hủy
               </button>
@@ -856,13 +1023,21 @@ export default function CuratorSpeakersPage() {
                 type="button"
                 onClick={handleDeleteConfirm}
                 disabled={isDeleting}
-                className="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-sm disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-sm disabled:opacity-50 cursor-pointer"
               >
-                {isDeleting ? "Đang xóa..." : "Xóa vĩnh viễn"}
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang xóa...</span>
+                  </>
+                ) : (
+                  <span>Xóa vĩnh viễn</span>
+                )}
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── Toast Notification ── */}
