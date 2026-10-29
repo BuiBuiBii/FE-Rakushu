@@ -391,37 +391,57 @@ export function CueStudioList({
                     </button>
 
                     {/* Speaker Badge (Static, không dropdown) */}
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border max-w-[160px] truncate select-none"
-                      style={{
-                        backgroundColor: `${speakerColor}15`,
-                        borderColor: `${speakerColor}40`,
-                        color: speakerColor,
-                      }}
-                      title={currentSpeaker ? `Nhân vật: ${currentSpeaker.name}` : "Chưa gán vai"}
-                    >
-                      {currentSpeaker ? (
-                        currentSpeaker.avatarUrl ? (
-                          <img
-                            src={currentSpeaker.avatarUrl}
-                            alt={currentSpeaker.name}
-                            className="w-3.5 h-3.5 rounded-full object-cover shrink-0 border border-white/40 shadow-2xs"
-                          />
-                        ) : (
+                    {(() => {
+                      const isUnassigned =
+                        !currentSpeaker ||
+                        !currentSpeaker.name ||
+                        currentSpeaker.name === "Chưa gán vai" ||
+                        currentSpeaker.name.toLowerCase().startsWith("người nói") ||
+                        currentSpeaker.name.toLowerCase().startsWith("spk_") ||
+                        currentSpeaker.name === "Nhân vật";
+
+                      if (isUnassigned) {
+                        return (
                           <span
-                            className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0 shadow-2xs"
-                            style={{ backgroundColor: speakerColor }}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 max-w-[160px] truncate select-none shadow-2xs"
+                            title="Chưa gán vai"
                           >
-                            {currentSpeaker.name.charAt(0).toUpperCase()}
+                            <span className="w-3.5 h-3.5 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                              <User className="w-2.5 h-2.5" />
+                            </span>
+                            <span className="truncate">Chưa gán vai</span>
                           </span>
-                        )
-                      ) : (
-                        <span className="w-3.5 h-3.5 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
-                          <User className="w-2.5 h-2.5" />
+                        );
+                      }
+
+                      return (
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border max-w-[160px] truncate select-none shadow-2xs"
+                          style={{
+                            backgroundColor: `${speakerColor}15`,
+                            borderColor: `${speakerColor}40`,
+                            color: speakerColor,
+                          }}
+                          title={`Nhân vật: ${currentSpeaker.name}`}
+                        >
+                          {currentSpeaker.avatarUrl ? (
+                            <img
+                              src={currentSpeaker.avatarUrl}
+                              alt={currentSpeaker.name}
+                              className="w-3.5 h-3.5 rounded-full object-cover shrink-0 border border-white/40 shadow-2xs"
+                            />
+                          ) : (
+                            <span
+                              className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0 shadow-2xs"
+                              style={{ backgroundColor: speakerColor }}
+                            >
+                              {currentSpeaker.name.charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                          <span className="truncate">{currentSpeaker.name}</span>
                         </span>
-                      )}
-                      <span className="truncate">{currentSpeaker?.name || "Chưa gán vai"}</span>
-                    </span>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap">

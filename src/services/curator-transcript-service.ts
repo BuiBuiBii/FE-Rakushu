@@ -423,7 +423,7 @@ export async function createTranscriptSegment(
         try {
           const createdSpk = await speakerApi.createSpeaker({
             code: segmentData.transcriptSpeaker?.speakerLabel || "spk_1",
-            name: segmentData.transcriptSpeaker?.name || "Người nói 1",
+            name: segmentData.transcriptSpeaker?.name || "Chưa gán vai",
             japaneseName: segmentData.transcriptSpeaker?.japaneseName || null,
             themeColor: segmentData.transcriptSpeaker?.themeColor || "#5B8267",
           });

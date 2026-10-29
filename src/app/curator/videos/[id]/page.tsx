@@ -517,10 +517,10 @@ function CuratorStudioWorkspaceContent() {
         const speakerMap = new Map<string, CharacterSpeaker>();
 
         // Nạp người nói của video
-        videoSpeakersList.forEach((spk, idx) => {
+        videoSpeakersList.forEach((spk) => {
           speakerMap.set(spk.id, {
             id: spk.id,
-            name: spk.name || spk.code || `Người nói ${idx + 1}`,
+            name: spk.name || spk.code || "Chưa gán vai",
             japaneseName: spk.japaneseName || undefined,
             badgeColor: spk.themeColor || "#5B8267",
             avatarUrl: spk.avatarUrl || (spk as any).avatar || undefined,
@@ -533,7 +533,7 @@ function CuratorStudioWorkspaceContent() {
           if (!speakerMap.has(spk.id)) {
             speakerMap.set(spk.id, {
               id: spk.id,
-              name: spk.name || spk.code || `Người nói ${speakerMap.size + 1}`,
+              name: spk.name || spk.code || "Chưa gán vai",
               japaneseName: spk.japaneseName || undefined,
               badgeColor: spk.themeColor || "#5B8267",
               avatarUrl: spk.avatarUrl || (spk as any).avatar || undefined,
@@ -1446,9 +1446,9 @@ function CuratorStudioWorkspaceContent() {
             (s) => s.name === newSegmentData.speaker?.name || s.code === newSegmentData.speaker?.speakerLabel
           );
           resolvedSpeakerId = matched?.id || pagedSpeakers.items[0].id;
-          const syncedChars: CharacterSpeaker[] = pagedSpeakers.items.map((spk, idx) => ({
+          const syncedChars: CharacterSpeaker[] = pagedSpeakers.items.map((spk) => ({
             id: spk.id,
-            name: spk.name || spk.code || `Người nói ${idx + 1}`,
+            name: spk.name || spk.code || "Chưa gán vai",
             japaneseName: spk.japaneseName || undefined,
             badgeColor: spk.themeColor || "#5B8267",
             avatarUrl: spk.avatarUrl || (spk as any).avatar || undefined,
@@ -1481,7 +1481,7 @@ function CuratorStudioWorkspaceContent() {
         try {
           const createdSpk = await speakerApi.createSpeaker({
             code: newSegmentData.speaker?.speakerLabel || "spk_1",
-            name: newSegmentData.speaker?.name || "Người nói 1",
+            name: newSegmentData.speaker?.name || "Chưa gán vai",
             japaneseName: newSegmentData.speaker?.japaneseName || undefined,
             themeColor: newSegmentData.speaker?.themeColor || "#5B8267",
           });
@@ -1489,7 +1489,7 @@ function CuratorStudioWorkspaceContent() {
             resolvedSpeakerId = createdSpk.id;
             const newChar: CharacterSpeaker = {
               id: createdSpk.id,
-              name: createdSpk.name || "Người nói 1",
+              name: createdSpk.name || "Chưa gán vai",
               japaneseName: createdSpk.japaneseName || undefined,
               badgeColor: createdSpk.themeColor || "#5B8267",
               avatarUrl: createdSpk.avatarUrl || (createdSpk as any).avatar || undefined,

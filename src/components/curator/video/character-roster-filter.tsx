@@ -102,6 +102,10 @@ export function CharacterRosterFilter({
                     alt={activeFilteredCharacter.name}
                     className="w-4 h-4 rounded-full object-cover shrink-0 border border-white/40 shadow-2xs"
                   />
+                ) : activeFilteredCharacter.name === "Chưa gán vai" ? (
+                  <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                    <User className="w-2.5 h-2.5" />
+                  </span>
                 ) : (
                   <span
                     className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 shadow-2xs"
@@ -185,6 +189,10 @@ export function CharacterRosterFilter({
                                 alt={char.name}
                                 className="w-5 h-5 rounded-full object-cover shrink-0 border border-white/20 shadow-2xs"
                               />
+                            ) : char.name === "Chưa gán vai" ? (
+                              <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                                <User className="w-3 h-3" />
+                              </span>
                             ) : (
                               <span
                                 className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"

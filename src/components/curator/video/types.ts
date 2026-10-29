@@ -261,32 +261,7 @@ export const PALETTE_COLORS = [
   { hex: "#0D9488", label: "Asagi Ngọc" },
 ];
 
-export const SPEAKER_INFO_MAP: Record<string, { name: string; jaName: string; color: string; avatarUrl?: string }> = {
-  spk_0: {
-    name: "Ann (アン)",
-    jaName: "アン (PM)",
-    color: "#E8A33D",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-  },
-  spk_1: {
-    name: "Komaki (小牧)",
-    jaName: "小牧 (責任者)",
-    color: "#2E90D9",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-  },
-  spk_2: {
-    name: "Phan (ファン)",
-    jaName: "ファン (部門長)",
-    color: "#5B8267",
-    avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
-  },
-  spk_3: {
-    name: "Kuroda (黒田)",
-    jaName: "黒田 (前任者)",
-    color: "#9333EA",
-    avatarUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80",
-  },
-};
+export const SPEAKER_INFO_MAP: Record<string, { name: string; jaName: string; color: string; avatarUrl?: string }> = {};
 
 // ─── Format & Helper Functions ───────────────────────────────────────────────
 
@@ -357,18 +332,19 @@ export function buildStudioCharactersFromTranscript(rawItems: any[]): CharacterS
           : null;
     const label = rawSpeaker?.speakerLabel || realId || "spk_0";
     const key = realId || label;
+    const hasAssignedName =
+      rawSpeaker?.name &&
+      !rawSpeaker.name.toLowerCase().startsWith("người nói") &&
+      !rawSpeaker.name.toLowerCase().startsWith("spk_") &&
+      rawSpeaker.name !== "Nhân vật";
+
     if (!map.has(key)) {
-      const def = SPEAKER_INFO_MAP[label] || {
-        name: `Người nói (${label})`,
-        jaName: label,
-        color: "#5B8267",
-      };
       map.set(key, {
         id: realId || label,
-        name: rawSpeaker?.name || def.name,
-        japaneseName: rawSpeaker?.japaneseName || def.jaName,
-        badgeColor: rawSpeaker?.themeColor || def.color,
-        avatarUrl: rawSpeaker?.avatarUrl || (rawSpeaker as any)?.avatar || def.avatarUrl || undefined,
+        name: hasAssignedName ? rawSpeaker.name : "Chưa gán vai",
+        japaneseName: hasAssignedName ? (rawSpeaker?.japaneseName || label) : undefined,
+        badgeColor: hasAssignedName ? (rawSpeaker?.themeColor || "#5B8267") : "#94a3b8",
+        avatarUrl: hasAssignedName ? (rawSpeaker?.avatarUrl || (rawSpeaker as any)?.avatar || undefined) : undefined,
         gender: "male",
       });
     }

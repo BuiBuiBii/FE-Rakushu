@@ -27,6 +27,7 @@ export interface LearnerSpeaker {
   japaneseName: string | null;
   themeColor: string | null;
   avatarKey: string | null;
+  avatarUrl?: string | null;
   description: string | null;
 }
 

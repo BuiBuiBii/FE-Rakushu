@@ -831,7 +831,8 @@ export function CuratorTranscriptDetailView({
                 return !isPunct && typeof it.confidence === "number" && it.confidence < 0.8;
               });
               const hasMissingTs = line.transcriptItems?.some((it) => !it.startTime || !it.endTime);
-              const speakerName = line.transcriptSpeaker?.name || line.transcriptSpeaker?.speakerLabel || "Người nói";
+              const hasAssignedSpeaker = line.transcriptSpeaker?.name && !line.transcriptSpeaker.name.toLowerCase().startsWith("spk_") && !line.transcriptSpeaker.name.toLowerCase().startsWith("người nói");
+              const speakerName = hasAssignedSpeaker ? line.transcriptSpeaker!.name : "Chưa gán vai";
               const timeText = hasMissingTs ? "thiếu timestamp" : formatTimeSpanDisplay(line.startTime);
 
               return (
@@ -989,7 +990,9 @@ export function CuratorTranscriptDetailView({
                         style={{ backgroundColor: selectedSegment.transcriptSpeaker?.themeColor || "#5B8267" }}
                       />
                       <span>
-                        {selectedSegment.transcriptSpeaker?.name || selectedSegment.transcriptSpeaker?.speakerLabel || "Người nói"}
+                        {(selectedSegment.transcriptSpeaker?.name && !selectedSegment.transcriptSpeaker.name.toLowerCase().startsWith("spk_") && !selectedSegment.transcriptSpeaker.name.toLowerCase().startsWith("người nói"))
+                          ? selectedSegment.transcriptSpeaker.name
+                          : "Chưa gán vai"}
                       </span>
                       <Edit2 className="w-2.5 h-2.5 ml-0.5 opacity-60" />
                     </button>
