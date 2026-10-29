@@ -528,9 +528,6 @@ export default function CuratorSpeakersPage() {
                             <span className="font-bold text-slate-900 dark:text-white block truncate">
                               {spk.name || "Chưa đặt tên"}
                             </span>
-                            <span className="text-[11px] text-slate-400 font-mono block truncate">
-                              ID: {spk.id.slice(0, 8)}...
-                            </span>
                           </div>
                         </div>
                       </td>
@@ -652,7 +649,7 @@ export default function CuratorSpeakersPage() {
                     {editingSpeaker ? "Chỉnh sửa người nói" : "Thêm người nói mới"}
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    {editingSpeaker ? `Cập nhật ID: ${editingSpeaker.id}` : "Tạo mới định danh nhân vật người nói"}
+                    {editingSpeaker ? "Cập nhật thông tin nhân vật người nói" : "Tạo mới định danh nhân vật người nói"}
                   </p>
                 </div>
               </div>

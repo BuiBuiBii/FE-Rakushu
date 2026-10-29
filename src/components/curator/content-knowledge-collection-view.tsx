@@ -1403,28 +1403,28 @@ function CreateContentKnowledgeCollectionModal({
         } else {
           setFormError(
             resData?.detail ||
-              resData?.message ||
-              resData?.title ||
-              "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
+            resData?.message ||
+            resData?.title ||
+            "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
           );
         }
       } else if (status === 404) {
         setFormError(
           resData?.detail ||
-            "Không tìm thấy Danh mục nội dung hoặc Bộ sưu tập tri thức tương ứng trong hệ thống."
+          "Không tìm thấy Danh mục nội dung hoặc Bộ sưu tập tri thức tương ứng trong hệ thống."
         );
       } else if (status === 409) {
         setFormError(
           resData?.detail ||
-            "Xung đột: Bộ sưu tập này đã được gắn vào danh mục hoặc thứ tự ưu tiên đã bị trùng!"
+          "Xung đột: Bộ sưu tập này đã được gắn vào danh mục hoặc thứ tự ưu tiên đã bị trùng!"
         );
       } else if (status === 500) {
         setFormError("Máy chủ gặp sự cố khi xử lý. Vui lòng thử lại sau.");
       } else {
         setFormError(
           resData?.detail ||
-            err?.message ||
-            "Không thể gắn bộ sưu tập. Vui lòng thử lại!"
+          err?.message ||
+          "Không thể gắn bộ sưu tập. Vui lòng thử lại!"
         );
       }
     } finally {
@@ -1811,15 +1811,15 @@ function UpdateContentKnowledgeCollectionModal({
         } else {
           setFormError(
             resData?.detail ||
-              resData?.message ||
-              resData?.title ||
-              "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
+            resData?.message ||
+            resData?.title ||
+            "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
           );
         }
       } else if (status === 404) {
         setFormError(
           resData?.detail ||
-            "Không tìm thấy bản ghi bộ sưu tập tri thức cần cập nhật."
+          "Không tìm thấy bản ghi bộ sưu tập tri thức cần cập nhật."
         );
       } else if (status === 500) {
         setFormError(
@@ -1828,8 +1828,8 @@ function UpdateContentKnowledgeCollectionModal({
       } else {
         setFormError(
           resData?.detail ||
-            err?.message ||
-            "Không thể cập nhật bộ sưu tập. Vui lòng thử lại!"
+          err?.message ||
+          "Không thể cập nhật bộ sưu tập. Vui lòng thử lại!"
         );
       }
     } finally {
@@ -2046,7 +2046,7 @@ function DeleteContentKnowledgeCollectionModal({
       if (status === 404) {
         setErrorMessage(
           resData?.detail ||
-            "Không tìm thấy bản ghi bộ sưu tập tri thức cần gỡ bỏ."
+          "Không tìm thấy bản ghi bộ sưu tập tri thức cần gỡ bỏ."
         );
       } else if (status === 500) {
         setErrorMessage(
@@ -2055,8 +2055,8 @@ function DeleteContentKnowledgeCollectionModal({
       } else {
         setErrorMessage(
           resData?.detail ||
-            err?.message ||
-            "Không thể gỡ bộ sưu tập khỏi danh mục. Vui lòng thử lại!"
+          err?.message ||
+          "Không thể gỡ bộ sưu tập khỏi danh mục. Vui lòng thử lại!"
         );
       }
     } finally {
