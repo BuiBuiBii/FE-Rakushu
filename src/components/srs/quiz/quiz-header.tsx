@@ -2,7 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Clock, Ban } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+function formatTimer(totalSecs: number): string {
+  const m = Math.floor(Math.max(0, totalSecs) / 60);
+  const s = Math.max(0, totalSecs) % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
 
 interface QuizHeaderProps {
   currentIndex?: number;
@@ -13,7 +20,9 @@ interface QuizHeaderProps {
   wordsParam?: string;
   mode?: "exam" | "practice";
   feedback?: "instant" | "end";
+  remainingSeconds?: number;
   onExit?: () => void;
+  onRequestCancel?: () => void;
 }
 
 export function QuizHeader({
@@ -23,7 +32,9 @@ export function QuizHeader({
   totalQuestions,
   mode = "exam",
   feedback = "end",
+  remainingSeconds,
   onExit,
+  onRequestCancel,
 }: QuizHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-4">
@@ -31,7 +42,14 @@ export function QuizHeader({
       <div className="flex items-center gap-3">
         <Link
           href="/srs"
-          onClick={onExit}
+          onClick={(e) => {
+            if (onRequestCancel) {
+              e.preventDefault();
+              onRequestCancel();
+            } else if (onExit) {
+              onExit();
+            }
+          }}
           className="inline-flex items-center gap-2 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 text-slate-500" />
@@ -64,14 +82,63 @@ export function QuizHeader({
         )}
       </div>
 
-      {/* Right Action */}
+      {/* Right Action: Countdown Timer & Flashcard Link */}
       <div className="flex items-center gap-2.5">
+        {remainingSeconds !== undefined && (
+          <div
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-mono font-bold transition-all shadow-2xs select-none",
+              remainingSeconds <= 60
+                ? "bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-800 animate-pulse"
+                : remainingSeconds <= 300
+                ? "bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-800"
+                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200/90 dark:border-slate-800"
+            )}
+            title={
+              remainingSeconds <= 300
+                ? "Sắp hết thời gian làm bài (dưới 5 phút)!"
+                : "Thời gian còn lại của bài thi (tối đa 60 phút)"
+            }
+          >
+            <Clock
+              className={cn(
+                "w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0",
+                remainingSeconds <= 60
+                  ? "text-rose-600 animate-spin"
+                  : remainingSeconds <= 300
+                  ? "text-amber-600"
+                  : "text-[#5B8267]"
+              )}
+            />
+            <span>{formatTimer(remainingSeconds)}</span>
+          </div>
+        )}
+
+        {onRequestCancel && (
+          <button
+            type="button"
+            onClick={onRequestCancel}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 border border-rose-200/90 dark:border-rose-800 shadow-2xs transition-colors cursor-pointer select-none"
+            title="Hủy bài thi đang làm dở dang để giải phóng phiên làm bài"
+          >
+            <Ban className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500 shrink-0" />
+            <span className="hidden sm:inline">Hủy bài</span>
+            <span className="sm:hidden">Hủy</span>
+          </button>
+        )}
+
         <Link
           href={
             wordsParam
               ? `/srs/flashcards?words=${wordsParam}${statusKey ? `&status=${statusKey}` : ""}${title ? `&title=${encodeURIComponent(title)}` : ""}`
               : "/srs/flashcards"
           }
+          onClick={(e) => {
+            if (onRequestCancel) {
+              e.preventDefault();
+              onRequestCancel();
+            }
+          }}
           className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#5B8267] dark:text-emerald-300 bg-[#5B8267]/12 hover:bg-[#5B8267]/20 border border-[#5B8267]/25 shadow-2xs hover:scale-[1.01] active:scale-[0.98] transition-all cursor-pointer"
         >
           <span>Chuyển sang Flashcard →</span>
