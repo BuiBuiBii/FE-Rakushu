@@ -267,16 +267,6 @@ export function ContentKnowledgeCollectionView({
     return list;
   }, [availableCategories, items, contentCategoryId, debouncedSearchTerm]);
 
-  // Computed metrics for Level 1 overview (matches layout of Master Dictionary)
-  const totalActiveLinks = useMemo(() => {
-    return items.filter((it) => it.isActive).length;
-  }, [items]);
-
-  const categoriesPreviewString = useMemo(() => {
-    if (availableCategories.length === 0) return "Anime, Vlog, News, Business...";
-    return availableCategories.slice(0, 4).map((c) => c.name).join(", ") + "...";
-  }, [availableCategories]);
-
   // Level 3: When a collection is selected to view its Knowledge Units & Meanings
   if (activeCollectionForUnits) {
     return (
@@ -677,106 +667,19 @@ export function ContentKnowledgeCollectionView({
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
-      {/* ── 1. KHỐI THỐNG KÊ TỔNG QUAN LIÊN KẾT THEO THỂ LOẠI (Overview & Metrics) ── */}
-      <div className="space-y-3.5">
-        <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Layers className="w-5 h-5 text-[#5B8267]" />
-            <span>Thống kê Liên kết Thể loại (Content Links)</span>
-            <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/20">
-              REST API
-            </span>
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Tổng quan các liên kết bộ sưu tập tri thức phân bổ theo từng thể loại nội dung học tập và phân cấp bài học
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Tổng liên kết khả dụng */}
-          <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 border border-[#5B8267]/40 dark:border-[#5B8267]/40 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-[#5B8267]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Tổng liên kết khả dụng
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#a3c4ad] flex items-center justify-center">
-                <FolderTree className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-bold font-mono text-[#5B8267] dark:text-[#7ba989]">
-                {totalCount.toLocaleString()}
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Liên kết bộ sưu tập vào thể loại
-              </p>
-            </div>
-          </div>
-
-          {/* Card 2: Liên kết đang hoạt động */}
-          <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-amber-400">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Liên kết đang kích hoạt
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <Sparkles className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
-                {totalActiveLinks.toLocaleString()}
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Sẵn sàng hiển thị trong bài học
-              </p>
-            </div>
-          </div>
-
-          {/* Card 3: Thể loại nội dung */}
-          <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-[#5B8267]/50">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Thể loại nội dung
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <Layers className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
-                {categoryGroups.length} Thể loại
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                {categoriesPreviewString}
-              </p>
-            </div>
-          </div>
-
-          {/* Card 4: Trạng thái API */}
-          <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-emerald-400">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Trạng thái Dữ liệu API
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <RefreshCw className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                Synced ✓
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Trực tiếp từ backend hệ thống
-              </p>
-            </div>
-          </div>
-        </div>
+      {/* ── 1. TIÊU ĐỀ LIÊN KẾT THEO THỂ LOẠI ── */}
+      <div>
+        <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <Layers className="w-5 h-5 text-[#5B8267]" />
+          <span>Liên kết theo Thể loại (Content Links)</span>
+        </h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Tổng quan các liên kết bộ sưu tập tri thức phân bổ theo từng thể loại nội dung học tập và phân cấp bài học
+        </p>
       </div>
 
       {/* ── 2. KHÔNG GIAN THỂ LOẠI (Toolbar: Search, Count & Actions) ── */}
-      <div className="pt-2 border-t border-slate-200/90 dark:border-slate-800 space-y-4">
+      <div className="space-y-4">
         {/* Top Bar: Search, Category Count & Quick Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm">
           {/* Search Input */}
