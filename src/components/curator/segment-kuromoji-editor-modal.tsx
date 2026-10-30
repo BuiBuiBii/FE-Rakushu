@@ -90,7 +90,7 @@ export function SegmentKuromojiEditorModal({
     // Validate nếu không phải là chữ Nhật thì không phân rã
     if (!isJapaneseText(text.trim())) {
       setSaveError(
-        "Văn bản không phải là chữ Nhật! Kuromoji chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
+        "Văn bản không phải là chữ Nhật! Hệ thống chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
       );
       return;
     }
@@ -115,7 +115,7 @@ export function SegmentKuromojiEditorModal({
       }
     } catch (err: any) {
       console.error("Lỗi phân rã Kuromoji:", err);
-      setSaveError(err?.message || "Không thể phân rã từ bằng Kuromoji. Vui lòng kiểm tra lại văn bản.");
+      setSaveError(err?.message || "Không thể phân rã từ. Vui lòng kiểm tra lại văn bản.");
     } finally {
       setIsTokenizing(false);
     }
@@ -252,7 +252,7 @@ export function SegmentKuromojiEditorModal({
                 <span>1. Phát ngôn tiếng Nhật (Original Text)</span>
               </label>
               <span className="text-[11px] text-slate-400">
-                Nhập cụm dài rồi nhấn nút bên dưới để Kuromoji bóc tách
+                Nhập cụm dài rồi nhấn nút bên dưới để bóc tách
               </span>
             </div>
 
@@ -281,7 +281,7 @@ export function SegmentKuromojiEditorModal({
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] transition-all shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${isTokenizing ? "animate-spin" : ""}`} />
-                <span>{isTokenizing ? "Đang phân rã với Kuromoji..." : "⚡ Phân rã với Kuromoji"}</span>
+                <span>{isTokenizing ? "Đang phân rã..." : "Phân rã"}</span>
               </button>
             </div>
           </div>
@@ -341,7 +341,7 @@ export function SegmentKuromojiEditorModal({
             {/* Token / Items Chips Flow */}
             {items.length === 0 ? (
               <div className="text-center py-6 text-xs text-slate-400">
-                Chưa có dữ liệu từ tố. Hãy nhập câu tiếng Nhật và nhấn &quot;Phân rã với Kuromoji&quot;.
+                Chưa có dữ liệu từ tố. Hãy nhập câu tiếng Nhật và nhấn &quot;Phân rã&quot;.
               </div>
             ) : (
               <div className="space-y-2">

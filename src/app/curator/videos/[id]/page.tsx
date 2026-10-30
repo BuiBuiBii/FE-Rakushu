@@ -395,11 +395,13 @@ function CuratorStudioWorkspaceContent() {
   const [editCharName, setEditCharName] = useState("");
   const [editCharJaName, setEditCharJaName] = useState("");
   const [editCharColor, setEditCharColor] = useState("#E8A33D");
+  const [editCharAvatarUrl, setEditCharAvatarUrl] = useState("");
 
   // Add Side in Big Popup
   const [addCharName, setAddCharName] = useState("");
   const [addCharJaName, setAddCharJaName] = useState("");
   const [addCharColor, setAddCharColor] = useState("#5B8267");
+  const [addCharAvatarUrl, setAddCharAvatarUrl] = useState("");
 
   // Speaker Dropdown & Script Filter States
   const [speakerMenuCueId, setSpeakerMenuCueId] = useState<string | null>(null);
@@ -493,31 +495,52 @@ function CuratorStudioWorkspaceContent() {
         let realCues: SubtitleCue[] | undefined = undefined;
         let realCharacters: CharacterSpeaker[] | undefined = undefined;
 
-        if (speakersRes.status === "fulfilled" && Array.isArray(speakersRes.value) && speakersRes.value.length > 0) {
-          realCharacters = speakersRes.value.map((spk, idx) => ({
+        // 1. Lấy danh sách người nói đã gắn vào video (GET /api/videos/{id}/speakers)
+        const videoSpeakersList =
+          speakersRes.status === "fulfilled" && Array.isArray(speakersRes.value)
+            ? speakersRes.value
+            : [];
+
+        // 2. Luôn tải danh sách toàn bộ người nói trong hệ thống (GET /api/speakers)
+        // để curator luôn có đầy đủ danh sách nhân vật để gán vai cho các câu khác
+        let systemSpeakersList: any[] = [];
+        try {
+          const pagedSpk = await speakerApi.getSpeakers({ pageSize: 100 });
+          if (pagedSpk?.items && pagedSpk.items.length > 0) {
+            systemSpeakersList = pagedSpk.items;
+          }
+        } catch (spkListErr) {
+          console.warn("Không thể tải danh sách người nói từ /api/speakers:", spkListErr);
+        }
+
+        // 3. Khởi tạo speakerMap hợp nhất (ưu tiên video speakers trước, sau đó là system speakers)
+        const speakerMap = new Map<string, CharacterSpeaker>();
+
+        // Nạp người nói của video
+        videoSpeakersList.forEach((spk) => {
+          speakerMap.set(spk.id, {
             id: spk.id,
-            name: spk.name || spk.code || `Người nói ${idx + 1}`,
+            name: spk.name || spk.code || "Chưa gán vai",
             japaneseName: spk.japaneseName || undefined,
             badgeColor: spk.themeColor || "#5B8267",
+            avatarUrl: spk.avatarUrl || (spk as any).avatar || undefined,
             gender: "male",
-          }));
-        } else {
-          // Thử lấy danh sách người nói toàn hệ thống qua GET /api/speakers
-          try {
-            const pagedSpk = await speakerApi.getSpeakers({ pageSize: 50 });
-            if (pagedSpk?.items && pagedSpk.items.length > 0) {
-              realCharacters = pagedSpk.items.map((spk, idx) => ({
-                id: spk.id,
-                name: spk.name || spk.code || `Người nói ${idx + 1}`,
-                japaneseName: spk.japaneseName || undefined,
-                badgeColor: spk.themeColor || "#5B8267",
-                gender: "male",
-              }));
-            }
-          } catch (spkListErr) {
-            console.warn("Không thể tải danh sách người nói từ /api/speakers:", spkListErr);
+          });
+        });
+
+        // Bổ sung người nói hệ thống (nếu chưa có trong map)
+        systemSpeakersList.forEach((spk) => {
+          if (!speakerMap.has(spk.id)) {
+            speakerMap.set(spk.id, {
+              id: spk.id,
+              name: spk.name || spk.code || "Chưa gán vai",
+              japaneseName: spk.japaneseName || undefined,
+              badgeColor: spk.themeColor || "#5B8267",
+              avatarUrl: spk.avatarUrl || (spk as any).avatar || undefined,
+              gender: "male",
+            });
           }
-        }
+        });
 
         if (transcriptRes.status === "fulfilled" && transcriptRes.value) {
           const val = transcriptRes.value;
@@ -530,9 +553,18 @@ function CuratorStudioWorkspaceContent() {
           if (rawItems.length > 0) {
             const normalizedItems = rawItems.map(normalizeSegmentItem);
             realCues = buildStudioCuesFromTranscript(normalizedItems);
-            if (!realCharacters || realCharacters.length === 0) {
-              realCharacters = buildStudioCharactersFromTranscript(normalizedItems);
-            }
+            // Bổ sung các nhân vật trích xuất từ transcript nếu chưa có trong map
+            const transcriptChars = buildStudioCharactersFromTranscript(normalizedItems);
+            transcriptChars.forEach((tc) => {
+              if (!speakerMap.has(tc.id)) {
+                const isDuplicateName = Array.from(speakerMap.values()).some(
+                  (c) => c.name.trim().toLowerCase() === tc.name.trim().toLowerCase()
+                );
+                if (!isDuplicateName) {
+                  speakerMap.set(tc.id, tc);
+                }
+              }
+            });
           } else {
             // Video thực tế nhưng chưa có phân đoạn transcript nào từ backend
             realCues = [];
@@ -541,6 +573,8 @@ function CuratorStudioWorkspaceContent() {
           // Chưa có transcript từ backend
           realCues = [];
         }
+
+        realCharacters = Array.from(speakerMap.values());
 
         // Nếu có video từ backend API
         if (apiVideo) {
@@ -1412,14 +1446,19 @@ function CuratorStudioWorkspaceContent() {
             (s) => s.name === newSegmentData.speaker?.name || s.code === newSegmentData.speaker?.speakerLabel
           );
           resolvedSpeakerId = matched?.id || pagedSpeakers.items[0].id;
-          const syncedChars: CharacterSpeaker[] = pagedSpeakers.items.map((spk, idx) => ({
+          const syncedChars: CharacterSpeaker[] = pagedSpeakers.items.map((spk) => ({
             id: spk.id,
-            name: spk.name || spk.code || `Người nói ${idx + 1}`,
+            name: spk.name || spk.code || "Chưa gán vai",
             japaneseName: spk.japaneseName || undefined,
             badgeColor: spk.themeColor || "#5B8267",
+            avatarUrl: spk.avatarUrl || (spk as any).avatar || undefined,
             gender: "male",
           }));
-          setCharacters(syncedChars);
+          setCharacters((prev) => {
+            const mergedMap = new Map(prev.map((c) => [c.id, c]));
+            syncedChars.forEach((sc) => mergedMap.set(sc.id, sc));
+            return Array.from(mergedMap.values());
+          });
         }
       } catch (getSpkErr) {
         console.warn("[handleCreateSegmentSuccess] Không thể gọi GET /api/speakers:", getSpkErr);
@@ -1442,7 +1481,7 @@ function CuratorStudioWorkspaceContent() {
         try {
           const createdSpk = await speakerApi.createSpeaker({
             code: newSegmentData.speaker?.speakerLabel || "spk_1",
-            name: newSegmentData.speaker?.name || "Người nói 1",
+            name: newSegmentData.speaker?.name || "Chưa gán vai",
             japaneseName: newSegmentData.speaker?.japaneseName || undefined,
             themeColor: newSegmentData.speaker?.themeColor || "#5B8267",
           });
@@ -1450,9 +1489,10 @@ function CuratorStudioWorkspaceContent() {
             resolvedSpeakerId = createdSpk.id;
             const newChar: CharacterSpeaker = {
               id: createdSpk.id,
-              name: createdSpk.name || "Người nói 1",
+              name: createdSpk.name || "Chưa gán vai",
               japaneseName: createdSpk.japaneseName || undefined,
               badgeColor: createdSpk.themeColor || "#5B8267",
+              avatarUrl: createdSpk.avatarUrl || (createdSpk as any).avatar || undefined,
               gender: "male",
             };
             setCharacters((prev) => [...prev, newChar]);
@@ -1627,21 +1667,25 @@ function CuratorStudioWorkspaceContent() {
       setEditCharName(charToSelect.name);
       setEditCharJaName(charToSelect.japaneseName || "");
       setEditCharColor(charToSelect.badgeColor);
+      setEditCharAvatarUrl(charToSelect.avatarUrl || "");
     } else if (characters.length > 0) {
       const first = characters[0];
       setEditingCharId(first.id);
       setEditCharName(first.name);
       setEditCharJaName(first.japaneseName || "");
       setEditCharColor(first.badgeColor);
+      setEditCharAvatarUrl(first.avatarUrl || "");
     } else {
       setEditingCharId(null);
       setEditCharName("");
       setEditCharJaName("");
       setEditCharColor("#E8A33D");
+      setEditCharAvatarUrl("");
     }
     setAddCharName("");
     setAddCharJaName("");
     setAddCharColor("#5B8267");
+    setAddCharAvatarUrl("");
     setIsCharModalOpen(true);
   };
 
@@ -1650,6 +1694,7 @@ function CuratorStudioWorkspaceContent() {
     setEditCharName(char.name);
     setEditCharJaName(char.japaneseName || "");
     setEditCharColor(char.badgeColor);
+    setEditCharAvatarUrl(char.avatarUrl || "");
   };
 
   const handleSaveEditCharacter = () => {
@@ -1662,6 +1707,7 @@ function CuratorStudioWorkspaceContent() {
             name: editCharName.trim(),
             japaneseName: editCharJaName.trim() || undefined,
             badgeColor: editCharColor,
+            avatarUrl: editCharAvatarUrl.trim() || undefined,
           }
           : c
       )
@@ -1708,6 +1754,7 @@ function CuratorStudioWorkspaceContent() {
       name: addCharName.trim(),
       japaneseName: addCharJaName.trim() || undefined,
       badgeColor: addCharColor,
+      avatarUrl: addCharAvatarUrl.trim() || undefined,
       gender: "male",
     };
     setCharacters((prev) => [...prev, newChar]);
@@ -1717,8 +1764,10 @@ function CuratorStudioWorkspaceContent() {
     setEditCharName(newChar.name);
     setEditCharJaName(newChar.japaneseName || "");
     setEditCharColor(newChar.badgeColor);
+    setEditCharAvatarUrl(newChar.avatarUrl || "");
     setAddCharName("");
     setAddCharJaName("");
+    setAddCharAvatarUrl("");
   };
 
   const handleDeleteCharacter = (charId: string) => {
@@ -2226,19 +2275,23 @@ function CuratorStudioWorkspaceContent() {
         editCharName={editCharName}
         editCharJaName={editCharJaName}
         editCharColor={editCharColor}
+        editCharAvatarUrl={editCharAvatarUrl}
         addCharName={addCharName}
         addCharJaName={addCharJaName}
         addCharColor={addCharColor}
+        addCharAvatarUrl={addCharAvatarUrl}
         onClose={() => setIsCharModalOpen(false)}
         onSelectCharToEdit={handleSelectCharToEdit}
         onChangeEditName={setEditCharName}
         onChangeEditJaName={setEditCharJaName}
         onChangeEditColor={setEditCharColor}
+        onChangeEditAvatarUrl={setEditCharAvatarUrl}
         onSaveEditCharacter={handleSaveEditCharacter}
         onDeleteCharacter={handleDeleteCharacter}
         onChangeAddName={setAddCharName}
         onChangeAddJaName={setAddCharJaName}
         onChangeAddColor={setAddCharColor}
+        onChangeAddAvatarUrl={setAddCharAvatarUrl}
         onAddNewCharacter={handleAddNewCharacter}
       />
 

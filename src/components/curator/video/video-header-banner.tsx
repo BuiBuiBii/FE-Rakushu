@@ -272,11 +272,10 @@ export function VideoHeaderBanner({
                 type="button"
                 onClick={onMarkTranscriptReviewed}
                 disabled={isMarkingReviewed || video.isTranscriptReviewed}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-                  video.isTranscriptReviewed
-                    ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300"
-                    : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98]"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${video.isTranscriptReviewed
+                  ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300"
+                  : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98]"
+                  }`}
                 title={
                   video.isTranscriptReviewed
                     ? "Đã ghi nhận kiểm định. Đang chờ hệ thống xử lý hoàn tất để chuyển sang Reviewing."
@@ -319,11 +318,10 @@ export function VideoLearnerInfoCard({ video }: { video: StudioVideo }) {
       <div className="flex items-center gap-2 sm:gap-3 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800/70 text-xs sm:text-sm">
         <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
           <span
-            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-              isCurated
-                ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
-                : "bg-blue-500/15 text-blue-600 dark:text-blue-400"
-            }`}
+            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${isCurated
+              ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
+              : "bg-blue-500/15 text-blue-600 dark:text-blue-400"
+              }`}
           >
             {isCurated ? (
               <ShieldCheck className="w-3.5 h-3.5" />

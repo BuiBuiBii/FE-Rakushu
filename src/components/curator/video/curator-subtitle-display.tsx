@@ -226,6 +226,7 @@ function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
 
 export function CuratorSubtitleDisplay({
   currentCue,
+  speaker,
   className,
   onViewLearningUnitDetail,
 }: CuratorSubtitleDisplayProps) {

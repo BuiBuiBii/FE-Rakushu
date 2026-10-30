@@ -25,6 +25,16 @@ export function SubtitleDisplay({
   onViewLearningUnitDetail,
   showTranslation = true,
 }: SubtitleDisplayProps) {
+  if (!currentSubtitle?.japanese && (!currentSubtitle?.tokens || currentSubtitle.tokens.length === 0)) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40 min-h-[60px]">
+        <div className="rounded-2xl px-5 py-2 text-center bg-slate-900/60 backdrop-blur-md border border-slate-700/40 text-slate-400 text-xs">
+          Chưa có phụ đề cho video này
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 flex flex-col items-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40">
       {/* Active Subtitle Furigana Pill (Nối liền các chữ thành câu tiếng Nhật tự nhiên, không bị rời rạc) */}

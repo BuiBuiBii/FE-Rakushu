@@ -644,7 +644,7 @@ export default function CuratorVideosPage() {
               <table className="w-full min-w-[1020px] table-fixed text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    <th className="py-3.5 pl-5 pr-3 w-[28%]">Mã &amp; Video nạp</th>
+                    <th className="py-3.5 pl-5 pr-3 w-[28%]">Video</th>
                     <th className="py-3.5 px-3 w-[18%]">Người nạp (Học viên)</th>
                     <th className="py-3.5 px-3 w-[18%]">Nội dung &amp; Thể loại</th>
                     <th className="py-3.5 px-3 w-[14%]">Thời lượng &amp; Dung lượng</th>
@@ -702,9 +702,6 @@ export default function CuratorVideosPage() {
                             </div>
 
                             <div className="min-w-0 space-y-0.5">
-                              <span className="font-mono text-[11px] font-semibold text-[#5B8267] dark:text-[#7ba989] block">
-                                {req.requestNumber}
-                              </span>
                               <Link
                                 href={`/curator/videos/${req.id}`}
                                 className="font-bold text-xs text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors line-clamp-1 block"
@@ -743,11 +740,10 @@ export default function CuratorVideosPage() {
                                   {req.learner.learnerName}
                                 </span>
                                 <span
-                                  className={`text-[9px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 border ${
-                                    req.isCuratorUpload
+                                  className={`text-[9px] font-semibold px-1.5 py-0.2 rounded-full shrink-0 border ${req.isCuratorUpload
                                       ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30"
                                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                                  }`}
+                                    }`}
                                 >
                                   {req.isCuratorUpload ? "Curator" : req.learner.packageTier}
                                 </span>
@@ -1035,11 +1031,8 @@ export default function CuratorVideosPage() {
                         </span>
                       </div>
 
-                      {/* Header Title & Request Number */}
-                      <div className="space-y-1">
-                        <span className="font-mono text-[10px] font-semibold text-[#5B8267] dark:text-[#7ba989]">
-                          {req.requestNumber}
-                        </span>
+                      {/* Header Title */}
+                      <div>
                         <Link
                           href={`/curator/videos/${req.id}`}
                           className="font-bold text-sm text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors line-clamp-2 block"

@@ -63,20 +63,18 @@ export function CharacterRosterFilter({
             onSelectSpeakerFilter("all");
             setIsCharFilterDropdownOpen(false);
           }}
-          className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
-            selectedSpeakerFilter === "all"
-              ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs font-bold"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
-          }`}
+          className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${selectedSpeakerFilter === "all"
+            ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs font-bold"
+            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
+            }`}
           title="Hiển thị toàn bộ câu thoại"
         >
           <span>Tất cả</span>
           <span
-            className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-              selectedSpeakerFilter === "all"
-                ? "bg-white/20 text-white font-bold"
-                : "bg-slate-200 dark:bg-slate-700 text-slate-500"
-            }`}
+            className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${selectedSpeakerFilter === "all"
+              ? "bg-white/20 text-white font-bold"
+              : "bg-slate-200 dark:bg-slate-700 text-slate-500"
+              }`}
           >
             {totalCuesCount}
           </span>
@@ -87,11 +85,10 @@ export function CharacterRosterFilter({
           <button
             type="button"
             onClick={() => setIsCharFilterDropdownOpen((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${
-              activeFilteredCharacter
-                ? "text-white shadow-xs font-bold border-transparent"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
-            }`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 border ${activeFilteredCharacter
+              ? "text-white shadow-xs font-bold border-transparent"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700/80"
+              }`}
             style={{
               backgroundColor: activeFilteredCharacter ? activeFilteredCharacter.badgeColor : undefined,
             }}
@@ -99,12 +96,24 @@ export function CharacterRosterFilter({
           >
             {activeFilteredCharacter ? (
               <>
-                <span
-                  className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 shadow-2xs"
-                  style={{ backgroundColor: "rgba(255,255,255,0.3)" }}
-                >
-                  {activeFilteredCharacter.name.charAt(0).toUpperCase()}
-                </span>
+                {activeFilteredCharacter.avatarUrl ? (
+                  <img
+                    src={activeFilteredCharacter.avatarUrl}
+                    alt={activeFilteredCharacter.name}
+                    className="w-4 h-4 rounded-full object-cover shrink-0 border border-white/40 shadow-2xs"
+                  />
+                ) : activeFilteredCharacter.name === "Chưa gán vai" ? (
+                  <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                    <User className="w-2.5 h-2.5" />
+                  </span>
+                ) : (
+                  <span
+                    className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 shadow-2xs"
+                    style={{ backgroundColor: "rgba(255,255,255,0.3)" }}
+                  >
+                    {activeFilteredCharacter.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
                 <span className="truncate max-w-[120px]">{activeFilteredCharacter.name}</span>
                 {activeFilteredCharacter.japaneseName && (
                   <span className="font-japanese text-[10px] hidden sm:inline truncate max-w-[80px] text-white/85">
@@ -170,17 +179,28 @@ export function CharacterRosterFilter({
                             onSelectSpeakerFilter(char.id);
                             setIsCharFilterDropdownOpen(false);
                           }}
-                          className={`w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${
-                            isSelected ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/15 font-semibold" : ""
-                          }`}
+                          className={`w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${isSelected ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/15 font-semibold" : ""
+                            }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"
-                              style={{ backgroundColor: char.badgeColor }}
-                            >
-                              {char.name.charAt(0).toUpperCase()}
-                            </span>
+                            {char.avatarUrl ? (
+                              <img
+                                src={char.avatarUrl}
+                                alt={char.name}
+                                className="w-5 h-5 rounded-full object-cover shrink-0 border border-white/20 shadow-2xs"
+                              />
+                            ) : char.name === "Chưa gán vai" ? (
+                              <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                                <User className="w-3 h-3" />
+                              </span>
+                            ) : (
+                              <span
+                                className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"
+                                style={{ backgroundColor: char.badgeColor }}
+                              >
+                                {char.name.charAt(0).toUpperCase()}
+                              </span>
+                            )}
                             <div className="min-w-0 flex flex-col">
                               <span className="text-slate-800 dark:text-slate-200 truncate font-medium">
                                 {char.name}

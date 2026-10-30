@@ -35,9 +35,6 @@ export function formatTime(seconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-const FALLBACK_SAMPLE_VIDEO =
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
-
 interface VideoPlayerProps {
   videoUrl?: string;
   thumbnail: string;
@@ -84,12 +81,12 @@ export function VideoPlayer({
   const [playbackSpeed, setPlaybackSpeed] = useState<string>("1.0x");
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
-  const [videoSrc, setVideoSrc] = useState<string>(videoUrl || FALLBACK_SAMPLE_VIDEO);
+  const [videoSrc, setVideoSrc] = useState<string>(videoUrl || "");
   const [hasErrorFallback, setHasErrorFallback] = useState<boolean>(false);
 
   // Sync videoUrl changes
   useEffect(() => {
-    if (videoUrl) {
+    if (videoUrl !== undefined) {
       setVideoSrc(videoUrl);
       setHasErrorFallback(false);
     }
@@ -175,10 +172,9 @@ export function VideoPlayer({
   };
 
   const handleVideoError = () => {
-    if (!hasErrorFallback && videoSrc !== FALLBACK_SAMPLE_VIDEO) {
-      console.warn("Video failed to load from source:", videoSrc, ". Falling back to sample video.");
+    if (!hasErrorFallback && videoSrc) {
+      console.warn("Video failed to load from source:", videoSrc);
       setHasErrorFallback(true);
-      setVideoSrc(FALLBACK_SAMPLE_VIDEO);
     }
   };
 

@@ -144,7 +144,7 @@ const STEPS: StepConfig[] = [
   {
     id: "japanese",
     stepNumber: 2,
-    label: "Tiếng Nhật & Kuromoji",
+    label: "Tiếng Nhật",
     shortTitle: "Tiếng Nhật",
     icon: Languages,
   },
@@ -856,7 +856,7 @@ export function CueWorkflowStepper({
     // Validate nếu không phải là chữ Nhật thì không phân rã
     if (!isJapaneseText(japaneseText.trim())) {
       setTokenizeErrorMsg(
-        "Văn bản không phải là chữ Nhật! Kuromoji chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
+        "Văn bản không phải là chữ Nhật! Hệ thống chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
       );
       return;
     }
@@ -902,7 +902,7 @@ export function CueWorkflowStepper({
       setTimeout(() => setTokenizeSuccessMsg(null), 4000);
     } catch (err: any) {
       console.warn("Lỗi phân tích Kuromoji:", err);
-      setTokenizeErrorMsg(err?.message || "Không thể phân rã từ bằng Kuromoji. Vui lòng kiểm tra lại văn bản.");
+      setTokenizeErrorMsg(err?.message || "Không thể phân rã từ. Vui lòng kiểm tra lại văn bản.");
     } finally {
       setIsTokenizing(false);
     }
@@ -940,7 +940,7 @@ export function CueWorkflowStepper({
     if (unit.knowledgeUnit) {
       const profObj =
         typeof unit.knowledgeUnit.proficiencyLevel === "object" &&
-        unit.knowledgeUnit.proficiencyLevel !== null
+          unit.knowledgeUnit.proficiencyLevel !== null
           ? unit.knowledgeUnit.proficiencyLevel
           : null;
       const profId =
@@ -1405,7 +1405,7 @@ export function CueWorkflowStepper({
           <div className="space-y-4 animate-in fade-in duration-150">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Bước 2 · Câu gốc tiếng Nhật &amp; Phân tích Kuromoji
+                Bước 2 · Câu gốc tiếng Nhật
               </h4>
             </div>
 
@@ -1436,7 +1436,7 @@ export function CueWorkflowStepper({
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] disabled:opacity-50 transition-colors shadow-xs cursor-pointer min-h-[38px]"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isTokenizing ? "animate-spin" : ""}`} />
-                <span>{isTokenizing ? "Đang phân tích Kuromoji..." : "⚡ Phân tích lại cú pháp Kuromoji & Furigana"}</span>
+                <span>{isTokenizing ? "Đang phân rã..." : "Phân rã"}</span>
               </button>
 
               <span className="text-[11px] text-slate-400">
@@ -1583,12 +1583,20 @@ export function CueWorkflowStepper({
                         }`}
                     >
                       <div className="flex items-center gap-2.5 truncate">
-                        <span
-                          className="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
-                          style={{ backgroundColor: ch.badgeColor }}
-                        >
-                          {ch.name.charAt(0)}
-                        </span>
+                        {ch.avatarUrl ? (
+                          <img
+                            src={ch.avatarUrl}
+                            alt={ch.name}
+                            className="w-7 h-7 rounded-full object-cover shrink-0 shadow-xs border border-white/20"
+                          />
+                        ) : (
+                          <span
+                            className="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
+                            style={{ backgroundColor: ch.badgeColor }}
+                          >
+                            {ch.name.charAt(0)}
+                          </span>
+                        )}
                         <div className="truncate">
                           <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
                             {ch.name}
@@ -2369,9 +2377,30 @@ export function CueWorkflowStepper({
                 <p>
                   ⏱ <strong>Thời lượng:</strong> {formatSecondsToTimestamp(startTime)} → {formatSecondsToTimestamp(endTime)} ({durationSec.toFixed(2)}s)
                 </p>
-                <p>
-                  👤 <strong>Nhân vật:</strong> {currentSpeaker ? currentSpeaker.name : "Chưa gán"}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <span>👤 <strong>Nhân vật:</strong></span>
+                  {currentSpeaker ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
+                      {currentSpeaker.avatarUrl ? (
+                        <img
+                          src={currentSpeaker.avatarUrl}
+                          alt={currentSpeaker.name}
+                          className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                        />
+                      ) : (
+                        <span
+                          className="w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: currentSpeaker.badgeColor }}
+                        >
+                          {currentSpeaker.name.charAt(0)}
+                        </span>
+                      )}
+                      <span>{currentSpeaker.name}</span>
+                    </span>
+                  ) : (
+                    <span>Chưa gán</span>
+                  )}
+                </div>
                 <p>
                   📚 <strong>Đơn vị học tập:</strong> {learningUnits.length} đơn vị
                 </p>

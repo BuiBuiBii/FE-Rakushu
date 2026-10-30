@@ -11,19 +11,23 @@ interface CharacterManagementModalProps {
   editCharName: string;
   editCharJaName: string;
   editCharColor: string;
+  editCharAvatarUrl?: string;
   addCharName: string;
   addCharJaName: string;
   addCharColor: string;
+  addCharAvatarUrl?: string;
   onClose: () => void;
   onSelectCharToEdit: (char: CharacterSpeaker) => void;
   onChangeEditName: (name: string) => void;
   onChangeEditJaName: (jaName: string) => void;
   onChangeEditColor: (color: string) => void;
+  onChangeEditAvatarUrl?: (url: string) => void;
   onSaveEditCharacter: () => void;
   onDeleteCharacter: (charId: string) => void;
   onChangeAddName: (name: string) => void;
   onChangeAddJaName: (jaName: string) => void;
   onChangeAddColor: (color: string) => void;
+  onChangeAddAvatarUrl?: (url: string) => void;
   onAddNewCharacter: () => void;
 }
 
@@ -34,19 +38,23 @@ export function CharacterManagementModal({
   editCharName,
   editCharJaName,
   editCharColor,
+  editCharAvatarUrl = "",
   addCharName,
   addCharJaName,
   addCharColor,
+  addCharAvatarUrl = "",
   onClose,
   onSelectCharToEdit,
   onChangeEditName,
   onChangeEditJaName,
   onChangeEditColor,
+  onChangeEditAvatarUrl,
   onSaveEditCharacter,
   onDeleteCharacter,
   onChangeAddName,
   onChangeAddJaName,
   onChangeAddColor,
+  onChangeAddAvatarUrl,
   onAddNewCharacter,
 }: CharacterManagementModalProps) {
   if (!isOpen) return null;
@@ -124,10 +132,20 @@ export function CharacterManagementModal({
                               : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-700 dark:text-slate-300 hover:border-slate-300"
                           }`}
                         >
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: ch.badgeColor }}
-                          />
+                          {ch.avatarUrl ? (
+                            <img
+                              src={ch.avatarUrl}
+                              alt={ch.name}
+                              className="w-4 h-4 rounded-full object-cover shrink-0 border border-white/20"
+                            />
+                          ) : (
+                            <span
+                              className="w-4 h-4 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0"
+                              style={{ backgroundColor: ch.badgeColor }}
+                            >
+                              {ch.name.charAt(0).toUpperCase()}
+                            </span>
+                          )}
                           <span className="truncate max-w-[100px]">{ch.name}</span>
                           {isCurrent && <Check className="w-3 h-3 text-blue-600 dark:text-blue-400 ml-0.5" />}
                         </button>
@@ -185,6 +203,33 @@ export function CharacterManagementModal({
                           {editCharColor === c.hex && <Check className="w-3.5 h-3.5 text-white" />}
                         </button>
                       ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Ảnh đại diện (Avatar URL)
+                    </label>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center shadow-xs">
+                        {editCharAvatarUrl ? (
+                          <img src={editCharAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                        ) : (
+                          <span
+                            className="text-xs font-bold text-white w-full h-full flex items-center justify-center"
+                            style={{ backgroundColor: editCharColor }}
+                          >
+                            {editCharName ? editCharName.charAt(0).toUpperCase() : "?"}
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        type="url"
+                        value={editCharAvatarUrl}
+                        onChange={(e) => onChangeEditAvatarUrl?.(e.target.value)}
+                        placeholder="https://... (URL ảnh đại diện)"
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                      />
                     </div>
                   </div>
 
@@ -282,6 +327,33 @@ export function CharacterManagementModal({
                       {addCharColor === c.hex && <Check className="w-3.5 h-3.5 text-white" />}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                  Ảnh đại diện (Avatar URL)
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center shadow-xs">
+                    {addCharAvatarUrl ? (
+                      <img src={addCharAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      <span
+                        className="text-xs font-bold text-white w-full h-full flex items-center justify-center"
+                        style={{ backgroundColor: addCharColor }}
+                      >
+                        {addCharName ? addCharName.charAt(0).toUpperCase() : "+"}
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="url"
+                    value={addCharAvatarUrl}
+                    onChange={(e) => onChangeAddAvatarUrl?.(e.target.value)}
+                    placeholder="https://... (URL ảnh đại diện)"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                  />
                 </div>
               </div>
 
