@@ -8,6 +8,9 @@ import {
   SubmitQuizAttemptRequest,
   SubmitQuizAttemptResponse,
   RetryQuizAttemptRequest,
+  SaveSrsItemRequest,
+  CancelQuizAttemptResponse,
+  SrsItemStatusFilter,
   EnrollNoteRequest,
   EnrollNoteResponse,
 } from "@/types/srs-api";
@@ -23,11 +26,24 @@ export const srsApi = {
   // =====================================================================
 
   /**
-   * 1.1 Lấy danh sách từ vựng SRS theo bộ lọc trạng thái
-   * Endpoint: GET /api/srs/items?status={Active|Suspended|Learning|Review|Ignored}
-   * @param status Bộ lọc trạng thái học tập tùy chọn (Active, Suspended, Learning, Review, Ignored)
+   * 1.0 Lưu một từ vựng vào Sổ tay cá nhân (Save Vocabulary Item)
+   * Endpoint: POST /api/srs/items
+   * @param payload { meaningId: string }
    */
-  getItems: async (status?: SrsItemStatus): Promise<SrsItemDto[]> => {
+  saveItem: async (payload: SaveSrsItemRequest): Promise<SrsItemDto> => {
+    const response = await axiosClient.post<SrsItemDto>(
+      "/api/srs/items",
+      payload
+    );
+    return response.data;
+  },
+
+  /**
+   * 1.1 Lấy danh sách từ vựng SRS theo bộ lọc trạng thái
+   * Endpoint: GET /api/srs/items?status={All|Due_today|Overdue|Learning|Review|Suspended}
+   * @param status Bộ lọc trạng thái học tập tùy chọn
+   */
+  getItems: async (status?: SrsItemStatusFilter | SrsItemStatus | string): Promise<SrsItemDto[]> => {
     try {
       const response = await axiosClient.get<SrsItemDto[]>("/api/srs/items", {
         params: status ? { status } : undefined,
@@ -116,9 +132,14 @@ export const srsApi = {
     attemptId: string,
     payload: SubmitQuizAttemptRequest
   ): Promise<SubmitQuizAttemptResponse> => {
+    const normalizedAnswers = payload.answers.map((ans) => ({
+      ...ans,
+      questionId: ans.questionId || ans.itemId,
+      itemId: ans.itemId || ans.questionId,
+    }));
     const response = await axiosClient.post<SubmitQuizAttemptResponse>(
       `/api/srs/quiz-attempts/${attemptId}/submit`,
-      payload
+      { answers: normalizedAnswers }
     );
     return response.data;
   },
@@ -150,6 +171,21 @@ export const srsApi = {
     const response = await axiosClient.post<QuizAttemptDto>(
       `/api/srs/quiz-attempts/${attemptId}/retry`,
       payload ? { retryMode: payload.retryMode || "All" } : { retryMode: "All" }
+    );
+    return response.data;
+  },
+
+  /**
+   * 2.5 Hủy bài thi đang làm dở dang (Cancel Quiz Attempt)
+   * Endpoint: POST /api/srs/quiz-attempts/{attemptId}/cancel
+   * Đánh dấu Abandoned, giải phóng khóa InProgress và không trừ điểm SM-2
+   * @param attemptId Mã bài thi đang dở dang
+   */
+  cancelQuizAttempt: async (
+    attemptId: string
+  ): Promise<CancelQuizAttemptResponse> => {
+    const response = await axiosClient.post<CancelQuizAttemptResponse>(
+      `/api/srs/quiz-attempts/${attemptId}/cancel`
     );
     return response.data;
   },

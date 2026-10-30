@@ -6,10 +6,14 @@ import axios from "axios";
 import { srsApi } from "@/api/srs.api";
 import {
   SrsCardDto,
+  SrsItemDto,
   QuizAttemptDto,
   SubmitQuizAttemptResponse,
+  SrsItemStatusFilter,
 } from "@/types/srs-api";
 import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
+import { getApiErrorMessage } from "@/lib/api-error";
+import toast, { Toaster } from "react-hot-toast";
 import {
   Loader2,
   AlertCircle,
@@ -28,13 +32,18 @@ import {
   Trophy,
   XCircle,
   Award,
+  Flame,
+  AlertTriangle,
+  Archive,
+  Ban,
+  RotateCcw,
 } from "lucide-react";
 
-type EndpointMode = "due" | "active";
+type EndpointMode = SrsItemStatusFilter;
 
 export default function SrsApiInteractivePlaygroundPage() {
-  const [mode, setMode] = useState<EndpointMode>("due");
-  const [cards, setCards] = useState<SrsCardDto[]>([]);
+  const [mode, setMode] = useState<EndpointMode>("Due_today");
+  const [cards, setCards] = useState<(SrsCardDto | SrsItemDto)[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusCode, setStatusCode] = useState<number | null>(null);
@@ -53,13 +62,18 @@ export default function SrsApiInteractivePlaygroundPage() {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(null);
 
+  // States cho Hủy bài thi (Cancel Quiz Attempt)
+  const [isCancelling, setIsCancelling] = useState<boolean>(false);
+  const [stuckAttemptId, setStuckAttemptId] = useState<string | null>(null);
+  const [manualCancelId, setManualCancelId] = useState<string>("");
+
   // 1. Kiểm tra Token
   useEffect(() => {
     const token = getAccessToken();
     setHasToken(Boolean(token));
   }, []);
 
-  // 2. Gọi API Số 1: Lấy danh sách thẻ
+  // 2. Gọi API Số 1: Lấy danh sách thẻ theo status
   const executeApiCall = useCallback(async (selectedMode: EndpointMode) => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -71,12 +85,7 @@ export default function SrsApiInteractivePlaygroundPage() {
     const startTime = performance.now();
 
     try {
-      let data: SrsCardDto[];
-      if (selectedMode === "due") {
-        data = await srsApi.getDueCards();
-      } else {
-        data = await srsApi.getActiveCards();
-      }
+      const data = await srsApi.getItems(selectedMode);
 
       const endTime = performance.now();
       setResponseTimeMs(Math.round(endTime - startTime));
@@ -91,23 +100,7 @@ export default function SrsApiInteractivePlaygroundPage() {
       setStatusCode(status || 0);
       setRawResponse(err?.response?.data || { error: err.message });
 
-      if (status === 401) {
-        setErrorMessage(
-          "Lỗi 401 (Chưa xác thực): Bạn chưa đăng nhập hoặc Token đã hết hạn."
-        );
-      } else if (status === 503) {
-        setErrorMessage(
-          "Lỗi 503 (Dịch vụ không khả dụng): Máy chủ Backend đang bị tắt hoặc quá tải."
-        );
-      } else if (err?.code === "ERR_NETWORK" || !err?.response) {
-        setErrorMessage(
-          "Lỗi kết nối mạng: Không thể kết nối tới Backend (Kiểm tra lại Docker localhost:8080)."
-        );
-      } else {
-        setErrorMessage(
-          err?.response?.data?.message || err?.message || "Đã xảy ra lỗi không xác định."
-        );
-      }
+      setErrorMessage(getApiErrorMessage(err, "Đã xảy ra lỗi không xác định khi tải từ vựng."));
     } finally {
       setIsLoading(false);
     }
@@ -128,8 +121,8 @@ export default function SrsApiInteractivePlaygroundPage() {
     const startTime = performance.now();
 
     try {
-      let targetCardIds: string[] = cards.map((c) => c.cardId);
-      let targetMode: string = mode === "due" ? "SrsReview" : "Practice";
+      let targetCardIds: string[] = cards.map((c) => ("id" in c && c.id ? c.id : (c as SrsCardDto).cardId));
+      let targetMode: string = mode === "Due_today" ? "SrsReview" : "Practice";
 
       // Kịch bản test:
       if (scenario === "practice") {
@@ -168,47 +161,53 @@ export default function SrsApiInteractivePlaygroundPage() {
         attempt = await srsApi.createQuizAttempt(payload as any);
       }
 
+      if (attempt?.attemptId) {
+        try {
+          localStorage.setItem("srs_active_attempt_id", attempt.attemptId);
+        } catch {}
+      }
+
       const endTime = performance.now();
       setResponseTimeMs(Math.round(endTime - startTime));
       setStatusCode(200);
       setQuizAttempt(attempt);
       setRawResponse(attempt);
+      setStuckAttemptId(null);
     } catch (err: any) {
       const endTime = performance.now();
       setResponseTimeMs(Math.round(endTime - startTime));
       const status = err?.response?.status;
       setStatusCode(status || 0);
-      setRawResponse(err?.response?.data || { error: err.message });
+      const errData = err?.response?.data;
+      setRawResponse(errData || { error: err.message });
 
       // ========================================================
       // BẮT CHI TIẾT TỪNG LOẠI LỖI KHI TẠO ĐỀ THI QUIZ
       // ========================================================
-      if (status === 400) {
-        setQuizErrorMessage(
-          "Lỗi 400 (Dữ liệu không hợp lệ): Danh sách thẻ trống hoặc định dạng câu hỏi không đúng chuẩn."
-        );
-      } else if (status === 401) {
-        setQuizErrorMessage(
-          "Lỗi 401 (Chưa xác thực): Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để nhận Token mới."
-        );
-      } else if (status === 404) {
-        setQuizErrorMessage(
-          "Lỗi 404 (Không hợp lệ): Thẻ không tồn tại, hoặc ở chế độ 'SrsReview' bạn chỉ được gửi các thẻ ĐÃ ĐẾN HẠN ôn tập."
-        );
-      } else if (status === 500 || status === 504) {
-        setQuizErrorMessage(
-          "Lỗi 500/504 (AI Timeout): Máy chủ AI chế câu hỏi bị quá tải hoặc phản hồi chậm. Vui lòng thử lại!"
-        );
-      } else if (err?.code === "ERR_NETWORK" || !err?.response) {
-        setQuizErrorMessage(
-          "Lỗi kết nối mạng: Không thể kết nối tới máy chủ Backend (Docker localhost:8080)."
-        );
-      } else {
-        setQuizErrorMessage(
-          err?.response?.data?.message ||
-            err?.message ||
-            "Đã có lỗi không xác định xảy ra khi Backend tạo đề thi."
-        );
+      const mappedMsg = getApiErrorMessage(err, "Đã có lỗi không xác định xảy ra khi Backend tạo đề thi.");
+      setQuizErrorMessage(mappedMsg);
+
+      // Nếu gặp lỗi 409 (ACTIVE_ATTEMPT_EXISTS): Tự động trích xuất attemptId từ phản hồi hoặc localStorage
+      let foundId: string | null = null;
+      if (errData?.attemptId && typeof errData.attemptId === "string") {
+        foundId = errData.attemptId;
+      } else if (errData?.activeAttemptId && typeof errData.activeAttemptId === "string") {
+        foundId = errData.activeAttemptId;
+      } else if (errData?.data?.attemptId && typeof errData.data.attemptId === "string") {
+        foundId = errData.data.attemptId;
+      } else if (typeof errData?.detail === "string") {
+        foundId = errData.detail.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] || null;
+      } else if (typeof errData?.message === "string") {
+        foundId = errData.message.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] || null;
+      }
+
+      if (!foundId && typeof window !== "undefined") {
+        foundId = localStorage.getItem("srs_active_attempt_id");
+      }
+
+      if (foundId) {
+        setStuckAttemptId(foundId);
+        setManualCancelId(foundId);
       }
     } finally {
       setIsCreatingQuiz(false);
@@ -245,12 +244,16 @@ export default function SrsApiInteractivePlaygroundPage() {
         // Cố tình gửi rỗng để test lỗi 400
         targetAnswers = [];
       } else {
-        // Gom toàn bộ câu trả lời của học viên
-        targetAnswers = quizAttempt.questions.map((q) => ({
-          itemId: q.itemId,
-          selectedOptionId: selectedAnswers[q.itemId] || q.choices[0].id,
-          elapsedMs: 2800,
-        }));
+        // Gom toàn bộ câu trả lời của học viên (hỗ trợ cả questionId chuẩn Swagger và itemId cũ)
+        targetAnswers = quizAttempt.questions.map((q, idx) => {
+          const qId = q.questionId || q.itemId || (q as any).id || `q-${idx}`;
+          return {
+            questionId: qId,
+            itemId: qId,
+            selectedOptionId: selectedAnswers[qId] || q.choices[0]?.id || "A",
+            elapsedMs: 2800,
+          };
+        });
       }
 
       const res = await srsApi.submitQuizAttempt(targetAttemptId, {
@@ -370,8 +373,74 @@ export default function SrsApiInteractivePlaygroundPage() {
     }
   };
 
+  // 6. Gọi API Hủy bài thi (POST /api/srs/quiz-attempts/{id}/cancel)
+  const handleCancelQuiz = async () => {
+    if (!quizAttempt?.attemptId) return;
+    setIsCancelling(true);
+    const toastId = toast.loading("Đang gọi POST /api/srs/quiz-attempts/{id}/cancel...");
+    try {
+      const res = await srsApi.cancelQuizAttempt(quizAttempt.attemptId);
+      toast.success(
+        `Đã hủy bài thi thành công! Mã: ${res.attemptId.slice(0, 8)}... (Trạng thái: ${res.status})`,
+        { id: toastId }
+      );
+      setQuizAttempt(null);
+      setSelectedAnswers({});
+      setStatusCode(200);
+      setRawResponse(res);
+    } catch (err: any) {
+      toast.error(getApiErrorMessage(err, "Không thể hủy bài thi."), { id: toastId });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  // 6b. Hủy bài thi dở dang đang bị kẹt (giải phóng khóa 409 ACTIVE_ATTEMPT_EXISTS)
+  const handleCancelStuckAttempt = async (targetIdToCancel?: string) => {
+    const idToCancel = (targetIdToCancel || stuckAttemptId || manualCancelId || "").trim();
+    if (!idToCancel) {
+      toast.error("Vui lòng nhập mã attemptId cần hủy.");
+      return;
+    }
+
+    setIsCancelling(true);
+    const toastId = toast.loading(`Đang gọi POST /api/srs/quiz-attempts/${idToCancel.slice(0, 8)}.../cancel`);
+    try {
+      const res = await srsApi.cancelQuizAttempt(idToCancel);
+      toast.success(
+        `Đã hủy bài thi cũ thành công! Khóa InProgress đã được giải phóng (Status: ${res.status}). Giờ bạn có thể bấm Tạo Quiz mới!`,
+        { id: toastId, duration: 5000 }
+      );
+      setStuckAttemptId(null);
+      setQuizErrorMessage(null);
+      setStatusCode(200);
+      try {
+        localStorage.removeItem("srs_active_attempt_id");
+      } catch {}
+    } catch (cancelErr: any) {
+      toast.error(getApiErrorMessage(cancelErr, "Không thể hủy bài thi."), { id: toastId });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  // 7. Hàm kiểm thử mô phỏng các mã lỗi đặc thù SRS để test thông báo UI
+  const testSimulateError = (errorCode: string) => {
+    const fakeErr = {
+      response: {
+        data: {
+          code: errorCode,
+          message: "Lỗi kiểm thử phản hồi từ Backend",
+        },
+      },
+    };
+    const msg = getApiErrorMessage(fakeErr);
+    toast.error(msg, { duration: 4000 });
+  };
+
   return (
     <div className="min-h-screen bg-[#FDFBF7] p-4 sm:p-8 text-[#2D3436]">
+      <Toaster position="top-right" />
       <div className="max-w-4xl mx-auto space-y-6">
         
         {/* Header */}
@@ -398,32 +467,36 @@ export default function SrsApiInteractivePlaygroundPage() {
             </Link>
           </div>
 
-          {/* Controls */}
-          <div className="mt-6 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex p-1 bg-stone-100 rounded-xl">
-              <button
-                onClick={() => setMode("due")}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
-                  mode === "due"
-                    ? "bg-white text-[#5B8267] shadow-sm"
-                    : "text-stone-600 hover:text-stone-900"
-                }`}
-              >
-                <BookOpen className="w-4 h-4" />
-                GET /api/srs/cards/due (Đến hạn)
-              </button>
-              <button
-                onClick={() => setMode("active")}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
-                  mode === "active"
-                    ? "bg-white text-[#5B8267] shadow-sm"
-                    : "text-stone-600 hover:text-stone-900"
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                GET /api/srs/cards/active (Tất cả)
-              </button>
+          {/* Controls: 6 Trạng thái bộ lọc từ vựng SRS theo Swagger mới */}
+          <div className="mt-6 pt-4 border-t border-stone-100 space-y-3">
+            <div className="text-xs font-bold text-stone-700 flex items-center justify-between">
+              <span>GET /api/srs/items?status=&#123;status&#125; (Lọc theo 6 trạng thái)</span>
+              <span className="text-[11px] text-stone-500 font-normal">Đang chọn: <strong>{mode}</strong></span>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-stone-100 rounded-xl">
+                {[
+                  { id: "All" as EndpointMode, label: "Tất cả (All)", icon: Layers },
+                  { id: "Due_today" as EndpointMode, label: "Hôm nay (Due_today)", icon: Flame },
+                  { id: "Overdue" as EndpointMode, label: "Quá hạn (Overdue)", icon: AlertTriangle },
+                  { id: "Learning" as EndpointMode, label: "Đang học (Learning)", icon: Clock },
+                  { id: "Review" as EndpointMode, label: "Ôn tập (Review)", icon: CheckCircle2 },
+                  { id: "Suspended" as EndpointMode, label: "Lưu trữ (Suspended)", icon: Archive },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setMode(tab.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      mode === tab.id
+                        ? "bg-white text-[#5B8267] shadow-sm scale-102"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    <tab.icon className="w-3.5 h-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
 
             <div className="flex items-center gap-3">
               <div
@@ -448,6 +521,7 @@ export default function SrsApiInteractivePlaygroundPage() {
             </div>
           </div>
         </div>
+      </div>
 
         {/* Status Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -581,14 +655,79 @@ export default function SrsApiInteractivePlaygroundPage() {
 
           {/* Hộp Báo lỗi khi tạo Quiz */}
           {quizErrorMessage && (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 space-y-2">
-              <div className="flex items-center gap-2 font-bold text-xs text-red-800">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                <span>Không thể tạo đề thi (HTTP {statusCode})</span>
+            <div
+              className={`p-4 rounded-xl space-y-3 ${
+                statusCode === 409
+                  ? "bg-amber-50 border border-amber-200 text-amber-900"
+                  : "bg-red-50 border border-red-200 text-red-700"
+              }`}
+            >
+              <div className="flex items-center gap-2 font-bold text-xs">
+                {statusCode === 409 ? (
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                )}
+                <span>
+                  {statusCode === 409
+                    ? "Đang có bài thi dở dang chưa hoàn tất (HTTP 409 Conflict)"
+                    : `Không thể tạo đề thi (HTTP ${statusCode})`}
+                </span>
               </div>
-              <p className="text-xs text-red-600 font-medium leading-relaxed">
+              <p className="text-xs font-medium leading-relaxed">
                 {quizErrorMessage}
               </p>
+
+              {/* KHU VỰC GIẢI PHÓNG KHÓA 409 */}
+              {statusCode === 409 && (
+                <div className="p-3 bg-white/90 rounded-xl border border-amber-200 space-y-2.5 text-xs">
+                  <p className="text-stone-700 leading-relaxed text-[11.5px]">
+                    💡 <strong>Quy định nghiệp vụ SRS:</strong> Mỗi học viên chỉ được tồn tại duy nhất 1 bài thi đang dở dang (InProgress) trong vòng 60 phút. Để tạo bài mới, bạn cần bấm <strong>Hủy bài thi cũ</strong> hoặc chờ hết 60 phút.
+                  </p>
+
+                  {/* Nút hủy nhanh nếu phát hiện được ID bài cũ */}
+                  {stuckAttemptId && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleCancelStuckAttempt(stuckAttemptId)}
+                        disabled={isCancelling}
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {isCancelling ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Ban className="w-3.5 h-3.5" />
+                        )}
+                        <span>Hủy bài thi cũ ({stuckAttemptId.slice(0, 8)}...) để mở khóa</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Nhập ID thủ công nếu không tự phát hiện được */}
+                  <div className="pt-2 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] text-stone-500 font-medium">
+                      Hoặc dán mã attemptId để hủy:
+                    </span>
+                    <input
+                      type="text"
+                      value={manualCancelId}
+                      onChange={(e) => setManualCancelId(e.target.value)}
+                      placeholder="Mã UUID bài thi cần hủy..."
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-stone-300 bg-white font-mono w-64 focus:border-rose-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCancelStuckAttempt(manualCancelId)}
+                      disabled={isCancelling || !manualCancelId.trim()}
+                      className="px-3 py-1.5 bg-stone-800 hover:bg-stone-900 text-white text-xs font-bold rounded-lg transition disabled:opacity-40 cursor-pointer"
+                    >
+                      {isCancelling ? "Đang hủy..." : "Hủy bài bằng ID"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="pt-1 flex items-center gap-3">
                 <button
                   onClick={() => handleCreateQuiz("normal")}
@@ -612,15 +751,18 @@ export default function SrsApiInteractivePlaygroundPage() {
           {/* Tóm tắt danh sách các thẻ chuẩn bị nạp vào Quiz */}
           {cards.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {cards.slice(0, 8).map((card) => (
-                <div
-                  key={card.cardId}
-                  className="p-2.5 rounded-lg border border-stone-100 bg-stone-50/70 text-xs"
-                >
-                  <div className="font-bold text-stone-900 truncate">{card.expression}</div>
-                  <div className="text-[11px] text-stone-500 truncate">{card.meaning}</div>
-                </div>
-              ))}
+              {cards.slice(0, 8).map((card) => {
+                const cardKey = "id" in card && card.id ? card.id : (card as SrsCardDto).cardId;
+                return (
+                  <div
+                    key={cardKey}
+                    className="p-2.5 rounded-lg border border-stone-100 bg-stone-50/70 text-xs"
+                  >
+                    <div className="font-bold text-stone-900 truncate">{card.expression}</div>
+                    <div className="text-[11px] text-stone-500 truncate">{card.meaning}</div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -642,9 +784,26 @@ export default function SrsApiInteractivePlaygroundPage() {
                 </p>
               </div>
 
-              <span className="px-3 py-1 rounded-lg text-xs font-bold bg-stone-100 text-stone-700">
-                Chế độ: {quizAttempt.attemptMode}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 rounded-lg text-xs font-bold bg-stone-100 text-stone-700">
+                  Chế độ: {quizAttempt.attemptMode}
+                </span>
+
+                {/* Nút Gọi POST /api/srs/quiz-attempts/{id}/cancel */}
+                <button
+                  onClick={handleCancelQuiz}
+                  disabled={isCancelling}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer shadow-xs"
+                  title="Thoát bài thi giữa chừng, gọi POST /api/srs/quiz-attempts/{id}/cancel để giải phóng khóa InProgress"
+                >
+                  {isCancelling ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Ban className="w-3.5 h-3.5" />
+                  )}
+                  <span>Hủy bài thi (Cancel)</span>
+                </button>
+              </div>
             </div>
 
             {/* Danh sách các câu hỏi trắc nghiệm hoặc Empty State */}
@@ -656,60 +815,63 @@ export default function SrsApiInteractivePlaygroundPage() {
               </div>
             ) : (
               <div className="space-y-6">
-                {quizAttempt.questions.map((q, idx) => (
-                  <div
-                    key={q.itemId}
-                    className="p-5 rounded-xl border border-stone-200/80 bg-stone-50/40 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-bold text-[#5B8267] uppercase tracking-wider">
-                        Câu {q.position || idx + 1} ({q.questionType})
-                      </span>
-                      <span className="text-[10px] font-mono text-stone-400">
-                        itemId: {q.itemId.slice(0, 8)}...
-                      </span>
-                    </div>
+                {quizAttempt.questions.map((q, idx) => {
+                  const qId = q.questionId || q.itemId || (q as any).id || `q-${idx}`;
+                  return (
+                    <div
+                      key={qId}
+                      className="p-5 rounded-xl border border-stone-200/80 bg-stone-50/40 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-bold text-[#5B8267] uppercase tracking-wider">
+                          Câu {q.position || idx + 1} ({q.questionType})
+                        </span>
+                        <span className="text-[10px] font-mono text-stone-400">
+                          ID: {qId.slice(0, 8)}...
+                        </span>
+                      </div>
 
-                    {/* Đề bài Prompt */}
-                    <h4 className="text-base font-bold text-stone-900 leading-relaxed">
-                      {q.prompt}
-                    </h4>
-                    {q.reading && (
-                      <p className="text-xs text-stone-500 font-medium">
-                        Cách đọc: 「{q.reading}」
-                      </p>
-                    )}
+                      {/* Đề bài Prompt */}
+                      <h4 className="text-base font-bold text-stone-900 leading-relaxed">
+                        {q.prompt}
+                      </h4>
+                      {q.reading && (
+                        <p className="text-xs text-stone-500 font-medium">
+                          Cách đọc: 「{q.reading}」
+                        </p>
+                      )}
 
-                    {/* 4 Lựa chọn A, B, C, D */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-                      {q.choices.map((choice) => {
-                        const isSelected = selectedAnswers[q.itemId] === choice.id;
-                        return (
-                          <button
-                            key={choice.id}
-                            onClick={() => handleSelectChoice(q.itemId, choice.id)}
-                            className={`flex items-center gap-3 p-3 rounded-xl border text-left text-xs font-medium transition cursor-pointer ${
-                              isSelected
-                                ? "bg-[#5B8267] text-white border-[#5B8267] shadow-sm font-bold"
-                                : "bg-white hover:bg-stone-50 border-stone-200 text-stone-800"
-                            }`}
-                          >
-                            <span
-                              className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                      {/* 4 Lựa chọn A, B, C, D */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                        {q.choices.map((choice) => {
+                          const isSelected = selectedAnswers[qId] === choice.id;
+                          return (
+                            <button
+                              key={choice.id}
+                              onClick={() => handleSelectChoice(qId, choice.id)}
+                              className={`flex items-center gap-3 p-3 rounded-xl border text-left text-xs font-medium transition cursor-pointer ${
                                 isSelected
-                                  ? "bg-white/20 text-white"
-                                  : "bg-stone-100 text-stone-600"
+                                  ? "bg-[#5B8267] text-white border-[#5B8267] shadow-sm font-bold"
+                                  : "bg-white hover:bg-stone-50 border-stone-200 text-stone-800"
                               }`}
                             >
-                              {choice.id}
-                            </span>
-                            <span className="leading-snug">{choice.text}</span>
-                          </button>
-                        );
-                      })}
+                              <span
+                                className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                                  isSelected
+                                    ? "bg-white/20 text-white"
+                                    : "bg-stone-100 text-stone-600"
+                                }`}
+                              >
+                                {choice.id}
+                              </span>
+                              <span className="leading-snug">{choice.text}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -834,15 +996,17 @@ export default function SrsApiInteractivePlaygroundPage() {
                     Chi tiết từng câu và phản hồi của AI:
                   </h4>
 
-                  {quizResult.results.map((res, idx) => (
-                    <div
-                      key={res.itemId}
-                      className={`p-4 rounded-xl border transition space-y-2.5 ${
-                        res.isCorrect
-                          ? "bg-emerald-50/40 border-emerald-200"
-                          : "bg-rose-50/40 border-rose-200"
-                      }`}
-                    >
+                  {quizResult.results.map((res, idx) => {
+                    const resId = res.questionId || res.itemId || (res as any).id || `res-${idx}`;
+                    return (
+                      <div
+                        key={resId}
+                        className={`p-4 rounded-xl border transition space-y-2.5 ${
+                          res.isCorrect
+                            ? "bg-emerald-50/40 border-emerald-200"
+                            : "bg-rose-50/40 border-rose-200"
+                        }`}
+                      >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-stone-800">
                           Câu {res.position || idx + 1}: {res.prompt}
@@ -899,7 +1063,8 @@ export default function SrsApiInteractivePlaygroundPage() {
                         {res.feedback || "Không có lời giải thích bổ sung."}
                       </div>
                     </div>
-                  ))}
+                  );
+                })}
                 </div>
 
                 {/* ======================================================== */}
@@ -946,6 +1111,98 @@ export default function SrsApiInteractivePlaygroundPage() {
             )}
           </div>
         )}
+
+        {/* BẢNG KIỂM THỬ TRỰC QUAN CÁC TRẠNG THÁI VÀ MÃ LỖI SRS (STEP 1 TESTING PANEL) */}
+        <div className="bg-white border border-stone-200/80 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-stone-100">
+            <Sparkles className="w-5 h-5 text-[#5B8267]" />
+            <h3 className="font-bold text-stone-900 text-sm">
+              Kiểm thử Toast thông báo hiển thị cho các Trạng thái & Mã lỗi SRS
+            </h3>
+          </div>
+          <p className="text-xs text-stone-500 leading-relaxed">
+            Bấm các nút dưới đây để kích hoạt kiểm thử hiển thị Toast tiếng Việt tương ứng với các mã lỗi backend mới nhất:
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => testSimulateError("QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/50 hover:bg-amber-100/60 text-left transition cursor-pointer"
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-amber-900">409 ACTIVE_ATTEMPT_EXISTS</div>
+                <div className="text-[11px] text-amber-700">Đang có bài dở dang trong 60 phút</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("QUIZ_ATTEMPT.EXPIRED")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100/60 text-left transition cursor-pointer"
+            >
+              <Clock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-rose-900">400 QUIZ_ATTEMPT.EXPIRED</div>
+                <div className="text-[11px] text-rose-700">Hết hạn làm bài 60 phút (Abandoned)</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("QUIZ_ATTEMPT.NO_MISTAKES")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/60 text-left transition cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-emerald-900">400 NO_MISTAKES</div>
+                <div className="text-[11px] text-emerald-700">Đúng 100%, không có câu sai để thi lại</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("SAVED_ITEM.ALREADY_EXISTS")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-sky-200 bg-sky-50/50 hover:bg-sky-100/60 text-left transition cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-sky-900">409 SAVED_ITEM.ALREADY_EXISTS</div>
+                <div className="text-[11px] text-sky-700">Từ vựng đã có trong Sổ tay</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("SAVED_ITEM.NOT_FOUND")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition cursor-pointer"
+            >
+              <AlertCircle className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-slate-900">404 SAVED_ITEM.NOT_FOUND</div>
+                <div className="text-[11px] text-slate-600">Không tìm thấy thẻ trong sổ tay</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                toast.success("Đã hủy bài thi thành công! (Trạng thái: Abandoned, giải phóng khóa InProgress)", {
+                  duration: 4000,
+                  icon: "🚫",
+                });
+              }}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-[#5B8267]/30 bg-[#5B8267]/5 hover:bg-[#5B8267]/10 text-left transition cursor-pointer"
+            >
+              <Ban className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-[#5B8267]">Thành công: Cancel Quiz</div>
+                <div className="text-[11px] text-stone-600">Hủy bài dở dang, giải phóng khóa</div>
+              </div>
+            </button>
+          </div>
+        </div>
 
         {/* Khung soi dữ liệu JSON thô (Raw JSON Inspector) */}
         {rawResponse && (
