@@ -2244,7 +2244,7 @@ export function CueWorkflowStepper({
                 </div>
               ) : (
                 <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
-                  {learningUnits.map((unit) => {
+                  {learningUnits.map((unit: TranscriptLearningUnit) => {
                     const expr = getLuExpression(unit);
                     const read = getLuReading(unit);
                     const mean = getLuMeaning(unit);

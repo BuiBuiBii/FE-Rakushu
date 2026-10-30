@@ -172,6 +172,8 @@ export function ContextualPanel({
   const isTokenSaved = currentToken ? savedTokenIds.has(currentToken.id) : false;
 
   const handleToggleSaveFlashcard = async () => {
+    if (!currentToken) return;
+
     const isCurrentlySaved = savedTokenIds.has(currentToken.id);
     
     // Optimistic state update
