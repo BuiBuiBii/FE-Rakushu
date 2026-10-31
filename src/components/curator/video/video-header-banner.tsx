@@ -159,14 +159,20 @@ export function VideoHeaderBanner({
                   }`}
                 title={
                   completionInfo.isFullyComplete
-                    ? "Tất cả các câu đã điền đủ thông tin từng bước (Thời gian, Tiếng Nhật, Bản dịch, Nhân vật)"
+                    ? video.status === "processing"
+                      ? "Trạng thái Processing: Tất cả các câu đã có văn bản tiếng Nhật & mốc thời gian hợp lệ (Bỏ qua kiểm tra phụ đề, nhân vật và học liệu)"
+                      : "Tất cả các câu đã điền đủ thông tin từng bước (Thời gian, Tiếng Nhật, Bản dịch, Nhân vật)"
                     : completionInfo.missingDetails.join(" • ")
                 }
               >
                 {completionInfo.isFullyComplete ? (
                   <>
                     <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                    <span>Đã đủ thông tin từng bước (Review)</span>
+                    <span>
+                      {video.status === "processing"
+                        ? "Đã chuẩn hóa tiếng Nhật (Processing - Bỏ qua phụ đề & nhân vật)"
+                        : "Đã đủ thông tin từng bước (Review)"}
+                    </span>
                   </>
                 ) : (
                   <>
@@ -240,9 +246,8 @@ export function VideoHeaderBanner({
           <button
             type="button"
             onClick={onSaveWorkspace}
-            disabled={video.status === "processing"}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/40 bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed min-h-[44px]"
-            title={video.status === "processing" ? "Hệ thống đang tự động tạo phân đoạn & học liệu, không thể lưu thay đổi" : undefined}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[#5B8267]/40 bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/20 transition-colors cursor-pointer min-h-[44px]"
+            title="Lưu toàn bộ thay đổi dữ liệu phân đoạn"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Lưu thay đổi</span>

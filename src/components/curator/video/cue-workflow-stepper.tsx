@@ -228,6 +228,7 @@ interface CueWorkflowStepperProps {
   allCues?: SubtitleCue[];
   characters: CharacterSpeaker[];
   currentVideoTime: number;
+  isProcessing?: boolean;
   onSeekTo: (seconds: number) => void;
   onSaveCue: (updatedCue: SubtitleCue) => void;
   onCancel: () => void;
@@ -245,14 +246,17 @@ export function CueWorkflowStepper({
   allCues,
   characters,
   currentVideoTime,
+  isProcessing = false,
   onSeekTo,
   onSaveCue,
   onCancel,
   onOpenAddCharacterModal,
   onViewLearningUnitDetail,
 }: CueWorkflowStepperProps) {
-  // Current active step in stepper
-  const [currentStep, setCurrentStep] = useState<StepperStepId>("timestamp");
+  // Current active step in stepper (Mặc định vào Tiếng Nhật nếu đang trong trạng thái processing)
+  const [currentStep, setCurrentStep] = useState<StepperStepId>(() =>
+    isProcessing ? "japanese" : "timestamp"
+  );
 
   // Step 1: Timestamps (Internal seconds + String representation in xx:xx)
   const [startTime, setStartTime] = useState<number>(cue.startTime);
@@ -1179,15 +1183,15 @@ export function CueWorkflowStepper({
       endTime,
       japaneseText: japaneseText.trim(),
       furiganaHtml: furiganaHtml || japaneseText.trim(),
-      vietnameseMeaning: vietnameseMeaning.trim(),
+      vietnameseMeaning: isProcessing ? cue.vietnameseMeaning : vietnameseMeaning.trim(),
       bunsetsuList,
       transcriptItems,
-      speakerId,
-      isLearningUnit: (learningUnits && learningUnits.length > 0) || !!cue.isLearningUnit,
+      speakerId: isProcessing ? cue.speakerId : speakerId,
+      isLearningUnit: isProcessing ? cue.isLearningUnit : ((learningUnits && learningUnits.length > 0) || !!cue.isLearningUnit),
       isOovPinned: !!cue.isOovPinned,
       pinnedOovToken: cue.pinnedOovToken,
       isDriftFlagged: startTime >= endTime,
-      learningUnits,
+      learningUnits: isProcessing ? cue.learningUnits : learningUnits,
     };
 
     onSaveCue(updatedCue);
@@ -1260,6 +1264,7 @@ export function CueWorkflowStepper({
             const Icon = s.icon;
             const isCurrent = s.id === currentStep;
             const isCompleted = idx < currentStepIndex;
+            const isLockedInProcessing = isProcessing && (s.id === "vietnamese" || s.id === "speaker" || s.id === "learning-unit");
 
             return (
               <button
@@ -1270,8 +1275,11 @@ export function CueWorkflowStepper({
                   ? "bg-[#5B8267] text-white shadow-xs"
                   : isCompleted
                     ? "bg-white dark:bg-[#16202a] text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 hover:bg-[#5B8267]/10"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/40"
+                    : isLockedInProcessing
+                      ? "text-slate-400 dark:text-slate-500 hover:bg-slate-200/50 dark:hover:bg-slate-800/30"
+                      : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/40"
                   }`}
+                title={isLockedInProcessing ? `${s.label} (Tạm khóa & bỏ qua validation khi đang xử lý)` : s.label}
               >
                 <span
                   className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold ${isCurrent
@@ -1285,6 +1293,9 @@ export function CueWorkflowStepper({
                 </span>
                 <span className="hidden sm:inline">{s.label}</span>
                 <span className="sm:hidden">{s.shortTitle}</span>
+                {isLockedInProcessing && (
+                  <span className="text-[10px] opacity-75">🔒</span>
+                )}
               </button>
             );
           })}
@@ -1508,11 +1519,27 @@ export function CueWorkflowStepper({
         ══════════════════════════════════════════════════════════════════════ */}
         {currentStep === "vietnamese" && (
           <div className="space-y-4 animate-in fade-in duration-150">
-            <div>
+            <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Bước 3 · Bản dịch tiếng Việt
+                Bước 3 · Bản dịch tiếng Việt (Phụ đề)
               </h4>
+              {isProcessing && (
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" />
+                  Khóa khi Processing (Skip validation)
+                </span>
+              )}
             </div>
+
+            {/* Processing notice */}
+            {isProcessing && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5 shadow-2xs">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <div className="leading-relaxed">
+                  <strong>Trạng thái Processing:</strong> Video đang trong quá trình bóc tách tự động. Tạm thời khóa chỉnh sửa phụ đề / bản dịch tiếng Việt và tự động bỏ qua kiểm tra hợp lệ (skip validation) mục này.
+                </div>
+              </div>
+            )}
 
             {/* Source Japanese reference */}
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#16202a] border border-slate-200 dark:border-slate-800 space-y-1">
@@ -1530,9 +1557,12 @@ export function CueWorkflowStepper({
               <textarea
                 rows={3}
                 value={vietnameseMeaning}
+                disabled={isProcessing}
                 onChange={(e) => setVietnameseMeaning(e.target.value)}
-                placeholder="Nhập bản dịch tiếng Việt cho câu này..."
-                className="w-full p-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] shadow-xs"
+                placeholder={isProcessing ? "Tạm khóa chỉnh sửa phụ đề khi video đang ở trạng thái Processing..." : "Nhập bản dịch tiếng Việt cho câu này..."}
+                className={`w-full p-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] shadow-xs ${
+                  isProcessing ? "opacity-60 cursor-not-allowed bg-slate-100/80 dark:bg-[#151f28]" : ""
+                }`}
               />
             </div>
 
@@ -1560,7 +1590,23 @@ export function CueWorkflowStepper({
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Bước 4 · Phân vai nhân vật luyện nói
               </h4>
+              {isProcessing && (
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" />
+                  Khóa khi Processing (Skip validation)
+                </span>
+              )}
             </div>
+
+            {/* Processing notice */}
+            {isProcessing && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5 shadow-2xs">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <div className="leading-relaxed">
+                  <strong>Trạng thái Processing:</strong> Video đang trong quá trình bóc tách tự động. Tạm thời khóa gán nhân vật luyện nói (speaker id) và tự động bỏ qua kiểm tra hợp lệ (skip validation) mục này.
+                </div>
+              </div>
+            )}
 
             {/* Characters Radio Cards Grid */}
             <div className="space-y-2">
@@ -1576,8 +1622,11 @@ export function CueWorkflowStepper({
                     <button
                       key={ch.id}
                       type="button"
-                      onClick={() => setSpeakerId(ch.id)}
-                      className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${isSelected
+                      disabled={isProcessing}
+                      onClick={() => !isProcessing && setSpeakerId(ch.id)}
+                      className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 ${
+                        isProcessing ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                      } ${isSelected
                         ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
                         : "bg-white dark:bg-[#16202a] border-slate-200 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600"
                         }`}
@@ -1621,8 +1670,11 @@ export function CueWorkflowStepper({
                 {/* Option: Unassigned */}
                 <button
                   type="button"
-                  onClick={() => setSpeakerId(undefined)}
-                  className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${!speakerId
+                  disabled={isProcessing}
+                  onClick={() => !isProcessing && setSpeakerId(undefined)}
+                  className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 ${
+                    isProcessing ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                  } ${!speakerId
                     ? "bg-slate-200/60 dark:bg-slate-800 border-slate-400 shadow-xs"
                     : "bg-white dark:bg-[#16202a] border-slate-200 dark:border-slate-700/80 hover:border-slate-300"
                     }`}
@@ -1653,8 +1705,14 @@ export function CueWorkflowStepper({
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
                 <button
                   type="button"
-                  onClick={onOpenAddCharacterModal}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors"
+                  disabled={isProcessing}
+                  onClick={() => !isProcessing && onOpenAddCharacterModal()}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isProcessing
+                      ? "text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                      : "text-[#5B8267] hover:bg-[#5B8267]/10 cursor-pointer"
+                  }`}
+                  title={isProcessing ? "Tạm khóa thêm nhân vật khi video đang ở trạng thái Processing" : undefined}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Quản lý &amp; Thêm nhân vật mới</span>
@@ -1669,11 +1727,27 @@ export function CueWorkflowStepper({
         ══════════════════════════════════════════════════════════════════════ */}
         {currentStep === "learning-unit" && (
           <div className="space-y-4 animate-in fade-in duration-150">
-            <div>
+            <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Bước 5 · Thẩm định Đơn vị học tập &amp; Hoàn tất
               </h4>
+              {isProcessing && (
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" />
+                  Khóa khi Processing (Skip validation)
+                </span>
+              )}
             </div>
+
+            {/* Processing notice */}
+            {isProcessing && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5 shadow-2xs">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <div className="leading-relaxed">
+                  <strong>Trạng thái Processing:</strong> Hệ thống đang tự động trích xuất học liệu. Tạm thời khóa thao tác thêm, sửa, xóa đơn vị học tập (Learning Units) và tự động bỏ qua kiểm tra hợp lệ (skip validation) mục này.
+                </div>
+              </div>
+            )}
 
             {/* ── Learning Units Management Panel ── */}
             <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151e28] shadow-xs space-y-3">
@@ -1684,7 +1758,9 @@ export function CueWorkflowStepper({
                 </span>
                 <button
                   type="button"
+                  disabled={isProcessing}
                   onClick={() => {
+                    if (isProcessing) return;
                     if (isAddingLu && !editingLuId) {
                       setIsAddingLu(false);
                       setSelectedCollectionId(null);
@@ -1699,7 +1775,12 @@ export function CueWorkflowStepper({
                       setKuSearchTerm("");
                     }
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold shadow-xs transition-colors ${
+                    isProcessing
+                      ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                      : "bg-[#5B8267] hover:bg-[#4a6b54] text-white cursor-pointer"
+                  }`}
+                  title={isProcessing ? "Tạm khóa thêm đơn vị học tập khi video đang ở trạng thái Processing" : undefined}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Thêm đơn vị học tập</span>
@@ -2335,30 +2416,34 @@ export function CueWorkflowStepper({
                           >
                             <Info className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditLu(unit)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors cursor-pointer"
-                            title="Chỉnh sửa đơn vị học tập này (PUT /api/videos/.../learning-units/{id})"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteLearningUnit(unit.id)}
-                            disabled={deletingLuId === unit.id}
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${deletingLuId === unit.id
-                              ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
-                              : "text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
-                              }`}
-                            title="Xóa đơn vị học tập này khỏi phân đoạn"
-                          >
-                            {deletingLuId === unit.id ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-red-500" />
-                            ) : (
-                              <Trash2 className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                          {!isProcessing && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditLu(unit)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors cursor-pointer"
+                                title="Chỉnh sửa đơn vị học tập này (PUT /api/videos/.../learning-units/{id})"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteLearningUnit(unit.id)}
+                                disabled={deletingLuId === unit.id}
+                                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${deletingLuId === unit.id
+                                  ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
+                                  : "text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                  }`}
+                                title="Xóa đơn vị học tập này khỏi phân đoạn"
+                              >
+                                {deletingLuId === unit.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-red-500" />
+                                ) : (
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     );

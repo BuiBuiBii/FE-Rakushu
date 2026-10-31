@@ -106,6 +106,8 @@ function evaluateVideoStepCompletion(
     };
   }
 
+  const isProcessing = video.status === "processing";
+
   let missingTimestampCount = 0;
   let missingJapaneseCount = 0;
   let missingVietnameseCount = 0;
@@ -115,8 +117,9 @@ function evaluateVideoStepCompletion(
   cues.forEach((cue) => {
     const isTimestampOk = cue.startTime >= 0 && cue.endTime > cue.startTime && !cue.isDriftFlagged;
     const isJapaneseOk = !!cue.japaneseText && cue.japaneseText.trim().length > 0;
-    const isVietnameseOk = !!cue.vietnameseMeaning && cue.vietnameseMeaning.trim().length > 0;
-    const isSpeakerOk = !!cue.speakerId && cue.speakerId.trim().length > 0;
+    // Khi video đang ở trạng thái Processing, bỏ qua kiểm tra hợp lệ subtitle (bản dịch) và speaker id (gán nhân vật)
+    const isVietnameseOk = isProcessing ? true : (!!cue.vietnameseMeaning && cue.vietnameseMeaning.trim().length > 0);
+    const isSpeakerOk = isProcessing ? true : (!!cue.speakerId && cue.speakerId.trim().length > 0);
 
     if (!isTimestampOk) missingTimestampCount++;
     if (!isJapaneseOk) missingJapaneseCount++;
@@ -135,19 +138,20 @@ function evaluateVideoStepCompletion(
   if (missingJapaneseCount > 0) {
     missingDetails.push(`Còn ${missingJapaneseCount} câu chưa có văn bản tiếng Nhật`);
   }
-  if (missingVietnameseCount > 0) {
-    missingDetails.push(`Còn ${missingVietnameseCount} câu chưa có bản dịch tiếng Việt`);
-  }
-  if (missingSpeakerCount > 0) {
-    missingDetails.push(`Còn ${missingSpeakerCount} câu chưa được gán nhân vật`);
+  if (!isProcessing) {
+    if (missingVietnameseCount > 0) {
+      missingDetails.push(`Còn ${missingVietnameseCount} câu chưa có bản dịch tiếng Việt`);
+    }
+    if (missingSpeakerCount > 0) {
+      missingDetails.push(`Còn ${missingSpeakerCount} câu chưa được gán nhân vật`);
+    }
   }
 
   const isFullyComplete =
     cues.length > 0 &&
     missingTimestampCount === 0 &&
     missingJapaneseCount === 0 &&
-    missingVietnameseCount === 0 &&
-    missingSpeakerCount === 0;
+    (isProcessing || (missingVietnameseCount === 0 && missingSpeakerCount === 0));
 
   return {
     isFullyComplete,
@@ -155,8 +159,8 @@ function evaluateVideoStepCompletion(
     completedCuesCount,
     missingTimestampCount,
     missingJapaneseCount,
-    missingVietnameseCount,
-    missingSpeakerCount,
+    missingVietnameseCount: isProcessing ? 0 : missingVietnameseCount,
+    missingSpeakerCount: isProcessing ? 0 : missingSpeakerCount,
     missingDetails,
   };
 }
@@ -908,14 +912,14 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
-    if (video?.status === "processing") {
-      showToast("⏳ Video đang ở trạng thái Processing, vui lòng đợi chuyển sang Reviewing để chỉnh sửa.");
-      return;
-    }
     setStepEditingCue(cue);
     setStepEditingCueIndex(seq);
     setActiveStudioTab("edit-stepper");
-    showToast(`📝 Chuyển sang biên tập từng bước cho phân đoạn #${seq}!`);
+    if (video?.status === "processing") {
+      showToast(`📝 Chuyển sang chỉnh sửa câu thoại tiếng Nhật cho phân đoạn #${seq} (Chế độ Processing - Bỏ qua phụ đề & nhân vật)!`);
+    } else {
+      showToast(`📝 Chuyển sang biên tập từng bước cho phân đoạn #${seq}!`);
+    }
 
     // Gắn API GET /api/videos/{videoId}/transcript/segments/{segmentId}
     if (cue.id && videoId) {
@@ -1782,6 +1786,10 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleAssignSpeaker = (cueId: string, speakerId?: string) => {
+    if (video?.status === "processing") {
+      showToast("⏳ Video đang ở trạng thái Processing, tạm khóa gán nhân vật luyện nói.");
+      return;
+    }
     setCues((prev) =>
       prev.map((c) => (c.id === cueId ? { ...c, speakerId } : c))
     );
@@ -1795,6 +1803,10 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleToggleLearningUnit = (cue: SubtitleCue) => {
+    if (video?.status === "processing") {
+      showToast("⏳ Video đang ở trạng thái Processing, tạm khóa duyệt đơn vị học tập.");
+      return;
+    }
     const cueIndex = cues.findIndex((c) => c.id === cue.id);
     const cueNum = cueIndex !== -1 ? cueIndex + 1 : 1;
 
@@ -1929,9 +1941,15 @@ function CuratorStudioWorkspaceContent() {
             <Loader2 className="w-4 h-4 animate-spin" />
           </div>
           <div className="flex-1 min-w-0">
-            <h4 className="font-bold text-sm text-sky-900 dark:text-sky-200">
-              Hệ thống đang xử lý
+            <h4 className="font-bold text-sm text-sky-900 dark:text-sky-200 flex items-center gap-2 flex-wrap">
+              <span>Hệ thống đang tự động xử lý (Processing)</span>
+              <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
+                Bỏ qua kiểm tra phụ đề, nhân vật &amp; học liệu
+              </span>
             </h4>
+            <p className="text-xs text-sky-700/80 dark:text-sky-300/80 mt-1 leading-relaxed">
+              Bạn có thể xem và chỉnh sửa câu thoại tiếng Nhật bên trong hội thoại. Các thông tin phụ đề, nhân vật và đơn vị học tập tạm thời khóa chỉnh sửa và tự động được bỏ qua kiểm tra hợp lệ (skip validation).
+            </p>
           </div>
         </div>
       )}
@@ -2078,6 +2096,7 @@ function CuratorStudioWorkspaceContent() {
                 filterOnlyLearningUnits={filterOnlyLearningUnits}
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
                 isReadOnly={video?.status === "processing"}
+                isProcessing={video?.status === "processing"}
                 videoStatus={video?.status}
                 onStartGenerateTranscript={handleStartGenerateTranscript}
                 onSeekTo={seekTo}
@@ -2130,6 +2149,7 @@ function CuratorStudioWorkspaceContent() {
                 allCues={cues}
                 characters={characters}
                 currentVideoTime={currentTime}
+                isProcessing={video?.status === "processing"}
                 onSeekTo={seekTo}
                 onSaveCue={handleSaveStepEditCue}
                 onCancel={() => setActiveStudioTab("list")}
