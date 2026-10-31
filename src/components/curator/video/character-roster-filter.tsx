@@ -10,7 +10,7 @@ interface CharacterRosterFilterProps {
   selectedSpeakerFilter: string;
   totalCuesCount: number;
   onSelectSpeakerFilter: (filterId: string) => void;
-  onOpenCharManagementModal: () => void;
+  onOpenCharManagementModal?: () => void;
 }
 
 export function CharacterRosterFilter({
@@ -42,16 +42,6 @@ export function CharacterRosterFilter({
             </span>
           </h3>
         </div>
-
-        <button
-          type="button"
-          onClick={onOpenCharManagementModal}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 border border-[#5B8267]/25 transition-all cursor-pointer min-h-[32px] hover:shadow-xs"
-          title="Mở bảng quản lý thêm mới và chỉnh sửa nhân vật"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Thêm &amp; Sửa nhân vật</span>
-        </button>
       </div>
 
       {/* Filter Controls embedded directly on the character card */}
@@ -166,7 +156,7 @@ export function CharacterRosterFilter({
                 <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
                   {charactersWithCounts.length === 0 ? (
                     <div className="p-4 text-center text-slate-400 text-xs">
-                      Chưa có nhân vật nào. Bấm nút quản lý bên dưới để tạo mới.
+                      Chưa có nhân vật nào trong video.
                     </div>
                   ) : (
                     charactersWithCounts.map((char) => {
@@ -224,20 +214,6 @@ export function CharacterRosterFilter({
                       );
                     })
                   )}
-                </div>
-
-                <div className="p-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsCharFilterDropdownOpen(false);
-                      onOpenCharManagementModal();
-                    }}
-                    className="w-full text-center py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Mở bảng Quản lý Nhân vật</span>
-                  </button>
                 </div>
               </div>
             </>

@@ -1299,7 +1299,7 @@ export function CueWorkflowStepper({
                         ? "bg-white dark:bg-[#16202a] text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 hover:bg-[#5B8267]/10 cursor-pointer"
                         : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/40 cursor-pointer"
                 }`}
-                title={isLockedInProcessing ? `${s.label} (Read-only / Khóa khi video ở trạng thái Processing, không thể ấn vào)` : s.label}
+                title={isLockedInProcessing ? `${s.label} (Không khả dụng khi video ở trạng thái Processing)` : s.label}
               >
                 <span
                   className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold ${
@@ -1312,13 +1312,10 @@ export function CueWorkflowStepper({
                           : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                   }`}
                 >
-                  {isLockedInProcessing ? "🔒" : isCompleted ? "✓" : s.stepNumber}
+                  {isCompleted ? "✓" : s.stepNumber}
                 </span>
                 <span className="hidden sm:inline">{s.label}</span>
                 <span className="sm:hidden">{s.shortTitle}</span>
-                {isLockedInProcessing && (
-                  <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-mono">(Read-only)</span>
-                )}
               </button>
             );
           })}
@@ -1723,25 +1720,6 @@ export function CueWorkflowStepper({
               </div>
             </div>
 
-            {/* Quick add character option */}
-            {onOpenAddCharacterModal && (
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                <button
-                  type="button"
-                  disabled={isProcessing}
-                  onClick={() => !isProcessing && onOpenAddCharacterModal()}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    isProcessing
-                      ? "text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
-                      : "text-[#5B8267] hover:bg-[#5B8267]/10 cursor-pointer"
-                  }`}
-                  title={isProcessing ? "Tạm khóa thêm nhân vật khi video đang ở trạng thái Processing" : undefined}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Quản lý &amp; Thêm nhân vật mới</span>
-                </button>
-              </div>
-            )}
           </div>
         )}
 
