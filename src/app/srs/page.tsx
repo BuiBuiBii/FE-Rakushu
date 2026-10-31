@@ -48,7 +48,15 @@ import { SrsCardDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
-type FilterTab = "all" | "due" | "recent" | "learning" | "mastered" | "archived";
+type FilterTab =
+  | "all"
+  | "due"
+  | "due_today"
+  | "overdue"
+  | "recent"
+  | "learning"
+  | "mastered"
+  | "archived";
 
 // Helper: Remove Vietnamese tones and lowercase for accent-insensitive search
 function normalizeSearchText(str: string): string {
@@ -214,6 +222,7 @@ function mapSrsCardToSavedWord(
     dueStatus,
     dueText,
     tags: ["SRS", card.repetitions === 0 ? "Chưa ôn lần nào" : `Ôn ${card.repetitions} lần`],
+    status: "status" in card && card.status ? card.status : undefined,
   };
 }
 
@@ -706,7 +715,7 @@ export default function SrsUnifiedHubPage() {
     const active: SavedSrsWord[] = [];
     const archived: SavedSrsWord[] = [];
     for (const w of valid) {
-      if (archivedCardIds.includes(w.id)) {
+      if (archivedCardIds.includes(w.id) || w.status === "Suspended") {
         archived.push(w);
       } else {
         active.push(w);
@@ -865,6 +874,10 @@ export default function SrsUnifiedHubPage() {
       // Nếu không gõ tìm kiếm: Lọc theo tab danh mục đang chọn
       if (activeTab === "due") {
         list = statusGroups.due;
+      } else if (activeTab === "due_today") {
+        list = statusGroups.dueToday;
+      } else if (activeTab === "overdue") {
+        list = statusGroups.overdue;
       } else if (activeTab === "recent") {
         list = statusGroups.recent;
       } else if (activeTab === "learning") {
@@ -956,6 +969,13 @@ export default function SrsUnifiedHubPage() {
         // Cập nhật state lạc quan (Optimistic Update)
         const nextArchived = archivedCardIds.filter((id) => !targetIds.includes(id));
         setArchivedCardIds(nextArchived);
+        setWords((prev) =>
+          prev.map((w) =>
+            targetIds.includes(w.id)
+              ? { ...w, status: "Learning", dueStatus: "due_today", isDue: true, dueText: "Hôm nay (Đang học)" }
+              : w
+          )
+        );
         try {
           localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
         } catch {}
@@ -985,6 +1005,9 @@ export default function SrsUnifiedHubPage() {
 
         const nextArchived = Array.from(new Set([...archivedCardIds, ...targetIds]));
         setArchivedCardIds(nextArchived);
+        setWords((prev) =>
+          prev.map((w) => (targetIds.includes(w.id) ? { ...w, status: "Suspended" } : w))
+        );
         try {
           localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
         } catch {}
@@ -1006,6 +1029,61 @@ export default function SrsUnifiedHubPage() {
       }
     }
   }, [selectedWordIds, activeTab, archivedCardIds]);
+
+  // 1.1 Tạm hoãn 1 từ vựng (Suspend) qua PATCH /api/srs/items/{id}/suspend
+  const handleSuspendSingleWord = useCallback(async (word: SavedSrsWord) => {
+    const toastId = toast.loading(`Đang lưu trữ "${word.word}"...`);
+    try {
+      await srsApi.suspendItem(word.id);
+      setArchivedCardIds((prev) => {
+        const next = Array.from(new Set([...prev, word.id]));
+        try {
+          localStorage.setItem("srs_archived_card_ids", JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+      setWords((prev) =>
+        prev.map((w) => (w.id === word.id ? { ...w, status: "Suspended" } : w))
+      );
+      setSelectedWordIds((prev) => prev.filter((id) => id !== word.id));
+      toast.success(
+        `Đã chuyển "${word.word}" vào mục Lưu trữ. Từ này sẽ không xuất hiện trong bài Quiz nữa.`,
+        { id: toastId }
+      );
+    } catch (err: any) {
+      console.error("Lỗi khi lưu trữ từ:", err);
+      toast.error(getApiErrorMessage(err, "Không thể lưu trữ từ vựng."), { id: toastId });
+    }
+  }, []);
+
+  // 1.2 Khôi phục 1 từ vựng (Resume) qua PATCH /api/srs/items/{id}/resume
+  const handleResumeSingleWord = useCallback(async (word: SavedSrsWord) => {
+    const toastId = toast.loading(`Đang khôi phục "${word.word}"...`);
+    try {
+      await srsApi.resumeItem(word.id);
+      setArchivedCardIds((prev) => {
+        const next = prev.filter((id) => id !== word.id);
+        try {
+          localStorage.setItem("srs_archived_card_ids", JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+      setWords((prev) =>
+        prev.map((w) =>
+          w.id === word.id
+            ? { ...w, status: "Learning", dueStatus: "due_today", isDue: true, dueText: "Hôm nay (Đang học)" }
+            : w
+        )
+      );
+      toast.success(
+        `Đã khôi phục "${word.word}" về lại lộ trình học tập (hạn ôn: hôm nay)!`,
+        { id: toastId }
+      );
+    } catch (err: any) {
+      console.error("Lỗi khi khôi phục từ:", err);
+      toast.error(getApiErrorMessage(err, "Không thể khôi phục từ vựng."), { id: toastId });
+    }
+  }, []);
 
   // Thống kê phân loại từ chọn xóa: Từ mới lưu (xóa cứng) vs Từ đã có lịch sử kiểm tra (xóa mềm)
   const deleteSummary = useMemo(() => {
@@ -1609,6 +1687,15 @@ export default function SrsUnifiedHubPage() {
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {activeTab === "archived" ? `${archivedWords.length} từ lưu trữ` : `${stats.total} từ vựng`}
                 </span>
+                <button
+                  type="button"
+                  onClick={fetchSrsCards}
+                  disabled={isLoading}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  title="Tải lại danh sách từ vựng từ máy chủ"
+                >
+                  <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
+                </button>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Tích chọn các từ vựng cụ thể bên dưới để bắt đầu học với Flashcard hoặc làm bài Quiz trắc nghiệm.
@@ -1627,10 +1714,12 @@ export default function SrsUnifiedHubPage() {
                     {[
                       { id: "all", label: "Tất cả", count: stats.total, icon: Layers },
                       { id: "due", label: "Cần ôn", count: stats.dueCount, icon: Flame, color: "text-amber-500 fill-amber-500" },
-                      { id: "recent", label: "Từ mới", count: stats.recentCount, icon: Sparkles, color: "text-indigo-500" },
+                      { id: "due_today", label: "Hôm nay", count: stats.dueTodayCount, icon: Clock, color: "text-amber-600" },
+                      { id: "overdue", label: "Quá hạn", count: stats.overdueCount, icon: AlertTriangle, color: "text-rose-500", highlight: stats.overdueCount > 0 },
                       { id: "learning", label: "Đang học", count: stats.learningCount, icon: BookOpen, color: "text-sky-500" },
                       { id: "mastered", label: "Ôn tập", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
                       { id: "archived", label: "Lưu trữ", count: stats.archivedCount, icon: Archive, color: "text-slate-500" },
+                      { id: "recent", label: "Từ mới", count: stats.recentCount, icon: Sparkles, color: "text-indigo-500" },
                     ].map((tab) => {
                       const isActive = activeTab === tab.id;
                       const Icon = tab.icon;
@@ -1642,6 +1731,8 @@ export default function SrsUnifiedHubPage() {
                           className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                             isActive
                               ? "bg-[#5B8267] text-white shadow-xs shadow-[#5B8267]/30 scale-[1.02]"
+                              : tab.highlight
+                              ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-100"
                               : "bg-slate-100/90 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 hover:text-slate-900 dark:hover:text-white"
                           }`}
                         >
@@ -1651,6 +1742,8 @@ export default function SrsUnifiedHubPage() {
                             className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
                               isActive
                                 ? "bg-white/20 text-white"
+                                : tab.highlight
+                                ? "bg-rose-500 text-white"
                                 : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 shadow-2xs"
                             }`}
                           >
@@ -1839,7 +1932,11 @@ export default function SrsUnifiedHubPage() {
                       <Sparkles className="w-6 h-6 text-indigo-400" />
                     ) : activeTab === "learning" ? (
                       <BookOpen className="w-6 h-6 text-sky-400" />
-                    ) : activeTab === "due" ? (
+                    ) : activeTab === "overdue" ? (
+                      <AlertTriangle className="w-6 h-6 text-rose-500" />
+                    ) : activeTab === "archived" ? (
+                      <Archive className="w-6 h-6 text-slate-400" />
+                    ) : activeTab === "due" || activeTab === "due_today" ? (
                       <CheckCircle2 className="w-6 h-6 text-[#5B8267]" />
                     ) : (
                       <Search className="w-6 h-6" />
@@ -1852,10 +1949,16 @@ export default function SrsUnifiedHubPage() {
                       ? "Không có từ mới nào đang chờ ôn tập"
                       : activeTab === "learning"
                       ? "Chưa có từ vựng nào trong danh sách đang học (1-2 lần đúng)"
+                      : activeTab === "due_today"
+                      ? "Tuyệt vời! Không có từ vựng nào đến hạn ôn hôm nay"
+                      : activeTab === "overdue"
+                      ? "Tuyệt vời! Bạn không có từ vựng nào bị quá hạn ôn tập"
                       : activeTab === "due"
                       ? "Tuyệt vời! Không có từ vựng nào đến hạn ôn hôm nay"
                       : activeTab === "mastered"
                       ? "Chưa có từ vựng nào đạt mốc ôn tập (≥ 3 lần ôn)"
+                      : activeTab === "archived"
+                      ? "Chưa có từ vựng nào trong mục Lưu trữ"
                       : "Không có từ vựng nào trong mục này"}
                   </p>
                   <p className="text-xs text-slate-400 max-w-md mx-auto">
@@ -1865,7 +1968,11 @@ export default function SrsUnifiedHubPage() {
                       ? "Tất cả các từ vựng bạn lưu đã được đưa vào lộ trình ôn tập (đã làm Quiz ít nhất 1 lần). Hãy xem video để khám phá và lưu thêm từ mới nhé!"
                       : activeTab === "learning"
                       ? "Các từ đang học ngắn hạn (1-2 lần đúng hoặc làm sai rớt về) sẽ nằm ở đây cho đến khi bạn làm đúng đủ 3 lần để chuyển sang phần Ôn tập."
-                      : activeTab === "due"
+                      : activeTab === "overdue"
+                      ? "Các từ bị quá hạn ôn sẽ xuất hiện tại đây để bạn ưu tiên ôn tập trước nhằm tránh quên lãng kiến thức."
+                      : activeTab === "archived"
+                      ? "Các từ bị tạm hoãn sẽ được lưu tại đây và không xuất hiện trong bài thi Quiz. Bạn có thể bấm Khôi phục bất cứ lúc nào."
+                      : activeTab === "due" || activeTab === "due_today"
                       ? "Bạn đã hoàn thành tốt các chu kỳ ôn tập. Hãy quay lại vào ngày mai hoặc luyện tập thêm từ mới."
                       : "Hãy chọn tab khác hoặc xem thêm bài học."}
                   </p>
@@ -1948,6 +2055,9 @@ export default function SrsUnifiedHubPage() {
                         isSelected={selectedWordIds.includes(word.id)}
                         onToggleSelect={handleToggleSelect}
                         onPreviewVideo={handleOpenPreviewVideo}
+                        onSuspend={handleSuspendSingleWord}
+                        onResume={handleResumeSingleWord}
+                        isArchived={activeTab === "archived" || word.status === "Suspended"}
                       />
                     ))}
                   </div>

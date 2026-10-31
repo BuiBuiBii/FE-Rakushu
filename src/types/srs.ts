@@ -198,6 +198,7 @@ export interface SavedSrsWord {
   dueStatus: SrsDueStatus;
   dueText: string; // e.g. "Hôm nay (Due today)", "Quá hạn 1 ngày"
   tags: string[]; // e.g. ["N3", "Anime", "Hội thoại"]
+  status?: string; // Trạng thái thẻ từ vựng từ Backend: "Active" | "Suspended" | "Learning" | "Review"
   flashcardId?: string;
   quizQuestionId?: string;
 }

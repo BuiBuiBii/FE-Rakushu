@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   Play,
   RotateCcw,
+  Archive,
+  ArchiveRestore,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
 
@@ -20,6 +22,9 @@ interface SrsWordListRowProps {
   isSelected: boolean;
   onToggleSelect: (id: string) => void;
   onPreviewVideo?: (word: SavedSrsWord) => void;
+  onSuspend?: (word: SavedSrsWord) => void;
+  onResume?: (word: SavedSrsWord) => void;
+  isArchived?: boolean;
   index: number;
 }
 
@@ -28,6 +33,9 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
   isSelected,
   onToggleSelect,
   onPreviewVideo,
+  onSuspend,
+  onResume,
+  isArchived,
   index,
 }) => {
   const handleSpeak = (e: React.MouseEvent) => {
@@ -259,8 +267,38 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         )}
       </div>
 
-      {/* Cột 5 (Phát âm - 1/12): Chiếc loa ô màu xanh Matcha nổi bật */}
-      <div className="col-span-1 flex items-center justify-end lg:justify-center shrink-0">
+      {/* Cột 5 (Thao tác nhanh & Phát âm - 1/12): Nút Lưu trữ/Khôi phục & Chiếc loa */}
+      <div className="col-span-1 flex items-center justify-end gap-1.5 shrink-0">
+        {isArchived || word.status === "Suspended" ? (
+          onResume && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onResume(word);
+              }}
+              className="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0 shadow-2xs"
+              title="Khôi phục từ vựng về lại lộ trình học tập"
+            >
+              <ArchiveRestore className="w-3.5 h-3.5" />
+            </button>
+          )
+        ) : (
+          onSuspend && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSuspend(word);
+              }}
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0 shadow-2xs"
+              title="Lưu trữ / Tạm hoãn từ vựng (không xuất hiện trong bài Quiz)"
+            >
+              <Archive className="w-3.5 h-3.5" />
+            </button>
+          )
+        )}
+
         <button
           type="button"
           onClick={handleSpeak}
