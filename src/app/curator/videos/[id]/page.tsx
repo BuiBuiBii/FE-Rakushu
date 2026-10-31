@@ -106,6 +106,8 @@ function evaluateVideoStepCompletion(
     };
   }
 
+  const isProcessing = video.status === "processing";
+
   let missingTimestampCount = 0;
   let missingJapaneseCount = 0;
   let missingVietnameseCount = 0;
@@ -115,8 +117,9 @@ function evaluateVideoStepCompletion(
   cues.forEach((cue) => {
     const isTimestampOk = cue.startTime >= 0 && cue.endTime > cue.startTime && !cue.isDriftFlagged;
     const isJapaneseOk = !!cue.japaneseText && cue.japaneseText.trim().length > 0;
-    const isVietnameseOk = !!cue.vietnameseMeaning && cue.vietnameseMeaning.trim().length > 0;
-    const isSpeakerOk = !!cue.speakerId && cue.speakerId.trim().length > 0;
+    // Khi video đang ở trạng thái Processing, bỏ qua kiểm tra hợp lệ subtitle (bản dịch) và speaker id (gán nhân vật)
+    const isVietnameseOk = isProcessing ? true : (!!cue.vietnameseMeaning && cue.vietnameseMeaning.trim().length > 0);
+    const isSpeakerOk = isProcessing ? true : (!!cue.speakerId && cue.speakerId.trim().length > 0);
 
     if (!isTimestampOk) missingTimestampCount++;
     if (!isJapaneseOk) missingJapaneseCount++;
@@ -135,19 +138,20 @@ function evaluateVideoStepCompletion(
   if (missingJapaneseCount > 0) {
     missingDetails.push(`Còn ${missingJapaneseCount} câu chưa có văn bản tiếng Nhật`);
   }
-  if (missingVietnameseCount > 0) {
-    missingDetails.push(`Còn ${missingVietnameseCount} câu chưa có bản dịch tiếng Việt`);
-  }
-  if (missingSpeakerCount > 0) {
-    missingDetails.push(`Còn ${missingSpeakerCount} câu chưa được gán nhân vật`);
+  if (!isProcessing) {
+    if (missingVietnameseCount > 0) {
+      missingDetails.push(`Còn ${missingVietnameseCount} câu chưa có bản dịch tiếng Việt`);
+    }
+    if (missingSpeakerCount > 0) {
+      missingDetails.push(`Còn ${missingSpeakerCount} câu chưa được gán nhân vật`);
+    }
   }
 
   const isFullyComplete =
     cues.length > 0 &&
     missingTimestampCount === 0 &&
     missingJapaneseCount === 0 &&
-    missingVietnameseCount === 0 &&
-    missingSpeakerCount === 0;
+    (isProcessing || (missingVietnameseCount === 0 && missingSpeakerCount === 0));
 
   return {
     isFullyComplete,
@@ -155,8 +159,8 @@ function evaluateVideoStepCompletion(
     completedCuesCount,
     missingTimestampCount,
     missingJapaneseCount,
-    missingVietnameseCount,
-    missingSpeakerCount,
+    missingVietnameseCount: isProcessing ? 0 : missingVietnameseCount,
+    missingSpeakerCount: isProcessing ? 0 : missingSpeakerCount,
     missingDetails,
   };
 }
@@ -908,14 +912,14 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
-    if (video?.status === "processing") {
-      showToast("⏳ Video đang ở trạng thái Processing, vui lòng đợi chuyển sang Reviewing để chỉnh sửa.");
-      return;
-    }
     setStepEditingCue(cue);
     setStepEditingCueIndex(seq);
     setActiveStudioTab("edit-stepper");
-    showToast(`📝 Chuyển sang biên tập từng bước cho phân đoạn #${seq}!`);
+    if (video?.status === "processing") {
+      showToast(`📝 Chuyển sang chỉnh sửa câu thoại tiếng Nhật cho phân đoạn #${seq} (Chế độ Processing - Bỏ qua phụ đề & nhân vật)!`);
+    } else {
+      showToast(`📝 Chuyển sang biên tập từng bước cho phân đoạn #${seq}!`);
+    }
 
     // Gắn API GET /api/videos/{videoId}/transcript/segments/{segmentId}
     if (cue.id && videoId) {
@@ -995,23 +999,12 @@ function CuratorStudioWorkspaceContent() {
           })
           .catch((err) => console.warn("[handleSaveStepEditCue] Lỗi gọi PUT segment:", err));
 
-        // Tự động chuyển trạng thái video sang Reviewing khi curator hoàn tất điền thông tin và lưu
-        if (video?.status !== "approved" && video?.status !== "archived") {
-          safeUpdateVideoStatus(video?.id || videoId, "Reviewing").catch((err) =>
-            console.warn("[handleSaveStepEditCue] Lỗi tự động chuyển sang Reviewing:", err)
-          );
-        }
       } catch (putErr) {
         console.warn("[handleSaveStepEditCue] Không thể gọi PUT segment:", putErr);
       }
     }
 
-    if (video && video.status !== "approved" && video.status !== "archived") {
-      setVideo((prev) => (prev ? { ...prev, status: "reviewing" } : prev));
-      showToast(`✓ Đã lưu phân đoạn #${stepEditingCueIndex} & chuyển video sang Đang kiểm duyệt (Reviewing)!`);
-    } else {
-      showToast(`✓ Đã lưu thay đổi phân đoạn #${stepEditingCueIndex}!`);
-    }
+    showToast(`✓ Đã lưu thay đổi phân đoạn #${stepEditingCueIndex}!`);
   };
 
   const handleDeleteCue = (cueId: string) => {
@@ -1793,6 +1786,10 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleAssignSpeaker = (cueId: string, speakerId?: string) => {
+    if (video?.status === "processing") {
+      showToast("⏳ Video đang ở trạng thái Processing, tạm khóa gán nhân vật luyện nói.");
+      return;
+    }
     setCues((prev) =>
       prev.map((c) => (c.id === cueId ? { ...c, speakerId } : c))
     );
@@ -1806,6 +1803,10 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleToggleLearningUnit = (cue: SubtitleCue) => {
+    if (video?.status === "processing") {
+      showToast("⏳ Video đang ở trạng thái Processing, tạm khóa duyệt đơn vị học tập.");
+      return;
+    }
     const cueIndex = cues.findIndex((c) => c.id === cue.id);
     const cueNum = cueIndex !== -1 ? cueIndex + 1 : 1;
 
@@ -1933,20 +1934,6 @@ function CuratorStudioWorkspaceContent() {
         isGeneratingTranscript={isGeneratingTranscript}
       />
 
-      {/* ── Processing State Notification Banner ── */}
-      {video?.status === "processing" && (
-        <div className="bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-xs">
-          <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-            <Loader2 className="w-4 h-4 animate-spin" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h4 className="font-bold text-sm text-sky-900 dark:text-sky-200">
-              Hệ thống đang xử lý
-            </h4>
-          </div>
-        </div>
-      )}
-
       {/* ── Studio Workspace Grid (7 Cols Left : 5 Cols Right) ── */}
       <div
         id="studio-workspace"
@@ -1991,6 +1978,14 @@ function CuratorStudioWorkspaceContent() {
             onVolumeChange={handleVolumeChange}
             onChangePlaybackRate={changePlaybackRate}
           />
+
+          {/* Dòng trạng thái hệ thống đang xử lý ngay dưới Video Player */}
+          {video?.status === "processing" && (
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
+              <span>Hệ thống đang xử lý</span>
+            </div>
+          )}
 
           {/* 3. Interactive Subtitle Display (Learner style, replaces waveform) */}
           <CuratorSubtitleDisplay
@@ -2089,6 +2084,7 @@ function CuratorStudioWorkspaceContent() {
                 filterOnlyLearningUnits={filterOnlyLearningUnits}
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
                 isReadOnly={video?.status === "processing"}
+                isProcessing={video?.status === "processing"}
                 videoStatus={video?.status}
                 onStartGenerateTranscript={handleStartGenerateTranscript}
                 onSeekTo={seekTo}
@@ -2141,6 +2137,7 @@ function CuratorStudioWorkspaceContent() {
                 allCues={cues}
                 characters={characters}
                 currentVideoTime={currentTime}
+                isProcessing={video?.status === "processing"}
                 onSeekTo={seekTo}
                 onSaveCue={handleSaveStepEditCue}
                 onCancel={() => setActiveStudioTab("list")}

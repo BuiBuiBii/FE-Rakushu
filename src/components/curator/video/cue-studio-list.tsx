@@ -103,6 +103,7 @@ interface CueStudioListProps {
   filterOnlyLearningUnits: boolean;
   approvedLearningUnitsCount: number;
   isReadOnly?: boolean;
+  isProcessing?: boolean;
   onSeekTo: (seconds: number) => void;
   onReplaySingle: (cue: SubtitleCue) => void;
   onToggleLearningUnit: (cue: SubtitleCue) => void;
@@ -143,6 +144,7 @@ export function CueStudioList({
   filterOnlyLearningUnits,
   approvedLearningUnitsCount,
   isReadOnly = false,
+  isProcessing,
   videoStatus,
   onStartGenerateTranscript,
   onSeekTo,
@@ -167,6 +169,8 @@ export function CueStudioList({
   onResetFilters,
   onViewLearningUnitDetail,
 }: CueStudioListProps) {
+  const isProcessingState = isProcessing ?? videoStatus === "processing";
+
   // ─── Pagination State ───────────────────────────────────────────────────────
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -237,9 +241,9 @@ export function CueStudioList({
         <button
           type="button"
           onClick={onAddNewCue}
-          disabled={isReadOnly}
+          disabled={isReadOnly || isProcessingState}
           className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          title={isReadOnly ? "Hệ thống đang tự động xử lý, không thể thêm câu" : "Thêm câu phân đoạn phụ đề mới"}
+          title={isProcessingState ? "Hệ thống đang tự động xử lý, tạm khóa thêm câu mới" : isReadOnly ? "Hệ thống đang tự động xử lý, không thể thêm câu" : "Thêm câu phân đoạn phụ đề mới"}
           aria-label="Thêm câu mới"
         >
           <Plus className="w-4 h-4" />
@@ -448,23 +452,25 @@ export function CueStudioList({
                     {/* Learning Unit (Flashcard) Toggle */}
                     <button
                       type="button"
-                      disabled={isReadOnly}
+                      disabled={isReadOnly || isProcessingState}
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (isReadOnly) return;
+                        if (isReadOnly || isProcessingState) return;
                         onToggleLearningUnit(cue);
                       }}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all ${isReadOnly ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all ${isReadOnly || isProcessingState ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
                         } ${cue.isLearningUnit
                           ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 shadow-xs hover:bg-[#5B8267]/25"
                           : "bg-slate-100/70 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-400"
                         }`}
                       title={
-                        isReadOnly
-                          ? "Hệ thống đang tự động trích xuất học liệu, không thể thẩm định thủ công lúc này"
-                          : cue.isLearningUnit
-                            ? "Đạt chuẩn ngữ pháp – Học viên có thể lưu vào Flashcard. Bấm để bỏ duyệt."
-                            : "Chưa duyệt làm Learning Unit. Bấm để thẩm định và phê duyệt cho Flashcard."
+                        isProcessingState
+                          ? "Video đang ở trạng thái Processing, tạm khóa thẩm định Learning Unit (Bỏ qua kiểm tra hợp lệ)"
+                          : isReadOnly
+                            ? "Hệ thống đang tự động trích xuất học liệu, không thể thẩm định thủ công lúc này"
+                            : cue.isLearningUnit
+                              ? "Đạt chuẩn ngữ pháp – Học viên có thể lưu vào Flashcard. Bấm để bỏ duyệt."
+                              : "Chưa duyệt làm Learning Unit. Bấm để thẩm định và phê duyệt cho Flashcard."
                       }
                     >
                       <Bookmark className={`w-3 h-3 ${cue.isLearningUnit ? "fill-[#5B8267]" : ""}`} />
@@ -508,9 +514,13 @@ export function CueStudioList({
                     <input
                       type="text"
                       value={editedMeaning}
+                      disabled={isProcessingState}
                       onChange={(e) => onChangeEditedMeaning(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
-                      placeholder="Bản dịch tiếng Việt..."
+                      className={`w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] ${
+                        isProcessingState ? "opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800" : ""
+                      }`}
+                      placeholder={isProcessingState ? "Bản dịch tiếng Việt (Khóa khi Processing - Skip validation)..." : "Bản dịch tiếng Việt..."}
+                      title={isProcessingState ? "Không thể chỉnh sửa phụ đề khi video đang ở trạng thái Processing" : undefined}
                     />
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <button
@@ -639,8 +649,8 @@ export function CueStudioList({
                   )}
 
                   <div className="flex items-center gap-1">
-                    {/* Sửa câu (Kuromoji Tokenizer & Furigana) */}
-                    {!isReadOnly && (
+                    {/* Sửa câu (Kuromoji Tokenizer & Furigana) - Cho phép sửa khi Processing */}
+                    {(!isReadOnly || isProcessingState) && (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -648,15 +658,15 @@ export function CueStudioList({
                           onEditKuromojiCue(cue, cueSequenceNum);
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer min-h-[36px]"
-                        title="Chỉnh sửa cú pháp câu với Kuromoji Tokenizer & Furigana"
+                        title={isProcessingState ? "Chỉnh sửa nội dung câu tiếng Nhật (Trạng thái Processing)" : "Chỉnh sửa cú pháp câu với Kuromoji Tokenizer & Furigana"}
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Sửa câu</span>
                       </button>
                     )}
 
-                    {/* Delete Cue */}
-                    {!isReadOnly && (
+                    {/* Delete Cue - Khóa xóa khi Processing */}
+                    {!isReadOnly && !isProcessingState && (
                       <button
                         type="button"
                         onClick={(e) => {
