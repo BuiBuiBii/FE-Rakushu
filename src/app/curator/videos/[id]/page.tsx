@@ -1934,26 +1934,6 @@ function CuratorStudioWorkspaceContent() {
         isGeneratingTranscript={isGeneratingTranscript}
       />
 
-      {/* ── Processing State Notification Banner ── */}
-      {video?.status === "processing" && (
-        <div className="bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-xs">
-          <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-            <Loader2 className="w-4 h-4 animate-spin" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h4 className="font-bold text-sm text-sky-900 dark:text-sky-200 flex items-center gap-2 flex-wrap">
-              <span>Hệ thống đang tự động xử lý (Processing)</span>
-              <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20">
-                Bỏ qua kiểm tra phụ đề, nhân vật &amp; học liệu
-              </span>
-            </h4>
-            <p className="text-xs text-sky-700/80 dark:text-sky-300/80 mt-1 leading-relaxed">
-              Bạn có thể xem và chỉnh sửa câu thoại tiếng Nhật bên trong hội thoại. Các thông tin phụ đề, nhân vật và đơn vị học tập tạm thời khóa chỉnh sửa và tự động được bỏ qua kiểm tra hợp lệ (skip validation).
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* ── Studio Workspace Grid (7 Cols Left : 5 Cols Right) ── */}
       <div
         id="studio-workspace"
@@ -1998,6 +1978,14 @@ function CuratorStudioWorkspaceContent() {
             onVolumeChange={handleVolumeChange}
             onChangePlaybackRate={changePlaybackRate}
           />
+
+          {/* Dòng trạng thái hệ thống đang xử lý ngay dưới Video Player */}
+          {video?.status === "processing" && (
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
+              <span>Hệ thống đang xử lý</span>
+            </div>
+          )}
 
           {/* 3. Interactive Subtitle Display (Learner style, replaces waveform) */}
           <CuratorSubtitleDisplay

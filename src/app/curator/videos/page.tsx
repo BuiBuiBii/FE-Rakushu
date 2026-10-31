@@ -810,13 +810,11 @@ export default function CuratorVideosPage() {
                             )}
                             {req.status === "reviewing" && (
                               <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-400/30 w-[130px]">
-                                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                                 <span>Đang kiểm duyệt</span>
                               </span>
                             )}
                             {req.status === "engine_processing" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse w-[130px]">
-                                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 w-[130px]">
                                 <span>Đang xử lý</span>
                               </span>
                             )}
@@ -1068,7 +1066,7 @@ export default function CuratorVideosPage() {
                             Đang kiểm duyệt
                           </span>
                         ) : req.status === "engine_processing" ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 animate-pulse">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30">
                             Đang xử lý
                           </span>
                         ) : req.status === "rejected" ? (
