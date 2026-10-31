@@ -66,6 +66,7 @@ export function mapLearningItemToLearnerUnit(
 ): LearnerLearningUnit {
   return {
     id: item.knowledgeUnit?.id || item.id,
+    meaningId: item.knowledgeMeaning?.id || (item as any).meaningId || (item as any).knowledgeMeaningId || item.id,
     startIndex: item.startIndex,
     endIndex: item.endIndex,
     collection: item.knowledgeUnit?.knowledgeCollection?.name || "General Vocabulary",
@@ -146,6 +147,7 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
 
       return {
         id: lu.id || lu.knowledgeUnit?.id || `lu-${line.sequence}-${lu.startIndex}`,
+        meaningId: lu.meaningId || lu.knowledgeMeaning?.id || lu.knowledgeMeaningId || lu.id || lu.knowledgeUnit?.id,
         startIndex: lu.startIndex ?? 0,
         endIndex: lu.endIndex ?? 0,
         collection: lu.collection || lu.knowledgeUnit?.knowledgeCollection?.name || "General Vocabulary",

@@ -17,6 +17,7 @@ export interface LearnerLearningUnit {
   description?: string;
   confidence?: number;
   detectionMethod?: string;
+  meaningId?: string;
 }
 
 export interface LearnerSpeaker {

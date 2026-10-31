@@ -12,11 +12,13 @@ import {
   Users,
   User,
   ChevronDown,
+  Loader2,
 } from "lucide-react";
 import { SubtitleItem, WatchTabType, WordToken } from "@/types/watch";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 interface LearnerCharacterSpeaker {
   id: string;
@@ -53,8 +55,53 @@ export function ContextualPanel({
   // Trạng thái phát lại câu 1 lần (tự động reset sau 1 giây, không lặp riết)
   const [replayingSubtitleId, setReplayingSubtitleId] = useState<string | null>(null);
 
-  // State lưu từ vựng vào Flashcard SRS
+  // State lưu từ vựng vào Flashcard SRS (Part 3.1)
   const [savedTokenIds, setSavedTokenIds] = useState<Set<string>>(new Set());
+  const [savedItemMap, setSavedItemMap] = useState<Map<string, string>>(new Map()); // tokenId/meaningId -> srsItemId
+  const [isSavingToken, setIsSavingToken] = useState<boolean>(false);
+
+  // Tự động đồng bộ các từ vựng đã có trong Sổ tay SRS của người học
+  useEffect(() => {
+    let isMounted = true;
+    const fetchSavedItems = async () => {
+      try {
+        const items = await srsApi.getItems("All");
+        if (!isMounted) return;
+        const savedIds = new Set<string>();
+        const map = new Map<string, string>();
+        items.forEach((item) => {
+          if (item.knowledgeMeaningId) {
+            savedIds.add(item.knowledgeMeaningId);
+            map.set(item.knowledgeMeaningId, item.id);
+          }
+          if (item.learningUnitId) {
+            savedIds.add(item.learningUnitId);
+            map.set(item.learningUnitId, item.id);
+          }
+          if (item.expression) {
+            savedIds.add(item.expression);
+            map.set(item.expression, item.id);
+          }
+        });
+        setSavedTokenIds((prev) => {
+          const next = new Set(prev);
+          savedIds.forEach((id) => next.add(id));
+          return next;
+        });
+        setSavedItemMap((prev) => {
+          const next = new Map(prev);
+          map.forEach((val, key) => next.set(key, val));
+          return next;
+        });
+      } catch (err) {
+        // Không gián đoạn nếu học viên chưa đăng nhập hoặc offline
+      }
+    };
+    fetchSavedItems();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Trạng thái bộ lọc nhân vật (Filter Character Speaker giống Curator)
   const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>("all");
@@ -123,8 +170,9 @@ export function ContextualPanel({
 
   const activeSub = subtitles.find((s) => s.id === activeSubtitleId) || subtitles[0];
 
-  const currentToken = selectedToken || (activeSub?.learningUnits?.[0] ? {
+  const currentToken: WordToken = selectedToken || (activeSub?.learningUnits?.[0] ? {
     id: activeSub.learningUnits[0].id,
+    meaningId: activeSub.learningUnits[0].meaningId || activeSub.learningUnits[0].id,
     kanji: activeSub.learningUnits[0].expression,
     furigana: activeSub.learningUnits[0].reading,
     meaning: activeSub.learningUnits[0].meaning,
@@ -142,44 +190,114 @@ export function ContextualPanel({
     meaning: "Thuộc về cố đô Kyoto (Địa danh lịch sử nổi tiếng của Nhật Bản).",
   });
 
-  const isTokenSaved = savedTokenIds.has(currentToken.id);
+  const isTokenSaved =
+    savedTokenIds.has(currentToken.id) ||
+    (currentToken.meaningId ? savedTokenIds.has(currentToken.meaningId) : false) ||
+    savedTokenIds.has(currentToken.kanji);
 
   const handleToggleSaveFlashcard = async () => {
-    const isCurrentlySaved = savedTokenIds.has(currentToken.id);
-    
-    // Optimistic state update
-    setSavedTokenIds((prev) => {
-      const next = new Set(prev);
-      if (isCurrentlySaved) {
-        next.delete(currentToken.id);
-      } else {
-        next.add(currentToken.id);
-      }
-      return next;
-    });
+    if (isSavingToken) return;
+    const isCurrentlySaved = isTokenSaved;
+    const targetId = currentToken.id;
+    const meaningId = currentToken.meaningId || currentToken.id;
 
     if (!isCurrentlySaved) {
-      toast.success(`Đã lưu "${currentToken.kanji}" vào Từ mới trong Sổ tay SRS!`, {
-        id: `srs-save-${currentToken.id}`,
-        duration: 3000,
-        icon: "✨",
+      setIsSavingToken(true);
+      // Optimistic state update
+      setSavedTokenIds((prev) => {
+        const next = new Set(prev);
+        next.add(targetId);
+        if (meaningId) next.add(meaningId);
+        next.add(currentToken.kanji);
+        return next;
       });
 
-      // Nếu có learningUnitId hợp lệ, gọi Backend đăng ký vào SRS
-      if (currentToken.id && !currentToken.id.startsWith("tok-")) {
-        try {
-          await srsApi.enrollNote({
-            learningUnitId: currentToken.id,
+      try {
+        // Gọi API chuẩn mới: POST /api/srs/items ({ meaningId })
+        if (meaningId && !meaningId.startsWith("tok-")) {
+          const savedItem = await srsApi.saveItem({
+            meaningId: meaningId,
           });
-        } catch (err) {
-          console.warn("Lưu từ vào Backend SRS thất bại (tiếp tục lưu trữ local):", err);
+          if (savedItem?.id) {
+            setSavedItemMap((prev) => {
+              const next = new Map(prev);
+              next.set(targetId, savedItem.id);
+              next.set(meaningId, savedItem.id);
+              next.set(currentToken.kanji, savedItem.id);
+              return next;
+            });
+          }
         }
+
+        toast.success(`Đã lưu "${currentToken.kanji}" vào Sổ tay ôn tập SRS!`, {
+          id: `srs-save-${targetId}`,
+          duration: 3000,
+          icon: "✨",
+        });
+      } catch (err: any) {
+        const errCode = err?.response?.data?.errorCode || err?.response?.data?.code;
+        const status = err?.response?.status;
+
+        // Bắt lỗi 409 SAVED_ITEM.ALREADY_EXISTS: Từ vựng đã có trong sổ tay
+        if (
+          status === 409 ||
+          errCode === "SAVED_ITEM.ALREADY_EXISTS" ||
+          String(err?.response?.data?.message || "").toLowerCase().includes("already exists") ||
+          String(err?.response?.data?.detail || "").toLowerCase().includes("already exists")
+        ) {
+          // Giữ nguyên trạng thái đã lưu trên UI và thông báo nhẹ nhàng
+          toast("Từ vựng này đã có trong Sổ tay ôn tập của bạn rồi!", {
+            id: `srs-save-${targetId}`,
+            duration: 3000,
+            icon: "ℹ️",
+          });
+        } else {
+          // Rollback optimistic state nếu là lỗi khác
+          setSavedTokenIds((prev) => {
+            const next = new Set(prev);
+            next.delete(targetId);
+            if (meaningId) next.delete(meaningId);
+            next.delete(currentToken.kanji);
+            return next;
+          });
+          console.error("Lỗi khi lưu từ vào SRS:", err);
+          toast.error(getApiErrorMessage(err, "Không thể lưu từ vựng vào Sổ tay. Vui lòng thử lại!"));
+        }
+      } finally {
+        setIsSavingToken(false);
       }
     } else {
+      setIsSavingToken(true);
+      // Gỡ bỏ từ vựng
+      setSavedTokenIds((prev) => {
+        const next = new Set(prev);
+        next.delete(targetId);
+        if (meaningId) next.delete(meaningId);
+        next.delete(currentToken.kanji);
+        return next;
+      });
+
+      const srsItemId = savedItemMap.get(targetId) || savedItemMap.get(meaningId) || savedItemMap.get(currentToken.kanji);
+      if (srsItemId && !srsItemId.startsWith("tok-")) {
+        try {
+          await srsApi.deleteItem(srsItemId);
+          setSavedItemMap((prev) => {
+            const next = new Map(prev);
+            next.delete(targetId);
+            next.delete(meaningId);
+            next.delete(currentToken.kanji);
+            return next;
+          });
+        } catch (err) {
+          console.warn("Xóa từ khỏi Sổ tay qua Backend thất bại:", err);
+        }
+      }
+
       toast(`Đã gỡ "${currentToken.kanji}" khỏi Sổ tay SRS`, {
-        id: `srs-save-${currentToken.id}`,
+        id: `srs-save-${targetId}`,
         duration: 2500,
       });
+      setIsSavingToken(false);
     }
   };
 
@@ -320,15 +438,21 @@ export function ContextualPanel({
               <div className="pt-1.5">
                 <button
                   type="button"
+                  disabled={isSavingToken}
                   onClick={handleToggleSaveFlashcard}
                   className={cn(
-                    "w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-xs active:scale-[0.98]",
+                    "w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-60",
                     isTokenSaved
-                      ? "bg-[#5B8267] text-white border border-[#476852] shadow-sm"
+                      ? "bg-[#5B8267] hover:bg-[#4d6f57] text-white border border-[#476852] shadow-sm"
                       : "bg-[#2E90D9] hover:bg-[#257bbb] text-white"
                   )}
                 >
-                  {isTokenSaved ? (
+                  {isSavingToken ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      <span>{isTokenSaved ? "Đang gỡ bỏ..." : "Đang lưu vào Sổ tay..."}</span>
+                    </>
+                  ) : isTokenSaved ? (
                     <>
                       <Check className="w-4 h-4 text-white" />
                       <span>✓ Đã lưu vào Flashcard SRS</span>
@@ -362,6 +486,7 @@ export function ContextualPanel({
                         onClick={() => {
                           onSelectToken?.({
                             id: lu.id,
+                            meaningId: lu.meaningId || lu.id,
                             kanji: lu.expression,
                             furigana: lu.reading,
                             meaning: lu.meaning,
@@ -813,6 +938,7 @@ export function ContextualPanel({
                                 onSeekSubtitle(sub.timeInSeconds, sub.id);
                                 onSelectToken?.({
                                   id: lu.id,
+                                  meaningId: lu.meaningId || lu.id,
                                   kanji: lu.expression,
                                   furigana: lu.reading,
                                   meaning: lu.meaning,

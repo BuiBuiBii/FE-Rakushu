@@ -13,6 +13,7 @@ export interface WordToken {
   type?: string; // e.g. Terminology, Collocation, Grammar, Word
   japaneseMeaning?: string; // Ý nghĩa tiếng Nhật gốc
   description?: string; // Mô tả ngữ cảnh chi tiết
+  meaningId?: string; // ID nghĩa từ vựng (MeaningId - GUID) để đăng ký vào SRS
 }
 
 export interface SubtitleItem {
