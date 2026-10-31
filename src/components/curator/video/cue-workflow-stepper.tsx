@@ -258,6 +258,13 @@ export function CueWorkflowStepper({
     isProcessing ? "japanese" : "timestamp"
   );
 
+  // Khi đang ở trạng thái Processing, các bước 3, 4, 5 bị khóa hoàn toàn, tự động chuyển về bước Tiếng Nhật
+  useEffect(() => {
+    if (isProcessing && (currentStep === "vietnamese" || currentStep === "speaker" || currentStep === "learning-unit")) {
+      setCurrentStep("japanese");
+    }
+  }, [isProcessing, currentStep]);
+
   // Step 1: Timestamps (Internal seconds + String representation in xx:xx)
   const [startTime, setStartTime] = useState<number>(cue.startTime);
   const [endTime, setEndTime] = useState<number>(cue.endTime);
@@ -917,8 +924,16 @@ export function CueWorkflowStepper({
     if (currentStep === "timestamp" && isInvalidStep1) {
       return;
     }
+    if (isProcessing && currentStep === "japanese") {
+      // Đang ở trạng thái Processing thì các bước 3, 4, 5 không thể truy cập
+      return;
+    }
     if (currentStepIndex < STEPS.length - 1) {
-      setCurrentStep(STEPS[currentStepIndex + 1].id);
+      const nextStep = STEPS[currentStepIndex + 1];
+      if (isProcessing && (nextStep.id === "vietnamese" || nextStep.id === "speaker" || nextStep.id === "learning-unit")) {
+        return;
+      }
+      setCurrentStep(nextStep.id);
     }
   };
 
@@ -1270,31 +1285,39 @@ export function CueWorkflowStepper({
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setCurrentStep(s.id)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${isCurrent
-                  ? "bg-[#5B8267] text-white shadow-xs"
-                  : isCompleted
-                    ? "bg-white dark:bg-[#16202a] text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 hover:bg-[#5B8267]/10"
-                    : isLockedInProcessing
-                      ? "text-slate-400 dark:text-slate-500 hover:bg-slate-200/50 dark:hover:bg-slate-800/30"
-                      : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/40"
-                  }`}
-                title={isLockedInProcessing ? `${s.label} (Tạm khóa & bỏ qua validation khi đang xử lý)` : s.label}
+                disabled={isLockedInProcessing}
+                onClick={() => {
+                  if (isLockedInProcessing) return;
+                  setCurrentStep(s.id);
+                }}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  isLockedInProcessing
+                    ? "opacity-40 cursor-not-allowed bg-slate-100/60 dark:bg-[#121922]/60 text-slate-400 dark:text-slate-600 border border-dashed border-slate-200 dark:border-slate-800 pointer-events-none select-none"
+                    : isCurrent
+                      ? "bg-[#5B8267] text-white shadow-xs cursor-pointer"
+                      : isCompleted
+                        ? "bg-white dark:bg-[#16202a] text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 hover:bg-[#5B8267]/10 cursor-pointer"
+                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/40 cursor-pointer"
+                }`}
+                title={isLockedInProcessing ? `${s.label} (Read-only / Khóa khi video ở trạng thái Processing, không thể ấn vào)` : s.label}
               >
                 <span
-                  className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold ${isCurrent
-                    ? "bg-white text-[#5B8267]"
-                    : isCompleted
-                      ? "bg-[#5B8267] text-white"
-                      : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                    }`}
+                  className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold ${
+                    isLockedInProcessing
+                      ? "bg-slate-200/80 dark:bg-slate-800 text-slate-400 dark:text-slate-600"
+                      : isCurrent
+                        ? "bg-white text-[#5B8267]"
+                        : isCompleted
+                          ? "bg-[#5B8267] text-white"
+                          : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  }`}
                 >
-                  {isCompleted ? "✓" : s.stepNumber}
+                  {isLockedInProcessing ? "🔒" : isCompleted ? "✓" : s.stepNumber}
                 </span>
                 <span className="hidden sm:inline">{s.label}</span>
                 <span className="sm:hidden">{s.shortTitle}</span>
                 {isLockedInProcessing && (
-                  <span className="text-[10px] opacity-75">🔒</span>
+                  <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-mono">(Read-only)</span>
                 )}
               </button>
             );
@@ -2528,7 +2551,7 @@ export function CueWorkflowStepper({
           )}
 
           {/* Next Step or Save */}
-          {currentStepIndex < STEPS.length - 1 ? (
+          {(!isProcessing && currentStepIndex < STEPS.length - 1) || (isProcessing && currentStep === "timestamp") ? (
             <button
               type="button"
               onClick={goToNextStep}
@@ -2537,9 +2560,9 @@ export function CueWorkflowStepper({
                 ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
                 : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-sm cursor-pointer"
                 }`}
-              title={isInvalidStep1 ? "Không thể tiếp tục do có lỗi trùng mốc thời gian" : `Tiếp tục: ${STEPS[currentStepIndex + 1].shortTitle}`}
+              title={isInvalidStep1 ? "Không thể tiếp tục do có lỗi trùng mốc thời gian" : `Tiếp tục: ${STEPS[currentStepIndex + 1]?.shortTitle || "Tiếp theo"}`}
             >
-              <span>Tiếp tục: {STEPS[currentStepIndex + 1].shortTitle}</span>
+              <span>Tiếp tục: {STEPS[currentStepIndex + 1]?.shortTitle || "Tiếp theo"}</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           ) : (
