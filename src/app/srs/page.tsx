@@ -46,6 +46,10 @@ import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
 import { SrsCardDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  calculateSm2WithDailyGuard,
+  estimateRetentionScore,
+} from "@/lib/sm2-engine";
 import { cn } from "@/lib/utils";
 
 type FilterTab =
@@ -136,9 +140,9 @@ function getReviewUrgencyScore(word: SavedSrsWord): number {
   return word.sm2State.intervalDays || 1;
 }
 
-// Helper: Kiểm tra một từ có phải là từ mới lưu hay không (chưa từng ôn tập hoặc làm quiz lần nào: repetitions === 0)
+// Helper: Kiểm tra một từ có phải là từ mới lưu hay không (chưa từng ôn tập hoặc làm quiz lần nào: repetitions === 0 và chưa từng bị lapse)
 function isWordRecentlySaved(word: SavedSrsWord): boolean {
-  return word.sm2State.repetitions === 0;
+  return word.sm2State.repetitions === 0 && !word.tags?.includes("Cần củng cố");
 }
 
 // Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
@@ -151,14 +155,24 @@ function mapSrsCardToSavedWord(
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const dueDate = card.dueAt ? new Date(card.dueAt) : now;
   const isDue = dueCardIds ? dueCardIds.has(cardId) : dueDate <= now;
+  const cardEf =
+    ("easinessFactor" in card && typeof card.easinessFactor === "number"
+      ? card.easinessFactor
+      : (card as any).easeFactor) || 2.5;
+  const cardLapses =
+    "lapses" in card && typeof card.lapses === "number" ? card.lapses : 0;
+  const hasLapsed = cardLapses > 0;
 
-  // Xác định trạng thái hạn ôn tập
+  // Xác định trạng thái hạn ôn tập theo đúng chuẩn SM-2
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
-  let dueText = card.repetitions === 0 
-    ? "Từ mới lưu" 
-    : card.repetitions < 3 
-    ? `Đang học (${card.repetitions}/3)` 
-    : `Ôn tập (${card.intervalDays} ngày)`;
+  let dueText =
+    card.repetitions === 0
+      ? hasLapsed
+        ? `Đang học (Cần củng cố • ${card.intervalDays || 1} ngày)`
+        : "Từ mới lưu"
+      : card.repetitions < 3
+      ? `Đang học (${card.repetitions}/3 • ${card.intervalDays || 1} ngày)`
+      : `Ôn tập (${card.intervalDays} ngày)`;
 
   if (dueDate.getTime() < startOfToday) {
     dueStatus = "overdue";
@@ -166,23 +180,32 @@ function mapSrsCardToSavedWord(
     dueText = `Quá hạn ${diffDays} ngày`;
   } else if (isDue || dueDate <= now) {
     dueStatus = "due_today";
-    dueText = card.repetitions === 0 
-      ? "Hôm nay (Từ mới)" 
-      : card.repetitions < 3 
-      ? `Hôm nay (Đang học ${card.repetitions}/3)` 
-      : "Hôm nay (Ôn tập)";
+    dueText =
+      card.repetitions === 0
+        ? hasLapsed
+          ? "Hôm nay (Cần củng cố)"
+          : "Hôm nay (Từ mới)"
+        : card.repetitions < 3
+        ? `Hôm nay (Đang học ${card.repetitions}/3)`
+        : "Hôm nay (Ôn tập)";
   } else if (card.repetitions >= 3) {
     dueStatus = "solidified";
     dueText = `Ôn tập (${card.intervalDays} ngày)`;
   }
 
-  // Ước lượng retention score dựa trên số lần ôn tập (repetitions)
-  const retentionScore = Math.min(100, Math.max(40, 40 + card.repetitions * 15));
+  // Ước lượng retention score dựa trên trạng thái SM-2 chuẩn (repetitions, EF, lapses)
+  const retentionScore = estimateRetentionScore({
+    repetitions: card.repetitions,
+    easinessFactor: cardEf,
+    lapses: cardLapses,
+  });
 
   // Tự động liên kết video clips chân thực từ Anime nếu có sẵn
   let videoClips: VideoContextClip[] | undefined = undefined;
   let videoCount = 1;
-  let videoTitle = "Từ vựng SRS";
+  let videoTitle =
+    ("videoTitle" in card && card.videoTitle ? card.videoTitle : undefined) ||
+    "Từ vựng SRS";
   let timestamp = "00:00";
   let videoThumbnail =
     "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80";
@@ -193,6 +216,16 @@ function mapSrsCardToSavedWord(
     videoTitle = TABERU_CLIPS[0].videoTitle;
     timestamp = TABERU_CLIPS[0].timestamp;
     videoThumbnail = TABERU_CLIPS[0].videoThumbnail;
+  }
+
+  const tags: string[] = [
+    "SRS",
+    card.repetitions === 0 && !hasLapsed
+      ? "Chưa ôn lần nào"
+      : `Ôn ${card.repetitions} lần`,
+  ];
+  if (hasLapsed && card.repetitions < 3) {
+    tags.push("Cần củng cố");
   }
 
   return {
@@ -213,7 +246,7 @@ function mapSrsCardToSavedWord(
       : new Date().toISOString().slice(0, 10),
     sm2State: {
       repetitions: card.repetitions,
-      easeFactor: 2.5,
+      easeFactor: cardEf,
       intervalDays: card.intervalDays,
       retentionScore: retentionScore,
       nextReviewDate: card.dueAt,
@@ -221,7 +254,7 @@ function mapSrsCardToSavedWord(
     isDue: isDue || dueDate <= now,
     dueStatus,
     dueText,
-    tags: ["SRS", card.repetitions === 0 ? "Chưa ôn lần nào" : `Ôn ${card.repetitions} lần`],
+    tags,
     status: "status" in card && card.status ? card.status : undefined,
   };
 }
@@ -329,7 +362,9 @@ export default function SrsUnifiedHubPage() {
         }
       }
       if (dailyReviewed === 0) {
-        const rawSession = sessionStorage.getItem("srs_last_quiz_completed");
+        const rawSession =
+          sessionStorage.getItem("srs_last_quiz_completed") ||
+          sessionStorage.getItem("srs_last_flashcard_completed");
         if (rawSession) {
           const parsed = JSON.parse(rawSession);
           if (parsed?.reviewed) {
@@ -344,9 +379,11 @@ export default function SrsUnifiedHubPage() {
       console.error(e);
     }
 
-    // 2. Kiểm tra nếu vừa hoàn thành Quiz để chạy animation đếm số
+    // 2. Kiểm tra nếu vừa hoàn thành Quiz hoặc Flashcard để chạy animation đếm số
     let quizData: QuizCompletedInfo | null = null;
-    const raw = sessionStorage.getItem("srs_last_quiz_completed");
+    const raw =
+      sessionStorage.getItem("srs_last_quiz_completed") ||
+      sessionStorage.getItem("srs_last_flashcard_completed");
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
@@ -401,7 +438,7 @@ export default function SrsUnifiedHubPage() {
       setTodayDueReviewedCount(dailyDueReviewed);
 
       toast.success(
-        `Chúc mừng! Bạn đã hoàn thành bài Quiz (${quizData.correct}/${quizData.reviewed} câu đúng). Chỉ số SRS đã được cập nhật!`,
+        `Chúc mừng! Bạn đã hoàn thành phiên ôn tập (${quizData.correct}/${quizData.reviewed} từ ghi nhớ tốt). Chỉ số SM-2 đã được cập nhật!`,
         { id: "quiz-sync-toast", duration: 5500, icon: "🎉" }
       );
 
@@ -420,6 +457,7 @@ export default function SrsUnifiedHubPage() {
     setQuizCompletedInfo(null);
     if (typeof window !== "undefined") {
       sessionStorage.removeItem("srs_last_quiz_completed");
+      sessionStorage.removeItem("srs_last_flashcard_completed");
       const url = new URL(window.location.href);
       url.searchParams.delete("quiz_completed");
       url.searchParams.delete("reviewed");
@@ -512,6 +550,7 @@ export default function SrsUnifiedHubPage() {
     let reviewedCardIds: string[] = [];
     let correctCardIds: string[] = [];
     let wrongCardIds: string[] = [];
+    let cardQualities: Record<string, number> = {};
     let dailyDueReviewed = 0;
 
     if (typeof window !== "undefined") {
@@ -522,19 +561,27 @@ export default function SrsUnifiedHubPage() {
           if (Array.isArray(parsedDaily?.reviewedCardIds)) reviewedCardIds.push(...parsedDaily.reviewedCardIds);
           if (Array.isArray(parsedDaily?.correctCardIds)) correctCardIds.push(...parsedDaily.correctCardIds);
           if (Array.isArray(parsedDaily?.wrongCardIds)) wrongCardIds.push(...parsedDaily.wrongCardIds);
+          if (parsedDaily?.cardQualities && typeof parsedDaily.cardQualities === "object") {
+            cardQualities = { ...cardQualities, ...parsedDaily.cardQualities };
+          }
           if (parsedDaily?.dueReviewed !== undefined) {
             dailyDueReviewed = parsedDaily.dueReviewed;
           } else if (Array.isArray(parsedDaily?.dueReviewedCardIds)) {
             dailyDueReviewed = parsedDaily.dueReviewedCardIds.length;
           }
         }
-        const rawSession = sessionStorage.getItem("srs_last_quiz_completed");
+        const rawSession =
+          sessionStorage.getItem("srs_last_quiz_completed") ||
+          sessionStorage.getItem("srs_last_flashcard_completed");
         if (rawSession) {
           const parsedSession = JSON.parse(rawSession);
           if (Array.isArray(parsedSession?.reviewedCardIds)) reviewedCardIds.push(...parsedSession.reviewedCardIds);
           if (Array.isArray(parsedSession?.reviewedIds)) reviewedCardIds.push(...parsedSession.reviewedIds);
           if (Array.isArray(parsedSession?.correctCardIds)) correctCardIds.push(...parsedSession.correctCardIds);
           if (Array.isArray(parsedSession?.wrongCardIds)) wrongCardIds.push(...parsedSession.wrongCardIds);
+          if (parsedSession?.cardQualities && typeof parsedSession.cardQualities === "object") {
+            cardQualities = { ...cardQualities, ...parsedSession.cardQualities };
+          }
           if (dailyDueReviewed === 0 && parsedSession?.dueReviewed !== undefined) {
             dailyDueReviewed = parsedSession.dueReviewed;
           }
@@ -552,43 +599,68 @@ export default function SrsUnifiedHubPage() {
       const isWrong = wrongCardIds.some(
         (wid) => wid === item.id || wid === item.word || wid === item.reading
       );
-      // Quy tắc chuyển đổi trạng thái SM-2:
-      // - Nếu đúng: tăng repetitions. Đạt mốc 1-2 lần là "Đang học (1/3, 2/3)", làm lần thứ 3 đúng (reps >= 3) là chuyển qua "Ôn tập"!
-      // - Nếu sai khi đang ở "Đang học" (reps < 3): tiếp tục ở lại đang học (reps = 1, interval = 1 ngày)
-      // - Nếu sai khi đang ở bên "Ôn tập" (reps >= 3): "bay lại đang học" -> lapse reset reps về 1, interval = 1 ngày!
-      const nextReps = isWrong ? 1 : item.sm2State.repetitions + 1;
-      const isSolid = !isWrong && nextReps >= 3;
-      const isGraduatedToReview = !isWrong && nextReps === 3;
+      const recordedQuality = cardQualities[item.id];
+      const quality =
+        typeof recordedQuality === "number"
+          ? recordedQuality
+          : isWrong
+          ? 2
+          : 4;
+
+      // Kiểm tra xem Backend đã cộng ngày cho từ này trong ngày hôm nay chưa:
+      // Nếu từ vựng đã không còn hạn hôm nay (!item.isDue), khóa bảo vệ SM-2 sẽ ngăn cộng dồn lần 2 trong cùng 1 ngày
+      const alreadyAdvancedByBackend =
+        !item.isDue && item.dueStatus !== "due_today" && item.dueStatus !== "overdue";
+
+      const sm2Next = calculateSm2WithDailyGuard({
+        lastRepetitions: item.sm2State.repetitions,
+        lastInterval: item.sm2State.intervalDays,
+        lastFactor: item.sm2State.easeFactor || 2.5,
+        lastLapses: item.tags?.includes("Cần củng cố") ? 1 : 0,
+        quality,
+        alreadyAdvancedToday: alreadyAdvancedByBackend,
+      });
+
+      const isSolid = sm2Next.newStatus === "Review" || sm2Next.repetitions >= 3;
+      const isFailed = quality < 3;
 
       let dueText = "Đã ôn hôm nay";
       if (isSolid) {
-        dueText = nextReps === 3 ? "Đạt chuẩn qua Ôn tập (3/3)" : `Ôn tập (${nextReps} lần)`;
-      } else if (isWrong) {
-        dueText = item.sm2State.repetitions >= 3 ? "Làm sai (Rớt về Đang học)" : "Cần củng cố (Đang học)";
+        dueText =
+          sm2Next.repetitions === 3
+            ? `Đạt chuẩn qua Ôn tập (3/3 • ${sm2Next.intervalDays} ngày)`
+            : `Ôn tập (${sm2Next.intervalDays} ngày)`;
+      } else if (isFailed) {
+        dueText =
+          item.sm2State.repetitions >= 3
+            ? "Làm sai (Rớt về Đang học • 1 ngày)"
+            : "Cần củng cố (Đang học • 1 ngày)";
       } else {
-        dueText = `Đang học (${nextReps}/3)`;
+        dueText = `Đang học (${sm2Next.repetitions}/3 • ${sm2Next.intervalDays} ngày)`;
       }
+
+      const nextTags = Array.from(
+        new Set([
+          ...(item.tags || ["SRS"]).filter((t) => t !== "Chưa ôn lần nào" && !t.startsWith("Ôn ")),
+          `Ôn ${sm2Next.repetitions} lần`,
+          ...(isFailed ? ["Cần củng cố"] : []),
+        ])
+      );
 
       return {
         ...item,
         isDue: false,
         dueStatus: isSolid ? ("solidified" as const) : ("learning" as const),
         dueText,
+        tags: nextTags,
+        status: sm2Next.newStatus,
         sm2State: {
           ...item.sm2State,
-          repetitions: nextReps,
-          retentionScore: isWrong
-            ? Math.max(25, (item.sm2State.retentionScore || 50) - 25)
-            : Math.min(100, (item.sm2State.retentionScore || 50) + 18),
-          intervalDays: isWrong
-            ? 1
-            : nextReps === 1
-            ? 1
-            : nextReps === 2
-            ? 2
-            : nextReps === 3
-            ? 4
-            : Math.max(6, (item.sm2State.intervalDays || 1) * 2),
+          repetitions: sm2Next.repetitions,
+          easeFactor: sm2Next.easinessFactor,
+          retentionScore: sm2Next.retentionScore,
+          intervalDays: sm2Next.intervalDays,
+          nextReviewDate: sm2Next.dueAt,
         },
       };
     };
@@ -620,7 +692,11 @@ export default function SrsUnifiedHubPage() {
             date: todayStr,
             retention: baseRetention,
             mastered: rawWords.filter((w) => w.dueStatus === "solidified" || w.sm2State.repetitions >= 3).length,
-            learning: rawWords.filter((w) => w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3).length,
+            learning: rawWords.filter(
+              (w) =>
+                (w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified") ||
+                (w.sm2State.repetitions === 0 && w.tags?.includes("Cần củng cố"))
+            ).length,
             due: baseDueWords.length,
             dueCardIds: baseDueWords.map((w) => w.id),
           };
@@ -736,10 +812,12 @@ export default function SrsUnifiedHubPage() {
     // 1. "Mới lưu / Từ mới": Các từ vừa lưu khi xem video, chưa ôn tập hoặc làm quiz lần nào (repetitions === 0)
     const recent = activeWords.filter(isWordRecentlySaved);
 
-    // 2. "Đang học": Giai đoạn học ngắn hạn (repetitions = 1 hoặc 2, chưa đạt 3 lần đúng liên tiếp, hoặc bị rớt từ Ôn tập về)
-    // Gộp cả "Trí nhớ yếu" vào đây vì trạng thái learning là đã học ngắn hạn chưa thuộc
+    // 2. "Đang học": Giai đoạn học ngắn hạn (repetitions = 1 hoặc 2, chưa đạt 3 lần đúng liên tiếp, hoặc bị rớt từ Ôn tập về do quality < 3)
+    // Gộp cả "Trí nhớ yếu / Cần củng cố" vào đây vì trạng thái learning là đã học ngắn hạn chưa thuộc
     const learning = activeWords.filter(
-      (w) => w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified"
+      (w) =>
+        (w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified") ||
+        (w.sm2State.repetitions === 0 && w.tags?.includes("Cần củng cố"))
     );
 
     // 3. "Ôn tập": Các từ làm đúng từ 3 lần trở lên (hoặc trạng thái solidified - chu kỳ lặp lại ngắt quãng)
