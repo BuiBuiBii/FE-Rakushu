@@ -173,6 +173,7 @@ export function ContextualPanel({
   const currentToken: WordToken = selectedToken || (activeSub?.learningUnits?.[0] ? {
     id: activeSub.learningUnits[0].id,
     meaningId: activeSub.learningUnits[0].meaningId || activeSub.learningUnits[0].id,
+    transcriptSegmentId: activeSub.learningUnits[0].transcriptSegmentId || activeSub.id,
     kanji: activeSub.learningUnits[0].expression,
     furigana: activeSub.learningUnits[0].reading,
     meaning: activeSub.learningUnits[0].meaning,
@@ -183,6 +184,7 @@ export function ContextualPanel({
     type: activeSub.learningUnits[0].type,
   } : {
     id: "tok-2-1",
+    transcriptSegmentId: activeSub?.id,
     kanji: "京都の",
     furigana: "きょうとの",
     romaji: "kyouto no",
@@ -200,6 +202,7 @@ export function ContextualPanel({
     const isCurrentlySaved = isTokenSaved;
     const targetId = currentToken.id;
     const meaningId = currentToken.meaningId || currentToken.id;
+    const transcriptSegmentId = currentToken.transcriptSegmentId || activeSub?.id;
 
     if (!isCurrentlySaved) {
       setIsSavingToken(true);
@@ -213,10 +216,11 @@ export function ContextualPanel({
       });
 
       try {
-        // Gọi API chuẩn mới: POST /api/srs/items ({ meaningId })
+        // Gọi API chuẩn mới: POST /api/srs/items ({ meaningId, transcriptSegmentId })
         if (meaningId && !meaningId.startsWith("tok-")) {
           const savedItem = await srsApi.saveItem({
             meaningId: meaningId,
+            transcriptSegmentId: transcriptSegmentId,
           });
           if (savedItem?.id) {
             setSavedItemMap((prev) => {
@@ -487,6 +491,7 @@ export function ContextualPanel({
                           onSelectToken?.({
                             id: lu.id,
                             meaningId: lu.meaningId || lu.id,
+                            transcriptSegmentId: lu.transcriptSegmentId || activeSub.id,
                             kanji: lu.expression,
                             furigana: lu.reading,
                             meaning: lu.meaning,
@@ -939,6 +944,7 @@ export function ContextualPanel({
                                 onSelectToken?.({
                                   id: lu.id,
                                   meaningId: lu.meaningId || lu.id,
+                                  transcriptSegmentId: lu.transcriptSegmentId || sub.id,
                                   kanji: lu.expression,
                                   furigana: lu.reading,
                                   meaning: lu.meaning,

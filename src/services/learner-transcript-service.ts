@@ -67,6 +67,7 @@ export function mapLearningItemToLearnerUnit(
   return {
     id: item.knowledgeUnit?.id || item.id,
     meaningId: item.knowledgeMeaning?.id || (item as any).meaningId || (item as any).knowledgeMeaningId || item.id,
+    transcriptSegmentId: item.transcriptLineId || (item as any).transcriptSegmentId || item.id,
     startIndex: item.startIndex,
     endIndex: item.endIndex,
     collection: item.knowledgeUnit?.knowledgeCollection?.name || "General Vocabulary",
@@ -148,6 +149,7 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
       return {
         id: lu.id || lu.knowledgeUnit?.id || `lu-${line.sequence}-${lu.startIndex}`,
         meaningId: lu.meaningId || lu.knowledgeMeaning?.id || lu.knowledgeMeaningId || lu.id || lu.knowledgeUnit?.id,
+        transcriptSegmentId: lu.transcriptSegmentId || lu.transcriptLineId || line.id,
         startIndex: lu.startIndex ?? 0,
         endIndex: lu.endIndex ?? 0,
         collection: lu.collection || lu.knowledgeUnit?.knowledgeCollection?.name || "General Vocabulary",
@@ -353,6 +355,8 @@ export function mapLearnerLineToSubtitleItem(line: LearnerTranscriptLine): Subti
     if (chunk.isLearningUnit && chunk.learningUnit) {
       return {
         id: chunk.learningUnit.id,
+        meaningId: chunk.learningUnit.meaningId || chunk.learningUnit.id,
+        transcriptSegmentId: chunk.learningUnit.transcriptSegmentId || line.id,
         kanji: chunk.text,
         furigana: chunk.learningUnit.reading,
         meaning: chunk.learningUnit.meaning,
@@ -365,6 +369,7 @@ export function mapLearnerLineToSubtitleItem(line: LearnerTranscriptLine): Subti
     }
     return {
       id: `tok-${line.id}-${idx}`,
+      transcriptSegmentId: line.id,
       kanji: chunk.text,
     };
   });
