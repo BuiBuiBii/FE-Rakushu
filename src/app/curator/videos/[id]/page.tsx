@@ -958,11 +958,27 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleSaveStepEditCue = (updatedCue: SubtitleCue) => {
-    const nextCues = cues.map((c) => (c.id === updatedCue.id ? updatedCue : c));
-    setCues(nextCues);
+    // 1. Cập nhật cue và sắp xếp lại toàn bộ danh sách theo mốc thời gian startTime
+    const sortedCues = [...cues.map((c) => (c.id === updatedCue.id ? updatedCue : c))].sort(
+      (a, b) => a.startTime - b.startTime
+    );
+
+    // 2. Đánh số lại thứ tự sequence theo danh sách đã sắp xếp
+    const reindexedCues = sortedCues.map((c, idx) => ({
+      ...c,
+      originalSegment: c.originalSegment
+        ? { ...c.originalSegment, sequence: idx + 1 }
+        : undefined,
+    }));
+
+    setCues(reindexedCues);
     setHasUnsavedChanges(true);
     setActiveStudioTab("list");
     setStepEditingCue(null);
+
+    const newIndex = reindexedCues.findIndex((c) => c.id === updatedCue.id) + 1;
+    setActiveCueId(updatedCue.id);
+    setCurrentTime(updatedCue.startTime);
 
     if (videoId && videoId !== "v1" && videoId !== "vid-01") {
       try {
@@ -995,7 +1011,7 @@ function CuratorStudioWorkspaceContent() {
                 : undefined,
             startTime: secondsToTimeSpan(updatedCue.startTime),
             endTime: secondsToTimeSpan(updatedCue.endTime),
-            sequence: updatedCue.originalSegment?.sequence || stepEditingCueIndex,
+            sequence: newIndex,
           })
           .catch((err) => console.warn("[handleSaveStepEditCue] Lỗi gọi PUT segment:", err));
 
@@ -1004,7 +1020,7 @@ function CuratorStudioWorkspaceContent() {
       }
     }
 
-    showToast(`✓ Đã lưu thay đổi phân đoạn #${stepEditingCueIndex}!`);
+    showToast(`✓ Đã lưu thay đổi! Phân đoạn đã được sắp xếp đến vị trí #${newIndex} (${formatSecondsToTimestamp(updatedCue.startTime)} - ${formatSecondsToTimestamp(updatedCue.endTime)})`);
   };
 
   const handleDeleteCue = (cueId: string) => {

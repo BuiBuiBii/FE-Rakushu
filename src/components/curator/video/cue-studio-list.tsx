@@ -190,17 +190,15 @@ export function CueStudioList({
 
   useEffect(() => {
     if (!activeCueId) return;
-    if (isPlaying && activeCueId !== prevActiveCueIdRef.current) {
+    if (activeCueId !== prevActiveCueIdRef.current) {
       prevActiveCueIdRef.current = activeCueId;
       const activeIndex = filteredCues.findIndex((c) => c.id === activeCueId);
       if (activeIndex !== -1) {
         const targetPage = Math.floor(activeIndex / pageSize) + 1;
         setCurrentPage(targetPage);
       }
-    } else if (!isPlaying) {
-      prevActiveCueIdRef.current = activeCueId;
     }
-  }, [activeCueId, isPlaying, filteredCues, pageSize]);
+  }, [activeCueId, filteredCues, pageSize]);
 
   const startIndex = (currentPage - 1) * pageSize;
   const endIndex = Math.min(totalItems, startIndex + pageSize);
