@@ -220,22 +220,22 @@ export function VideoHeaderBanner({
           )}
 
           {/* Nút Đã kiểm định (Curator xác nhận toàn bộ thông tin phụ đề & học liệu đã đúng khi video đang xử lý).
-              Khi hệ thống chạy xong và chuyển sang trạng thái Reviewing/Ready thì nút này sẽ biến mất. */}
+              Khi đã kiểm định, nút sẽ giữ nguyên trạng thái "Đã kiểm định" và bị khóa để không ấn lại thêm lần nữa. */}
           {onMarkTranscriptReviewed &&
-            video.status !== "reviewing" &&
-            video.status !== "approved" &&
-            video.status !== "archived" && (
+            (video.isTranscriptReviewed ||
+              (video.status !== "reviewing" && video.status !== "approved" && video.status !== "archived")) && (
               <button
                 type="button"
-                onClick={onMarkTranscriptReviewed}
+                onClick={video.isTranscriptReviewed ? undefined : onMarkTranscriptReviewed}
                 disabled={isMarkingReviewed || video.isTranscriptReviewed}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all min-h-[44px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${video.isTranscriptReviewed
-                  ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300"
-                  : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98]"
-                  }`}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all min-h-[44px] ${
+                  video.isTranscriptReviewed
+                    ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300 cursor-not-allowed opacity-90 select-none shadow-none pointer-events-none"
+                    : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98] cursor-pointer"
+                }`}
                 title={
                   video.isTranscriptReviewed
-                    ? "Đã ghi nhận kiểm định. Đang chờ hệ thống xử lý hoàn tất để chuyển sang Reviewing."
+                    ? "Đã xác nhận kiểm định toàn bộ thông tin phụ đề và học liệu"
                     : "Xác nhận toàn bộ thông tin phụ đề và học liệu đã đúng"
                 }
               >
@@ -244,7 +244,7 @@ export function VideoHeaderBanner({
                 ) : (
                   <ShieldCheck className="w-3.5 h-3.5" />
                 )}
-                <span>{video.isTranscriptReviewed ? "Đã kiểm định ✓" : "Đã kiểm định"}</span>
+                <span>Đã kiểm định</span>
               </button>
             )}
 

@@ -594,6 +594,18 @@ function CuratorStudioWorkspaceContent() {
           const allCategories = categoriesRes.status === "fulfilled" && Array.isArray(categoriesRes.value) ? categoriesRes.value : [];
           const allSeries = seriesRes.status === "fulfilled" && Array.isArray(seriesRes.value) ? seriesRes.value : [];
 
+          // Kiểm tra xem video đã được kiểm định từ backend hoặc session chưa
+          let isReviewedSaved = false;
+          if (typeof window !== "undefined") {
+            try {
+              isReviewedSaved = localStorage.getItem(`curator_reviewed_${videoId}`) === "true";
+            } catch (_) {}
+          }
+          const isReviewedFromApi =
+            Boolean((apiVideo as any)?.isReviewed) ||
+            Boolean((apiVideo as any)?.isTranscriptReviewed) ||
+            Boolean(transcriptRes.status === "fulfilled" && (transcriptRes.value as any)?.isReviewed);
+
           const studioVideo = mapLearnerVideoToStudioVideo(
             apiVideo,
             realCues ?? [],
@@ -601,6 +613,10 @@ function CuratorStudioWorkspaceContent() {
             allCategories,
             allSeries
           );
+
+          if (isReviewedSaved || isReviewedFromApi) {
+            studioVideo.isTranscriptReviewed = true;
+          }
 
           setVideo(studioVideo);
           setCues(studioVideo.cues);
@@ -921,6 +937,10 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
+    if (video?.isTranscriptReviewed) {
+      showToast("🔒 Video đã được xác nhận kiểm định. Toàn bộ câu thoại đã được khóa chỉnh sửa!");
+      return;
+    }
     setStepEditingCue(cue);
     setStepEditingCueIndex(seq);
     setActiveStudioTab("edit-stepper");
@@ -1079,6 +1099,10 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleAddNewCue = () => {
+    if (video?.isTranscriptReviewed) {
+      showToast("🔒 Video đã được xác nhận kiểm định. Không thể thêm phân đoạn nữa!");
+      return;
+    }
     setCreateInsertAfterId(undefined);
     setCreateInsertAfterSequence(cues.length);
     setIsCreateSegmentOpen(true);
@@ -1252,9 +1276,16 @@ function CuratorStudioWorkspaceContent() {
       if (videoId !== "v1" && videoId !== "vid-01") {
         await videoApi.markTranscriptReviewed(videoId);
       }
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`curator_reviewed_${videoId}`, "true");
+        } catch (_) {}
+      }
       setVideo((prev) => (prev ? { ...prev, isTranscriptReviewed: true } : prev));
+      setStepEditingCue(null);
+      setActiveStudioTab("list");
       setIsConfirmReviewedModalOpen(false);
-      showToast("✓ Đã xác nhận kiểm định toàn bộ thông tin video và phụ đề thành công!");
+      showToast("✓ Đã xác nhận kiểm định toàn bộ thông tin video và phụ đề thành công! Toàn bộ câu thoại đã được khóa chỉnh sửa.");
     } catch (err: any) {
       console.error("Lỗi khi gọi PATCH /api/videos/{videoId}/transcript/is-reviewed:", err);
       const errMsg = err?.response?.data?.message || err?.message || "Không thể xác nhận kiểm định.";
@@ -2053,7 +2084,12 @@ function CuratorStudioWorkspaceContent() {
 
             <button
               type="button"
+              disabled={video?.isTranscriptReviewed}
               onClick={() => {
+                if (video?.isTranscriptReviewed) {
+                  showToast("🔒 Video đã được kiểm định. Không thể chỉnh sửa câu nữa!");
+                  return;
+                }
                 if (stepEditingCue) {
                   setActiveStudioTab("edit-stepper");
                 } else if (cues.length > 0) {
@@ -2062,10 +2098,14 @@ function CuratorStudioWorkspaceContent() {
                   handleStartStepEdit(targetCue, targetIdx > 0 ? targetIdx : 1);
                 }
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeStudioTab === "edit-stepper"
-                ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30"
-                : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40"
-                }`}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+                video?.isTranscriptReviewed
+                  ? "opacity-50 cursor-not-allowed text-slate-400"
+                  : activeStudioTab === "edit-stepper"
+                  ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30 cursor-pointer"
+                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40 cursor-pointer"
+              }`}
+              title={video?.isTranscriptReviewed ? "Đã kiểm định – Chức năng chỉnh sửa câu đã được khóa" : "Chỉnh sửa từng bước"}
             >
               <Edit3 className="w-3.5 h-3.5 text-[#5B8267]" />
               <span>Chỉnh sửa từng bước</span>
@@ -2108,8 +2148,9 @@ function CuratorStudioWorkspaceContent() {
                 speakerMenuCueId={speakerMenuCueId}
                 filterOnlyLearningUnits={filterOnlyLearningUnits}
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
-                isReadOnly={video?.status === "processing"}
+                isReadOnly={video?.status === "archived"}
                 isProcessing={video?.status === "processing"}
+                isReviewed={Boolean(video?.isTranscriptReviewed)}
                 videoStatus={video?.status}
                 onStartGenerateTranscript={handleStartGenerateTranscript}
                 onSeekTo={seekTo}
@@ -2127,6 +2168,10 @@ function CuratorStudioWorkspaceContent() {
                 onOpenPinOov={handleOpenPinOov}
                 onEditKuromojiCue={(cue, seq) => handleStartStepEdit(cue, seq)}
                 onInsertAfter={(cueId, seq) => {
+                  if (video?.isTranscriptReviewed) {
+                    showToast("🔒 Video đã được xác nhận kiểm định. Không thể thêm phân đoạn nữa!");
+                    return;
+                  }
                   setCreateInsertAfterId(cueId);
                   setCreateInsertAfterSequence(seq);
                   setIsCreateSegmentOpen(true);
@@ -2151,7 +2196,7 @@ function CuratorStudioWorkspaceContent() {
             </>
           ) : (
             /* ── Step-by-Step Editor (Workflow Stepper) without Popups ── */
-            stepEditingCue ? (
+            stepEditingCue && !video?.isTranscriptReviewed ? (
               <CueWorkflowStepper
                 videoId={videoId}
                 contentCategoryId={video?.contentCategoryId || video?.contentCategory?.id}
