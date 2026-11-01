@@ -7,15 +7,43 @@ import {
   PerformanceBarData,
 } from "@/services/admin-analytics-data";
 
-export function PerformanceOverviewChart() {
-  const [data] = useState<PerformanceBarData[]>(MOCK_PERFORMANCE_OVERVIEW_COLUMNS);
-  const [selectedMonth, setSelectedMonth] = useState<string>("Aug");
+export interface PerformanceOverviewChartProps {
+  monthlyData?: PerformanceBarData[];
+  isLoading?: boolean;
+}
+
+export function PerformanceOverviewChart({
+  monthlyData,
+  isLoading = false,
+}: PerformanceOverviewChartProps) {
+  const data = (monthlyData && monthlyData.length > 0)
+    ? monthlyData
+    : MOCK_PERFORMANCE_OVERVIEW_COLUMNS;
+
+  // Find default selected month (highlighted or last item)
+  const defaultSelected =
+    data.find((d) => d.isHighlight)?.month || data[data.length - 1]?.month || "Aug";
+
+  const [selectedMonth, setSelectedMonth] = useState<string>(defaultSelected);
   const [timeRange, setTimeRange] = useState<string>("Theo tháng");
   const [isRangeOpen, setIsRangeOpen] = useState<boolean>(false);
 
-  const activeItem = data.find((d) => d.month === selectedMonth) || data[3];
+  // Update selectedMonth if data changes and current selectedMonth is not in list
+  React.useEffect(() => {
+    if (!data.some((d) => d.month === selectedMonth)) {
+      const fallback =
+        data.find((d) => d.isHighlight)?.month || data[data.length - 1]?.month;
+      if (fallback) setSelectedMonth(fallback);
+    }
+  }, [data, selectedMonth]);
 
-  const yLabels = ["40k", "30k", "20k", "10k", "5k", "0k"];
+  const activeItem = data.find((d) => d.month === selectedMonth) || data[0];
+
+  // Dynamic max for clean relative scaling
+  const maxCapacity = Math.max(...data.map((d) => d.totalCapacity), 100);
+  const maxRevenue = Math.max(...data.map((d) => d.revenueValue), 100);
+
+  const yLabels = ["100%", "75%", "50%", "25%", "10%", "0%"];
 
   return (
     <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
@@ -84,9 +112,15 @@ export function PerformanceOverviewChart() {
           <div className="relative flex-1 grid grid-cols-8 gap-2 sm:gap-3 h-full items-end">
             {data.map((item) => {
               const isSelected = item.month === selectedMonth;
-              // Proportion calculation
-              const outerHeightPercent = Math.round((item.totalCapacity / 44000) * 85) + 15;
-              const innerHeightPercent = Math.round((item.revenueValue / 20000) * 55) + 20;
+              // Dynamic Proportion calculation
+              const outerHeightPercent = Math.min(
+                100,
+                Math.max(20, Math.round((item.totalCapacity / maxCapacity) * 80) + 15)
+              );
+              const innerHeightPercent = Math.min(
+                100,
+                Math.max(15, Math.round((item.revenueValue / maxRevenue) * 70) + 15)
+              );
 
               return (
                 <div

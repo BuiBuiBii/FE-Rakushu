@@ -1,31 +1,422 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { Receipt, ArrowRight } from "lucide-react";
+import { Receipt, ArrowRight, AlertCircle, RefreshCw } from "lucide-react";
 import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { AnalyticsKpiRow } from "@/components/admin/analytics/analytics-kpi-row";
 import { PerformanceOverviewChart } from "@/components/admin/analytics/performance-overview-chart";
 import { GrowthGaugeCard } from "@/components/admin/analytics/growth-gauge-card";
 import { RevenueByTierTable } from "@/components/admin/analytics/revenue-by-tier-table";
-import { MOCK_TIER_REVENUE_BREAKDOWN } from "@/services/admin-analytics-data";
+import { paymentApi } from "@/api/payment.api";
+import { subscriptionApi } from "@/api/subscription.api";
+import { adminApi } from "@/api/admin.api";
+import { planApi } from "@/api/plan.api";
+import { AdminPaymentItem } from "@/types/payment";
+import { SubscriptionItem } from "@/types/subscription-api";
+import { UserItemResponse } from "@/types/admin";
+import { PlanItem } from "@/types/plan";
+import {
+  PerformanceBarData,
+} from "@/services/admin-analytics-data";
+import { TierRevenueBreakdown } from "@/types/admin-analytics";
 
 export default function AdminDashboardPage() {
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Raw Data from backend
+  const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
+  const [users, setUsers] = useState<UserItemResponse[]>([]);
+  const [plans, setPlans] = useState<PlanItem[]>([]);
+
+  const isSuccessfulPayment = (status?: string) => {
+    const s = (status || "").toLowerCase();
+    return s === "completed" || s === "success" || s === "paid" || s === "successful";
+  };
+
+  // Fetch real data from all 4 primary sources
+  const fetchDashboardData = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const [paymentsRes, subsRes, usersRes, plansRes] = await Promise.allSettled([
+        paymentApi.getAllPayments({ pageSize: 100 }),
+        subscriptionApi.getAllSubscriptions({ pageSize: 100 }),
+        adminApi.getUsers({ pageSize: 100 }),
+        planApi.getPlans(true),
+      ]);
+
+      if (paymentsRes.status === "fulfilled") {
+        setPayments(paymentsRes.value?.items || []);
+      } else {
+        console.warn("Could not fetch real payments:", paymentsRes.reason);
+      }
+
+      if (subsRes.status === "fulfilled") {
+        setSubscriptions(subsRes.value?.items || []);
+      } else {
+        console.warn("Could not fetch real subscriptions:", subsRes.reason);
+      }
+
+      if (usersRes.status === "fulfilled") {
+        setUsers(usersRes.value?.items || []);
+      } else {
+        console.warn("Could not fetch real users:", usersRes.reason);
+      }
+
+      if (plansRes.status === "fulfilled") {
+        setPlans(plansRes.value || []);
+      } else {
+        console.warn("Could not fetch real plans:", plansRes.reason);
+      }
+    } catch (err: any) {
+      console.error("Dashboard data fetching error:", err);
+      setError("Không thể đồng bộ dữ liệu doanh thu thời gian thực. Đang hiển thị bản lưu gần nhất.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
+
+  // Calculations for Real Metrics
+  const now = useMemo(() => new Date(), []);
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
+
+  const prevMonthDate = useMemo(
+    () => new Date(currentYear, currentMonth - 1, 1),
+    [currentYear, currentMonth]
+  );
+  const prevYear = prevMonthDate.getFullYear();
+  const prevMonth = prevMonthDate.getMonth();
+
+  // 1. Successful payments list
+  const successfulPayments = useMemo(
+    () => payments.filter((p) => isSuccessfulPayment(p.status)),
+    [payments]
+  );
+
+  // Total Revenue of all time
+  const totalRevenue = useMemo(
+    () => successfulPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
+    [successfulPayments]
+  );
+
+  // This Month Payments & Revenue
+  const thisMonthPayments = useMemo(
+    () =>
+      successfulPayments.filter((p) => {
+        if (!p.createdAt) return false;
+        const d = new Date(p.createdAt);
+        return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
+      }),
+    [successfulPayments, currentYear, currentMonth]
+  );
+
+  const thisMonthRevenue = useMemo(
+    () => thisMonthPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
+    [thisMonthPayments]
+  );
+
+  // Last Month Payments & Revenue
+  const lastMonthPayments = useMemo(
+    () =>
+      successfulPayments.filter((p) => {
+        if (!p.createdAt) return false;
+        const d = new Date(p.createdAt);
+        return d.getFullYear() === prevYear && d.getMonth() === prevMonth;
+      }),
+    [successfulPayments, prevYear, prevMonth]
+  );
+
+  const lastMonthRevenue = useMemo(
+    () => lastMonthPayments.reduce((sum, p) => sum + (p.amount || 0), 0),
+    [lastMonthPayments]
+  );
+
+  // Revenue Change %
+  const revenueChange = useMemo(() => {
+    if (lastMonthRevenue > 0) {
+      return ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100;
+    }
+    return thisMonthRevenue > 0 ? 100 : 0;
+  }, [thisMonthRevenue, lastMonthRevenue]);
+
+  // 2. Subscriptions Metrics
+  const activeSubscriptions = useMemo(
+    () =>
+      subscriptions.filter(
+        (s) => (s.status || "").toLowerCase() === "active"
+      ),
+    [subscriptions]
+  );
+
+  const totalSubscribers = useMemo(() => {
+    if (activeSubscriptions.length > 0) return activeSubscriptions.length;
+    return successfulPayments.length;
+  }, [activeSubscriptions, successfulPayments]);
+
+  const thisMonthSubscribers = thisMonthPayments.length;
+  const lastMonthSubscribers = lastMonthPayments.length;
+  const subscribersChange = useMemo(() => {
+    if (lastMonthSubscribers > 0) {
+      return ((thisMonthSubscribers - lastMonthSubscribers) / lastMonthSubscribers) * 100;
+    }
+    return thisMonthSubscribers > 0 ? 100 : 0;
+  }, [thisMonthSubscribers, lastMonthSubscribers]);
+
+  // 3. New Learners Metrics
+  const newLearners = useMemo(() => {
+    const monthLearners = users.filter((u) => {
+      if (!u.createdAt) return false;
+      const d = new Date(u.createdAt);
+      return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
+    });
+    return monthLearners.length > 0 ? monthLearners.length : users.length;
+  }, [users, currentYear, currentMonth]);
+
+  const lastMonthLearners = useMemo(() => {
+    const prevLearners = users.filter((u) => {
+      if (!u.createdAt) return false;
+      const d = new Date(u.createdAt);
+      return d.getFullYear() === prevYear && d.getMonth() === prevMonth;
+    });
+    return prevLearners.length;
+  }, [users, prevYear, prevMonth]);
+
+  const learnersChange = useMemo(() => {
+    if (lastMonthLearners > 0) {
+      return ((newLearners - lastMonthLearners) / lastMonthLearners) * 100;
+    }
+    return newLearners > 0 ? 100 : 0;
+  }, [newLearners, lastMonthLearners]);
+
+  // 4. Performance Monthly Bar Chart (Last 8 months dynamically)
+  const monthlyChartData: PerformanceBarData[] = useMemo(() => {
+    const result: PerformanceBarData[] = [];
+    for (let i = 7; i >= 0; i--) {
+      const d = new Date(currentYear, currentMonth - i, 1);
+      const mNum = d.getMonth();
+      const yNum = d.getFullYear();
+      const monthLabel = `T${mNum + 1}`;
+
+      const mPayments = successfulPayments.filter((p) => {
+        if (!p.createdAt) return false;
+        const pDate = new Date(p.createdAt);
+        return pDate.getFullYear() === yNum && pDate.getMonth() === mNum;
+      });
+
+      const mRevenue = mPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+      const mSales = mPayments.length;
+
+      let revenueText = "0 ₫";
+      if (mRevenue >= 1_000_000) {
+        revenueText = `${(mRevenue / 1_000_000).toFixed(1)}M ₫`;
+      } else if (mRevenue > 0) {
+        revenueText = `${(mRevenue / 1_000).toFixed(0)}k ₫`;
+      }
+
+      result.push({
+        month: monthLabel,
+        totalCapacity: Math.max(mSales * 100, mRevenue / 1000, 1000),
+        salesVolume: mSales,
+        revenueText,
+        revenueValue: Math.max(mRevenue / 1000, 100),
+        isHighlight: i === 0,
+      });
+    }
+    return result;
+  }, [successfulPayments, currentYear, currentMonth]);
+
+  // 5. Growth Radial Gauge Props
+  const growthGaugeData = useMemo(() => {
+    const formattedRev =
+      totalRevenue >= 1_000_000
+        ? `${(totalRevenue / 1_000_000).toFixed(1)}M ₫`
+        : new Intl.NumberFormat("vi-VN").format(totalRevenue) + " ₫";
+
+    // Target calculation: e.g. based on this month revenue vs benchmark
+    const percentage = Math.min(
+      100,
+      Math.max(15, Math.round((thisMonthRevenue / Math.max(lastMonthRevenue * 1.2, 5000000)) * 100))
+    );
+
+    const signSales = subscribersChange >= 0 ? "+" : "";
+    const signRev = revenueChange >= 0 ? "+" : "";
+
+    return {
+      percentage: totalRevenue > 0 ? percentage : 0,
+      label: "Tăng trưởng doanh số",
+      totalSales: `${successfulPayments.length.toLocaleString("vi-VN")}`,
+      salesChange: `${signSales}${subscribersChange.toFixed(1)}%`,
+      totalRevenue: formattedRev,
+      revenueChange: `${signRev}${revenueChange.toFixed(1)}%`,
+    };
+  }, [
+    totalRevenue,
+    thisMonthRevenue,
+    lastMonthRevenue,
+    successfulPayments.length,
+    subscribersChange,
+    revenueChange,
+  ]);
+
+  // 6. Tier Revenue Breakdown Table
+  const tiersBreakdown: TierRevenueBreakdown[] = useMemo(() => {
+    if (plans.length === 0) {
+      return [];
+    }
+
+    return plans.map((plan) => {
+      const planPayments = successfulPayments.filter((p) => {
+        return (
+          p.planId === plan.id ||
+          p.plan?.id === plan.id ||
+          (p.plan?.code && p.plan.code.toLowerCase() === plan.code.toLowerCase())
+        );
+      });
+
+      const planRevenue = planPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+
+      const planSubs = subscriptions.filter((s) => {
+        return (
+          s.plan?.id === plan.id ||
+          (s.plan?.code && s.plan.code.toLowerCase() === plan.code.toLowerCase())
+        );
+      });
+
+      const activeSubsCount =
+        planSubs.filter((s) => (s.status || "").toLowerCase() === "active").length ||
+        planPayments.length;
+
+      const percentageOfTotal =
+        totalRevenue > 0 ? Math.round((planRevenue / totalRevenue) * 100) : 0;
+
+      const arpu =
+        activeSubsCount > 0
+          ? Math.round(planRevenue / activeSubsCount)
+          : plan.price || 0;
+
+      let badge: string | undefined = undefined;
+      const code = (plan.code || "").toUpperCase();
+      if (code === "PRO" || plan.name?.toLowerCase().includes("pro")) {
+        badge = "Phổ biến nhất";
+      } else if (code === "VIP" || plan.name?.toLowerCase().includes("vip")) {
+        badge = "Chuyên sâu";
+      } else if (code === "BASIC" || plan.name?.toLowerCase().includes("cơ bản")) {
+        badge = "Tiết kiệm";
+      }
+
+      return {
+        tierId: plan.id,
+        tierName: plan.name || plan.code || "Gói học",
+        badge,
+        activeSubscribers: activeSubsCount,
+        monthlyRevenue: planRevenue,
+        percentageOfTotal,
+        arpu,
+        renewalRate: 95,
+      };
+    });
+  }, [plans, successfulPayments, subscriptions, totalRevenue]);
+
+  // Export summary report CSV
+  const handleExportCsv = () => {
+    const headers = [
+      "Thời gian xuất",
+      "Tổng doanh thu toàn hệ thống",
+      "Doanh thu tháng này",
+      "Doanh thu tháng trước",
+      "Số đơn thành công",
+      "Học viên mới tháng này",
+    ];
+    const row = [
+      `"${new Date().toLocaleString("vi-VN")}"`,
+      `"${totalRevenue}"`,
+      `"${thisMonthRevenue}"`,
+      `"${lastMonthRevenue}"`,
+      `"${successfulPayments.length}"`,
+      `"${newLearners}"`,
+    ];
+    const csvContent =
+      "data:text/csv;charset=utf-8,\uFEFF" +
+      [headers.join(","), row.join(",")].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute(
+      "download",
+      `bao_cao_doanh_thu_rakushu_${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="space-y-6 pb-12 animate-fadeIn max-w-[1400px] mx-auto">
       {/* 1. Dashboard Header */}
-      <AnalyticsHeader />
+      <AnalyticsHeader
+        onRefresh={fetchDashboardData}
+        onExport={handleExportCsv}
+        isLoading={isLoading}
+      />
 
-      {/* 2. Top Metric KPI Cards */}
-      <AnalyticsKpiRow />
+      {/* Error alert notice if fetch fails */}
+      {error && (
+        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={fetchDashboardData}
+            className="font-semibold underline hover:text-amber-900 ml-2"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {/* 2. Top Metric KPI Cards with Real Data */}
+      <AnalyticsKpiRow
+        totalSubscribers={totalSubscribers}
+        subscribersChange={subscribersChange}
+        lastMonthSubscribers={lastMonthSubscribers}
+        newLearners={newLearners}
+        learnersChange={learnersChange}
+        lastMonthLearners={lastMonthLearners}
+        totalRevenue={totalRevenue}
+        revenueChange={revenueChange}
+        lastMonthRevenue={lastMonthRevenue}
+        isLoading={isLoading}
+      />
 
       {/* 3. Middle Section: Performance Bar Chart (2/3) + Target Growth Radial Gauge (1/3) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-8">
-          <PerformanceOverviewChart />
+          <PerformanceOverviewChart
+            monthlyData={monthlyChartData}
+            isLoading={isLoading}
+          />
         </div>
         <div className="lg:col-span-4">
-          <GrowthGaugeCard />
+          <GrowthGaugeCard
+            percentage={growthGaugeData.percentage}
+            label={growthGaugeData.label}
+            totalSales={growthGaugeData.totalSales}
+            salesChange={growthGaugeData.salesChange}
+            totalRevenue={growthGaugeData.totalRevenue}
+            revenueChange={growthGaugeData.revenueChange}
+            isLoading={isLoading}
+          />
         </div>
       </div>
 
@@ -40,7 +431,7 @@ export default function AdminDashboardPage() {
               Quản lý Lịch sử Thanh toán & Giao dịch VNPay
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Xem chi tiết toàn bộ hóa đơn của học viên, mã giao dịch VNPay và trạng thái kích hoạt gói học.
+              Xem chi tiết toàn bộ hóa đơn của học viên ({successfulPayments.length} đơn thành công), mã giao dịch VNPay và trạng thái kích hoạt gói học.
             </p>
           </div>
         </div>
@@ -54,8 +445,12 @@ export default function AdminDashboardPage() {
         </Link>
       </div>
 
-      {/* 5. Revenue by Tier Breakdown Table */}
-      <RevenueByTierTable tiersBreakdown={MOCK_TIER_REVENUE_BREAKDOWN} />
+      {/* 5. Revenue by Tier Breakdown Table with Real Plan Distribution */}
+      <RevenueByTierTable
+        tiersBreakdown={tiersBreakdown}
+        isLoading={isLoading}
+      />
     </div>
   );
 }
+
