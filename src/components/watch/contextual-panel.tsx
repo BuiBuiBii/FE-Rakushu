@@ -884,7 +884,7 @@ export function ContextualPanel({
                         </div>
 
                         <div className="flex items-center gap-1.5">
-                          {/* Nút Phát lại 1 lần với màu 🟠 Cam mật ong (#E8A33D) */}
+                          {/* Nút icon Phát lại 1 lần (Shadowing repeat) - Đã bỏ chữ 'Phát lại', giữ icon gọn gàng */}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -892,7 +892,7 @@ export function ContextualPanel({
                               handleReplayOnce(sub);
                             }}
                             className={cn(
-                              "flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold transition-all active:scale-95",
+                              "p-1 rounded text-[10px] font-bold transition-all active:scale-95",
                               isReplaying
                                 ? "bg-[#E8A33D] text-white shadow-xs animate-pulse"
                                 : "text-[#E8A33D] hover:bg-[#E8A33D]/10 border border-[#E8A33D]/30"
@@ -900,15 +900,7 @@ export function ContextualPanel({
                             title="Phát lại câu này 1 lần (Shadowing repeat)"
                           >
                             <RotateCcw className={cn("w-3 h-3", isReplaying && "animate-spin")} />
-                            <span>{isReplaying ? "Đang phát lại..." : "Phát lại ↺"}</span>
                           </button>
-
-                          {/* Badge Đang phát với màu 🟢 Xanh matcha (#5B8267) */}
-                          {isActive && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30 px-2 py-0.5 rounded-full">
-                              Đang phát
-                            </span>
-                          )}
                         </div>
                       </div>
 
@@ -963,7 +955,6 @@ export function ContextualPanel({
                               className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
                               title={`Xem chi tiết Đơn vị học tập: ${lu.expression} (${lu.meaning})`}
                             >
-                              <Sparkles className="w-2.5 h-2.5" />
                               <span className="font-japanese font-bold">{lu.expression}</span>
                               <span className="opacity-75">· {lu.meaning}</span>
                             </button>
