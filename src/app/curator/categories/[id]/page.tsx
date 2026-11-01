@@ -5,35 +5,19 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Tag,
-  Cpu,
   ArrowLeft,
   Check,
-  ChevronRight,
-  Home,
   Sparkles,
-  AlertCircle,
-  Sliders,
-  CheckCircle2,
-  Layers,
-  BookOpen,
-  Volume2,
-  Film,
-  Info,
   Save,
   Copy,
   Trash2,
-  Plus,
-  Edit2,
+  Film,
   ExternalLink,
-  RotateCcw,
-  Star,
+  AlertCircle,
+  Home,
+  ChevronRight,
 } from "lucide-react";
-import type {
-  AsrModelType,
-  TokenizerEngine,
-  SplitMode,
-  ProcessingPolicy,
-} from "@/types/curator";
+import type { ProcessingPolicy } from "@/types/curator";
 import {
   loadCategoriesFromStorage,
   saveCategoriesToStorage,
@@ -65,28 +49,6 @@ const ICON_PRESETS = [
   "🎬", "📺", "📹", "💼", "🏯", "🌸", "🎮", "📚", "🎙️", "🍜", "📻", "🍵", "🎌", "✈️",
 ];
 
-const PROMPT_PRESETS = [
-  {
-    label: "🎬 Anime & Seiyuu",
-    prompt: "アニメ、セリフ、声優、若者言葉、感情表現、日常会話",
-  },
-  {
-    label: "📺 Tin tức & Thời sự",
-    prompt: "NHKニュース、時事問題、標準語、公的発表、経済論説",
-  },
-  {
-    label: "📹 Vlog & Đời sống",
-    prompt: "日常会話、東京散策、グルメ、カジュアル、街歩き、口語",
-  },
-  {
-    label: "💼 Thương mại & Keigo",
-    prompt: "ビジネス敬語、商談、御社、謙譲語、尊敬語、丁寧語",
-  },
-  {
-    label: "🏯 Văn hóa truyền thống",
-    prompt: "茶道、歴史、伝統文化、古典、歌舞伎、日本文化",
-  },
-];
 
 const LINGUISTIC_DOMAINS = [
   { id: "casual", label: "Đời sống & Khẩu ngữ tự nhiên", desc: "Nói tắt, tiếng lóng, khẩu ngữ thân mật" },
@@ -114,21 +76,7 @@ export default function CategoryDetailPage() {
   const [linguisticDomain, setLinguisticDomain] = useState("media");
   const [policies, setPolicies] = useState<ProcessingPolicy[]>([]);
 
-  // ── Policy Management Inline State ──
-  const [isPolicyFormOpen, setIsPolicyFormOpen] = useState(false);
-  const [editingPolicyId, setEditingPolicyId] = useState<string | null>(null);
-  const [policyName, setPolicyName] = useState("");
-  const [modelType, setModelType] = useState<AsrModelType>("whisper-large-v3");
-  const [temperature, setTemperature] = useState(0.2);
-  const [initialPrompt, setInitialPrompt] = useState("");
-  const [noSpeechThreshold, setNoSpeechThreshold] = useState(0.1);
-  const [engine, setEngine] = useState<TokenizerEngine>("ginza-electra");
-  const [splitMode, setSplitMode] = useState<SplitMode>("C");
-  const [includeFurigana, setIncludeFurigana] = useState(true);
-  const [enableRomaji, setEnableRomaji] = useState(false);
-  const [slangSensitivity, setSlangSensitivity] = useState<"low" | "medium" | "high">("high");
-  const [targetProficiency, setTargetProficiency] = useState<"all" | "N5" | "N4" | "N3" | "N2" | "N1">("all");
-  const [isDefaultPolicy, setIsDefaultPolicy] = useState(false);
+
 
   // Feedback Toast & Copy Status
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -238,147 +186,7 @@ export default function CategoryDetailPage() {
     setTimeout(() => setCopiedSlug(false), 2000);
   };
 
-  // ── Policy CRUD ──
-  const handleOpenAddPolicy = () => {
-    setEditingPolicyId(null);
-    setPolicyName(`${nameVi} Pipeline Mới`);
-    setModelType("whisper-large-v3");
-    setTemperature(0.2);
-    setInitialPrompt("");
-    setNoSpeechThreshold(0.1);
-    setEngine("ginza-electra");
-    setSplitMode("C");
-    setIncludeFurigana(true);
-    setEnableRomaji(false);
-    setSlangSensitivity("high");
-    setTargetProficiency("all");
-    setIsDefaultPolicy(policies.length === 0);
-    setIsPolicyFormOpen(true);
-  };
 
-  const handleOpenEditPolicy = (p: ProcessingPolicy) => {
-    setEditingPolicyId(p.id);
-    setPolicyName(p.name);
-    setModelType(p.asrConfig.modelType);
-    setTemperature(p.asrConfig.temperature);
-    setInitialPrompt(p.asrConfig.initialPrompt || "");
-    setNoSpeechThreshold(p.asrConfig.noSpeechThreshold || 0.1);
-    setEngine(p.nlpConfig.engine);
-    setSplitMode(p.nlpConfig.splitMode);
-    setIncludeFurigana(p.nlpConfig.includeFurigana ?? true);
-    setEnableRomaji(p.nlpConfig.enableRomaji ?? false);
-    setSlangSensitivity(p.slangSensitivity || "high");
-    setTargetProficiency(p.targetProficiency || "all");
-    setIsDefaultPolicy(!!p.isDefault);
-    setIsPolicyFormOpen(true);
-  };
-
-  const handleSavePolicyItem = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!policyName.trim()) {
-      showToast("Vui lòng nhập tên đường ống chính sách.");
-      return;
-    }
-
-    if (editingPolicyId) {
-      // Update existing
-      setPolicies((prev) =>
-        prev.map((p) => {
-          if (p.id === editingPolicyId) {
-            return {
-              ...p,
-              name: policyName.trim(),
-              asrConfig: {
-                modelType,
-                temperature,
-                initialPrompt: initialPrompt.trim(),
-                noSpeechThreshold,
-                language: "ja",
-              },
-              nlpConfig: {
-                engine,
-                splitMode,
-                includeFurigana,
-                enableRomaji,
-              },
-              slangSensitivity,
-              targetProficiency,
-              isDefault: isDefaultPolicy,
-            };
-          }
-          if (isDefaultPolicy) {
-            return { ...p, isDefault: false };
-          }
-          return p;
-        })
-      );
-      showToast(`✓ Đã cập nhật chính sách「${policyName.trim()}」!`);
-    } else {
-      // Create new policy
-      const newPolicy: ProcessingPolicy = {
-        id: `p_${Date.now()}`,
-        name: policyName.trim(),
-        categoryId: category?.id || code,
-        asrConfig: {
-          modelType,
-          temperature,
-          initialPrompt: initialPrompt.trim(),
-          noSpeechThreshold,
-          language: "ja",
-        },
-        nlpConfig: {
-          engine,
-          splitMode,
-          includeFurigana,
-          enableRomaji,
-        },
-        slangSensitivity,
-        targetProficiency,
-        isDefault: isDefaultPolicy || policies.length === 0,
-        status: "active",
-      };
-
-      setPolicies((prev) => {
-        if (newPolicy.isDefault) {
-          return [newPolicy, ...prev.map((p) => ({ ...p, isDefault: false }))];
-        }
-        return [...prev, newPolicy];
-      });
-      showToast(`✨ Đã thêm chính sách mới「${policyName.trim()}」!`);
-    }
-
-    setIsPolicyFormOpen(false);
-    setEditingPolicyId(null);
-    setHasUnsavedChanges(true);
-  };
-
-  const handleDeletePolicyItem = (policyId: string) => {
-    if (policies.length <= 1) {
-      showToast("Thể loại phải có ít nhất 1 chính sách AI đang hoạt động.");
-      return;
-    }
-    const target = policies.find((p) => p.id === policyId);
-    setPolicies((prev) => {
-      const remaining = prev.filter((p) => p.id !== policyId);
-      if (target?.isDefault && remaining.length > 0) {
-        remaining[0].isDefault = true;
-      }
-      return remaining;
-    });
-    setHasUnsavedChanges(true);
-    showToast(`Đã xóa chính sách「${target?.name || policyId}」.`);
-  };
-
-  const handleSetDefaultPolicyItem = (policyId: string) => {
-    setPolicies((prev) =>
-      prev.map((p) => ({
-        ...p,
-        isDefault: p.id === policyId,
-      }))
-    );
-    setHasUnsavedChanges(true);
-    showToast("Đã đặt làm chính sách mặc định cho thể loại này!");
-  };
 
   // ── Save Master Category Changes (PUT /api/content-categories/{id}) ──
   const handleSaveCategory = async () => {
@@ -596,7 +404,7 @@ export default function CategoryDetailPage() {
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Quản lý định nghĩa tri thức và các đường ống AI Whisper / NLP phục vụ kiểm định video
+              Quản lý định nghĩa tri thức và thông tin nhận diện thể loại video
             </p>
           </div>
         </div>
@@ -633,16 +441,16 @@ export default function CategoryDetailPage() {
 
       {/* ── Main Two-Column Layout ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (8 Cols): Category Fields & AI Policies */}
+        {/* Left Column (8 Cols): Category Fields */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Card 1: Core Information */}
+          {/* Card: Core Information */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] p-5 sm:p-6 shadow-sm space-y-5">
             <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
                 <Tag className="w-4 h-4" />
               </div>
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                1. Thông tin cốt lõi &amp; Nhận diện thể loại
+                Thông tin cốt lõi &amp; Nhận diện thể loại
               </h2>
             </div>
 
@@ -813,276 +621,7 @@ export default function CategoryDetailPage() {
             </div>
           </div>
 
-          {/* Card 2: AI Processing Policies */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] p-5 sm:p-6 shadow-sm space-y-5">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3 flex-wrap">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                  <Cpu className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                    2. Đường ống xử lý AI (Processing Policies)
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Cấu hình mô hình ASR Whisper và Tokenizer GiNZA NLP dành riêng cho thể loại này
-                  </p>
-                </div>
-              </div>
 
-              {!isPolicyFormOpen && (
-                <button
-                  type="button"
-                  onClick={handleOpenAddPolicy}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs min-h-[36px]"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm chính sách AI</span>
-                </button>
-              )}
-            </div>
-
-            {/* List of Current Policies */}
-            <div className="space-y-3">
-              {policies.map((p, idx) => (
-                <div
-                  key={p.id}
-                  className={`p-4 rounded-xl border transition-all ${
-                    p.isDefault
-                      ? "border-[#5B8267]/50 bg-[#5B8267]/5 dark:bg-[#5B8267]/10"
-                      : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#111822]"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">
-                          #{idx + 1}. {p.name}
-                        </span>
-                        {p.isDefault && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267] text-white">
-                            <Star className="w-3 h-3 fill-current" />
-                            Mặc định
-                          </span>
-                        )}
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                          {p.asrConfig.modelType}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
-                          {p.nlpConfig.engine} (Mode {p.nlpConfig.splitMode})
-                        </span>
-                      </div>
-
-                      {p.asrConfig.initialPrompt && (
-                        <p className="text-[11px] font-japanese text-slate-600 dark:text-slate-400 bg-white/60 dark:bg-black/20 p-2 rounded-lg border border-slate-200/50 dark:border-slate-800">
-                          <strong>Prompt ASR:</strong> {p.asrConfig.initialPrompt}
-                        </p>
-                      )}
-
-                      <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap pt-1">
-                        <span>Độ nhạy từ lóng: <strong className="text-slate-700 dark:text-slate-300 uppercase">{p.slangSensitivity || "high"}</strong></span>
-                        <span>•</span>
-                        <span>Furigana: <strong>{p.nlpConfig.includeFurigana ? "Bật" : "Tắt"}</strong></span>
-                        <span>•</span>
-                        <span>Temperature: <strong>{p.asrConfig.temperature}</strong></span>
-                      </div>
-                    </div>
-
-                    {/* Policy Actions */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {!p.isDefault && (
-                        <button
-                          type="button"
-                          onClick={() => handleSetDefaultPolicyItem(p.id)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:text-[#5B8267] hover:border-[#5B8267] transition-colors cursor-pointer"
-                          title="Đặt làm chính sách mặc định"
-                        >
-                          Đặt mặc định
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditPolicy(p)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                        title="Chỉnh sửa chính sách này"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      {policies.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePolicyItem(p.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
-                          title="Xóa chính sách"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Inline Add / Edit Policy Form */}
-            {isPolicyFormOpen && (
-              <form
-                onSubmit={handleSavePolicyItem}
-                className="p-4 sm:p-5 rounded-2xl border border-indigo-500/30 bg-indigo-50/20 dark:bg-indigo-950/20 space-y-4 animate-in fade-in"
-              >
-                <div className="flex items-center justify-between border-b border-indigo-500/20 pb-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
-                    <Sliders className="w-3.5 h-3.5" />
-                    <span>{editingPolicyId ? "Chỉnh sửa chính sách AI" : "Thiết lập chính sách AI mới"}</span>
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setIsPolicyFormOpen(false)}
-                    className="text-xs text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                  >
-                    Đóng
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      Tên chính sách đường ống <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={policyName}
-                      onChange={(e) => setPolicyName(e.target.value)}
-                      placeholder="Ví dụ: High-Accuracy Whisper Large Pipeline"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      Mô hình ASR Speech-to-Text
-                    </label>
-                    <select
-                      value={modelType}
-                      onChange={(e) => setModelType(e.target.value as AsrModelType)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                    >
-                      <option value="whisper-large-v3">Whisper Large v3 (Độ chính xác cao nhất, 1550M)</option>
-                      <option value="whisper-medium">Whisper Medium (Cân bằng tốc độ &amp; hội thoại, 769M)</option>
-                      <option value="whisper-small">Whisper Small (Độ trễ thấp, 244M)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      Công cụ NLP Tokenizer
-                    </label>
-                    <select
-                      value={engine}
-                      onChange={(e) => setEngine(e.target.value as TokenizerEngine)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                    >
-                      <option value="ginza-electra">GiNZA NLP (spaCy + Transformers Electra)</option>
-                      <option value="sudachipy-c">SudachiPy (Multi-granularity Split Mode)</option>
-                      <option value="fugashi-unidic">Fugashi + UniDic (Nhanh, chuẩn phát âm)</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      Chế độ tách từ Sudachi (Split Mode)
-                    </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(["A", "B", "C"] as SplitMode[]).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setSplitMode(mode)}
-                          className={`py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                            splitMode === mode
-                              ? "bg-[#5B8267] text-white border-[#5B8267]"
-                              : "bg-white dark:bg-[#0e161e] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                          }`}
-                        >
-                          Mode {mode}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Prompt & Presets */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      Initial Prompt mồi ASR Whisper (Hướng dẫn ngữ cảnh)
-                    </label>
-                    <span className="text-[10px] text-slate-400">Tùy chọn</span>
-                  </div>
-                  <input
-                    type="text"
-                    value={initialPrompt}
-                    onChange={(e) => setInitialPrompt(e.target.value)}
-                    placeholder="Nhập từ vựng, bối cảnh tiếng Nhật..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] font-japanese text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                  />
-                  <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                    <span className="text-[10px] text-slate-400">Gợi ý nhanh:</span>
-                    {PROMPT_PRESETS.map((pr) => (
-                      <button
-                        key={pr.label}
-                        type="button"
-                        onClick={() => setInitialPrompt(pr.prompt)}
-                        className="px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors cursor-pointer"
-                      >
-                        {pr.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Toggles */}
-                <div className="flex items-center gap-4 flex-wrap pt-1 text-xs">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includeFurigana}
-                      onChange={(e) => setIncludeFurigana(e.target.checked)}
-                      className="rounded text-[#5B8267] focus:ring-[#5B8267]"
-                    />
-                    <span>Tự động sinh Furigana (HTML Ruby)</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isDefaultPolicy}
-                      onChange={(e) => setIsDefaultPolicy(e.target.checked)}
-                      className="rounded text-[#5B8267] focus:ring-[#5B8267]"
-                    />
-                    <span>Đặt làm chính sách mặc định</span>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-indigo-500/20">
-                  <button
-                    type="button"
-                    onClick={() => setIsPolicyFormOpen(false)}
-                    className="px-3.5 py-2 rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-bold hover:bg-[#4a6b54] shadow-xs"
-                  >
-                    Lưu chính sách này
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
         </div>
 
         {/* Right Column (4 Cols): Live Preview & Metadata Audit */}
@@ -1123,11 +662,8 @@ export default function CategoryDetailPage() {
                 >
                   #{code || "slug"}
                 </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                  {policies.length} pipeline
-                </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-                  {policies.find((p) => p.isDefault)?.asrConfig.modelType || "Whisper"}
+                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                  {status === "active" ? "Đang hoạt động" : "Bản nháp"}
                 </span>
               </div>
 
@@ -1154,10 +690,6 @@ export default function CategoryDetailPage() {
               <div className="flex items-center justify-between pt-2">
                 <span className="text-slate-500">Tổng số video liên kết:</span>
                 <span className="font-bold text-[#5B8267]">{category.totalVideosCount || 0} video</span>
-              </div>
-              <div className="flex items-center justify-between pt-2">
-                <span className="text-slate-500">Số chính sách AI đang chạy:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{policies.length} chính sách</span>
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-slate-500">Khởi tạo:</span>
