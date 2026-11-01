@@ -102,6 +102,66 @@ export async function batchGetVideoThumbnails(
 }
 
 /**
+ * Bảng dịch tiêu đề 15 bài học Anime/Business thực tế từ Backend Database sang tiếng Việt
+ */
+export const LESSON_TITLE_VI_MAP: Record<
+  string,
+  { lessonLabel: string; viTitle: string }
+> = {
+  "第1課": { lessonLabel: "Bài 1", viTitle: "Lời chào chuyến thăm đầu tiên" },
+  "第2課": { lessonLabel: "Bài 2", viTitle: "Họp Kick-off: Mục đích & tổng quan dự án" },
+  "第3課": { lessonLabel: "Bài 3", viTitle: "Họp Kick-off: Lịch trình & tiến độ" },
+  "第4課": { lessonLabel: "Bài 4", viTitle: "Họp Kick-off: Cơ cấu đội ngũ dự án" },
+  "第5課": { lessonLabel: "Bài 5", viTitle: "Lời chào ngày đầu làm việc On-site" },
+  "第6課": { lessonLabel: "Bài 6", viTitle: "Quy định công ty của khách hàng" },
+  "第7課": { lessonLabel: "Bài 7", viTitle: "Giải thích tài liệu yêu cầu (Spec)" },
+  "第8課": { lessonLabel: "Bài 8", viTitle: "Họp định kỳ: Báo cáo tiến độ phát triển" },
+  "第9課": { lessonLabel: "Bài 9", viTitle: "Họp định kỳ: Báo cáo vấn đề phát sinh" },
+  "第10課": { lessonLabel: "Bài 10", viTitle: "Họp định kỳ: Thảo luận & giải đáp Q&A" },
+  "第11課": { lessonLabel: "Bài 11", viTitle: "Họp định kỳ: Demo giới thiệu sản phẩm" },
+  "第12課": { lessonLabel: "Bài 12", viTitle: "Họp định kỳ: Trao đổi giải quyết vấn đề" },
+  "第13課": { lessonLabel: "Bài 13", viTitle: "Họp định kỳ: Bàn giao & Release Notes" },
+  "第14課": { lessonLabel: "Bài 14", viTitle: "Quản lý tiến độ UAT & hỗ trợ kiểm thử" },
+  "第15課": { lessonLabel: "Bài 15", viTitle: "Lời chào bế mạc kết thúc On-site" },
+};
+
+/**
+ * Định dạng tiêu đề Video rõ ràng, thân thiện cho người học tiếng Việt:
+ * Chuyển "第4課 キックオフミーティング..." thành "Bài 4: Họp Kick-off: Cơ cấu đội ngũ dự án (第4課)"
+ */
+export function formatVideoLessonTitle(rawTitle?: string): {
+  displayTitle: string;
+  jpLesson: string;
+} {
+  if (!rawTitle) {
+    return {
+      displayTitle: "Video bài học Rakushu",
+      jpLesson: "",
+    };
+  }
+
+  for (let i = 1; i <= 15; i++) {
+    const key = `第${i}課`;
+    if (rawTitle.includes(key)) {
+      const info = LESSON_TITLE_VI_MAP[key];
+      if (info) {
+        return {
+          displayTitle: `${info.lessonLabel}: ${info.viTitle}`,
+          jpLesson: key,
+        };
+      }
+    }
+  }
+
+  // Nếu tiêu đề dạng "Video bài học..." hoặc Anime
+  const cleanTitle = rawTitle.replace(/^第\d+課\s*/, "").trim();
+  return {
+    displayTitle: cleanTitle || rawTitle,
+    jpLesson: rawTitle.match(/第\d+課/)?.[0] || "",
+  };
+}
+
+/**
  * Bảng ánh xạ ngữ cảnh Video từ các bài học thực tế trong Backend Database
  * tương ứng với 20 từ vựng cốt lõi của Rakushu.
  */

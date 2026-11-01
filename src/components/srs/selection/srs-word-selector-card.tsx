@@ -12,6 +12,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
+import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 interface SrsWordSelectorCardProps {
   word: SavedSrsWord;
@@ -24,6 +25,13 @@ export const SrsWordSelectorCard: React.FC<SrsWordSelectorCardProps> = ({
   isSelected,
   onToggleSelect,
 }) => {
+  const hasDistinctReading = Boolean(
+    word.reading &&
+      word.reading.trim() !== "" &&
+      word.reading.trim() !== word.word.trim()
+  );
+  const lessonInfo = formatVideoLessonTitle(word.videoTitle);
+
   // Speech synthesis audio playback
   const handleSpeak = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -107,12 +115,11 @@ export const SrsWordSelectorCard: React.FC<SrsWordSelectorCardProps> = ({
             <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
               {word.word}
             </h3>
-            <span className="text-xs text-slate-400 font-medium">
-              ({word.reading})
-            </span>
-            <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
-              {word.romaji}
-            </span>
+            {hasDistinctReading && (
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium bg-slate-100 dark:bg-slate-800/80 px-1.5 py-0.5 rounded">
+                [{word.reading}]
+              </span>
+            )}
           </div>
 
           {/* Audio Pronounce Button */}
@@ -134,12 +141,16 @@ export const SrsWordSelectorCard: React.FC<SrsWordSelectorCardProps> = ({
       {/* Video Context Citation */}
       <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 gap-2">
         <div className="flex items-center gap-1.5 truncate">
-          <img
-            src={word.videoThumbnail}
-            alt=""
-            className="w-5 h-3.5 rounded object-cover shrink-0"
-          />
-          <span className="truncate">{word.videoTitle}</span>
+          {word.videoThumbnail ? (
+            <img
+              src={word.videoThumbnail}
+              alt=""
+              className="w-5 h-3.5 rounded object-cover shrink-0"
+            />
+          ) : (
+            <Video className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          )}
+          <span className="truncate">{lessonInfo.displayTitle}</span>
           <span className="font-mono text-[10px] text-slate-400 shrink-0">
             ({word.timestamp})
           </span>

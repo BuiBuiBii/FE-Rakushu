@@ -73,7 +73,9 @@ export const SrsModeSelectionStep: React.FC<SrsModeSelectionStepProps> = ({
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-2xs"
             >
               <span>{w.word}</span>
-              <span className="text-slate-400 text-[10px]">({w.romaji})</span>
+              {w.reading && w.reading.trim() !== w.word.trim() && (
+                <span className="text-slate-400 text-[10px]">({w.reading})</span>
+              )}
             </span>
           ))}
         </div>

@@ -166,17 +166,27 @@ function mapSrsCardToSavedWord(
   const cardLapses =
     "lapses" in card && typeof card.lapses === "number" ? card.lapses : 0;
   const hasLapsed = cardLapses > 0;
+  const cardReps =
+    typeof card.repetitions === "number"
+      ? card.repetitions
+      : (card as any).repetitionTimes ?? 0;
+  const cardInterval =
+    typeof card.intervalDays === "number"
+      ? card.intervalDays
+      : "status" in card && card.status === "Review"
+      ? 6
+      : 1;
 
   // Xác định trạng thái hạn ôn tập theo đúng chuẩn SM-2
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
   let dueText =
-    card.repetitions === 0
+    cardReps === 0
       ? hasLapsed
-        ? `Đang học (Cần củng cố • ${card.intervalDays || 1} ngày)`
+        ? `Đang học (Cần củng cố • ${cardInterval} ngày)`
         : "Từ mới lưu"
-      : card.repetitions < 3
-      ? `Đang học (${card.repetitions}/3 • ${card.intervalDays || 1} ngày)`
-      : `Ôn tập (${card.intervalDays} ngày)`;
+      : cardReps < 3
+      ? `Đang học (${cardReps}/3 • ${cardInterval} ngày)`
+      : `Ôn tập (${cardInterval} ngày)`;
 
   if (dueDate.getTime() < startOfToday) {
     dueStatus = "overdue";
@@ -185,21 +195,21 @@ function mapSrsCardToSavedWord(
   } else if (isDue || dueDate <= now) {
     dueStatus = "due_today";
     dueText =
-      card.repetitions === 0
+      cardReps === 0
         ? hasLapsed
           ? "Hôm nay (Cần củng cố)"
           : "Hôm nay (Từ mới)"
-        : card.repetitions < 3
-        ? `Hôm nay (Đang học ${card.repetitions}/3)`
+        : cardReps < 3
+        ? `Hôm nay (Đang học ${cardReps}/3)`
         : "Hôm nay (Ôn tập)";
-  } else if (card.repetitions >= 3) {
+  } else if (cardReps >= 3) {
     dueStatus = "solidified";
-    dueText = `Ôn tập (${card.intervalDays} ngày)`;
+    dueText = `Ôn tập (${cardInterval} ngày)`;
   }
 
   // Ước lượng retention score dựa trên trạng thái SM-2 chuẩn (repetitions, EF, lapses)
   const retentionScore = estimateRetentionScore({
-    repetitions: card.repetitions,
+    repetitions: cardReps,
     easinessFactor: cardEf,
     lapses: cardLapses,
   });
@@ -246,11 +256,11 @@ function mapSrsCardToSavedWord(
 
   const tags: string[] = [
     "SRS",
-    card.repetitions === 0 && !hasLapsed
+    cardReps === 0 && !hasLapsed
       ? "Chưa ôn lần nào"
-      : `Ôn ${card.repetitions} lần`,
+      : `Ôn ${cardReps} lần`,
   ];
-  if (hasLapsed && card.repetitions < 3) {
+  if (hasLapsed && cardReps < 3) {
     tags.push("Cần củng cố");
   }
 
@@ -271,9 +281,9 @@ function mapSrsCardToSavedWord(
       ? card.dueAt.slice(0, 10)
       : new Date().toISOString().slice(0, 10),
     sm2State: {
-      repetitions: card.repetitions,
+      repetitions: cardReps,
       easeFactor: cardEf,
-      intervalDays: card.intervalDays,
+      intervalDays: cardInterval,
       retentionScore: retentionScore,
       nextReviewDate: card.dueAt,
     },
@@ -2128,7 +2138,7 @@ export default function SrsUnifiedHubPage() {
                     <span className="col-span-4">
                       Từ vựng &amp; Phiên âm ({filteredWords.length})
                     </span>
-                    <span className="col-span-3 text-center">
+                    <span className="col-span-3 text-left pl-3">
                       Nguồn trích dẫn Video
                     </span>
                     <div className="col-span-2 flex items-center justify-center">
