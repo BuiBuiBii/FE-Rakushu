@@ -1226,7 +1226,6 @@ function CreateContentKnowledgeCollectionModal({
     preselectedCategoryId || (availableCategories[0]?.id ?? "")
   );
   const [knowledgeCollectionId, setKnowledgeCollectionId] = useState<string>("");
-  const [isManualInput, setIsManualInput] = useState<boolean>(false);
   const [priority, setPriority] = useState<number>(1);
 
   // Status & error handling
@@ -1443,7 +1442,7 @@ function CreateContentKnowledgeCollectionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
       <div
         className="w-full max-w-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
@@ -1476,22 +1475,6 @@ function CreateContentKnowledgeCollectionModal({
 
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 text-xs">
-          {/* Card Quy tắc hệ thống (Clean & Friendly) */}
-          <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/40 text-emerald-900 dark:text-emerald-200 space-y-1.5">
-            <div className="flex items-center gap-2 font-semibold text-xs text-emerald-800 dark:text-emerald-300">
-              <Sparkles className="w-4 h-4 text-[#5B8267] shrink-0" />
-              <span>Quy tắc gắn bộ sưu tập</span>
-            </div>
-            <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 pl-5 list-disc">
-              <li>
-                Bộ sưu tập sau khi gắn sẽ ở trạng thái <strong>Tạm ngưng</strong> (bạn có thể kích hoạt sau khi cấu hình hoàn tất).
-              </li>
-              <li>
-                Thứ tự hiển thị được tự động tiếp nối theo thứ tự hiện có của danh mục để đảm bảo tính liên tục.
-              </li>
-            </ul>
-          </div>
-
           {/* Error Banner */}
           {formError && (
             <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 flex items-start gap-2.5">
@@ -1556,138 +1539,76 @@ function CreateContentKnowledgeCollectionModal({
                   </span>
                 )}
               </div>
-
-              {combinedCollections.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!isManualInput) {
-                      setIsManualInput(true);
-                      setKnowledgeCollectionId("");
-                    } else {
-                      setIsManualInput(false);
-                      setKnowledgeCollectionId(combinedCollections[0]?.id ?? "");
-                    }
-                  }}
-                  className="text-[11px] text-[#5B8267] hover:underline font-medium cursor-pointer"
-                >
-                  {isManualInput ? "← Chọn từ danh sách có sẵn" : "+ Nhập mã bộ sưu tập thủ công"}
-                </button>
-              )}
             </div>
 
-            {!isManualInput && combinedCollections.length > 0 ? (
-              <div className="space-y-2.5">
-                {/* Search box if there are more than 4 collections */}
-                {combinedCollections.length > 4 && (
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={collectionSearchFilter}
-                      onChange={(e) => setCollectionSearchFilter(e.target.value)}
-                      placeholder="Tìm nhanh bộ sưu tập theo tên hoặc mã..."
-                      className="w-full pl-8 pr-7 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] h-8"
-                    />
-                    {collectionSearchFilter && (
-                      <button
-                        type="button"
-                        onClick={() => setCollectionSearchFilter("")}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Dropdown with all collections */}
-                <select
-                  value={knowledgeCollectionId}
-                  onChange={(e) => setKnowledgeCollectionId(e.target.value)}
-                  disabled={isSubmitting || isLoadingCollections}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10 cursor-pointer disabled:opacity-60"
-                >
-                  <option value="">-- Chọn bộ sưu tập tri thức --</option>
-                  {filteredCollections.map((col) => (
-                    <option key={col.id} value={col.id}>
-                      {col.name} {col.code ? `(${col.code})` : ""} • [
-                      {translateCollectionType(col.type)}]
-                    </option>
-                  ))}
-                </select>
-
-                {/* Quick selectable chips showing top collections */}
-                <div className="space-y-1">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Chọn nhanh:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
-                    {filteredCollections.slice(0, 10).map((col) => {
-                      const isSelected = knowledgeCollectionId === col.id;
-                      return (
-                        <button
-                          key={col.id}
-                          type="button"
-                          onClick={() => setKnowledgeCollectionId(col.id)}
-                          className={cn(
-                            "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5",
-                            isSelected
-                              ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
-                              : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#5B8267]/60"
-                          )}
-                        >
-                          <BookOpen className="w-3 h-3 shrink-0" />
-                          <span className="truncate max-w-[180px]">{col.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-1.5">
+            <div className="space-y-2.5">
+              {/* Search box if there are more than 4 collections */}
+              {combinedCollections.length > 4 && (
                 <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
-                    value={knowledgeCollectionId}
-                    onChange={(e) => setKnowledgeCollectionId(e.target.value)}
-                    placeholder="Dán hoặc nhập mã bộ sưu tập..."
-                    disabled={isSubmitting}
-                    className="w-full pl-3 pr-24 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10"
+                    value={collectionSearchFilter}
+                    onChange={(e) => setCollectionSearchFilter(e.target.value)}
+                    placeholder="Tìm nhanh bộ sưu tập theo tên hoặc mã..."
+                    className="w-full pl-8 pr-7 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] h-8"
                   />
-                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                    {knowledgeCollectionId && (
-                      <button
-                        type="button"
-                        onClick={() => setKnowledgeCollectionId("")}
-                        className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                        title="Xóa trắng mã"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                  {collectionSearchFilter && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        try {
-                          const text = await navigator.clipboard.readText();
-                          if (text) setKnowledgeCollectionId(text.trim());
-                        } catch {
-                          // ignore clipboard permission error
-                        }
-                      }}
-                      className="px-2 py-1 rounded-md bg-slate-200 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      onClick={() => setCollectionSearchFilter("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     >
-                      Dán
+                      <X className="w-3 h-3" />
                     </button>
-                  </div>
+                  )}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Dán hoặc nhập mã bộ sưu tập tương ứng.
-                </p>
+              )}
+
+              {/* Dropdown with all collections */}
+              <select
+                value={knowledgeCollectionId}
+                onChange={(e) => setKnowledgeCollectionId(e.target.value)}
+                disabled={isSubmitting || isLoadingCollections}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#5B8267] h-10 cursor-pointer disabled:opacity-60"
+              >
+                <option value="">-- Chọn bộ sưu tập tri thức --</option>
+                {filteredCollections.map((col) => (
+                  <option key={col.id} value={col.id}>
+                    {col.name} {col.code ? `(${col.code})` : ""} • [
+                    {translateCollectionType(col.type)}]
+                  </option>
+                ))}
+              </select>
+
+              {/* Quick selectable chips showing top collections */}
+              <div className="space-y-1">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Chọn nhanh:
+                </span>
+                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+                  {filteredCollections.slice(0, 10).map((col) => {
+                    const isSelected = knowledgeCollectionId === col.id;
+                    return (
+                      <button
+                        key={col.id}
+                        type="button"
+                        onClick={() => setKnowledgeCollectionId(col.id)}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5",
+                          isSelected
+                            ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
+                            : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#5B8267]/60"
+                        )}
+                      >
+                        <BookOpen className="w-3 h-3 shrink-0" />
+                        <span className="truncate max-w-[180px]">{col.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            )}
+            </div>
           </div>
 
           {/* 3. Thứ tự ưu tiên */}
@@ -1848,7 +1769,7 @@ function UpdateContentKnowledgeCollectionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
       <div
         className="w-full max-w-lg bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}

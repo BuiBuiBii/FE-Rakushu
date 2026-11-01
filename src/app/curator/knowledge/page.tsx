@@ -65,10 +65,11 @@ const TAB_CONFIG: {
   id: KnowledgeTab;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  hidden?: boolean;
 }[] = [
-    { id: "oov", label: "Duyệt từ mới & Slang (OOV)", icon: Layers },
-    { id: "dictionary", label: "Kho từ điển", icon: BookOpen },
-  ];
+  { id: "oov", label: "Duyệt từ mới & Slang (OOV)", icon: Layers, hidden: true },
+  { id: "dictionary", label: "Kho từ điển", icon: BookOpen },
+];
 
 // ─── Main content (needs useSearchParams → must be inside Suspense) ───────────
 
@@ -93,7 +94,7 @@ function KnowledgeContent() {
   const [activeTab, setActiveTab] = useState<KnowledgeTab>(
     tabParam && ["oov", "dictionary"].includes(tabParam)
       ? (tabParam as KnowledgeTab)
-      : "oov"
+      : "dictionary"
   );
 
   // Live OOV pending count (updated by OovTabContent via callback)
@@ -120,9 +121,9 @@ function KnowledgeContent() {
   // Fallback if invalid tabParam
   useEffect(() => {
     if (tabParam && !["oov", "dictionary", "reports"].includes(tabParam)) {
-      setActiveTab("oov");
+      setActiveTab("dictionary");
       const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
-      params.set("tab", "oov");
+      params.set("tab", "dictionary");
       router.replace(`${pathname}?${params.toString()}`);
     }
   }, [tabParam, searchParams, pathname, router]);
@@ -157,7 +158,7 @@ function KnowledgeContent() {
   }, [activeTab]);
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto space-y-5 text-slate-800 dark:text-slate-100">
+    <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-12">
 
       {/* ── Outer Navigation, Header, Tabs & KPIs (Tự động ẩn hoàn toàn khi Curator vào Studio duyệt từ) ── */}
       {(!isOovStudioActive || activeTab !== "oov") && (
@@ -194,14 +195,14 @@ function KnowledgeContent() {
                 </span>
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Duyệt từ mới OOV, từ lóng Gen Z và quản lý kho từ điển cho hệ thống
+                Quản lý kho từ điển và bộ sưu tập tri thức cho hệ thống
               </p>
             </div>
           </div>
 
           {/* ── Tab switcher ── */}
           <div className="flex border-b border-slate-200 dark:border-slate-800 gap-4 sm:gap-6 overflow-x-auto">
-            {TAB_CONFIG.map((tab) => {
+            {TAB_CONFIG.filter((tab) => !tab.hidden).map((tab) => {
               const Icon = tab.icon;
               const badgeCount =
                 tab.id === "oov"
