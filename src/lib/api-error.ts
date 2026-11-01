@@ -101,6 +101,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   // Ngân hàng Đề thi (BANK_QUESTION)
   "BANK_QUESTION.NOT_FOUND": "Không tìm thấy câu hỏi trong ngân hàng đề thi.",
   "BANK_QUESTION.ALREADY_EXISTS": "Câu hỏi này đã tồn tại trong ngân hàng đề thi.",
+  "BANK_QUESTION.CHOICE_NOT_FOUND": "Không tìm thấy phương án lựa chọn (Choice ID) tương ứng trong danh sách đáp án của câu hỏi.",
+  "BANK_QUESTION.INVALID_DIFFICULTY": "Độ khó của câu hỏi không hợp lệ (chỉ chấp nhận Easy, Medium hoặc Hard).",
   "BANK_QUESTION.INVALID_CHOICES": "Danh sách các lựa chọn đáp án không hợp lệ.",
   "BANK_QUESTION.INVALID_CORRECT_CHOICE": "Đáp án đúng phải nằm trong danh sách các lựa chọn đã khai báo.",
   "BANK_QUESTION.MEANING_NOT_FOUND": "Không tìm thấy nghĩa từ vựng liên kết với câu hỏi ngân hàng.",

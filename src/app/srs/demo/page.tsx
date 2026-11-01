@@ -1164,13 +1164,13 @@ export default function SrsApiInteractivePlaygroundPage() {
 
             <button
               type="button"
-              onClick={() => testSimulateError("SAVED_ITEM.ALREADY_EXISTS")}
+              onClick={() => testSimulateError("SAVED_ITEM.DUPLICATE_MEANING")}
               className="flex items-start gap-2.5 p-3 rounded-xl border border-sky-200 bg-sky-50/50 hover:bg-sky-100/60 text-left transition cursor-pointer"
             >
               <BookOpen className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
               <div>
-                <div className="text-xs font-bold text-sky-900">409 SAVED_ITEM.ALREADY_EXISTS</div>
-                <div className="text-[11px] text-sky-700">Từ vựng đã có trong Sổ tay</div>
+                <div className="text-xs font-bold text-sky-900">409 SAVED_ITEM.DUPLICATE_MEANING</div>
+                <div className="text-[11px] text-sky-700">Nghĩa từ vựng đã có trong Sổ tay</div>
               </div>
             </button>
 
@@ -1207,6 +1207,42 @@ export default function SrsApiInteractivePlaygroundPage() {
               <div>
                 <div className="text-xs font-bold text-rose-900">400 FLASHCARD_SESSION.EXPIRED</div>
                 <div className="text-[11px] text-rose-700">Phiên Flashcard quá hạn 60 phút</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("FLASHCARD_SESSION.INCOMPLETE_RATINGS")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-orange-200 bg-orange-50/50 hover:bg-orange-100/60 text-left transition cursor-pointer"
+            >
+              <AlertCircle className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-orange-900">400 INCOMPLETE_RATINGS</div>
+                <div className="text-[11px] text-orange-700">Chưa đánh giá đủ 100% thẻ trong phiên</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("BANK_QUESTION.CHOICE_NOT_FOUND")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-purple-200 bg-purple-50/50 hover:bg-purple-100/60 text-left transition cursor-pointer"
+            >
+              <HelpCircle className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-purple-900">400 CHOICE_NOT_FOUND</div>
+                <div className="text-[11px] text-purple-700">Không tìm thấy Choice ID ngân hàng đề</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("BANK_QUESTION.INVALID_DIFFICULTY")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100/60 text-left transition cursor-pointer"
+            >
+              <Layers className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-indigo-900">400 INVALID_DIFFICULTY</div>
+                <div className="text-[11px] text-indigo-700">Độ khó không hợp lệ (Easy/Medium/Hard)</div>
               </div>
             </button>
 
