@@ -373,6 +373,8 @@ export interface ContentCategory {
   nameJa: string;
   nameVi: string;
   description?: string;
+  /** Display order priority, 0 is highest */
+  displayOrder?: number;
   /** Hex or CSS color for badge */
   badgeColor: string;
   /** Icon name or URL */

@@ -73,6 +73,7 @@ export default function CategoryDetailPage() {
   const [badgeColor, setBadgeColor] = useState("#5B8267");
   const [icon, setIcon] = useState("🎬");
   const [status, setStatus] = useState<"active" | "draft">("active");
+  const [displayOrder, setDisplayOrder] = useState<number>(0);
   const [linguisticDomain, setLinguisticDomain] = useState("media");
   const [policies, setPolicies] = useState<ProcessingPolicy[]>([]);
 
@@ -112,6 +113,7 @@ export default function CategoryDetailPage() {
           setBadgeColor(merged.badgeColor || "#5B8267");
           setIcon(merged.icon || "🎬");
           setStatus(merged.status || "active");
+          setDisplayOrder(merged.displayOrder ?? 0);
           setPolicies(merged.policies || []);
           if (merged.code === "news") setLinguisticDomain("formal");
           else if (merged.code === "business") setLinguisticDomain("business");
@@ -135,6 +137,7 @@ export default function CategoryDetailPage() {
             setBadgeColor(merged.badgeColor || "#5B8267");
             setIcon(merged.icon || "🎬");
             setStatus(merged.status || "active");
+            setDisplayOrder(merged.displayOrder ?? 0);
             setPolicies(merged.policies || []);
             if (merged.code === "news") setLinguisticDomain("formal");
             else if (merged.code === "business") setLinguisticDomain("business");
@@ -159,6 +162,7 @@ export default function CategoryDetailPage() {
           setBadgeColor(localFound.badgeColor || "#5B8267");
           setIcon(localFound.icon || "🎬");
           setStatus(localFound.status || "active");
+          setDisplayOrder(localFound.displayOrder ?? 0);
           setPolicies(localFound.policies || []);
           if (localFound.code === "news") setLinguisticDomain("formal");
           else if (localFound.code === "business") setLinguisticDomain("business");
@@ -195,7 +199,7 @@ export default function CategoryDetailPage() {
     const payload: UpdateContentCategoryRequest = {
       name: nameVi.trim(),
       japaneseName: nameJa.trim(),
-      displayOrder: 0,
+      displayOrder: Number(displayOrder) || 0,
       themeColor: badgeColor,
       isActive: status === "active",
       description: description.trim(),
@@ -221,6 +225,7 @@ export default function CategoryDetailPage() {
         nameJa: nameJa.trim(),
         nameVi: nameVi.trim(),
         description: description.trim(),
+        displayOrder: Number(displayOrder) || 0,
         badgeColor,
         icon,
         status,
@@ -241,6 +246,7 @@ export default function CategoryDetailPage() {
         nameJa: nameJa.trim(),
         nameVi: nameVi.trim(),
         description: description.trim(),
+        displayOrder: Number(displayOrder) || 0,
         badgeColor,
         icon,
         status,
@@ -489,8 +495,8 @@ export default function CategoryDetailPage() {
               </div>
             </div>
 
-            {/* Slug & Status */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Slug, Display Order & Status */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Mã định danh Slug (Code) <span className="text-red-500">*</span>
@@ -509,6 +515,26 @@ export default function CategoryDetailPage() {
 
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Thứ tự hiển thị (Display Order)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={displayOrder}
+                  onChange={(e) => {
+                    setDisplayOrder(parseInt(e.target.value) || 0);
+                    setHasUnsavedChanges(true);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                  placeholder="0"
+                />
+                <span className="text-[10px] text-slate-400 block">
+                  0 là ưu tiên cao nhất
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Trạng thái triển khai
                 </label>
                 <select
@@ -519,7 +545,7 @@ export default function CategoryDetailPage() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
                 >
-                  <option value="active">Đang hoạt động (Khả dụng cho học viên &amp; Curator)</option>
+                  <option value="active">Đang hoạt động (Khả dụng)</option>
                   <option value="draft">Bản nháp (Nội bộ kiểm định)</option>
                 </select>
               </div>
@@ -665,6 +691,9 @@ export default function CategoryDetailPage() {
                 <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                   {status === "active" ? "Đang hoạt động" : "Bản nháp"}
                 </span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                  Thứ tự: #{displayOrder}
+                </span>
               </div>
 
               {description && (
@@ -686,6 +715,10 @@ export default function CategoryDetailPage() {
               <div className="flex items-center justify-between pt-1">
                 <span className="text-slate-500">Mã ID hệ thống:</span>
                 <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{category.id}</span>
+              </div>
+              <div className="flex items-center justify-between pt-2">
+                <span className="text-slate-500">Thứ tự hiển thị:</span>
+                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">#{displayOrder}</span>
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-slate-500">Tổng số video liên kết:</span>

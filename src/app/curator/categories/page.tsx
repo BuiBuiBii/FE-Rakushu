@@ -223,7 +223,7 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
           {/* OVERVIEW & RICH DESCRIPTION */}
           <div className="space-y-6 animate-in fade-in duration-150">
             {/* Executive Metrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
               <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/40 transition-colors">
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
                   Video đã nạp
@@ -234,41 +234,53 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
                   </span>
                   <span className="text-[11px] text-slate-400">bài học</span>
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-1">Đang phân phối trên nền tảng</span>
+                <span className="text-[10px] text-slate-400 block mt-1">Đang phân phối</span>
               </div>
 
-                <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
-                    Màu nhận diện
-                  </span>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span
-                      className="w-5 h-5 rounded-lg border border-black/10 shrink-0 shadow-xs"
-                      style={{ backgroundColor: category.badgeColor }}
-                    />
-                    <span className="text-sm font-mono font-bold text-slate-800 dark:text-slate-100 uppercase">
-                      {category.badgeColor}
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-slate-400 block mt-1">Mã màu hiển thị giao diện</span>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
-                    Cập nhật gần nhất
-                  </span>
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1">
-                    {new Date(category.updatedAt).toLocaleDateString("vi-VN", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      year: "numeric",
-                    })}
-                  </div>
-                  <span className="text-[10px] text-slate-400 block mt-1">
-                    Tạo: {new Date(category.createdAt).toLocaleDateString("vi-VN")}
+              <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/40 transition-colors">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
+                  Thứ tự hiển thị
+                </span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-black font-mono text-purple-600 dark:text-purple-400">
+                    #{category.displayOrder ?? 0}
                   </span>
                 </div>
+                <span className="text-[10px] text-slate-400 block mt-1">0 là ưu tiên cao nhất</span>
               </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
+                  Màu nhận diện
+                </span>
+                <div className="flex items-center gap-2 mt-1">
+                  <span
+                    className="w-5 h-5 rounded-lg border border-black/10 shrink-0 shadow-xs"
+                    style={{ backgroundColor: category.badgeColor }}
+                  />
+                  <span className="text-sm font-mono font-bold text-slate-800 dark:text-slate-100 uppercase">
+                    {category.badgeColor}
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-400 block mt-1">Mã màu hiển thị</span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
+                  Cập nhật gần nhất
+                </span>
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1">
+                  {new Date(category.updatedAt).toLocaleDateString("vi-VN", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  })}
+                </div>
+                <span className="text-[10px] text-slate-400 block mt-1">
+                  Tạo: {new Date(category.createdAt).toLocaleDateString("vi-VN")}
+                </span>
+              </div>
+            </div>
 
               {/* Rich Description Section */}
               <div className="space-y-2">
@@ -359,14 +371,19 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
               <div className="p-4 rounded-xl bg-slate-100/70 dark:bg-[#111a22] border border-slate-200/70 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3 text-xs text-slate-500">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
-                  <span>Slug định tuyến:</span>
+                  <span>Slug:</span>
                   <strong className="text-slate-800 dark:text-slate-200 font-mono text-[11px] bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                    /video_library?category={category.code}
+                    #{category.code}
                   </strong>
+                  <span className="text-slate-400">•</span>
+                  <span>Thứ tự hiển thị:</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                    #{category.displayOrder ?? 0}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Khởi tạo lúc: {new Date(category.createdAt).toLocaleString("vi-VN")}</span>
+                  <span>Khởi tạo: {new Date(category.createdAt).toLocaleString("vi-VN")}</span>
                 </div>
               </div>
             </div>
@@ -440,6 +457,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   const [badgeColor, setBadgeColor] = useState("#5B8267");
   const [icon, setIcon] = useState("🎬");
   const [status, setStatus] = useState<"active" | "draft">("active");
+  const [displayOrder, setDisplayOrder] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Synchronize state when category changes
@@ -452,6 +470,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       setBadgeColor(category.badgeColor || "#5B8267");
       setIcon(category.icon || "🎬");
       setStatus(category.status || "active");
+      setDisplayOrder(category.displayOrder ?? 0);
       setErrorMsg(null);
     }
   }, [category]);
@@ -502,6 +521,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       nameJa: nameJa.trim(),
       nameVi: nameVi.trim(),
       description: description.trim(),
+      displayOrder: Number(displayOrder) || 0,
       badgeColor,
       icon: icon.trim() || "🎬",
       status,
@@ -642,7 +662,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                         Mã định danh Slug (URL) <span className="text-red-500">*</span>
@@ -661,6 +681,23 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                       </div>
                       <span className="text-[10px] text-slate-400 mt-1 block font-mono truncate">
                         Định tuyến: /video_library?category={code || "slug"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Thứ tự hiển thị (Order)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={displayOrder}
+                        onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 0)}
+                        placeholder="0"
+                        className="w-full px-3.5 py-2 text-xs font-mono font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121920] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] transition-all"
+                      />
+                      <span className="text-[10px] text-slate-400 mt-1 block">
+                        0 là ưu tiên cao nhất
                       </span>
                     </div>
 
@@ -695,7 +732,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                         </button>
                       </div>
                       <span className="text-[10px] text-slate-400 mt-1 block">
-                        {status === "active" ? "✓ Hiển thị công khai trong Thư viện Video" : "⚠️ Tạm ẩn khỏi bộ lọc học viên"}
+                        {status === "active" ? "✓ Hiển thị công khai" : "⚠️ Tạm ẩn bộ lọc"}
                       </span>
                     </div>
                   </div>
@@ -1343,7 +1380,7 @@ function CategoriesContent() {
       await contentCategoryApi.update(editingCategory.id, {
         name: data.nameVi || editingCategory.nameVi,
         japaneseName: data.nameJa || editingCategory.nameJa,
-        displayOrder: 0,
+        displayOrder: Number(data.displayOrder ?? editingCategory.displayOrder ?? 0),
         themeColor: data.badgeColor || editingCategory.badgeColor,
         isActive: data.status === "active",
         description: data.description ?? editingCategory.description ?? "",
