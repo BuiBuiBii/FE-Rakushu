@@ -13,6 +13,7 @@ import {
   VolumeX,
   Volume1,
   Languages,
+  Flag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +52,7 @@ interface VideoPlayerProps {
   videoRef?: any;
   showTranslation?: boolean;
   onToggleTranslation?: () => void;
+  onReportVideo?: () => void;
 }
 
 export function VideoPlayer({
@@ -69,6 +71,7 @@ export function VideoPlayer({
   videoRef: externalVideoRef,
   showTranslation = true,
   onToggleTranslation,
+  onReportVideo,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -442,6 +445,21 @@ export function VideoPlayer({
               >
                 {playbackSpeed}
               </button>
+
+              {/* Report Issue Flag Button */}
+              {onReportVideo && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onReportVideo();
+                  }}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/90 hover:text-rose-400 transition-colors cursor-pointer"
+                  title="Báo cáo sự cố hoặc lỗi phụ đề video"
+                >
+                  <Flag className="w-4 h-4" />
+                </button>
+              )}
 
               {/* Fullscreen Button */}
               <button
