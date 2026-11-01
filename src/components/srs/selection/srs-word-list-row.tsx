@@ -138,15 +138,19 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
           className="group/clip flex items-center gap-2 max-w-full p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
           title="Bấm để xem nhanh trích đoạn video chứa từ này"
         >
-          <div className="relative w-8 h-6 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs group-hover/clip:ring-2 group-hover/clip:ring-[#5B8267]/50">
-            <img
-              src={word.videoThumbnail}
-              alt=""
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                (e.target as HTMLElement).style.display = "none";
-              }}
-            />
+          <div className="relative w-8 h-6 rounded overflow-hidden bg-slate-200 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs group-hover/clip:ring-2 group-hover/clip:ring-[#5B8267]/50">
+            {word.videoThumbnail ? (
+              <img
+                src={word.videoThumbnail}
+                alt=""
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = "none";
+                }}
+              />
+            ) : (
+              <Video className="w-3.5 h-3.5 text-slate-400" />
+            )}
             {/* Play icon overlay on hover */}
             <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/clip:opacity-100 transition-opacity">
               <Play className="w-3 h-3 text-white fill-white" />

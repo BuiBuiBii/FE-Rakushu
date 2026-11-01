@@ -42,6 +42,10 @@ import {
   getImmersionFlashcardsForWordIds,
 } from "@/services/srs-data";
 import {
+  batchGetVideoThumbnails,
+  REAL_BACKEND_WORD_VIDEO_MAP,
+} from "@/services/video-thumbnail-service";
+import {
   ImmersionFlashcard,
   SM2Grade,
   VideoContextClip,
@@ -133,10 +137,12 @@ function mapSessionCardDtoToImmersionCard(
     anyDto.vietnameseText ||
     anyDto.sentenceVi ||
     meaning;
+  const realRef = REAL_BACKEND_WORD_VIDEO_MAP[word];
   const videoTitle =
     firstCtx?.videoTitle ||
     firstCtx?.title ||
     dto.video?.title ||
+    realRef?.videoTitle ||
     (dto.video as any)?.videoTitle ||
     anyDto.videoTitle ||
     "Ngữ cảnh Video bài học Rakushu";
@@ -144,7 +150,8 @@ function mapSessionCardDtoToImmersionCard(
     firstCtx?.videoUrl || dto.videoUrl || dto.video?.videoUrl || anyDto.sourceUrl;
   const thumbnail =
     anyDto.thumbnailUrl ||
-    "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80";
+    firstCtx?.thumbnailUrl ||
+    "";
 
   const primaryStartTokenIndex =
     firstCtx?.subtitle?.startTokenIndex ??
@@ -379,6 +386,61 @@ function SrsFlashcardsContent() {
         );
         setDeck(mappedCards);
         setSelectedCardId(mappedCards[0].id);
+
+        // Đồng bộ Thumbnail Video thật từ Backend (S3 Presigned)
+        const videoIdsToFetch = new Set<string>();
+        session.cards.forEach((c) => {
+          if (Array.isArray(c.videoContexts)) {
+            c.videoContexts.forEach((vc) => {
+              if (vc.videoId) videoIdsToFetch.add(vc.videoId);
+            });
+          }
+          if (c.video?.videoId) videoIdsToFetch.add(c.video.videoId);
+          // Fallback từ bảng ánh xạ thực tế nếu thiếu videoId
+          const realRef = REAL_BACKEND_WORD_VIDEO_MAP[c.expression];
+          if (realRef?.videoId) videoIdsToFetch.add(realRef.videoId);
+        });
+
+        if (videoIdsToFetch.size > 0) {
+          batchGetVideoThumbnails(Array.from(videoIdsToFetch)).then(
+            (thumbMap) => {
+              setDeck((prevDeck) =>
+                prevDeck.map((card) => {
+                  const realRef = REAL_BACKEND_WORD_VIDEO_MAP[card.word];
+                  const fallbackVid = realRef?.videoId;
+                  if (!card.videoClips || card.videoClips.length === 0) {
+                    const fallbackThumb = fallbackVid
+                      ? thumbMap[fallbackVid]
+                      : "";
+                    if (fallbackThumb) {
+                      return { ...card, videoThumbnail: fallbackThumb };
+                    }
+                    return card;
+                  }
+                  const updatedClips = card.videoClips.map((clip) => {
+                    const matchedVid =
+                      Array.from(videoIdsToFetch).find((vid) =>
+                        clip.id.includes(vid)
+                      ) || fallbackVid;
+                    if (matchedVid && thumbMap[matchedVid]) {
+                      return {
+                        ...clip,
+                        videoThumbnail: thumbMap[matchedVid],
+                      };
+                    }
+                    return clip;
+                  });
+                  const firstThumb = updatedClips[0]?.videoThumbnail;
+                  return {
+                    ...card,
+                    videoThumbnail: firstThumb || card.videoThumbnail,
+                    videoClips: updatedClips,
+                  };
+                })
+              );
+            }
+          );
+        }
       } else {
         setDeck(fallbackDeck);
         if (fallbackDeck[0]?.id) setSelectedCardId(fallbackDeck[0].id);

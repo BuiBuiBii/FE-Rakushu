@@ -40,6 +40,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { TABERU_CLIPS } from "@/services/srs-data";
+import {
+  REAL_BACKEND_WORD_VIDEO_MAP,
+  batchGetVideoThumbnails,
+} from "@/services/video-thumbnail-service";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
@@ -200,15 +204,37 @@ function mapSrsCardToSavedWord(
     lapses: cardLapses,
   });
 
-  // Tự động liên kết video clips chân thực từ Anime nếu có sẵn
-  let videoClips: VideoContextClip[] | undefined = undefined;
-  let videoCount = 1;
+  // Tự động liên kết video clips chân thực từ các bài học Backend Rakushu
+  const backendRef = REAL_BACKEND_WORD_VIDEO_MAP[card.expression];
+  let videoClips: VideoContextClip[] | undefined = backendRef?.clips
+    ? backendRef.clips.map((c, i) => ({
+        id: `${cardId}-clip-${i + 1}`,
+        videoTitle: c.videoTitle,
+        seriesTitle: c.videoTitle.split("·")[0]?.trim() || "Video bài học",
+        videoThumbnail: "",
+        videoUrl: "",
+        startTimeSeconds: c.startTimeSeconds,
+        endTimeSeconds: c.endTimeSeconds,
+        timestamp: c.timestamp,
+        clipInterval: `Clip ${c.timestamp} - ${c.timestamp}`,
+        loopStart: `${c.timestamp}.0`,
+        loopEnd: `${c.timestamp}.0`,
+        subtitleJp: c.subtitleJp,
+        sentenceTokens: [],
+        sentenceRomaji: card.reading,
+        sentenceVi: c.sentenceVi,
+        sourceType: "anime" as const,
+      }))
+    : undefined;
+
+  let videoCount = backendRef?.clips?.length || 1;
   let videoTitle =
+    backendRef?.videoTitle ||
     ("videoTitle" in card && card.videoTitle ? card.videoTitle : undefined) ||
-    "Từ vựng SRS";
-  let timestamp = "00:00";
-  let videoThumbnail =
-    "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80";
+    "Bài học Rakushu";
+  let timestamp = backendRef?.timestamp || "00:00";
+  let videoThumbnail = "";
+  let videoId = backendRef?.videoId || card.learningUnitId || "default-video";
 
   if (card.expression === "食べる" || card.expression?.includes("食")) {
     videoClips = TABERU_CLIPS;
@@ -234,7 +260,7 @@ function mapSrsCardToSavedWord(
     reading: card.reading,
     romaji: card.reading,
     meaning: card.meaning,
-    videoId: card.learningUnitId || "default-video",
+    videoId,
     videoTitle,
     timestamp,
     videoThumbnail,
@@ -730,6 +756,36 @@ export default function SrsUnifiedHubPage() {
       }
 
       setWords(mappedWords);
+
+      // Đồng bộ Thumbnail Video thật từ Backend S3
+      const videoIdsToFetch = Array.from(
+        new Set(
+          mappedWords
+            .map((w) => w.videoId)
+            .filter((id) => id && id !== "default-video")
+        )
+      );
+      if (videoIdsToFetch.length > 0) {
+        batchGetVideoThumbnails(videoIdsToFetch).then((thumbMap) => {
+          setWords((prevWords) =>
+            prevWords.map((w) => {
+              const realThumb = thumbMap[w.videoId];
+              if (realThumb) {
+                const updatedClips = w.videoClips?.map((c) => ({
+                  ...c,
+                  videoThumbnail: thumbMap[w.videoId] || c.videoThumbnail,
+                }));
+                return {
+                  ...w,
+                  videoThumbnail: realThumb,
+                  videoClips: updatedClips || w.videoClips,
+                };
+              }
+              return w;
+            })
+          );
+        });
+      }
 
       // Tự động chọn sẵn các từ đến hạn ôn tập để người học có thể bắt đầu ngay
       const initialSelected = mappedWords

@@ -1,0 +1,389 @@
+import { videoApi } from "@/api/video.api";
+import { LearnerVideoItem } from "@/types/video-api";
+import { VideoContextClip } from "@/types/srs";
+
+/**
+ * Cache lưu trữ Presigned URL của Thumbnail video theo videoId trong bộ nhớ client.
+ * TTL 4 phút (vì link S3 presigned hết hạn sau 5 phút - 300 giây).
+ */
+interface CachedThumbnail {
+  url: string;
+  expiresAt: number;
+}
+
+const thumbnailMemoryCache = new Map<string, CachedThumbnail>();
+const inFlightRequests = new Map<string, Promise<string>>();
+
+/**
+ * Trích xuất URL hình ảnh đại diện (Thumbnail) từ đối tượng LearnerVideoItem của Backend.
+ */
+export function extractThumbnailFromVideo(video: LearnerVideoItem): string {
+  if (!video) return "";
+
+  const thumbAsset = video.mediaAssets?.find(
+    (a) =>
+      a.mediaType?.toLowerCase() === "thumbnail" ||
+      a.contentType?.toLowerCase().startsWith("image/")
+  );
+
+  const rawThumb = thumbAsset?.storageKey || video.series?.thumbnailKey || "";
+  if (!rawThumb) return "";
+
+  if (
+    rawThumb.startsWith("http://") ||
+    rawThumb.startsWith("https://") ||
+    rawThumb.startsWith("blob:")
+  ) {
+    return rawThumb;
+  }
+
+  const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+  return `${baseUrl}/${rawThumb.replace(/^\/+/, "")}`;
+}
+
+/**
+ * Lấy Presigned URL Thumbnail thật từ Backend S3 cho một Video ID.
+ * Có cache 4 phút và gộp request song song để tránh gọi API trùng lặp.
+ */
+export async function getVideoThumbnailUrl(videoId?: string | null): Promise<string> {
+  if (!videoId) return "";
+
+  const now = Date.now();
+  const cached = thumbnailMemoryCache.get(videoId);
+  if (cached && cached.expiresAt > now) {
+    return cached.url;
+  }
+
+  if (inFlightRequests.has(videoId)) {
+    return inFlightRequests.get(videoId)!;
+  }
+
+  const fetchPromise = (async () => {
+    try {
+      const video = await videoApi.getVideoById(videoId);
+      const url = extractThumbnailFromVideo(video);
+      if (url) {
+        thumbnailMemoryCache.set(videoId, {
+          url,
+          expiresAt: now + 4 * 60 * 1000,
+        });
+      }
+      return url;
+    } catch {
+      return "";
+    } finally {
+      inFlightRequests.delete(videoId);
+    }
+  })();
+
+  inFlightRequests.set(videoId, fetchPromise);
+  return fetchPromise;
+}
+
+/**
+ * Lấy hàng loạt Thumbnail URL cho danh sách videoId.
+ */
+export async function batchGetVideoThumbnails(
+  videoIds: string[]
+): Promise<Record<string, string>> {
+  const uniqueIds = Array.from(new Set(videoIds.filter(Boolean)));
+  const results: Record<string, string> = {};
+
+  await Promise.all(
+    uniqueIds.map(async (vid) => {
+      const url = await getVideoThumbnailUrl(vid);
+      if (url) {
+        results[vid] = url;
+      }
+    })
+  );
+
+  return results;
+}
+
+/**
+ * Bảng ánh xạ ngữ cảnh Video từ các bài học thực tế trong Backend Database
+ * tương ứng với 20 từ vựng cốt lõi của Rakushu.
+ */
+export interface WordVideoReference {
+  word: string;
+  videoId: string;
+  videoTitle: string;
+  timestamp: string;
+  startTimeSeconds: number;
+  endTimeSeconds: number;
+  subtitleJp: string;
+  sentenceVi: string;
+  clips?: Array<{
+    videoId: string;
+    videoTitle: string;
+    timestamp: string;
+    startTimeSeconds: number;
+    endTimeSeconds: number;
+    subtitleJp: string;
+    sentenceVi: string;
+  }>;
+}
+
+export const REAL_BACKEND_WORD_VIDEO_MAP: Record<string, WordVideoReference> = {
+  小牧: {
+    word: "小牧",
+    videoId: "52000000-0000-0000-0000-000000000001",
+    videoTitle: "第1課 初回訪問のあいさつ",
+    timestamp: "00:50",
+    startTimeSeconds: 50.27,
+    endTimeSeconds: 51.35,
+    subtitleJp: "小牧と申します。",
+    sentenceVi: "Tôi là Komaki.",
+    clips: [
+      {
+        videoId: "52000000-0000-0000-0000-000000000001",
+        videoTitle: "第1課 初回訪問のあいさつ",
+        timestamp: "00:50",
+        startTimeSeconds: 50.27,
+        endTimeSeconds: 51.35,
+        subtitleJp: "小牧と申します。",
+        sentenceVi: "Tôi là Komaki.",
+      },
+      {
+        videoId: "52000000-0000-0000-0000-000000000012",
+        videoTitle: "第12課 定例会議 課題の報告",
+        timestamp: "00:07",
+        startTimeSeconds: 7.14,
+        endTimeSeconds: 13.94,
+        subtitleJp: "小牧さん、先週言っていた、学習履歴データが正しく保存されない課題の件ですが、",
+        sentenceVi: "Anh Komaki, về vấn đề dữ liệu lịch sử học tập không được lưu chính xác mà anh đã nói tuần trước,",
+      },
+    ],
+  },
+  PM: {
+    word: "PM",
+    videoId: "52000000-0000-0000-0000-000000000001",
+    videoTitle: "第1課 初回訪問のあいさつ",
+    timestamp: "00:06",
+    startTimeSeconds: 6.64,
+    endTimeSeconds: 11.6,
+    subtitleJp: "私はイーラーニングプロジェクトのPMのアンと申します。",
+    sentenceVi: "Tôi là An, Project Manager (PM) của dự án E-learning.",
+    clips: [
+      {
+        videoId: "52000000-0000-0000-0000-000000000001",
+        videoTitle: "第1課 初回訪問のあいさつ",
+        timestamp: "00:06",
+        startTimeSeconds: 6.64,
+        endTimeSeconds: 11.6,
+        subtitleJp: "私はイーラーニングプロジェクトのPMのアンと申します。",
+        sentenceVi: "Tôi là An, Project Manager (PM) của dự án E-learning.",
+      },
+      {
+        videoId: "52000000-0000-0000-0000-000000000004",
+        videoTitle: "第4課 キックオフミーティング プロジェクト体制の説明",
+        timestamp: "01:41",
+        startTimeSeconds: 101.12,
+        endTimeSeconds: 111.56,
+        subtitleJp: "PMは私アンで開発、テスト、コミュニケーション、品質保証の4つのチームを管理します。",
+        sentenceVi: "PM là tôi (An), quản lý 4 nhóm: phát triển, kiểm thử, truyền thông và đảm bảo chất lượng.",
+      },
+    ],
+  },
+  実装を進める: {
+    word: "実装を進める",
+    videoId: "52000000-0000-0000-0000-000000000008",
+    videoTitle: "第8課 定例会議 進捗の報告",
+    timestamp: "01:28",
+    startTimeSeconds: 88.01,
+    endTimeSeconds: 94.63,
+    subtitleJp: "現在、管理機能の実装を進めています。",
+    sentenceVi: "Hiện tại chúng tôi đang tiến hành triển khai tính năng quản trị.",
+    clips: [
+      {
+        videoId: "52000000-0000-0000-0000-000000000008",
+        videoTitle: "第8課 定例会議 進捗の報告",
+        timestamp: "01:28",
+        startTimeSeconds: 88.01,
+        endTimeSeconds: 94.63,
+        subtitleJp: "現在、管理機能の実装を進めています。",
+        sentenceVi: "Hiện tại chúng tôi đang tiến hành triển khai tính năng quản trị.",
+      },
+      {
+        videoId: "52000000-0000-0000-0000-000000000009",
+        videoTitle: "第9課 定例会議 課題の報告",
+        timestamp: "01:05",
+        startTimeSeconds: 65.89,
+        endTimeSeconds: 70.43,
+        subtitleJp: "来週からAI推薦機能の実装を進める予定です。",
+        sentenceVi: "Dự kiến từ tuần sau chúng tôi sẽ tiến hành triển khai tính năng AI gợi ý.",
+      },
+    ],
+  },
+  御社: {
+    word: "御社",
+    videoId: "52000000-0000-0000-0000-000000000004",
+    videoTitle: "第4課 キックオフミーティング プロジェクト体制の説明",
+    timestamp: "02:34",
+    startTimeSeconds: 154.65,
+    endTimeSeconds: 162.12,
+    subtitleJp: "御社からのフィードバックを迅速に反映いたします。",
+    sentenceVi: "Chúng tôi sẽ nhanh chóng phản ánh các phản hồi từ quý công ty.",
+  },
+  見込み: {
+    word: "見込み",
+    videoId: "52000000-0000-0000-0000-000000000012",
+    videoTitle: "第12課 定例会議 課題の報告",
+    timestamp: "01:18",
+    startTimeSeconds: 78.85,
+    endTimeSeconds: 86.45,
+    subtitleJp: "今月末までに修正が完了する見込みです。",
+    sentenceVi: "Dự kiến việc sửa lỗi sẽ hoàn thành trước cuối tháng này.",
+  },
+  遠慮なく聞く: {
+    word: "遠慮なく聞く",
+    videoId: "52000000-0000-0000-0000-000000000004",
+    videoTitle: "第4課 キックオフミーティング プロジェクト体制の説明",
+    timestamp: "01:20",
+    startTimeSeconds: 80.4,
+    endTimeSeconds: 89.72,
+    subtitleJp: "確認したい事があったらいつでも結構ですので、遠慮なく聞いてください。",
+    sentenceVi: "Nếu có điều gì muốn xác nhận thì bất kỳ lúc nào cũng được, xin cứ thoải mái hỏi nhé.",
+  },
+  場合によっては: {
+    word: "場合によっては",
+    videoId: "52000000-0000-0000-0000-000000000004",
+    videoTitle: "第4課 キックオフミーティング プロジェクト体制の説明",
+    timestamp: "02:53",
+    startTimeSeconds: 173.38,
+    endTimeSeconds: 176.56,
+    subtitleJp: "場合によってはリンも参加いたします。",
+    sentenceVi: "Tùy trường hợp, có khi bạn Linh cũng sẽ tham gia.",
+  },
+  参りました: {
+    word: "参りました",
+    videoId: "52000000-0000-0000-0000-000000000001",
+    videoTitle: "第1課 初回訪問のあいさつ",
+    timestamp: "01:16",
+    startTimeSeconds: 76.99,
+    endTimeSeconds: 87.18,
+    subtitleJp: "今回は皆さんとベトナムでプロジェクトのキックオフをするために参りました。",
+    sentenceVi: "Lần này tôi đến Việt Nam để cùng mọi người bắt đầu buổi họp kickoff của dự án.",
+  },
+  何かありましたら: {
+    word: "何かありましたら",
+    videoId: "52000000-0000-0000-0000-000000000006",
+    videoTitle: "第6課 お客様の会社のルール",
+    timestamp: "01:09",
+    startTimeSeconds: 69.86,
+    endTimeSeconds: 72.71,
+    subtitleJp: "他に何か気になることはありますか？",
+    sentenceVi: "Ngoài ra còn có điều gì khiến bạn băn khoăn không?",
+  },
+  お疲れさまでした: {
+    word: "お疲れさまでした",
+    videoId: "52000000-0000-0000-0000-000000000015",
+    videoTitle: "第15課 プロジェクト環境の設定",
+    timestamp: "00:31",
+    startTimeSeconds: 31.37,
+    endTimeSeconds: 35.73,
+    subtitleJp: "これまで約4か月間、お疲れさまでした。",
+    sentenceVi: "Cảm ơn mọi người vì sự nỗ lực làm việc trong suốt khoảng 4 tháng vừa qua.",
+  },
+  どうぞ召し上がってください: {
+    word: "どうぞ召し上がってください",
+    videoId: "52000000-0000-0000-0000-000000000005",
+    videoTitle: "第5課 オンサイト初日のあいさつ",
+    timestamp: "00:59",
+    startTimeSeconds: 59.19,
+    endTimeSeconds: 61.95,
+    subtitleJp: "どうぞ皆さんで召し上がってください。",
+    sentenceVi: "Xin mời tất cả các bạn cùng thưởng thức món này.",
+  },
+  アプリを操作する: {
+    word: "アプリを操作する",
+    videoId: "52000000-0000-0000-0000-000000000010",
+    videoTitle: "第10課 定例会議 Q&Aの確認",
+    timestamp: "01:51",
+    startTimeSeconds: 111.1,
+    endTimeSeconds: 116.06,
+    subtitleJp: "アプリを操作するときの動きについて相談させてください。",
+    sentenceVi: "Hãy để tôi trao đổi thêm về các thao tác chuyển động khi vận hành ứng dụng.",
+  },
+  状況を教える: {
+    word: "状況を教える",
+    videoId: "52000000-0000-0000-0000-000000000009",
+    videoTitle: "第9課 定例会議 課題の報告",
+    timestamp: "00:10",
+    startTimeSeconds: 10.48,
+    endTimeSeconds: 12.68,
+    subtitleJp: "現在の開発状況を教えていただけますか。",
+    sentenceVi: "Anh có thể cho biết tình hình phát triển hiện tại được không.",
+  },
+  疑問点が出てくる: {
+    word: "疑問点が出てくる",
+    videoId: "52000000-0000-0000-0000-000000000007",
+    videoTitle: "第7課 要件の説明",
+    timestamp: "02:12",
+    startTimeSeconds: 132.43,
+    endTimeSeconds: 136.06,
+    subtitleJp: "要件書を精読するうちにいくつか疑問点が出てきました。",
+    sentenceVi: "Trong quá trình đọc kỹ tài liệu yêu cầu, tôi thấy phát sinh vài điểm thắc mắc.",
+  },
+  製品: {
+    word: "製品",
+    videoId: "52000000-0000-0000-0000-000000000011",
+    videoTitle: "第11課 定例会議 進捗の報告",
+    timestamp: "00:03",
+    startTimeSeconds: 3.59,
+    endTimeSeconds: 4.51,
+    subtitleJp: "本製品のデモを行います。",
+    sentenceVi: "Chúng tôi sẽ tiến hành demo sản phẩm này.",
+  },
+  記載内容: {
+    word: "記載内容",
+    videoId: "52000000-0000-0000-0000-000000000013",
+    videoTitle: "第13課 定例会議 Q&Aの確認",
+    timestamp: "00:22",
+    startTimeSeconds: 22.47,
+    endTimeSeconds: 27.3,
+    subtitleJp: "リリースノートの記載内容をご確認ください。",
+    sentenceVi: "Xin quý vị vui lòng kiểm tra nội dung được ghi trong Release Notes.",
+  },
+  課題: {
+    word: "課題",
+    videoId: "52000000-0000-0000-0000-000000000002",
+    videoTitle: "第2課 キックオフミーティング プロジェクトの目的と概要",
+    timestamp: "01:33",
+    startTimeSeconds: 93.42,
+    endTimeSeconds: 99.82,
+    subtitleJp: "プロジェクトの課題を早期に洗い出します。",
+    sentenceVi: "Chúng ta sẽ sớm xác định các vấn đề cần giải quyết của dự án.",
+  },
+  課題が発生する: {
+    word: "課題が発生する",
+    videoId: "52000000-0000-0000-0000-000000000008",
+    videoTitle: "第8課 定例会議 進捗の報告",
+    timestamp: "02:53",
+    startTimeSeconds: 173.93,
+    endTimeSeconds: 179.48,
+    subtitleJp: "学習データ保存、学習の結果の実装で課題が発生しています。",
+    sentenceVi: "Đang phát sinh vấn đề ở phần lưu trữ dữ liệu học và triển khai kết quả học tập.",
+  },
+  "際（に）": {
+    word: "際（に）",
+    videoId: "52000000-0000-0000-0000-000000000001",
+    videoTitle: "第1課 初回訪問のあいさつ",
+    timestamp: "01:49",
+    startTimeSeconds: 109.16,
+    endTimeSeconds: 111.48,
+    subtitleJp: "その際もよろしくお願い致します。",
+    sentenceVi: "Vào dịp đó cũng xin nhờ anh/chị giúp đỡ nhiều hơn.",
+  },
+  必要がある: {
+    word: "必要がある",
+    videoId: "52000000-0000-0000-0000-000000000010",
+    videoTitle: "第10課 定例会議 Q&Aの確認",
+    timestamp: "01:27",
+    startTimeSeconds: 87.73,
+    endTimeSeconds: 93.13,
+    subtitleJp: "サーバーの負荷を考慮して設計を見直す必要があります。",
+    sentenceVi: "Cần phải xem xét lại thiết kế để tính đến tải lượng của máy chủ.",
+  },
+};

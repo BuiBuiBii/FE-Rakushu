@@ -876,13 +876,21 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                 }`}
               >
                 {/* Thumbnail Preview */}
-                <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-slate-950 mb-1.5 border border-slate-200/60 dark:border-slate-800">
-                  <img
-                    src={clip.videoThumbnail}
-                    alt={clip.videoTitle}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition-colors" />
+                <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-slate-900 mb-1.5 border border-slate-200/60 dark:border-slate-800 flex items-center justify-center">
+                  {clip.videoThumbnail ? (
+                    <img
+                      src={clip.videoThumbnail}
+                      alt={clip.videoTitle}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = "none";
+                      }}
+                    />
+                  ) : null}
+                  <div className="absolute inset-0 flex items-center justify-center -z-0 pointer-events-none">
+                    <Film className="w-5 h-5 text-slate-600" />
+                  </div>
+                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition-colors pointer-events-none" />
 
                   {/* Timestamp badge */}
                   <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-black/75 text-white backdrop-blur-xs">
