@@ -56,22 +56,53 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "PROFILE.ALREADY_EXISTS": "Hồ sơ của bạn đã được khởi tạo trước đó.",
   "PROFILE.UPDATE_FAILED": "Cập nhật thông tin hồ sơ thất bại. Vui lòng thử lại!",
   "PROFILE.INVALID_DATA": "Dữ liệu hồ sơ học viên không hợp lệ. Vui lòng kiểm tra lại!",
-  // SRS & Spaced Repetition System (SAVED_ITEM, SRS & QUIZ_ATTEMPT)
+  // SRS & Spaced Repetition System (SAVED_ITEM, SRS, QUIZ_ATTEMPT, FLASHCARD_SESSION, BANK_QUESTION)
   "SAVED_ITEM.ALREADY_EXISTS": "Từ vựng này đã được lưu trong Sổ tay ôn tập của bạn rồi.",
   "SAVED_ITEM.NOT_FOUND": "Không tìm thấy thẻ từ vựng trong sổ tay của bạn.",
+  "SAVED_ITEM.MISSING_TRANSCRIPT_SEGMENT": "Thiếu thông tin câu thoại video gốc (transcriptSegmentId) khi lưu từ vựng.",
+  "SAVED_ITEM.TRANSCRIPT_SEGMENT_NOT_FOUND": "Không tìm thấy câu thoại video liên kết với từ vựng này.",
+  "SAVED_ITEM.MEANING_NOT_FOUND": "Không tìm thấy thông tin nghĩa từ vựng trên hệ thống.",
+  "SAVED_ITEM.INVALID_STATUS": "Trạng thái từ vựng không hợp lệ.",
+  "SAVED_ITEM.ALREADY_SUSPENDED": "Từ vựng này đã ở trong mục Lưu trữ (tạm ngưng) rồi.",
+  "SAVED_ITEM.NOT_SUSPENDED": "Từ vựng này đang hoạt động, không cần khôi phục.",
   "SRS.ITEM_NOT_FOUND": "Không tìm thấy thẻ từ vựng với ID đã chỉ định hoặc không thuộc về bạn.",
   "SRS.INVALID_STATUS": "Trạng thái bộ lọc từ vựng không hợp lệ.",
   "SRS.ITEM_NOT_REVIEWABLE": "Từ vựng đang bị tạm dừng hoặc đã xóa, không thể tham gia ôn tập.",
   "SRS.INVALID_ITEM_STATUS_TRANSITION": "Thao tác chuyển đổi trạng thái thẻ từ vựng không hợp lệ.",
   "SRS.ITEM_ALREADY_IGNORED": "Thẻ từ vựng này đã được xóa trước đó.",
   "SRS.NO_DUE_ITEMS": "Hiện tại không có từ vựng nào đến hạn ôn tập để tạo bài kiểm tra.",
+
+  // Bài thi Quiz (QUIZ_ATTEMPT)
   "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS": "Bạn đang có một bài thi đang dở dang chưa hoàn tất. Vui lòng tiếp tục làm bài hoặc hủy bài thi cũ trước khi tạo bài mới.",
-  "QUIZ_ATTEMPT.EXPIRED": "Thời gian làm bài thi (60 phút) đã hết hạn. Bài thi đã tự động bị hủy theo quy định.",
+  "QUIZ_ATTEMPT.EXPIRED": "Thời gian làm bài thi (60 phút) đã hết hạn. Bài thi đã tự động đóng và điểm số SM-2 của bạn được bảo toàn nguyên vẹn.",
   "QUIZ_ATTEMPT.NO_MISTAKES": "Chúc mừng! Bạn đã trả lời chính xác 100%, không có câu sai nào để thi lại.",
   "QUIZ_ATTEMPT.NOT_FOUND": "Không tìm thấy bài thi với mã đã cung cấp.",
   "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED": "Bài thi trước chưa được nộp hoàn thành, không thể xem kết quả hoặc thi lại.",
   "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY": "Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại.",
-  "QUIZ_ATTEMPT.INVALID_RETRY_MODE": "Chế độ thi lại không hợp lệ.",
+  "QUIZ_ATTEMPT.INVALID_RETRY_MODE": "Chế độ thi lại không hợp lệ (chỉ hỗ trợ All hoặc MistakesOnly).",
+  "QUIZ_ATTEMPT.ALREADY_SUBMITTED": "Bài thi này đã được nộp chấm điểm trước đó.",
+  "QUIZ_ATTEMPT.ALREADY_CANCELLED": "Bài thi này đã được hủy trước đó.",
+  "QUIZ_ATTEMPT.EMPTY_ITEMS": "Vui lòng chọn ít nhất một từ vựng để bắt đầu bài kiểm tra.",
+  "QUIZ_ATTEMPT.INVALID_ANSWERS": "Danh sách câu trả lời nộp lên không hợp lệ hoặc bị thiếu.",
+
+  // Phiên học Thẻ ghi nhớ Flashcard (FLASHCARD_SESSION)
+  "FLASHCARD_SESSION.ACTIVE_SESSION_EXISTS": "Bạn đang có một phiên học Flashcard dở dang trong vòng 60 phút. Vui lòng tiếp tục hoặc hủy phiên cũ trước khi bắt đầu phiên mới.",
+  "FLASHCARD_SESSION.NOT_FOUND": "Không tìm thấy phiên học Flashcard với mã đã cung cấp.",
+  "FLASHCARD_SESSION.EXPIRED": "Thời gian phiên học Flashcard (60 phút) đã hết hạn. Phiên học đã tự động đóng và điểm SM-2 của bạn được bảo toàn.",
+  "FLASHCARD_SESSION.ALREADY_COMPLETED": "Phiên học Flashcard này đã được nộp hoàn tất trước đó.",
+  "FLASHCARD_SESSION.ALREADY_CANCELLED": "Phiên học Flashcard này đã được hủy trước đó.",
+  "FLASHCARD_SESSION.SESSION_NOT_IN_PROGRESS": "Phiên học Flashcard không còn ở trạng thái đang diễn ra.",
+  "FLASHCARD_SESSION.INVALID_RATING": "Mức đánh giá thẻ không hợp lệ (chỉ chấp nhận Forgot, Hard hoặc Easy).",
+  "FLASHCARD_SESSION.EMPTY_ITEMS": "Vui lòng chọn ít nhất một từ vựng để khởi tạo phiên học Flashcard.",
+  "FLASHCARD_SESSION.NO_DUE_ITEMS": "Hiện tại không có từ vựng nào đến hạn để tạo phiên học Flashcard.",
+
+  // Ngân hàng Đề thi (BANK_QUESTION)
+  "BANK_QUESTION.NOT_FOUND": "Không tìm thấy câu hỏi trong ngân hàng đề thi.",
+  "BANK_QUESTION.ALREADY_EXISTS": "Câu hỏi này đã tồn tại trong ngân hàng đề thi.",
+  "BANK_QUESTION.INVALID_CHOICES": "Danh sách các lựa chọn đáp án không hợp lệ.",
+  "BANK_QUESTION.INVALID_CORRECT_CHOICE": "Đáp án đúng phải nằm trong danh sách các lựa chọn đã khai báo.",
+  "BANK_QUESTION.MEANING_NOT_FOUND": "Không tìm thấy nghĩa từ vựng liên kết với câu hỏi ngân hàng.",
+  "BANK_QUESTION.QUESTION_TYPE_NOT_FOUND": "Không tìm thấy loại câu hỏi tương ứng.",
 
 
   // Payments & Subscriptions
@@ -145,6 +176,19 @@ const DETAIL_TRANSLATIONS: Record<string, string> = {
   "an unexpected error occurred": "Hệ thống gặp sự cố bất ngờ. Vui lòng thử lại sau!",
   "internal server error": "Máy chủ đang gặp sự cố nội bộ. Vui lòng thử lại sau!",
   "object reference not set to an instance of an object": "Lỗi xử lý dữ liệu từ máy chủ. Vui lòng liên hệ quản trị viên!",
+
+  // SRS, Quiz & Flashcard Session (thông báo tiếng Anh từ Backend)
+  "saved item already exists": "Từ vựng này đã được lưu trong Sổ tay ôn tập của bạn rồi.",
+  "item already exists": "Từ vựng này đã được lưu trong Sổ tay ôn tập của bạn rồi.",
+  "saved item not found": "Không tìm thấy thẻ từ vựng trong sổ tay của bạn.",
+  "active quiz attempt already exists": "Bạn đang có một bài thi dở dang chưa hoàn tất. Vui lòng tiếp tục hoặc hủy bài thi cũ trước khi tạo bài mới.",
+  "active flashcard session already exists": "Bạn đang có một phiên học Flashcard dở dang. Vui lòng tiếp tục hoặc hủy phiên cũ trước khi tạo phiên mới.",
+  "quiz attempt has expired": "Thời gian làm bài thi (60 phút) đã hết hạn. Điểm SM-2 của bạn được bảo toàn nguyên vẹn.",
+  "flashcard session has expired": "Thời gian phiên học Flashcard (60 phút) đã hết hạn. Điểm SM-2 của bạn được bảo toàn.",
+  "flashcard session not found": "Không tìm thấy phiên học Flashcard yêu cầu.",
+  "quiz attempt not found": "Không tìm thấy bài kiểm tra yêu cầu.",
+  "no mistakes to retry": "Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại.",
+  "no due items found": "Hiện tại không có từ vựng nào đến hạn ôn tập.",
 };
 
 // 3. Các title chung chung của RFC 7807 cần bỏ qua để ưu tiên thông điệp cụ thể
@@ -228,6 +272,18 @@ function translateEnglishValidation(message: string): string {
   }
   if (/the\s+mediaassets?\s+field\s+is\s+required/i.test(trimmed)) {
     return "Vui lòng tải lên tệp video hoặc ảnh bìa hợp lệ.";
+  }
+  if (/transcriptsegmentid.*required/i.test(trimmed)) {
+    return "Thiếu mã phân đoạn câu thoại video (transcriptSegmentId) để lưu ngữ cảnh từ vựng.";
+  }
+  if (/meaningid.*required/i.test(trimmed)) {
+    return "Thiếu mã nghĩa từ vựng (meaningId) khi lưu vào Sổ tay.";
+  }
+  if (/itemids.*required/i.test(trimmed)) {
+    return "Vui lòng chọn ít nhất một thẻ từ vựng để bắt đầu phiên học.";
+  }
+  if (/ratings.*required/i.test(trimmed)) {
+    return "Vui lòng đánh giá mức độ nhớ của thẻ trước khi nộp kết quả.";
   }
   if (/the\s+field\s+(\w+)\s+is\s+required/i.test(trimmed)) {
     const match = trimmed.match(/the\s+field\s+(\w+)\s+is\s+required/i);
