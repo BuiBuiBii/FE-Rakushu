@@ -216,11 +216,10 @@ export function ContextualPanel({
       });
 
       try {
-        // Gọi API chuẩn mới: POST /api/srs/items ({ meaningId, transcriptSegmentId })
+        // Gọi API chuẩn mới: POST /api/srs/items ({ meaningId }) — đã decouple khỏi video
         if (meaningId && !meaningId.startsWith("tok-")) {
           const savedItem = await srsApi.saveItem({
             meaningId: meaningId,
-            transcriptSegmentId: transcriptSegmentId,
           });
           if (savedItem?.id) {
             setSavedItemMap((prev) => {
@@ -242,11 +241,14 @@ export function ContextualPanel({
         const errCode = err?.response?.data?.errorCode || err?.response?.data?.code;
         const status = err?.response?.status;
 
-        // Bắt lỗi 409 SAVED_ITEM.ALREADY_EXISTS: Từ vựng đã có trong sổ tay
+        // Bắt lỗi 409 SAVED_ITEM.DUPLICATE_MEANING / SAVED_ITEM.ALREADY_EXISTS: Từ vựng đã có trong sổ tay
         if (
           status === 409 ||
+          errCode === "SAVED_ITEM.DUPLICATE_MEANING" ||
           errCode === "SAVED_ITEM.ALREADY_EXISTS" ||
+          String(err?.response?.data?.message || "").toLowerCase().includes("duplicate") ||
           String(err?.response?.data?.message || "").toLowerCase().includes("already exists") ||
+          String(err?.response?.data?.detail || "").toLowerCase().includes("duplicate") ||
           String(err?.response?.data?.detail || "").toLowerCase().includes("already exists")
         ) {
           // Giữ nguyên trạng thái đã lưu trên UI và thông báo nhẹ nhàng

@@ -57,6 +57,7 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "PROFILE.UPDATE_FAILED": "Cập nhật thông tin hồ sơ thất bại. Vui lòng thử lại!",
   "PROFILE.INVALID_DATA": "Dữ liệu hồ sơ học viên không hợp lệ. Vui lòng kiểm tra lại!",
   // SRS & Spaced Repetition System (SAVED_ITEM, SRS, QUIZ_ATTEMPT, FLASHCARD_SESSION, BANK_QUESTION)
+  "SAVED_ITEM.DUPLICATE_MEANING": "Từ vựng này đã có trong Sổ tay ôn tập SRS của bạn rồi.",
   "SAVED_ITEM.ALREADY_EXISTS": "Từ vựng này đã được lưu trong Sổ tay ôn tập của bạn rồi.",
   "SAVED_ITEM.NOT_FOUND": "Không tìm thấy thẻ từ vựng trong sổ tay của bạn.",
   "SAVED_ITEM.MISSING_TRANSCRIPT_SEGMENT": "Thiếu thông tin câu thoại video gốc (transcriptSegmentId) khi lưu từ vựng.",

@@ -23,12 +23,11 @@ export type SrsItemStatusFilter =
 
 /**
  * Gói dữ liệu gửi lên khi lưu một từ vựng vào Sổ tay cá nhân: POST /api/srs/items
+ * Đã tách (decouple) khỏi video: chỉ cần truyền { meaningId: UUID }.
  */
 export interface SaveSrsItemRequest {
   /** ID của nghĩa từ vựng (MeaningId - GUID/UUID) */
   meaningId: string;
-  /** ID phân đoạn câu thoại video (TranscriptSegmentId - GUID/UUID, BẮT BUỘC liên kết từ vựng với câu thoại video) */
-  transcriptSegmentId?: string;
 }
 
 /**
@@ -130,6 +129,7 @@ export interface SrsItemDto {
  */
 export const SrsErrorCode = {
   // 1. Sổ tay từ vựng (SAVED_ITEM & SRS)
+  SAVED_ITEM_DUPLICATE_MEANING: "SAVED_ITEM.DUPLICATE_MEANING",
   SAVED_ITEM_ALREADY_EXISTS: "SAVED_ITEM.ALREADY_EXISTS",
   SAVED_ITEM_NOT_FOUND: "SAVED_ITEM.NOT_FOUND",
   SAVED_ITEM_MISSING_SEGMENT: "SAVED_ITEM.MISSING_TRANSCRIPT_SEGMENT",

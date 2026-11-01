@@ -80,21 +80,15 @@ export const srsApi = {
   // =====================================================================
 
   /**
-   * 1.0 Lưu một từ vựng vào Sổ tay cá nhân kèm ngữ cảnh câu thoại video
+   * 1.0 Lưu một từ vựng vào Sổ tay cá nhân theo nghĩa (đã decouple khỏi video)
    * Endpoint: POST /api/srs/items
-   * @param payload { meaningId: UUID, transcriptSegmentId: UUID }
+   * @param payload { meaningId: UUID } hoặc chuỗi meaningId
    */
-  saveItem: async (payload: SaveSrsItemRequest): Promise<SrsItemDto> => {
-    const body: Record<string, string> = {
-      meaningId: payload.meaningId,
-    };
-    if (payload.transcriptSegmentId) {
-      body.transcriptSegmentId = payload.transcriptSegmentId;
-    }
-    const response = await axiosClient.post<SrsItemDto>(
-      "/api/srs/items",
-      body
-    );
+  saveItem: async (payload: SaveSrsItemRequest | string): Promise<SrsItemDto> => {
+    const meaningId = typeof payload === "string" ? payload : payload.meaningId;
+    const response = await axiosClient.post<SrsItemDto>("/api/srs/items", {
+      meaningId,
+    });
     return response.data;
   },
 
