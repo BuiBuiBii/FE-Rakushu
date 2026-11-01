@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   Play,
   Pause,
@@ -78,8 +78,75 @@ function renderHighlightedText(
 }
 
 /**
+ * Phân tách một đoạn câu tiếng Nhật thành các từ/từ tố tự nhiên (token/bunsetsu)
+ * để hỗ trợ hiệu ứng gạch chân và theo dõi phát âm theo thời gian thực (Karaoke Sync).
+ */
+function splitJapaneseSegment(text: string): string[] {
+  if (!text || text.trim() === "") return [];
+
+  if (typeof Intl !== "undefined" && Intl.Segmenter) {
+    try {
+      const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+      const raw = Array.from(segmenter.segment(text)).map((s) => s.segment);
+      const tokens: string[] = [];
+
+      for (let i = 0; i < raw.length; i++) {
+        const seg = raw[i];
+        if (!seg || seg.trim() === "") continue;
+
+        // Gắn dấu câu vào token trước đó
+        if (/^[、。！？,.!?」』）)）]+$/.test(seg) && tokens.length > 0) {
+          tokens[tokens.length - 1] += seg;
+          continue;
+        }
+
+        // Gắn dấu trường âm katakana (ー) vào từ trước đó
+        if (seg === "ー" && tokens.length > 0) {
+          tokens[tokens.length - 1] += seg;
+          continue;
+        }
+
+        // Nối liền chuỗi Katakana liên tiếp
+        if (
+          tokens.length > 0 &&
+          /^[ァ-ヴー]+$/.test(tokens[tokens.length - 1]) &&
+          /^[ァ-ヴー]+$/.test(seg)
+        ) {
+          tokens[tokens.length - 1] += seg;
+          continue;
+        }
+
+        // Gộp các đuôi trợ động từ / kính ngữ thông dụng vào từ chính
+        if (
+          tokens.length > 0 &&
+          /^(いたし|し|まし|ます|た|て|ない|たい|よう|れる|られる|せる|させる|そう|らしい|です|だ|でした)$/.test(seg)
+        ) {
+          tokens[tokens.length - 1] += seg;
+          continue;
+        }
+
+        tokens.push(seg);
+      }
+
+      if (tokens.length > 0) {
+        return tokens;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  // Fallback nếu môi trường không có Intl.Segmenter
+  return text
+    .split(/(\s+|(?<=[はがをにへでのもと、。]))/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+/**
  * Helper: Chuẩn hóa danh sách token câu tiếng Nhật để tô sáng từ vựng mục tiêu
  * dựa trên `startTokenIndex` - `endTokenIndex` từ Backend hoặc `isTargetWord` / đối sánh chuỗi.
+ * Phân tách rõ ràng từng từ riêng biệt (Từ 1, Từ 2, Từ 3... và Từ lưu 4) phục vụ theo dõi phát âm.
  */
 function resolveHighlightedTokens(
   clip: VideoContextClip,
@@ -110,7 +177,7 @@ function resolveHighlightedTokens(
     });
   }
 
-  // Trường hợp 2: Chỉ có chuỗi câu tiếng Nhật phẳng (subtitleJp) -> tách tự động theo vị trí hoặc từ khóa
+  // Trường hợp 2: Chỉ có chuỗi câu tiếng Nhật phẳng (subtitleJp) -> tách tự động từng từ riêng rẽ
   const rawSentence =
     clip.subtitleJp ||
     clip.sentenceTokens?.[0]?.text ||
@@ -132,18 +199,38 @@ function resolveHighlightedTokens(
 
   if (targetStr) {
     const pos = rawSentence.indexOf(targetStr);
-    const before = rawSentence.slice(0, pos);
-    const match = rawSentence.slice(pos, pos + targetStr.length);
-    const after = rawSentence.slice(pos + targetStr.length);
+    const beforeStr = rawSentence.slice(0, pos);
+    const matchStr = rawSentence.slice(pos, pos + targetStr.length);
+    const afterStr = rawSentence.slice(pos + targetStr.length);
     const tokens: ImmersionSentenceToken[] = [];
-    if (before) tokens.push({ text: before, isTargetWord: false });
+
+    // Tách các từ đứng trước từ lưu thành các token riêng biệt (Từ 1, Từ 2, Từ 3...)
+    if (beforeStr) {
+      const beforeSegments = splitJapaneseSegment(beforeStr);
+      beforeSegments.forEach((seg) => {
+        tokens.push({ text: seg, isTargetWord: false });
+      });
+    }
+
+    // Từ lưu mục tiêu (Từ 4) - đã được nổi bật sẵn
     tokens.push({
-      kanji: match,
-      text: match,
-      ruby: match === card.word && card.reading !== card.word ? card.reading : undefined,
+      kanji: matchStr,
+      text: matchStr,
+      ruby:
+        matchStr === card.word && card.reading !== card.word
+          ? card.reading
+          : undefined,
       isTargetWord: true,
     });
-    if (after) tokens.push({ text: after, isTargetWord: false });
+
+    // Tách các từ đứng sau từ lưu thành các token riêng biệt
+    if (afterStr) {
+      const afterSegments = splitJapaneseSegment(afterStr);
+      afterSegments.forEach((seg) => {
+        tokens.push({ text: seg, isTargetWord: false });
+      });
+    }
+
     return tokens;
   }
 
@@ -155,26 +242,41 @@ function resolveHighlightedTokens(
   ) {
     const s = startIdx as number;
     const e = Math.min(rawSentence.length, (endIdx as number) + 1);
-    const before = rawSentence.slice(0, s);
-    const match = rawSentence.slice(s, e);
-    const after = rawSentence.slice(e);
+    const beforeStr = rawSentence.slice(0, s);
+    const matchStr = rawSentence.slice(s, e);
+    const afterStr = rawSentence.slice(e);
     const tokens: ImmersionSentenceToken[] = [];
-    if (before) tokens.push({ text: before, isTargetWord: false });
-    if (match) {
+
+    if (beforeStr) {
+      const beforeSegments = splitJapaneseSegment(beforeStr);
+      beforeSegments.forEach((seg) => {
+        tokens.push({ text: seg, isTargetWord: false });
+      });
+    }
+    if (matchStr) {
       tokens.push({
-        kanji: match,
-        text: match,
-        ruby: card.reading !== match ? card.reading : undefined,
+        kanji: matchStr,
+        text: matchStr,
+        ruby: card.reading !== matchStr ? card.reading : undefined,
         isTargetWord: true,
       });
     }
-    if (after) tokens.push({ text: after, isTargetWord: false });
+    if (afterStr) {
+      const afterSegments = splitJapaneseSegment(afterStr);
+      afterSegments.forEach((seg) => {
+        tokens.push({ text: seg, isTargetWord: false });
+      });
+    }
     if (tokens.length > 0) return tokens;
   }
 
-  return clip.sentenceTokens && clip.sentenceTokens.length > 0
-    ? clip.sentenceTokens
-    : [{ text: rawSentence, isTargetWord: false }];
+  const allSegments = splitJapaneseSegment(rawSentence);
+  return allSegments.map((seg) => ({
+    text: seg,
+    isTargetWord:
+      Boolean(card.word && seg.includes(card.word)) ||
+      Boolean(card.reading && seg.includes(card.reading)),
+  }));
 }
 
 export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
@@ -196,6 +298,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const [progressPercent, setProgressPercent] = useState(38);
   const [selectedClipIndex, setSelectedClipIndex] = useState(0);
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
+  const [activeTokenIndex, setActiveTokenIndex] = useState<number>(-1);
 
   // Normalize clips collection from card
   const clips: VideoContextClip[] = useMemo(() => {
@@ -254,6 +357,59 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     () => resolveHighlightedTokens(activeClip, card),
     [activeClip, card]
   );
+
+  // Phân bổ thời lượng theo số ký tự của từng từ để đồng bộ gạch chân theo thời gian thực (Karaoke Sync)
+  const tokenTimings = useMemo(() => {
+    if (!displayTokens || displayTokens.length === 0) return [];
+    const weights = displayTokens.map((t) => {
+      const len = (t.kanji || t.text || "").length;
+      return Math.max(2, len);
+    });
+    const totalWeight = weights.reduce((a, b) => a + b, 0);
+    let cur = 0;
+    return displayTokens.map((token, i) => {
+      const start = cur / totalWeight;
+      cur += weights[i];
+      const end = cur / totalWeight;
+      return { token, index: i, start, end };
+    });
+  }, [displayTokens]);
+
+  // Cập nhật từ đang được phát âm theo thời gian phát video thực tế
+  const updateActiveToken = useCallback(
+    (currentTimeSec: number) => {
+      if (!tokenTimings || tokenTimings.length === 0) return;
+      if (clipEndSec <= clipStartSec) return;
+      const duration = clipEndSec - clipStartSec;
+      const elapsed = Math.max(0, currentTimeSec - clipStartSec);
+      const ratio = Math.min(0.999, Math.max(0, elapsed / duration));
+
+      const found = tokenTimings.find(
+        (t) => ratio >= t.start && ratio < t.end
+      );
+      const nextIdx = found ? found.index : 0;
+      setActiveTokenIndex((prev) => (prev !== nextIdx ? nextIdx : prev));
+    },
+    [tokenTimings, clipStartSec, clipEndSec]
+  );
+
+  // Bấm vào từ bất kỳ để tua video tới ngay từ đó và phát âm
+  const handleSeekToToken = (tokenIndex: number) => {
+    if (!tokenTimings[tokenIndex]) return;
+    const timing = tokenTimings[tokenIndex];
+    const duration = clipEndSec - clipStartSec;
+    const targetSec = clipStartSec + duration * timing.start;
+
+    if (hasRealVideo && videoRef.current) {
+      videoRef.current.currentTime = targetSec;
+      videoRef.current.play().catch(() => {});
+      setIsPlaying(true);
+    } else {
+      const token = displayTokens[tokenIndex];
+      speakJapanese(token.kanji || token.text || card.word);
+    }
+    setActiveTokenIndex(tokenIndex);
+  };
 
   // Dự tính số ngày ôn tiếp theo theo công thức chuẩn SM-2 cho 3 nút Quên (Q1) / Khó (Q3) / Dễ (Q5)
   const sm2IntervalPreviews = useMemo(() => {
@@ -343,6 +499,28 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "ja-JP";
       utterance.rate = playbackSpeed === "0.75x" ? 0.8 : 1.0;
+
+      utterance.onboundary = (event) => {
+        if (event.name === "word" || event.charIndex !== undefined) {
+          const charIdx = event.charIndex;
+          let acc = 0;
+          for (let i = 0; i < displayTokens.length; i++) {
+            const len = (displayTokens[i].kanji || displayTokens[i].text || "").length;
+            if (charIdx >= acc && charIdx < acc + len) {
+              setActiveTokenIndex(i);
+              break;
+            }
+            acc += len;
+          }
+        }
+      };
+
+      utterance.onend = () => {
+        if (!isPlaying) {
+          setActiveTokenIndex(-1);
+        }
+      };
+
       window.speechSynthesis.speak(utterance);
     }
   };
@@ -355,6 +533,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     setProgressPercent(35);
     setSelectedClipIndex(0);
     setVideoLoadFailed(false);
+    setActiveTokenIndex(-1);
   }, [card.id]);
 
   // Đồng bộ tốc độ phát và âm lượng với thẻ <video> thật
@@ -375,6 +554,20 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     }
   }, [activeClip.id, clipStartSec, hasRealVideo]);
 
+  // Vòng lặp cập nhật từ đang phát theo thời gian thực (60 FPS mượt mà)
+  useEffect(() => {
+    if (!isPlaying || !hasRealVideo) return;
+    let animId: number;
+    const loop = () => {
+      if (videoRef.current) {
+        updateActiveToken(videoRef.current.currentTime);
+      }
+      animId = requestAnimationFrame(loop);
+    };
+    animId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(animId);
+  }, [isPlaying, hasRealVideo, updateActiveToken]);
+
   // Điều khiển Play / Pause cho cả <video> thật lẫn mô phỏng
   const handleTogglePlay = () => {
     if (hasRealVideo && videoRef.current) {
@@ -391,12 +584,15 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       } else {
         videoRef.current.pause();
         setIsPlaying(false);
+        setActiveTokenIndex(-1);
       }
     } else {
       const nextPlaying = !isPlaying;
       setIsPlaying(nextPlaying);
       if (nextPlaying) {
         speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
+      } else {
+        setActiveTokenIndex(-1);
       }
     }
   };
@@ -408,9 +604,11 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       videoRef.current.play().catch(() => {});
       setIsPlaying(true);
       setProgressPercent(15);
+      setActiveTokenIndex(0);
     } else {
       setProgressPercent(15);
       setIsPlaying(true);
+      setActiveTokenIndex(0);
       speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
     }
   };
@@ -421,6 +619,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     setIsPlaying(false);
     setProgressPercent(25);
     setVideoLoadFailed(false);
+    setActiveTokenIndex(-1);
   };
 
   const handlePrevClip = () => {
@@ -440,15 +639,38 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     if (hasRealVideo) return;
     let timer: NodeJS.Timeout;
     if (isPlaying) {
+      let simElapsed = 0;
+      const totalSimDuration = 3.5;
+      const intervalMs = 60;
       timer = setInterval(() => {
-        setProgressPercent((prev) => {
-          if (prev >= 90) return 15;
-          return prev + 4;
-        });
-      }, 300);
+        simElapsed += intervalMs / 1000;
+        if (simElapsed >= totalSimDuration) {
+          if (isLoopEnabled) {
+            simElapsed = 0;
+          } else {
+            setIsPlaying(false);
+            setActiveTokenIndex(-1);
+            return;
+          }
+        }
+        const ratio = Math.min(0.999, simElapsed / totalSimDuration);
+        const pct = Math.min(95, Math.max(10, Math.round(ratio * 80) + 15));
+        setProgressPercent(pct);
+
+        if (tokenTimings && tokenTimings.length > 0) {
+          const found = tokenTimings.find(
+            (t) => ratio >= t.start && ratio < t.end
+          );
+          if (found) {
+            setActiveTokenIndex((prev) => (prev !== found.index ? found.index : prev));
+          }
+        }
+      }, intervalMs);
+    } else {
+      setActiveTokenIndex(-1);
     }
     return () => clearInterval(timer);
-  }, [isPlaying, hasRealVideo]);
+  }, [isPlaying, hasRealVideo, isLoopEnabled, tokenTimings]);
 
   return (
     <div className="flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col space-y-3.5">
@@ -558,13 +780,17 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                     Math.max(10, Math.round(((vid.currentTime - clipStartSec) / duration) * 80) + 15)
                   );
                   setProgressPercent(pct);
+                  updateActiveToken(vid.currentTime);
+
                   if (vid.currentTime >= clipEndSec) {
                     if (isLoopEnabled) {
                       vid.currentTime = clipStartSec;
                       vid.play().catch(() => {});
+                      setActiveTokenIndex(0);
                     } else {
                       vid.pause();
                       setIsPlaying(false);
+                      setActiveTokenIndex(-1);
                     }
                   }
                 }
@@ -602,17 +828,41 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           <div className="absolute bottom-3 left-4 right-4 z-10 text-center pointer-events-none">
             <div className="inline-block px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm text-slate-100 tracking-wide shadow-xl max-w-xl leading-relaxed">
               {displayTokens.map((token, idx) => {
+                const isCurrentlyReading = isPlaying && activeTokenIndex === idx;
+
                 if (token.isTargetWord) {
                   return (
                     <span
                       key={idx}
-                      className="text-emerald-400 font-bold underline underline-offset-4 decoration-2 mx-0.5 px-1 py-0.5 rounded bg-emerald-500/20"
+                      className={`relative font-bold mx-1 px-1.5 py-0.5 rounded transition-all duration-150 ${
+                        isCurrentlyReading
+                          ? "text-emerald-300 bg-emerald-500/35 ring-1 ring-emerald-400"
+                          : "text-emerald-400 underline underline-offset-4 decoration-2 bg-emerald-500/20"
+                      }`}
                     >
                       {token.kanji || token.text || token.ruby}
+                      {isCurrentlyReading && (
+                        <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-emerald-300 rounded-full" />
+                      )}
                     </span>
                   );
                 }
-                return <span key={idx}>{token.kanji || token.text}</span>;
+
+                return (
+                  <span
+                    key={idx}
+                    className={`relative mx-0.5 px-1 py-0.5 rounded transition-all duration-150 ${
+                      isCurrentlyReading
+                        ? "text-emerald-300 font-bold bg-white/20"
+                        : "text-slate-200"
+                    }`}
+                  >
+                    {token.kanji || token.text}
+                    {isCurrentlyReading && (
+                      <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-emerald-400 rounded-full" />
+                    )}
+                  </span>
+                );
               })}
             </div>
           </div>
@@ -704,13 +954,22 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       {/* 3. Context Sentence Card (Dynamic according to active clip) */}
       <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 bg-white dark:bg-slate-900/80 text-center space-y-2 shadow-2xs">
         {/* Japanese Furigana Sentence (line-height >= 2.0 per DESIGN.md) */}
-        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.2] flex items-center justify-center flex-wrap gap-x-1 gap-y-1.5">
+        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.3] flex items-center justify-center flex-wrap gap-x-1.5 gap-y-2 select-none">
           {displayTokens.map((token, idx) => {
+            const isCurrentlyReading = isPlaying && activeTokenIndex === idx;
+
+            // Từ lưu mục tiêu (ví dụ từ số 4: đã nổi bật sẵn với khung viền xanh)
             if (token.isTargetWord) {
               return (
                 <span
                   key={idx}
-                  className="inline-flex items-center px-2 py-0.5 rounded-md border border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold mx-0.5"
+                  onClick={() => handleSeekToToken(idx)}
+                  title="Từ vựng đang học (Bấm để nghe lại đoạn này)"
+                  className={`relative inline-flex items-center px-2 py-0.5 rounded-md border font-bold mx-0.5 cursor-pointer transition-all duration-200 ${
+                    isCurrentlyReading
+                      ? "border-[#5B8267] bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-300 ring-2 ring-[#5B8267]/60 shadow-sm scale-105 border-b-[3px] border-b-[#5B8267]"
+                      : "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 hover:bg-[#5B8267]/20"
+                  }`}
                 >
                   {token.ruby ? (
                     <ruby className="ruby-align">
@@ -722,22 +981,56 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                   ) : (
                     token.kanji || token.text
                   )}
+
+                  {/* Hiệu ứng gạch chân đang đọc cho từ lưu */}
+                  {isCurrentlyReading && (
+                    <span className="absolute -bottom-1 left-1 right-1 h-[2.5px] bg-[#5B8267] dark:bg-emerald-400 rounded-full animate-pulse" />
+                  )}
                 </span>
               );
             }
 
-            if (token.ruby) {
-              return (
-                <ruby key={idx} className="ruby-align">
-                  {token.kanji || token.text}
-                  <rt className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
-                    {token.ruby}
-                  </rt>
-                </ruby>
-              );
-            }
+            // Các từ bình thường (Từ 1, 2, 3... trước hoặc sau từ lưu)
+            const tokenContent = token.ruby ? (
+              <ruby className="ruby-align">
+                {token.kanji || token.text}
+                <rt
+                  className={`text-[10px] font-normal transition-colors ${
+                    isCurrentlyReading
+                      ? "text-[#5B8267] dark:text-emerald-300 font-bold"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  {token.ruby}
+                </rt>
+              </ruby>
+            ) : (
+              token.kanji || token.text
+            );
 
-            return <span key={idx}>{token.kanji || token.text}</span>;
+            return (
+              <span
+                key={idx}
+                onClick={() => handleSeekToToken(idx)}
+                title="Bấm để phát từ vị trí từ này"
+                className={`relative inline-block px-1 py-0.5 rounded-sm transition-all duration-150 cursor-pointer ${
+                  isCurrentlyReading
+                    ? "text-[#5B8267] dark:text-emerald-300 font-bold bg-[#5B8267]/15 dark:bg-emerald-500/20 shadow-2xs scale-102"
+                    : "text-slate-800 dark:text-slate-200 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                {tokenContent}
+
+                {/* Thanh gạch chân theo thời gian thực (Real-time reading underline) */}
+                <span
+                  className={`absolute -bottom-0.5 left-0.5 right-0.5 h-[2.5px] rounded-full transition-all duration-150 ${
+                    isCurrentlyReading
+                      ? "bg-[#5B8267] dark:bg-emerald-400 opacity-100 scale-100"
+                      : "bg-transparent opacity-0 scale-75"
+                  }`}
+                />
+              </span>
+            );
           })}
         </div>
 
