@@ -21,11 +21,11 @@ export interface LearnerReportModalProps {
 }
 
 const REPORT_REASONS = [
-  { id: "mistranslation", label: "Dịch sai nghĩa / chưa chuẩn sắc thái" },
-  { id: "wrong_spelling", label: "Sai chính tả / Sai Furigana Kanji" },
-  { id: "timing_mismatch", label: "Phụ đề bị lệch mốc thời gian (Audio sync)" },
-  { id: "unclear_explanation", label: "Giải thích hoặc ví dụ khó hiểu" },
-  { id: "other", label: "Lỗi khác / Góp ý nội dung" },
+  { id: "wrong_unit_matching", label: "Đơn vị học tập gán sai nghĩa hoặc vị trí" },
+  { id: "missing_learning_unit", label: "Cần bổ sung thêm từ vựng hoặc đơn vị học tập mới" },
+  { id: "wrong_timing", label: "Sai mốc thời gian câu thoại" },
+  { id: "wrong_content", label: "Sai nội dung câu tiếng Nhật hoặc bản dịch tiếng Việt" },
+  { id: "other", label: "Vấn đề khác" },
 ];
 
 export function LearnerReportModal({
@@ -36,7 +36,7 @@ export function LearnerReportModal({
   timestampStr,
   learningUnit,
 }: LearnerReportModalProps) {
-  const [selectedReason, setSelectedReason] = useState<string>("mistranslation");
+  const [selectedReason, setSelectedReason] = useState<string>("wrong_unit_matching");
   const [feedbackText, setFeedbackText] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
@@ -80,7 +80,7 @@ export function LearnerReportModal({
               <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
                 {targetType === "learning_unit"
                   ? "Báo cáo Đơn vị Học tập"
-                  : "Báo cáo Video & Phụ đề"}
+                  : "Báo cáo Nội dung Bài học"}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Góp ý giúp cải thiện chất lượng nội dung học tập
