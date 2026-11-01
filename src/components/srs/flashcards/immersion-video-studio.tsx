@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Play,
   Pause,
@@ -13,13 +13,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
-  Check,
   Film,
-  Sparkles,
-  Clapperboard,
-  Tv,
 } from "lucide-react";
-import { ImmersionFlashcard, SM2Grade, VideoContextClip } from "@/types/srs";
+import {
+  ImmersionFlashcard,
+  ImmersionSentenceToken,
+  SM2Grade,
+  VideoContextClip,
+} from "@/types/srs";
+import { calculateSm2 } from "@/lib/sm2-engine";
 
 interface ImmersionVideoStudioProps {
   card: ImmersionFlashcard;
@@ -75,6 +77,106 @@ function renderHighlightedText(
   });
 }
 
+/**
+ * Helper: Chuẩn hóa danh sách token câu tiếng Nhật để tô sáng từ vựng mục tiêu
+ * dựa trên `startTokenIndex` - `endTokenIndex` từ Backend hoặc `isTargetWord` / đối sánh chuỗi.
+ */
+function resolveHighlightedTokens(
+  clip: VideoContextClip,
+  card: ImmersionFlashcard
+): ImmersionSentenceToken[] {
+  const startIdx = clip.startTokenIndex ?? card.startTokenIndex;
+  const endIdx = clip.endTokenIndex ?? card.endTokenIndex ?? startIdx;
+  const hasValidTokenBounds =
+    typeof startIdx === "number" &&
+    startIdx >= 0 &&
+    typeof endIdx === "number" &&
+    endIdx >= startIdx;
+
+  // Trường hợp 1: Đã có mảng sentenceTokens nhiều phần tử
+  if (clip.sentenceTokens && clip.sentenceTokens.length > 1) {
+    return clip.sentenceTokens.map((token, idx) => {
+      const matchedByIndex =
+        hasValidTokenBounds && idx >= (startIdx as number) && idx <= (endIdx as number);
+      const tokenSurface = token.kanji || token.text || "";
+      const matchedByWord =
+        Boolean(card.word && tokenSurface && tokenSurface.includes(card.word)) ||
+        Boolean(card.reading && tokenSurface && tokenSurface.includes(card.reading));
+
+      return {
+        ...token,
+        isTargetWord: Boolean(token.isTargetWord || matchedByIndex || matchedByWord),
+      };
+    });
+  }
+
+  // Trường hợp 2: Chỉ có chuỗi câu tiếng Nhật phẳng (subtitleJp) -> tách tự động theo vị trí hoặc từ khóa
+  const rawSentence =
+    clip.subtitleJp ||
+    clip.sentenceTokens?.[0]?.text ||
+    clip.sentenceTokens?.[0]?.kanji ||
+    card.subtitleJp ||
+    card.word;
+
+  if (!rawSentence) {
+    return [{ text: card.word, ruby: card.reading, isTargetWord: true }];
+  }
+
+  // Nếu từ mục tiêu xuất hiện trực tiếp trong câu tiếng Nhật
+  const targetStr =
+    card.word && rawSentence.includes(card.word)
+      ? card.word
+      : card.reading && rawSentence.includes(card.reading)
+      ? card.reading
+      : null;
+
+  if (targetStr) {
+    const pos = rawSentence.indexOf(targetStr);
+    const before = rawSentence.slice(0, pos);
+    const match = rawSentence.slice(pos, pos + targetStr.length);
+    const after = rawSentence.slice(pos + targetStr.length);
+    const tokens: ImmersionSentenceToken[] = [];
+    if (before) tokens.push({ text: before, isTargetWord: false });
+    tokens.push({
+      kanji: match,
+      text: match,
+      ruby: match === card.word && card.reading !== card.word ? card.reading : undefined,
+      isTargetWord: true,
+    });
+    if (after) tokens.push({ text: after, isTargetWord: false });
+    return tokens;
+  }
+
+  // Nếu startTokenIndex / endTokenIndex là vị trí ký tự hợp lệ trong câu
+  if (
+    hasValidTokenBounds &&
+    (startIdx as number) < rawSentence.length &&
+    (endIdx as number) < rawSentence.length
+  ) {
+    const s = startIdx as number;
+    const e = Math.min(rawSentence.length, (endIdx as number) + 1);
+    const before = rawSentence.slice(0, s);
+    const match = rawSentence.slice(s, e);
+    const after = rawSentence.slice(e);
+    const tokens: ImmersionSentenceToken[] = [];
+    if (before) tokens.push({ text: before, isTargetWord: false });
+    if (match) {
+      tokens.push({
+        kanji: match,
+        text: match,
+        ruby: card.reading !== match ? card.reading : undefined,
+        isTargetWord: true,
+      });
+    }
+    if (after) tokens.push({ text: after, isTargetWord: false });
+    if (tokens.length > 0) return tokens;
+  }
+
+  return clip.sentenceTokens && clip.sentenceTokens.length > 0
+    ? clip.sentenceTokens
+    : [{ text: rawSentence, isTargetWord: false }];
+}
+
 export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   card,
   currentIndex,
@@ -84,13 +186,16 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   onNext,
   onRate,
 }) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [playbackSpeed, setPlaybackSpeed] = useState<"0.75x" | "1.0x">("0.75x");
+  const [playbackSpeed, setPlaybackSpeed] = useState<"0.75x" | "1.0x">("1.0x");
   const [isMuted, setIsMuted] = useState(false);
+  const [isLoopEnabled, setIsLoopEnabled] = useState(true);
   const [isSaved, setIsSaved] = useState(false);
   const [showGrammarTip, setShowGrammarTip] = useState(false);
   const [progressPercent, setProgressPercent] = useState(38);
   const [selectedClipIndex, setSelectedClipIndex] = useState(0);
+  const [videoLoadFailed, setVideoLoadFailed] = useState(false);
 
   // Normalize clips collection from card
   const clips: VideoContextClip[] = useMemo(() => {
@@ -105,6 +210,11 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         seriesTitle: card.videoTitle.split("·")[0]?.trim() || "Anime",
         episode: card.videoTitle.split("·")[1]?.trim() || "",
         videoThumbnail: card.videoThumbnail,
+        videoUrl: card.videoUrl,
+        startTimeSeconds: card.startTimeSeconds,
+        endTimeSeconds: card.endTimeSeconds,
+        startTokenIndex: card.startTokenIndex,
+        endTokenIndex: card.endTokenIndex,
         sourceType: "anime",
         clipInterval: card.clipInterval,
         timestamp: card.timestamp,
@@ -123,6 +233,55 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const activeClip = useMemo(() => {
     return clips[selectedClipIndex] || clips[0];
   }, [clips, selectedClipIndex]);
+
+  const activeVideoUrl = activeClip.videoUrl || card.videoUrl;
+  const hasRealVideo = Boolean(activeVideoUrl && !videoLoadFailed);
+  const clipStartSec = activeClip.startTimeSeconds ?? card.startTimeSeconds ?? 0;
+  const clipEndSec =
+    activeClip.endTimeSeconds ??
+    card.endTimeSeconds ??
+    (clipStartSec > 0 ? clipStartSec + 5 : 0);
+
+  // Danh sách token tiếng Nhật đã được xử lý tô sáng từ mục tiêu
+  const displayTokens = useMemo(
+    () => resolveHighlightedTokens(activeClip, card),
+    [activeClip, card]
+  );
+
+  // Dự tính số ngày ôn tiếp theo theo công thức chuẩn SM-2 cho 3 nút Quên (Q1) / Khó (Q3) / Dễ (Q5)
+  const sm2IntervalPreviews = useMemo(() => {
+    const lastReps = card.sm2State?.repetitions ?? 0;
+    const lastInterval = card.sm2State?.intervalDays ?? 0;
+    const lastEf = card.sm2State?.easeFactor ?? 2.5;
+
+    const forgotOut = calculateSm2({
+      lastRepetitions: lastReps,
+      lastInterval,
+      lastFactor: lastEf,
+      lastLapses: 0,
+      quality: 1,
+    });
+    const hardOut = calculateSm2({
+      lastRepetitions: lastReps,
+      lastInterval,
+      lastFactor: lastEf,
+      lastLapses: 0,
+      quality: 3,
+    });
+    const easyOut = calculateSm2({
+      lastRepetitions: lastReps,
+      lastInterval,
+      lastFactor: lastEf,
+      lastLapses: 0,
+      quality: 5,
+    });
+
+    return {
+      forgotDays: forgotOut.intervalDays,
+      hardDays: hardOut.intervalDays,
+      easyDays: easyOut.intervalDays,
+    };
+  }, [card.sm2State]);
 
   // Danh sách các từ khóa mục tiêu để đánh dấu trong câu Romaji
   const romajiCandidates = useMemo(() => {
@@ -188,13 +347,62 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     setShowGrammarTip(false);
     setProgressPercent(35);
     setSelectedClipIndex(0);
+    setVideoLoadFailed(false);
   }, [card.id]);
+
+  // Đồng bộ tốc độ phát và âm lượng với thẻ <video> thật
+  useEffect(() => {
+    if (!videoRef.current) return;
+    videoRef.current.playbackRate = playbackSpeed === "0.75x" ? 0.75 : 1.0;
+    videoRef.current.muted = isMuted;
+  }, [playbackSpeed, isMuted, hasRealVideo]);
+
+  // Điều khiển Play / Pause cho cả <video> thật lẫn mô phỏng
+  const handleTogglePlay = () => {
+    if (hasRealVideo && videoRef.current) {
+      if (videoRef.current.paused) {
+        if (
+          clipEndSec > clipStartSec &&
+          (videoRef.current.currentTime < clipStartSec ||
+            videoRef.current.currentTime >= clipEndSec)
+        ) {
+          videoRef.current.currentTime = clipStartSec;
+        }
+        videoRef.current.play().catch(() => {});
+        setIsPlaying(true);
+      } else {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      }
+    } else {
+      const nextPlaying = !isPlaying;
+      setIsPlaying(nextPlaying);
+      if (nextPlaying) {
+        speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
+      }
+    }
+  };
+
+  // Tua lại đầu câu thoại (Replay segment)
+  const handleReplaySegment = () => {
+    if (hasRealVideo && videoRef.current) {
+      videoRef.current.currentTime = clipStartSec;
+      videoRef.current.play().catch(() => {});
+      setIsPlaying(true);
+      setProgressPercent(15);
+    } else {
+      setProgressPercent(15);
+      setIsPlaying(true);
+      speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
+    }
+  };
 
   // Switch clip handler
   const handleSelectClip = (index: number) => {
     setSelectedClipIndex(index);
     setIsPlaying(false);
     setProgressPercent(25);
+    setVideoLoadFailed(false);
   };
 
   const handlePrevClip = () => {
@@ -209,8 +417,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     }
   };
 
-  // Simulate playback loop
+  // Simulate playback loop when not using real HTML5 <video>
   useEffect(() => {
+    if (hasRealVideo) return;
     let timer: NodeJS.Timeout;
     if (isPlaying) {
       timer = setInterval(() => {
@@ -221,7 +430,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       }, 300);
     }
     return () => clearInterval(timer);
-  }, [isPlaying]);
+  }, [isPlaying, hasRealVideo]);
 
   return (
     <div className="flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col space-y-3.5">
@@ -230,17 +439,25 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
           {card.romaji}
         </h1>
-        <div className="flex items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
+        <div className="flex items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
           <span className="font-bold text-slate-800 dark:text-slate-100">
             {card.word}
           </span>
+          {card.reading && card.reading !== card.word && (
+            <>
+              <span className="text-slate-300 dark:text-slate-600">•</span>
+              <span className="text-slate-500 dark:text-slate-400">
+                [{card.reading}]
+              </span>
+            </>
+          )}
           <span className="text-slate-300 dark:text-slate-600">•</span>
           <span>{card.meaning}</span>
           <span className="text-slate-300 dark:text-slate-600">•</span>
           <button
             type="button"
             onClick={() => speakJapanese(card.word)}
-            className="inline-flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 hover:underline font-semibold"
+            className="inline-flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 hover:underline font-semibold cursor-pointer"
           >
             <Volume2 className="w-3.5 h-3.5" />
             <span>Nghe từ</span>
@@ -267,8 +484,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              className="p-1 rounded hover:bg-white/10 text-slate-300 transition-colors"
-              title="Lặp lại phân đoạn"
+              onClick={handleReplaySegment}
+              className="p-1 rounded hover:bg-white/10 text-slate-300 transition-colors cursor-pointer"
+              title="Lặp lại phân đoạn thoại"
             >
               <Repeat className="w-3.5 h-3.5" />
             </button>
@@ -277,7 +495,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               onClick={() =>
                 setPlaybackSpeed((prev) => (prev === "0.75x" ? "1.0x" : "0.75x"))
               }
-              className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white backdrop-blur-xs transition-colors"
+              className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white backdrop-blur-xs transition-colors cursor-pointer"
             >
               {playbackSpeed}
             </button>
@@ -286,11 +504,52 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
         {/* Video Canvas Scene */}
         <div className="relative w-full aspect-video max-h-[260px] sm:max-h-[300px] lg:max-h-[320px] bg-black overflow-hidden flex items-center justify-center">
-          <img
-            src={activeClip.videoThumbnail}
-            alt={card.word}
-            className="w-full h-full object-cover opacity-85 group-hover:scale-102 transition-transform duration-500"
-          />
+          {hasRealVideo ? (
+            <video
+              ref={videoRef}
+              src={activeVideoUrl}
+              poster={activeClip.videoThumbnail}
+              muted={isMuted}
+              playsInline
+              onLoadedMetadata={(e) => {
+                const vid = e.currentTarget;
+                if (clipStartSec > 0) {
+                  vid.currentTime = clipStartSec;
+                }
+                vid.playbackRate = playbackSpeed === "0.75x" ? 0.75 : 1.0;
+              }}
+              onTimeUpdate={(e) => {
+                const vid = e.currentTarget;
+                if (clipEndSec > clipStartSec) {
+                  const duration = Math.max(0.5, clipEndSec - clipStartSec);
+                  const pct = Math.min(
+                    95,
+                    Math.max(10, Math.round(((vid.currentTime - clipStartSec) / duration) * 80) + 15)
+                  );
+                  setProgressPercent(pct);
+                  if (vid.currentTime >= clipEndSec) {
+                    if (isLoopEnabled) {
+                      vid.currentTime = clipStartSec;
+                      vid.play().catch(() => {});
+                    } else {
+                      vid.pause();
+                      setIsPlaying(false);
+                    }
+                  }
+                }
+              }}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+              onError={() => setVideoLoadFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <img
+              src={activeClip.videoThumbnail}
+              alt={card.word}
+              className="w-full h-full object-cover opacity-85 group-hover:scale-102 transition-transform duration-500"
+            />
+          )}
 
           {/* Vignette Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/40 pointer-events-none" />
@@ -298,13 +557,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           {/* Center Play / Pause button */}
           <button
             type="button"
-            onClick={() => {
-              setIsPlaying(!isPlaying);
-              if (!isPlaying) {
-                speakJapanese(activeClip.sentenceRomaji);
-              }
-            }}
-            className="absolute z-10 w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all"
+            onClick={handleTogglePlay}
+            className="absolute z-10 w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all cursor-pointer"
           >
             {isPlaying ? (
               <Pause className="w-5 h-5 fill-white" />
@@ -315,15 +569,15 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
           {/* Subtitle Overlay Bar (Dynamic tokens for active clip) */}
           <div className="absolute bottom-3 left-4 right-4 z-10 text-center pointer-events-none">
-            <div className="inline-block px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm text-slate-100 tracking-wide shadow-xl max-w-xl">
-              {activeClip.sentenceTokens.map((token, idx) => {
+            <div className="inline-block px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm text-slate-100 tracking-wide shadow-xl max-w-xl leading-relaxed">
+              {displayTokens.map((token, idx) => {
                 if (token.isTargetWord) {
                   return (
                     <span
                       key={idx}
-                      className="text-emerald-400 font-bold underline underline-offset-2 mx-0.5"
+                      className="text-emerald-400 font-bold underline underline-offset-4 decoration-2 mx-0.5 px-1 py-0.5 rounded bg-emerald-500/20"
                     >
-                      {token.ruby || token.kanji || token.text}
+                      {token.kanji || token.text || token.ruby}
                     </span>
                   );
                 }
@@ -338,8 +592,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
-              onClick={() => setIsPlaying(!isPlaying)}
-              className="hover:text-white transition-colors"
+              onClick={handleTogglePlay}
+              className="hover:text-white transition-colors cursor-pointer"
             >
               {isPlaying ? (
                 <Pause className="w-4 h-4" />
@@ -350,12 +604,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                setProgressPercent(15);
-                speakJapanese(activeClip.sentenceRomaji);
-              }}
-              className="hover:text-white transition-colors flex items-center gap-1 text-[11px]"
-              title="Lặp lại 3s"
+              onClick={handleReplaySegment}
+              className="hover:text-white transition-colors flex items-center gap-1 text-[11px] cursor-pointer"
+              title="Phát lại câu thoại"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>3s</span>
@@ -369,25 +620,32 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           {/* Scrubber timeline */}
           <div className="relative flex-1 h-1.5 bg-slate-800 rounded-full cursor-pointer overflow-hidden">
             <div
-              className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full"
+              className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full transition-all duration-200"
               style={{ width: `${progressPercent}%` }}
             />
             {/* Loop range bracket markers */}
             <div
               className="absolute top-0 bottom-0 bg-emerald-400/30 border-x-2 border-emerald-400"
-              style={{ left: "15%", width: "40%" }}
+              style={{ left: "15%", width: "70%" }}
             />
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-              Loop: <span className="text-emerald-400">ON</span>
-            </span>
+            <button
+              type="button"
+              onClick={() => setIsLoopEnabled((prev) => !prev)}
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer hover:border-slate-500 transition-colors"
+            >
+              Loop:{" "}
+              <span className={isLoopEnabled ? "text-emerald-400" : "text-slate-400"}>
+                {isLoopEnabled ? "ON" : "OFF"}
+              </span>
+            </button>
 
             <button
               type="button"
               onClick={() => setIsMuted(!isMuted)}
-              className="hover:text-white transition-colors"
+              className="hover:text-white transition-colors cursor-pointer"
             >
               {isMuted ? (
                 <VolumeX className="w-4 h-4" />
@@ -398,7 +656,12 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
             <button
               type="button"
-              className="hover:text-white transition-colors"
+              onClick={() => {
+                if (videoRef.current && videoRef.current.requestFullscreen) {
+                  videoRef.current.requestFullscreen().catch(() => {});
+                }
+              }}
+              className="hover:text-white transition-colors cursor-pointer"
               title="Toàn màn hình"
             >
               <Maximize2 className="w-3.5 h-3.5" />
@@ -409,9 +672,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
       {/* 3. Context Sentence Card (Dynamic according to active clip) */}
       <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 bg-white dark:bg-slate-900/80 text-center space-y-2 shadow-2xs">
-        {/* Japanese Furigana Sentence */}
-        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-relaxed flex items-center justify-center flex-wrap gap-x-1 gap-y-1.5">
-          {activeClip.sentenceTokens.map((token, idx) => {
+        {/* Japanese Furigana Sentence (line-height >= 2.0 per DESIGN.md) */}
+        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.2] flex items-center justify-center flex-wrap gap-x-1 gap-y-1.5">
+          {displayTokens.map((token, idx) => {
             if (token.isTargetWord) {
               return (
                 <span
@@ -420,13 +683,13 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                 >
                   {token.ruby ? (
                     <ruby className="ruby-align">
-                      {token.kanji}
+                      {token.kanji || token.text}
                       <rt className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-300">
                         {token.ruby}
                       </rt>
                     </ruby>
                   ) : (
-                    token.text
+                    token.kanji || token.text
                   )}
                 </span>
               );
@@ -435,7 +698,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             if (token.ruby) {
               return (
                 <ruby key={idx} className="ruby-align">
-                  {token.kanji}
+                  {token.kanji || token.text}
                   <rt className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
                     {token.ruby}
                   </rt>
@@ -443,14 +706,16 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               );
             }
 
-            return <span key={idx}>{token.text}</span>;
+            return <span key={idx}>{token.kanji || token.text}</span>;
           })}
         </div>
 
         {/* Romaji */}
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono leading-relaxed">
-          {renderHighlightedText(activeClip.sentenceRomaji, romajiCandidates)}
-        </p>
+        {activeClip.sentenceRomaji && (
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono leading-relaxed">
+            {renderHighlightedText(activeClip.sentenceRomaji, romajiCandidates)}
+          </p>
+        )}
 
         {/* Translation */}
         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic leading-relaxed">
@@ -462,8 +727,12 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         <div className="pt-2 flex items-center justify-center flex-wrap gap-2 text-xs">
           <button
             type="button"
-            onClick={() => speakJapanese(activeClip.sentenceRomaji)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
+            onClick={() =>
+              speakJapanese(
+                activeClip.subtitleJp || activeClip.sentenceRomaji || card.word
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors cursor-pointer"
           >
             <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
             <span>Phát âm mẫu câu này</span>
@@ -472,7 +741,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           <button
             type="button"
             onClick={() => setIsSaved(!isSaved)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
               isSaved
                 ? "bg-[#5B8267] text-white"
                 : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
@@ -491,7 +760,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               <button
                 type="button"
                 onClick={() => setShowGrammarTip(!showGrammarTip)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors cursor-pointer"
               >
                 <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>Ngữ pháp {activeClip.grammarPoint}</span>
@@ -529,7 +798,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block truncate">
-                Xem nhiều nhân vật trong anime và phim tài liệu sử dụng từ "{card.word}"
+                Xem ngữ cảnh câu thoại thực tế trong video có chứa từ &ldquo;{card.word}&rdquo;
               </p>
             </div>
           </div>
@@ -544,7 +813,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               disabled={selectedClipIndex === 0}
               onClick={handlePrevClip}
               title="Clip ngữ cảnh trước"
-              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -553,14 +822,14 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               disabled={selectedClipIndex === clips.length - 1}
               onClick={handleNextClip}
               title="Clip ngữ cảnh tiếp theo"
-              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Video Clips Cards List (Scrollable horizontally) */}
+        {/* Video Clips Cards List */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {clips.map((clip, idx) => {
             const isSelected = idx === selectedClipIndex;
@@ -569,7 +838,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                 key={clip.id || idx}
                 type="button"
                 onClick={() => handleSelectClip(idx)}
-                className={`relative group rounded-xl p-2 text-left transition-all duration-200 flex flex-col justify-between ${
+                className={`relative group rounded-xl p-2 text-left transition-all duration-200 flex flex-col justify-between cursor-pointer ${
                   isSelected
                     ? "border-2 border-[#5B8267] bg-white dark:bg-slate-900 shadow-sm ring-2 ring-[#5B8267]/20"
                     : "border border-slate-200 dark:border-slate-700/80 bg-white/70 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
@@ -625,8 +894,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-
-      {/* 5. Session & SM-2 Bar */}
+      {/* 5. Session & SM-2 Bar (Forgot Q1 / Hard Q3 / Easy Q5) */}
       <div className="pt-2 flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
         {/* Left: Deck Topic */}
         <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-xs">
@@ -643,7 +911,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             type="button"
             disabled={currentIndex === 0}
             onClick={onPrevious}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -661,36 +929,66 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             type="button"
             disabled={currentIndex === totalCards - 1}
             onClick={onNext}
-            className="p-1.5 rounded-lg bg-[#5B8267] text-white hover:bg-[#4d6f57] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs"
+            className="p-1.5 rounded-lg bg-[#5B8267] text-white hover:bg-[#4d6f57] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Right: SM-2 Action Buttons */}
-        <div className="flex items-center gap-2">
+        {/* Right: 3-Button SM-2 Rating (Forgot Q1 | Hard Q3 | Easy Q5) */}
+        <div className="flex items-center gap-2 flex-wrap justify-center">
           <button
             type="button"
             onClick={() => onRate("again")}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+            title="Rating: Forgot (Quality = 1 -> Reset về 1 ngày)"
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+              card.rating === "Forgot"
+                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20"
+                : "border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            }`}
           >
-            Chưa nhớ (1)
+            <span>Quên (1)</span>
+            <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-[10px] font-mono font-bold">
+              {sm2IntervalPreviews.forgotDays}d
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => onRate("good")}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+            title="Rating: Hard (Quality = 3 -> Nhớ khó khăn)"
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+              card.rating === "Hard"
+                ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/20"
+                : "border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+            }`}
           >
-            Khá ổn (2)
+            <span>Khó (2)</span>
+            <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-[10px] font-mono font-bold">
+              {sm2IntervalPreviews.hardDays}d
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => onRate("easy")}
-            className="px-4 py-2 rounded-xl text-xs font-bold border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+            title="Rating: Easy (Quality = 5 -> Nhớ trôi chảy)"
+            className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
+              card.rating === "Easy"
+                ? "border-[#5B8267] bg-[#5B8267] text-white shadow-sm"
+                : "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+            }`}
           >
-            Đã thuộc (Space)
+            <span>Dễ (Space)</span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                card.rating === "Easy"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300"
+              }`}
+            >
+              {sm2IntervalPreviews.easyDays}d
+            </span>
           </button>
         </div>
       </div>

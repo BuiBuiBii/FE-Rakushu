@@ -141,6 +141,11 @@ export interface VideoContextClip {
   seriesTitle?: string; // e.g. "Jujutsu Kaisen"
   episode?: string; // e.g. "Tập 2"
   videoThumbnail: string;
+  videoUrl?: string; // Real video URL from Backend Flashcard Session
+  startTimeSeconds?: number; // Start time in seconds (e.g. 15.2)
+  endTimeSeconds?: number; // End time in seconds (e.g. 18.4)
+  startTokenIndex?: number | null; // Target word start token index
+  endTokenIndex?: number | null; // Target word end token index
   sourceType?: "anime" | "news" | "drama" | "vlog";
   characterSpeaker?: string; // e.g. "Gojo Satoru"
   clipInterval: string; // e.g. "Clip 00:14 - 00:18"
@@ -163,12 +168,18 @@ export interface ImmersionFlashcard {
   meaning: string; // e.g. "Vấn đề thời gian"
   status: FlashcardReviewStatus;
   statusLabel?: string; // e.g. "ĐANG HỌC", "HOÀN THÀNH"
+  rating?: "Forgot" | "Hard" | "Easy";
   clipInterval: string; // e.g. "Clip 00:14 - 00:18"
   timestamp: string; // e.g. "00:15"
   loopStart: string; // e.g. "00:15.2"
   loopEnd: string; // e.g. "00:18.4"
   videoTitle: string; // e.g. "Jujutsu Kaisen · Tập 2 (00:15 / 23:40)"
   videoThumbnail: string;
+  videoUrl?: string; // Real video URL from Backend Flashcard Session
+  startTimeSeconds?: number;
+  endTimeSeconds?: number;
+  startTokenIndex?: number | null;
+  endTokenIndex?: number | null;
   subtitleJp: string; // e.g. "soiu koto ni naru to, jikan no mondai dakede iito omouyo."
   sentenceTokens: ImmersionSentenceToken[];
   sentenceRomaji: string;
@@ -176,6 +187,7 @@ export interface ImmersionFlashcard {
   grammarPoint?: string; // e.g. "[〜になると]"
   deckName?: string; // e.g. "Mẫu câu N3 - Hội thoại Anime"
   videoClips?: VideoContextClip[]; // Collection of authentic videos featuring this word
+  sm2State?: SM2ItemState;
 }
 
 export type SrsDueStatus = "due_today" | "overdue" | "learning" | "solidified";
