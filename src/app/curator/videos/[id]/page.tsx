@@ -269,7 +269,16 @@ function mapLearnerVideoToStudioVideo(
     description: item.description || (isCurator ? "Video học tiếng Nhật tuyển chọn từ Curator" : "Video học tiếng Nhật do học viên tải lên"),
     japaneseSnippet: cues[0]?.japaneseText || item.title || "",
     category: categoryName,
-    proficiency: ((item as any).proficiency || "N5") as any,
+    proficiency: (
+      (item.learner as any)?.proficiency ||
+      (item.learner as any)?.level?.name ||
+      (item.learner as any)?.level?.code ||
+      (item.learner as any)?.proficiencyLevel ||
+      (item.learner as any)?.currentLevel ||
+      (item.learner as any)?.jlptLevel ||
+      (item.learner as any)?.level ||
+      ((item as any).proficiency || "N5")
+    ) as any,
     status: mappedStatus,
     thumbnailUrl: thumbnail,
     durationSeconds: durSecs || 0,
@@ -277,9 +286,9 @@ function mapLearnerVideoToStudioVideo(
     src: finalVideoUrl,
     asrConfidence: 98.6,
     syncLatencyMs: 14,
-    uploaderName: item.learner?.fullName || (isCurator ? "Ban biên tập (Curator)" : "Học viên"),
-    uploaderEmail: item.learner?.email || (isCurator ? "curator@rakushu.edu.vn" : "learner@rakushu.edu.vn"),
-    uploaderRole: isCurator ? "Ban biên tập (Curator)" : "Video Học viên (Learner)",
+    uploaderName: isCurator ? "" : (item.learner?.fullName || "Học viên"),
+    uploaderEmail: isCurator ? "" : (item.learner?.email || "learner@rakushu.edu.vn"),
+    uploaderRole: isCurator ? "" : "Video Học viên (Learner)",
     uploaderAvatar: "",
     sourceOrigin:
       item.sourceType === "ImportedFromExternal" || item.sourceUrl

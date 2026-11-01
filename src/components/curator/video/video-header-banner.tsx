@@ -267,63 +267,57 @@ export function VideoHeaderBanner({
 
 {/* ── Video & Learner Information Card (Rendered in left column above player) ── */ }
 export function VideoLearnerInfoCard({ video }: { video: StudioVideo }) {
-  const isCurated = video.videoType === "Curated";
+  const isCurated =
+    video.videoType === "Curated" ||
+    !video.uploaderName ||
+    /curator|biên tập|tuyển chọn|admin/i.test(video.uploaderName) ||
+    Boolean(video.uploaderEmail && /curator|admin/i.test(video.uploaderEmail));
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 shadow-xs p-3 sm:p-3.5 space-y-2">
-      {/* 1. Dòng 1: FullName - Email - JLPT Level - Role Badge */}
-      <div className="flex items-center gap-2 sm:gap-3 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800/70 text-xs sm:text-sm">
-        <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-          <span
-            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${isCurated
-              ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]"
-              : "bg-blue-500/15 text-blue-600 dark:text-blue-400"
-              }`}
-          >
-            {isCurated ? (
-              <ShieldCheck className="w-3.5 h-3.5" />
-            ) : (
+    <div
+      className={`rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 shadow-xs p-3 sm:p-3.5 ${
+        !isCurated ? "space-y-2.5" : ""
+      }`}
+    >
+      {/* 1. Dòng 1: Chỉ hiển thị thông tin khi video do Learner gửi lên (Không hiển thị thông tin Curator) */}
+      {!isCurated && (
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap pb-2 border-b border-slate-100 dark:border-slate-800/70 text-xs sm:text-sm">
+          <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+            <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-blue-500/15 text-blue-600 dark:text-blue-400">
               <User className="w-3.5 h-3.5" />
-            )}
-          </span>
-          <span>{video.uploaderName || (isCurated ? "Ban biên tập (Curator)" : "Học viên")}</span>
-        </span>
-
-        {video.uploaderEmail && (
-          <>
-            <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
-            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-mono text-xs">
-              <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>{video.uploaderEmail}</span>
             </span>
-          </>
-        )}
-
-        <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-slate-500 dark:text-slate-400 text-xs">
-            {isCurated ? "Cấp độ JLPT:" : "Trình độ JLPT:"}
+            <span>{video.uploaderName || "Học viên"}</span>
           </span>
-          <span className="px-2 py-0.5 rounded-md font-bold text-[11px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-            {video.proficiency || "N5"}
-          </span>
-        </div>
 
-        {isCurated ? (
-          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5" />
-            Video Tuyển chọn (Curator)
-          </span>
-        ) : (
-          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center gap-1">
+          {video.uploaderEmail && (
+            <>
+              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+              <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-mono text-xs">
+                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>{video.uploaderEmail}</span>
+              </span>
+            </>
+          )}
+
+          <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500 dark:text-slate-400 text-xs">
+              Trình độ JLPT:
+            </span>
+            <span className="px-2 py-0.5 rounded-md font-bold text-[11px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              {video.proficiency || "N5"}
+            </span>
+          </div>
+
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center gap-1 sm:ml-auto">
             <GraduationCap className="w-3.5 h-3.5" />
             Video Học viên (Learner)
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* 2. Dòng 2: Video Title - Video Content category - Series */}
+      {/* 2. Dòng 2: Video Title - Thể loại - Series */}
       <div className="flex items-center justify-between gap-2.5 flex-wrap text-xs sm:text-sm">
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
@@ -361,7 +355,7 @@ export function VideoLearnerInfoCard({ video }: { video: StudioVideo }) {
 
         {isCurated && (
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 flex items-center gap-1">
+            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/25 flex items-center gap-1 shrink-0">
               <Sparkles className="w-3 h-3" />
               Nội dung Tuyển chọn (Curated)
             </span>

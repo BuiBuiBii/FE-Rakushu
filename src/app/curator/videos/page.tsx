@@ -678,7 +678,7 @@ export default function CuratorVideosPage() {
                                 setPreviewVideo({
                                   title: firstVideo?.title || req.title,
                                   videoUrl: firstVideo?.videoUrl || "",
-                                  uploaderName: req.learner.learnerName,
+                                  uploaderName: req.isCuratorUpload ? "" : req.learner.learnerName,
                                   category: firstVideo?.category,
                                 })
                               }
@@ -995,7 +995,7 @@ export default function CuratorVideosPage() {
                           setPreviewVideo({
                             title: firstVideo?.title || req.title,
                             videoUrl: firstVideo?.videoUrl || "",
-                            uploaderName: req.learner.learnerName,
+                            uploaderName: req.isCuratorUpload ? "" : req.learner.learnerName,
                             category: firstVideo?.category,
                           })
                         }
@@ -1317,10 +1317,17 @@ export default function CuratorVideosPage() {
 
             {/* Modal Footer */}
             <div className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] flex items-center justify-between gap-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-slate-400" />
-                <span>Người nạp: <strong>{previewVideo.uploaderName}</strong></span>
-              </span>
+              {previewVideo.uploaderName && !/curator|biên tập|tuyển chọn|admin/i.test(previewVideo.uploaderName) ? (
+                <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Người nạp: <strong>{previewVideo.uploaderName}</strong></span>
+                </span>
+              ) : (
+                <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+                  <span>Nội dung Tuyển chọn (Curated)</span>
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => setPreviewVideo(null)}
