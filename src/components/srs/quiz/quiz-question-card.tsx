@@ -18,10 +18,29 @@ export function QuizQuestionCard({
   isAnswered,
   onSelectOption,
 }: QuizQuestionCardProps) {
+  const rawType = (question.questionType || "").toUpperCase();
+  const isTypeReading = rawType.includes("TYPE_READING");
+  const isTypeMeaning = rawType.includes("TYPE_MEANING");
   const isTypingQuestion =
+    isTypeReading ||
+    isTypeMeaning ||
     !question.options ||
     question.options.length === 0 ||
     /typing|writing|input|fill|text/i.test(question.questionType || "");
+
+  const questionTypeBadgeLabel = isTypeReading
+    ? "Gõ chữ: Cách đọc Hiragana (TYPE_READING)"
+    : isTypeMeaning
+    ? "Gõ chữ: Nghĩa tiếng Việt (TYPE_MEANING)"
+    : isTypingQuestion
+    ? "Câu hỏi gõ chữ (Writing)"
+    : rawType.includes("FURIGANA_READING")
+    ? "Trắc nghiệm: Cách đọc Furigana"
+    : rawType.includes("MEANING_TO_WORD")
+    ? "Trắc nghiệm: Nghĩa → Từ tiếng Nhật"
+    : rawType.includes("WORD_TO_MEANING")
+    ? "Trắc nghiệm: Từ tiếng Nhật → Nghĩa"
+    : null;
 
   // Support keyboard shortcuts (1, 2, 3, 4 / A, B, C, D) only for Multiple Choice questions
   useEffect(() => {
@@ -76,10 +95,17 @@ export function QuizQuestionCard({
             <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
               {question.title}
             </span>
-            {isTypingQuestion && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                <Keyboard className="w-3 h-3" />
-                <span>Câu hỏi gõ chữ (Writing)</span>
+            {questionTypeBadgeLabel && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border",
+                  isTypingQuestion
+                    ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                )}
+              >
+                {isTypingQuestion && <Keyboard className="w-3 h-3" />}
+                <span>{questionTypeBadgeLabel}</span>
               </span>
             )}
           </div>
@@ -109,7 +135,11 @@ export function QuizQuestionCard({
       {isTypingQuestion ? (
         <div className="space-y-3 pt-2 my-auto">
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Nhập câu trả lời của bạn (Tiếng Nhật hoặc Tiếng Việt):
+            {isTypeReading
+              ? "Nhập cách đọc Hiragana / Furigana của từ vựng:"
+              : isTypeMeaning
+              ? "Nhập ý nghĩa tiếng Việt của từ vựng:"
+              : "Nhập câu trả lời của bạn (Tiếng Nhật hoặc Tiếng Việt):"}
           </label>
           <div className="relative">
             <input
@@ -117,7 +147,13 @@ export function QuizQuestionCard({
               disabled={isAnswered}
               value={selectedOptionId || ""}
               onChange={(e) => onSelectOption(e.target.value)}
-              placeholder="Gõ đáp án tại đây rồi nhấn Enter..."
+              placeholder={
+                isTypeReading
+                  ? "Gõ cách đọc (ví dụ: たべる) rồi nhấn Enter..."
+                  : isTypeMeaning
+                  ? "Gõ nghĩa tiếng Việt tại đây rồi nhấn Enter..."
+                  : "Gõ đáp án tại đây rồi nhấn Enter..."
+              }
               autoFocus
               className={cn(
                 "w-full px-4 py-3.5 pr-11 rounded-2xl border text-base font-bold font-japanese transition-all focus:outline-none",

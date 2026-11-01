@@ -308,6 +308,19 @@ export interface QuizChoiceDto {
 }
 
 /**
+ * Các mã loại câu hỏi chuẩn của phân hệ SRS Quizzes & Bank Questions:
+ * - Trắc nghiệm: WORD_TO_MEANING, MEANING_TO_WORD, FURIGANA_READING
+ * - Gõ chữ (Writing/Typing): TYPE_READING, TYPE_MEANING
+ */
+export type SrsQuestionTypeCode =
+  | "WORD_TO_MEANING"
+  | "MEANING_TO_WORD"
+  | "FURIGANA_READING"
+  | "TYPE_READING"
+  | "TYPE_MEANING"
+  | string;
+
+/**
  * Một câu hỏi trắc nghiệm hoặc gõ chữ do AI (Backend) sinh ra
  */
 export interface QuizQuestionDto {
@@ -327,12 +340,11 @@ export interface QuizQuestionDto {
   position: number;
 
   /**
-   * Loại câu hỏi do AI tạo ra.
-   * Ví dụ: "WORD_TO_MEANING_MCQ" (Hỏi từ tiếng Nhật -> Chọn nghĩa tiếng Việt)
-   * hoặc "MEANING_TO_WORD_MCQ" (Cho nghĩa tiếng Việt -> Chọn từ tiếng Nhật)
-   * hoặc "TYPING" / "WRITING" (Gõ chữ)
+   * Loại câu hỏi do Ngân hàng đề hoặc AI LLM Fallback tạo ra:
+   * - Trắc nghiệm: "WORD_TO_MEANING", "MEANING_TO_WORD", "FURIGANA_READING"
+   * - Gõ chữ: "TYPE_READING", "TYPE_MEANING"
    */
-  questionType: string;
+  questionType: SrsQuestionTypeCode;
 
   /**
    * Nội dung câu hỏi hiển thị cho học viên đọc
