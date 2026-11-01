@@ -64,29 +64,26 @@ export function mapFlashcardRatingToQuality(
 
 /**
  * 1.2 Quy đổi kết quả trả lời câu hỏi Quiz và độ trễ phản xạ (elapsedMs) sang điểm Quality (1 - 5)
- * - Không nộp / Bỏ trống -> quality = 1
- * - Chọn đáp án sai -> quality = 2
- * - Đúng nhưng phản xạ chậm (elapsedMs > 15_000 ms) -> quality = 3
- * - Đúng tốc độ trung bình (5_000 <= elapsedMs <= 15_000 ms) -> quality = 4
- * - Đúng cực nhanh (elapsedMs < 5_000 ms) -> quality = 5
+ * Theo quy chuẩn thuật toán SM-2 cập nhật:
+ * - Bỏ trống / Trả lời sai -> quality = 1
+ * - Đúng nhưng chậm (> 10s, tức elapsedMs > 10_000 ms) -> quality = 3
+ * - Đúng vừa (5s - 10s, tức 5_000 <= elapsedMs <= 10_000 ms) -> quality = 4
+ * - Đúng cực nhanh (< 5s, tức elapsedMs < 5_000 ms) -> quality = 5
  */
 export function mapQuizAnswerToQuality(params: {
   isCorrect: boolean;
   isBlankOrUnsubmitted?: boolean;
   elapsedMs?: number | null;
-}): 1 | 2 | 3 | 4 | 5 {
-  if (params.isBlankOrUnsubmitted) {
+}): 1 | 3 | 4 | 5 {
+  if (params.isBlankOrUnsubmitted || !params.isCorrect) {
     return 1;
-  }
-  if (!params.isCorrect) {
-    return 2;
   }
   const elapsed =
     typeof params.elapsedMs === "number" && !Number.isNaN(params.elapsedMs) && params.elapsedMs >= 0
       ? params.elapsedMs
       : 8000;
 
-  if (elapsed > 15000) {
+  if (elapsed > 10000) {
     return 3;
   }
   if (elapsed >= 5000) {
@@ -358,25 +355,33 @@ export function runSm2UnitTests(): { allPassed: boolean; results: Sm2TestCaseRes
     details: `EF sau 5 lần quên liên tiếp = ${efCursor} (Sàn = 1.3)`,
   });
 
-  // Test 5: Cơ chế reset chuỗi khi quality = 1 hoặc quality = 2
+  // Test 5: Cơ chế reset chuỗi khi Bỏ trống/Sai (quality = 1) & ngưỡng phản xạ Quiz (1, 3, 4, 5)
+  const qWrong = mapQuizAnswerToQuality({ isCorrect: false, elapsedMs: 3000 });
+  const qSlow = mapQuizAnswerToQuality({ isCorrect: true, elapsedMs: 12000 }); // > 10s -> 3
+  const qMed = mapQuizAnswerToQuality({ isCorrect: true, elapsedMs: 8000 });   // 5s-10s -> 4
+  const qFast = mapQuizAnswerToQuality({ isCorrect: true, elapsedMs: 3500 });  // < 5s -> 5
   const t5 = calculateSm2({
     lastRepetitions: 4,
     lastInterval: 25,
     lastFactor: 2.5,
     lastLapses: 1,
-    quality: 2,
+    quality: qWrong,
     now: fixedNow,
   });
   results.push({
     id: 5,
-    name: "Test 5: Reset chuỗi khi trả lời sai (quality = 2 -> Rep = 0, Interval = 1d, Lapses + 1, Status = Learning)",
+    name: "Test 5: Reset chuỗi khi trả lời sai (quality = 1 -> Rep = 0, Interval = 1d, Status = Learning) & Ngưỡng Quiz (1/3/4/5)",
     passed:
+      qWrong === 1 &&
+      qSlow === 3 &&
+      qMed === 4 &&
+      qFast === 5 &&
       t5.Repetitions === 0 &&
       t5.IntervalDays === 1 &&
       t5.Lapses === 2 &&
       t5.EasinessFactor === 2.3 &&
       t5.NewStatus === "Learning",
-    details: `Rep=${t5.Repetitions}, Interval=${t5.IntervalDays}d, Lapses=${t5.Lapses}, EF=${t5.EasinessFactor}, Status=${t5.NewStatus}`,
+    details: `QuizQuality=[Sai:${qWrong}, >10s:${qSlow}, 5-10s:${qMed}, <5s:${qFast}] | Rep=${t5.Repetitions}, Interval=${t5.IntervalDays}d, Lapses=${t5.Lapses}, EF=${t5.EasinessFactor}, Status=${t5.NewStatus}`,
   });
 
   return {
