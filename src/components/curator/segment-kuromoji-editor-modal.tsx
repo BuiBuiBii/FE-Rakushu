@@ -90,7 +90,7 @@ export function SegmentKuromojiEditorModal({
     // Validate nếu không phải là chữ Nhật thì không phân rã
     if (!isJapaneseText(text.trim())) {
       setSaveError(
-        "Văn bản không phải là chữ Nhật! Kuromoji chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
+        "Văn bản không phải là chữ Nhật! Hệ thống chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
       );
       return;
     }
@@ -115,7 +115,7 @@ export function SegmentKuromojiEditorModal({
       }
     } catch (err: any) {
       console.error("Lỗi phân rã Kuromoji:", err);
-      setSaveError(err?.message || "Không thể phân rã từ bằng Kuromoji. Vui lòng kiểm tra lại văn bản.");
+      setSaveError(err?.message || "Không thể phân rã từ. Vui lòng kiểm tra lại văn bản.");
     } finally {
       setIsTokenizing(false);
     }
@@ -252,7 +252,7 @@ export function SegmentKuromojiEditorModal({
                 <span>1. Phát ngôn tiếng Nhật (Original Text)</span>
               </label>
               <span className="text-[11px] text-slate-400">
-                Nhập cụm dài rồi nhấn nút bên dưới để Kuromoji bóc tách
+                Nhập cụm dài rồi nhấn nút bên dưới để bóc tách
               </span>
             </div>
 
@@ -281,7 +281,7 @@ export function SegmentKuromojiEditorModal({
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] text-white hover:bg-[#4a6b54] transition-all shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${isTokenizing ? "animate-spin" : ""}`} />
-                <span>{isTokenizing ? "Đang phân rã với Kuromoji..." : "⚡ Phân rã với Kuromoji"}</span>
+                <span>{isTokenizing ? "Đang phân rã..." : "Phân rã"}</span>
               </button>
             </div>
           </div>
@@ -310,11 +310,10 @@ export function SegmentKuromojiEditorModal({
             {/* Validation Feedback Banner */}
             {validation && (
               <div
-                className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
-                  validation.isValid
+                className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${validation.isValid
                     ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
                     : "bg-amber-50 dark:bg-amber-950/30 border-amber-500/30 text-amber-800 dark:text-amber-300"
-                }`}
+                  }`}
               >
                 {validation.isValid ? (
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -341,7 +340,7 @@ export function SegmentKuromojiEditorModal({
             {/* Token / Items Chips Flow */}
             {items.length === 0 ? (
               <div className="text-center py-6 text-xs text-slate-400">
-                Chưa có dữ liệu từ tố. Hãy nhập câu tiếng Nhật và nhấn &quot;Phân rã với Kuromoji&quot;.
+                Chưa có dữ liệu từ tố. Hãy nhập câu tiếng Nhật và nhấn &quot;Phân rã&quot;.
               </div>
             ) : (
               <div className="space-y-2">
@@ -366,15 +365,14 @@ export function SegmentKuromojiEditorModal({
                     return (
                       <div
                         key={it.id || idx}
-                        className={`p-2.5 rounded-xl border flex flex-col justify-between space-y-2 transition-all ${
-                          isMissingTime
+                        className={`p-2.5 rounded-xl border flex flex-col justify-between space-y-2 transition-all ${isMissingTime
                             ? "border-amber-400 bg-amber-50/50 dark:bg-amber-950/20"
                             : isLowConfidence
-                            ? "border-red-400 bg-red-50/40 dark:bg-red-950/20"
-                            : isPunct
-                            ? "border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-[#0e1720]/40 opacity-80"
-                            : "border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28]"
-                        }`}
+                              ? "border-red-400 bg-red-50/40 dark:bg-red-950/20"
+                              : isPunct
+                                ? "border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-[#0e1720]/40 opacity-80"
+                                : "border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28]"
+                          }`}
                       >
                         {/* Item Header */}
                         <div className="flex items-center justify-between">
@@ -389,13 +387,12 @@ export function SegmentKuromojiEditorModal({
                               </span>
                             ) : (
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                  isVeryLowConfidence
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${isVeryLowConfidence
                                     ? "bg-red-600 text-white"
                                     : isLowConfidence
-                                    ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
-                                    : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                                }`}
+                                      ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
+                                      : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                  }`}
                                 title={
                                   isLowConfidence
                                     ? "AWS Transcribe nhận diện dưới 80% confidence"
@@ -423,11 +420,10 @@ export function SegmentKuromojiEditorModal({
                             </div>
                           )}
                           <div
-                            className={`text-base font-bold ${
-                              isLowConfidence
+                            className={`text-base font-bold ${isLowConfidence
                                 ? "text-red-600 dark:text-red-400"
                                 : "text-slate-900 dark:text-white"
-                            }`}
+                              }`}
                           >
                             {surface}
                           </div>
@@ -521,7 +517,11 @@ export function SegmentKuromojiEditorModal({
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {lu.meaningVi} ({lu.jlptLevel || "N5"})
+                      {lu.meaningVi} (
+                      {typeof lu.jlptLevel === "string"
+                        ? lu.jlptLevel
+                        : lu.jlptLevel?.name || lu.jlptLevel?.code || "N5"}
+                      )
                     </div>
                   </div>
                   <button

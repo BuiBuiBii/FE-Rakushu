@@ -75,7 +75,10 @@ export function mapLearningItemToLearnerUnit(
     expression: item.knowledgeUnit?.expression || "",
     meaning: item.knowledgeMeaning?.meaning || "",
     reading: item.knowledgeUnit?.reading,
-    jlptLevel: item.knowledgeUnit?.proficiencyLevel,
+    jlptLevel:
+      (typeof item.knowledgeUnit?.proficiencyLevel === "object"
+        ? item.knowledgeUnit?.proficiencyLevel?.name || item.knowledgeUnit?.proficiencyLevel?.code
+        : item.knowledgeUnit?.proficiencyLevel) || "N3",
     japaneseMeaning: item.knowledgeMeaning?.japaneseMeaning,
     description: item.knowledgeMeaning?.description,
     confidence: item.confidence,
@@ -86,12 +89,7 @@ export function mapLearningItemToLearnerUnit(
 // ============================================================================
 // METADATA & SPEAKER DICTIONARIES
 // ============================================================================
-export const SPEAKER_MAP: Record<string, { name: string; japaneseName: string; themeColor: string }> = {
-  spk_0: { name: "Ann (アン)", japaneseName: "アン (PM)", themeColor: "#E8A33D" },
-  spk_1: { name: "Komaki (小牧)", japaneseName: "小牧 (責任者)", themeColor: "#2E90D9" },
-  spk_2: { name: "Phan (ファン)", japaneseName: "ファン (部門長)", themeColor: "#5B8267" },
-  spk_3: { name: "Kuroda (黒田)", japaneseName: "黒田 (前任者)", themeColor: "#9333EA" },
-};
+export const SPEAKER_MAP: Record<string, { name: string; japaneseName: string; themeColor: string; avatarUrl?: string }> = {};
 
 export const EXPRESSION_METADATA: Record<string, { reading: string; jlptLevel: string; sampleSentence?: string }> = {
   "初回訪問": { reading: "しょかいほうもん", jlptLevel: "N1", sampleSentence: "初回訪問の挨拶を行います。" },
@@ -128,18 +126,26 @@ export const EXPRESSION_METADATA: Record<string, { reading: string; jlptLevel: s
 };
 
 /**
- * Khởi tạo 20 câu transcript cho người học (đọc trực tiếp từ mock-transcript-learning.json có sẵn subtitle và learning units)
+ * Xử lý dữ liệu transcript học tập từ API
  */
 export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscriptLine[] {
   const learningLines = Array.isArray(rawItems) ? rawItems : [];
 
   return learningLines.map((line: any) => {
-    const spkLabel = line.speaker?.speakerLabel || line.transcriptSpeaker?.speakerLabel || `spk_${line.sequence % 2}`;
-    const spkMeta = SPEAKER_MAP[spkLabel] || {
-      name: line.speaker?.name || line.transcriptSpeaker?.name || spkLabel,
-      japaneseName: line.speaker?.japaneseName || line.transcriptSpeaker?.japaneseName || spkLabel,
-      themeColor: line.speaker?.themeColor || line.transcriptSpeaker?.themeColor || "#5B8267",
-    };
+    const rawSpeaker = line.speaker || line.transcriptSpeaker;
+    const spkLabel = rawSpeaker?.speakerLabel || `spk_${line.sequence % 2}`;
+
+    // Ưu tiên dữ liệu nhân vật thực tế; nếu chưa được gán vai thì hiển thị "Chưa gán vai"
+    const hasAssignedSpeaker =
+      rawSpeaker?.name &&
+      !rawSpeaker.name.toLowerCase().startsWith("người nói") &&
+      !rawSpeaker.name.toLowerCase().startsWith("spk_") &&
+      rawSpeaker.name !== "Nhân vật";
+
+    const spkName = hasAssignedSpeaker ? rawSpeaker.name : "Chưa gán vai";
+    const spkJpName = hasAssignedSpeaker ? (rawSpeaker?.japaneseName || null) : null;
+    const spkColor = hasAssignedSpeaker ? (rawSpeaker?.themeColor || "#5B8267") : "#94a3b8";
+    const spkAvatar = hasAssignedSpeaker ? (rawSpeaker?.avatarUrl || null) : null;
 
     const rawUnits = Array.isArray(line.learningUnits) ? line.learningUnits : [];
     const learningUnits: LearnerLearningUnit[] = rawUnits.map((lu: any) => {
@@ -152,14 +158,20 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
         transcriptSegmentId: lu.transcriptSegmentId || lu.transcriptLineId || line.id,
         startIndex: lu.startIndex ?? 0,
         endIndex: lu.endIndex ?? 0,
-        collection: lu.collection || lu.knowledgeUnit?.knowledgeCollection?.name || "General Vocabulary",
+        collection: lu.collection || lu.knowledgeUnit?.knowledgeCollection?.name || "Từ vựng chung",
         type: lu.type || lu.knowledgeUnit?.knowledgeType || "Word",
         expression: expr,
-        meaning: lu.meaning || lu.knowledgeMeaning?.meaning || "",
-        reading: lu.reading || meta.reading || lu.knowledgeUnit?.reading || expr,
-        jlptLevel: lu.jlptLevel || meta.jlptLevel || lu.knowledgeUnit?.proficiencyLevel || "N3",
+        meaning: lu.meaning || lu.knowledgeMeaning?.meaning || meta.sampleSentence || "",
+        reading: lu.reading || lu.knowledgeUnit?.reading || meta.reading || expr,
+        jlptLevel:
+          (typeof lu.knowledgeUnit?.proficiencyLevel === "object"
+            ? lu.knowledgeUnit?.proficiencyLevel?.name || lu.knowledgeUnit?.proficiencyLevel?.code
+            : lu.knowledgeUnit?.proficiencyLevel) ||
+          (typeof lu.jlptLevel === "string" ? lu.jlptLevel : lu.jlptLevel?.name) ||
+          meta.jlptLevel ||
+          "N3",
         japaneseMeaning: lu.japaneseMeaning || lu.knowledgeMeaning?.japaneseMeaning,
-        description: lu.description || meta.sampleSentence || lu.knowledgeMeaning?.description,
+        description: lu.description || lu.knowledgeMeaning?.description || meta.sampleSentence,
         confidence: lu.confidence ?? 0.98,
         detectionMethod: lu.detectionMethod || "LinguisticRule",
       };
@@ -172,21 +184,22 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
       endTime: line.endTime,
       speaker: {
         speakerLabel: spkLabel,
-        id: line.speaker?.id || line.transcriptSpeaker?.id || null,
-        name: spkMeta.name,
-        japaneseName: spkMeta.japaneseName,
-        themeColor: spkMeta.themeColor,
-        avatarKey: line.speaker?.avatarKey || line.transcriptSpeaker?.avatarKey || null,
-        description: line.speaker?.description || line.transcriptSpeaker?.description || null,
+        id: rawSpeaker?.id || null,
+        name: spkName,
+        japaneseName: spkJpName,
+        themeColor: spkColor,
+        avatarKey: rawSpeaker?.avatarKey || null,
+        avatarUrl: spkAvatar,
+        description: rawSpeaker?.description || null,
       },
       text: line.text,
       subtitle: line.subtitle
         ? {
-            id: line.subtitle.id,
-            sequence: line.subtitle.sequence,
-            languageCode: line.subtitle.languageCode || "VN",
-            text: line.subtitle.text || "",
-          }
+          id: line.subtitle.id,
+          sequence: line.subtitle.sequence,
+          languageCode: line.subtitle.languageCode || "VN",
+          text: line.subtitle.text || "",
+        }
         : null,
       learningUnits,
     };

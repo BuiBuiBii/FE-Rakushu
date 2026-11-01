@@ -87,7 +87,7 @@ export default function VideoDiscoveryPage() {
   };
 
   // Helper map LearnerVideoItem sang VideoItem của giao diện
-  const mapLearnerVideoToVideoItem = (item: LearnerVideoItem): VideoItem => {
+  const mapLearnerVideoToVideoItem = (item: LearnerVideoItem, isMyVideo: boolean = false): VideoItem => {
     const thumbAsset = item.mediaAssets?.find(
       (a: any) =>
         a.mediaType?.toLowerCase() === "thumbnail" ||
@@ -100,19 +100,12 @@ export default function VideoDiscoveryPage() {
       thumbnail = rawThumb;
     }
 
-    const st = String(item.sourceType ?? "").toLowerCase();
-    const isLearner =
-      st === "uploadedbylearner" ||
-      st === "2" ||
-      st.includes("learner") ||
-      Boolean(item.learner && item.learner.id);
-
     return {
       id: item.id,
       title: item.title || "Video chưa đặt tiêu đề",
       duration: item.duration || "05:00",
-      tag: item.contentCategory?.name || (isLearner ? "Học viên đóng góp" : "Curator Tuyển Chọn"),
-      tagTheme: isLearner ? "blue" : "green",
+      tag: item.contentCategory?.name || (isMyVideo ? "Video của tôi" : "Curator Tuyển Chọn"),
+      tagTheme: isMyVideo ? "blue" : "green",
       thumbnail,
       seriesName: item.series?.name,
       sourceType: item.sourceType,
@@ -220,45 +213,29 @@ export default function VideoDiscoveryPage() {
 
         if (!isMounted) return;
 
-        const videoMap = new Map<string, LearnerVideoItem>();
-
-        // Thu thập từ getCuratedVideos (mặc định đã sẵn sàng)
-        if (curatedRes.status === "fulfilled" && curatedRes.value && Array.isArray(curatedRes.value.items)) {
-          curatedRes.value.items.forEach((item) => {
-            if (item && item.id) {
-              videoMap.set(item.id, item);
-            }
-          });
-        }
-
-        // Thu thập từ getMyVideos (chỉ lấy video của học viên đã được duyệt Ready / Approved)
+        // 1. Tách danh sách Video của tôi (các video cá nhân do học viên tải lên từ /api/videos/me)
+        const myItems: LearnerVideoItem[] = [];
         if (myRes.status === "fulfilled" && myRes.value && Array.isArray(myRes.value.items)) {
           myRes.value.items.forEach((item) => {
             if (item && item.id && isVideoReady(item)) {
-              videoMap.set(item.id, item);
+              myItems.push(item);
             }
           });
         }
+        const myVideoIds = new Set(myItems.map((v) => v.id));
+        const learnerList: VideoItem[] = myItems.map((it) => mapLearnerVideoToVideoItem(it, true));
 
-        const allItems = Array.from(videoMap.values());
-        const curatedList: VideoItem[] = [];
-        const learnerList: VideoItem[] = [];
-
-        for (const item of allItems) {
-          const mapped = mapLearnerVideoToVideoItem(item);
-          const st = String(item.sourceType ?? "").toLowerCase();
-          const isLearner =
-            st === "uploadedbylearner" ||
-            st === "2" ||
-            st.includes("learner") ||
-            Boolean(item.learner && item.learner.id);
-
-          if (isLearner) {
-            learnerList.push(mapped);
-          } else {
-            curatedList.push(mapped);
-          }
+        // 2. Tách danh sách Video Tuyển Chọn Từ Curator (từ /api/videos/curated)
+        // Loại bỏ các video trùng với Video của tôi để 2 mục tách bạch, không bị gộp chung
+        const curatedItems: LearnerVideoItem[] = [];
+        if (curatedRes.status === "fulfilled" && curatedRes.value && Array.isArray(curatedRes.value.items)) {
+          curatedRes.value.items.forEach((item) => {
+            if (item && item.id && !myVideoIds.has(item.id)) {
+              curatedItems.push(item);
+            }
+          });
         }
+        const curatedList: VideoItem[] = curatedItems.map((it) => mapLearnerVideoToVideoItem(it, false));
 
         setCuratedVideos(curatedList);
         setLearnerVideos(learnerList);
@@ -323,11 +300,11 @@ export default function VideoDiscoveryPage() {
   const filteredSections = useMemo(() => {
     const allSections: VideoSectionType[] = [];
 
-    // 1. Video Đóng Góp Từ Học Viên (Đã được duyệt bởi Curator)
+    // 1. Video của tôi (Học viên tự tải lên và đã được duyệt)
     if (learnerVideos.length > 0) {
       allSections.push({
-        id: "learner-contributed",
-        title: "Video Đóng Góp Từ Học Viên",
+        id: "my-videos",
+        title: "Video của tôi",
         iconType: "playlist",
         accentColor: "blue",
         videos: learnerVideos,
@@ -366,7 +343,7 @@ export default function VideoDiscoveryPage() {
 
           const matchesTab =
             activeTab === "library" ||
-            (activeTab === "explore" && section.id !== "learner-contributed") ||
+            (activeTab === "explore" && section.id !== "my-videos" && section.id !== "learner-contributed") ||
             (activeTab === "shorts" && isShortDuration(video.duration));
 
           return matchesQuery && matchesCategory && matchesTab;

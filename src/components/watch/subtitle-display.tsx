@@ -10,6 +10,10 @@ interface SubtitleDisplayProps {
   isCinematic: boolean;
   selectedTokenId?: string;
   onSelectToken?: (token: WordToken) => void;
+  onViewLearningUnitDetail?: (
+    segmentId: string,
+    learningUnitId: string
+  ) => void;
   showTranslation?: boolean;
 }
 
@@ -18,8 +22,19 @@ export function SubtitleDisplay({
   isCinematic,
   selectedTokenId,
   onSelectToken,
+  onViewLearningUnitDetail,
   showTranslation = true,
 }: SubtitleDisplayProps) {
+  if (!currentSubtitle?.japanese && (!currentSubtitle?.tokens || currentSubtitle.tokens.length === 0)) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40 min-h-[60px]">
+        <div className="rounded-2xl px-5 py-2 text-center bg-slate-900/60 backdrop-blur-md border border-slate-700/40 text-slate-400 text-xs">
+          Chưa có phụ đề cho video này
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 flex flex-col items-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40">
       {/* Active Subtitle Furigana Pill (Nối liền các chữ thành câu tiếng Nhật tự nhiên, không bị rời rạc) */}
@@ -39,7 +54,12 @@ export function SubtitleDisplay({
 
             const enrichedToken: WordToken = {
               ...token,
-              meaningId: matchedUnit?.meaningId || matchedUnit?.id || token.meaningId || token.id,
+              segmentId: currentSubtitle.id,
+              meaningId:
+                matchedUnit?.meaningId ||
+                matchedUnit?.id ||
+                token.meaningId ||
+                token.id,
               transcriptSegmentId:
                 matchedUnit?.transcriptSegmentId ||
                 token.transcriptSegmentId ||
@@ -68,7 +88,13 @@ export function SubtitleDisplay({
                 >
                   <button
                     type="button"
-                    onClick={() => onSelectToken?.(enrichedToken)}
+                    onClick={() => {
+                      onSelectToken?.(enrichedToken);
+                      const luId = matchedUnit?.id || (enrichedToken.meaning ? enrichedToken.id : null);
+                      if (luId && currentSubtitle.id) {
+                        onViewLearningUnitDetail?.(currentSubtitle.id, luId);
+                      }
+                    }}
                     className={cn(
                       "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
                       "border-b-2 border-dashed",
@@ -185,12 +211,30 @@ export function SubtitleDisplay({
                         </div>
                       )}
 
-                      {/* 6. Footer hướng dẫn tương tác */}
+                      {/* 6. Footer hướng dẫn tương tác & Xem chi tiết */}
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                        <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
-                          <BookOpen className="w-3 h-3" />
-                          <span>Nhấp để mở ghi chú</span>
-                        </span>
+                        {matchedUnit || enrichedToken.id ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectToken?.(enrichedToken);
+                              onViewLearningUnitDetail?.(
+                                enrichedToken.segmentId || currentSubtitle.id,
+                                matchedUnit?.id || enrichedToken.id
+                              );
+                            }}
+                            className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3 text-[#5B8267]" />
+                            <span>Chi tiết Learning Unit</span>
+                          </button>
+                        ) : (
+                          <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
+                            <BookOpen className="w-3 h-3" />
+                            <span>Nhấp để mở ghi chú</span>
+                          </span>
+                        )}
                         <span className="text-[9px] text-slate-400 font-mono">
                           Flashcard SRS
                         </span>

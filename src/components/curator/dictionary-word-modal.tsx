@@ -188,13 +188,13 @@ export function DictionaryWordModal({
 
     const examples = exampleJa.trim()
       ? [
-          {
-            sentenceJa: exampleJa.trim(),
-            sentenceVi: exampleVi.trim() || "(Chưa có bản dịch)",
-            sourceTitle: exampleSource.trim() || "Ví dụ minh họa ngữ cảnh",
-            timestamp: "00:00",
-          },
-        ]
+        {
+          sentenceJa: exampleJa.trim(),
+          sentenceVi: exampleVi.trim() || "(Chưa có bản dịch)",
+          sourceTitle: exampleSource.trim() || "Ví dụ minh họa ngữ cảnh",
+          timestamp: "00:00",
+        },
+      ]
       : initialData?.examples || [];
 
     const newEntry: CustomDictionaryEntry = {
@@ -268,267 +268,267 @@ export function DictionaryWordModal({
           {/* Scrollable Form Body - 2 Columns */}
           <div className="flex-1 min-h-0 overflow-y-auto p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
-            {/* CỘT TRÁI: ĐỊNH DANH TỪ VỰNG & VÍ DỤ MINH HỌA */}
-            <div className="space-y-4 md:pr-6">
-              <div className="flex items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
-                <Sparkles className="w-4 h-4 text-[#5B8267]" />
-                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Thông tin định danh từ
-                </h3>
-              </div>
-
-              {/* Từ vựng Kanji / Katakana */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Mục từ (Kanji / Katakana / Hiragana) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-base font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  placeholder="Ví dụ: 推し, チルい, リアタイ..."
-                />
-              </div>
-
-              {/* Cách đọc Hiragana / Furigana */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Cách đọc (Hiragana / Furigana) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={reading}
-                  onChange={(e) => setReading(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  placeholder="Ví dụ: おし, ちるい, りあたい..."
-                />
-              </div>
-
-              {/* Phiên âm Romaji */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Phiên âm Romaji
-                </label>
-                <input
-                  type="text"
-                  value={romaji}
-                  onChange={(e) => setRomaji(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  placeholder="Ví dụ: oshi, chirui..."
-                />
-              </div>
-
-              {/* Khung Câu ví dụ minh họa ngữ cảnh */}
-              <div className="pt-2 space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
-                  <Quote className="w-3.5 h-3.5 text-[#5B8267]" />
-                  <span>Câu ví dụ minh họa ngữ cảnh (Tùy chọn)</span>
+              {/* CỘT TRÁI: ĐỊNH DANH TỪ VỰNG & VÍ DỤ MINH HỌA */}
+              <div className="space-y-4 md:pr-6">
+                <div className="flex items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
+                  <Sparkles className="w-4 h-4 text-[#5B8267]" />
+                  <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                    Thông tin định danh từ
+                  </h3>
                 </div>
 
+                {/* Từ vựng Kanji / Katakana */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                    Câu tiếng Nhật chứa từ
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={exampleJa}
-                    onChange={(e) => setExampleJa(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
-                    placeholder="Ví dụ: 私の推しが今週のライブで新曲を初披露したんだ！"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                    Bản dịch tiếng Việt của ví dụ
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Mục từ (Kanji / Katakana / Hiragana) *
                   </label>
                   <input
                     type="text"
-                    value={exampleVi}
-                    onChange={(e) => setExampleVi(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                    placeholder="Ví dụ: Idol của mình vừa ra mắt bài hát mới toanh tuần này!"
+                    required
+                    value={token}
+                    onChange={(e) => setToken(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-base font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                    placeholder="Ví dụ: 推し, チルい, リアタイ..."
+                  />
+                </div>
+
+                {/* Cách đọc Hiragana / Furigana */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Cách đọc (Hiragana / Furigana) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={reading}
+                    onChange={(e) => setReading(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                    placeholder="Ví dụ: おし, ちるい, りあたい..."
+                  />
+                </div>
+
+                {/* Phiên âm Romaji */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Phiên âm Romaji
+                  </label>
+                  <input
+                    type="text"
+                    value={romaji}
+                    onChange={(e) => setRomaji(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                    placeholder="Ví dụ: oshi, chirui..."
+                  />
+                </div>
+
+                {/* Khung Câu ví dụ minh họa ngữ cảnh */}
+                <div className="pt-2 space-y-3">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
+                    <Quote className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Câu ví dụ minh họa ngữ cảnh (Tùy chọn)</span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      Câu tiếng Nhật chứa từ
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={exampleJa}
+                      onChange={(e) => setExampleJa(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                      placeholder="Ví dụ: 私の推しが今週のライブで新曲を初披露したんだ！"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      Bản dịch tiếng Việt của ví dụ
+                    </label>
+                    <input
+                      type="text"
+                      value={exampleVi}
+                      onChange={(e) => setExampleVi(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                      placeholder="Ví dụ: Idol của mình vừa ra mắt bài hát mới toanh tuần này!"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* CỘT PHẢI: TỪ LOẠI, NGHĨA CHUẨN, TAGS & GHI CHÚ */}
+              <div className="space-y-4 pt-4 md:pt-0 md:pl-6">
+                <div className="flex items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
+                  <Tag className="w-4 h-4 text-[#5B8267]" />
+                  <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                    Nghĩa tiếng Việt &amp; Phân loại
+                  </h3>
+                </div>
+
+                {/* Thể loại nội dung (Content Category) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Thể loại nội dung (Content Category) *
+                  </label>
+                  <select
+                    value={categoryCode}
+                    onChange={(e) => setCategoryCode(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                  >
+                    {INITIAL_CATEGORIES_DATA.map((cat) => (
+                      <option key={cat.code} value={cat.code}>
+                        {cat.icon} {cat.nameVi} ({cat.nameJa})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Loại tri thức & Từ loại (POS) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Loại tri thức (Knowledge Type) *
+                    </label>
+                    <select
+                      value={knowledgeType}
+                      onChange={(e) => setKnowledgeType(e.target.value as KnowledgeType)}
+                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                    >
+                      {KNOWLEDGE_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Từ loại (Part of Speech) *
+                    </label>
+                    <select
+                      value={partOfSpeech}
+                      onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
+                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                    >
+                      {POS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Nghĩa tiếng Việt chuẩn (Nghĩa chính) */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Định nghĩa tiếng Việt chính (Primary Meaning) *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAddMeaning}
+                      className="text-xs font-semibold text-[#5B8267] hover:text-[#476852] hover:underline"
+                    >
+                      + Thêm nghĩa khác
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    required
+                    value={vietnameseMeaning}
+                    onChange={(e) => setVietnameseMeaning(e.target.value)}
+                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                    placeholder="Nhập nghĩa ngắn gọn, chuẩn xác và dễ hiểu nhất cho học viên..."
+                  />
+                </div>
+
+                {/* Các định nghĩa bổ sung (bảng knowledge_meanings 1-N) */}
+                {additionalMeanings.length > 0 && (
+                  <div className="space-y-2 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                      Định nghĩa bổ sung (Đa nghĩa 1-N):
+                    </span>
+                    {additionalMeanings.map((meaning, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold text-slate-400 w-5 shrink-0">
+                          #{idx + 2}
+                        </span>
+                        <input
+                          type="text"
+                          value={meaning}
+                          onChange={(e) => handleUpdateMeaning(idx, e.target.value)}
+                          placeholder={`Nghĩa thứ ${idx + 2}...`}
+                          className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMeaning(idx)}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                          title="Xóa nghĩa này"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Thẻ phân loại (Tags) */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Chủ đề &amp; Nhãn phân loại (Tags)
+                    </label>
+                    <span className="text-[11px] text-slate-400">Gõ Enter để thêm</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {PRESET_TAGS.map((pt) => {
+                      const isChecked = tags.includes(pt);
+                      return (
+                        <button
+                          key={pt}
+                          type="button"
+                          onClick={() => handleToggleTag(pt)}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors",
+                            isChecked
+                              ? "bg-[#5B8267] text-white font-semibold"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                          )}
+                        >
+                          {pt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    value={newTagInput}
+                    onChange={(e) => setNewTagInput(e.target.value)}
+                    onKeyDown={handleAddCustomTag}
+                    placeholder="Thêm tag khác (vd: Manga, Phim ảnh, TikTok)..."
+                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
+                  />
+                </div>
+
+                {/* Ghi chú sắc thái văn hóa */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-slate-400" />
+                    Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={nuanceNotes}
+                    onChange={(e) => setNuanceNotes(e.target.value)}
+                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                    placeholder="Ví dụ: Bắt nguồn từ động từ '推す'. Dùng rất phổ biến trong văn hóa fandom thần tượng và anime."
                   />
                 </div>
               </div>
             </div>
-
-            {/* CỘT PHẢI: TỪ LOẠI, NGHĨA CHUẨN, TAGS & GHI CHÚ */}
-            <div className="space-y-4 pt-4 md:pt-0 md:pl-6">
-              <div className="flex items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
-                <Tag className="w-4 h-4 text-[#5B8267]" />
-                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Nghĩa tiếng Việt &amp; Phân loại
-                </h3>
-              </div>
-
-              {/* Thể loại nội dung (Content Category) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Thể loại nội dung (Content Category) *
-                </label>
-                <select
-                  value={categoryCode}
-                  onChange={(e) => setCategoryCode(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                >
-                  {INITIAL_CATEGORIES_DATA.map((cat) => (
-                    <option key={cat.code} value={cat.code}>
-                      {cat.icon} {cat.nameVi} ({cat.nameJa})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Loại tri thức & Từ loại (POS) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Loại tri thức (Knowledge Type) *
-                  </label>
-                  <select
-                    value={knowledgeType}
-                    onChange={(e) => setKnowledgeType(e.target.value as KnowledgeType)}
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  >
-                    {KNOWLEDGE_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Từ loại (Part of Speech) *
-                  </label>
-                  <select
-                    value={partOfSpeech}
-                    onChange={(e) => setPartOfSpeech(e.target.value as JapanesePartOfSpeech)}
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                  >
-                    {POS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Nghĩa tiếng Việt chuẩn (Nghĩa chính) */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Định nghĩa tiếng Việt chính (Primary Meaning) *
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddMeaning}
-                    className="text-xs font-semibold text-[#5B8267] hover:text-[#476852] hover:underline"
-                  >
-                    + Thêm nghĩa khác
-                  </button>
-                </div>
-                <textarea
-                  rows={2}
-                  required
-                  value={vietnameseMeaning}
-                  onChange={(e) => setVietnameseMeaning(e.target.value)}
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
-                  placeholder="Nhập nghĩa ngắn gọn, chuẩn xác và dễ hiểu nhất cho học viên..."
-                />
-              </div>
-
-              {/* Các định nghĩa bổ sung (bảng knowledge_meanings 1-N) */}
-              {additionalMeanings.length > 0 && (
-                <div className="space-y-2 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800">
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                    Định nghĩa bổ sung (Đa nghĩa 1-N):
-                  </span>
-                  {additionalMeanings.map((meaning, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-slate-400 w-5 shrink-0">
-                        #{idx + 2}
-                      </span>
-                      <input
-                        type="text"
-                        value={meaning}
-                        onChange={(e) => handleUpdateMeaning(idx, e.target.value)}
-                        placeholder={`Nghĩa thứ ${idx + 2}...`}
-                        className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMeaning(idx)}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                        title="Xóa nghĩa này"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Thẻ phân loại (Tags) */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Chủ đề &amp; Nhãn phân loại (Tags)
-                  </label>
-                  <span className="text-[11px] text-slate-400">Gõ Enter để thêm</span>
-                </div>
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {PRESET_TAGS.map((pt) => {
-                    const isChecked = tags.includes(pt);
-                    return (
-                      <button
-                        key={pt}
-                        type="button"
-                        onClick={() => handleToggleTag(pt)}
-                        className={cn(
-                          "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors",
-                          isChecked
-                            ? "bg-[#5B8267] text-white font-semibold"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                        )}
-                      >
-                        {pt}
-                      </button>
-                    );
-                  })}
-                </div>
-                <input
-                  type="text"
-                  value={newTagInput}
-                  onChange={(e) => setNewTagInput(e.target.value)}
-                  onKeyDown={handleAddCustomTag}
-                  placeholder="Thêm tag khác (vd: Manga, Phim ảnh, TikTok)..."
-                  className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]"
-                />
-              </div>
-
-              {/* Ghi chú sắc thái văn hóa */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-slate-400" />
-                  Ghi chú sắc thái &amp; Bối cảnh sử dụng (Tùy chọn)
-                </label>
-                <textarea
-                  rows={2}
-                  value={nuanceNotes}
-                  onChange={(e) => setNuanceNotes(e.target.value)}
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
-                  placeholder="Ví dụ: Bắt nguồn từ động từ '推す'. Dùng rất phổ biến trong văn hóa fandom thần tượng và anime."
-                />
-              </div>
-            </div>
-          </div>
           </div>
 
           {/* Footer Modal: Cố định ở dưới cùng - Luôn hiển thị không cần cuộn chuột */}

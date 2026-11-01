@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Film,
+  FolderKanban,
   Tag,
   Sliders,
   BookOpen,
@@ -40,6 +41,14 @@ export function CuratorSidebar() {
       isActive:
         pathname.startsWith("/curator/videos") ||
         pathname.startsWith("/curator/studio"),
+    },
+    {
+      id: "series",
+      label: "Chuỗi bài học (Series)",
+      shortLabel: "Series",
+      href: "/curator/series",
+      icon: FolderKanban,
+      isActive: pathname.startsWith("/curator/series"),
     },
     {
       id: "speakers",

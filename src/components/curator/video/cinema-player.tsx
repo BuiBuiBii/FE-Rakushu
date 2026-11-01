@@ -62,7 +62,7 @@ export function CinemaPlayer({
   onChangePlaybackRate,
 }: CinemaPlayerProps) {
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800 shadow-2xl group">
+    <div className="relative rounded-2xl overflow-hidden bg-black border border-neutral-800 shadow-2xl group flex items-center justify-center aspect-video">
       {/* HTML5 Video Element (z-0) */}
       <video
         ref={videoRef}
@@ -78,7 +78,7 @@ export function CinemaPlayer({
         onPlay={onPlay}
         onPause={onPause}
         onEnded={onEnded}
-        className="w-full aspect-video object-cover cursor-pointer z-0"
+        className="w-full h-full object-contain bg-black cursor-pointer z-0"
         onClick={onTogglePlay}
       />
 

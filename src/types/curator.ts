@@ -34,7 +34,7 @@ export interface OovCandidate {
   confidenceLevel: OovConfidenceLevel;
   occurrences: number;        // Tần suất xuất hiện trên các video
   status: OovStatus;
-  
+
   // Nguồn ngữ cảnh đa phương tiện
   videoId: string;
   videoTitle: string;

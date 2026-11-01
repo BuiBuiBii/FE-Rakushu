@@ -198,129 +198,129 @@ export function DictionaryCategoryView({
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Tìm theo thể loại hoặc từ vựng (Anime, 推し, チルい, Tin tức)..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 transition-colors"
-          />
-        </div>
-
-        {/* View Info & Action Buttons */}
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          <div className="flex items-center gap-1.5 shrink-0 bg-slate-100 dark:bg-[#0e161e] py-1.5 px-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>{categoryStats.length} Thể loại nội dung</span>
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Tìm theo thể loại hoặc từ vựng (Anime, 推し, チルい, Tin tức)..."
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 transition-colors"
+            />
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onReindex}
-              disabled={isReindexing}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer min-h-[36px]"
-              title="Tái tạo chỉ mục FTS5"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isReindexing ? "animate-spin text-[#5B8267]" : ""}`} />
-              <span className="hidden md:inline">{isReindexing ? "Re-index..." : "Re-index FTS5"}</span>
-            </button>
+          {/* View Info & Action Buttons */}
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <div className="flex items-center gap-1.5 shrink-0 bg-slate-100 dark:bg-[#0e161e] py-1.5 px-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>{categoryStats.length} Thể loại nội dung</span>
+            </div>
 
-            <button
-              type="button"
-              onClick={onAddWord}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer min-h-[36px]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm từ mới</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onReindex}
+                disabled={isReindexing}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer min-h-[36px]"
+                title="Tái tạo chỉ mục FTS5"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isReindexing ? "animate-spin text-[#5B8267]" : ""}`} />
+                <span className="hidden md:inline">{isReindexing ? "Re-index..." : "Re-index FTS5"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onAddWord}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer min-h-[36px]"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm từ mới</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* ── Grid Thẻ Thể Loại (Category Cards - Gom gọn từ vào bên trong mỗi thẻ) ── */}
-      {filteredCategories.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] space-y-3">
-          <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
-          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-            Không tìm thấy thể loại phù hợp với từ khóa &ldquo;{searchQuery}&rdquo;
-          </p>
-          <button
-            type="button"
-            onClick={() => onSearchChange("")}
-            className="text-xs text-[#5B8267] hover:underline font-semibold cursor-pointer"
-          >
-            Xóa tìm kiếm để xem tất cả thể loại
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredCategories.map(({ category, totalCount, totalLookups }) => (
-            <div
-              key={category.id}
-              onClick={() => onSelectCategory(category.code)}
-              className="group rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/60 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between space-y-4"
+        {/* ── Grid Thẻ Thể Loại (Category Cards - Gom gọn từ vào bên trong mỗi thẻ) ── */}
+        {filteredCategories.length === 0 ? (
+          <div className="p-12 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] space-y-3">
+            <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+              Không tìm thấy thể loại phù hợp với từ khóa &ldquo;{searchQuery}&rdquo;
+            </p>
+            <button
+              type="button"
+              onClick={() => onSearchChange("")}
+              className="text-xs text-[#5B8267] hover:underline font-semibold cursor-pointer"
             >
-              {/* Category Header & Info */}
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs transition-transform group-hover:scale-105"
-                      style={{
-                        backgroundColor: `${category.badgeColor}18`,
-                        borderColor: `${category.badgeColor}35`,
-                      }}
+              Xóa tìm kiếm để xem tất cả thể loại
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredCategories.map(({ category, totalCount, totalLookups }) => (
+              <div
+                key={category.id}
+                onClick={() => onSelectCategory(category.code)}
+                className="group rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/60 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between space-y-4"
+              >
+                {/* Category Header & Info */}
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs transition-transform group-hover:scale-105"
+                        style={{
+                          backgroundColor: `${category.badgeColor}18`,
+                          borderColor: `${category.badgeColor}35`,
+                        }}
+                      >
+                        {category.icon}
+                      </div>
+                      <div>
+                        <h3 className="font-japanese font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors flex items-center gap-1.5">
+                          <span>{category.nameJa}</span>
+                        </h3>
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {category.nameVi}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs shrink-0"
+                      style={{ backgroundColor: category.badgeColor }}
                     >
-                      {category.icon}
-                    </div>
-                    <div>
-                      <h3 className="font-japanese font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors flex items-center gap-1.5">
-                        <span>{category.nameJa}</span>
-                      </h3>
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {category.nameVi}
-                      </p>
-                    </div>
+                      <Hash className="w-2.5 h-2.5" />
+                      {category.code}
+                    </span>
                   </div>
 
-                  <span
-                    className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs shrink-0"
-                    style={{ backgroundColor: category.badgeColor }}
-                  >
-                    <Hash className="w-2.5 h-2.5" />
-                    {category.code}
-                  </span>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                    {category.description}
+                  </p>
+
+                  {/* Counters Row */}
+                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] font-bold">
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>{totalCount} từ vựng</span>
+                    </span>
+
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                      <span>{totalLookups.toLocaleString()} tra cứu</span>
+                    </span>
+                  </div>
                 </div>
 
-                <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                  {category.description}
-                </p>
-
-                {/* Counters Row */}
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] font-bold">
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>{totalCount} từ vựng</span>
-                  </span>
-
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{totalLookups.toLocaleString()} tra cứu</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Card CTA Footer (Nhấp vào để mở kho từ vựng gom bên trong) */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-[#5B8267] dark:text-[#7ba989] group-hover:translate-x-0.5 transition-transform">
-                <span>Mở kho từ vựng {category.nameJa} ({totalCount})</span>
-                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267] dark:text-[#7ba989] group-hover:bg-[#5B8267] group-hover:text-white transition-colors">
-                  <ArrowRight className="w-4 h-4" />
+                {/* Card CTA Footer (Nhấp vào để mở kho từ vựng gom bên trong) */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-[#5B8267] dark:text-[#7ba989] group-hover:translate-x-0.5 transition-transform">
+                  <span>Mở kho từ vựng {category.nameJa} ({totalCount})</span>
+                  <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267] dark:text-[#7ba989] group-hover:bg-[#5B8267] group-hover:text-white transition-colors">
+                    <ArrowRight className="w-4 h-4" />
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -27,6 +27,7 @@ import {
   Trash2,
   Eye,
   BookOpen,
+  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -44,6 +45,38 @@ import {
   KnowledgeUnitView,
   KnowledgeUnitCollectionContext,
 } from "./knowledge-unit-view";
+
+function getCategoryVisual(code: string = ""): {
+  icon: React.ReactNode;
+  badgeColor: string;
+} {
+  const c = code.toUpperCase();
+  if (c.includes("ANIME")) {
+    return { icon: "🎬", badgeColor: "#f59e0b" };
+  }
+  if (c.includes("NEWS") || c.includes("TIN")) {
+    return { icon: "📺", badgeColor: "#0284c7" };
+  }
+  if (c.includes("VLOG") || c.includes("VIDEO")) {
+    return { icon: "📹", badgeColor: "#475569" };
+  }
+  if (c.includes("BUSINESS") || c.includes("KINH_DOANH") || c.includes("THUONG_MAI")) {
+    return { icon: "💼", badgeColor: "#7c3aed" };
+  }
+  if (c.includes("CULTURE") || c.includes("VAN_HOA")) {
+    return { icon: "⛩️", badgeColor: "#e11d48" };
+  }
+  if (c.includes("GAME") || c.includes("GAMING")) {
+    return { icon: "🎮", badgeColor: "#0d9488" };
+  }
+  if (c.includes("MUSIC") || c.includes("AM_NHAC")) {
+    return { icon: "🎵", badgeColor: "#ec4899" };
+  }
+  if (c.includes("DAILY") || c.includes("DOI_SONG")) {
+    return { icon: "☕", badgeColor: "#84cc16" };
+  }
+  return { icon: <Layers className="w-6 h-6 text-[#5B8267]" />, badgeColor: "#5B8267" };
+}
 
 interface ContentKnowledgeCollectionViewProps {
   onTotalCountChange?: (count: number) => void;
@@ -634,91 +667,97 @@ export function ContentKnowledgeCollectionView({
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
-      {/* ── 1. Header & Controls Card ── */}
-      <div className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <FolderTree className="w-5 h-5 text-[#5B8267]" />
-              <span>Content-Knowledge-Collections (Gộp theo Thể loại)</span>
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                {categoryGroups.length} Thể loại • {totalCount} liên kết
-              </span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Mỗi thẻ đại diện cho một Thể loại (Content-Knowledge-Collection). Nhấp vào một thẻ để mở danh sách Knowledge-Collection bên trong.
-            </p>
-          </div>
+      {/* ── 1. TIÊU ĐỀ LIÊN KẾT THEO THỂ LOẠI ── */}
+      <div>
+        <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <Layers className="w-5 h-5 text-[#5B8267]" />
+          <span>Liên kết theo Thể loại (Content Links)</span>
+        </h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Tổng quan các liên kết bộ sưu tập tri thức phân bổ theo từng thể loại nội dung học tập và phân cấp bài học
+        </p>
+      </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsCreateModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4b6f56] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer h-9 shrink-0"
-              title="Gắn bộ sưu tập tri thức vào danh mục"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Gắn bộ sưu tập mới</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={fetchCollections}
-              disabled={isLoading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer h-9"
-              title="Làm mới dữ liệu"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin text-[#5B8267]")} />
-              <span className="hidden sm:inline">Làm mới</span>
-            </button>
-
-            {/* View Mode Toggle */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/70 dark:border-slate-700/70 h-9">
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                className={cn(
-                  "p-1.5 rounded-lg text-xs transition-colors cursor-pointer",
-                  viewMode === "grid"
-                    ? "bg-white dark:bg-[#151f28] text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-                )}
-                title="Xem dạng Lưới (Grid)"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                className={cn(
-                  "p-1.5 rounded-lg text-xs transition-colors cursor-pointer",
-                  viewMode === "table"
-                    ? "bg-white dark:bg-[#151f28] text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-                )}
-                title="Xem dạng Bảng (Table)"
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters Toolbar (Matches Exact Swagger Parameters) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800/80">
-          {/* 1. searchTerm */}
-          <div className="relative sm:col-span-2 lg:col-span-2">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      {/* ── 2. KHÔNG GIAN THỂ LOẠI (Toolbar: Search, Count & Actions) ── */}
+      <div className="space-y-4">
+        {/* Top Bar: Search, Category Count & Quick Actions */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm">
+          {/* Search Input */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm theo tên thể loại, mã, hoặc bộ sưu tập..."
-              className="w-full pl-9 pr-3 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 h-9"
+              placeholder="Tìm theo thể loại hoặc bộ sưu tập (Anime, #anime, Tin tức)..."
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:border-[#5B8267] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 transition-colors"
             />
           </div>
 
-          {/* 2. contentCategoryId */}
+          {/* View Info & Action Buttons */}
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <div className="flex items-center gap-1.5 shrink-0 bg-slate-100 dark:bg-[#0e161e] py-1.5 px-3 rounded-xl border border-slate-200/70 dark:border-slate-800/70 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+              <span>{categoryGroups.length} Thể loại nội dung</span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={fetchCollections}
+                disabled={isLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131c24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors disabled:opacity-60 cursor-pointer min-h-[36px]"
+                title="Làm mới dữ liệu từ API"
+              >
+                <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin text-[#5B8267]")} />
+                <span className="hidden md:inline">Làm mới</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#476852] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer min-h-[36px]"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Gắn bộ sưu tập mới</span>
+              </button>
+
+              {/* View Mode Toggle */}
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/70 dark:border-slate-700/70 h-9">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  className={cn(
+                    "p-1.5 rounded-lg text-xs transition-colors cursor-pointer",
+                    viewMode === "grid"
+                      ? "bg-white dark:bg-[#151f28] text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  )}
+                  title="Xem dạng Lưới (Grid)"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  className={cn(
+                    "p-1.5 rounded-lg text-xs transition-colors cursor-pointer",
+                    viewMode === "table"
+                      ? "bg-white dark:bg-[#151f28] text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  )}
+                  title="Xem dạng Bảng (Table)"
+                >
+                  <TableIcon className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Filters Row (Preserves swagger query parameters) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+          {/* contentCategoryId */}
           <div>
             <select
               value={contentCategoryId}
@@ -737,7 +776,7 @@ export function ContentKnowledgeCollectionView({
             </select>
           </div>
 
-          {/* 3. type */}
+          {/* type */}
           <div>
             <select
               value={type}
@@ -756,7 +795,7 @@ export function ContentKnowledgeCollectionView({
             </select>
           </div>
 
-          {/* 4. active */}
+          {/* active */}
           <div>
             <select
               value={active}
@@ -822,7 +861,7 @@ export function ContentKnowledgeCollectionView({
 
       {/* ── 3. Loading State ── */}
       {isLoading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 animate-pulse">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-48 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
           ))}
@@ -834,7 +873,7 @@ export function ContentKnowledgeCollectionView({
         <div className="p-12 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] space-y-3">
           <FolderTree className="w-10 h-10 text-slate-400 mx-auto" />
           <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-            Không tìm thấy Thể loại (Content-Knowledge-Collection) nào
+            Không tìm thấy Thể loại nào
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             Hệ thống không tìm thấy thể loại nào khớp với các tham số tìm kiếm hiện tại.
@@ -857,116 +896,87 @@ export function ContentKnowledgeCollectionView({
         </div>
       )}
 
-      {/* ── 5. Data Display: Grid View (Gộp theo Thể loại) ── */}
+      {/* ── 5. Data Display: Grid View (Gộp theo Thể loại - Chuẩn UI/UX Thống kê) ── */}
       {!isLoading && viewMode === "grid" && categoryGroups.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {categoryGroups.map((group) => {
             const openCategory = () => {
               setSelectedCategoryForCollections(group.category);
               setPageNumber(1);
             };
+            const visual = getCategoryVisual(group.category.code);
+            const activeCountInGroup = group.items.filter((it) => it.isActive).length;
 
             return (
               <div
                 key={group.category.id}
                 onClick={openCategory}
-                className="group rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] p-5 shadow-xs hover:shadow-lg hover:border-[#5B8267] dark:hover:border-[#5B8267] transition-all flex flex-col justify-between space-y-4 cursor-pointer relative"
-                title={`Nhấp để mở xem ${group.items.length} bộ sưu tập Knowledge-Collection thuộc thể loại ${group.category.name}`}
+                className="group rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] p-5 shadow-xs hover:shadow-md hover:border-[#5B8267]/60 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between space-y-4"
               >
-                <div className="space-y-3.5">
-                  {/* Header: Badge Content-Knowledge-Collection & Code & Items Count */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[#5B8267]/15 text-[#5B8267] dark:text-[#88be96] border border-[#5B8267]/25">
-                        Content-Knowledge-Collection
-                      </span>
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        #{group.category.code}
-                      </span>
+                {/* Category Header & Info */}
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs transition-transform group-hover:scale-105"
+                        style={{
+                          backgroundColor: `${visual.badgeColor}18`,
+                          borderColor: `${visual.badgeColor}35`,
+                        }}
+                      >
+                        {visual.icon}
+                      </div>
+                      <div className="min-w-0">
+                        {group.category.japaneseName ? (
+                          <>
+                            <h3 className="font-japanese font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors flex items-center gap-1.5 truncate">
+                              <span>{group.category.japaneseName}</span>
+                            </h3>
+                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                              {group.category.name}
+                            </p>
+                          </>
+                        ) : (
+                          <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors truncate">
+                            {group.category.name}
+                          </h3>
+                        )}
+                      </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
-                      <FolderTree className="w-3.5 h-3.5 text-amber-500" />
-                      <span>{group.items.length} bộ sưu tập</span>
+                    <span
+                      className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs shrink-0"
+                      style={{ backgroundColor: visual.badgeColor }}
+                    >
+                      <Hash className="w-2.5 h-2.5" />
+                      {group.category.code.toLowerCase()}
                     </span>
                   </div>
 
-                  {/* Category Main Info */}
-                  <div className="flex items-start gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center shrink-0 border border-[#5B8267]/25 shadow-2xs group-hover:scale-105 transition-transform">
-                      <Layers className="w-6 h-6" />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      {group.category.japaneseName && (
-                        <p className="font-japanese text-xs font-semibold text-slate-400 dark:text-slate-500 truncate">
-                          {group.category.japaneseName}
-                        </p>
-                      )}
-                      <h3 className="font-bold text-base text-slate-900 dark:text-white truncate group-hover:text-[#5B8267] dark:group-hover:text-[#88be96] transition-colors">
-                        {group.category.name}
-                      </h3>
-                      {group.category.description && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                          {group.category.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed min-h-[32px]">
+                    {group.category.description || "Danh mục tổng hợp các bộ sưu tập tri thức bài học và từ vựng chuyên đề."}
+                  </p>
 
-                  {/* Preview of Knowledge Collections inside */}
-                  <div className="pt-1">
-                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5 flex items-center justify-between">
-                      <span>Bộ sưu tập bên trong ({group.items.length}):</span>
-                      {group.items.length > 0 && (
-                        <span className="text-[10px] text-[#5B8267] dark:text-[#88be96] font-medium">
-                          Click thẻ để xem tất cả
-                        </span>
-                      )}
-                    </div>
+                  {/* Counters Row */}
+                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] font-bold">
+                      <FolderTree className="w-3.5 h-3.5" />
+                      <span>{group.items.length} bộ sưu tập</span>
+                    </span>
 
-                    {group.items.length === 0 ? (
-                      <div className="p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-[11px] text-slate-400 text-center">
-                        Chưa có bộ sưu tập nào được gắn vào thể loại này
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {group.items.slice(0, 3).map((subItem) => (
-                          <div
-                            key={subItem.id}
-                            className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#111922] border border-slate-200/80 dark:border-slate-800/80 text-xs"
-                          >
-                            <div className="flex items-center gap-2 min-w-0 flex-1">
-                              <FolderTree className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
-                              <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                                {subItem.knowledgeCollectionName}
-                              </span>
-                            </div>
-                            <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-500/20 shrink-0">
-                              {subItem.knowledgeCollectionType}
-                            </span>
-                          </div>
-                        ))}
-
-                        {group.items.length > 3 && (
-                          <div className="text-center text-[11px] font-semibold text-[#5B8267] dark:text-[#88be96] pt-0.5">
-                            + thêm {group.items.length - 3} bộ sưu tập nữa...
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                      <span>{activeCountInGroup} hoạt động</span>
+                    </span>
                   </div>
                 </div>
 
-                {/* Footer Action */}
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
-                  <span className="text-[11px] font-mono text-slate-400">
-                    Mã: {group.category.id.slice(0, 8)}...
-                  </span>
-
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[#5B8267] dark:text-[#88be96] group-hover:underline">
-                    <span>Mở danh sách Knowledge Collection</span>
-                    <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                  </span>
+                {/* Card CTA Footer */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-[#5B8267] dark:text-[#7ba989] group-hover:translate-x-0.5 transition-transform">
+                  <span>Mở danh sách</span>
+                  <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 flex items-center justify-center text-[#5B8267] dark:text-[#7ba989] group-hover:bg-[#5B8267] group-hover:text-white transition-colors">
+                    <ArrowRight className="w-4 h-4" />
+                  </div>
                 </div>
               </div>
             );
@@ -1066,7 +1076,7 @@ export function ContentKnowledgeCollectionView({
                           }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
                         >
-                          <span>Xem bộ sưu tập</span>
+                          <span>Mở danh sách</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
                       </td>
@@ -1403,28 +1413,28 @@ function CreateContentKnowledgeCollectionModal({
         } else {
           setFormError(
             resData?.detail ||
-              resData?.message ||
-              resData?.title ||
-              "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
+            resData?.message ||
+            resData?.title ||
+            "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
           );
         }
       } else if (status === 404) {
         setFormError(
           resData?.detail ||
-            "Không tìm thấy Danh mục nội dung hoặc Bộ sưu tập tri thức tương ứng trong hệ thống."
+          "Không tìm thấy Danh mục nội dung hoặc Bộ sưu tập tri thức tương ứng trong hệ thống."
         );
       } else if (status === 409) {
         setFormError(
           resData?.detail ||
-            "Xung đột: Bộ sưu tập này đã được gắn vào danh mục hoặc thứ tự ưu tiên đã bị trùng!"
+          "Xung đột: Bộ sưu tập này đã được gắn vào danh mục hoặc thứ tự ưu tiên đã bị trùng!"
         );
       } else if (status === 500) {
         setFormError("Máy chủ gặp sự cố khi xử lý. Vui lòng thử lại sau.");
       } else {
         setFormError(
           resData?.detail ||
-            err?.message ||
-            "Không thể gắn bộ sưu tập. Vui lòng thử lại!"
+          err?.message ||
+          "Không thể gắn bộ sưu tập. Vui lòng thử lại!"
         );
       }
     } finally {
@@ -1811,15 +1821,15 @@ function UpdateContentKnowledgeCollectionModal({
         } else {
           setFormError(
             resData?.detail ||
-              resData?.message ||
-              resData?.title ||
-              "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
+            resData?.message ||
+            resData?.title ||
+            "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thứ tự ưu tiên!"
           );
         }
       } else if (status === 404) {
         setFormError(
           resData?.detail ||
-            "Không tìm thấy bản ghi bộ sưu tập tri thức cần cập nhật."
+          "Không tìm thấy bản ghi bộ sưu tập tri thức cần cập nhật."
         );
       } else if (status === 500) {
         setFormError(
@@ -1828,8 +1838,8 @@ function UpdateContentKnowledgeCollectionModal({
       } else {
         setFormError(
           resData?.detail ||
-            err?.message ||
-            "Không thể cập nhật bộ sưu tập. Vui lòng thử lại!"
+          err?.message ||
+          "Không thể cập nhật bộ sưu tập. Vui lòng thử lại!"
         );
       }
     } finally {
@@ -2046,7 +2056,7 @@ function DeleteContentKnowledgeCollectionModal({
       if (status === 404) {
         setErrorMessage(
           resData?.detail ||
-            "Không tìm thấy bản ghi bộ sưu tập tri thức cần gỡ bỏ."
+          "Không tìm thấy bản ghi bộ sưu tập tri thức cần gỡ bỏ."
         );
       } else if (status === 500) {
         setErrorMessage(
@@ -2055,8 +2065,8 @@ function DeleteContentKnowledgeCollectionModal({
       } else {
         setErrorMessage(
           resData?.detail ||
-            err?.message ||
-            "Không thể gỡ bộ sưu tập khỏi danh mục. Vui lòng thử lại!"
+          err?.message ||
+          "Không thể gỡ bộ sưu tập khỏi danh mục. Vui lòng thử lại!"
         );
       }
     } finally {

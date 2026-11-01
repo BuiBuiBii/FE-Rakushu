@@ -3,13 +3,13 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { MOCK_WATCH_VIDEO } from "@/services/watch-data";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
+import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
 import { cn } from "@/lib/utils";
-import { videoApi } from "@/api";
+import { videoApi, speakerApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
 import {
   fetchLearnerTranscript,
@@ -26,7 +26,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isCinematic, setIsCinematic] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [activeSubtitleId, setActiveSubtitleId] = useState<string>("sub-2");
+  const [activeSubtitleId, setActiveSubtitleId] = useState<string>("");
   const [selectedToken, setSelectedToken] = useState<WordToken | null>(null);
   const [activeTab, setActiveTab] = useState<WatchTabType>("transcript");
   const [realVideo, setRealVideo] = useState<LearnerVideoItem | null>(null);
@@ -34,13 +34,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [viewingLearningUnit, setViewingLearningUnit] = useState<{
+    segmentId: string;
+    learningUnitId: string;
+  } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // Fetch real video from backend API if available
   useEffect(() => {
     let isMounted = true;
-    if (params.videoId && params.videoId !== "vid-01") {
+    if (params.videoId) {
       videoApi
         .getVideoById(params.videoId)
         .then((res) => {
@@ -62,19 +66,73 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     let isMounted = true;
     if (!params.videoId) return;
 
-    fetchLearnerTranscript(params.videoId)
-      .then((res) => {
-        if (isMounted && res.items && res.items.length > 0) {
-          const mapped = mapLearnerTranscriptToSubtitleItems(res.items);
-          setTranscriptSubtitles(mapped);
-          if (mapped[0]) {
-            setActiveSubtitleId(mapped[0].id);
+    // Fetch transcript & video speakers concurrently so speakers are enriched with avatars
+    Promise.allSettled([
+      fetchLearnerTranscript(params.videoId),
+      speakerApi.getVideoSpeakers(params.videoId).catch(() => []),
+      speakerApi.getSpeakers({ pageSize: 100 }).catch(() => ({ items: [] })),
+    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes]) => {
+      if (!isMounted) return;
+
+      const speakerAvatarMap = new Map<string, string>();
+
+      // 1. Map from video speakers
+      if (videoSpeakersRes.status === "fulfilled" && Array.isArray(videoSpeakersRes.value)) {
+        videoSpeakersRes.value.forEach((spk) => {
+          if (spk.id && spk.avatarUrl) speakerAvatarMap.set(spk.id, spk.avatarUrl);
+          if (spk.name && spk.avatarUrl) speakerAvatarMap.set(spk.name, spk.avatarUrl);
+        });
+      }
+
+      // 2. Map from system speakers
+      if (allSpeakersRes.status === "fulfilled" && allSpeakersRes.value?.items) {
+        allSpeakersRes.value.items.forEach((spk) => {
+          if (spk.id && spk.avatarUrl && !speakerAvatarMap.has(spk.id)) {
+            speakerAvatarMap.set(spk.id, spk.avatarUrl);
           }
+          if (spk.name && spk.avatarUrl && !speakerAvatarMap.has(spk.name)) {
+            speakerAvatarMap.set(spk.name, spk.avatarUrl);
+          }
+        });
+      }
+
+      if (transcriptRes.status === "fulfilled" && transcriptRes.value?.items && transcriptRes.value.items.length > 0) {
+        const mapped = mapLearnerTranscriptToSubtitleItems(transcriptRes.value.items);
+
+        // Bổ sung avatarUrl nếu transcript chưa có sẵn presigned url
+        const enriched = mapped.map((sub) => {
+          if (!sub.speaker) return sub;
+          const matchedAvatar =
+            sub.speaker.avatarUrl ||
+            (sub.speaker.id ? speakerAvatarMap.get(sub.speaker.id) : undefined) ||
+            (sub.speaker.name ? speakerAvatarMap.get(sub.speaker.name) : undefined);
+
+          if (matchedAvatar && matchedAvatar !== sub.speaker.avatarUrl) {
+            return {
+              ...sub,
+              speaker: {
+                ...sub.speaker,
+                avatarUrl: matchedAvatar,
+              },
+            };
+          }
+          return sub;
+        });
+
+        setTranscriptSubtitles(enriched);
+        if (enriched[0]) {
+          setActiveSubtitleId(enriched[0].id);
         }
-      })
-      .catch((err) => {
-        console.warn("Không thể tải transcript học tập từ API:", err);
-      });
+      } else {
+        setTranscriptSubtitles([]);
+        setActiveSubtitleId("");
+      }
+    }).catch((err) => {
+      console.warn("Không thể tải transcript học tập từ API:", err);
+      setTranscriptSubtitles([]);
+      setActiveSubtitleId("");
+    });
+
     return () => {
       isMounted = false;
     };
@@ -83,7 +141,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   // Resolve playable video URL
   const resolvedVideoUrl = useMemo(() => {
     if (!realVideo) {
-      return "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+      return "";
     }
 
     // 1. Direct sourceUrl (YouTube or direct video link)
@@ -110,32 +168,40 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       return `${baseUrl}/${rawVideoKey.replace(/^\/+/, "")}`;
     }
 
-    // Fallback sample video
-    return "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+    return "";
   }, [realVideo]);
 
   const video = useMemo(() => {
-    if (!realVideo) return MOCK_WATCH_VIDEO;
-
-    const thumbAsset = realVideo.mediaAssets?.find(
+    const thumbAsset = realVideo?.mediaAssets?.find(
       (a) =>
         a.mediaType?.toLowerCase() === "thumbnail" ||
         a.contentType?.toLowerCase().startsWith("image/")
     );
-    const rawThumb = thumbAsset?.storageKey || realVideo.series?.thumbnailKey || "";
-    let thumbnail = MOCK_WATCH_VIDEO.thumbnail;
-    if (rawThumb.startsWith("http://") || rawThumb.startsWith("https://")) {
-      thumbnail = rawThumb;
+    const rawThumb = thumbAsset?.storageKey || realVideo?.series?.thumbnailKey || "";
+    let thumbnail = "";
+    if (rawThumb) {
+      if (
+        rawThumb.startsWith("http://") ||
+        rawThumb.startsWith("https://") ||
+        rawThumb.startsWith("blob:")
+      ) {
+        thumbnail = rawThumb;
+      } else {
+        const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+        thumbnail = `${baseUrl}/${rawThumb.replace(/^\/+/, "")}`;
+      }
     }
 
     return {
-      ...MOCK_WATCH_VIDEO,
-      id: realVideo.id,
-      title: realVideo.title || MOCK_WATCH_VIDEO.title,
-      duration: realVideo.duration || MOCK_WATCH_VIDEO.duration,
+      id: realVideo?.id || params.videoId,
+      title: realVideo?.title || "Video bài học",
+      description: realVideo?.description || "",
+      duration: realVideo?.duration || "00:00",
       thumbnail,
+      videoUrl: resolvedVideoUrl,
+      subtitles: [],
     };
-  }, [realVideo]);
+  }, [realVideo, params.videoId, resolvedVideoUrl]);
 
   const totalDurationSeconds = useMemo(() => {
     const durStr = realVideo?.duration || video.duration || "00:00";
@@ -145,14 +211,13 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     } else if (parts.length === 2) {
       return parts[0] * 60 + parts[1];
     }
-    return video.durationInSeconds || 0;
-  }, [realVideo, video]);
+    return 0;
+  }, [realVideo, video.duration]);
 
-  // Danh sách phụ đề đang kích hoạt: Ưu tiên dữ liệu transcript học tập (20 câu kèm đơn vị học tập)
+  // Danh sách phụ đề đang kích hoạt: Chỉ sử dụng dữ liệu transcript học tập thực tế từ API
   const activeSubtitles = useMemo(() => {
-    if (transcriptSubtitles.length > 0) return transcriptSubtitles;
-    return video.subtitles;
-  }, [transcriptSubtitles, video.subtitles]);
+    return transcriptSubtitles;
+  }, [transcriptSubtitles]);
 
   // Gentle initial skeleton load transition
   useEffect(() => {
@@ -204,7 +269,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     if (videoRef.current) {
       videoRef.current.currentTime = timeInSeconds;
       if (videoRef.current.paused) {
-        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
       }
     }
   };
@@ -212,7 +277,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const handleTogglePlay = useCallback(() => {
     if (videoRef.current) {
       if (videoRef.current.paused) {
-        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+        videoRef.current.play().then(() => setIsPlaying(true)).catch(() => { });
       } else {
         videoRef.current.pause();
         setIsPlaying(false);
@@ -377,6 +442,9 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 setSelectedToken(token);
                 setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
               }}
+              onViewLearningUnitDetail={(segmentId, learningUnitId) => {
+                setViewingLearningUnit({ segmentId, learningUnitId });
+              }}
             />
 
             {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
@@ -416,6 +484,9 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               setSelectedToken(token);
               setActiveTab("notes");
             }}
+            onViewLearningUnitDetail={(segmentId, learningUnitId) => {
+              setViewingLearningUnit({ segmentId, learningUnitId });
+            }}
           />
         </div>
       </div>
@@ -429,6 +500,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         onClick={() => setIsCinematic(false)}
         title="Nhấp vào vùng tối để bật đèn lại"
       />
+
+      {/* 4. Pop-up Chi tiết Đơn vị Học tập (Learning Unit Modal) - Trang riêng của Learner không có fallback data */}
+      {viewingLearningUnit && (
+        <LearnerLearningUnitModal
+          isOpen={!!viewingLearningUnit}
+          onClose={() => setViewingLearningUnit(null)}
+          videoId={params.videoId}
+          segmentId={viewingLearningUnit.segmentId}
+          learningUnitId={viewingLearningUnit.learningUnitId}
+        />
+      )}
     </div>
   );
 }

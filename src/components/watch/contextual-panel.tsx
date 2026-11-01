@@ -25,6 +25,7 @@ interface LearnerCharacterSpeaker {
   name: string;
   japaneseName?: string;
   themeColor: string;
+  avatarUrl?: string;
   linesCount: number;
 }
 
@@ -36,6 +37,10 @@ interface ContextualPanelProps {
   activeTab?: WatchTabType;
   onTabChange?: (tab: WatchTabType) => void;
   onSelectToken?: (token: WordToken) => void;
+  onViewLearningUnitDetail?: (
+    segmentId: string,
+    learningUnitId: string
+  ) => void;
   className?: string;
 }
 
@@ -47,11 +52,12 @@ export function ContextualPanel({
   activeTab: externalActiveTab,
   onTabChange,
   onSelectToken,
+  onViewLearningUnitDetail,
   className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
   const [aiInputValue, setAiInputValue] = useState<string>("");
-  
+
   // Trạng thái phát lại câu 1 lần (tự động reset sau 1 giây, không lặp riết)
   const [replayingSubtitleId, setReplayingSubtitleId] = useState<string | null>(null);
 
@@ -113,20 +119,34 @@ export function ContextualPanel({
 
     subtitles.forEach((sub) => {
       if (sub.speaker) {
-        const id = sub.speaker.id || sub.speaker.speakerLabel || sub.speaker.name || "unknown";
-        const name = sub.speaker.name || sub.speaker.speakerLabel || "Nhân vật";
-        const japaneseName = sub.speaker.japaneseName || undefined;
-        const themeColor = sub.speaker.themeColor || "#5B8267";
+        const isUnassigned =
+          !sub.speaker.name ||
+          sub.speaker.name === "Chưa gán vai" ||
+          sub.speaker.name.toLowerCase().startsWith("người nói") ||
+          sub.speaker.name.toLowerCase().startsWith("spk_") ||
+          sub.speaker.name === "Nhân vật";
+
+        const id = isUnassigned
+          ? "unassigned"
+          : (sub.speaker.id || sub.speaker.speakerLabel || sub.speaker.name || "unknown");
+        const name: string = isUnassigned ? "Chưa gán vai" : (sub.speaker.name || "Chưa gán vai");
+        const japaneseName: string | undefined = isUnassigned ? undefined : (sub.speaker.japaneseName || undefined);
+        const themeColor: string = isUnassigned ? "#94a3b8" : (sub.speaker.themeColor || "#5B8267");
+        const avatarUrl: string | undefined = isUnassigned ? undefined : (sub.speaker.avatarUrl || (sub.speaker as any).avatar || undefined);
 
         const existing = map.get(id);
         if (existing) {
           existing.linesCount += 1;
+          if (!existing.avatarUrl && avatarUrl) {
+            existing.avatarUrl = avatarUrl;
+          }
         } else {
           map.set(id, {
             id,
             name,
             japaneseName,
             themeColor,
+            avatarUrl,
             linesCount: 1,
           });
         }
@@ -147,6 +167,16 @@ export function ContextualPanel({
       return subtitles;
     }
     return subtitles.filter((sub) => {
+      const isUnassigned =
+        !sub.speaker?.name ||
+        sub.speaker.name === "Chưa gán vai" ||
+        sub.speaker.name.toLowerCase().startsWith("người nói") ||
+        sub.speaker.name.toLowerCase().startsWith("spk_") ||
+        sub.speaker.name === "Nhân vật";
+
+      if (selectedSpeakerFilter === "unassigned") {
+        return isUnassigned;
+      }
       const id = sub.speaker?.id || sub.speaker?.speakerLabel || sub.speaker?.name;
       return id === selectedSpeakerFilter;
     });
@@ -170,39 +200,40 @@ export function ContextualPanel({
 
   const activeSub = subtitles.find((s) => s.id === activeSubtitleId) || subtitles[0];
 
-  const currentToken: WordToken = selectedToken || (activeSub?.learningUnits?.[0] ? {
-    id: activeSub.learningUnits[0].id,
-    meaningId: activeSub.learningUnits[0].meaningId || activeSub.learningUnits[0].id,
-    transcriptSegmentId: activeSub.learningUnits[0].transcriptSegmentId || activeSub.id,
-    kanji: activeSub.learningUnits[0].expression,
-    furigana: activeSub.learningUnits[0].reading,
-    meaning: activeSub.learningUnits[0].meaning,
-    japaneseMeaning: activeSub.learningUnits[0].japaneseMeaning,
-    description: activeSub.learningUnits[0].description,
-    jlpt: activeSub.learningUnits[0].jlptLevel,
-    collection: activeSub.learningUnits[0].collection,
-    type: activeSub.learningUnits[0].type,
-  } : {
-    id: "tok-2-1",
-    transcriptSegmentId: activeSub?.id,
-    kanji: "京都の",
-    furigana: "きょうとの",
-    romaji: "kyouto no",
-    sinoVietnamese: "KINH ĐÔ",
-    meaning: "Thuộc về cố đô Kyoto (Địa danh lịch sử nổi tiếng của Nhật Bản).",
-  });
+  const currentToken: WordToken | null =
+    selectedToken ||
+    (activeSub?.learningUnits?.[0]
+      ? {
+          id: activeSub.learningUnits[0].id,
+          meaningId:
+            activeSub.learningUnits[0].meaningId ||
+            activeSub.learningUnits[0].id,
+          transcriptSegmentId:
+            activeSub.learningUnits[0].transcriptSegmentId || activeSub.id,
+          kanji: activeSub.learningUnits[0].expression,
+          furigana: activeSub.learningUnits[0].reading,
+          meaning: activeSub.learningUnits[0].meaning,
+          japaneseMeaning: activeSub.learningUnits[0].japaneseMeaning,
+          description: activeSub.learningUnits[0].description,
+          jlpt: activeSub.learningUnits[0].jlptLevel,
+          collection: activeSub.learningUnits[0].collection,
+          type: activeSub.learningUnits[0].type,
+        }
+      : activeSub?.tokens?.find((t) => t.meaning) || null);
 
-  const isTokenSaved =
-    savedTokenIds.has(currentToken.id) ||
-    (currentToken.meaningId ? savedTokenIds.has(currentToken.meaningId) : false) ||
-    savedTokenIds.has(currentToken.kanji);
+  const isTokenSaved = currentToken
+    ? savedTokenIds.has(currentToken.id) ||
+      (currentToken.meaningId
+        ? savedTokenIds.has(currentToken.meaningId)
+        : false) ||
+      savedTokenIds.has(currentToken.kanji)
+    : false;
 
   const handleToggleSaveFlashcard = async () => {
-    if (isSavingToken) return;
+    if (!currentToken || isSavingToken) return;
     const isCurrentlySaved = isTokenSaved;
     const targetId = currentToken.id;
     const meaningId = currentToken.meaningId || currentToken.id;
-    const transcriptSegmentId = currentToken.transcriptSegmentId || activeSub?.id;
 
     if (!isCurrentlySaved) {
       setIsSavingToken(true);
@@ -368,110 +399,122 @@ export function ContextualPanel({
 
       {/* 2. Tab Content Areas */}
       <div className="flex-1 min-h-0 flex flex-col">
-        {/* TAB 1: GIẢI THÍCH & GHI CHÚ (Tra cứu tức thì - Không phân chia cấp bậc N1-N5) */}
+        {/* TAB 1: GIẢI THÍCH & GHI CHÚ (Tra cứu tức thì) */}
         {activeTab === "notes" && (
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs text-slate-700">
-            {/* Card Tra cứu từ vựng chi tiết */}
-            <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">
-              {/* Header Card: Tag đang chọn */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] bg-[#5B8267]/10 px-2 py-0.5 rounded-md border border-[#5B8267]/30 inline-block">
-                    {currentToken.collection || "Từ vựng / Thuật ngữ"}
-                  </span>
-                  {currentToken.jlpt && (
-                    <span className="text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded">
-                      {currentToken.jlpt}
+            {!currentToken ? (
+              <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 space-y-2.5">
+                <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <h4 className="text-xs font-bold text-slate-700">Tra cứu từ vựng &amp; Ngữ pháp</h4>
+                <p className="text-[11px] text-slate-500 max-w-xs mx-auto leading-relaxed">
+                  Nhấp vào bất kỳ từ vựng hoặc đơn vị học tập nào trên câu phụ đề bên dưới video để tra cứu ý nghĩa chi tiết và lưu Flashcard SRS.
+                </p>
+              </div>
+            ) : (
+              /* Card Tra cứu từ vựng chi tiết */
+              <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">
+                {/* Header Card: Tag đang chọn */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8267] bg-[#5B8267]/10 px-2 py-0.5 rounded-md border border-[#5B8267]/30 inline-block">
+                      {currentToken.collection || "Từ vựng / Thuật ngữ"}
+                    </span>
+                    {currentToken.jlpt && (
+                      <span className="text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded">
+                        {currentToken.jlpt}
+                      </span>
+                    )}
+                  </div>
+                  {currentToken.type && (
+                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 bg-slate-200/60 dark:bg-slate-800 px-2 py-0.5 rounded">
+                      {currentToken.type}
                     </span>
                   )}
                 </div>
-                {currentToken.type && (
-                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 bg-slate-200/60 dark:bg-slate-800 px-2 py-0.5 rounded">
-                    {currentToken.type}
-                  </span>
-                )}
-              </div>
 
-              {/* Kanji & Furigana chuẩn Noto Sans JP */}
-              <div className="pt-0.5">
-                {currentToken.furigana && (
-                  <p className="font-japanese text-xs text-[#5B8267] font-semibold leading-none mb-1">
-                    {currentToken.furigana}
-                  </p>
-                )}
-                <h3 className="font-japanese text-2xl font-bold text-slate-900 leading-tight">
-                  {currentToken.kanji}
-                </h3>
-                {currentToken.romaji && (
-                  <p className="text-[11px] text-slate-400 italic mt-0.5 font-mono">
-                    /{currentToken.romaji}/
-                  </p>
-                )}
-              </div>
-
-              {/* Âm Hán Việt */}
-              {currentToken.sinoVietnamese && (
-                <div className="flex items-center gap-1.5 text-xs bg-white px-2.5 py-1 rounded-lg border border-slate-200/80">
-                  <span className="font-semibold text-slate-500">Hán Việt:</span>
-                  <span className="font-bold text-slate-800 tracking-wider uppercase">
-                    {currentToken.sinoVietnamese}
-                  </span>
-                </div>
-              )}
-
-              {/* Định nghĩa tiếng Việt theo ngữ cảnh */}
-              <div className="pt-1 text-slate-700 leading-relaxed">
-                <span className="font-semibold text-slate-800">Ý nghĩa: </span>
-                <span>{currentToken.meaning || "Từ vựng tiếng Nhật trong ngữ cảnh câu."}</span>
-              </div>
-
-              {/* Ý nghĩa tiếng Nhật gốc nếu có */}
-              {currentToken.japaneseMeaning && (
-                <div className="p-2.5 rounded-lg bg-white border border-slate-200/80 text-[11px] text-slate-600">
-                  <span className="font-semibold text-slate-700">Giải nghĩa tiếng Nhật: </span>
-                  <span className="font-japanese font-medium text-slate-800">{currentToken.japaneseMeaning}</span>
-                </div>
-              )}
-
-              {/* Ghi chú ngữ cảnh / giải thích chi tiết */}
-              {currentToken.description && (
-                <div className="text-[11px] text-slate-500 italic bg-amber-50/50 p-2 rounded border border-amber-200/40">
-                  💡 {currentToken.description}
-                </div>
-              )}
-
-              {/* Nút [⭐ Lưu vào Flashcard SRS] - Phối hợp: 🔵 Xanh trời (#2E90D9) + ⭐ Cam mật ong (#E8A33D) -> Chuyển 🟢 Xanh matcha (#5B8267) khi đã lưu */}
-              <div className="pt-1.5">
-                <button
-                  type="button"
-                  disabled={isSavingToken}
-                  onClick={handleToggleSaveFlashcard}
-                  className={cn(
-                    "w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-60",
-                    isTokenSaved
-                      ? "bg-[#5B8267] hover:bg-[#4d6f57] text-white border border-[#476852] shadow-sm"
-                      : "bg-[#2E90D9] hover:bg-[#257bbb] text-white"
+                {/* Kanji & Furigana chuẩn Noto Sans JP */}
+                <div className="pt-0.5">
+                  {currentToken.furigana && (
+                    <p className="font-japanese text-xs text-[#5B8267] font-semibold leading-none mb-1">
+                      {currentToken.furigana}
+                    </p>
                   )}
-                >
-                  {isSavingToken ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin text-white" />
-                      <span>{isTokenSaved ? "Đang gỡ bỏ..." : "Đang lưu vào Sổ tay..."}</span>
-                    </>
-                  ) : isTokenSaved ? (
-                    <>
-                      <Check className="w-4 h-4 text-white" />
-                      <span>✓ Đã lưu vào Flashcard SRS</span>
-                    </>
-                  ) : (
-                    <>
-                      <Star className="w-4 h-4 fill-[#E8A33D] text-[#E8A33D]" />
-                      <span>⭐ Lưu vào Flashcard SRS</span>
-                    </>
+                  <h3 className="font-japanese text-2xl font-bold text-slate-900 leading-tight">
+                    {currentToken.kanji}
+                  </h3>
+                  {currentToken.romaji && (
+                    <p className="text-[11px] text-slate-400 italic mt-0.5 font-mono">
+                      /{currentToken.romaji}/
+                    </p>
                   )}
-                </button>
+                </div>
+
+                {/* Âm Hán Việt */}
+                {currentToken.sinoVietnamese && (
+                  <div className="flex items-center gap-1.5 text-xs bg-white px-2.5 py-1 rounded-lg border border-slate-200/80">
+                    <span className="font-semibold text-slate-500">Hán Việt:</span>
+                    <span className="font-bold text-slate-800 tracking-wider uppercase">
+                      {currentToken.sinoVietnamese}
+                    </span>
+                  </div>
+                )}
+
+                {/* Định nghĩa tiếng Việt theo ngữ cảnh */}
+                <div className="pt-1 text-slate-700 leading-relaxed">
+                  <span className="font-semibold text-slate-800">Ý nghĩa: </span>
+                  <span>{currentToken.meaning || "Từ vựng tiếng Nhật trong ngữ cảnh câu."}</span>
+                </div>
+
+                {/* Ý nghĩa tiếng Nhật gốc nếu có */}
+                {currentToken.japaneseMeaning && (
+                  <div className="p-2.5 rounded-lg bg-white border border-slate-200/80 text-[11px] text-slate-600">
+                    <span className="font-semibold text-slate-700">Giải nghĩa tiếng Nhật: </span>
+                    <span className="font-japanese font-medium text-slate-800">{currentToken.japaneseMeaning}</span>
+                  </div>
+                )}
+
+                {/* Ghi chú ngữ cảnh / giải thích chi tiết */}
+                {currentToken.description && (
+                  <div className="text-[11px] text-slate-500 italic bg-amber-50/50 p-2 rounded border border-amber-200/40">
+                    💡 {currentToken.description}
+                  </div>
+                )}
+
+                {/* Nút [⭐ Lưu vào Flashcard SRS] - Phối hợp: 🔵 Xanh trời (#2E90D9) + ⭐ Cam mật ong (#E8A33D) -> Chuyển 🟢 Xanh matcha (#5B8267) khi đã lưu */}
+                <div className="pt-1.5">
+                  <button
+                    type="button"
+                    disabled={isSavingToken}
+                    onClick={handleToggleSaveFlashcard}
+                    className={cn(
+                      "w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-60",
+                      isTokenSaved
+                        ? "bg-[#5B8267] hover:bg-[#4d6f57] text-white border border-[#476852] shadow-sm"
+                        : "bg-[#2E90D9] hover:bg-[#257bbb] text-white"
+                    )}
+                  >
+                    {isSavingToken ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                        <span>{isTokenSaved ? "Đang gỡ bỏ..." : "Đang lưu vào Sổ tay..."}</span>
+                      </>
+                    ) : isTokenSaved ? (
+                      <>
+                        <Check className="w-4 h-4 text-white" />
+                        <span>✓ Đã lưu vào Flashcard SRS</span>
+                      </>
+                    ) : (
+                      <>
+                        <Star className="w-4 h-4 fill-[#E8A33D] text-[#E8A33D]" />
+                        <span>⭐ Lưu vào Flashcard SRS</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Danh sách các đơn vị học tập trong câu thoại này */}
             {activeSub?.learningUnits && activeSub.learningUnits.length > 0 && (
@@ -484,7 +527,7 @@ export function ContextualPanel({
                 </h4>
                 <div className="space-y-1.5">
                   {activeSub.learningUnits.map((lu) => {
-                    const isSelected = currentToken.kanji === lu.expression;
+                    const isSelected = currentToken?.kanji === lu.expression;
                     return (
                       <button
                         key={lu.id}
@@ -492,8 +535,10 @@ export function ContextualPanel({
                         onClick={() => {
                           onSelectToken?.({
                             id: lu.id,
+                            segmentId: lu.segmentId || activeSub.id,
                             meaningId: lu.meaningId || lu.id,
-                            transcriptSegmentId: lu.transcriptSegmentId || activeSub.id,
+                            transcriptSegmentId:
+                              lu.transcriptSegmentId || activeSub.id,
                             kanji: lu.expression,
                             furigana: lu.reading,
                             meaning: lu.meaning,
@@ -503,17 +548,27 @@ export function ContextualPanel({
                             collection: lu.collection,
                             type: lu.type,
                           });
+                          onViewLearningUnitDetail?.(
+                            lu.segmentId || activeSub.id,
+                            lu.id
+                          );
                         }}
                         className={cn(
-                          "w-full text-left p-2.5 rounded-xl border transition-all flex items-start justify-between gap-2 cursor-pointer",
+                          "w-full text-left p-2.5 rounded-xl border transition-all flex items-start justify-between gap-2 cursor-pointer group hover:shadow-xs",
                           isSelected
                             ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
                             : "bg-white hover:bg-slate-50 border-slate-200/80"
                         )}
+                        title={`Xem chi tiết Đơn vị học tập: ${lu.expression}`}
                       >
                         <div className="min-w-0">
-                          <div className="font-japanese font-bold text-sm text-slate-900">
-                            {lu.expression}
+                          <div className="font-japanese font-bold text-sm text-slate-900 flex items-center gap-2">
+                            <span>{lu.expression}</span>
+                            {lu.reading && lu.reading !== lu.expression && (
+                              <span className="text-[11px] font-normal text-[#5B8267]">
+                                【{lu.reading}】
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-slate-600 truncate mt-0.5">
                             {lu.meaning}
@@ -523,8 +578,9 @@ export function ContextualPanel({
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
                             {lu.collection}
                           </span>
-                          <span className="text-[9px] text-slate-400">
-                            {lu.type}
+                          <span className="text-[9px] text-[#5B8267] font-semibold flex items-center gap-0.5 group-hover:underline">
+                            <span>Chi tiết</span>
+                            <span>→</span>
                           </span>
                         </div>
                       </button>
@@ -534,21 +590,36 @@ export function ContextualPanel({
               </div>
             )}
 
-            {/* Phân tích ngữ pháp */}
-            <div className="space-y-2 pt-1">
-              <h4 className="font-bold text-slate-800 flex items-center gap-1.5 uppercase text-[11px] tracking-wider">
-                <BookOpen className="w-3.5 h-3.5 text-[#2E90D9]" />
-                Phân tích ngữ pháp câu này
-              </h4>
-              <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-2 text-slate-600">
-                <p>
-                  <strong className="text-slate-800 font-japanese">〜的 (teki):</strong> Hậu tố biến danh từ thành tính từ mang tính chất... (VD: 伝統的 - mang tính truyền thống).
-                </p>
-                <p>
-                  <strong className="text-slate-800 font-japanese">〜が好き (ga suki):</strong> Biểu thị tân ngữ yêu thích đối với danh từ đi kèm trợ từ が.
-                </p>
-              </div>
-            </div>
+            {/* Phân tích ngữ pháp thực tế nếu có trong đơn vị học tập */}
+            {activeSub?.learningUnits &&
+              activeSub.learningUnits.some(
+                (lu) =>
+                  lu.type?.toLowerCase() === "grammar" ||
+                  lu.collection?.toLowerCase().includes("grammar")
+              ) && (
+                <div className="space-y-2 pt-1">
+                  <h4 className="font-bold text-slate-800 flex items-center gap-1.5 uppercase text-[11px] tracking-wider">
+                    <BookOpen className="w-3.5 h-3.5 text-[#2E90D9]" />
+                    Điểm ngữ pháp trong câu
+                  </h4>
+                  <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-2 text-slate-600">
+                    {activeSub.learningUnits
+                      .filter(
+                        (lu) =>
+                          lu.type?.toLowerCase() === "grammar" ||
+                          lu.collection?.toLowerCase().includes("grammar")
+                      )
+                      .map((g) => (
+                        <p key={g.id}>
+                          <strong className="text-slate-800 font-japanese">
+                            {g.expression}:
+                          </strong>{" "}
+                          {g.meaning}
+                        </p>
+                      ))}
+                  </div>
+                </div>
+              )}
           </div>
         )}
 
@@ -562,26 +633,24 @@ export function ContextualPanel({
                   <Sparkles className="w-3.5 h-3.5" />
                   Trợ lý AI Rakushu
                 </div>
-                Chào bạn! Tôi là trợ lý AI của Rakushu. Bạn cần tôi giúp gì về câu:{" "}
-                <span className="font-bold text-slate-900 font-japanese">
-                  「京都の伝統的な街並みが大好きです」
-                </span>{" "}
-                không?
+                Chào bạn! Tôi là trợ lý AI của Rakushu. Bạn cần tôi giải thích hay luyện tập thêm về nội dung câu thoại này không?
               </div>
 
-              <div className="p-2.5 bg-[#5B8267]/10 border border-[#5B8267]/20 rounded-xl text-xs space-y-1.5">
-                <p className="font-semibold text-[#5B8267] text-[11px]">
-                  • PHÂN TÍCH CẤU TRÚC
-                </p>
-                <p className="text-slate-600">
-                  Cụm <strong className="text-slate-800 font-japanese">京都の伝統的な街並み</strong> đóng vai trò là tân ngữ (đối tượng) của hành động yêu thích.
-                </p>
-                <div className="text-[11px] text-slate-500 pt-1 space-y-0.5">
-                  <p>• <strong className="font-japanese">京都 (Kyoto):</strong> Địa danh cố đô Kyoto.</p>
-                  <p>• <strong className="font-japanese">の:</strong> Trợ từ sở hữu cách kết nối 2 danh từ.</p>
-                  <p>• <strong className="font-japanese">伝統的な (Dentouteki-na):</strong> Tính từ đuôi na nghĩa là truyền thống.</p>
+              {activeSub?.japanese && (
+                <div className="p-2.5 bg-[#5B8267]/10 border border-[#5B8267]/20 rounded-xl text-xs space-y-1.5">
+                  <p className="font-semibold text-[#5B8267] text-[11px]">
+                    • CÂU THOẠI HIỆN TẠI
+                  </p>
+                  <p className="text-slate-800 font-japanese font-medium">
+                    {activeSub.japanese}
+                  </p>
+                  {activeSub.vietnamese && (
+                    <p className="text-slate-600 text-[11px] italic">
+                      {activeSub.vietnamese}
+                    </p>
+                  )}
                 </div>
-              </div>
+              )}
             </div>
 
             {/* AI Input & Quick Chips */}
@@ -649,12 +718,24 @@ export function ContextualPanel({
                   >
                     {activeFilteredCharacter ? (
                       <>
-                        <span
-                          className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 shadow-2xs"
-                          style={{ backgroundColor: "rgba(255,255,255,0.3)" }}
-                        >
-                          {activeFilteredCharacter.name.charAt(0).toUpperCase()}
-                        </span>
+                        {activeFilteredCharacter.avatarUrl ? (
+                          <img
+                            src={activeFilteredCharacter.avatarUrl}
+                            alt={activeFilteredCharacter.name}
+                            className="w-4 h-4 rounded-full object-cover shrink-0 border border-white/40 shadow-2xs"
+                          />
+                        ) : activeFilteredCharacter.name === "Chưa gán vai" ? (
+                          <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                            <User className="w-2.5 h-2.5" />
+                          </span>
+                        ) : (
+                          <span
+                            className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 shadow-2xs"
+                            style={{ backgroundColor: "rgba(255,255,255,0.3)" }}
+                          >
+                            {activeFilteredCharacter.name.charAt(0).toUpperCase()}
+                          </span>
+                        )}
                         <span className="truncate max-w-[120px]">{activeFilteredCharacter.name}</span>
                         {activeFilteredCharacter.japaneseName && (
                           <span className="font-japanese text-[10px] hidden sm:inline truncate max-w-[80px] text-white/85">
@@ -750,12 +831,24 @@ export function ContextualPanel({
                                 )}
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <span
-                                    className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"
-                                    style={{ backgroundColor: char.themeColor }}
-                                  >
-                                    {char.name.charAt(0).toUpperCase()}
-                                  </span>
+                                  {char.avatarUrl ? (
+                                    <img
+                                      src={char.avatarUrl}
+                                      alt={char.name}
+                                      className="w-5 h-5 rounded-full object-cover shrink-0 border border-white/20 shadow-2xs"
+                                    />
+                                  ) : char.name === "Chưa gán vai" ? (
+                                    <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                                      <User className="w-3 h-3" />
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 shadow-2xs"
+                                      style={{ backgroundColor: char.themeColor }}
+                                    >
+                                      {char.name.charAt(0).toUpperCase()}
+                                    </span>
+                                  )}
                                   <div className="min-w-0 flex flex-col">
                                     <span className="text-slate-800 dark:text-slate-200 truncate font-medium">
                                       {char.name}
@@ -807,19 +900,25 @@ export function ContextualPanel({
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                      Không tìm thấy câu thoại nào của nhân vật này
+                      {subtitles.length === 0
+                        ? "Chưa có danh sách phụ đề cho video này"
+                        : "Không tìm thấy câu thoại nào của nhân vật này"}
                     </p>
                     <p className="text-[11px] text-slate-400">
-                      Vui lòng chọn nhân vật khác hoặc hiển thị lại toàn bộ câu thoại.
+                      {subtitles.length === 0
+                        ? "Hệ thống đang cập nhật hoặc video chưa có phụ đề."
+                        : "Vui lòng chọn nhân vật khác hoặc hiển thị lại toàn bộ câu thoại."}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSpeakerFilter("all")}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors cursor-pointer shadow-xs"
-                  >
-                    Xem tất cả câu thoại
-                  </button>
+                  {subtitles.length > 0 && selectedSpeakerFilter !== "all" && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSpeakerFilter("all")}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#476852] transition-colors cursor-pointer shadow-xs"
+                    >
+                      Xem tất cả câu thoại
+                    </button>
+                  )}
                 </div>
               ) : (
                 filteredSubtitles.map((sub) => {
@@ -855,33 +954,68 @@ export function ContextualPanel({
                           </span>
 
                           {/* Speaker Badge with Theme Color - Click to filter */}
-                          {sub.speaker && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const speakerId =
-                                  sub.speaker?.id ||
-                                  sub.speaker?.speakerLabel ||
-                                  sub.speaker?.name;
-                                if (speakerId) {
+                          {sub.speaker && (() => {
+                            const isUnassigned =
+                              !sub.speaker.name ||
+                              sub.speaker.name === "Chưa gán vai" ||
+                              sub.speaker.name.toLowerCase().startsWith("người nói") ||
+                              sub.speaker.name.toLowerCase().startsWith("spk_") ||
+                              sub.speaker.name === "Nhân vật";
+                            const displayName: string =
+                              (isUnassigned ? "Chưa gán vai" : sub.speaker.name) || "Chưa gán vai";
+                            const badgeColor = isUnassigned ? "#94a3b8" : (sub.speaker.themeColor || "#5B8267");
+                            const speakerFilterId = isUnassigned
+                              ? "unassigned"
+                              : (sub.speaker.id || sub.speaker.speakerLabel || sub.speaker.name || "unassigned");
+
+                            return (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   setSelectedSpeakerFilter((prev) =>
-                                    prev === speakerId ? "all" : speakerId
+                                    prev === speakerFilterId ? "all" : speakerFilterId
                                   );
+                                }}
+                                className={cn(
+                                  "inline-flex items-center gap-1.5 text-[10.5px] px-2 py-0.5 rounded-md font-semibold border transition-all cursor-pointer hover:opacity-85 shadow-2xs max-w-[160px] truncate select-none",
+                                  isUnassigned
+                                    ? "bg-slate-100/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-400"
+                                    : ""
+                                )}
+                                style={
+                                  isUnassigned
+                                    ? undefined
+                                    : {
+                                        backgroundColor: `${badgeColor}15`,
+                                        color: badgeColor,
+                                        borderColor: `${badgeColor}40`,
+                                      }
                                 }
-                              }}
-                              className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-semibold border transition-all cursor-pointer hover:opacity-85 shadow-2xs"
-                              style={{
-                                backgroundColor: `${speakerColor}15`,
-                                color: speakerColor,
-                                borderColor: `${speakerColor}40`,
-                              }}
-                              title={`Lọc thoại theo nhân vật: ${sub.speaker.name || sub.speaker.speakerLabel}`}
-                            >
-                              <User className="w-2.5 h-2.5" />
-                              <span>{sub.speaker.name || sub.speaker.speakerLabel}</span>
-                            </button>
-                          )}
+                                title={`Lọc thoại theo vai: ${displayName}`}
+                              >
+                                {sub.speaker.avatarUrl && !isUnassigned ? (
+                                  <img
+                                    src={sub.speaker.avatarUrl}
+                                    alt={displayName}
+                                    className="w-3.5 h-3.5 rounded-full object-cover shrink-0 border border-white/40 shadow-2xs"
+                                  />
+                                ) : isUnassigned ? (
+                                  <span className="w-3.5 h-3.5 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0">
+                                    <User className="w-2.5 h-2.5" />
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0 shadow-2xs"
+                                    style={{ backgroundColor: badgeColor }}
+                                  >
+                                    {displayName.charAt(0).toUpperCase()}
+                                  </span>
+                                )}
+                                <span className="truncate">{displayName}</span>
+                              </button>
+                            );
+                          })()}
                         </div>
 
                         <div className="flex items-center gap-1.5">
@@ -945,8 +1079,10 @@ export function ContextualPanel({
                                 onSeekSubtitle(sub.timeInSeconds, sub.id);
                                 onSelectToken?.({
                                   id: lu.id,
+                                  segmentId: lu.segmentId || sub.id,
                                   meaningId: lu.meaningId || lu.id,
-                                  transcriptSegmentId: lu.transcriptSegmentId || sub.id,
+                                  transcriptSegmentId:
+                                    lu.transcriptSegmentId || sub.id,
                                   kanji: lu.expression,
                                   furigana: lu.reading,
                                   meaning: lu.meaning,
@@ -956,11 +1092,16 @@ export function ContextualPanel({
                                   collection: lu.collection,
                                   type: lu.type,
                                 });
+                                onViewLearningUnitDetail?.(
+                                  lu.segmentId || sub.id,
+                                  lu.id
+                                );
                                 handleTabChange("notes");
                               }}
-                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors"
-                              title={`Xem giải thích: ${lu.expression} (${lu.meaning})`}
+                              className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/25 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
+                              title={`Xem chi tiết Đơn vị học tập: ${lu.expression} (${lu.meaning})`}
                             >
+                              <Sparkles className="w-2.5 h-2.5" />
                               <span className="font-japanese font-bold">{lu.expression}</span>
                               <span className="opacity-75">· {lu.meaning}</span>
                             </button>

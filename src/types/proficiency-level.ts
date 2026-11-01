@@ -10,6 +10,8 @@ export interface ProficiencyLevelResponse {
   updatedAt?: string;
 }
 
+export type ProficiencyLevelDto = ProficiencyLevelResponse;
+
 export interface CreateProficiencyLevelRequest {
   code: string | null;
   name: string | null;

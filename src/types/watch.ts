@@ -2,6 +2,7 @@ import { LearnerLearningUnit, LearnerSpeaker } from "./learner-transcript";
 
 export interface WordToken {
   id: string;
+  segmentId?: string;
   kanji: string;
   furigana?: string;
   romaji?: string;

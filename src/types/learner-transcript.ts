@@ -5,6 +5,7 @@
 
 export interface LearnerLearningUnit {
   id: string;
+  segmentId?: string;
   startIndex: number;
   endIndex: number;
   collection: string; // e.g. "Business Domain" | "IT Domain" | "Keigo (敬語)" | "General Vocabulary" | "Grammar Collection"
@@ -28,6 +29,7 @@ export interface LearnerSpeaker {
   japaneseName: string | null;
   themeColor: string | null;
   avatarKey: string | null;
+  avatarUrl?: string | null;
   description: string | null;
 }
 
@@ -77,11 +79,13 @@ export interface LearnerKnowledgeCollection {
   description?: string;
 }
 
+import { ProficiencyLevelResponse } from "./proficiency-level";
+
 export interface LearnerKnowledgeUnitDetail {
   id: string;
   knowledgeType?: string;
   sourceType?: string;
-  proficiencyLevel?: string;
+  proficiencyLevel?: string | ProficiencyLevelResponse | null;
   expression: string;
   reading?: string;
   audioKey?: string | null;

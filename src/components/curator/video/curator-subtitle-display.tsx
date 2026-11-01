@@ -9,6 +9,7 @@ interface CuratorSubtitleDisplayProps {
   currentCue: SubtitleCue | null;
   speaker?: CharacterSpeaker;
   className?: string;
+  onViewLearningUnitDetail?: (cue: SubtitleCue, learningUnitId: string) => void;
 }
 
 interface InteractiveToken {
@@ -82,7 +83,12 @@ function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
         meaning: lu.meaningVi || lu.knowledgeMeaning?.meaning,
         japaneseMeaning: lu.knowledgeMeaning?.japaneseMeaning,
         description: lu.knowledgeMeaning?.description,
-        jlpt: lu.jlptLevel || lu.knowledgeUnit?.proficiencyLevel,
+        jlpt:
+          (typeof lu.knowledgeUnit?.proficiencyLevel === "object"
+            ? lu.knowledgeUnit?.proficiencyLevel?.name || lu.knowledgeUnit?.proficiencyLevel?.code
+            : lu.knowledgeUnit?.proficiencyLevel) ||
+          (typeof lu.jlptLevel === "string" ? lu.jlptLevel : lu.jlptLevel?.name) ||
+          "N3",
         collection: lu.knowledgeUnit?.knowledgeCollection?.name || "Bộ sưu tập tri thức",
         type: lu.knowledgeUnit?.knowledgeType || "Từ vựng",
       });
@@ -177,8 +183,8 @@ function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
       u.reading && u.reading !== unitText
         ? u.reading
         : hasKanji
-        ? findFuriganaForText(unitText)
-        : undefined;
+          ? findFuriganaForText(unitText)
+          : undefined;
 
     result.push({
       id: u.id,
@@ -220,7 +226,9 @@ function extractInteractiveTokens(cue: SubtitleCue): InteractiveToken[] {
 
 export function CuratorSubtitleDisplay({
   currentCue,
+  speaker,
   className,
+  onViewLearningUnitDetail,
 }: CuratorSubtitleDisplayProps) {
   const tokens = useMemo(() => {
     if (!currentCue) return [];
@@ -266,11 +274,17 @@ export function CuratorSubtitleDisplay({
                 >
                   <button
                     type="button"
+                    onClick={() => {
+                      if (currentCue && token.id) {
+                        onViewLearningUnitDetail?.(currentCue, token.id);
+                      }
+                    }}
                     className={cn(
                       "inline-block font-japanese cursor-pointer focus:outline-none transition-all align-baseline mx-0 px-0.5",
                       "border-b-2 border-dashed",
                       "text-white border-emerald-400/90 hover:border-emerald-300 hover:bg-emerald-500/20 rounded-xs"
                     )}
+                    title={`Xem chi tiết Đơn vị học tập: ${token.kanji}`}
                   >
                     {hasRuby ? (
                       <ruby className="font-japanese">
@@ -370,12 +384,26 @@ export function CuratorSubtitleDisplay({
                         </div>
                       )}
 
-                      {/* 6. Footer ghi chú */}
+                      {/* 6. Footer ghi chú & Xem chi tiết */}
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                        <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
-                          <BookOpen className="w-3 h-3" />
-                          <span>Đơn vị học tập video</span>
-                        </span>
+                        {currentCue && token.id ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onViewLearningUnitDetail?.(currentCue, token.id);
+                            }}
+                            className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3 text-[#5B8267]" />
+                            <span>Chi tiết Learning Unit</span>
+                          </button>
+                        ) : (
+                          <span className="flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 font-semibold">
+                            <BookOpen className="w-3 h-3" />
+                            <span>Đơn vị học tập video</span>
+                          </span>
+                        )}
                         <span className="text-[9px] text-slate-400 font-mono">
                           Flashcard SRS
                         </span>
