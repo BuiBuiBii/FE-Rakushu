@@ -235,7 +235,14 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [clips, selectedClipIndex]);
 
   const activeVideoUrl = activeClip.videoUrl || card.videoUrl;
-  const hasRealVideo = Boolean(activeVideoUrl && !videoLoadFailed);
+  const youtubeVideoId = useMemo(() => {
+    if (!activeVideoUrl) return null;
+    const match = activeVideoUrl.match(
+      /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+    );
+    return match ? match[1] : null;
+  }, [activeVideoUrl]);
+  const hasRealVideo = Boolean(activeVideoUrl && !youtubeVideoId && !videoLoadFailed);
   const clipStartSec = activeClip.startTimeSeconds ?? card.startTimeSeconds ?? 0;
   const clipEndSec =
     activeClip.endTimeSeconds ??
@@ -356,6 +363,17 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     videoRef.current.playbackRate = playbackSpeed === "0.75x" ? 0.75 : 1.0;
     videoRef.current.muted = isMuted;
   }, [playbackSpeed, isMuted, hasRealVideo]);
+
+  // Khi chuyển thẻ hoặc chuyển giữa các cảnh video (Cảnh 1, Cảnh 2...), tự động tua đúng mốc startTime
+  useEffect(() => {
+    if (!hasRealVideo || !videoRef.current) return;
+    const vid = videoRef.current;
+    if (vid.readyState >= 1) {
+      try {
+        vid.currentTime = clipStartSec;
+      } catch {}
+    }
+  }, [activeClip.id, clipStartSec, hasRealVideo]);
 
   // Điều khiển Play / Pause cho cả <video> thật lẫn mô phỏng
   const handleTogglePlay = () => {
@@ -504,11 +522,24 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
         {/* Video Canvas Scene */}
         <div className="relative w-full aspect-video max-h-[260px] sm:max-h-[300px] lg:max-h-[320px] bg-black overflow-hidden flex items-center justify-center">
-          {hasRealVideo ? (
+          {youtubeVideoId ? (
+            <iframe
+              key={`${youtubeVideoId}-${selectedClipIndex}-${isPlaying ? "play" : "pause"}`}
+              src={`https://www.youtube.com/embed/${youtubeVideoId}?start=${Math.floor(
+                clipStartSec
+              )}&end=${Math.ceil(clipEndSec)}&autoplay=${
+                isPlaying ? 1 : 0
+              }&mute=${isMuted ? 1 : 0}&controls=0&modestbranding=1&rel=0`}
+              title={activeClip.videoTitle}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              className="w-full h-full border-0 pointer-events-none"
+            />
+          ) : hasRealVideo ? (
             <video
+              key={activeVideoUrl}
               ref={videoRef}
               src={activeVideoUrl}
-              poster={activeClip.videoThumbnail}
+              preload="auto"
               muted={isMuted}
               playsInline
               onLoadedMetadata={(e) => {

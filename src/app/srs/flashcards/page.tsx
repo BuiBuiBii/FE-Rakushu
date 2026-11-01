@@ -54,6 +54,19 @@ function formatSecondsToMmSs(sec?: number): string {
   return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
 }
 
+function formatSecondsToMmSsWithTenths(sec?: number): string {
+  if (typeof sec !== "number" || Number.isNaN(sec) || sec < 0) return "00:00.0";
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  const whole = Math.floor(rem);
+  const tenths = Math.round((rem - whole) * 10) % 10;
+  return `${String(mins).padStart(2, "0")}:${String(whole).padStart(2, "0")}.${tenths}`;
+}
+
+// Khóa đồng bộ mức module để ngăn React 18 StrictMode bắn 2 request POST /api/srs/flashcard-sessions song song
+let activeFlashcardSessionInitPromise: Promise<FlashcardSessionDto | null> | null =
+  null;
+
 function formatCountdownTimer(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   const m = Math.floor(safe / 60);
@@ -100,17 +113,23 @@ function mapSessionCardDtoToImmersionCard(
   const endSec = parsedEnd > startSec ? parsedEnd : startSec + 5;
   const startStamp = formatSecondsToMmSs(startSec);
   const endStamp = formatSecondsToMmSs(endSec);
+  const loopStartStamp = formatSecondsToMmSsWithTenths(startSec);
+  const loopEndStamp = formatSecondsToMmSsWithTenths(endSec);
   const subtitleJp =
+    firstCtx?.originalSentence ||
     firstCtx?.subtitle?.originalText ||
     firstCtx?.originalText ||
     dto.originalText ||
+    anyDto.originalSentence ||
     anyDto.japaneseText ||
     anyDto.subtitleJp ||
     `「${word}」`;
   const sentenceVi =
+    firstCtx?.translatedSentence ||
     firstCtx?.subtitle?.translatedText ||
     firstCtx?.translatedText ||
     dto.translatedText ||
+    anyDto.translatedSentence ||
     anyDto.vietnameseText ||
     anyDto.sentenceVi ||
     meaning;
@@ -157,14 +176,22 @@ function mapSessionCardDtoToImmersionCard(
           const vcEndSec = vcParsedEnd > vcStartSec ? vcParsedEnd : vcStartSec + 5;
           const vcStartStamp = formatSecondsToMmSs(vcStartSec);
           const vcEndStamp = formatSecondsToMmSs(vcEndSec);
+          const vcLoopStart = formatSecondsToMmSsWithTenths(vcStartSec);
+          const vcLoopEnd = formatSecondsToMmSsWithTenths(vcEndSec);
           const vcTitle =
             vc.videoTitle ||
             vc.title ||
             `${videoTitle} (Cảnh ${clipIdx + 1})`;
           const vcOriginal =
-            vc.subtitle?.originalText || vc.originalText || subtitleJp;
+            vc.originalSentence ||
+            vc.subtitle?.originalText ||
+            vc.originalText ||
+            subtitleJp;
           const vcTranslated =
-            vc.subtitle?.translatedText || vc.translatedText || sentenceVi;
+            vc.translatedSentence ||
+            vc.subtitle?.translatedText ||
+            vc.translatedText ||
+            sentenceVi;
           const vcStartToken =
             vc.subtitle?.startTokenIndex ??
             vc.startTokenIndex ??
@@ -192,8 +219,8 @@ function mapSessionCardDtoToImmersionCard(
             sourceType: clipIdx % 2 === 0 ? "anime" : "vlog",
             clipInterval: `Clip ${vcStartStamp} - ${vcEndStamp}`,
             timestamp: vcStartStamp,
-            loopStart: `${vcStartStamp}.0`,
-            loopEnd: `${vcEndStamp}.0`,
+            loopStart: vcLoopStart,
+            loopEnd: vcLoopEnd,
             subtitleJp: vcOriginal,
             sentenceTokens: [],
             sentenceRomaji: reading,
@@ -213,8 +240,8 @@ function mapSessionCardDtoToImmersionCard(
     statusLabel: "ĐANG HỌC",
     clipInterval: `Clip ${startStamp} - ${endStamp}`,
     timestamp: startStamp,
-    loopStart: `${startStamp}.0`,
-    loopEnd: `${endStamp}.0`,
+    loopStart: loopStartStamp,
+    loopEnd: loopEndStamp,
     videoTitle,
     videoThumbnail: isTaberu ? TABERU_CLIPS[0].videoThumbnail : thumbnail,
     videoUrl,
@@ -246,8 +273,8 @@ function mapSessionCardDtoToImmersionCard(
               sourceType: "anime",
               clipInterval: `Clip ${startStamp} - ${endStamp}`,
               timestamp: startStamp,
-              loopStart: `${startStamp}.0`,
-              loopEnd: `${endStamp}.0`,
+              loopStart: loopStartStamp,
+              loopEnd: loopEndStamp,
               subtitleJp,
               sentenceTokens: [],
               sentenceRomaji: reading,
@@ -373,25 +400,76 @@ function SrsFlashcardsContent() {
     };
 
     try {
-      let targetItemIds = validGuidIds;
-      if (targetItemIds.length === 0) {
-        const dueItems = await srsApi.getItems("Due_today");
-        const pool = dueItems.length > 0 ? dueItems : await srsApi.getItems();
-        targetItemIds = pool
-          .map((it) => ("id" in it && it.id ? it.id : (it as any).cardId))
-          .filter(Boolean);
+      if (!activeFlashcardSessionInitPromise) {
+        activeFlashcardSessionInitPromise = (async (): Promise<FlashcardSessionDto | null> => {
+          const savedActiveId =
+            typeof window !== "undefined"
+              ? localStorage.getItem("srs_active_flashcard_session_id")
+              : null;
+
+          // 1. Nếu đang có sessionId lưu trong localStorage -> kiểm tra trạng thái thật trên Backend trước
+          if (savedActiveId) {
+            try {
+              const existingSession = await srsApi.getFlashcardSession(
+                savedActiveId
+              );
+              const isStillInProgress =
+                existingSession &&
+                (!existingSession.status ||
+                  existingSession.status === "InProgress");
+
+              if (isStillInProgress) {
+                // Nếu người học không chỉ định bộ từ mới (?words=...) -> tiếp tục phiên đang dở ngay lập tức (tránh lỗi 409)
+                if (
+                  validGuidIds.length === 0 &&
+                  Array.isArray(existingSession.cards) &&
+                  existingSession.cards.length > 0
+                ) {
+                  return existingSession;
+                }
+                // Nếu người học chọn bộ từ mới từ Sổ tay -> hủy phiên cũ 1 lần duy nhất trước khi tạo phiên mới
+                await srsApi.cancelFlashcardSession(savedActiveId).catch(() => {});
+              }
+              if (typeof window !== "undefined") {
+                localStorage.removeItem("srs_active_flashcard_session_id");
+              }
+            } catch {
+              if (typeof window !== "undefined") {
+                localStorage.removeItem("srs_active_flashcard_session_id");
+              }
+            }
+          }
+
+          // 2. Xác định danh sách itemIds cần đưa vào phiên học Flashcard
+          let targetItemIds = validGuidIds;
+          if (targetItemIds.length === 0) {
+            const dueItems = await srsApi.getItems("Due_today");
+            const pool =
+              dueItems.length > 0 ? dueItems : await srsApi.getItems();
+            targetItemIds = pool
+              .map((it) => ("id" in it && it.id ? it.id : (it as any).cardId))
+              .filter(Boolean);
+          }
+
+          if (targetItemIds.length === 0) {
+            return null;
+          }
+
+          return await srsApi.createFlashcardSession({
+            itemIds: targetItemIds,
+          });
+        })().finally(() => {
+          activeFlashcardSessionInitPromise = null;
+        });
       }
 
-      if (targetItemIds.length === 0) {
+      const session = await activeFlashcardSessionInitPromise;
+      if (!session) {
         setDeck(fallbackDeck);
         if (fallbackDeck[0]?.id) setSelectedCardId(fallbackDeck[0].id);
         setIsLoadingSession(false);
         return;
       }
-
-      const session = await srsApi.createFlashcardSession({
-        itemIds: targetItemIds,
-      });
       applyLoadedSession(session);
     } catch (err: any) {
       const status = err?.response?.status;
@@ -429,34 +507,27 @@ function SrsFlashcardsContent() {
 
         if (existingId) {
           try {
-            // Nếu không chọn bộ từ mới cụ thể -> khôi phục lại phiên đang học qua GET /api/srs/flashcard-sessions/{id}
-            if (validGuidIds.length === 0) {
-              const resumed = await srsApi.getFlashcardSession(existingId);
-              applyLoadedSession(resumed);
-              setIsLoadingSession(false);
-              return;
-            }
-            // Nếu người học đã chọn danh sách từ mới từ Sổ tay -> tự hủy phiên cũ rồi tạo phiên mới
-            await srsApi.cancelFlashcardSession(existingId);
-            const freshSession = await srsApi.createFlashcardSession({
-              itemIds: validGuidIds,
-            });
-            applyLoadedSession(freshSession);
-            setIsLoadingSession(false);
-            return;
-          } catch {
-            // Nếu phiên cũ đã hết hạn hoặc không lấy được -> thử hủy và tạo mới
-            try {
-              await srsApi.cancelFlashcardSession(existingId);
-              if (validGuidIds.length > 0) {
-                const retrySession = await srsApi.createFlashcardSession({
-                  itemIds: validGuidIds,
-                });
-                applyLoadedSession(retrySession);
+            const resumed = await srsApi.getFlashcardSession(existingId);
+            if (!resumed.status || resumed.status === "InProgress") {
+              if (validGuidIds.length === 0) {
+                applyLoadedSession(resumed);
                 setIsLoadingSession(false);
                 return;
               }
-            } catch {}
+              await srsApi.cancelFlashcardSession(existingId);
+              const freshSession = await srsApi.createFlashcardSession({
+                itemIds: validGuidIds,
+              });
+              applyLoadedSession(freshSession);
+              setIsLoadingSession(false);
+              return;
+            } else if (typeof window !== "undefined") {
+              localStorage.removeItem("srs_active_flashcard_session_id");
+            }
+          } catch {
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("srs_active_flashcard_session_id");
+            }
           }
         }
       }

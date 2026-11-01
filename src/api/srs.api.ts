@@ -45,11 +45,23 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
     ? raw.items
     : [];
 
+  const normalizedSessionId = raw.sessionId || raw.id || "";
+  const normalizedStatus = raw.status || "InProgress";
+  if (
+    normalizedSessionId &&
+    normalizedStatus === "InProgress" &&
+    typeof window !== "undefined"
+  ) {
+    try {
+      localStorage.setItem("srs_active_flashcard_session_id", normalizedSessionId);
+    } catch {}
+  }
+
   return {
     ...raw,
     id: raw.id || raw.sessionId,
-    sessionId: raw.sessionId || raw.id || "",
-    status: raw.status || "InProgress",
+    sessionId: normalizedSessionId,
+    status: normalizedStatus,
     startedAt: raw.startedAt || raw.createdAt || new Date().toISOString(),
     cards: rawCards.map((c: any) => {
       const rawContexts = Array.isArray(c.videoContexts)
@@ -67,42 +79,62 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
         expression: c.expression || c.word || "",
         reading: c.reading || c.furigana || "",
         meaning: c.meaning || "",
-        videoContexts: rawContexts.map((ctx: any) => ({
-          ...ctx,
-          videoId: ctx.videoId || ctx.id,
-          videoTitle: ctx.videoTitle || ctx.title || "",
-          title: ctx.title || ctx.videoTitle || "",
-          videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
-          startTime: ctx.startTime,
-          endTime: ctx.endTime,
-          subtitle: ctx.subtitle || {
-            originalText: ctx.originalText || ctx.japaneseText || "",
-            translatedText: ctx.translatedText || ctx.vietnameseText || "",
-            startTokenIndex: ctx.startTokenIndex ?? ctx.startIndex,
-            endTokenIndex: ctx.endTokenIndex ?? ctx.endIndex,
-          },
-          originalText:
-            ctx.subtitle?.originalText || ctx.originalText || ctx.japaneseText || "",
-          translatedText:
-            ctx.subtitle?.translatedText || ctx.translatedText || ctx.vietnameseText || "",
-          startTokenIndex:
-            ctx.subtitle?.startTokenIndex ?? ctx.startTokenIndex ?? ctx.startIndex,
-          endTokenIndex:
-            ctx.subtitle?.endTokenIndex ?? ctx.endTokenIndex ?? ctx.endIndex,
-        })),
+        videoContexts: rawContexts.map((ctx: any) => {
+          const origText =
+            ctx.originalSentence ||
+            ctx.subtitle?.originalText ||
+            ctx.originalText ||
+            ctx.japaneseText ||
+            "";
+          const transText =
+            ctx.translatedSentence ||
+            ctx.subtitle?.translatedText ||
+            ctx.translatedText ||
+            ctx.vietnameseText ||
+            "";
+          const sToken =
+            ctx.subtitle?.startTokenIndex ?? ctx.startTokenIndex ?? ctx.startIndex;
+          const eToken =
+            ctx.subtitle?.endTokenIndex ?? ctx.endTokenIndex ?? ctx.endIndex;
+          return {
+            ...ctx,
+            videoId: ctx.videoId || ctx.id,
+            videoTitle: ctx.videoTitle || ctx.title || "",
+            title: ctx.title || ctx.videoTitle || "",
+            videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
+            startTime: ctx.startTime,
+            endTime: ctx.endTime,
+            subtitle: ctx.subtitle || {
+              originalText: origText,
+              translatedText: transText,
+              startTokenIndex: sToken,
+              endTokenIndex: eToken,
+            },
+            originalSentence: origText,
+            translatedSentence: transText,
+            originalText: origText,
+            translatedText: transText,
+            startTokenIndex: sToken,
+            endTokenIndex: eToken,
+          };
+        }),
         videoUrl: firstCtx.videoUrl || c.video?.videoUrl || c.videoUrl || "",
         startTime: firstCtx.startTime ?? c.video?.startTime ?? c.startTime,
         endTime: firstCtx.endTime ?? c.video?.endTime ?? c.endTime,
         originalText:
+          firstCtx.originalSentence ||
           firstSub.originalText ||
           firstCtx.originalText ||
+          c.originalSentence ||
           c.originalText ||
           c.japaneseText ||
           c.subtitleText ||
           "",
         translatedText:
+          firstCtx.translatedSentence ||
           firstSub.translatedText ||
           firstCtx.translatedText ||
+          c.translatedSentence ||
           c.translatedText ||
           c.vietnameseText ||
           c.translation ||
@@ -374,6 +406,13 @@ export const srsApi = {
       `/api/srs/flashcard-sessions/${sessionId}/submit`,
       payload
     );
+    if (typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem("srs_active_flashcard_session_id") === sessionId) {
+          localStorage.removeItem("srs_active_flashcard_session_id");
+        }
+      } catch {}
+    }
     return response.data;
   },
 
@@ -388,6 +427,13 @@ export const srsApi = {
     const response = await axiosClient.post<CancelFlashcardSessionResponse>(
       `/api/srs/flashcard-sessions/${sessionId}/cancel`
     );
+    if (typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem("srs_active_flashcard_session_id") === sessionId) {
+          localStorage.removeItem("srs_active_flashcard_session_id");
+        }
+      } catch {}
+    }
     return response.data;
   },
 

@@ -67,6 +67,8 @@ export interface FlashcardVideoContextDto {
   startTime?: number | string;
   endTime?: number | string;
   subtitle?: FlashcardSubtitleContextDto | null;
+  originalSentence?: string | null;
+  translatedSentence?: string | null;
   originalText?: string;
   translatedText?: string;
   startTokenIndex?: number;
