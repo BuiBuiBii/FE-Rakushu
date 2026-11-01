@@ -89,6 +89,7 @@ export interface SrsQuizQuestion {
   id: string;
   title: string;
   question: string;
+  questionType?: string;
   kanjiWord?: string;
   reading?: string;
   originType: QuizOriginType;

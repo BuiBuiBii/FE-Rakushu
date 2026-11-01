@@ -12,6 +12,11 @@ import {
   SubmitQuizAttemptRequest,
 } from "@/types/srs-api";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
+import {
+  mapQuizAnswerToQuality,
+  calculateSm2,
+  estimateRetentionScore,
+} from "@/lib/sm2-engine";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
@@ -49,6 +54,7 @@ function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[
       id: q.questionId || q.itemId || (q as any).id || `q-${idx}`,
       title: `Câu hỏi ${q.position || idx + 1}`,
       question: q.prompt,
+      questionType: q.questionType,
       kanjiWord: cleanWord,
       reading: q.reading || "",
       originType: "saved_phrase",
@@ -58,7 +64,7 @@ function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[
         timestamp: "00:00",
         savedText: q.prompt,
       },
-      options: q.choices.map((c) => ({
+      options: (q.choices || []).map((c) => ({
         id: c.id,
         text: c.text,
       })),
@@ -500,6 +506,10 @@ function SrsQuizContent() {
       setTimeRemaining(remaining);
       if (remaining <= 0) {
         setIsExpired(true);
+        setShowConfirmSubmitModal(false);
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("srs_active_attempt_id");
+        }
       }
     };
 
@@ -509,17 +519,27 @@ function SrsQuizContent() {
   }, [attemptId, isCompleted, isLoadingQuiz, quizLoadError]);
 
   const currentQuestion = questions[currentIndex];
-  const currentAnswer = selectedOptionId || answers[currentIndex];
-  const answeredCount = Object.keys(answers).length;
+  const rawCurrentAnswer = selectedOptionId ?? answers[currentIndex] ?? "";
+  const currentAnswer = rawCurrentAnswer.trim() ? rawCurrentAnswer : null;
+  const answeredCount = Object.values(answers).filter((v) => v && v.trim() !== "").length;
   const isAllAnswered = questions.length > 0 && answeredCount === questions.length;
   const isLastQuestion = currentIndex === questions.length - 1;
 
-  // 2. Chọn đáp án
+  // 2. Chọn đáp án (Trắc nghiệm hoặc Gõ chữ Writing)
   const handleSelectOption = (optionId: string) => {
     if (!currentQuestion || isSubmitting || isExpired) return;
     recordCurrentQuestionElapsed(currentIndex);
-    setSelectedOptionId(optionId);
-    setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
+    if (!optionId || optionId.trim() === "") {
+      setSelectedOptionId(null);
+      setAnswers((prev) => {
+        const next = { ...prev };
+        delete next[currentIndex];
+        return next;
+      });
+    } else {
+      setSelectedOptionId(optionId);
+      setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
+    }
     setSubmitError(null);
   };
 
@@ -537,7 +557,7 @@ function SrsQuizContent() {
     // Tích lũy thời gian suy nghĩ của câu hiện tại trước khi chuyển
     recordCurrentQuestionElapsed(currentIndex);
 
-    if (selectedOptionId) {
+    if (selectedOptionId && selectedOptionId.trim() !== "") {
       setAnswers((prev) => ({ ...prev, [currentIndex]: selectedOptionId }));
     }
 
@@ -552,8 +572,11 @@ function SrsQuizContent() {
     if (!attemptId || isSubmitting) return;
 
     if (isExpired) {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("srs_active_attempt_id");
+      }
       setSubmitError(
-        "Thời gian làm bài thi (60 phút) đã hết hạn. Bài thi đã tự động bị hủy theo quy định."
+        "Thời gian làm bài thi (60 phút) đã hết hạn. Bài thi đã tự động bị hủy theo quy định SM-2."
       );
       return;
     }
@@ -564,17 +587,21 @@ function SrsQuizContent() {
     // Thu thập toàn bộ đáp án của học viên
     const finalAnswers: Record<number, string> = {
       ...answers,
-      ...(selectedOptionId ? { [currentIndex]: selectedOptionId } : {}),
+      ...(selectedOptionId && selectedOptionId.trim() !== ""
+        ? { [currentIndex]: selectedOptionId }
+        : {}),
       ...(overrideAnswers || {}),
     };
 
     // KIỂM TRA CHẶT CHẼ: Tuyệt đối không cho nộp bài nếu còn câu chưa làm
     // và TUYỆT ĐỐI không tự động gán đáp án "A"
-    const unansweredIndex = questions.findIndex((_, idx) => !finalAnswers[idx]);
+    const unansweredIndex = questions.findIndex(
+      (_, idx) => !finalAnswers[idx] || finalAnswers[idx].trim() === ""
+    );
     if (unansweredIndex !== -1) {
       handleNavigateToQuestion(unansweredIndex);
       setSubmitError(
-        `Bạn chưa chọn đáp án cho Câu ${unansweredIndex + 1}. Vui lòng chọn đáp án trước khi nộp bài!`
+        `Bạn chưa trả lời Câu ${unansweredIndex + 1}. Vui lòng chọn hoặc nhập đáp án trước khi nộp bài!`
       );
       return;
     }
@@ -588,11 +615,13 @@ function SrsQuizContent() {
         // Đo elapsedMs thực tế từng câu: chặn biên an toàn từ 800ms tới 600,000ms (10 phút)
         const safeElapsedMs = Math.min(600000, Math.max(800, Math.round(recordedTime)));
         const qId = q.id;
+        const cleanAns = finalAnswers[idx].trim();
 
         return {
           questionId: qId,
           itemId: qId,
-          selectedOptionId: finalAnswers[idx], // Sử dụng chính xác đáp án học viên chọn
+          selectedOptionId: cleanAns, // Sử dụng chính xác đáp án học viên chọn hoặc nhập
+          textAnswer: cleanAns,
           elapsedMs: safeElapsedMs,
         };
       });
@@ -604,11 +633,32 @@ function SrsQuizContent() {
       const result = await srsApi.submitQuizAttempt(attemptId, payload);
 
       // Chuyển đổi dữ liệu kết quả từ Backend sang QuizSessionResult cho component QuizSummary
+      // Đồng thời tính toán điểm chất lượng SM-2 (Quality 1..5) theo elapsedMs chuẩn
+      const cardQualities: Record<string, number> = {};
+      const actualCardIds = quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
+
       const updatedQuestions = result.results.map((r, idx) => {
         const rId = r.questionId || r.itemId || (r as any).id;
         const q =
           questions.find((item) => item.id === rId) || questions[idx];
         const isCorrect = r.isCorrect;
+        const elapsedMsForQ = submissionAnswers[idx]?.elapsedMs || 8000;
+        const quality = mapQuizAnswerToQuality({
+          isCorrect,
+          elapsedMs: elapsedMsForQ,
+        });
+        const cardIdForQ = actualCardIds[idx] || q.id;
+        cardQualities[cardIdForQ] = quality;
+
+        const sm2Preview = calculateSm2({
+          lastRepetitions: q.sm2State.repetitions,
+          lastFactor: q.sm2State.easeFactor,
+          lastInterval: q.sm2State.intervalDays,
+          lastLapses: 0,
+          quality,
+        });
+
+        const newRetention = sm2Preview.retentionScore;
 
         return {
           question: {
@@ -631,9 +681,9 @@ function SrsQuizContent() {
           },
           userSelectedId: r.selectedOptionId,
           isCorrect,
-          previousRetention: 50,
-          newRetention: isCorrect ? 85 : 40,
-          newIntervalDays: isCorrect ? 3 : 1,
+          previousRetention: q.sm2State.retentionScore || 50,
+          newRetention,
+          newIntervalDays: sm2Preview.intervalDays,
         };
       });
 
@@ -664,7 +714,6 @@ function SrsQuizContent() {
       }
       knownDueIds = Array.from(new Set(knownDueIds));
 
-      const actualCardIds = quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
       const dueCardIdsInQuiz = actualCardIds.filter((cId) =>
         knownDueIds.some((did) => did === cId)
       );
@@ -703,6 +752,7 @@ function SrsQuizContent() {
           let prevDueCardIds: string[] = [];
           let prevCorrectIds: string[] = [];
           let prevWrongIds: string[] = [];
+          let prevCardQualities: Record<string, number> = {};
 
           const rawDaily = localStorage.getItem(dailyKey);
           if (rawDaily) {
@@ -712,6 +762,9 @@ function SrsQuizContent() {
             prevDueCardIds = Array.isArray(parsedDaily?.dueReviewedCardIds) ? parsedDaily.dueReviewedCardIds : [];
             prevCorrectIds = Array.isArray(parsedDaily?.correctCardIds) ? parsedDaily.correctCardIds : [];
             prevWrongIds = Array.isArray(parsedDaily?.wrongCardIds) ? parsedDaily.wrongCardIds : [];
+            if (parsedDaily?.cardQualities && typeof parsedDaily.cardQualities === "object") {
+              prevCardQualities = parsedDaily.cardQualities;
+            }
           }
 
           const allReviewedCardIds = Array.from(new Set([...prevCardIds, ...actualCardIds]));
@@ -729,6 +782,7 @@ function SrsQuizContent() {
               reviewedCardIds: allReviewedCardIds,
               correctCardIds: allCorrectIds,
               wrongCardIds: allWrongIds,
+              cardQualities: { ...prevCardQualities, ...cardQualities },
               lastAccuracy: accRate,
               timestamp: Date.now(),
             })
@@ -750,6 +804,7 @@ function SrsQuizContent() {
             reviewedCardIds: actualCardIds,
             correctCardIds,
             wrongCardIds,
+            cardQualities,
             timestamp: Date.now(),
           })
         );
@@ -767,9 +822,15 @@ function SrsQuizContent() {
       if (
         backendCode === "QUIZ_ATTEMPT.EXPIRED" ||
         (err?.response?.status === 400 &&
-          String(err?.response?.data?.message || "").toLowerCase().includes("expired"))
+          String(err?.response?.data?.message || err?.response?.data?.detail || "")
+            .toLowerCase()
+            .includes("expired"))
       ) {
         setIsExpired(true);
+        setShowConfirmSubmitModal(false);
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("srs_active_attempt_id");
+        }
       }
       setSubmitError(
         getApiErrorMessage(err, "Không thể nộp bài thi lên máy chủ. Vui lòng bấm thử lại!")
@@ -784,7 +845,7 @@ function SrsQuizContent() {
   const handleRequestSubmit = (overrideAnswers?: Record<number, string>) => {
     if (isSubmitting) return;
 
-    const currentAns = selectedOptionId || answers[currentIndex];
+    const currentAns = (selectedOptionId ?? answers[currentIndex] ?? "").trim();
     const finalAnswers: Record<number, string> = {
       ...answers,
       ...(currentAns ? { [currentIndex]: currentAns } : {}),
@@ -792,11 +853,13 @@ function SrsQuizContent() {
     };
 
     // Kiểm tra câu chưa trả lời
-    const unansweredIndex = questions.findIndex((_, idx) => !finalAnswers[idx]);
+    const unansweredIndex = questions.findIndex(
+      (_, idx) => !finalAnswers[idx] || finalAnswers[idx].trim() === ""
+    );
     if (unansweredIndex !== -1) {
       handleNavigateToQuestion(unansweredIndex);
       setSubmitError(
-        `Bạn chưa chọn đáp án cho Câu ${unansweredIndex + 1}. Vui lòng chọn đáp án trước khi nộp bài!`
+        `Bạn chưa trả lời Câu ${unansweredIndex + 1}. Vui lòng chọn hoặc nhập đáp án trước khi nộp bài!`
       );
       return;
     }
@@ -1198,16 +1261,26 @@ function SrsQuizContent() {
                 Thời gian làm bài thi (60 phút) đã hết hạn!
               </div>
               <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
-                Bài thi đã quá thời hạn 60 phút và tự động bị hủy theo quy định SM-2 (không tính điểm để bảo toàn tiến trình).
+                Bài thi đã quá thời hạn 60 phút và tự động bị hủy theo quy định SM-2 (không trừ điểm SM-2 và đã tự động giải phóng khóa phiên thi).
               </p>
             </div>
           </div>
-          <Link
-            href="/srs"
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 text-center transition-colors shadow-xs"
-          >
-            Về Sổ tay SRS
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={initQuizAttempt}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Tạo bài thi mới ngay</span>
+            </button>
+            <Link
+              href="/srs"
+              className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs text-center transition-colors shadow-xs"
+            >
+              Về Sổ tay SRS
+            </Link>
+          </div>
         </div>
       )}
 
@@ -1216,13 +1289,13 @@ function SrsQuizContent() {
         <div
           className={cn(
             "p-3.5 sm:p-4 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-200",
-            submitError.includes("chưa chọn đáp án")
+            submitError.includes("chưa chọn đáp án") || submitError.includes("chưa trả lời")
               ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200"
               : "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200"
           )}
         >
           <div className="flex items-center gap-2.5">
-            {submitError.includes("chưa chọn đáp án") ? (
+            {submitError.includes("chưa chọn đáp án") || submitError.includes("chưa trả lời") ? (
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
             ) : (
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -1230,8 +1303,10 @@ function SrsQuizContent() {
             <span className="font-medium">{submitError}</span>
           </div>
 
-          {/* Nếu là lỗi API máy chủ thì mới hiện nút Thử lại. Nếu là sót câu chưa chọn thì KHÔNG hiện nút thử lại */}
-          {!submitError.includes("chưa chọn đáp án") ? (
+          {/* Nếu là lỗi API máy chủ thì mới hiện nút Thử lại. Nếu là sót câu chưa chọn hoặc đã hết hạn thì KHÔNG hiện nút thử lại nộp */}
+          {!submitError.includes("chưa chọn đáp án") &&
+          !submitError.includes("chưa trả lời") &&
+          !isExpired ? (
             <button
               type="button"
               onClick={() => handleSubmitQuiz()}
@@ -1292,7 +1367,7 @@ function SrsQuizContent() {
                 <div className="grid grid-cols-6 gap-1.5 sm:gap-2 p-0.5">
                   {questions.map((q, qIdx) => {
                     const isCurrent = qIdx === currentIndex;
-                    const isAnswered = answers[qIdx] !== undefined;
+                    const isAnswered = Boolean(answers[qIdx] && answers[qIdx].trim() !== "");
 
                     return (
                       <button
