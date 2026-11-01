@@ -18,14 +18,59 @@ export type SrsItemStatusFilter =
   | "Learning"
   | "Review"
   | "Suspended"
+  | "Ignored"
   | SrsItemStatus;
 
 /**
  * Gói dữ liệu gửi lên khi lưu một từ vựng vào Sổ tay cá nhân: POST /api/srs/items
+ * Đã tách (decouple) khỏi video: chỉ cần truyền { meaningId: UUID }.
  */
 export interface SaveSrsItemRequest {
   /** ID của nghĩa từ vựng (MeaningId - GUID/UUID) */
   meaningId: string;
+}
+
+/**
+ * Tham số truy vấn khi lấy danh sách từ vựng: GET /api/srs/items
+ */
+export interface GetSrsItemsParams {
+  /** Lọc theo trạng thái: Learning, Review, Due_today, Overdue, Suspended, Ignored, All */
+  status?: SrsItemStatusFilter | SrsItemStatus | string;
+  /** Chỉ lấy các từ đã đến hạn ôn tập (true/false) */
+  dueOnly?: boolean;
+  /** Trang hiện tại (phân trang) */
+  page?: number;
+  /** Số lượng bản ghi trên mỗi trang */
+  pageSize?: number;
+}
+
+/**
+ * Phụ đề song ngữ và vị trí token của từ vựng mục tiêu trong một ngữ cảnh video
+ */
+export interface FlashcardSubtitleContextDto {
+  originalText?: string;
+  translatedText?: string;
+  startTokenIndex?: number;
+  endTokenIndex?: number;
+}
+
+/**
+ * Ngữ cảnh video đính kèm theo thẻ từ vựng hoặc thẻ Flashcard (hỗ trợ đa video videoContexts)
+ */
+export interface FlashcardVideoContextDto {
+  id?: string;
+  videoId?: string;
+  videoTitle?: string;
+  title?: string;
+  videoUrl: string;
+  thumbnailUrl?: string;
+  startTime?: number | string;
+  endTime?: number | string;
+  subtitle?: FlashcardSubtitleContextDto | null;
+  originalText?: string;
+  translatedText?: string;
+  startTokenIndex?: number;
+  endTokenIndex?: number;
 }
 
 /**
@@ -37,6 +82,9 @@ export interface SrsItemDto {
 
   /** ID của nghĩa tri thức tiếng Nhật liên kết (nếu có) */
   knowledgeMeaningId?: string;
+
+  /** ID của câu thoại phụ đề gốc nơi học viên lưu từ (TranscriptSegmentId) */
+  transcriptSegmentId?: string;
 
   /** ID của đơn vị học tập / bài học gốc */
   learningUnitId?: string;
@@ -79,22 +127,41 @@ export interface SrsItemDto {
 
   /** Thời điểm cập nhật thẻ */
   updatedAt?: string;
+
+  /** Ngữ cảnh video và phụ đề gốc liên kết từ transcriptSegmentId (nếu Backend trả kèm) */
+  video?: FlashcardVideoContextDto | null;
+  videoUrl?: string;
+  videoTitle?: string;
+  startTime?: number | string;
+  endTime?: number | string;
+  originalText?: string;
+  translatedText?: string;
+  startTokenIndex?: number;
+  endTokenIndex?: number;
 }
 
 /**
  * Mã lỗi chuẩn của hệ thống SRS (theo tài liệu kỹ thuật Backend)
  */
 export const SrsErrorCode = {
-  // Sổ tay từ vựng (SAVED_ITEM & SRS)
+  // 1. Sổ tay từ vựng (SAVED_ITEM & SRS)
+  SAVED_ITEM_DUPLICATE_MEANING: "SAVED_ITEM.DUPLICATE_MEANING",
   SAVED_ITEM_ALREADY_EXISTS: "SAVED_ITEM.ALREADY_EXISTS",
   SAVED_ITEM_NOT_FOUND: "SAVED_ITEM.NOT_FOUND",
+  SAVED_ITEM_MISSING_SEGMENT: "SAVED_ITEM.MISSING_TRANSCRIPT_SEGMENT",
+  SAVED_ITEM_SEGMENT_NOT_FOUND: "SAVED_ITEM.TRANSCRIPT_SEGMENT_NOT_FOUND",
+  SAVED_ITEM_MEANING_NOT_FOUND: "SAVED_ITEM.MEANING_NOT_FOUND",
+  SAVED_ITEM_INVALID_STATUS: "SAVED_ITEM.INVALID_STATUS",
+  SAVED_ITEM_ALREADY_SUSPENDED: "SAVED_ITEM.ALREADY_SUSPENDED",
+  SAVED_ITEM_NOT_SUSPENDED: "SAVED_ITEM.NOT_SUSPENDED",
   ITEM_NOT_FOUND: "SRS.ITEM_NOT_FOUND",
   INVALID_STATUS: "SRS.INVALID_STATUS",
   ITEM_NOT_REVIEWABLE: "SRS.ITEM_NOT_REVIEWABLE",
   INVALID_ITEM_STATUS_TRANSITION: "SRS.INVALID_ITEM_STATUS_TRANSITION",
   ITEM_ALREADY_IGNORED: "SRS.ITEM_ALREADY_IGNORED",
   NO_DUE_ITEMS: "SRS.NO_DUE_ITEMS",
-  // Bài thi Quiz (QUIZ_ATTEMPT)
+
+  // 2. Bài thi Quiz (QUIZ_ATTEMPT)
   QUIZ_ATTEMPT_ACTIVE_ATTEMPT_EXISTS: "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS",
   QUIZ_ATTEMPT_EXPIRED: "QUIZ_ATTEMPT.EXPIRED",
   QUIZ_ATTEMPT_NO_MISTAKES: "QUIZ_ATTEMPT.NO_MISTAKES",
@@ -102,6 +169,29 @@ export const SrsErrorCode = {
   QUIZ_ATTEMPT_NOT_COMPLETED: "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED",
   QUIZ_ATTEMPT_NO_MISTAKES_TO_RETRY: "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY",
   QUIZ_ATTEMPT_INVALID_RETRY_MODE: "QUIZ_ATTEMPT.INVALID_RETRY_MODE",
+  QUIZ_ATTEMPT_ALREADY_SUBMITTED: "QUIZ_ATTEMPT.ALREADY_SUBMITTED",
+  QUIZ_ATTEMPT_ALREADY_CANCELLED: "QUIZ_ATTEMPT.ALREADY_CANCELLED",
+  QUIZ_ATTEMPT_EMPTY_ITEMS: "QUIZ_ATTEMPT.EMPTY_ITEMS",
+
+  // 3. Phiên học Thẻ ghi nhớ Flashcard (FLASHCARD_SESSION)
+  FLASHCARD_SESSION_ACTIVE_SESSION_EXISTS: "FLASHCARD_SESSION.ACTIVE_SESSION_EXISTS",
+  FLASHCARD_SESSION_NOT_FOUND: "FLASHCARD_SESSION.NOT_FOUND",
+  FLASHCARD_SESSION_EXPIRED: "FLASHCARD_SESSION.EXPIRED",
+  FLASHCARD_SESSION_INCOMPLETE_RATINGS: "FLASHCARD_SESSION.INCOMPLETE_RATINGS",
+  FLASHCARD_SESSION_ALREADY_COMPLETED: "FLASHCARD_SESSION.ALREADY_COMPLETED",
+  FLASHCARD_SESSION_ALREADY_CANCELLED: "FLASHCARD_SESSION.ALREADY_CANCELLED",
+  FLASHCARD_SESSION_NOT_IN_PROGRESS: "FLASHCARD_SESSION.SESSION_NOT_IN_PROGRESS",
+  FLASHCARD_SESSION_INVALID_RATING: "FLASHCARD_SESSION.INVALID_RATING",
+  FLASHCARD_SESSION_EMPTY_ITEMS: "FLASHCARD_SESSION.EMPTY_ITEMS",
+
+  // 4. Ngân hàng Đề thi (BANK_QUESTION)
+  BANK_QUESTION_NOT_FOUND: "BANK_QUESTION.NOT_FOUND",
+  BANK_QUESTION_ALREADY_EXISTS: "BANK_QUESTION.ALREADY_EXISTS",
+  BANK_QUESTION_CHOICE_NOT_FOUND: "BANK_QUESTION.CHOICE_NOT_FOUND",
+  BANK_QUESTION_INVALID_DIFFICULTY: "BANK_QUESTION.INVALID_DIFFICULTY",
+  BANK_QUESTION_INVALID_CHOICES: "BANK_QUESTION.INVALID_CHOICES",
+  BANK_QUESTION_INVALID_CORRECT_CHOICE: "BANK_QUESTION.INVALID_CORRECT_CHOICE",
+  BANK_QUESTION_MEANING_NOT_FOUND: "BANK_QUESTION.MEANING_NOT_FOUND",
 } as const;
 
 export type SrsErrorCodeType = (typeof SrsErrorCode)[keyof typeof SrsErrorCode];
@@ -220,7 +310,20 @@ export interface QuizChoiceDto {
 }
 
 /**
- * Một câu hỏi trắc nghiệm do AI (Backend) sinh ra
+ * Các mã loại câu hỏi chuẩn của phân hệ SRS Quizzes & Bank Questions:
+ * - Trắc nghiệm: WORD_TO_MEANING, MEANING_TO_WORD, FURIGANA_READING
+ * - Gõ chữ (Writing/Typing): TYPE_READING, TYPE_MEANING
+ */
+export type SrsQuestionTypeCode =
+  | "WORD_TO_MEANING"
+  | "MEANING_TO_WORD"
+  | "FURIGANA_READING"
+  | "TYPE_READING"
+  | "TYPE_MEANING"
+  | string;
+
+/**
+ * Một câu hỏi trắc nghiệm hoặc gõ chữ do AI (Backend) sinh ra
  */
 export interface QuizQuestionDto {
   /**
@@ -239,11 +342,11 @@ export interface QuizQuestionDto {
   position: number;
 
   /**
-   * Loại câu hỏi do AI tạo ra.
-   * Ví dụ: "WORD_TO_MEANING_MCQ" (Hỏi từ tiếng Nhật -> Chọn nghĩa tiếng Việt)
-   * hoặc "MEANING_TO_WORD_MCQ" (Cho nghĩa tiếng Việt -> Chọn từ tiếng Nhật)
+   * Loại câu hỏi do Ngân hàng đề hoặc AI LLM Fallback tạo ra:
+   * - Trắc nghiệm: "WORD_TO_MEANING", "MEANING_TO_WORD", "FURIGANA_READING"
+   * - Gõ chữ: "TYPE_READING", "TYPE_MEANING"
    */
-  questionType: string;
+  questionType: SrsQuestionTypeCode;
 
   /**
    * Nội dung câu hỏi hiển thị cho học viên đọc
@@ -259,6 +362,7 @@ export interface QuizQuestionDto {
 
   /**
    * Danh sách các lựa chọn để học viên bấm (thường gồm 4 lựa chọn A, B, C, D)
+   * Nếu câu hỏi dạng gõ chữ (Writing/Typing), mảng này có thể rỗng []
    */
   choices: QuizChoiceDto[];
 
@@ -282,7 +386,7 @@ export interface QuizAttemptDto {
   /**
    * Trạng thái bài thi lúc vừa tạo (thường là "InProgress" - Đang làm)
    */
-  status: "InProgress" | "Completed" | string;
+  status: "InProgress" | "Completed" | "Abandoned" | string;
 
   /**
    * Chế độ làm bài đã chọn ("SrsReview" hoặc "Practice")
@@ -308,22 +412,23 @@ export interface QuizAttemptDto {
 // =====================================================================
 
 /**
- * Câu trả lời của học viên cho MỘT câu hỏi trắc nghiệm
+ * Câu trả lời của học viên cho MỘT câu hỏi trắc nghiệm hoặc câu hỏi gõ chữ
  */
 export interface QuizAnswerSubmissionDto {
-  /**
-   * ID của câu hỏi (lấy từ itemId của QuizQuestionDto)
-   * Ví dụ: "e2f1c45b-a587-4099-9b68-4a2ee5bebf3e"
-   */
   /** ID của câu hỏi theo chuẩn Swagger mới (POST /api/srs/quiz-attempts/{id}/submit) */
   questionId?: string;
   /** [Tương thích ngược] ID của câu hỏi */
   itemId: string;
 
   /**
-   * ID của đáp án học viên chọn (ví dụ: "A", "B", "C" hoặc "D")
+   * ID của đáp án học viên chọn (ví dụ: "A", "B", "C", "D" hoặc nội dung chữ gõ vào)
    */
   selectedOptionId: string;
+
+  /**
+   * Nội dung câu trả lời gõ chữ (nếu là câu hỏi Writing / Typing)
+   */
+  textAnswer?: string | null;
 
   /**
    * Thời gian làm câu hỏi này tính bằng mili-giây (tùy chọn, không được âm)
@@ -343,12 +448,6 @@ export interface SubmitQuizAttemptRequest {
 }
 
 /**
- * Kết quả chấm điểm chi tiết cho MỘT câu hỏi
- */
-/**
- * Gói tham số khi làm lại bài thi (POST /api/srs/quiz-attempts/{attemptId}/retry)
- */
-/**
  * Phản hồi khi hủy bài thi: POST /api/srs/quiz-attempts/{id}/cancel
  */
 export interface CancelQuizAttemptResponse {
@@ -357,6 +456,9 @@ export interface CancelQuizAttemptResponse {
   message?: string;
 }
 
+/**
+ * Gói tham số khi làm lại bài thi (POST /api/srs/quiz-attempts/{attemptId}/retry)
+ */
 export interface RetryQuizAttemptRequest {
   /**
    * Chế độ làm lại:
@@ -367,9 +469,6 @@ export interface RetryQuizAttemptRequest {
 }
 
 export interface QuizQuestionResultDto {
-  /**
-   * ID câu hỏi
-   */
   /** ID của câu hỏi theo chuẩn Swagger mới (POST /api/srs/quiz-attempts/{id}/submit) */
   questionId?: string;
   /** [Tương thích ngược] ID của câu hỏi */
@@ -396,9 +495,14 @@ export interface QuizQuestionResultDto {
   reading?: string | null;
 
   /**
-   * Đáp án mà học viên đã chọn (ví dụ: "D")
+   * Đáp án mà học viên đã chọn (ví dụ: "D" hoặc chuỗi gõ vào)
    */
   selectedOptionId: string;
+
+  /**
+   * Đáp án gõ chữ (nếu có)
+   */
+  textAnswer?: string | null;
 
   /**
    * Đáp án đúng thực sự do Backend chấm (ví dụ: "D")
@@ -412,10 +516,20 @@ export interface QuizQuestionResultDto {
   isCorrect: boolean;
 
   /**
+   * Điểm chất lượng ghi nhớ SM-2 do Backend tính (1 - 5)
+   */
+  quality?: number;
+
+  /**
    * Lời giải thích, nhận xét chi tiết của AI cho câu hỏi này
    * Ví dụ: "Bạn đã chọn đúng nghĩa của từ 学校."
    */
   feedback: string;
+
+  /**
+   * Giải thích mở rộng của câu hỏi (nếu Backend trả thêm trường explanation)
+   */
+  explanation?: string | null;
 
   /**
    * 4 Lựa chọn A, B, C, D để hiển thị lại xem câu nào đúng câu nào sai
@@ -467,7 +581,189 @@ export interface SubmitQuizAttemptResponse {
 }
 
 // =====================================================================
-// CÁC KIỂU DỮ LIỆU CHO API SỐ 7: ĐĂNG KÝ TỪ VỰNG VÀO SRS (POST /api/srs/notes)
+// CÁC KIỂU DỮ LIỆU CHO PHIÊN HỌC THẺ GHI NHỚ FLASHCARD (/api/srs/flashcard-sessions)
+// =====================================================================
+
+/**
+ * Mức tự đánh giá của học viên trên thẻ Flashcard:
+ * - "Forgot" -> Quality 1 (Quên hoàn toàn)
+ * - "Hard"   -> Quality 3 (Nhớ khó khăn)
+ * - "Easy"   -> Quality 5 (Nhớ trôi chảy)
+ */
+export type FlashcardRatingType = "Forgot" | "Hard" | "Easy";
+
+/**
+ * Gói dữ liệu khởi tạo phiên học thẻ Flashcard: POST /api/srs/flashcard-sessions
+ */
+export interface CreateFlashcardSessionRequest {
+  /** Danh sách ID thẻ từ vựng trong sổ tay cần ôn tập */
+  itemIds: string[];
+}
+
+/**
+ * DTO thông tin 1 thẻ trong phiên học Flashcard kèm Video Context & Phụ đề song ngữ
+ */
+export interface FlashcardSessionCardDto {
+  /** ID của thẻ trong phiên */
+  id?: string;
+  /** ID của thẻ từ vựng đã lưu trong sổ tay (SavedItemId - UUID) */
+  savedItemId: string;
+  /** ID nghĩa từ vựng (MeaningId) */
+  meaningId?: string;
+  /** Từ tiếng Nhật (Kanji / Kana) */
+  expression: string;
+  /** Cách đọc Hiragana / Furigana */
+  reading?: string;
+  /** Nghĩa tiếng Việt */
+  meaning: string;
+  /** Mô tả phụ / từ loại */
+  description?: string;
+  /** Trạng thái SRS hiện tại */
+  status?: SrsItemStatus | string;
+  /** Số lần ôn tập thành công liên tiếp */
+  repetitions?: number;
+  /** Chu kỳ ngày ôn tập hiện tại */
+  intervalDays?: number;
+  /** Hệ số dễ nhớ EF */
+  easinessFactor?: number;
+  /** Số lần quên */
+  lapses?: number;
+  /** Hạn ôn tập */
+  dueAt?: string;
+
+  /** Danh sách đa ngữ cảnh video động nơi từ vựng xuất hiện (chuẩn mới videoContexts) */
+  videoContexts?: FlashcardVideoContextDto[];
+  /** Thông tin video gốc nơi từ vựng xuất hiện (tương thích ngược) */
+  video?: FlashcardVideoContextDto | null;
+  /** URL phát video trực tiếp (nếu trả ở cấp phẳng) */
+  videoUrl?: string;
+  /** Mốc thời gian bắt đầu câu thoại (giây hoặc TimeSpan) */
+  startTime?: number | string;
+  /** Mốc thời gian kết thúc câu thoại (giây hoặc TimeSpan) */
+  endTime?: number | string;
+
+  /** Câu phụ đề gốc tiếng Nhật */
+  originalText?: string;
+  /** Câu phụ đề dịch tiếng Việt */
+  translatedText?: string;
+  /** Vị trí ký tự bắt đầu của từ vựng mục tiêu trong originalText */
+  startTokenIndex?: number;
+  /** Vị trí ký tự kết thúc của từ vựng mục tiêu trong originalText */
+  endTokenIndex?: number;
+
+  /** Kết quả tự đánh giá của học viên trong phiên (nếu đã đánh giá) */
+  rating?: FlashcardRatingType | null;
+}
+
+/**
+ * DTO Phiên học Thẻ ghi nhớ Flashcard:
+ * Trả về từ POST /api/srs/flashcard-sessions và GET /api/srs/flashcard-sessions/{id}
+ */
+export interface FlashcardSessionDto {
+  /** ID của phiên học (UUID) */
+  id?: string;
+  /** ID của phiên học (bí danh chuẩn) */
+  sessionId: string;
+  /** Trạng thái phiên học: InProgress, Completed, Abandoned */
+  status: "InProgress" | "Completed" | "Abandoned" | string;
+  /** Thời điểm bắt đầu phiên (ISO 8601) */
+  startedAt: string;
+  /** Thời điểm hết hạn phiên (startedAt + 1 giờ) */
+  expiresAt?: string;
+  /** Thời điểm hoàn thành phiên */
+  completedAt?: string | null;
+  /** Danh sách thẻ từ vựng kèm ngữ cảnh video trong phiên */
+  cards: FlashcardSessionCardDto[];
+  /** Bí danh tương thích nếu Backend trả về trường items thay vì cards */
+  items?: FlashcardSessionCardDto[];
+}
+
+/**
+ * Đánh giá của học viên cho 1 thẻ trong phiên Flashcard
+ */
+export interface FlashcardRatingItemDto {
+  /** ID của thẻ từ vựng trong sổ tay (UUID) */
+  savedItemId: string;
+  /** Mức độ nhớ: "Forgot" (Q1) | "Hard" (Q3) | "Easy" (Q5) */
+  rating: FlashcardRatingType;
+}
+
+/**
+ * Gói dữ liệu nộp kết quả tự đánh giá phiên Flashcard:
+ * POST /api/srs/flashcard-sessions/{id}/submit
+ */
+export interface SubmitFlashcardSessionRequest {
+  ratings: FlashcardRatingItemDto[];
+}
+
+/**
+ * Phản hồi sau khi nộp kết quả phiên Flashcard thành công
+ */
+export interface SubmitFlashcardSessionResponse {
+  sessionId: string;
+  status: "Completed" | string;
+  completedAt?: string;
+  totalReviewed?: number;
+  updatedItems?: SrsItemDto[];
+  message?: string;
+}
+
+/**
+ * Phản hồi khi hủy phiên học Flashcard dở dang:
+ * POST /api/srs/flashcard-sessions/{id}/cancel
+ */
+export interface CancelFlashcardSessionResponse {
+  sessionId: string;
+  status: "Abandoned" | string;
+  message?: string;
+}
+
+// =====================================================================
+// CÁC KIỂU DỮ LIỆU CHO NGÂN HÀNG ĐỀ THI (/api/srs/bank-questions)
+// =====================================================================
+
+export interface BankQuestionDto {
+  id: string;
+  knowledgeMeaningId: string;
+  questionTypeId: string;
+  prompt: string;
+  choices: QuizChoiceDto[];
+  correctChoiceId: string;
+  explanation?: string;
+  difficulty?: string | number;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateBankQuestionRequest {
+  knowledgeMeaningId: string;
+  questionTypeId: string;
+  prompt: string;
+  choices: QuizChoiceDto[];
+  correctChoiceId: string;
+  explanation?: string;
+  difficulty?: string | number;
+  isActive?: boolean;
+}
+
+export type UpdateBankQuestionRequest = Partial<CreateBankQuestionRequest>;
+
+export interface GetBankQuestionsParams {
+  meaningId?: string;
+  questionTypeId?: string;
+  difficulty?: string | number;
+  isActive?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface UpdateBankQuestionStatusRequest {
+  isActive: boolean;
+}
+
+// =====================================================================
+// CÁC KIỂU DỮ LIỆU TƯƠNG THÍCH NGƯỢC: ĐĂNG KÝ TỪ VỰNG VÀO SRS (POST /api/srs/notes)
 // =====================================================================
 
 /**

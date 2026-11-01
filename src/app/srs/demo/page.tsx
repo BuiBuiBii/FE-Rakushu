@@ -13,6 +13,7 @@ import {
 } from "@/types/srs-api";
 import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { runSm2UnitTests } from "@/lib/sm2-engine";
 import toast, { Toaster } from "react-hot-toast";
 import {
   Loader2,
@@ -1163,13 +1164,13 @@ export default function SrsApiInteractivePlaygroundPage() {
 
             <button
               type="button"
-              onClick={() => testSimulateError("SAVED_ITEM.ALREADY_EXISTS")}
+              onClick={() => testSimulateError("SAVED_ITEM.DUPLICATE_MEANING")}
               className="flex items-start gap-2.5 p-3 rounded-xl border border-sky-200 bg-sky-50/50 hover:bg-sky-100/60 text-left transition cursor-pointer"
             >
               <BookOpen className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
               <div>
-                <div className="text-xs font-bold text-sky-900">409 SAVED_ITEM.ALREADY_EXISTS</div>
-                <div className="text-[11px] text-sky-700">Từ vựng đã có trong Sổ tay</div>
+                <div className="text-xs font-bold text-sky-900">409 SAVED_ITEM.DUPLICATE_MEANING</div>
+                <div className="text-[11px] text-sky-700">Nghĩa từ vựng đã có trong Sổ tay</div>
               </div>
             </button>
 
@@ -1187,6 +1188,66 @@ export default function SrsApiInteractivePlaygroundPage() {
 
             <button
               type="button"
+              onClick={() => testSimulateError("FLASHCARD_SESSION.ACTIVE_SESSION_EXISTS")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/50 hover:bg-amber-100/60 text-left transition cursor-pointer"
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-amber-900">409 FLASHCARD_SESSION.ACTIVE</div>
+                <div className="text-[11px] text-amber-700">Đang có phiên Flashcard dở dang</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("FLASHCARD_SESSION.EXPIRED")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100/60 text-left transition cursor-pointer"
+            >
+              <Clock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-rose-900">400 FLASHCARD_SESSION.EXPIRED</div>
+                <div className="text-[11px] text-rose-700">Phiên Flashcard quá hạn 60 phút</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("FLASHCARD_SESSION.INCOMPLETE_RATINGS")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-orange-200 bg-orange-50/50 hover:bg-orange-100/60 text-left transition cursor-pointer"
+            >
+              <AlertCircle className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-orange-900">400 INCOMPLETE_RATINGS</div>
+                <div className="text-[11px] text-orange-700">Chưa đánh giá đủ 100% thẻ trong phiên</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("BANK_QUESTION.CHOICE_NOT_FOUND")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-purple-200 bg-purple-50/50 hover:bg-purple-100/60 text-left transition cursor-pointer"
+            >
+              <HelpCircle className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-purple-900">400 CHOICE_NOT_FOUND</div>
+                <div className="text-[11px] text-purple-700">Không tìm thấy Choice ID ngân hàng đề</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => testSimulateError("BANK_QUESTION.INVALID_DIFFICULTY")}
+              className="flex items-start gap-2.5 p-3 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100/60 text-left transition cursor-pointer"
+            >
+              <Layers className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-indigo-900">400 INVALID_DIFFICULTY</div>
+                <div className="text-[11px] text-indigo-700">Độ khó không hợp lệ (Easy/Medium/Hard)</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 toast.success("Đã hủy bài thi thành công! (Trạng thái: Abandoned, giải phóng khóa InProgress)", {
                   duration: 4000,
@@ -1197,10 +1258,42 @@ export default function SrsApiInteractivePlaygroundPage() {
             >
               <Ban className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
               <div>
-                <div className="text-xs font-bold text-[#5B8267]">Thành công: Cancel Quiz</div>
-                <div className="text-[11px] text-stone-600">Hủy bài dở dang, giải phóng khóa</div>
+                <div className="text-xs font-bold text-[#5B8267]">Thành công: Cancel Session/Quiz</div>
+                <div className="text-[11px] text-stone-600">Hủy phiên dở dang, giải phóng khóa</div>
               </div>
             </button>
+          </div>
+        </div>
+
+        {/* BẢNG KIỂM CHỨNG TOÁN HỌC ENGINE SUPERMEMO-2 (5 ĐIỀU KIỆN BIÊN BẮT BUỘC) */}
+        <div className="bg-white border border-stone-200/80 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-stone-100">
+            <div className="flex items-center gap-2">
+              <BrainCircuit className="w-5 h-5 text-[#5B8267]" />
+              <h3 className="font-bold text-stone-900 text-sm">
+                Kiểm chứng Thuật toán SuperMemo-2 (SM-2 Pure Engine — 5 Unit Tests)
+              </h3>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+              {runSm2UnitTests().allPassed ? "PASS 5/5 (100%)" : "CHECK"}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {runSm2UnitTests().results.map((tc) => (
+              <div
+                key={tc.id}
+                className="p-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+              >
+                <div className="flex items-center gap-2 font-bold text-stone-800">
+                  <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0" />
+                  <span>{tc.name}</span>
+                </div>
+                <span className="font-mono text-[11px] text-[#5B8267] font-semibold bg-white px-2.5 py-1 rounded-lg border border-emerald-200/70">
+                  {tc.details}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 

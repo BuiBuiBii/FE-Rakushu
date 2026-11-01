@@ -55,6 +55,15 @@ export function SubtitleDisplay({
             const enrichedToken: WordToken = {
               ...token,
               segmentId: currentSubtitle.id,
+              meaningId:
+                matchedUnit?.meaningId ||
+                matchedUnit?.id ||
+                token.meaningId ||
+                token.id,
+              transcriptSegmentId:
+                matchedUnit?.transcriptSegmentId ||
+                token.transcriptSegmentId ||
+                currentSubtitle.id,
               furigana: token.furigana || matchedUnit?.reading,
               meaning: token.meaning || matchedUnit?.meaning,
               japaneseMeaning: token.japaneseMeaning || matchedUnit?.japaneseMeaning,
