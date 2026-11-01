@@ -41,7 +41,11 @@ import {
   TABERU_CLIPS,
   getImmersionFlashcardsForWordIds,
 } from "@/services/srs-data";
-import { ImmersionFlashcard, SM2Grade } from "@/types/srs";
+import {
+  ImmersionFlashcard,
+  SM2Grade,
+  VideoContextClip,
+} from "@/types/srs";
 
 function formatSecondsToMmSs(sec?: number): string {
   if (typeof sec !== "number" || Number.isNaN(sec) || sec < 0) return "00:00";
@@ -85,32 +89,54 @@ function mapSessionCardDtoToImmersionCard(
   const word = dto.expression || anyDto.word || "単語";
   const reading = dto.reading || word;
   const meaning = dto.meaning || "";
-  const rawStart = dto.startTime ?? dto.video?.startTime;
-  const rawEnd = dto.endTime ?? dto.video?.endTime;
+  const firstCtx =
+    Array.isArray(dto.videoContexts) && dto.videoContexts.length > 0
+      ? dto.videoContexts[0]
+      : undefined;
+  const rawStart = firstCtx?.startTime ?? dto.startTime ?? dto.video?.startTime;
+  const rawEnd = firstCtx?.endTime ?? dto.endTime ?? dto.video?.endTime;
   const startSec = parseTimeValueToSeconds(rawStart);
   const parsedEnd = parseTimeValueToSeconds(rawEnd);
   const endSec = parsedEnd > startSec ? parsedEnd : startSec + 5;
   const startStamp = formatSecondsToMmSs(startSec);
   const endStamp = formatSecondsToMmSs(endSec);
   const subtitleJp =
+    firstCtx?.subtitle?.originalText ||
+    firstCtx?.originalText ||
     dto.originalText ||
     anyDto.japaneseText ||
     anyDto.subtitleJp ||
     `「${word}」`;
   const sentenceVi =
+    firstCtx?.subtitle?.translatedText ||
+    firstCtx?.translatedText ||
     dto.translatedText ||
     anyDto.vietnameseText ||
     anyDto.sentenceVi ||
     meaning;
   const videoTitle =
+    firstCtx?.videoTitle ||
+    firstCtx?.title ||
     dto.video?.title ||
     (dto.video as any)?.videoTitle ||
     anyDto.videoTitle ||
     "Ngữ cảnh Video bài học Rakushu";
-  const videoUrl = dto.videoUrl || dto.video?.videoUrl || anyDto.sourceUrl;
+  const videoUrl =
+    firstCtx?.videoUrl || dto.videoUrl || dto.video?.videoUrl || anyDto.sourceUrl;
   const thumbnail =
     anyDto.thumbnailUrl ||
     "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80";
+
+  const primaryStartTokenIndex =
+    firstCtx?.subtitle?.startTokenIndex ??
+    firstCtx?.startTokenIndex ??
+    dto.startTokenIndex ??
+    null;
+  const primaryEndTokenIndex =
+    firstCtx?.subtitle?.endTokenIndex ??
+    firstCtx?.endTokenIndex ??
+    dto.endTokenIndex ??
+    null;
 
   const reps = dto.repetitions ?? 0;
   const ef = dto.easinessFactor ?? 2.5;
@@ -121,6 +147,60 @@ function mapSessionCardDtoToImmersionCard(
   });
 
   const isTaberu = word === "食べる" || word.includes("食");
+
+  // Chuyển đổi mảng đa ngữ cảnh video (videoContexts[]) từ Backend thành videoClips[] để người học switch qua lại
+  const mappedMultiVideoClips: VideoContextClip[] | null =
+    Array.isArray(dto.videoContexts) && dto.videoContexts.length > 0
+      ? dto.videoContexts.map((vc, clipIdx) => {
+          const vcStartSec = parseTimeValueToSeconds(vc.startTime);
+          const vcParsedEnd = parseTimeValueToSeconds(vc.endTime);
+          const vcEndSec = vcParsedEnd > vcStartSec ? vcParsedEnd : vcStartSec + 5;
+          const vcStartStamp = formatSecondsToMmSs(vcStartSec);
+          const vcEndStamp = formatSecondsToMmSs(vcEndSec);
+          const vcTitle =
+            vc.videoTitle ||
+            vc.title ||
+            `${videoTitle} (Cảnh ${clipIdx + 1})`;
+          const vcOriginal =
+            vc.subtitle?.originalText || vc.originalText || subtitleJp;
+          const vcTranslated =
+            vc.subtitle?.translatedText || vc.translatedText || sentenceVi;
+          const vcStartToken =
+            vc.subtitle?.startTokenIndex ??
+            vc.startTokenIndex ??
+            primaryStartTokenIndex;
+          const vcEndToken =
+            vc.subtitle?.endTokenIndex ??
+            vc.endTokenIndex ??
+            primaryEndTokenIndex;
+
+          return {
+            id: vc.videoId
+              ? `${cardId}-${vc.videoId}-${clipIdx}`
+              : `${cardId}-clip-${clipIdx + 1}`,
+            videoTitle: vcTitle,
+            seriesTitle: vcTitle.split("·")[0]?.trim() || `Video #${clipIdx + 1}`,
+            videoThumbnail:
+              isTaberu && TABERU_CLIPS[clipIdx]
+                ? TABERU_CLIPS[clipIdx].videoThumbnail
+                : thumbnail,
+            videoUrl: vc.videoUrl || videoUrl,
+            startTimeSeconds: vcStartSec,
+            endTimeSeconds: vcEndSec,
+            startTokenIndex: vcStartToken,
+            endTokenIndex: vcEndToken,
+            sourceType: clipIdx % 2 === 0 ? "anime" : "vlog",
+            clipInterval: `Clip ${vcStartStamp} - ${vcEndStamp}`,
+            timestamp: vcStartStamp,
+            loopStart: `${vcStartStamp}.0`,
+            loopEnd: `${vcEndStamp}.0`,
+            subtitleJp: vcOriginal,
+            sentenceTokens: [],
+            sentenceRomaji: reading,
+            sentenceVi: vcTranslated,
+          };
+        })
+      : null;
 
   return {
     id: cardId,
@@ -140,37 +220,40 @@ function mapSessionCardDtoToImmersionCard(
     videoUrl,
     startTimeSeconds: startSec,
     endTimeSeconds: endSec,
-    startTokenIndex: dto.startTokenIndex ?? null,
-    endTokenIndex: dto.endTokenIndex ?? null,
+    startTokenIndex: primaryStartTokenIndex,
+    endTokenIndex: primaryEndTokenIndex,
     subtitleJp,
     sentenceTokens: [],
     sentenceRomaji: reading,
     sentenceVi,
     deckName: "Phiên ôn tập Flashcard SRS",
-    videoClips: isTaberu
-      ? TABERU_CLIPS
-      : [
-          {
-            id: `${cardId}-clip-1`,
-            videoTitle,
-            seriesTitle: videoTitle.split("·")[0]?.trim() || "Video bài học",
-            videoThumbnail: thumbnail,
-            videoUrl,
-            startTimeSeconds: startSec,
-            endTimeSeconds: endSec,
-            startTokenIndex: dto.startTokenIndex ?? null,
-            endTokenIndex: dto.endTokenIndex ?? null,
-            sourceType: "anime",
-            clipInterval: `Clip ${startStamp} - ${endStamp}`,
-            timestamp: startStamp,
-            loopStart: `${startStamp}.0`,
-            loopEnd: `${endStamp}.0`,
-            subtitleJp,
-            sentenceTokens: [],
-            sentenceRomaji: reading,
-            sentenceVi,
-          },
-        ],
+    videoClips:
+      mappedMultiVideoClips && mappedMultiVideoClips.length > 0
+        ? mappedMultiVideoClips
+        : isTaberu
+        ? TABERU_CLIPS
+        : [
+            {
+              id: `${cardId}-clip-1`,
+              videoTitle,
+              seriesTitle: videoTitle.split("·")[0]?.trim() || "Video bài học",
+              videoThumbnail: thumbnail,
+              videoUrl,
+              startTimeSeconds: startSec,
+              endTimeSeconds: endSec,
+              startTokenIndex: primaryStartTokenIndex,
+              endTokenIndex: primaryEndTokenIndex,
+              sourceType: "anime",
+              clipInterval: `Clip ${startStamp} - ${endStamp}`,
+              timestamp: startStamp,
+              loopStart: `${startStamp}.0`,
+              loopEnd: `${endStamp}.0`,
+              subtitleJp,
+              sentenceTokens: [],
+              sentenceRomaji: reading,
+              sentenceVi,
+            },
+          ],
     sm2State: {
       repetitions: reps,
       easeFactor: ef,
@@ -714,14 +797,40 @@ function SrsFlashcardsContent() {
     ]
   );
 
+  // Kiểm tra 100% thẻ trong phiên phải được đánh giá đủ trước khi mở modal nộp (FLASHCARD_SESSION.INCOMPLETE_RATINGS)
+  const handleRequestOpenSubmitModal = () => {
+    const unratedIdx = deck.findIndex((c) => !cardRatings[c.id]);
+    if (unratedIdx !== -1) {
+      const unratedCard = deck[unratedIdx];
+      recordCurrentCardElapsed(currentCard?.id);
+      setSelectedCardId(unratedCard.id);
+      toast.error(
+        `Còn ${deck.length - completedCount}/${deck.length} thẻ chưa đánh giá (FLASHCARD_SESSION.INCOMPLETE_RATINGS). Đã chuyển tới thẻ "${unratedCard.word}" để bạn đánh giá đủ Quên / Khó / Dễ!`
+      );
+      return;
+    }
+    setShowSubmitModal(true);
+  };
+
   // Nộp kết quả phiên học Flashcard lên Backend (POST /api/srs/flashcard-sessions/{id}/submit)
   const handleSubmitFlashcardSession = async () => {
     if (isSubmittingSession) return;
 
+    const unratedIdx = deck.findIndex((c) => !cardRatings[c.id]);
+    if (unratedIdx !== -1) {
+      const unratedCard = deck[unratedIdx];
+      setShowSubmitModal(false);
+      setSelectedCardId(unratedCard.id);
+      toast.error(
+        `Tất cả các thẻ trong phiên bắt buộc phải được đánh giá đủ (FLASHCARD_SESSION.INCOMPLETE_RATINGS). Vui lòng đánh giá thẻ "${unratedCard.word}"!`
+      );
+      return;
+    }
+
     const ratedEntries = Object.entries(cardRatings);
     if (ratedEntries.length === 0) {
       toast.error(
-        "Bạn chưa đánh giá thẻ nào (Quên / Khó / Dễ). Hãy đánh giá ít nhất 1 thẻ trước khi nộp nhé!"
+        "Bạn chưa đánh giá thẻ nào (Quên / Khó / Dễ). Hãy đánh giá đầy đủ tất cả thẻ trước khi nộp nhé!"
       );
       return;
     }
@@ -730,7 +839,7 @@ function SrsFlashcardsContent() {
     if (!sessionId) {
       syncLocalReviewProgress(cardRatings);
       toast.success(
-        `Đã ghi nhận ${ratedEntries.length} thẻ từ vựng vừa ôn tập vào Sổ tay SRS!`
+        `Đã ghi nhận ${ratedEntries.length}/${deck.length} thẻ từ vựng vừa ôn tập vào Sổ tay SRS!`
       );
       setShowSubmitModal(false);
       router.push("/srs");
@@ -739,9 +848,9 @@ function SrsFlashcardsContent() {
 
     setIsSubmittingSession(true);
     try {
-      const ratings = ratedEntries.map(([savedItemId, rating]) => ({
-        savedItemId,
-        rating,
+      const ratings = deck.map((c) => ({
+        savedItemId: c.id,
+        rating: cardRatings[c.id],
       }));
 
       await srsApi.submitFlashcardSession(sessionId, { ratings });
@@ -773,6 +882,9 @@ function SrsFlashcardsContent() {
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_flashcard_session_id");
         }
+        toast.error(getApiErrorMessage(err));
+      } else if (errCode === "FLASHCARD_SESSION.INCOMPLETE_RATINGS") {
+        setShowSubmitModal(false);
         toast.error(getApiErrorMessage(err));
       } else {
         toast.error(
@@ -957,13 +1069,22 @@ function SrsFlashcardsContent() {
               / {deck.length} ({completedCount} đã đánh giá)
             </span>
 
-            {/* Nút Hoàn tất & Lưu SM-2 (POST /submit) */}
+            {/* Nút Hoàn tất & Lưu SM-2 (POST /submit) — bắt buộc đánh giá đủ 100% thẻ */}
             {completedCount > 0 && !isExpired && (
               <button
                 type="button"
-                onClick={() => setShowSubmitModal(true)}
+                onClick={handleRequestOpenSubmitModal}
                 disabled={isSubmittingSession}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4A6B54] text-white shadow-xs transition-all cursor-pointer active:scale-95"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 ${
+                  completedCount === deck.length
+                    ? "bg-[#5B8267] hover:bg-[#4A6B54] text-white"
+                    : "bg-amber-500/90 hover:bg-amber-600 text-white"
+                }`}
+                title={
+                  completedCount === deck.length
+                    ? "Đã đánh giá đủ 100% thẻ — bấm để hoàn tất và cập nhật SM-2"
+                    : `Còn ${deck.length - completedCount} thẻ chưa đánh giá — bấm để chuyển tới thẻ chưa đánh giá`
+                }
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>
@@ -1135,7 +1256,7 @@ function SrsFlashcardsContent() {
                   <span>Quy tắc ghi nhận SM-2:</span>
                 </div>
                 <p>
-                  • Chỉ cập nhật ngày ôn cho {completedCount} thẻ bạn đã bấm đánh giá, các thẻ chưa đánh giá giữ nguyên lịch cũ.
+                  • Đã đánh giá đầy đủ 100% ({completedCount}/{deck.length} thẻ) theo quy chuẩn SM-2 (`Forgot` = Q1, `Hard` = Q3, `Easy` = Q5).
                 </p>
                 <p>
                   • Nếu bạn chỉ muốn xem nháp trước khi thi, hãy bấm &ldquo;Chuyển sang làm Quiz&rdquo; ở góc trên.

@@ -45,16 +45,32 @@ export interface GetSrsItemsParams {
 }
 
 /**
- * Ngữ cảnh video đính kèm theo thẻ từ vựng hoặc thẻ Flashcard
+ * Phụ đề song ngữ và vị trí token của từ vựng mục tiêu trong một ngữ cảnh video
+ */
+export interface FlashcardSubtitleContextDto {
+  originalText?: string;
+  translatedText?: string;
+  startTokenIndex?: number;
+  endTokenIndex?: number;
+}
+
+/**
+ * Ngữ cảnh video đính kèm theo thẻ từ vựng hoặc thẻ Flashcard (hỗ trợ đa video videoContexts)
  */
 export interface FlashcardVideoContextDto {
   id?: string;
   videoId?: string;
+  videoTitle?: string;
   title?: string;
   videoUrl: string;
   thumbnailUrl?: string;
   startTime?: number | string;
   endTime?: number | string;
+  subtitle?: FlashcardSubtitleContextDto | null;
+  originalText?: string;
+  translatedText?: string;
+  startTokenIndex?: number;
+  endTokenIndex?: number;
 }
 
 /**
@@ -161,6 +177,7 @@ export const SrsErrorCode = {
   FLASHCARD_SESSION_ACTIVE_SESSION_EXISTS: "FLASHCARD_SESSION.ACTIVE_SESSION_EXISTS",
   FLASHCARD_SESSION_NOT_FOUND: "FLASHCARD_SESSION.NOT_FOUND",
   FLASHCARD_SESSION_EXPIRED: "FLASHCARD_SESSION.EXPIRED",
+  FLASHCARD_SESSION_INCOMPLETE_RATINGS: "FLASHCARD_SESSION.INCOMPLETE_RATINGS",
   FLASHCARD_SESSION_ALREADY_COMPLETED: "FLASHCARD_SESSION.ALREADY_COMPLETED",
   FLASHCARD_SESSION_ALREADY_CANCELLED: "FLASHCARD_SESSION.ALREADY_CANCELLED",
   FLASHCARD_SESSION_NOT_IN_PROGRESS: "FLASHCARD_SESSION.SESSION_NOT_IN_PROGRESS",
@@ -600,7 +617,9 @@ export interface FlashcardSessionCardDto {
   /** Hạn ôn tập */
   dueAt?: string;
 
-  /** Thông tin video gốc nơi từ vựng xuất hiện */
+  /** Danh sách đa ngữ cảnh video động nơi từ vựng xuất hiện (chuẩn mới videoContexts) */
+  videoContexts?: FlashcardVideoContextDto[];
+  /** Thông tin video gốc nơi từ vựng xuất hiện (tương thích ngược) */
   video?: FlashcardVideoContextDto | null;
   /** URL phát video trực tiếp (nếu trả ở cấp phẳng) */
   videoUrl?: string;

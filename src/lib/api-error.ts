@@ -90,6 +90,7 @@ const ERROR_CODE_MAP: Record<string, string> = {
   "FLASHCARD_SESSION.ACTIVE_SESSION_EXISTS": "Bạn đang có một phiên học Flashcard dở dang trong vòng 60 phút. Vui lòng tiếp tục hoặc hủy phiên cũ trước khi bắt đầu phiên mới.",
   "FLASHCARD_SESSION.NOT_FOUND": "Không tìm thấy phiên học Flashcard với mã đã cung cấp.",
   "FLASHCARD_SESSION.EXPIRED": "Thời gian phiên học Flashcard (60 phút) đã hết hạn. Phiên học đã tự động đóng và điểm SM-2 của bạn được bảo toàn.",
+  "FLASHCARD_SESSION.INCOMPLETE_RATINGS": "Bạn chưa đánh giá đầy đủ tất cả các thẻ từ vựng trong phiên học (Quên / Khó / Dễ). Vui lòng đánh giá đủ 100% số thẻ trước khi nộp!",
   "FLASHCARD_SESSION.ALREADY_COMPLETED": "Phiên học Flashcard này đã được nộp hoàn tất trước đó.",
   "FLASHCARD_SESSION.ALREADY_CANCELLED": "Phiên học Flashcard này đã được hủy trước đó.",
   "FLASHCARD_SESSION.SESSION_NOT_IN_PROGRESS": "Phiên học Flashcard không còn ở trạng thái đang diễn ra.",

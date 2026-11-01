@@ -51,21 +51,74 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
     sessionId: raw.sessionId || raw.id || "",
     status: raw.status || "InProgress",
     startedAt: raw.startedAt || raw.createdAt || new Date().toISOString(),
-    cards: rawCards.map((c: any) => ({
-      ...c,
-      id: c.id || c.savedItemId,
-      savedItemId: c.savedItemId || c.itemId || c.id || "",
-      expression: c.expression || c.word || "",
-      reading: c.reading || c.furigana || "",
-      meaning: c.meaning || "",
-      videoUrl: c.video?.videoUrl || c.videoUrl || "",
-      startTime: c.video?.startTime ?? c.startTime,
-      endTime: c.video?.endTime ?? c.endTime,
-      originalText: c.originalText || c.japaneseText || c.subtitleText || "",
-      translatedText: c.translatedText || c.vietnameseText || c.translation || "",
-      startTokenIndex: c.startTokenIndex ?? c.startIndex,
-      endTokenIndex: c.endTokenIndex ?? c.endIndex,
-    })),
+    cards: rawCards.map((c: any) => {
+      const rawContexts = Array.isArray(c.videoContexts)
+        ? c.videoContexts
+        : c.video
+        ? [c.video]
+        : [];
+      const firstCtx = rawContexts[0] || c.video || {};
+      const firstSub = firstCtx.subtitle || {};
+
+      return {
+        ...c,
+        id: c.id || c.savedItemId,
+        savedItemId: c.savedItemId || c.itemId || c.id || "",
+        expression: c.expression || c.word || "",
+        reading: c.reading || c.furigana || "",
+        meaning: c.meaning || "",
+        videoContexts: rawContexts.map((ctx: any) => ({
+          ...ctx,
+          videoId: ctx.videoId || ctx.id,
+          videoTitle: ctx.videoTitle || ctx.title || "",
+          title: ctx.title || ctx.videoTitle || "",
+          videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
+          startTime: ctx.startTime,
+          endTime: ctx.endTime,
+          subtitle: ctx.subtitle || {
+            originalText: ctx.originalText || ctx.japaneseText || "",
+            translatedText: ctx.translatedText || ctx.vietnameseText || "",
+            startTokenIndex: ctx.startTokenIndex ?? ctx.startIndex,
+            endTokenIndex: ctx.endTokenIndex ?? ctx.endIndex,
+          },
+          originalText:
+            ctx.subtitle?.originalText || ctx.originalText || ctx.japaneseText || "",
+          translatedText:
+            ctx.subtitle?.translatedText || ctx.translatedText || ctx.vietnameseText || "",
+          startTokenIndex:
+            ctx.subtitle?.startTokenIndex ?? ctx.startTokenIndex ?? ctx.startIndex,
+          endTokenIndex:
+            ctx.subtitle?.endTokenIndex ?? ctx.endTokenIndex ?? ctx.endIndex,
+        })),
+        videoUrl: firstCtx.videoUrl || c.video?.videoUrl || c.videoUrl || "",
+        startTime: firstCtx.startTime ?? c.video?.startTime ?? c.startTime,
+        endTime: firstCtx.endTime ?? c.video?.endTime ?? c.endTime,
+        originalText:
+          firstSub.originalText ||
+          firstCtx.originalText ||
+          c.originalText ||
+          c.japaneseText ||
+          c.subtitleText ||
+          "",
+        translatedText:
+          firstSub.translatedText ||
+          firstCtx.translatedText ||
+          c.translatedText ||
+          c.vietnameseText ||
+          c.translation ||
+          "",
+        startTokenIndex:
+          firstSub.startTokenIndex ??
+          firstCtx.startTokenIndex ??
+          c.startTokenIndex ??
+          c.startIndex,
+        endTokenIndex:
+          firstSub.endTokenIndex ??
+          firstCtx.endTokenIndex ??
+          c.endTokenIndex ??
+          c.endIndex,
+      };
+    }),
   };
 }
 
