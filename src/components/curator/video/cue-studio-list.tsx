@@ -19,6 +19,8 @@ import {
   Loader2,
   Network,
   Sparkles,
+  CheckCircle2,
+  ShieldCheck,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -104,6 +106,7 @@ interface CueStudioListProps {
   approvedLearningUnitsCount: number;
   isReadOnly?: boolean;
   isProcessing?: boolean;
+  isReviewed?: boolean;
   onSeekTo: (seconds: number) => void;
   onReplaySingle: (cue: SubtitleCue) => void;
   onToggleLearningUnit: (cue: SubtitleCue) => void;
@@ -145,6 +148,7 @@ export function CueStudioList({
   approvedLearningUnitsCount,
   isReadOnly = false,
   isProcessing,
+  isReviewed = false,
   videoStatus,
   onStartGenerateTranscript,
   onSeekTo,
@@ -190,17 +194,15 @@ export function CueStudioList({
 
   useEffect(() => {
     if (!activeCueId) return;
-    if (isPlaying && activeCueId !== prevActiveCueIdRef.current) {
+    if (activeCueId !== prevActiveCueIdRef.current) {
       prevActiveCueIdRef.current = activeCueId;
       const activeIndex = filteredCues.findIndex((c) => c.id === activeCueId);
       if (activeIndex !== -1) {
         const targetPage = Math.floor(activeIndex / pageSize) + 1;
         setCurrentPage(targetPage);
       }
-    } else if (!isPlaying) {
-      prevActiveCueIdRef.current = activeCueId;
     }
-  }, [activeCueId, isPlaying, filteredCues, pageSize]);
+  }, [activeCueId, filteredCues, pageSize]);
 
   const startIndex = (currentPage - 1) * pageSize;
   const endIndex = Math.min(totalItems, startIndex + pageSize);
@@ -237,13 +239,13 @@ export function CueStudioList({
           </button>
         </div>
 
-        {/* Nút thêm câu mới */}
+        {/* Nút thêm câu mới - Vẫn cho phép tạo segment khi ở trạng thái Processing */}
         <button
           type="button"
           onClick={onAddNewCue}
-          disabled={isReadOnly || isProcessingState}
+          disabled={isReviewed}
           className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          title={isProcessingState ? "Hệ thống đang tự động xử lý, tạm khóa thêm câu mới" : isReadOnly ? "Hệ thống đang tự động xử lý, không thể thêm câu" : "Thêm câu phân đoạn phụ đề mới"}
+          title={isReviewed ? "Đã xác nhận kiểm định, không thể thêm câu mới" : isProcessingState ? "Thêm phân đoạn phụ đề mới (Trạng thái Processing)" : "Thêm câu phân đoạn phụ đề mới"}
           aria-label="Thêm câu mới"
         >
           <Plus className="w-4 h-4" />
@@ -273,6 +275,18 @@ export function CueStudioList({
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
                   Hệ thống đang tự động nhận diện giọng nói và tạo văn bản phân đoạn cho video này. Vui lòng chờ trong giây lát...
                 </p>
+                {onAddNewCue && !isReviewed && (
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={onAddNewCue}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Thêm phân đoạn thủ công (Tạo segment)</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : videoStatus?.toLowerCase() === "rejected" ? (
@@ -649,8 +663,8 @@ export function CueStudioList({
                   )}
 
                   <div className="flex items-center gap-1">
-                    {/* Sửa câu (Kuromoji Tokenizer & Furigana) - Cho phép sửa khi Processing */}
-                    {(!isReadOnly || isProcessingState) && (
+                    {/* Sửa câu (Kuromoji Tokenizer & Furigana) - Chỉ cho phép khi CHƯA kiểm định */}
+                    {!isReviewed && (!isReadOnly || isProcessingState) && (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -665,8 +679,19 @@ export function CueStudioList({
                       </button>
                     )}
 
-                    {/* Delete Cue - Khóa xóa khi Processing */}
-                    {!isReadOnly && !isProcessingState && (
+                    {/* Hiển thị nhãn Đã kiểm định - Khóa sửa câu khi đã kiểm định */}
+                    {isReviewed && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-500/15 border border-teal-500/30 select-none"
+                        title="Phân đoạn này đã được xác nhận kiểm định – Không thể chỉnh sửa câu"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                        <span>Đã kiểm định</span>
+                      </span>
+                    )}
+
+                    {/* Delete Cue - Khóa xóa khi Processing hoặc Đã kiểm định */}
+                    {!isReadOnly && !isProcessingState && !isReviewed && (
                       <button
                         type="button"
                         onClick={(e) => {

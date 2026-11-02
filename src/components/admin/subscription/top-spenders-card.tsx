@@ -7,9 +7,13 @@ import { cn } from "@/lib/utils";
 
 interface TopSpendersCardProps {
   users: TopSpendingUser[];
+  isLoading?: boolean;
 }
 
-export function TopSpendersCard({ users }: TopSpendersCardProps) {
+export function TopSpendersCard({
+  users,
+  isLoading = false,
+}: TopSpendersCardProps) {
   const getRankBadge = (index: number) => {
     switch (index) {
       case 0:
@@ -63,60 +67,83 @@ export function TopSpendersCard({ users }: TopSpendersCardProps) {
 
       {/* Users list */}
       <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-        {users.map((user, idx) => (
-          <div
-            key={user.id}
-            className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 rounded-xl px-2 -mx-2 transition-colors"
-          >
-            {/* Left: Rank + Avatar + Name + Tier */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              {getRankBadge(idx)}
-
-              {/* Avatar */}
-              <div className="relative shrink-0">
-                {user.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={user.name}
-                    className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                  />
-                ) : (
-                  <div className="w-9 h-9 rounded-full bg-[#5B8267]/15 text-[#5B8267] font-bold flex items-center justify-center text-xs">
-                    {user.name.charAt(0)}
-                  </div>
-                )}
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151f2b]" />
-              </div>
-
-              {/* User details */}
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
-                    {user.name}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[10px] font-medium text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-1.5 py-0.2 rounded font-sans truncate">
-                    {user.tierName}
-                  </span>
-                  <span className="text-[10px] text-slate-400 truncate">
-                    • {user.billingDuration}
-                  </span>
+        {isLoading ? (
+          [1, 2, 3, 4].map((i) => (
+            <div key={i} className="py-3 flex items-center justify-between gap-3 animate-pulse">
+              <div className="flex items-center gap-2.5">
+                <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700" />
+                <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700" />
+                <div className="space-y-1">
+                  <div className="w-24 h-3 bg-slate-200 dark:bg-slate-700 rounded" />
+                  <div className="w-16 h-2.5 bg-slate-100 dark:bg-slate-800 rounded" />
                 </div>
               </div>
+              <div className="space-y-1 text-right">
+                <div className="w-16 h-3 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
+                <div className="w-12 h-2.5 bg-slate-100 dark:bg-slate-800 rounded ml-auto" />
+              </div>
             </div>
-
-            {/* Right: Total Spent */}
-            <div className="text-right shrink-0">
-              <span className="text-xs font-black font-mono text-slate-900 dark:text-white block">
-                {user.formattedTotalSpent}
-              </span>
-              <span className="text-[10px] text-slate-400 block font-medium">
-                {user.ordersCount} lần đăng ký
-              </span>
-            </div>
+          ))
+        ) : users.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-400">
+            Chưa có giao dịch thanh toán nào được ghi nhận.
           </div>
-        ))}
+        ) : (
+          users.map((user, idx) => (
+            <div
+              key={user.id}
+              className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 rounded-xl px-2 -mx-2 transition-colors"
+            >
+              {/* Left: Rank + Avatar + Name + Tier */}
+              <div className="flex items-center gap-2.5 min-w-0">
+                {getRankBadge(idx)}
+
+                {/* Avatar */}
+                <div className="relative shrink-0">
+                  {user.avatar ? (
+                    <img
+                      src={user.avatar}
+                      alt={user.name}
+                      className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-[#5B8267]/15 text-[#5B8267] font-bold flex items-center justify-center text-xs">
+                      {user.name.charAt(0)}
+                    </div>
+                  )}
+                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151f2b]" />
+                </div>
+
+                {/* User details */}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
+                      {user.name}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="text-[10px] font-medium text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-1.5 py-0.2 rounded font-sans truncate">
+                      {user.tierName}
+                    </span>
+                    <span className="text-[10px] text-slate-400 truncate">
+                      • {user.billingDuration}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Total Spent */}
+              <div className="text-right shrink-0">
+                <span className="text-xs font-black font-mono text-slate-900 dark:text-white block">
+                  {user.formattedTotalSpent}
+                </span>
+                <span className="text-[10px] text-slate-400 block font-medium">
+                  {user.ordersCount} lần đăng ký
+                </span>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

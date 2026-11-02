@@ -171,9 +171,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // 2. Phân hệ Kiểm định ngôn ngữ (Curator)
-  if (isCuratorRoute && userRole === "curator") {
+  if (isCuratorRoute) {
     return (
-      <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <div className="h-screen w-full overflow-hidden bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-slate-100">
         {children}
         <ThemeToggle />
       </div>

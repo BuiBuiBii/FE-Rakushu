@@ -7,16 +7,21 @@ import {
   Filter,
   Check,
   Calendar,
+  RefreshCw,
 } from "lucide-react";
 
 interface AnalyticsHeaderProps {
   onExport?: () => void;
   onFilterChange?: (period: string) => void;
+  onRefresh?: () => void;
+  isLoading?: boolean;
 }
 
 export function AnalyticsHeader({
   onExport,
   onFilterChange,
+  onRefresh,
+  isLoading = false,
 }: AnalyticsHeaderProps) {
   const [selectedPeriod, setSelectedPeriod] = useState<string>("Tháng này");
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
@@ -76,6 +81,20 @@ export function AnalyticsHeader({
             </div>
           )}
         </div>
+
+        {/* Refresh Button */}
+        {onRefresh && (
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+            title="Tải lại dữ liệu doanh thu mới nhất"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[#5B8267]" : "text-slate-500"}`} />
+            <span>Làm mới</span>
+          </button>
+        )}
 
         {/* Export Button */}
         <button

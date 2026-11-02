@@ -10,9 +10,11 @@ import {
   Tag,
   AlertCircle,
   Sparkles,
+  Flag,
 } from "lucide-react";
 import { learningUnitApi } from "@/api/learning-unit.api";
 import { LearningUnitDto } from "@/types/learning-unit";
+import { LearnerReportModal } from "./learner-report-modal";
 import { cn } from "@/lib/utils";
 
 export interface LearnerLearningUnitModalProps {
@@ -35,6 +37,7 @@ export function LearnerLearningUnitModal({
   const [error, setError] = useState<string | null>(null);
   const [isSavedFlashcard, setIsSavedFlashcard] = useState<boolean>(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
+  const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
 
   // Keyboard shortcut: Escape to close
   useEffect(() => {
@@ -161,14 +164,24 @@ export function LearnerLearningUnitModal({
               </h3>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            title="Đóng (Esc)"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsReportOpen(true)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+              title="Báo cáo sai sót về đơn vị học tập này"
+            >
+              <Flag className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Đóng (Esc)"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Content Body */}
@@ -314,7 +327,16 @@ export function LearnerLearningUnitModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] flex items-center justify-end">
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => setIsReportOpen(true)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+            title="Báo cáo sai sót về đơn vị học tập này"
+          >
+            <Flag className="w-3.5 h-3.5 text-rose-500" />
+            <span>Báo cáo nội dung</span>
+          </button>
           <button
             type="button"
             onClick={onClose}
@@ -324,6 +346,19 @@ export function LearnerLearningUnitModal({
           </button>
         </div>
       </div>
+
+      {/* Pop-up Báo cáo nội dung Đơn vị học tập */}
+      <LearnerReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        targetType="learning_unit"
+        videoId={videoId}
+        learningUnit={{
+          id: learningUnitId,
+          expression: expr,
+          meaning: meaningVi,
+        }}
+      />
     </div>
   );
 }

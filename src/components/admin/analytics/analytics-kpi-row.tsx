@@ -8,7 +8,65 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-export function AnalyticsKpiRow() {
+interface AnalyticsKpiRowProps {
+  totalSubscribers?: number;
+  subscribersChange?: number;
+  lastMonthSubscribers?: number;
+  newLearners?: number;
+  learnersChange?: number;
+  lastMonthLearners?: number;
+  totalRevenue?: number;
+  revenueChange?: number;
+  lastMonthRevenue?: number;
+  isLoading?: boolean;
+}
+
+export function AnalyticsKpiRow({
+  totalSubscribers = 0,
+  subscribersChange = 0,
+  lastMonthSubscribers = 0,
+  newLearners = 0,
+  learnersChange = 0,
+  lastMonthLearners = 0,
+  totalRevenue = 0,
+  revenueChange = 0,
+  lastMonthRevenue = 0,
+  isLoading = false,
+}: AnalyticsKpiRowProps) {
+  const formatVnd = (val: number) => {
+    return new Intl.NumberFormat("vi-VN").format(val) + " ₫";
+  };
+
+  const renderChangeBadge = (
+    change: number,
+    isDarkBg = false
+  ) => {
+    const isPositive = change >= 0;
+    const formatted = `${isPositive ? "+" : ""}${change.toFixed(1)}%`;
+
+    if (isDarkBg) {
+      return (
+        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white backdrop-blur-sm">
+          <ArrowUpRight className={`w-3 h-3 ${!isPositive ? "rotate-90" : ""}`} />
+          {formatted}
+        </span>
+      );
+    }
+
+    return (
+      <span
+        className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+          isPositive
+            ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400"
+            : "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400"
+        }`}
+      >
+        <ArrowUpRight className={`w-3 h-3 ${!isPositive ? "rotate-90" : ""}`} />
+        {formatted}
+      </span>
+    );
+  };
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
       {/* Card 1: Featured Primary Card with Brand Green Gradient */}
@@ -23,19 +81,20 @@ export function AnalyticsKpiRow() {
         </div>
 
         <div className="my-2">
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-3xl sm:text-4xl font-black tracking-tight">
-              2,500
-            </span>
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white backdrop-blur-sm">
-              <ArrowUpRight className="w-3 h-3" />
-              14.9%
-            </span>
-          </div>
+          {isLoading ? (
+            <div className="h-9 w-32 bg-white/20 rounded-xl animate-pulse" />
+          ) : (
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-3xl sm:text-4xl font-black tracking-tight">
+                {totalSubscribers.toLocaleString("vi-VN")}
+              </span>
+              {renderChangeBadge(subscribersChange, true)}
+            </div>
+          )}
         </div>
 
         <div className="text-xs text-white/70 font-medium">
-          Tháng trước: 2,145
+          Tháng trước: {lastMonthSubscribers.toLocaleString("vi-VN")}
         </div>
       </div>
 
@@ -51,19 +110,20 @@ export function AnalyticsKpiRow() {
         </div>
 
         <div className="my-2">
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-              148
-            </span>
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-950/40 dark:text-emerald-400">
-              <ArrowUpRight className="w-3 h-3" />
-              7.5%
-            </span>
-          </div>
+          {isLoading ? (
+            <div className="h-9 w-24 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
+          ) : (
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+                {newLearners.toLocaleString("vi-VN")}
+              </span>
+              {renderChangeBadge(learnersChange, false)}
+            </div>
+          )}
         </div>
 
         <div className="text-xs text-slate-400 dark:text-slate-500 font-medium">
-          Tháng trước: 112
+          Tháng trước: {lastMonthLearners.toLocaleString("vi-VN")}
         </div>
       </div>
 
@@ -71,7 +131,7 @@ export function AnalyticsKpiRow() {
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between min-h-[160px] transition-transform hover:-translate-y-0.5">
         <div className="flex items-center justify-between">
           <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-            Tổng doanh thu (MRR)
+            Tổng doanh thu (Doanh số)
           </span>
           <div className="w-10 h-10 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-md shadow-[#5B8267]/20">
             <CircleDollarSign className="w-5 h-5" />
@@ -79,15 +139,20 @@ export function AnalyticsKpiRow() {
         </div>
 
         <div className="my-2">
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
-              84.500.000 ₫
-            </span>
-          </div>
+          {isLoading ? (
+            <div className="h-9 w-40 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
+          ) : (
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+                {formatVnd(totalRevenue)}
+              </span>
+              {renderChangeBadge(revenueChange, false)}
+            </div>
+          )}
         </div>
 
         <div className="text-xs text-slate-400 dark:text-slate-500 font-medium">
-          Tháng trước: 74.000.000 ₫
+          Tháng trước: {formatVnd(lastMonthRevenue)}
         </div>
       </div>
     </div>
