@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { CheckCircle2, XCircle, Keyboard, Eraser } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { CheckCircle2, XCircle, Keyboard, Eraser, Flag } from "lucide-react";
 import { SrsQuizQuestion } from "@/types/srs";
 import { cn } from "@/lib/utils";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 
 interface QuizQuestionCardProps {
   question: SrsQuizQuestion;
@@ -18,6 +19,13 @@ export function QuizQuestionCard({
   isAnswered,
   onSelectOption,
 }: QuizQuestionCardProps) {
+  const [isReportOpen, setIsReportOpen] = useState(false);
+
+  // Tự động đóng modal khi chuyển sang câu hỏi khác
+  useEffect(() => {
+    setIsReportOpen(false);
+  }, [question.id]);
+
   const rawType = (question.questionType || "").toUpperCase();
   const isTypeReading = rawType.includes("TYPE_READING");
   const isTypeMeaning = rawType.includes("TYPE_MEANING");
@@ -48,6 +56,9 @@ export function QuizQuestionCard({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isAnswered) return;
+      if (typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]'))) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target instanceof HTMLInputElement ||
@@ -110,19 +121,32 @@ export function QuizQuestionCard({
             )}
           </div>
 
-          {question.kanjiWord && (
-            <div className="flex items-baseline gap-1.5 text-xs text-slate-400">
-              <span>Từ khóa:</span>
-              <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-japanese">
-                {question.kanjiWord}
-              </span>
-              {question.reading && !question.kanjiWord.includes(question.reading) && (
-                <span className="text-xs text-slate-500 font-normal font-japanese">
-                  ({question.reading})
+          <div className="flex items-center gap-2">
+            {question.kanjiWord && (
+              <div className="flex items-baseline gap-1.5 text-xs text-slate-400">
+                <span>Từ khóa:</span>
+                <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-japanese">
+                  {question.kanjiWord}
                 </span>
-              )}
-            </div>
-          )}
+                {question.reading && !question.kanjiWord.includes(question.reading) && (
+                  <span className="text-xs text-slate-500 font-normal font-japanese">
+                    ({question.reading})
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Nút cờ Báo cáo sự cố câu hỏi Quiz */}
+            <button
+              type="button"
+              onClick={() => setIsReportOpen(true)}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag"
+              title="Báo cáo sự cố câu hỏi Quiz này"
+              aria-label="Báo cáo sự cố câu hỏi Quiz này"
+            >
+              <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
+            </button>
+          </div>
         </div>
 
         {/* Main Question Text */}
@@ -256,6 +280,26 @@ export function QuizQuestionCard({
           })}
         </div>
       )}
+
+      {/* Modal Báo cáo sự cố câu hỏi Quiz đồng bộ hệ thống */}
+      <LearnerReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        targetType="quiz"
+        videoId={question.originContext?.videoId || question.originContext?.videoSrc}
+        videoTitle={question.originContext?.videoTitle}
+        timestampStr={question.originContext?.timestamp}
+        quizQuestion={{
+          id: question.id,
+          title: question.title,
+          question: question.question,
+          correctAnswer:
+            question.options?.find((o) => o.id === question.correctOptionId)?.text ||
+            question.reading ||
+            question.kanjiWord ||
+            undefined,
+        }}
+      />
     </div>
   );
 }

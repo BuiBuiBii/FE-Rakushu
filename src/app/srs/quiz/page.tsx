@@ -920,7 +920,8 @@ function SrsQuizContent() {
         !isLoadingQuiz &&
         !isSubmitting &&
         !showConfirmSubmitModal &&
-        !showCancelModal
+        !showCancelModal &&
+        !(typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]')))
       ) {
         handleConfirmAndNext();
       }
