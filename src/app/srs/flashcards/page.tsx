@@ -1102,7 +1102,14 @@ function SrsFlashcardsContent() {
         return;
       }
 
-      if (showCancelModal || showSubmitModal || isExpired) return;
+      if (
+        showCancelModal ||
+        showSubmitModal ||
+        isExpired ||
+        (typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]')))
+      ) {
+        return;
+      }
 
       if (e.code === "Space") {
         e.preventDefault();
