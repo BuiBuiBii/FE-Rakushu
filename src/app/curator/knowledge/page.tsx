@@ -104,6 +104,9 @@ function KnowledgeContent() {
   // Track whether OOV curation studio is active (to hide outer breadcrumbs, header, tabs and KPI cards)
   const [isOovStudioActive, setIsOovStudioActive] = useState(false);
 
+  // Track whether a Knowledge Collection detail/units view is active (to collapse headers into one)
+  const [isViewingCollectionDetail, setIsViewingCollectionDetail] = useState(false);
+
   // Live Dictionary total count (updated by DictionaryTabContent via callback)
   const [liveDictionaryTotal, setLiveDictionaryTotal] = useState<number | null>(null);
   const handleDictionaryTotalChange = useCallback((n: number) => setLiveDictionaryTotal(n), []);
@@ -160,8 +163,8 @@ function KnowledgeContent() {
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-12">
 
-      {/* ── Outer Navigation, Header, Tabs & KPIs (Tự động ẩn hoàn toàn khi Curator vào Studio duyệt từ) ── */}
-      {(!isOovStudioActive || activeTab !== "oov") && (
+      {/* ── Outer Navigation, Header, Tabs & KPIs (Tự động ẩn hoàn toàn khi Curator vào Studio duyệt từ hoặc xem chi tiết bộ sưu tập) ── */}
+      {(!isOovStudioActive || activeTab !== "oov") && !isViewingCollectionDetail && (
         <>
           {/* ── Breadcrumb Navigation ── */}
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap pb-1">
@@ -257,6 +260,7 @@ function KnowledgeContent() {
             {activeTab === "dictionary" && (
               <DictionaryTabContent
                 onTotalEntriesChange={handleDictionaryTotalChange}
+                onViewingCollectionDetailChange={setIsViewingCollectionDetail}
               />
             )}
           </>
