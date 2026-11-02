@@ -220,10 +220,11 @@ export function VideoHeaderBanner({
           )}
 
           {/* Nút Đã kiểm định (Curator xác nhận toàn bộ thông tin phụ đề & học liệu đã đúng khi video đang xử lý).
-              Khi đã kiểm định, nút sẽ giữ nguyên trạng thái "Đã kiểm định" và bị khóa để không ấn lại thêm lần nữa. */}
+              Khi video đã chuyển sang trạng thái Reviewing, nút này ẩn đi và nhường chỗ cho nút "Duyệt xuất bản". */}
           {onMarkTranscriptReviewed &&
-            (video.isTranscriptReviewed ||
-              (video.status !== "reviewing" && video.status !== "approved" && video.status !== "archived")) && (
+            video.status !== "reviewing" &&
+            video.status !== "approved" &&
+            video.status !== "archived" && (
               <button
                 type="button"
                 onClick={video.isTranscriptReviewed ? undefined : onMarkTranscriptReviewed}

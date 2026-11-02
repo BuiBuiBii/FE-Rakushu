@@ -937,8 +937,12 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
-    if (video?.isTranscriptReviewed) {
-      showToast("🔒 Video đã được xác nhận kiểm định. Toàn bộ câu thoại đã được khóa chỉnh sửa!");
+    if (video?.status === "archived") {
+      showToast("🔒 Video đã lưu trữ. Không thể chỉnh sửa câu thoại!");
+      return;
+    }
+    if (video?.status === "processing" && video?.isTranscriptReviewed) {
+      showToast("🔒 Video đã được xác nhận kiểm định trong trạng thái Processing. Không thể chỉnh sửa câu thoại nữa!");
       return;
     }
     setStepEditingCue(cue);
@@ -1099,8 +1103,12 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleAddNewCue = () => {
-    if (video?.isTranscriptReviewed) {
-      showToast("🔒 Video đã được xác nhận kiểm định. Không thể thêm phân đoạn nữa!");
+    if (video?.status === "archived") {
+      showToast("🔒 Video đã lưu trữ. Không thể thêm phân đoạn nữa!");
+      return;
+    }
+    if (video?.status === "processing" && video?.isTranscriptReviewed) {
+      showToast("🔒 Video đã được xác nhận kiểm định trong trạng thái Processing. Không thể thêm phân đoạn nữa!");
       return;
     }
     setCreateInsertAfterId(undefined);
@@ -2084,10 +2092,17 @@ function CuratorStudioWorkspaceContent() {
 
             <button
               type="button"
-              disabled={video?.isTranscriptReviewed}
+              disabled={
+                video?.status === "archived" ||
+                (video?.status === "processing" && Boolean(video?.isTranscriptReviewed))
+              }
               onClick={() => {
-                if (video?.isTranscriptReviewed) {
-                  showToast("🔒 Video đã được kiểm định. Không thể chỉnh sửa câu nữa!");
+                if (video?.status === "archived") {
+                  showToast("🔒 Video đã lưu trữ. Không thể chỉnh sửa câu nữa!");
+                  return;
+                }
+                if (video?.status === "processing" && video?.isTranscriptReviewed) {
+                  showToast("🔒 Video đã được xác nhận kiểm định trong trạng thái Processing. Không thể chỉnh sửa câu nữa!");
                   return;
                 }
                 if (stepEditingCue) {
@@ -2099,13 +2114,20 @@ function CuratorStudioWorkspaceContent() {
                 }
               }}
               className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-                video?.isTranscriptReviewed
+                video?.status === "archived" ||
+                (video?.status === "processing" && Boolean(video?.isTranscriptReviewed))
                   ? "opacity-50 cursor-not-allowed text-slate-400"
                   : activeStudioTab === "edit-stepper"
                   ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30 cursor-pointer"
                   : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40 cursor-pointer"
               }`}
-              title={video?.isTranscriptReviewed ? "Đã kiểm định – Chức năng chỉnh sửa câu đã được khóa" : "Chỉnh sửa từng bước"}
+              title={
+                video?.status === "archived"
+                  ? "Video đã lưu trữ – Không thể chỉnh sửa"
+                  : video?.status === "processing" && video?.isTranscriptReviewed
+                  ? "Đã kiểm định trong Processing – Không thể chỉnh sửa câu"
+                  : "Chỉnh sửa từng bước"
+              }
             >
               <Edit3 className="w-3.5 h-3.5 text-[#5B8267]" />
               <span>Chỉnh sửa từng bước</span>
@@ -2150,7 +2172,7 @@ function CuratorStudioWorkspaceContent() {
                 approvedLearningUnitsCount={approvedLearningUnitsCount}
                 isReadOnly={video?.status === "archived"}
                 isProcessing={video?.status === "processing"}
-                isReviewed={Boolean(video?.isTranscriptReviewed)}
+                isReviewed={video?.status === "processing" && Boolean(video?.isTranscriptReviewed)}
                 videoStatus={video?.status}
                 onStartGenerateTranscript={handleStartGenerateTranscript}
                 onSeekTo={seekTo}
@@ -2168,8 +2190,12 @@ function CuratorStudioWorkspaceContent() {
                 onOpenPinOov={handleOpenPinOov}
                 onEditKuromojiCue={(cue, seq) => handleStartStepEdit(cue, seq)}
                 onInsertAfter={(cueId, seq) => {
-                  if (video?.isTranscriptReviewed) {
-                    showToast("🔒 Video đã được xác nhận kiểm định. Không thể thêm phân đoạn nữa!");
+                  if (video?.status === "archived") {
+                    showToast("🔒 Video đã lưu trữ. Không thể thêm phân đoạn nữa!");
+                    return;
+                  }
+                  if (video?.status === "processing" && video?.isTranscriptReviewed) {
+                    showToast("🔒 Video đã được xác nhận kiểm định trong trạng thái Processing. Không thể thêm phân đoạn nữa!");
                     return;
                   }
                   setCreateInsertAfterId(cueId);
@@ -2196,7 +2222,9 @@ function CuratorStudioWorkspaceContent() {
             </>
           ) : (
             /* ── Step-by-Step Editor (Workflow Stepper) without Popups ── */
-            stepEditingCue && !video?.isTranscriptReviewed ? (
+            stepEditingCue &&
+            video?.status !== "archived" &&
+            !(video?.status === "processing" && video?.isTranscriptReviewed) ? (
               <CueWorkflowStepper
                 videoId={videoId}
                 contentCategoryId={video?.contentCategoryId || video?.contentCategory?.id}

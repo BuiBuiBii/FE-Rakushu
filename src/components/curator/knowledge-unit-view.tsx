@@ -680,11 +680,11 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-[#0e161e] border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 <tr>
-                  <th className="py-3 px-4 min-w-[200px]">Từ vựng</th>
-                  <th className="py-3 px-4 min-w-[140px]">Cách đọc</th>
+                  <th className="py-3 px-4 w-[24%] min-w-[180px]">Từ vựng</th>
+                  <th className="py-3 px-4 w-[18%] min-w-[130px]">Cách đọc</th>
                   <th className="py-3 px-4 min-w-[240px]">Ý nghĩa</th>
                   <th className="py-3 px-4 w-28 text-center">Trình độ</th>
-                  <th className="py-3 px-4 w-32 text-right pr-4">Thao tác</th>
+                  <th className="py-3 px-4 w-28 text-right pr-4">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-sans">
@@ -695,7 +695,10 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                     item.proficiencyLevel
                   );
                   const itemMeanings = meaningsMap[item.id] || [];
-                  const primaryMeaning = itemMeanings[0]?.meaning;
+                  const primaryMeaning =
+                    itemMeanings[0]?.meaning ||
+                    itemMeanings[0]?.japaneseMeaning ||
+                    itemMeanings[0]?.description;
 
                   return (
                     <tr
@@ -1328,7 +1331,11 @@ function KnowledgeUnitDetailModal({
       .getKnowledgeMeanings({ knowledgeUnitId: unit.id })
       .then((data) => {
         if (isMounted) {
-          setMeanings(Array.isArray(data) ? [...data].sort((a, b) => a.sortOrder - b.sortOrder) : []);
+          setMeanings(
+            Array.isArray(data)
+              ? [...data].sort((a, b) => a.sortOrder - b.sortOrder)
+              : []
+          );
         }
       })
       .catch((err) => {
@@ -1349,23 +1356,34 @@ function KnowledgeUnitDetailModal({
     unit.proficiencyLevel ||
     proficiencyLevels.find((p) => p.id === unit.proficiencyLevelId);
 
+  const typeLabel =
+    unit.knowledgeType === "Terminology"
+      ? "Thuật ngữ"
+      : unit.knowledgeType === "Word"
+      ? "Từ vựng"
+      : unit.knowledgeType === "Grammar"
+      ? "Ngữ pháp"
+      : unit.knowledgeType === "Collocation"
+      ? "Cụm từ"
+      : unit.knowledgeType === "ProperNoun"
+      ? "Danh từ riêng"
+      : unit.knowledgeType;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div
-        className="w-full max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
+        className="w-full max-w-md sm:max-w-lg rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#111922]">
+        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-[#111922]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
               <BookOpen className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Chi tiết Đơn vị Tri thức
-              </h3>
-            </div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              Chi tiết Đơn vị Tri thức
+            </h3>
           </div>
           <button
             type="button"
@@ -1376,48 +1394,58 @@ function KnowledgeUnitDetailModal({
           </button>
         </div>
 
-        {/* Body */}
+        {/* Body: Tinh gọn, loại bỏ các khối nền lồng nhau thừa khoảng trắng */}
         <div className="p-5 space-y-4 overflow-y-auto text-xs">
           {/* Main Expression Box */}
-          <div className="p-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100/70 dark:from-[#0e161e] dark:to-[#131c24] border border-slate-200/80 dark:border-slate-800 space-y-2">
-            <div className="text-xs font-mono text-[#5B8267] dark:text-[#88be96]">
-              {unit.reading || "—"}
+          <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0e161e] space-y-2">
+            {unit.reading && (
+              <div className="text-xs font-mono font-medium text-[#5B8267] dark:text-[#88be96]">
+                {unit.reading}
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="text-2xl font-bold text-slate-900 dark:text-white tracking-wide">
+                {unit.expression || "(Không có biểu thức)"}
+              </div>
+              {unit.audioKey && (
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-mono border border-blue-500/20"
+                  title={`Audio Key: ${unit.audioKey}`}
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span className="truncate max-w-[120px]">{unit.audioKey}</span>
+                </span>
+              )}
             </div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-white tracking-wide">
-              {unit.expression || "(Không có biểu thức)"}
-            </div>
+
+            {/* Badges: Gọn gàng, phân loại chuẩn tiếng Việt */}
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-500/20">
-                {unit.knowledgeType}
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+                {typeLabel}
               </span>
               {prof && (
-                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                   {prof.code || prof.name}
                 </span>
               )}
-              <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                Nguồn: {unit.sourceType}
+              <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                Nguồn: {unit.sourceType === "Defined" ? "Tự định nghĩa" : unit.sourceType === "OovDetected" ? "Phát hiện OOV" : unit.sourceType}
               </span>
-              {unit.isActive ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                  <CheckCircle2 className="w-2.5 h-2.5" />
-                  <span>Hoạt động</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700">
-                  <XCircle className="w-2.5 h-2.5" />
-                  <span>Tạm ngưng</span>
+              {!unit.isActive && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                  Tạm ngưng
                 </span>
               )}
             </div>
           </div>
 
-          {/* Meanings Preview Box (GET /api/knowledge-meanings) */}
-          <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] space-y-2.5">
+          {/* Meanings Section */}
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                <Languages className="w-4 h-4 text-[#5B8267]" />
-                <span>Các tầng ý nghĩa (Meanings)</span>
+              <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200 text-xs">
+                <Languages className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Các tầng ý nghĩa</span>
                 <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-[#5B8267]/15 text-[#5B8267] font-bold">
                   {meanings.length}
                 </span>
@@ -1427,7 +1455,7 @@ function KnowledgeUnitDetailModal({
                 <button
                   type="button"
                   onClick={() => onOpenMeanings(unit)}
-                  className="text-[11px] font-semibold text-[#5B8267] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#5B8267] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>Mở trang quản lý</span>
                   <ArrowLeft className="w-3 h-3 rotate-180" />
@@ -1436,36 +1464,41 @@ function KnowledgeUnitDetailModal({
             </div>
 
             {isLoadingMeanings ? (
-              <div className="py-4 flex items-center justify-center gap-2 text-slate-400 text-xs">
+              <div className="py-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2 text-slate-400 text-xs">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5B8267]" />
-                <span>Đang tải ý nghĩa ...</span>
+                <span>Đang tải ý nghĩa...</span>
               </div>
             ) : meanings.length === 0 ? (
-              <div className="py-3 text-center text-slate-400 text-[11px]">
-                Chưa có tầng ý nghĩa nào được định nghĩa cho từ vựng này.
+              <div className="py-3 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-400 text-xs">
+                Chưa có tầng ý nghĩa nào được định nghĩa cho từ này.
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
                 {meanings.map((m) => (
                   <div
                     key={m.id}
-                    className="p-2.5 rounded-lg border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-[#151f28] space-y-1"
+                    className="p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#111922] shadow-2xs space-y-1.5"
                   >
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span className="font-mono font-bold text-[#5B8267]">
-                        #{m.sortOrder}
-                      </span>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#5B8267]/10 text-[#5B8267]">
+                          #{m.sortOrder}
+                        </span>
+                        <span className="font-bold text-xs text-slate-900 dark:text-white">
+                          {m.meaning || "(Chưa có nội dung ý nghĩa)"}
+                        </span>
+                      </div>
                       {m.japaneseMeaning && (
-                        <span className="text-amber-700 dark:text-amber-300 font-sans truncate max-w-[200px]" title={m.japaneseMeaning}>
+                        <span
+                          className="text-[11px] text-amber-700 dark:text-amber-300 font-sans font-medium shrink-0"
+                          title={m.japaneseMeaning}
+                        >
                           {m.japaneseMeaning}
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                      {m.meaning || "(Không có nội dung ý nghĩa)"}
-                    </div>
                     {m.description && (
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 pl-6">
                         {m.description}
                       </div>
                     )}
@@ -1475,27 +1508,27 @@ function KnowledgeUnitDetailModal({
             )}
           </div>
 
-          {/* Metadata Grid */}
-          <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0e161e] space-y-2">
-            {unit.audioKey && (
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400 font-medium">Khóa âm thanh:</span>
-                <span className="font-mono text-[11px] text-blue-600 dark:text-blue-400">{unit.audioKey}</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400 font-medium">Ngày tạo:</span>
-              <span className="text-slate-600 dark:text-slate-300">{new Date(unit.createdAt).toLocaleString("vi-VN")}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400 font-medium">Cập nhật lần cuối:</span>
-              <span className="text-slate-600 dark:text-slate-300">{new Date(unit.updatedAt).toLocaleString("vi-VN")}</span>
-            </div>
+          {/* Dòng metadata súc tích, không tốn 1 box riêng to đùng */}
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 flex-wrap gap-1">
+            <span>
+              Tạo: {new Date(unit.createdAt).toLocaleDateString("vi-VN")}{" "}
+              {new Date(unit.createdAt).toLocaleTimeString("vi-VN", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+            <span>
+              Cập nhật: {new Date(unit.updatedAt).toLocaleDateString("vi-VN")}{" "}
+              {new Date(unit.updatedAt).toLocaleTimeString("vi-VN", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-[#111922] flex items-center justify-between">
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-[#111922] flex items-center justify-between">
           <div>
             {onDelete && (
               <button
