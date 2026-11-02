@@ -10,16 +10,21 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { AdminSubscriptionTier } from "@/types/admin-subscription";
+import {
+  AdminSubscriptionTier,
+  PackageDistributionItem,
+  TopSpendingUser,
+} from "@/types/admin-subscription";
 import {
   INITIAL_SUBSCRIPTION_TIERS,
   calculateSubscriptionStats,
-  MOCK_PACKAGE_DISTRIBUTION,
-  MOCK_TOP_SPENDING_USERS,
 } from "@/services/admin-subscription-data";
 import { planApi } from "@/api/plan.api";
 import { featureApi } from "@/api/feature.api";
 import { subscriptionApi } from "@/api/subscription.api";
+import { paymentApi } from "@/api/payment.api";
+import { AdminPaymentItem } from "@/types/payment";
+import { SubscriptionItem } from "@/types/subscription-api";
 import {
   PlanItem,
   PlanEntitlement,
@@ -110,6 +115,10 @@ export default function AdminSubscriptionsPage() {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
+  const [subscriptionsList, setSubscriptionsList] = useState<SubscriptionItem[]>([]);
+  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState<boolean>(true);
+
   const fetchPlans = async () => {
     try {
       setIsLoading(true);
@@ -136,22 +145,178 @@ export default function AdminSubscriptionsPage() {
     }
   };
 
-  const fetchSubscriptionsCount = async () => {
+  const fetchAnalyticsData = async () => {
+    setIsLoadingAnalytics(true);
     try {
-      const res = await subscriptionApi.getAllSubscriptions({ pageNumber: 1, pageSize: 1 });
-      if (typeof res?.totalCount === "number") {
-        setSubscriptionsCount(res.totalCount);
+      const [paymentsRes, subsRes] = await Promise.allSettled([
+        paymentApi.getAllPayments({ pageSize: 100 }),
+        subscriptionApi.getAllSubscriptions({ pageSize: 100 }),
+      ]);
+      if (paymentsRes.status === "fulfilled") {
+        setPayments(paymentsRes.value?.items || []);
+      }
+      if (subsRes.status === "fulfilled") {
+        const items = subsRes.value?.items || [];
+        setSubscriptionsList(items);
+        if (typeof subsRes.value?.totalCount === "number") {
+          setSubscriptionsCount(subsRes.value.totalCount);
+        }
       }
     } catch (err) {
-      // Non-blocking
+      console.warn("Could not load real payments & subscriptions for analytics:", err);
+    } finally {
+      setIsLoadingAnalytics(false);
     }
   };
 
   useEffect(() => {
     fetchPlans();
     fetchFeatures();
-    fetchSubscriptionsCount();
+    fetchAnalyticsData();
   }, []);
+
+  // Compute Real Package Distribution
+  const packageDistribution: PackageDistributionItem[] = useMemo(() => {
+    if (tiers.length === 0) return [];
+
+    const TIER_COLORS = [
+      "#5B8267",
+      "#3B82F6",
+      "#F59E0B",
+      "#8B5CF6",
+      "#EC4899",
+      "#10B981",
+      "#64748B",
+    ];
+
+    const isSuccessful = (s?: string) => {
+      const st = (s || "").toLowerCase();
+      return st === "completed" || st === "paid" || st === "success" || st === "successful";
+    };
+
+    const counts = tiers.map((tier, idx) => {
+      // 1. Check subscriptions matching this tier
+      const subsForTier = subscriptionsList.filter(
+        (s) =>
+          s.plan?.id === tier.id ||
+          (s.plan?.code && s.plan.code.toLowerCase() === tier.code?.toLowerCase())
+      );
+      const activeSubs = subsForTier.filter(
+        (s) => (s.status || "").toLowerCase() === "active"
+      ).length;
+
+      // 2. Check successful payments matching this tier
+      const paymentsForTier = payments.filter(
+        (p) =>
+          isSuccessful(p.status) &&
+          (p.planId === tier.id ||
+            p.plan?.id === tier.id ||
+            (p.plan?.code && p.plan.code.toLowerCase() === tier.code?.toLowerCase()))
+      ).length;
+
+      const count = activeSubs > 0 ? activeSubs : paymentsForTier;
+
+      return {
+        tierId: tier.id,
+        name: tier.name || tier.code || "Gói học",
+        count,
+        color: TIER_COLORS[idx % TIER_COLORS.length],
+      };
+    });
+
+    const total = counts.reduce((acc, c) => acc + c.count, 0);
+
+    return counts.map((c) => ({
+      ...c,
+      percentage: total > 0 ? Math.round((c.count / total) * 100) : 0,
+    }));
+  }, [tiers, subscriptionsList, payments]);
+
+  // Compute Real Top Spenders
+  const topSpendingUsers: TopSpendingUser[] = useMemo(() => {
+    const isSuccessful = (s?: string) => {
+      const st = (s || "").toLowerCase();
+      return st === "completed" || st === "paid" || st === "success" || st === "successful";
+    };
+
+    const successfulPayments = payments.filter((p) => isSuccessful(p.status));
+
+    if (successfulPayments.length === 0) {
+      return [];
+    }
+
+    const userMap = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        email: string;
+        avatar?: string;
+        tierName: string;
+        tierBadge?: string;
+        totalSpent: number;
+        ordersCount: number;
+        lastPurchaseDate: string;
+        billingCycle?: string;
+      }
+    >();
+
+    successfulPayments.forEach((p) => {
+      const key = p.user?.id || p.user?.email || p.id;
+      const amount = p.amount || 0;
+      const planName = p.plan?.name || p.plan?.code || "Gói học";
+      const cycle =
+        (p.plan?.billingCycle || "").toLowerCase() === "yearly"
+          ? "Gói 1 năm"
+          : "Gói 1 tháng";
+
+      const existing = userMap.get(key);
+      if (existing) {
+        existing.totalSpent += amount;
+        existing.ordersCount += 1;
+        if (
+          p.createdAt &&
+          (!existing.lastPurchaseDate ||
+            new Date(p.createdAt) > new Date(existing.lastPurchaseDate))
+        ) {
+          existing.lastPurchaseDate = p.createdAt;
+          existing.tierName = planName;
+        }
+      } else {
+        userMap.set(key, {
+          id: p.user?.id || p.id,
+          name: p.user?.fullName || p.user?.email?.split("@")[0] || "Học viên",
+          email: p.user?.email || "",
+          tierName: planName,
+          totalSpent: amount,
+          ordersCount: 1,
+          lastPurchaseDate: p.createdAt || "",
+          billingCycle: cycle,
+        });
+      }
+    });
+
+    return Array.from(userMap.values())
+      .sort((a, b) => b.totalSpent - a.totalSpent)
+      .slice(0, 5)
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        tierName: u.tierName,
+        billingDuration:
+          u.ordersCount > 1
+            ? `${u.ordersCount} lần đăng ký`
+            : u.billingCycle || "1 lần",
+        totalSpent: u.totalSpent,
+        formattedTotalSpent:
+          new Intl.NumberFormat("vi-VN").format(u.totalSpent) + " ₫",
+        ordersCount: u.ordersCount,
+        lastPurchaseDate: u.lastPurchaseDate
+          ? new Date(u.lastPurchaseDate).toLocaleDateString("vi-VN")
+          : "",
+      }));
+  }, [payments]);
 
   // Live stats
   const stats = useMemo(() => calculateSubscriptionStats(tiers), [tiers]);
@@ -660,8 +825,14 @@ export default function AdminSubscriptionsPage() {
 
             {/* Right Column: Circle Graph (Package Distribution) & Top Spenders */}
             <div className="xl:col-span-5 2xl:col-span-4 space-y-5">
-              <PackageDistributionChart distribution={MOCK_PACKAGE_DISTRIBUTION} />
-              <TopSpendersCard users={MOCK_TOP_SPENDING_USERS} />
+              <PackageDistributionChart
+                distribution={packageDistribution}
+                isLoading={isLoadingAnalytics}
+              />
+              <TopSpendersCard
+                users={topSpendingUsers}
+                isLoading={isLoadingAnalytics}
+              />
             </div>
           </div>
 

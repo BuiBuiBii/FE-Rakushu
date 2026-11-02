@@ -4,19 +4,29 @@ import React from "react";
 import { MoreHorizontal, ArrowUpRight } from "lucide-react";
 import { MOCK_GROWTH_GAUGE } from "@/services/admin-analytics-data";
 
-export function GrowthGaugeCard() {
-  const {
-    percentage,
-    label,
-    totalSales,
-    salesChange,
-    totalRevenue,
-    revenueChange,
-  } = MOCK_GROWTH_GAUGE;
+export interface GrowthGaugeCardProps {
+  percentage?: number;
+  label?: string;
+  totalSales?: string | number;
+  salesChange?: string;
+  totalRevenue?: string;
+  revenueChange?: string;
+  isLoading?: boolean;
+}
 
+export function GrowthGaugeCard({
+  percentage = MOCK_GROWTH_GAUGE.percentage,
+  label = MOCK_GROWTH_GAUGE.label,
+  totalSales = MOCK_GROWTH_GAUGE.totalSales,
+  salesChange = MOCK_GROWTH_GAUGE.salesChange,
+  totalRevenue = MOCK_GROWTH_GAUGE.totalRevenue,
+  revenueChange = MOCK_GROWTH_GAUGE.revenueChange,
+  isLoading = false,
+}: GrowthGaugeCardProps) {
   // Segmented semi-circle arc math
+  const safePercentage = Math.min(100, Math.max(0, percentage));
   const totalTicks = 22;
-  const activeCount = Math.round((percentage / 100) * totalTicks);
+  const activeCount = Math.round((safePercentage / 100) * totalTicks);
 
   const cx = 140;
   const cy = 135;
@@ -100,9 +110,13 @@ export function GrowthGaugeCard() {
 
         {/* Center Percentage & Label */}
         <div className="absolute bottom-1 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            {percentage}%
-          </span>
+          {isLoading ? (
+            <div className="h-9 w-20 bg-slate-200 dark:bg-slate-700 rounded-xl animate-pulse" />
+          ) : (
+            <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+              {percentage}%
+            </span>
+          )}
           <span className="text-xs text-slate-400 dark:text-slate-500 font-medium mt-0.5">
             {label}
           </span>
@@ -117,9 +131,13 @@ export function GrowthGaugeCard() {
             Lượt đăng ký
           </span>
           <div className="flex items-center justify-between mt-1.5">
-            <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-              {totalSales}
-            </span>
+            {isLoading ? (
+              <div className="h-6 w-16 bg-slate-200 dark:bg-slate-700 rounded animate-pulse" />
+            ) : (
+              <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                {totalSales}
+              </span>
+            )}
             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
               {salesChange}
               <ArrowUpRight className="w-2.5 h-2.5" />
@@ -133,9 +151,13 @@ export function GrowthGaugeCard() {
             Tổng doanh thu
           </span>
           <div className="flex items-center justify-between mt-1.5">
-            <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-              {totalRevenue}
-            </span>
+            {isLoading ? (
+              <div className="h-6 w-20 bg-slate-200 dark:bg-slate-700 rounded animate-pulse" />
+            ) : (
+              <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                {totalRevenue}
+              </span>
+            )}
             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white dark:bg-slate-700">
               {revenueChange}
               <ArrowUpRight className="w-2.5 h-2.5" />

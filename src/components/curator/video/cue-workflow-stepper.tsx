@@ -18,6 +18,7 @@ import {
   X,
   Plus,
   ArrowRight,
+  ArrowUpDown,
   Info,
   Trash2,
   Layers,
@@ -810,6 +811,90 @@ export function CueWorkflowStepper({
   }, [startTime, endTime, cueOverlapError]);
 
   // ── Step 1 Helpers ────────────────────────────────────────────────────────
+  const currentIndexInAll = useMemo(() => {
+    if (!allCues || allCues.length === 0) return -1;
+    return allCues.findIndex((c) => c.id === cue.id);
+  }, [allCues, cue.id]);
+
+  const prevCue = useMemo(() => {
+    if (!allCues || currentIndexInAll <= 0) return null;
+    return allCues[currentIndexInAll - 1];
+  }, [allCues, currentIndexInAll]);
+
+  const nextCue = useMemo(() => {
+    if (!allCues || currentIndexInAll < 0 || currentIndexInAll >= allCues.length - 1) return null;
+    return allCues[currentIndexInAll + 1];
+  }, [allCues, currentIndexInAll]);
+
+  const otherCues = useMemo(() => {
+    if (!allCues) return [];
+    return allCues
+      .map((c, index) => ({ cue: c, index: index + 1 }))
+      .filter((item) => item.cue.id !== cue.id);
+  }, [allCues, cue.id]);
+
+  const [selectedTargetCueId, setSelectedTargetCueId] = useState<string>("");
+  const [placementFeedback, setPlacementFeedback] = useState<string | null>(null);
+
+  const projectedIndex = useMemo(() => {
+    if (!allCues || allCues.length === 0) return cueIndex;
+    const others = allCues.filter((c) => c.id !== cue.id);
+    const beforeCount = others.filter((c) => c.startTime <= startTime).length;
+    return beforeCount + 1;
+  }, [allCues, cue.id, cueIndex, startTime]);
+
+  useEffect(() => {
+    if (!selectedTargetCueId && otherCues.length > 0) {
+      if (prevCue) setSelectedTargetCueId(prevCue.id);
+      else if (nextCue) setSelectedTargetCueId(nextCue.id);
+      else setSelectedTargetCueId(otherCues[0].cue.id);
+    }
+  }, [otherCues, prevCue, nextCue, selectedTargetCueId]);
+
+  const selectedTargetItem = useMemo(() => {
+    return otherCues.find((item) => item.cue.id === selectedTargetCueId) || null;
+  }, [otherCues, selectedTargetCueId]);
+
+  const handlePlaceBefore = (target: SubtitleCue, targetIdx?: number) => {
+    const curDuration = Math.max(0.5, endTime - startTime);
+    const newEnd = parseFloat(target.startTime.toFixed(2));
+    const newStart = parseFloat(Math.max(0, newEnd - curDuration).toFixed(2));
+    setStartTime(newStart);
+    setEndTime(newEnd);
+    setStartTimeStr(formatSecondsToXX(newStart));
+    setEndTimeStr(formatSecondsToXX(newEnd));
+    const label = targetIdx ? `#${targetIdx}` : target.japaneseText ? `"${target.japaneseText.slice(0, 15)}..."` : "";
+    const others = (allCues || []).filter((c) => c.id !== cue.id);
+    const newPos = others.filter((c) => c.startTime <= newStart).length + 1;
+    setPlacementFeedback(`Đã căn chỉnh đứng TRƯỚC câu ${label} (${formatSecondsToXX(newStart)} - ${formatSecondsToXX(newEnd)}). Sau khi lưu sẽ dời về vị trí #${newPos}.`);
+    onSeekTo(newStart);
+  };
+
+  const handlePlaceAfter = (target: SubtitleCue, targetIdx?: number) => {
+    const curDuration = Math.max(0.5, endTime - startTime);
+    const newStart = parseFloat(target.endTime.toFixed(2));
+    const newEnd = parseFloat((newStart + curDuration).toFixed(2));
+    setStartTime(newStart);
+    setEndTime(newEnd);
+    setStartTimeStr(formatSecondsToXX(newStart));
+    setEndTimeStr(formatSecondsToXX(newEnd));
+    const label = targetIdx ? `#${targetIdx}` : target.japaneseText ? `"${target.japaneseText.slice(0, 15)}..."` : "";
+    const others = (allCues || []).filter((c) => c.id !== cue.id);
+    const newPos = others.filter((c) => c.startTime <= newStart).length + 1;
+    setPlacementFeedback(`Đã căn chỉnh đứng SAU câu ${label} (${formatSecondsToXX(newStart)} - ${formatSecondsToXX(newEnd)}). Sau khi lưu sẽ dời về vị trí #${newPos}.`);
+    onSeekTo(newStart);
+  };
+
+  const handleApplyPlaceBeforeSelected = () => {
+    if (!selectedTargetItem) return;
+    handlePlaceBefore(selectedTargetItem.cue, selectedTargetItem.index);
+  };
+
+  const handleApplyPlaceAfterSelected = () => {
+    if (!selectedTargetItem) return;
+    handlePlaceAfter(selectedTargetItem.cue, selectedTargetItem.index);
+  };
+
   const handleSeekCue = () => {
     onSeekTo(startTime);
   };
@@ -1218,14 +1303,19 @@ export function CueWorkflowStepper({
       <div className="p-3.5 sm:p-4 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#16202a] flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] font-bold text-xs flex items-center justify-center shrink-0 border border-[#5B8267]/25">
-            #{cueIndex}
+            #{projectedIndex !== cueIndex ? projectedIndex : cueIndex}
           </span>
           <div className="truncate">
-            <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white truncate flex items-center gap-2">
+            <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white truncate flex items-center gap-2 flex-wrap">
               <span>Biên tập phân đoạn</span>
               <span className="text-[11px] font-normal text-slate-400">
-                ({cueIndex}/{totalCues})
+                ({projectedIndex !== cueIndex ? projectedIndex : cueIndex}/{totalCues})
               </span>
+              {projectedIndex !== cueIndex && (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                  Dời từ #{cueIndex} ➔ #{projectedIndex}
+                </span>
+              )}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
               {formatSecondsToTimestamp(startTime)} → {formatSecondsToTimestamp(endTime)} ({durationSec.toFixed(2)}s)
@@ -1401,6 +1491,126 @@ export function CueWorkflowStepper({
                   ⏱ Lấy mốc video hiện tại ({formatSecondsToXX(currentVideoTime)})
                 </button>
               </div>
+            </div>
+
+            {/* ── Căn chỉnh vị trí: Đứng trước / Đứng sau câu khác ── */}
+            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#16202a] space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <ArrowUpDown className="w-3.5 h-3.5 text-[#5B8267]" />
+                  <span>Căn chỉnh vị trí đứng trước / đứng sau câu khác</span>
+                </div>
+                <span className="text-[11px] text-slate-400">
+                  Tự động căn mốc và giữ nguyên độ dài câu ({durationSec.toFixed(2)}s)
+                </span>
+              </div>
+
+              {/* 1. Nút nhanh cho câu liền trước & câu liền sau */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {/* Nút đứng sau câu liền trước */}
+                <button
+                  type="button"
+                  disabled={!prevCue}
+                  onClick={() => prevCue && handlePlaceAfter(prevCue, currentIndexInAll)}
+                  className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-[#101720] hover:bg-[#5B8267]/10 hover:border-[#5B8267]/40 text-slate-700 dark:text-slate-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-xs text-left cursor-pointer"
+                  title={prevCue ? `Đặt câu này bắt đầu ngay sau câu #${currentIndexInAll} (${formatSecondsToXX(prevCue.endTime)})` : "Không có câu đứng trước"}
+                >
+                  <div className="min-w-0 pr-1 truncate">
+                    <span className="font-semibold block truncate">
+                      ⬅ Đứng sau câu trước #{currentIndexInAll > 0 ? currentIndexInAll : ""}
+                    </span>
+                    {prevCue ? (
+                      <span className="text-[10px] text-slate-400 font-mono block truncate">
+                        Kết thúc lúc {formatSecondsToXX(prevCue.endTime)} · {prevCue.japaneseText?.slice(0, 15)}...
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 block truncate">Là câu đầu tiên</span>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-bold text-[#5B8267] shrink-0">Áp dụng</span>
+                </button>
+
+                {/* Nút đứng trước câu liền sau */}
+                <button
+                  type="button"
+                  disabled={!nextCue}
+                  onClick={() => nextCue && handlePlaceBefore(nextCue, currentIndexInAll + 2)}
+                  className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-[#101720] hover:bg-[#5B8267]/10 hover:border-[#5B8267]/40 text-slate-700 dark:text-slate-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-xs text-left cursor-pointer"
+                  title={nextCue ? `Đặt câu này kết thúc ngay trước câu #${currentIndexInAll + 2} (${formatSecondsToXX(nextCue.startTime)})` : "Không có câu đứng sau"}
+                >
+                  <div className="min-w-0 pr-1 truncate">
+                    <span className="font-semibold block truncate">
+                      Đứng trước câu sau #{currentIndexInAll >= 0 ? currentIndexInAll + 2 : ""} ➡
+                    </span>
+                    {nextCue ? (
+                      <span className="text-[10px] text-slate-400 font-mono block truncate">
+                        Bắt đầu lúc {formatSecondsToXX(nextCue.startTime)} · {nextCue.japaneseText?.slice(0, 15)}...
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 block truncate">Là câu cuối cùng</span>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-bold text-[#5B8267] shrink-0">Áp dụng</span>
+                </button>
+              </div>
+
+              {/* 2. Chọn câu bất kỳ trong toàn bộ danh sách */}
+              {otherCues.length > 0 && (
+                <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 space-y-2">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
+                    Hoặc chọn câu bất kỳ trong video:
+                  </label>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <select
+                      value={selectedTargetCueId}
+                      onChange={(e) => setSelectedTargetCueId(e.target.value)}
+                      className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
+                    >
+                      {otherCues.map((item) => (
+                        <option key={item.cue.id} value={item.cue.id}>
+                          #{item.index} [{formatSecondsToXX(item.cue.startTime)} - {formatSecondsToXX(item.cue.endTime)}] {item.cue.japaneseText?.slice(0, 25) || "Câu thoại"}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleApplyPlaceBeforeSelected}
+                        disabled={!selectedTargetItem}
+                        className="px-3 py-2 rounded-lg text-xs font-semibold border border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                        title={selectedTargetItem ? `Đặt câu hiện tại kết thúc lúc ${formatSecondsToXX(selectedTargetItem.cue.startTime)} (ngay trước câu #${selectedTargetItem.index})` : undefined}
+                      >
+                        ⇤ Đứng trước
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleApplyPlaceAfterSelected}
+                        disabled={!selectedTargetItem}
+                        className="px-3 py-2 rounded-lg text-xs font-semibold border border-[#5B8267]/30 bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
+                        title={selectedTargetItem ? `Đặt câu hiện tại bắt đầu lúc ${formatSecondsToXX(selectedTargetItem.cue.endTime)} (ngay sau câu #${selectedTargetItem.index})` : undefined}
+                      >
+                        Đứng sau ⇥
+                      </button>
+                    </div>
+                  </div>
+
+                  {placementFeedback && (
+                    <div className="p-2.5 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] text-[11px] font-medium flex items-center justify-between gap-1.5 animate-in fade-in">
+                      <span>✓ {placementFeedback}</span>
+                      <button
+                        type="button"
+                        onClick={() => onSeekTo(startTime)}
+                        className="underline text-[10px] font-bold hover:text-[#4a6b54] cursor-pointer"
+                      >
+                        ▶ Phát thử
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Validation warning: Start >= End */}

@@ -2,12 +2,13 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Flag } from "lucide-react";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 import { cn } from "@/lib/utils";
 import { videoApi, speakerApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
@@ -38,6 +39,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     segmentId: string;
     learningUnitId: string;
   } | null>(null);
+  const [isVideoReportOpen, setIsVideoReportOpen] = useState<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -385,18 +387,31 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   return (
     <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] text-[#0f172a] select-none">
       <div className="w-full max-w-7xl xl:max-w-[1560px] mx-auto flex flex-col h-full min-h-0">
-        {/* 1. Top Row: Back Navigation & Video Title */}
-        <div className="flex items-center gap-3 mb-2 py-1 flex-shrink-0 z-10">
-          <Link
-            href="/video_library"
-            className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-200 text-gray-700 transition-colors flex-shrink-0"
-            title="Quay lại Kho video"
+        {/* 1. Top Row: Back Navigation, Video Title & Flag Report Button */}
+        <div className="flex items-center justify-between gap-3 mb-2 py-1 flex-shrink-0 z-10">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              href="/video_library"
+              className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-200 text-gray-700 transition-colors flex-shrink-0"
+              title="Quay lại Kho video"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <h1 className="text-sm font-semibold text-gray-900 truncate leading-tight">
+              {video.title}
+            </h1>
+          </div>
+
+          {/* Biểu tượng cây cờ ở ngoài video: Báo cáo video / phụ đề */}
+          <button
+            type="button"
+            onClick={() => setIsVideoReportOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-slate-200 dark:border-slate-800 transition-all cursor-pointer shadow-2xs shrink-0"
+            title="Báo cáo sự cố hoặc lỗi nội dung video"
           >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <h1 className="text-sm font-semibold text-gray-900 truncate leading-tight">
-            {video.title}
-          </h1>
+            <Flag className="w-3.5 h-3.5 text-rose-500" />
+            <span className="hidden sm:inline">Báo cáo</span>
+          </button>
         </div>
 
         {/* 2. Split Layout (7:5 Grid Ratio like Curator side): Player & Subtitles (7 Cols) vs Contextual Learning Panel (5 Cols) */}
@@ -430,6 +445,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               videoRef={videoRef}
               showTranslation={showTranslation}
               onToggleTranslation={() => setShowTranslation((prev) => !prev)}
+              onReportVideo={() => setIsVideoReportOpen(true)}
             />
 
             {/* Interactive Furigana Subtitle Area Below Player */}
@@ -511,6 +527,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           learningUnitId={viewingLearningUnit.learningUnitId}
         />
       )}
+
+      {/* 5. Pop-up Báo cáo Video & Phụ đề từ biểu tượng cây cờ ở ngoài video */}
+      <LearnerReportModal
+        isOpen={isVideoReportOpen}
+        onClose={() => setIsVideoReportOpen(false)}
+        targetType="video"
+        videoId={params.videoId}
+        videoTitle={video.title}
+        currentTime={currentTime}
+        timestampStr={formatTime(currentTime)}
+      />
     </div>
   );
 }

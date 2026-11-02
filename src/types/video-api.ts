@@ -32,6 +32,9 @@ export interface VideoLearner {
   id: string;
   fullName: string;
   email: string;
+  level?: string | { id?: string; code?: string; name?: string };
+  proficiency?: string;
+  currentLevel?: string;
 }
 
 export interface VideoMediaAsset {

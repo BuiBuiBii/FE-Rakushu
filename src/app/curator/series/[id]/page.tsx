@@ -16,6 +16,8 @@ import {
   CheckCircle2,
   Clock,
   ChevronRight,
+  ChevronLeft,
+  ChevronDown,
   ExternalLink,
   Play,
   Upload,
@@ -40,6 +42,32 @@ import {
 } from "@/types/series";
 import { LearnerVideoItem } from "@/types/video-api";
 import { cn } from "@/lib/utils";
+
+function formatEpisodeDuration(duration?: string | number): string {
+  if (!duration) return "24m";
+  const str = String(duration).trim();
+  if (str.includes("m") || str.includes("s") || str.includes("phút")) return str;
+  const parts = str.split(":");
+  if (parts.length === 3) {
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    if (h > 0) return `${h * 60 + m}m`;
+    return `${m}m`;
+  }
+  if (parts.length === 2) {
+    const m = parseInt(parts[0], 10);
+    const s = parseInt(parts[1], 10);
+    if (m > 0) return `${m}m`;
+    return `${s}s`;
+  }
+  const num = Number(str);
+  if (!isNaN(num) && num > 0) {
+    const m = Math.floor(num / 60);
+    if (m > 0) return `${m}m`;
+    return `${num}s`;
+  }
+  return str;
+}
 
 export default function CuratorSeriesDetailPage() {
   const [isMounted, setIsMounted] = useState<boolean>(false);
@@ -204,6 +232,22 @@ export default function CuratorSeriesDetailPage() {
     setIsEditModalOpen(true);
   };
 
+  // Chọn tệp ảnh bìa từ máy tính
+  const handleThumbnailFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setFormError("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP).");
+      return;
+    }
+
+    setSelectedThumbnailFile(file);
+    const localUrl = URL.createObjectURL(file);
+    setThumbnailPreviewUrl(localUrl);
+    setFormError(null);
+  };
+
   // Submit cập nhật series
   const handleSaveSeries = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -351,6 +395,40 @@ export default function CuratorSeriesDetailPage() {
     );
   }, [videos, searchVideoQuery]);
 
+  // Episodes carousel scrolling logic
+  const episodesCarouselRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const checkCarouselScroll = useCallback(() => {
+    const el = episodesCarouselRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 10);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 10);
+  }, []);
+
+  const handleScrollEpisodes = (direction: "left" | "right") => {
+    const el = episodesCarouselRef.current;
+    if (!el) return;
+    const scrollAmount = Math.max(el.clientWidth * 0.75, 340);
+    el.scrollBy({
+      left: direction === "left" ? -scrollAmount : scrollAmount,
+      behavior: "smooth",
+    });
+  };
+
+  useEffect(() => {
+    const el = episodesCarouselRef.current;
+    if (!el) return;
+    checkCarouselScroll();
+    el.addEventListener("scroll", checkCarouselScroll, { passive: true });
+    window.addEventListener("resize", checkCarouselScroll);
+    return () => {
+      el.removeEventListener("scroll", checkCarouselScroll);
+      window.removeEventListener("resize", checkCarouselScroll);
+    };
+  }, [checkCarouselScroll, filteredVideos]);
+
   if (isLoading) {
     return (
       <div className="space-y-6 pb-20 animate-pulse">
@@ -386,9 +464,27 @@ export default function CuratorSeriesDetailPage() {
     (series.thumbnailKey.startsWith("http://") ||
       series.thumbnailKey.startsWith("https://") ||
       series.thumbnailKey.startsWith("blob:") ||
-      series.thumbnailKey.startsWith("data:"))
+      series.thumbnailKey.startsWith("data:") ||
+      series.thumbnailKey.startsWith("/"))
       ? series.thumbnailKey
-      : "";
+      : series.thumbnailKey || "";
+
+  const firstVideoThumb = (() => {
+    const v = videos[0];
+    if (!v) return "";
+    const thumbnailAsset = v.mediaAssets?.find((m) =>
+      m.mediaType?.toLowerCase().includes("thumbnail")
+    )?.storageKey;
+    return (
+      thumbnailAsset ||
+      (v as any).storageKeyOfThumbnail ||
+      (v as any).thumbnailUrl ||
+      (v as any).thumbnailKey ||
+      ""
+    );
+  })();
+
+  const bannerImage = thumbSrc || firstVideoThumb || "";
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
@@ -470,78 +566,90 @@ export default function CuratorSeriesDetailPage() {
         </div>
       </div>
 
-      {/* ── 2. Series Hero Banner ── */}
-      <div className="p-6 rounded-3xl border border-slate-200/90 dark:border-slate-800/80 bg-gradient-to-r from-white via-white to-[#5B8267]/5 dark:from-[#151f28] dark:via-[#151f28] dark:to-[#5B8267]/10 shadow-xs">
-        <div className="flex flex-col md:flex-row gap-6 items-start md:items-center">
-          {/* Thumbnail */}
-          <div className="w-full md:w-56 aspect-video rounded-2xl bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden shrink-0 relative flex items-center justify-center shadow-sm">
-            {thumbSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={thumbSrc}
-                alt={series.name}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <FolderKanban className="w-12 h-12 text-[#5B8267]" />
-            )}
-            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900/80 text-white backdrop-blur-xs font-mono">
-              #{series.displayOrder ?? 0}
+      {/* ── 2. Series Hero Banner (Cinematic Netflix-Style) ── */}
+      <div className="relative w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-800/80 bg-slate-950 min-h-[340px] sm:min-h-[400px] md:min-h-[450px] flex flex-col justify-end">
+        {/* Background image */}
+        {bannerImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={bannerImage}
+            alt={series.name}
+            className="absolute inset-0 w-full h-full object-cover object-center select-none"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-tr from-slate-950 via-slate-900 to-[#1b2b23] flex items-center justify-center">
+            <FolderKanban className="w-24 h-24 text-white/10" />
+          </div>
+        )}
+
+        {/* Ambient Overlay Gradients for optimal readability */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/50 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+
+        {/* Top-right order badge */}
+        <div className="absolute top-4 right-4 z-10">
+          <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-black/60 text-white/90 backdrop-blur-md border border-white/10 shadow-sm">
+            #{series.displayOrder ?? 0}
+          </span>
+        </div>
+
+        {/* Bottom-left Content: Series Name & Metadata (No finish sign-up button) */}
+        <div className="relative z-10 p-6 sm:p-8 md:p-10 max-w-3xl space-y-3">
+          {/* Badges */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={cn(
+                "px-2.5 py-0.5 rounded-full text-xs font-bold backdrop-blur-md shadow-xs",
+                series.isActive
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                  : "bg-slate-800/80 text-slate-300 border border-slate-700/80"
+              )}
+            >
+              {series.isActive ? "● Đang hoạt động" : "Tạm ẩn"}
+            </span>
+
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium text-slate-300 bg-black/40 backdrop-blur-md border border-white/10">
+              {videos.length} video
+            </span>
+
+            <span className="font-mono text-xs text-slate-400 bg-black/40 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/10">
+              slug: {series.slug}
             </span>
           </div>
 
-          {/* Details */}
-          <div className="flex-1 space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className={cn(
-                  "px-2.5 py-0.5 rounded-md text-xs font-bold",
-                  series.isActive
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700"
-                )}
-              >
-                {series.isActive ? "● Đang hoạt động" : "Tạm ẩn"}
-              </span>
-              <span className="font-mono text-xs text-slate-500 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                slug: {series.slug}
-              </span>
-              <span className="text-xs text-slate-400 font-mono">
-                ID: {series.id}
-              </span>
-            </div>
+          {/* Japanese Name */}
+          {series.japaneseName && (
+            <h3 className="font-japanese text-sm sm:text-base font-bold text-emerald-400 drop-shadow-md">
+              {series.japaneseName}
+            </h3>
+          )}
 
-            {series.japaneseName && (
-              <h3 className="font-japanese text-sm font-bold text-[#5B8267] dark:text-[#88be96]">
-                {series.japaneseName}
-              </h3>
-            )}
+          {/* Main Series Title */}
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight drop-shadow-lg leading-tight">
+            {series.name}
+          </h1>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {series.name}
-            </h1>
-
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-3xl leading-relaxed">
-              {series.description || "Chưa có mô tả chi tiết cho chuỗi bài học này."}
-            </p>
-          </div>
+          {/* Description */}
+          <p className="text-xs sm:text-sm md:text-base text-slate-300 line-clamp-3 leading-relaxed drop-shadow-sm max-w-2xl pt-1">
+            {series.description || "Chưa có mô tả chi tiết cho chuỗi bài học này."}
+          </p>
         </div>
       </div>
 
-      {/* ── 3. Danh sách Video trong chuỗi bài học ── */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Film className="w-5 h-5 text-[#5B8267]" />
-              <span>Danh sách video thuộc chuỗi bài</span>
-              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#88be96]">
-                {videos.length} video
-              </span>
+      {/* ── 3. Danh sách Video trong chuỗi bài học (Netflix Episodes Carousel) ── */}
+      <div className="space-y-5 pt-4">
+        {/* Header: "Episodes" title with Season pill + Search and Add button */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Episodes
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Các video bài học được liên kết trong series này theo lộ trình học tập
-            </p>
+
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 text-xs font-semibold text-slate-700 dark:text-zinc-200 shadow-xs cursor-default">
+              <span>Season 1</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-400" />
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -552,8 +660,8 @@ export default function CuratorSeriesDetailPage() {
                 type="text"
                 value={searchVideoQuery}
                 onChange={(e) => setSearchVideoQuery(e.target.value)}
-                placeholder="Tìm video trong series..."
-                className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267]"
+                placeholder="Tìm tập trong series..."
+                className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267]"
               />
             </div>
 
@@ -562,14 +670,14 @@ export default function CuratorSeriesDetailPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold shadow-xs transition-colors shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Thêm video mới vào series</span>
+              <span>Thêm video vào series</span>
             </Link>
           </div>
         </div>
 
-        {/* Videos List / Empty */}
+        {/* Carousel of Episodes */}
         {filteredVideos.length === 0 ? (
-          <div className="p-12 rounded-2xl bg-white dark:bg-[#151f28] border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-3">
+          <div className="p-12 rounded-3xl bg-white dark:bg-zinc-900/60 border border-dashed border-slate-200 dark:border-zinc-800 text-center space-y-3">
             <Film className="w-10 h-10 text-slate-400 mx-auto" />
             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
               {searchVideoQuery
@@ -592,81 +700,107 @@ export default function CuratorSeriesDetailPage() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredVideos.map((video, idx) => {
-              const thumbnailAsset = video.mediaAssets?.find((m) =>
-                m.mediaType?.toLowerCase().includes("thumbnail")
-              )?.storageKey;
-              const videoThumb =
-                thumbnailAsset ||
-                (video as any).storageKeyOfThumbnail ||
-                (video as any).thumbnailUrl ||
-                (video as any).thumbnailKey ||
-                "";
-              const isDetaching = detachingVideoId === video.id;
+          <div className="relative group/carousel -mx-2 sm:-mx-4 px-2 sm:px-4">
+            {/* Left chevron navigation arrow */}
+            {canScrollLeft && (
+              <button
+                type="button"
+                onClick={() => handleScrollEpisodes("left")}
+                className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 sm:w-10 h-16 sm:h-20 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center rounded-r-xl backdrop-blur-md border border-white/10 shadow-2xl transition-all cursor-pointer hover:scale-105"
+                title="Tập trước"
+              >
+                <ChevronLeft className="w-5 h-5 text-white" />
+              </button>
+            )}
 
-              return (
-                <div
-                  key={video.id}
-                  className="rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] p-4 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/50 hover:shadow-md transition-all group"
-                >
-                  <div className="space-y-3">
-                    {/* Video thumbnail */}
-                    <div className="relative aspect-video w-full rounded-xl bg-slate-900 overflow-hidden flex items-center justify-center">
-                      {videoThumb ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={videoThumb}
-                          alt={video.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      ) : (
-                        <Play className="w-8 h-8 text-[#5B8267]" />
-                      )}
-                      <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/70 text-white font-mono text-[10px]">
-                        {video.duration || "—"}
-                      </span>
-                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/70 text-white font-mono text-[10px] font-bold">
-                        #{idx + 1}
-                      </span>
-                    </div>
+            {/* Right chevron navigation arrow */}
+            {canScrollRight && (
+              <button
+                type="button"
+                onClick={() => handleScrollEpisodes("right")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 sm:w-10 h-16 sm:h-20 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center rounded-l-xl backdrop-blur-md border border-white/10 shadow-2xl transition-all cursor-pointer hover:scale-105"
+                title="Tập kế tiếp"
+              >
+                <ChevronRight className="w-5 h-5 text-white" />
+              </button>
+            )}
 
-                    {/* Title & Desc */}
-                    <div>
-                      <h4 className="font-bold text-sm text-slate-900 dark:text-white line-clamp-2 group-hover:text-[#5B8267] transition-colors">
-                        {video.title}
-                      </h4>
-                      {video.description && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1">
-                          {video.description}
+            {/* Carousel track */}
+            <div
+              ref={episodesCarouselRef}
+              className="flex gap-4 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 no-scrollbar snap-x snap-mandatory"
+            >
+              {filteredVideos.map((video, idx) => {
+                const thumbnailAsset = video.mediaAssets?.find((m) =>
+                  m.mediaType?.toLowerCase().includes("thumbnail")
+                )?.storageKey;
+                const videoThumb =
+                  thumbnailAsset ||
+                  (video as any).storageKeyOfThumbnail ||
+                  (video as any).thumbnailUrl ||
+                  (video as any).thumbnailKey ||
+                  "";
+                const isDetaching = detachingVideoId === video.id;
+                const durationText = formatEpisodeDuration(video.duration);
+
+                return (
+                  <div
+                    key={video.id}
+                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-slate-400 dark:hover:border-zinc-600 hover:shadow-xl transition-all group"
+                  >
+                    <div className="space-y-3">
+                      {/* Video Thumbnail with duration badge */}
+                      <div className="relative aspect-video w-full rounded-xl bg-black overflow-hidden flex items-center justify-center">
+                        {videoThumb ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={videoThumb}
+                            alt={video.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 select-none"
+                          />
+                        ) : (
+                          <Play className="w-10 h-10 text-[#5B8267]" />
+                        )}
+                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-white font-medium text-[11px] backdrop-blur-xs font-mono shadow-sm">
+                          {durationText}
+                        </span>
+                      </div>
+
+                      {/* Episode Title & Description */}
+                      <div className="space-y-1">
+                        <h4 className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                          {idx + 1}. {video.title}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-3 leading-relaxed">
+                          {video.description || "Chưa có mô tả cho tập phim này."}
                         </p>
-                      )}
+                      </div>
+                    </div>
+
+                    {/* Curator Footer actions */}
+                    <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/90 flex items-center justify-between gap-2">
+                      <Link
+                        href={`/curator/videos/${video.id}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-[#88be96] hover:underline"
+                      >
+                        <Film className="w-3.5 h-3.5" />
+                        <span>Kiểm định phụ đề</span>
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDetachVideo(video.id, video.title)}
+                        disabled={isDetaching}
+                        className="text-[11px] font-semibold text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+                        title="Gỡ khỏi series này"
+                      >
+                        {isDetaching ? "Đang gỡ..." : "Gỡ khỏi series"}
+                      </button>
                     </div>
                   </div>
-
-                  {/* Footer actions */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                    <Link
-                      href={`/curator/videos/${video.id}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-[#88be96] hover:underline"
-                    >
-                      <Film className="w-3.5 h-3.5" />
-                      <span>Kiểm định phụ đề</span>
-                    </Link>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDetachVideo(video.id, video.title)}
-                      disabled={isDetaching}
-                      className="text-[11px] font-semibold text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
-                      title="Gỡ khỏi series này"
-                    >
-                      {isDetaching ? "Đang gỡ..." : "Gỡ khỏi series"}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -732,18 +866,100 @@ export default function CuratorSeriesDetailPage() {
                 />
               </div>
 
+              {/* Ảnh bìa chuỗi bài (Upload từ file) */}
               <div>
-                <label className="block text-xs font-bold mb-1">Ảnh bìa chuỗi bài</label>
+                <label className="block text-xs font-bold mb-1.5 text-slate-700 dark:text-slate-200">
+                  Ảnh bìa chuỗi bài
+                </label>
+
                 <input
-                  type="text"
-                  value={formThumbnailKey}
-                  onChange={(e) => {
-                    setFormThumbnailKey(e.target.value);
-                    setThumbnailPreviewUrl(e.target.value);
-                  }}
-                  placeholder="URL ảnh hoặc upload tệp..."
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                  ref={thumbnailInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleThumbnailFileChange}
+                  className="hidden"
                 />
+
+                {thumbnailPreviewUrl || formThumbnailKey ? (
+                  <div className="space-y-2">
+                    <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-slate-700 shadow-inner group flex items-center justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={thumbnailPreviewUrl || formThumbnailKey}
+                        alt="Ảnh bìa series"
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2.5 backdrop-blur-xs">
+                        <button
+                          type="button"
+                          onClick={() => thumbnailInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-slate-800 text-xs font-bold shadow-md hover:bg-slate-100 transition-colors cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5 text-[#5B8267]" />
+                          <span>Chọn tệp khác</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedThumbnailFile(null);
+                            setThumbnailPreviewUrl("");
+                            setFormThumbnailKey("");
+                            if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-bold shadow-md hover:bg-red-700 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Gỡ ảnh</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="truncate max-w-[240px]">
+                        {selectedThumbnailFile ? `Tệp đã chọn: ${selectedThumbnailFile.name}` : "Ảnh bìa hiện tại của series"}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => thumbnailInputRef.current?.click()}
+                          className="text-[#5B8267] font-semibold hover:underline cursor-pointer"
+                        >
+                          Đổi tệp
+                        </button>
+                        <span>•</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedThumbnailFile(null);
+                            setThumbnailPreviewUrl("");
+                            setFormThumbnailKey("");
+                            if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
+                          }}
+                          className="text-red-500 font-semibold hover:underline cursor-pointer"
+                        >
+                          Xóa ảnh
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => thumbnailInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-[#5B8267] dark:hover:border-[#5B8267] rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50/60 dark:bg-slate-900/40 hover:bg-slate-100/60 dark:hover:bg-slate-800/40 group flex flex-col items-center justify-center space-y-2"
+                  >
+                    <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <Upload className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Nhấp để tải tệp ảnh từ máy tính
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Hỗ trợ PNG, JPG, WebP. Tỷ lệ tối ưu 16:9. Ảnh sẽ tự động tải lên S3 khi lưu.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -777,9 +993,16 @@ export default function CuratorSeriesDetailPage() {
                 <button
                   type="submit"
                   disabled={isUpdatingSeries}
-                  className="px-5 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#496a53] disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  {isUpdatingSeries ? "Đang lưu..." : "Lưu thay đổi"}
+                  {isUpdatingSeries && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>
+                    {isUpdatingSeries
+                      ? selectedThumbnailFile
+                        ? "Đang tải ảnh & lưu..."
+                        : "Đang lưu..."
+                      : "Lưu thay đổi"}
+                  </span>
                 </button>
               </div>
             </form>

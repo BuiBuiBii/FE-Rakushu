@@ -391,6 +391,7 @@ export function mapBackendCategoryToWithPolicies(
     nameJa: item.japaneseName || existing?.nameJa || "",
     nameVi: item.name || existing?.nameVi || "",
     description: item.description ?? existing?.description ?? "",
+    displayOrder: item.displayOrder ?? existing?.displayOrder ?? 0,
     badgeColor: existing?.badgeColor || visual.badgeColor,
     icon: existing?.icon || visual.icon,
     activePoliciesCount:
