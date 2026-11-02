@@ -98,10 +98,21 @@ export function QuizQuestionCard({
   const letterLabels = ["A", "B", "C", "D"];
 
   return (
-    <div className="rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 lg:p-6 shadow-sm space-y-3.5 sm:space-y-4 flex-1 min-h-[410px] sm:min-h-[430px] lg:min-h-[445px] flex flex-col justify-between">
+    <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 lg:p-6 shadow-sm space-y-3.5 sm:space-y-4 flex-1 min-h-[410px] sm:min-h-[430px] lg:min-h-[445px] flex flex-col justify-between">
+      {/* Nút cờ Báo cáo sự cố câu hỏi Quiz (Góc trên bên phải thẻ) */}
+      <button
+        type="button"
+        onClick={() => setIsReportOpen(true)}
+        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
+        title="Báo cáo sự cố câu hỏi Quiz này"
+        aria-label="Báo cáo sự cố câu hỏi Quiz này"
+      >
+        <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
+      </button>
+
       <div className="space-y-2.5 sm:space-y-3">
         {/* Category Title & Kanji Focus */}
-        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+        <div className="flex items-center justify-between gap-2.5 flex-wrap pr-10">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
               {question.title}
@@ -121,32 +132,19 @@ export function QuizQuestionCard({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            {question.kanjiWord && (
-              <div className="flex items-baseline gap-1.5 text-xs text-slate-400">
-                <span>Từ khóa:</span>
-                <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-japanese">
-                  {question.kanjiWord}
+          {question.kanjiWord && (
+            <div className="flex items-baseline gap-1.5 text-xs text-slate-400">
+              <span>Từ khóa:</span>
+              <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-japanese">
+                {question.kanjiWord}
+              </span>
+              {question.reading && !question.kanjiWord.includes(question.reading) && (
+                <span className="text-xs text-slate-500 font-normal font-japanese">
+                  ({question.reading})
                 </span>
-                {question.reading && !question.kanjiWord.includes(question.reading) && (
-                  <span className="text-xs text-slate-500 font-normal font-japanese">
-                    ({question.reading})
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Nút cờ Báo cáo sự cố câu hỏi Quiz */}
-            <button
-              type="button"
-              onClick={() => setIsReportOpen(true)}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag"
-              title="Báo cáo sự cố câu hỏi Quiz này"
-              aria-label="Báo cáo sự cố câu hỏi Quiz này"
-            >
-              <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
-            </button>
-          </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Main Question Text */}
