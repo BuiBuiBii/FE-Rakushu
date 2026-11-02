@@ -599,7 +599,7 @@ function CuratorStudioWorkspaceContent() {
           if (typeof window !== "undefined") {
             try {
               isReviewedSaved = localStorage.getItem(`curator_reviewed_${videoId}`) === "true";
-            } catch (_) {}
+            } catch (_) { }
           }
           const isReviewedFromApi =
             Boolean((apiVideo as any)?.isReviewed) ||
@@ -1287,7 +1287,7 @@ function CuratorStudioWorkspaceContent() {
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem(`curator_reviewed_${videoId}`, "true");
-        } catch (_) {}
+        } catch (_) { }
       }
       setVideo((prev) => (prev ? { ...prev, isTranscriptReviewed: true } : prev));
       setStepEditingCue(null);
@@ -2113,20 +2113,19 @@ function CuratorStudioWorkspaceContent() {
                   handleStartStepEdit(targetCue, targetIdx > 0 ? targetIdx : 1);
                 }
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-                video?.status === "archived" ||
-                (video?.status === "processing" && Boolean(video?.isTranscriptReviewed))
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all ${video?.status === "archived" ||
+                  (video?.status === "processing" && Boolean(video?.isTranscriptReviewed))
                   ? "opacity-50 cursor-not-allowed text-slate-400"
                   : activeStudioTab === "edit-stepper"
-                  ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30 cursor-pointer"
-                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40 cursor-pointer"
-              }`}
+                    ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30 cursor-pointer"
+                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40 cursor-pointer"
+                }`}
               title={
                 video?.status === "archived"
                   ? "Video đã lưu trữ – Không thể chỉnh sửa"
                   : video?.status === "processing" && video?.isTranscriptReviewed
-                  ? "Đã kiểm định trong Processing – Không thể chỉnh sửa câu"
-                  : "Chỉnh sửa từng bước"
+                    ? "Đã kiểm định trong Processing – Không thể chỉnh sửa câu"
+                    : "Chỉnh sửa từng bước"
               }
             >
               <Edit3 className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -2223,8 +2222,8 @@ function CuratorStudioWorkspaceContent() {
           ) : (
             /* ── Step-by-Step Editor (Workflow Stepper) without Popups ── */
             stepEditingCue &&
-            video?.status !== "archived" &&
-            !(video?.status === "processing" && video?.isTranscriptReviewed) ? (
+              video?.status !== "archived" &&
+              !(video?.status === "processing" && video?.isTranscriptReviewed) ? (
               <CueWorkflowStepper
                 videoId={videoId}
                 contentCategoryId={video?.contentCategoryId || video?.contentCategory?.id}

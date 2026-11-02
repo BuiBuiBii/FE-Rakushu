@@ -115,8 +115,7 @@ export const ReportsTabContent: React.FC<ReportsTabContentProps> = ({
       onPromoteToDictionary?.(1);
     }
     showToast(
-      `Đã cập nhật phụ đề chuẩn cho từ 「${updatedReport.targetToken}」! ${
-        addToCustomDict ? "Đồng thời nạp vào Kho từ điển." : ""
+      `Đã cập nhật phụ đề chuẩn cho từ 「${updatedReport.targetToken}」! ${addToCustomDict ? "Đồng thời nạp vào Kho từ điển." : ""
       }`
     );
   };
@@ -127,11 +126,11 @@ export const ReportsTabContent: React.FC<ReportsTabContentProps> = ({
       prev.map((r) =>
         r.id === reportId
           ? {
-              ...r,
-              status: "rejected",
-              curatorNotes: reason,
-              reviewedAt: new Date().toISOString(),
-            }
+            ...r,
+            status: "rejected",
+            curatorNotes: reason,
+            reviewedAt: new Date().toISOString(),
+          }
           : r
       )
     );
@@ -343,61 +342,55 @@ export const ReportsTabContent: React.FC<ReportsTabContentProps> = ({
       <div className="pt-2 border-t border-slate-200/90 dark:border-slate-800 space-y-4">
         {/* Action Bar & Quick Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#151f28] p-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Báo cáo phụ đề học viên
-          </span>
-          <span className="px-2 py-0.5 text-[11px] rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
-            {filteredReports.length} / {reports.length}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              Báo cáo phụ đề học viên
+            </span>
+            <span className="px-2 py-0.5 text-[11px] rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/30">
+              {filteredReports.length} / {reports.length}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+              <span>Làm mới</span>
+            </button>
+            <button
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Xuất CSV</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>Làm mới</span>
-          </button>
-          <button
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Xuất CSV</span>
-          </button>
-        </div>
-      </div>
+        {/* Filter Bar */}
+        <ReportFilterBar
+          filterState={filterState}
+          onFilterChange={handleFilterChange}
+        />
 
-      {/* Filter Bar */}
-      <ReportFilterBar
-        filterState={filterState}
-        onFilterChange={handleFilterChange}
-        statusCounts={statusCounts}
-        categoryCounts={categoryCounts}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        totalResults={filteredReports.length}
-      />
+        {/* Report List */}
+        <ReportList
+          reports={filteredReports}
+          onInspectReport={handleInspectReport}
+          onResetFilter={handleResetFilter}
+        />
 
-      {/* Report List */}
-      <ReportList
-        reports={filteredReports}
-        viewMode={viewMode}
-        onInspectReport={handleInspectReport}
-        onResetFilter={handleResetFilter}
-      />
-
-      {/* Inspection & Resolution Modal */}
-      <ReportInspectionModal
-        isOpen={!!inspectedReport}
-        report={inspectedReport}
-        onClose={() => setInspectedReport(null)}
-        onAcceptReport={handleAcceptReport}
-        onRejectReport={handleRejectReport}
-      />
+        {/* Inspection & Resolution Modal */}
+        <ReportInspectionModal
+          isOpen={!!inspectedReport}
+          report={inspectedReport}
+          onClose={() => setInspectedReport(null)}
+          onAcceptReport={handleAcceptReport}
+          onRejectReport={handleRejectReport}
+        />
       </div>
     </div>
   );

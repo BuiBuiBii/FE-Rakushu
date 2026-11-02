@@ -511,6 +511,14 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           videoId={params.videoId}
           segmentId={viewingLearningUnit.segmentId}
           learningUnitId={viewingLearningUnit.learningUnitId}
+          timestampStr={(() => {
+            const matchedSub = transcriptSubtitles.find((s) => s.id === viewingLearningUnit.segmentId);
+            const timeSec = matchedSub?.timeInSeconds ?? currentTime;
+            const hrs = Math.floor(timeSec / 3600);
+            const mins = Math.floor((timeSec % 3600) / 60);
+            const secs = Math.floor(timeSec % 60);
+            return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+          })()}
         />
       )}
     </div>

@@ -418,8 +418,8 @@ export function CreateSegmentKuromojiModal({
                     type="button"
                     onClick={() => setPlacementMode("end")}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "end"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      ? "bg-[#5B8267] text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
                     Ở cuối danh sách
@@ -431,8 +431,8 @@ export function CreateSegmentKuromojiModal({
                       if (targetCueId) syncTimestampWithTargetCue(targetCueId, "after");
                     }}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "after"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      ? "bg-[#5B8267] text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
                     Đứng sau câu...
@@ -444,8 +444,8 @@ export function CreateSegmentKuromojiModal({
                       if (targetCueId) syncTimestampWithTargetCue(targetCueId, "before");
                     }}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "before"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      ? "bg-[#5B8267] text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
                     Đứng trước câu...
@@ -458,8 +458,8 @@ export function CreateSegmentKuromojiModal({
                       setEndTimeInput("00:03");
                     }}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "start"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      ? "bg-[#5B8267] text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
                     Ở đầu câu (#1)
