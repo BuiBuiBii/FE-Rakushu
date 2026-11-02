@@ -46,9 +46,14 @@ import { cn } from "@/lib/utils";
  */
 function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[] {
   return attempt.questions.map((q, idx) => {
-    // Trích xuất từ khóa nếu prompt là câu hỏi dạng "Từ tiếng Nhật X có nghĩa là gì..."
+    // Trích xuất từ khóa nếu prompt chứa ngoặc 「...」 hoặc có dạng "Từ tiếng Nhật X có nghĩa..."
+    const bracketMatch = q.prompt.match(/「([^」]+)」/);
     const keywordMatch = q.prompt.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
-    const cleanWord = keywordMatch ? keywordMatch[1] : q.prompt;
+    const cleanWord = bracketMatch
+      ? bracketMatch[1]
+      : keywordMatch
+      ? keywordMatch[1]
+      : (q as any).kanjiWord || q.prompt;
 
     return {
       id: q.questionId || q.itemId || (q as any).id || `q-${idx}`,
@@ -1331,7 +1336,7 @@ function SrsQuizContent() {
 
       {/* 2. Main Quiz Taking Experience */}
       {!isCompleted && currentQuestion ? (
-        <div className="space-y-3.5">
+        <div className="space-y-4 pb-12 sm:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
             {/* CỘT TRÁI (Left Column - 5 cols): TIẾN ĐỘ CÂU HỎI & HÀNH ĐỘNG */}
             <div className="lg:col-span-5 xl:col-span-5 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
@@ -1472,42 +1477,30 @@ function SrsQuizContent() {
                 </div>
               </div>
 
-              {/* Keyboard Shortcuts Guide */}
-              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs flex-1 min-h-[120px] sm:min-h-[135px] flex flex-col justify-between text-xs text-slate-500 dark:text-slate-400">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-2">
-                  <span className="font-bold text-slate-700 dark:text-slate-200 text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+              {/* Keyboard Shortcuts Guide (Thu nhỏ gọn gàng) */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-2.5 sm:p-3 shadow-2xs text-xs text-slate-500 dark:text-slate-400 space-y-2 shrink-0">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-700 dark:text-slate-200 text-[10.5px] uppercase tracking-wider flex items-center gap-1.5">
                     <Keyboard className="w-3.5 h-3.5 text-[#5B8267]" />
-                    <span>Phím tắt nhanh:</span>
+                    <span>Phím tắt</span>
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                    Thao tác
-                  </span>
-                </div>
-
-                <div className="space-y-2 py-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600 dark:text-slate-300">Chọn đáp án:</span>
-                    <div className="flex items-center gap-1">
-                      <kbd className="px-1.5 py-0.5 text-[11px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
-                        1 ~ 4
-                      </kbd>
-                      <span className="text-[10px] text-slate-400">hoặc</span>
-                      <kbd className="px-1.5 py-0.5 text-[11px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
-                        A ~ D
-                      </kbd>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600 dark:text-slate-300">Chuyển câu:</span>
-                    <kbd className="px-2 py-0.5 text-[11px] font-mono font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 rounded border border-[#5B8267]/25">
-                      Phím Enter ↵
+                  <div className="flex items-center gap-1.5 text-[10.5px]">
+                    <span className="text-slate-500">Chọn:</span>
+                    <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
+                      1~4
+                    </kbd>
+                    <span className="text-slate-400">/</span>
+                    <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700">
+                      A~D
                     </kbd>
                   </div>
                 </div>
 
-                <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/60 text-[10.5px] text-slate-400 dark:text-slate-500 italic">
-                  * Bấm phím số hoặc chữ cái để chọn nhanh đáp án
+                <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800/60 text-[10.5px]">
+                  <span className="text-slate-600 dark:text-slate-300">Chuyển câu:</span>
+                  <kbd className="px-2 py-0.5 text-[10.5px] font-mono font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 rounded border border-[#5B8267]/25">
+                    Phím Enter ↵
+                  </kbd>
                 </div>
               </div>
             </div>
