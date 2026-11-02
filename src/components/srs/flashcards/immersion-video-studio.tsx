@@ -676,7 +676,18 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [isPlaying, hasRealVideo, isLoopEnabled, tokenTimings]);
 
   return (
-    <div className="flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col space-y-3.5">
+    <div className="relative flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col space-y-3.5">
+      {/* Nút Báo cáo ở góc trên bên phải thẻ Flashcard */}
+      <button
+        type="button"
+        onClick={() => setIsReportOpen(true)}
+        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
+        title="Báo cáo lỗi thẻ Flashcard này"
+        aria-label="Báo cáo lỗi thẻ Flashcard"
+      >
+        <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
+      </button>
+
       {/* 1. Word Header (Centered) */}
       <div className="text-center space-y-1">
         <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
@@ -741,14 +752,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white backdrop-blur-xs transition-colors cursor-pointer"
             >
               {playbackSpeed}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsReportOpen(true)}
-              className="p-1 rounded hover:bg-white/10 text-slate-300 hover:text-rose-400 transition-colors cursor-pointer"
-              title="Báo cáo lỗi thẻ / clip này"
-            >
-              <Flag className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
