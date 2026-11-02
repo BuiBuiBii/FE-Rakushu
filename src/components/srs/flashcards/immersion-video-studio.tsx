@@ -14,7 +14,9 @@ import {
   ChevronRight,
   Maximize2,
   Film,
+  Flag,
 } from "lucide-react";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 import {
   ImmersionFlashcard,
   ImmersionSentenceToken,
@@ -294,6 +296,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [isLoopEnabled, setIsLoopEnabled] = useState(true);
   const [isSaved, setIsSaved] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
   const [showGrammarTip, setShowGrammarTip] = useState(false);
   const [progressPercent, setProgressPercent] = useState(38);
   const [selectedClipIndex, setSelectedClipIndex] = useState(0);
@@ -739,6 +742,14 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             >
               {playbackSpeed}
             </button>
+            <button
+              type="button"
+              onClick={() => setIsReportOpen(true)}
+              className="p-1 rounded hover:bg-white/10 text-slate-300 hover:text-rose-400 transition-colors cursor-pointer"
+              title="Báo cáo lỗi thẻ / clip này"
+            >
+              <Flag className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
 
@@ -1079,6 +1090,16 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             <span>{isSaved ? "Đã lưu sổ tay" : "Lưu vào sổ tay"}</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setIsReportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 font-semibold transition-colors cursor-pointer"
+            title="Báo cáo lỗi nội dung thẻ flashcard này"
+          >
+            <Flag className="w-3.5 h-3.5 text-rose-500" />
+            <span>Báo cáo</span>
+          </button>
+
           {activeClip.grammarPoint && (
             <div className="relative">
               <button
@@ -1324,6 +1345,24 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Modal Báo cáo vấn đề Thẻ Flashcard đồng bộ hệ thống */}
+      <LearnerReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        targetType="flashcard"
+        videoId={activeClip.videoUrl}
+        videoTitle={activeClip.videoTitle || card.videoTitle}
+        timestampStr={activeClip.timestamp || card.timestamp}
+        flashcard={{
+          id: card.id,
+          word: card.word,
+          reading: card.reading,
+          meaning: card.meaning,
+          sentenceJp: activeClip.subtitleJp || card.subtitleJp,
+          sentenceVi: activeClip.sentenceVi || card.sentenceVi,
+        }}
+      />
     </div>
   );
 };

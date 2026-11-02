@@ -1,14 +1,110 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Flag, X, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
+import { loadReportsFromStorage, saveReportsToStorage } from "@/services/curator-reports-mock-data";
+import { SubtitleReport } from "@/types/curator";
+
+export interface ReportReasonOption {
+  id: string; // Category code gửi lên Backend
+  label: string; // Tên lỗi hiển thị tiếng Việt
+  targetType: "KnowledgeMeaning" | "LearningUnit" | "BankQuestion" | "Video";
+}
+
+/**
+ * 2. Lỗi thẻ Flashcard theo đúng đặc tả hệ thống
+ */
+export const FLASHCARD_REPORT_REASONS: ReportReasonOption[] = [
+  {
+    id: "UnclearMeaning",
+    label: "Nghĩa tiếng Việt hoặc phiên âm sai",
+    targetType: "KnowledgeMeaning",
+  },
+  {
+    id: "CutoffContext",
+    label: "Clip minh họa bị cắt cụt câu",
+    targetType: "LearningUnit",
+  },
+  {
+    id: "Other",
+    label: "Vấn đề khác",
+    targetType: "KnowledgeMeaning",
+  },
+];
+
+/**
+ * 3. Lỗi bài Quiz SRS theo đúng đặc tả hệ thống
+ */
+export const QUIZ_REPORT_REASONS: ReportReasonOption[] = [
+  {
+    id: "WrongAnswerKey",
+    label: "Chấm sai đáp án đúng",
+    targetType: "BankQuestion",
+  },
+  {
+    id: "TypingEvaluationError",
+    label: "Lỗi gõ từ (chấm sai quy tắc)",
+    targetType: "BankQuestion",
+  },
+  {
+    id: "DuplicateOptions",
+    label: "Lựa chọn trắc nghiệm bị trùng lặp",
+    targetType: "BankQuestion",
+  },
+  {
+    id: "TypoOrFormatError",
+    label: "Sai chính tả câu hỏi/đáp án",
+    targetType: "BankQuestion",
+  },
+  {
+    id: "ConfusingUsage",
+    label: "Giải thích đáp án sai",
+    targetType: "BankQuestion",
+  },
+  {
+    id: "Other",
+    label: "Vấn đề khác",
+    targetType: "BankQuestion",
+  },
+];
+
+/**
+ * 1. Lỗi trình phát Video
+ */
+export const VIDEO_REPORT_REASONS: ReportReasonOption[] = [
+  {
+    id: "IncorrectMatching",
+    label: "Gán nhầm từ vựng / matching sai",
+    targetType: "LearningUnit",
+  },
+  {
+    id: "OutOfVocabulary",
+    label: "Thiếu từ mới / thuật ngữ (OOV)",
+    targetType: "LearningUnit",
+  },
+  {
+    id: "CutoffContext",
+    label: "Lệch mốc thời gian / cắt lẹm câu",
+    targetType: "LearningUnit",
+  },
+  {
+    id: "TypoOrFormatError",
+    label: "Lời thoại Nhật hoặc phụ đề dịch sai",
+    targetType: "LearningUnit",
+  },
+  {
+    id: "Other",
+    label: "Vấn đề khác",
+    targetType: "LearningUnit",
+  },
+];
 
 export interface LearnerReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  targetType: "video" | "learning_unit";
+  targetType: "video" | "learning_unit" | "flashcard" | "quiz";
   videoId?: string;
   videoTitle?: string;
   currentTime?: number;
@@ -18,34 +114,115 @@ export interface LearnerReportModalProps {
     expression?: string;
     meaning?: string;
   };
+  flashcard?: {
+    id?: string;
+    word?: string;
+    reading?: string;
+    meaning?: string;
+    sentenceJp?: string;
+    sentenceVi?: string;
+  };
+  quizQuestion?: {
+    id?: string;
+    title?: string;
+    question?: string;
+    correctAnswer?: string;
+  };
+  onSubmitReport?: (payload: {
+    category: string;
+    targetType: string;
+    feedbackText: string;
+    reasonLabel: string;
+  }) => void;
 }
-
-const REPORT_REASONS = [
-  { id: "wrong_unit_matching", label: "Đơn vị học tập gán sai nghĩa hoặc vị trí" },
-  { id: "missing_learning_unit", label: "Cần bổ sung thêm từ vựng hoặc đơn vị học tập mới" },
-  { id: "wrong_timing", label: "Sai mốc thời gian câu thoại" },
-  { id: "wrong_content", label: "Sai nội dung câu tiếng Nhật hoặc bản dịch tiếng Việt" },
-  { id: "other", label: "Vấn đề khác" },
-];
 
 export function LearnerReportModal({
   isOpen,
   onClose,
   targetType,
+  videoId,
   videoTitle,
+  currentTime,
   timestampStr,
   learningUnit,
+  flashcard,
+  quizQuestion,
+  onSubmitReport,
 }: LearnerReportModalProps) {
-  const [selectedReason, setSelectedReason] = useState<string>("wrong_unit_matching");
+  const reasonList = useMemo(() => {
+    if (targetType === "flashcard") return FLASHCARD_REPORT_REASONS;
+    if (targetType === "quiz") return QUIZ_REPORT_REASONS;
+    return VIDEO_REPORT_REASONS;
+  }, [targetType]);
+
+  const [selectedReason, setSelectedReason] = useState<string>(
+    reasonList[0]?.id || "UnclearMeaning"
+  );
   const [feedbackText, setFeedbackText] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (reasonList.length > 0) {
+      setSelectedReason(reasonList[0].id);
+    }
+  }, [targetType, reasonList]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+
+    const currentOption = reasonList.find((r) => r.id === selectedReason);
+    const chosenTargetType =
+      currentOption?.targetType ||
+      (targetType === "flashcard"
+        ? "KnowledgeMeaning"
+        : targetType === "quiz"
+        ? "BankQuestion"
+        : "LearningUnit");
+
+    onSubmitReport?.({
+      category: selectedReason,
+      targetType: chosenTargetType,
+      feedbackText: feedbackText.trim(),
+      reasonLabel: currentOption?.label || selectedReason,
+    });
+
+    // Lưu vào mock storage của Curator để xuất hiện đồng bộ trong dashboard /curator/reports
+    try {
+      const newReport: SubtitleReport = {
+        id: `rep-${Date.now()}`,
+        videoId: videoId || "srs-review",
+        videoTitle: videoTitle || flashcard?.word || quizQuestion?.title || "Báo cáo người học",
+        videoThumbnail: "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=400&auto=format&fit=crop&q=80",
+        videoDurationFormatted: "00:00",
+        videoTimestamp: currentTime || 0,
+        timestampFormatted: timestampStr || "00:00",
+        targetToken: flashcard?.word || learningUnit?.expression || quizQuestion?.question || "Nội dung",
+        originalSubtitleJp: flashcard?.sentenceJp || learningUnit?.expression || "",
+        originalSubtitleVn: flashcard?.sentenceVi || flashcard?.meaning || learningUnit?.meaning || "",
+        suggestedCorrectionVn: "",
+        reportedReason: feedbackText.trim() || currentOption?.label || "Báo cáo lỗi người học",
+        reportCategory: (selectedReason === "CutoffContext"
+          ? "timing_mismatch"
+          : selectedReason === "UnclearMeaning" || selectedReason === "WrongAnswerKey"
+          ? "mistranslation"
+          : "other") as any,
+        priority: "medium",
+        status: "pending",
+        reporterName: "Học viên",
+        reporterLevel: "Học viên",
+        reporterAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Learner",
+        upvotesCount: 1,
+        createdAt: new Date().toISOString(),
+      };
+      const all = loadReportsFromStorage();
+      saveReportsToStorage([newReport, ...all]);
+    } catch {
+      // Safe fallback
+    }
 
     setTimeout(() => {
       setIsSubmitting(false);
@@ -78,7 +255,11 @@ export function LearnerReportModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
-                {targetType === "learning_unit"
+                {targetType === "flashcard"
+                  ? "Báo cáo lỗi Thẻ Flashcard"
+                  : targetType === "quiz"
+                  ? "Báo cáo sự cố Câu hỏi Quiz"
+                  : targetType === "learning_unit"
                   ? "Báo cáo Đơn vị Học tập"
                   : "Báo cáo Nội dung Bài học"}
               </h3>
@@ -124,7 +305,41 @@ export function LearnerReportModal({
                   </span>
                 )}
               </div>
-              {targetType === "learning_unit" && learningUnit ? (
+              {targetType === "flashcard" && flashcard ? (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
+                      {flashcard.word}
+                    </span>
+                    {flashcard.reading && flashcard.reading !== flashcard.word && (
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        [{flashcard.reading}]
+                      </span>
+                    )}
+                  </div>
+                  {flashcard.meaning && (
+                    <p className="text-slate-600 dark:text-slate-300 text-xs line-clamp-1 font-medium">
+                      {flashcard.meaning}
+                    </p>
+                  )}
+                  {flashcard.sentenceJp && (
+                    <p className="text-slate-400 dark:text-slate-500 text-[10.5px] italic line-clamp-1 border-t border-slate-200/60 dark:border-slate-800/60 pt-1 mt-0.5">
+                      &ldquo;{flashcard.sentenceJp}&rdquo;
+                    </p>
+                  )}
+                </div>
+              ) : targetType === "quiz" && quizQuestion ? (
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2">
+                    {quizQuestion.question || quizQuestion.title}
+                  </span>
+                  {quizQuestion.correctAnswer && (
+                    <span className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-medium block">
+                      Đáp án đúng: {quizQuestion.correctAnswer}
+                    </span>
+                  )}
+                </div>
+              ) : targetType === "learning_unit" && learningUnit ? (
                 <div>
                   <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
                     {learningUnit.expression}
@@ -148,7 +363,7 @@ export function LearnerReportModal({
                 Chọn loại vấn đề:
               </label>
               <div className="space-y-1.5">
-                {REPORT_REASONS.map((r) => {
+                {reasonList.map((r) => {
                   const isSelected = selectedReason === r.id;
                   return (
                     <button
