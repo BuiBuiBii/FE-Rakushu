@@ -1050,6 +1050,13 @@ export default function SrsUnifiedHubPage() {
   const effectiveDueTodayCount = dashboardMetrics?.dueTodayCount ?? stats.dueTodayCount;
   const effectiveTotalActive = dashboardMetrics?.totalActiveWords ?? stats.total;
   const effectiveRetentionRate = dashboardMetrics ? Math.round(dashboardMetrics.trueRetentionRate) : stats.avgRetention;
+  const effectiveLeechCount =
+    dashboardMetrics?.leechCount ??
+    words.filter(
+      (w) =>
+        (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3) ||
+        w.tags?.includes("Cần củng cố")
+    ).length;
   const effectiveMasteredCount = dashboardMetrics?.masteredWordsCount ?? stats.masteredCount;
   const effectiveMasteryRate = dashboardMetrics ? Math.round(dashboardMetrics.masteryRate) : Math.round((effectiveMasteredCount / (effectiveTotalActive || 1)) * 100);
   const effectiveLearningCount = dashboardMetrics ? Math.max(0, dashboardMetrics.totalActiveWords - dashboardMetrics.masteredWordsCount) : stats.learningCount;
@@ -1064,6 +1071,18 @@ export default function SrsUnifiedHubPage() {
   const animatedAvgRetention = useAnimatedNumber(
     effectiveRetentionRate,
     dailyBaseline?.retention ?? effectiveRetentionRate,
+    isCountAnimating
+  );
+
+  const animatedLeechCount = useAnimatedNumber(
+    effectiveLeechCount,
+    effectiveLeechCount,
+    isCountAnimating
+  );
+
+  const animatedMasteryRate = useAnimatedNumber(
+    effectiveMasteryRate,
+    effectiveMasteryRate,
     isCountAnimating
   );
 
@@ -1700,12 +1719,17 @@ export default function SrsUnifiedHubPage() {
           );
         })()}
 
-        {/* Card 2: Average Retention Score */}
+        {/* Card 2: Average Retention Score (Hiệu suất: Tỉ lệ nhớ thực tế 30 ngày) */}
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Tỷ lệ nhớ thực tế (30 ngày)
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Tỉ lệ nhớ thực tế
+              </span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                30 ngày qua
+              </span>
+            </div>
             <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
               <BarChart3 className="w-4 h-4" />
             </div>
@@ -1752,13 +1776,13 @@ export default function SrsUnifiedHubPage() {
             <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
               <div
                 className="h-full bg-[#5B8267] rounded-full transition-all duration-700 ease-out"
-                style={{ width: `${animatedAvgRetention}%` }}
+                style={{ width: `${Math.min(100, Math.max(0, animatedAvgRetention))}%` }}
               />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
               {dashboardMetrics
                 ? dashboardMetrics.totalReviewsLast30Days > 0
-                  ? `Đạt ${dashboardMetrics.successfulReviewsLast30Days}/${dashboardMetrics.totalReviewsLast30Days} lượt ôn tập đúng trong 30 ngày qua`
+                  ? `Đạt ${dashboardMetrics.successfulReviewsLast30Days}/${dashboardMetrics.totalReviewsLast30Days} lượt bấm đạt (q >= 3) trong 30 ngày qua`
                   : "Chưa có lượt ôn tập nào trong 30 ngày qua"
                 : "Chỉ số ghi nhớ bình quân trên toàn bộ từ vựng"}
             </p>
@@ -1770,12 +1794,113 @@ export default function SrsUnifiedHubPage() {
           </div>
         </div>
 
-        {/* Card 3: Mastered Vocabulary */}
+        {/* Card 3: Leech Vocabulary (Cảnh báo: Từ bị kẹt học vẹt) */}
+        {(() => {
+          const hasLeech = effectiveLeechCount > 0;
+          return (
+            <div
+              onClick={() => {
+                if (hasLeech) {
+                  setSearchQuery("Cần củng cố");
+                  wordListRef.current?.scrollIntoView({ behavior: "smooth" });
+                }
+              }}
+              className={cn(
+                "rounded-2xl border p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300",
+                hasLeech
+                  ? "bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-transparent dark:from-rose-950/40 dark:via-rose-900/10 dark:to-transparent border-rose-300/80 dark:border-rose-800/60 cursor-pointer hover:border-rose-400"
+                  : "bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800"
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className={cn(
+                      "text-xs font-bold uppercase tracking-wider",
+                      hasLeech ? "text-rose-700 dark:text-rose-300" : "text-slate-500 dark:text-slate-400"
+                    )}
+                  >
+                    Từ bị kẹt (Leech)
+                  </span>
+                  {hasLeech ? (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow-2xs">
+                      Cảnh báo
+                    </span>
+                  ) : (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      Tối ưu
+                    </span>
+                  )}
+                </div>
+                <div
+                  className={cn(
+                    "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
+                    hasLeech
+                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                  )}
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span
+                    className={cn(
+                      "text-3xl sm:text-4xl font-black font-mono transition-all",
+                      hasLeech ? "text-rose-900 dark:text-rose-200" : "text-slate-900 dark:text-white"
+                    )}
+                  >
+                    {animatedLeechCount}
+                  </span>
+                  <span className={cn("text-xs font-semibold", hasLeech ? "text-rose-600 dark:text-rose-400" : "text-slate-400")}>
+                    từ khó nhớ
+                  </span>
+
+                  {hasLeech ? (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-0.5 shadow-2xs"
+                      title="Có từ có hệ số EF = 1.3 hoặc số lần quên >= 4"
+                    >
+                      +{effectiveLeechCount} cần chú ý
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      0 từ kẹt
+                    </span>
+                  )}
+                </div>
+
+                <p className={cn("text-xs mt-1.5 leading-relaxed", hasLeech ? "text-rose-700/90 dark:text-rose-300/90" : "text-slate-500 dark:text-slate-400")}>
+                  {hasLeech
+                    ? `Có ${effectiveLeechCount} từ rơi vào trạng thái học vẹt (EF = 1.3 hoặc quên nhiều lần). Bấm để lọc và sửa từ!`
+                    : "Không có từ nào bị kẹt học vẹt (EF = 1.3). Tốc độ ghi nhớ rất tốt!"}
+                </p>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Tiêu chí nhận diện</span>
+                <span className="font-mono font-bold text-slate-600 dark:text-slate-300">
+                  EF = 1.3 / Quên &ge; 4 lần
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Card 4: Mastery Rate (Tiến độ: Mức độ thành thạo chu kỳ dài hạn) */}
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Thuần thục (Dài hạn)
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Mức độ thành thạo
+              </span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300">
+                Tiến độ
+              </span>
+            </div>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
             </div>
@@ -1783,18 +1908,18 @@ export default function SrsUnifiedHubPage() {
 
           <div>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white transition-all">
-                {animatedMasteredCount}
+              <span className="text-3xl sm:text-4xl font-black font-mono text-emerald-600 dark:text-emerald-400 transition-all">
+                {animatedMasteryRate}%
               </span>
               <span className="text-xs text-slate-400">
-                / {effectiveTotalActive} từ
+                ({animatedMasteredCount} / {effectiveTotalActive} từ)
               </span>
 
-              {/* Huy hiệu Tăng / Giảm từ ôn tập */}
+              {/* Huy hiệu Tăng / Giảm từ thuần thục */}
               {deltas.masteredDiff > 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Số từ trong nhóm Thuần thục đã tăng ${deltas.masteredDiff} từ so với đầu ngày`}
+                  title={`Số từ thuần thục tăng ${deltas.masteredDiff} từ so với đầu ngày`}
                 >
                   <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   +{deltas.masteredDiff} hôm nay
@@ -1802,7 +1927,7 @@ export default function SrsUnifiedHubPage() {
               ) : deltas.masteredDiff < 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                  title={`Số từ trong nhóm Thuần thục đã giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
+                  title={`Số từ thuần thục giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
                 >
                   <ArrowDown className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                   {deltas.masteredDiff} hôm nay
@@ -1810,103 +1935,31 @@ export default function SrsUnifiedHubPage() {
               ) : (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Số từ trong danh mục Thuần thục ổn định so với đầu ngày"
+                  title="Tỷ lệ thành thạo ổn định"
                 >
                   <Minus className="w-3 h-3 text-slate-400 shrink-0" />
                   Ổn định
                 </span>
               )}
             </div>
+
+            {/* Progress bar thể hiện tỷ lệ % thành thạo */}
+            <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
+              <div
+                className="h-full bg-emerald-500 rounded-full transition-all duration-700 ease-out"
+                style={{ width: `${Math.min(100, Math.max(0, animatedMasteryRate))}%` }}
+              />
+            </div>
+
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Từ đã thuộc sâu (Chu kỳ giãn cách &ge; 21 ngày)
+              Từ vựng đã chuyển hóa thành trí nhớ dài hạn (Chu kỳ ôn I &ge; 21 ngày)
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Tỷ lệ thuần thục</span>
+            <span>Chu kỳ dài hạn</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              {effectiveMasteryRate}%
-            </span>
-          </div>
-        </div>
-
-        {/* Card 4: Weak Memory & Total Saved */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Đang học (Ngắn hạn)
-              </span>
-              {(dashboardMetrics?.leechCount ?? 0) > 0 && (
-                <span
-                  className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-2xs"
-                  title="Số từ vựng hay quên (Lapses >= 8 hoặc EF <= 1.3)"
-                >
-                  {dashboardMetrics?.leechCount} hay quên
-                </span>
-              )}
-            </div>
-            <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-              <BookOpen className="w-4 h-4" />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-sky-600 dark:text-sky-400 transition-all">
-                {animatedLearningCount}
-              </span>
-              <span className="text-xs text-slate-400">
-                / {effectiveTotalActive} từ
-              </span>
-
-              {/* Huy hiệu Tăng / Giảm từ đang học */}
-              {deltas.learningDiff > 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-700"
-                  title={`Có thêm ${deltas.learningDiff} từ đang trong giai đoạn học ngắn hạn`}
-                >
-                  <ArrowUp className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
-                  +{deltas.learningDiff} hôm nay
-                </span>
-              ) : deltas.learningDiff < 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Đã có ${Math.abs(deltas.learningDiff)} từ hoàn thành để lên nhóm Thuần thục`}
-                >
-                  <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  {deltas.learningDiff} lên Thuần thục
-                </span>
-              ) : (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Số lượng từ đang học ổn định"
-                >
-                  <Minus className="w-3 h-3 text-slate-400 shrink-0" />
-                  Ổn định
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              {(dashboardMetrics?.leechCount ?? 0) > 0
-                ? `Bao gồm ${dashboardMetrics?.leechCount} từ vựng hay quên (cần củng cố thêm)`
-                : "Từ vựng đang trong chu trình rèn luyện ngắn hạn"}
-            </p>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Từ hay quên (Leech)</span>
-            <span
-              className={cn(
-                "font-mono font-bold",
-                (dashboardMetrics?.leechCount ?? 0) > 0
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-emerald-600 dark:text-emerald-400"
-              )}
-            >
-              {(dashboardMetrics?.leechCount ?? 0) > 0
-                ? `${dashboardMetrics?.leechCount} từ cần chú ý`
-                : "0 từ"}
+              Interval &ge; 21 ngày
             </span>
           </div>
         </div>
