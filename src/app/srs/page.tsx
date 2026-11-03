@@ -27,7 +27,6 @@ import {
   HelpCircle,
   ShieldCheck,
   Compass,
-  RefreshCw,
   ChevronLeft,
   ChevronRight,
   ArrowDownWideNarrow,
@@ -1672,25 +1671,23 @@ export default function SrsUnifiedHubPage() {
 
                 <p
                   className={cn(
-                    "text-xs mt-1.5 leading-relaxed",
+                    "text-xs mt-1.5 leading-relaxed font-normal",
                     hasOverdue ? "text-rose-700/90 dark:text-rose-300/90" : "text-amber-700/90 dark:text-amber-400/90"
                   )}
                 >
                   {(dashboardMetrics?.totalActiveWords ?? stats.total) === 0
                     ? "Chưa có từ vựng nào trong sổ tay học tập."
-                    : effectiveDueCount === 0 &&
-                      (todayDueReviewedCount > 0 ||
-                        (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0))
-                    ? `Đã ôn ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ, còn 0 từ vựng cần hoàn thành.`
                     : effectiveDueCount === 0
-                    ? "Hôm nay không có từ vựng nào đến lịch cần ôn. Hãy tiếp tục lưu thêm từ mới nhé!"
+                    ? todayDueReviewedCount > 0
+                      ? "Đã hoàn thành toàn bộ từ vựng cần ôn hôm nay!"
+                      : "Không có từ vựng nào đến hạn ôn hôm nay."
                     : hasOverdue
                     ? todayDueReviewedCount > 0
-                      ? `Đã ôn ${todayDueReviewedCount} từ hôm nay, còn lại ${effectiveDueCount} từ vựng (gồm ${effectiveOverdueCount} từ quá hạn từ hôm qua).`
-                      : `Bao gồm ${effectiveOverdueCount} từ hôm qua chưa làm (quá hạn) + ${effectiveDueTodayCount} từ đến lịch hôm nay.`
+                      ? `Đã ôn ${todayDueReviewedCount} từ. Còn ${effectiveDueCount} từ cần ôn (${effectiveOverdueCount} từ quá hạn).`
+                      : `Còn ${effectiveDueCount} từ cần ôn (${effectiveOverdueCount} từ quá hạn).`
                     : todayDueReviewedCount > 0
-                    ? `Đã ôn ${todayDueReviewedCount} từ, còn ${effectiveDueCount} từ vựng cần hoàn thành.`
-                    : "Đến lịch cần ôn hôm nay để tránh bị quên"}
+                    ? `Đã ôn ${todayDueReviewedCount} từ. Còn ${effectiveDueCount} từ cần hoàn thành.`
+                    : `Còn ${effectiveDueCount} từ đến hạn cần ôn hôm nay.`}
                 </p>
               </div>
 
@@ -1782,9 +1779,9 @@ export default function SrsUnifiedHubPage() {
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
               {dashboardMetrics
                 ? dashboardMetrics.totalReviewsLast30Days > 0
-                  ? `Đạt ${dashboardMetrics.successfulReviewsLast30Days}/${dashboardMetrics.totalReviewsLast30Days} lượt bấm đạt (q >= 3) trong 30 ngày qua`
+                  ? `Trả lời đúng ${dashboardMetrics.successfulReviewsLast30Days}/${dashboardMetrics.totalReviewsLast30Days} lượt ôn tập trong 30 ngày qua`
                   : "Chưa có lượt ôn tập nào trong 30 ngày qua"
-                : "Chỉ số ghi nhớ bình quân trên toàn bộ từ vựng"}
+                : "Tỷ lệ trả lời chính xác khi làm bài ôn tập"}
             </p>
           </div>
 
@@ -1861,29 +1858,29 @@ export default function SrsUnifiedHubPage() {
                   {hasLeech ? (
                     <span
                       className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-0.5 shadow-2xs"
-                      title="Có từ có hệ số EF = 1.3 hoặc số lần quên >= 4"
+                      title="Có từ hay bị quên nhiều lần"
                     >
                       +{effectiveLeechCount} cần chú ý
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs">
                       <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      0 từ kẹt
+                      0 từ khó nhớ
                     </span>
                   )}
                 </div>
 
                 <p className={cn("text-xs mt-1.5 leading-relaxed", hasLeech ? "text-rose-700/90 dark:text-rose-300/90" : "text-slate-500 dark:text-slate-400")}>
                   {hasLeech
-                    ? `Có ${effectiveLeechCount} từ rơi vào trạng thái học vẹt (EF = 1.3 hoặc quên nhiều lần). Bấm để lọc và sửa từ!`
-                    : "Không có từ nào bị kẹt học vẹt (EF = 1.3). Tốc độ ghi nhớ rất tốt!"}
+                    ? `Có ${effectiveLeechCount} từ hay bị quên nhiều lần. Bấm vào để lọc và ôn lại kỹ hơn!`
+                    : "Không có từ nào hay bị quên nhiều lần. Khả năng ghi nhớ rất tốt!"}
                 </p>
               </div>
 
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
                 <span>Tiêu chí nhận diện</span>
-                <span className="font-mono font-bold text-slate-600 dark:text-slate-300">
-                  EF = 1.3 / Quên &ge; 4 lần
+                <span className="font-semibold text-slate-600 dark:text-slate-300">
+                  Quên từ 4 lần trở lên
                 </span>
               </div>
             </div>
@@ -1952,14 +1949,14 @@ export default function SrsUnifiedHubPage() {
             </div>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Từ vựng đã chuyển hóa thành trí nhớ dài hạn (Chu kỳ ôn I &ge; 21 ngày)
+              Từ vựng đã thuộc vững và chuyển sang trí nhớ dài hạn.
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
             <span>Chu kỳ dài hạn</span>
-            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              Interval &ge; 21 ngày
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+              Nhớ vững trên 21 ngày
             </span>
           </div>
         </div>
@@ -1984,15 +1981,6 @@ export default function SrsUnifiedHubPage() {
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {activeTab === "archived" ? `${archivedWords.length} từ lưu trữ` : `${stats.total} từ vựng`}
                 </span>
-                <button
-                  type="button"
-                  onClick={fetchSrsCards}
-                  disabled={isLoading}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Tải lại danh sách từ vựng từ máy chủ"
-                >
-                  <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
-                </button>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Tích chọn các từ vựng cụ thể bên dưới để bắt đầu học với Flashcard hoặc làm bài Quiz trắc nghiệm.
