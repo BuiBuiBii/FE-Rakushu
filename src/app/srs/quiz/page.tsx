@@ -313,6 +313,7 @@ function SrsQuizContent() {
   const [stuckAttemptId, setStuckAttemptId] = useState<string | null>(null);
   const [isCancellingStuck, setIsCancellingStuck] = useState<boolean>(false);
   const [isResumingStuck, setIsResumingStuck] = useState<boolean>(false);
+  const [showResumePromptModal, setShowResumePromptModal] = useState<boolean>(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -603,47 +604,18 @@ function SrsQuizContent() {
           sessionStorage.getItem("srs_active_attempt_id");
       }
 
-      // HƯỚNG 1 (AUTO-RESUME SEAMLESS UX):
-      // Nếu Backend báo đang có bài thi dở dang (409) và có ID bài thi, tự động nạp bài tiếp tục luôn!
+      // POPUP KIỂM TRA BÀI THI DỞ DANG (InProgress):
+      // Nếu Backend báo đang có bài thi dở dang (409) và có ID bài thi, hiển thị Popup hỏi người dùng
       const is409Conflict =
         err?.response?.status === 409 ||
         String(errData?.code || errData?.errorCode || "").includes("ACTIVE_ATTEMPT");
 
       if (is409Conflict && foundStuckId) {
-        console.log("Auto-resume: Phát hiện bài thi dở dang, thử khôi phục:", foundStuckId);
-        const resumed = await resumeAttemptById(foundStuckId);
-        if (resumed) {
-          toast.success("Đang tiếp tục bài thi dở dang của bạn!", { icon: "📝" });
-          setIsLoadingQuiz(false);
-          return;
-        } else {
-          // Bài thi dở dang rỗng/lỗi đã được tự động hủy để giải phóng khóa. Tự động tạo bài mới!
-          console.log("Đã giải phóng bài thi cũ rỗng, thử tạo lại bài thi mới...");
-          try {
-            const freshAttempt = await srsApi.createQuizAttempt({
-              itemIds: null,
-              attemptMode: "SrsReview",
-              questionFormat: "MC",
-            });
-            setAttemptId(freshAttempt.attemptId);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("srs_active_attempt_id", freshAttempt.attemptId);
-              sessionStorage.setItem("srs_active_attempt_id", freshAttempt.attemptId);
-            }
-            const mappedQuestions = mapQuizAttemptDtoToQuestions(freshAttempt);
-            setQuestions(mappedQuestions);
-            const startTimeMs = freshAttempt.startedAt ? new Date(freshAttempt.startedAt).getTime() : Date.now();
-            const expireTimeMs = startTimeMs + 60 * 60 * 1000;
-            expireTimeMsRef.current = expireTimeMs;
-            const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
-            setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
-            setIsExpired(initialRemaining <= 0);
-            setIsLoadingQuiz(false);
-            return;
-          } catch (freshErr) {
-            console.error("Không thể tự động tạo lại bài thi mới sau khi dọn khóa:", freshErr);
-          }
-        }
+        console.log("Phát hiện bài thi dở dang hợp lệ (InProgress):", foundStuckId);
+        setStuckAttemptId(foundStuckId);
+        setShowResumePromptModal(true);
+        setIsLoadingQuiz(false);
+        return;
       }
 
       setStuckAttemptId(foundStuckId);
@@ -690,6 +662,24 @@ function SrsQuizContent() {
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [attemptId, isCompleted]);
+
+  // Bắt sự kiện nút Back của trình duyệt khi đang làm bài dở dang (InProgress)
+  useEffect(() => {
+    if (!attemptId || isCompleted) return;
+
+    // Đẩy 1 dummy history state để nút Back của trình duyệt kích hoạt popstate mà không thoát ngay
+    window.history.pushState({ inQuiz: true }, "", window.location.href);
+
+    const handlePopState = () => {
+      // Giữ lại state không để thoát trang tự do
+      window.history.pushState({ inQuiz: true }, "", window.location.href);
+      // Mở popup hỏi người dùng có muốn tiếp tục làm không hay hủy bài
+      setShowCancelModal(true);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, [attemptId, isCompleted]);
 
   const currentQuestion = questions[currentIndex];
@@ -1187,9 +1177,11 @@ function SrsQuizContent() {
       await srsApi.cancelQuizAttempt(attemptId);
       if (typeof window !== "undefined") {
         localStorage.removeItem("srs_active_attempt_id");
+        sessionStorage.removeItem("srs_active_attempt_id");
       }
       toast.success("Đã hủy bài thi thành công. Lộ trình học tập của bạn được bảo toàn nguyên vẹn!");
       setShowCancelModal(false);
+      setAttemptId(null);
       router.push("/srs");
     } catch (err: any) {
       console.error("Lỗi khi hủy bài thi Quiz:", err);
@@ -1202,11 +1194,19 @@ function SrsQuizContent() {
   // 9b. Tiếp tục làm tiếp bài thi cũ đang dở dang (Part 2.2b)
   const handleResumeStuckAttempt = async () => {
     if (!stuckAttemptId) return;
-    const ok = await resumeAttemptById(stuckAttemptId);
-    if (!ok) {
-      toast.error(
-        "Không thể khôi phục bài thi cũ. Bạn có thể bấm 'Hủy bài dở dang' để tạo bài mới."
-      );
+    setIsResumingStuck(true);
+    try {
+      const ok = await resumeAttemptById(stuckAttemptId);
+      if (ok) {
+        setShowResumePromptModal(false);
+        toast.success("Đang tiếp tục bài thi dở dang của bạn!", { icon: "📝" });
+      } else {
+        toast.error(
+          "Không thể khôi phục bài thi cũ. Bạn có thể bấm 'Hủy bài thi' để tạo bài mới."
+        );
+      }
+    } finally {
+      setIsResumingStuck(false);
     }
   };
 
@@ -1221,6 +1221,7 @@ function SrsQuizContent() {
         sessionStorage.removeItem("srs_active_attempt_id");
       }
       setStuckAttemptId(null);
+      setShowResumePromptModal(false);
       toast.success("Đã hủy bài thi dở dang thành công! Hệ thống đang tạo bài thi mới...");
       await initQuizAttempt();
     } catch (cancelErr: any) {
@@ -1233,6 +1234,7 @@ function SrsQuizContent() {
           sessionStorage.removeItem("srs_active_attempt_id");
         }
         setStuckAttemptId(null);
+        setShowResumePromptModal(false);
         toast("Bài thi cũ này đã kết thúc trước đó. Đang tải lại đề thi...", {
           icon: "ℹ️",
         });
@@ -1250,8 +1252,84 @@ function SrsQuizContent() {
       ? Math.round((answeredCount / questions.length) * 100)
       : 0;
 
+  // Render Popup kiểm tra bài thi dở dang InProgress khi mở/tải lại trang
+  const renderResumePromptModal = () => {
+    if (!isMounted || !showResumePromptModal || typeof document === "undefined") return null;
+    return createPortal(
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+        >
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+            <Clock className="w-7 h-7" />
+          </div>
+
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+              <span>Trạng thái: InProgress</span>
+            </div>
+            <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+              Bạn đang có bài thi chưa hoàn tất
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+              Hệ thống kiểm tra thấy bạn đang có bài thi dở dang (InProgress) còn hiệu lực trong 60 phút. Bạn có muốn tiếp tục làm bài không?
+            </p>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1.5">
+            <p>• <strong>Muốn làm tiếp:</strong> Cho vô làm tiếp các câu hỏi với tiến trình và thời gian đã lưu.</p>
+            <p>• <strong>Không làm tiếp:</strong> Hủy bài thi dở dang này để tạo đề mới mà không bị phạt điểm SM-2.</p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              disabled={isResumingStuck || isCancellingStuck}
+              onClick={handleCancelStuckAttempt}
+              className="w-full sm:w-1/2 order-2 sm:order-1 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isCancellingStuck ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang hủy...</span>
+                </span>
+              ) : (
+                <span>Hủy bài thi</span>
+              )}
+            </button>
+            <button
+              type="button"
+              disabled={isResumingStuck || isCancellingStuck}
+              onClick={handleResumeStuckAttempt}
+              className="w-full sm:w-1/2 order-1 sm:order-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+            >
+              {isResumingStuck ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang nạp đề...</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Tiếp tục làm tiếp</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  };
+
   // ── MÀN HÌNH TẢI ĐỀ THI (LOADING SKELETON) ──
-  if (isLoadingQuiz) {
+  if (isLoadingQuiz || (showResumePromptModal && questions.length === 0)) {
     return (
       <div className="min-h-[500px] flex flex-col items-center justify-center p-8 space-y-4">
         <div className="w-14 h-14 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-md shadow-[#5B8267]/20">
@@ -1260,12 +1338,17 @@ function SrsQuizContent() {
         <div className="text-center space-y-1.5 max-w-sm">
           <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2">
             <Sparkles className="w-4 h-4 text-[#5B8267]" />
-            AI đang tạo đề thi trắc nghiệm...
+            {showResumePromptModal ? "Đang chờ xác nhận bài thi cũ..." : "AI đang tạo đề thi trắc nghiệm..."}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Hệ thống đang chuẩn bị bộ câu hỏi và các phương án gây nhiễu thông minh dựa trên thẻ từ vựng của bạn.
+            {showResumePromptModal
+              ? "Hệ thống phát hiện bài thi chưa hoàn tất. Vui lòng chọn làm tiếp hoặc hủy trong hộp thoại."
+              : "Hệ thống đang chuẩn bị bộ câu hỏi và các phương án gây nhiễu thông minh dựa trên thẻ từ vựng của bạn."}
           </p>
         </div>
+
+        {/* Modal kiểm tra bài thi InProgress khi vào lại trang */}
+        {renderResumePromptModal()}
       </div>
     );
   }
@@ -1816,7 +1899,7 @@ function SrsQuizContent() {
         document.body
       )}
 
-      {/* ── POPUP XÁC NHẬN HỦY BÀI THI (CANCEL QUIZ MODAL DÙNG PORTAL - Part 2.2) ── */}
+      {/* ── POPUP XÁC NHẬN HỦY / TIẾP TỤC BÀI THI KHI BACK LẠI TRÌNH DUYỆT HOẶC BẤM HỦY (Part 2.2) ── */}
       {isMounted && showCancelModal && typeof document !== "undefined" && createPortal(
         <div
           role="dialog"
@@ -1839,16 +1922,20 @@ function SrsQuizContent() {
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-md shadow-rose-500/10">
-              <Ban className="w-7 h-7" />
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+              <Clock className="w-7 h-7" />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <span>Đang làm dở (InProgress)</span>
+              </div>
               <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                Xác nhận hủy bài thi?
+                Bạn có bài thi đang diễn ra!
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                Hành động này sẽ hủy bài thi đang làm dở dang và giải phóng phiên làm bài của bạn trên hệ thống.
+                Bài thi này đang ở trạng thái InProgress. Bạn có muốn tiếp tục làm bài không? Nếu không, hệ thống sẽ hủy bài thi này để giải phóng phiên làm bài cho bạn.
               </p>
             </div>
 
@@ -1866,7 +1953,7 @@ function SrsQuizContent() {
                 type="button"
                 disabled={isCancelling}
                 onClick={() => setShowCancelModal(false)}
-                className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                className="w-1/2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer disabled:opacity-50"
               >
                 Tiếp tục làm bài
               </button>
@@ -1874,7 +1961,7 @@ function SrsQuizContent() {
                 type="button"
                 onClick={handleConfirmCancelAttempt}
                 disabled={isCancelling}
-                className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isCancelling ? (
                   <>
@@ -1882,7 +1969,7 @@ function SrsQuizContent() {
                     <span>Đang hủy...</span>
                   </>
                 ) : (
-                  <span>Xác nhận hủy</span>
+                  <span>Hủy bài & Thoát</span>
                 )}
               </button>
             </div>
@@ -1890,6 +1977,9 @@ function SrsQuizContent() {
         </div>,
         document.body
       )}
+
+      {/* Render modal kiểm tra nếu có */}
+      {renderResumePromptModal()}
     </div>
   );
 }
