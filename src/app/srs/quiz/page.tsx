@@ -38,6 +38,7 @@ import {
   CheckCircle2,
   X,
   Ban,
+  Play,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -96,8 +97,8 @@ export interface ParsedQuizError {
   title: string;
   message: string;
   suggestion: string;
-  technicalDetail: string;
-  type: "timeout" | "network" | "server" | "auth" | "eligibility" | "unknown";
+  technicalDetail?: string;
+  type: "timeout" | "network" | "server" | "auth" | "eligibility" | "active_attempt" | "unknown";
   canRetry: boolean;
 }
 
@@ -178,9 +179,8 @@ function parseQuizApiError(err: any): ParsedQuizError {
       message:
         "Theo quy định của hệ thống, mỗi người học chỉ được phép tồn tại duy nhất 1 bài thi đang dở dang (InProgress) có hiệu lực trong 60 phút.",
       suggestion:
-        "Bạn có thể tiếp tục làm bài thi cũ, hoặc bấm 'Hủy bài thi' để giải phóng khóa và tạo bài mới.",
-      technicalDetail: `HTTP 409: ${backendDetail || "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS"}`,
-      type: "eligibility",
+        "Bạn có thể tiếp tục làm bài thi cũ, hoặc bấm 'Hủy bài dở dang' để giải phóng khóa và tạo bài mới.",
+      type: "active_attempt",
       canRetry: false,
     };
   }
@@ -312,6 +312,7 @@ function SrsQuizContent() {
   // State giải phóng bài thi bị kẹt dở dang 409 (Part 2.3)
   const [stuckAttemptId, setStuckAttemptId] = useState<string | null>(null);
   const [isCancellingStuck, setIsCancellingStuck] = useState<boolean>(false);
+  const [isResumingStuck, setIsResumingStuck] = useState<boolean>(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -1026,6 +1027,103 @@ function SrsQuizContent() {
     }
   };
 
+  // 9b. Tiếp tục làm tiếp bài thi cũ đang dở dang (Part 2.2b)
+  const handleResumeStuckAttempt = async () => {
+    if (!stuckAttemptId) return;
+    setIsResumingStuck(true);
+    try {
+      // Gọi API lấy dữ liệu chi tiết của lượt thi đang dở dang
+      const res: any = await srsApi.getQuizResult(stuckAttemptId);
+      const items = res?.results || res?.answerResults || [];
+      if (!items || items.length === 0) {
+        throw new Error("Không thể khôi phục câu hỏi của bài thi cũ.");
+      }
+
+      // Chuyển đổi dữ liệu câu hỏi từ kết quả trả về
+      const restoredQuestions: SrsQuizQuestion[] = items.map((q: any, idx: number) => {
+        const bracketMatch = q.prompt?.match(/「([^」]+)」/);
+        const keywordMatch = q.prompt?.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
+        const cleanWord = bracketMatch
+          ? bracketMatch[1]
+          : keywordMatch
+          ? keywordMatch[1]
+          : q.kanjiWord || q.prompt;
+
+        return {
+          id: q.questionId || q.id || `q-${idx}`,
+          title: `Câu hỏi ${q.position || idx + 1}`,
+          question: q.prompt,
+          questionType: q.questionTypeCode || q.questionType || "MULTIPLE_CHOICE",
+          kanjiWord: cleanWord,
+          reading: q.reading || "",
+          originType: "saved_phrase",
+          originContext: {
+            videoId: "immersion-video",
+            videoTitle: "Ngữ cảnh trắc nghiệm SRS",
+            timestamp: "00:00",
+            savedText: q.prompt,
+          },
+          options: (q.choices || []).map((c: any) => ({
+            id: c.id,
+            text: c.text,
+          })),
+          correctOptionId: q.correctOptionId || "",
+          adaptiveFeedback: {
+            correctTitle: "Giải thích từ vựng",
+            correctExplanation: q.explanation || "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
+            wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
+            nativeProTip: "Học từ vựng trong ngữ cảnh câu giúp nhớ lâu hơn.",
+            usageExampleJp: q.prompt,
+            usageExampleVi: q.reading ? `Cách đọc: ${q.reading}` : "",
+          },
+          sm2State: {
+            repetitions: 1,
+            easeFactor: 2.5,
+            intervalDays: 1,
+            retentionScore: 50,
+          },
+        };
+      });
+
+      // Khôi phục các đáp án đã chọn trước đó
+      const restoredAnswers: Record<number, string> = {};
+      items.forEach((q: any, idx: number) => {
+        if (q.selectedOptionId) {
+          restoredAnswers[idx] = q.selectedOptionId;
+        }
+      });
+
+      // Thiết lập state bài thi
+      const activeId = res.attemptId || stuckAttemptId;
+      setAttemptId(activeId);
+      setQuestions(restoredQuestions);
+      setAnswers(restoredAnswers);
+      setCurrentIndex(0);
+      setSelectedOptionId(restoredAnswers[0] || null);
+
+      // Khôi phục đồng hồ đếm ngược 60 phút
+      const startTimeMs = res.startedAt ? new Date(res.startedAt).getTime() : Date.now();
+      const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+      expireTimeMsRef.current = expireTimeMs;
+      const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
+      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
+      setIsExpired(initialRemaining <= 0);
+
+      // Lưu lại vào localStorage
+      if (typeof window !== "undefined") {
+        localStorage.setItem("srs_active_attempt_id", activeId);
+      }
+
+      setQuizLoadError(null);
+      toast.success("Đã khôi phục bài thi dở dang thành công!");
+    } catch (err: any) {
+      console.error("Lỗi khi khôi phục bài thi cũ:", err);
+      toast.error(getApiErrorMessage(err, "Không thể khôi phục bài thi cũ. Bạn có thể bấm 'Hủy bài dở dang' để tạo bài mới."));
+    } finally {
+      setIsResumingStuck(false);
+    }
+  };
+
   // 10. Giải phóng bài thi bị kẹt dở dang 409 (Part 2.3)
   const handleCancelStuckAttempt = async () => {
     if (!stuckAttemptId) return;
@@ -1090,6 +1188,7 @@ function SrsQuizContent() {
     const isNetwork = quizLoadError.type === "network";
     const isAuth = quizLoadError.type === "auth";
     const isEligibility = quizLoadError.type === "eligibility";
+    const isActiveAttempt = quizLoadError.type === "active_attempt";
 
     const IconComponent = isTimeout
       ? Clock
@@ -1097,7 +1196,7 @@ function SrsQuizContent() {
       ? WifiOff
       : isAuth
       ? ShieldAlert
-      : isEligibility
+      : isActiveAttempt || isEligibility
       ? BookOpen
       : AlertCircle;
 
@@ -1107,7 +1206,7 @@ function SrsQuizContent() {
       ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
       : isAuth
       ? "bg-purple-500/10 text-purple-600 dark:text-purple-400"
-      : isEligibility
+      : isActiveAttempt || isEligibility
       ? "bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/60 shadow-2xs"
       : "bg-rose-500/10 text-rose-600 dark:text-rose-400";
 
@@ -1136,7 +1235,7 @@ function SrsQuizContent() {
           <div
             className={cn(
               "p-3.5 rounded-2xl text-left space-y-1 border",
-              isEligibility
+              isEligibility || isActiveAttempt
                 ? "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-800/60"
                 : "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200/70 dark:border-amber-800/60"
             )}
@@ -1144,7 +1243,7 @@ function SrsQuizContent() {
             <div
               className={cn(
                 "text-[11px] font-bold flex items-center gap-1.5 uppercase tracking-wider",
-                isEligibility
+                isEligibility || isActiveAttempt
                   ? "text-emerald-800 dark:text-emerald-300"
                   : "text-amber-800 dark:text-amber-300"
               )}
@@ -1152,17 +1251,17 @@ function SrsQuizContent() {
               <Sparkles
                 className={cn(
                   "w-3.5 h-3.5",
-                  isEligibility
+                  isEligibility || isActiveAttempt
                     ? "text-[#5B8267] dark:text-emerald-400"
                     : "text-amber-600 dark:text-amber-400"
                 )}
               />
-              <span>{isEligibility ? "Gợi ý học tập" : "Gợi ý xử lý"}</span>
+              <span>{isEligibility || isActiveAttempt ? "Gợi ý học tập" : "Gợi ý xử lý"}</span>
             </div>
             <p
               className={cn(
                 "text-xs leading-relaxed font-medium",
-                isEligibility
+                isEligibility || isActiveAttempt
                   ? "text-emerald-900/90 dark:text-emerald-200"
                   : "text-amber-900/90 dark:text-amber-200"
               )}
@@ -1174,21 +1273,49 @@ function SrsQuizContent() {
 
         {/* Các nút hành động */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
-          {stuckAttemptId ? (
+          {isActiveAttempt ? (
             <>
-              <button
-                type="button"
-                disabled={isCancellingStuck}
-                onClick={handleCancelStuckAttempt}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all cursor-pointer disabled:opacity-50 active:scale-95"
-              >
-                {isCancellingStuck ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Ban className="w-3.5 h-3.5" />
-                )}
-                <span>Hủy bài dở dang để làm lại</span>
-              </button>
+              {stuckAttemptId && (
+                <button
+                  type="button"
+                  disabled={isResumingStuck || isCancellingStuck}
+                  onClick={handleResumeStuckAttempt}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer disabled:opacity-50 active:scale-95"
+                >
+                  {isResumingStuck ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                  )}
+                  <span>Tiếp tục làm bài thi cũ</span>
+                </button>
+              )}
+
+              {stuckAttemptId ? (
+                <button
+                  type="button"
+                  disabled={isCancellingStuck || isResumingStuck}
+                  onClick={handleCancelStuckAttempt}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all cursor-pointer disabled:opacity-50 active:scale-95"
+                >
+                  {isCancellingStuck ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Ban className="w-3.5 h-3.5" />
+                  )}
+                  <span>Hủy bài dở dang để làm lại</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={initQuizAttempt}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Thử tải lại bài thi</span>
+                </button>
+              )}
+
               <Link
                 href="/srs"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors"
@@ -1237,18 +1364,6 @@ function SrsQuizContent() {
             </>
           )}
         </div>
-
-        {/* Chi tiết kỹ thuật thu gọn cho lập trình viên */}
-        {quizLoadError.technicalDetail && (
-          <details className="text-left text-[11px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <summary className="cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 font-medium select-none py-1">
-              Chi tiết kỹ thuật
-            </summary>
-            <pre className="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-600 dark:text-slate-400 whitespace-pre-wrap break-all overflow-x-auto">
-              {quizLoadError.technicalDetail}
-            </pre>
-          </details>
-        )}
       </div>
     );
   }
