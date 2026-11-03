@@ -50,13 +50,16 @@ function timeSpanToSeconds(timeSpan: string | null | undefined): number {
 
 function secondsToTimeSpan(totalSeconds: number): string {
   const clamped = Math.max(0, totalSeconds);
-  const hours = Math.floor(clamped / 3600);
-  const minutes = Math.floor((clamped % 3600) / 60);
-  const seconds = clamped % 60;
-  const secsInt = Math.floor(seconds);
-  const fraction = Math.round((seconds - secsInt) * 10000000);
+  const totalTicks = Math.round(clamped * 10000000);
+  const fractionTicks = totalTicks % 10000000;
+  const wholeSeconds = Math.floor(totalTicks / 10000000);
+  const hours = Math.floor(wholeSeconds / 3600);
+  const minutes = Math.floor((wholeSeconds % 3600) / 60);
+  const seconds = wholeSeconds % 60;
 
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secsInt).padStart(2, "0")}.${String(fraction).padStart(7, "0")}`;
+
+
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(fractionTicks).padStart(7, "0")}`;
 }
 
 // ============================================================================
@@ -426,7 +429,8 @@ export async function POST(req: NextRequest) {
       const weight = isPunctuation ? 0.3 : Math.max(1, surface.length);
       const tokenDuration = (weight / totalCharWeight) * duration;
       const tokenStart = currentOffset;
-      const tokenEnd = currentOffset + tokenDuration;
+      const isLastToken = idx === rawTokens.length - 1;
+      const tokenEnd = isLastToken ? segmentEndSec : currentOffset + tokenDuration;
       currentOffset = tokenEnd;
 
       const startTimeStr = secondsToTimeSpan(tokenStart);

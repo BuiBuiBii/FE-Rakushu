@@ -1565,14 +1565,14 @@ function CuratorStudioWorkspaceContent() {
     }
 
     // 2. Chuyển đổi transcriptItems sang CreateTranscriptItemDto (Bắt buộc sequence 1-indexed: 1, 2, 3...)
-    const itemsPayload: CreateTranscriptItemDto[] = (newSegmentData.transcriptItems || []).map((it, idx) => ({
+    const itemsPayload: CreateTranscriptItemDto[] = (newSegmentData.transcriptItems || []).map((it, idx, arr) => ({
       text: it.surface || it.text || "",
       type:
         it.type?.toLowerCase() === "punctuation" || it.surface === "。" || it.surface === "、"
           ? "Punctuation"
           : "Pronunciation",
       startTime: it.startTime || newSegmentData.startTime,
-      endTime: it.endTime || newSegmentData.endTime,
+      endTime: idx === arr.length - 1 ? newSegmentData.endTime : (it.endTime || newSegmentData.endTime),
       confidence: typeof it.confidence === "number" ? it.confidence : 1.0,
       sequence: idx + 1,
     }));
