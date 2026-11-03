@@ -180,11 +180,6 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
               <span className="truncate font-semibold text-slate-800 dark:text-slate-100 group-hover/clip:text-[#5B8267] transition-colors">
                 {lessonInfo.displayTitle}
               </span>
-              {lessonInfo.jpLesson && (
-                <span className="px-1.5 py-0.2 rounded text-[9.5px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0 border border-slate-200 dark:border-slate-700">
-                  {lessonInfo.jpLesson}
-                </span>
-              )}
               {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
                 <span className="px-1.5 py-0.2 rounded text-[9.5px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
                   +{ (word.videoCount || word.videoClips?.length || 1) - 1 } clip
@@ -293,38 +288,8 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         )}
       </div>
 
-      {/* Cột 5 (Thao tác nhanh & Phát âm - 1/12): Nút Lưu trữ/Khôi phục & Chiếc loa */}
-      <div className="col-span-1 flex items-center justify-end gap-1.5 shrink-0">
-        {isArchived || word.status === "Suspended" ? (
-          onResume && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onResume(word);
-              }}
-              className="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0 shadow-2xs"
-              title="Khôi phục từ vựng về lại lộ trình học tập"
-            >
-              <ArchiveRestore className="w-3.5 h-3.5" />
-            </button>
-          )
-        ) : (
-          onSuspend && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSuspend(word);
-              }}
-              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0 shadow-2xs"
-              title="Lưu trữ / Tạm hoãn từ vựng (không xuất hiện trong bài Quiz)"
-            >
-              <Archive className="w-3.5 h-3.5" />
-            </button>
-          )
-        )}
-
+      {/* Cột 5 (Phát âm - 1/12): Chiếc loa phát âm tiếng Nhật chuẩn */}
+      <div className="col-span-1 flex items-center justify-end shrink-0">
         <button
           type="button"
           onClick={handleSpeak}

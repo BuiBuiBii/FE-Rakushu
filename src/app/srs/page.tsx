@@ -1958,7 +1958,6 @@ export default function SrsUnifiedHubPage() {
                     {[
                       { id: "all", label: "Tất cả", count: stats.total, icon: Layers },
                       { id: "due", label: "Cần ôn", count: stats.dueCount, icon: Flame, color: "text-amber-500 fill-amber-500" },
-                      { id: "due_today", label: "Hôm nay", count: stats.dueTodayCount, icon: Clock, color: "text-amber-600" },
                       { id: "overdue", label: "Quá hạn", count: stats.overdueCount, icon: AlertTriangle, color: "text-rose-500", highlight: stats.overdueCount > 0 },
                       { id: "learning", label: "Đang học", count: stats.learningCount, icon: BookOpen, color: "text-sky-500" },
                       { id: "mastered", label: "Ôn tập", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
