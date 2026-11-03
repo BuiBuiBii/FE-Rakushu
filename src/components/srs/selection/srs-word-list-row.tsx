@@ -289,7 +289,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
       </div>
 
       {/* Cột 5 (Phát âm - 1/12): Chiếc loa phát âm tiếng Nhật chuẩn */}
-      <div className="col-span-1 flex items-center justify-end shrink-0">
+      <div className="col-span-1 flex items-center justify-center shrink-0">
         <button
           type="button"
           onClick={handleSpeak}
