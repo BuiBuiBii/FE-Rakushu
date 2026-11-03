@@ -989,10 +989,15 @@ export default function SrsUnifiedHubPage() {
     };
   }, [stats.avgRetention, stats.masteredCount, stats.learningCount, dailyBaseline, quizCompletedInfo]);
 
-  // Dữ liệu đo lường điều phối ôn tập từ API Backend (ưu tiên Server Metrics chuẩn, fallback sang client stats)
+  // Dữ liệu đo lường điều phối ôn tập & phân tích học tập từ API Backend (ưu tiên Server Metrics chuẩn, fallback sang client stats)
   const effectiveDueCount = dashboardMetrics?.totalDueCount ?? stats.dueCount;
   const effectiveOverdueCount = dashboardMetrics?.overdueCount ?? stats.overdueCount;
   const effectiveDueTodayCount = dashboardMetrics?.dueTodayCount ?? stats.dueTodayCount;
+  const effectiveTotalActive = dashboardMetrics?.totalActiveWords ?? stats.total;
+  const effectiveRetentionRate = dashboardMetrics ? Math.round(dashboardMetrics.trueRetentionRate) : stats.avgRetention;
+  const effectiveMasteredCount = dashboardMetrics?.masteredWordsCount ?? stats.masteredCount;
+  const effectiveMasteryRate = dashboardMetrics ? Math.round(dashboardMetrics.masteryRate) : Math.round((effectiveMasteredCount / (effectiveTotalActive || 1)) * 100);
+  const effectiveLearningCount = dashboardMetrics ? Math.max(0, dashboardMetrics.totalActiveWords - dashboardMetrics.masteredWordsCount) : stats.learningCount;
 
   // Animated KPI numbers when returning from a completed quiz
   const animatedDueCount = useAnimatedNumber(
@@ -1002,20 +1007,20 @@ export default function SrsUnifiedHubPage() {
   );
 
   const animatedAvgRetention = useAnimatedNumber(
-    stats.avgRetention,
-    dailyBaseline?.retention ?? stats.avgRetention,
+    effectiveRetentionRate,
+    dailyBaseline?.retention ?? effectiveRetentionRate,
     isCountAnimating
   );
 
   const animatedMasteredCount = useAnimatedNumber(
-    stats.masteredCount,
-    dailyBaseline?.mastered ?? stats.masteredCount,
+    effectiveMasteredCount,
+    dailyBaseline?.mastered ?? effectiveMasteredCount,
     isCountAnimating
   );
 
   const animatedLearningCount = useAnimatedNumber(
-    stats.learningCount,
-    dailyBaseline?.learning ?? stats.learningCount,
+    effectiveLearningCount,
+    dailyBaseline?.learning ?? effectiveLearningCount,
     isCountAnimating
   );
 
@@ -1644,7 +1649,7 @@ export default function SrsUnifiedHubPage() {
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Độ nhớ trung bình
+              Tỷ lệ nhớ thực tế (30 ngày)
             </span>
             <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
               <BarChart3 className="w-4 h-4" />
@@ -1696,12 +1701,16 @@ export default function SrsUnifiedHubPage() {
               />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Chỉ số ghi nhớ bình quân trên toàn bộ từ vựng
+              {dashboardMetrics
+                ? dashboardMetrics.totalReviewsLast30Days > 0
+                  ? `Đạt ${dashboardMetrics.successfulReviewsLast30Days}/${dashboardMetrics.totalReviewsLast30Days} lượt ôn tập đúng trong 30 ngày qua`
+                  : "Chưa có lượt ôn tập nào trong 30 ngày qua"
+                : "Chỉ số ghi nhớ bình quân trên toàn bộ từ vựng"}
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Mục tiêu dài hạn</span>
+            <span>Mục tiêu chuẩn</span>
             <span className="font-mono font-bold text-slate-600 dark:text-slate-300">&gt; 80%</span>
           </div>
         </div>
@@ -1710,7 +1719,7 @@ export default function SrsUnifiedHubPage() {
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Ôn tập (Dài hạn)
+              Thuần thục (Dài hạn)
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
@@ -1723,14 +1732,14 @@ export default function SrsUnifiedHubPage() {
                 {animatedMasteredCount}
               </span>
               <span className="text-xs text-slate-400">
-                / {stats.total} từ
+                / {effectiveTotalActive} từ
               </span>
 
               {/* Huy hiệu Tăng / Giảm từ ôn tập */}
               {deltas.masteredDiff > 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Số từ trong nhóm Ôn tập đã tăng ${deltas.masteredDiff} từ so với đầu ngày`}
+                  title={`Số từ trong nhóm Thuần thục đã tăng ${deltas.masteredDiff} từ so với đầu ngày`}
                 >
                   <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   +{deltas.masteredDiff} hôm nay
@@ -1738,7 +1747,7 @@ export default function SrsUnifiedHubPage() {
               ) : deltas.masteredDiff < 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                  title={`Số từ trong nhóm Ôn tập đã giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
+                  title={`Số từ trong nhóm Thuần thục đã giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
                 >
                   <ArrowDown className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                   {deltas.masteredDiff} hôm nay
@@ -1746,7 +1755,7 @@ export default function SrsUnifiedHubPage() {
               ) : (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Số từ trong danh mục Ôn tập ổn định so với đầu ngày"
+                  title="Số từ trong danh mục Thuần thục ổn định so với đầu ngày"
                 >
                   <Minus className="w-3 h-3 text-slate-400 shrink-0" />
                   Ổn định
@@ -1754,14 +1763,14 @@ export default function SrsUnifiedHubPage() {
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Từ đã nắm vững (Chu kỳ lặp lại ngắt quãng &gt; 6 ngày)
+              Từ đã thuộc sâu (Chu kỳ giãn cách &ge; 21 ngày)
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Trí nhớ dài hạn</span>
+            <span>Tỷ lệ thuần thục</span>
             <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              {Math.round((animatedMasteredCount / (stats.total || 1)) * 100)}%
+              {effectiveMasteryRate}%
             </span>
           </div>
         </div>
@@ -1769,9 +1778,19 @@ export default function SrsUnifiedHubPage() {
         {/* Card 4: Weak Memory & Total Saved */}
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Đang học (Ngắn hạn)
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Đang học (Ngắn hạn)
+              </span>
+              {(dashboardMetrics?.leechCount ?? 0) > 0 && (
+                <span
+                  className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-2xs"
+                  title="Số từ vựng hay quên (Lapses >= 8 hoặc EF <= 1.3)"
+                >
+                  {dashboardMetrics?.leechCount} hay quên
+                </span>
+              )}
+            </div>
             <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
               <BookOpen className="w-4 h-4" />
             </div>
@@ -1783,7 +1802,7 @@ export default function SrsUnifiedHubPage() {
                 {animatedLearningCount}
               </span>
               <span className="text-xs text-slate-400">
-                từ giai đoạn 1-2 lần
+                / {effectiveTotalActive} từ
               </span>
 
               {/* Huy hiệu Tăng / Giảm từ đang học */}
@@ -1798,10 +1817,10 @@ export default function SrsUnifiedHubPage() {
               ) : deltas.learningDiff < 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Đã có ${Math.abs(deltas.learningDiff)} từ hoàn thành 3 lần đúng để lên Ôn tập`}
+                  title={`Đã có ${Math.abs(deltas.learningDiff)} từ hoàn thành để lên nhóm Thuần thục`}
                 >
                   <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  {deltas.learningDiff} lên Ôn tập
+                  {deltas.learningDiff} lên Thuần thục
                 </span>
               ) : (
                 <span
@@ -1814,14 +1833,25 @@ export default function SrsUnifiedHubPage() {
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Cần đạt 3 lần đúng liên tiếp để chuyển sang Ôn tập
+              {(dashboardMetrics?.leechCount ?? 0) > 0
+                ? `Bao gồm ${dashboardMetrics?.leechCount} từ vựng hay quên (cần củng cố thêm)`
+                : "Từ vựng đang trong chu trình rèn luyện ngắn hạn"}
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Mục tiêu chuyển Ôn tập</span>
-            <span className="font-mono font-bold text-sky-600 dark:text-sky-400">
-              3 lần đúng liên tiếp
+            <span>Từ hay quên (Leech)</span>
+            <span
+              className={cn(
+                "font-mono font-bold",
+                (dashboardMetrics?.leechCount ?? 0) > 0
+                  ? "text-amber-600 dark:text-amber-400"
+                  : "text-emerald-600 dark:text-emerald-400"
+              )}
+            >
+              {(dashboardMetrics?.leechCount ?? 0) > 0
+                ? `${dashboardMetrics?.leechCount} từ cần chú ý`
+                : "0 từ"}
             </span>
           </div>
         </div>
