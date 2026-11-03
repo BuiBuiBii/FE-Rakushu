@@ -318,6 +318,116 @@ function SrsQuizContent() {
     setIsMounted(true);
   }, []);
 
+  // Khôi phục và tiếp tục làm bài thi đang dở dang (Auto-Resume / Seamless UX)
+  const resumeAttemptById = useCallback(async (idToResume: string): Promise<boolean> => {
+    if (!idToResume) return false;
+    setIsResumingStuck(true);
+    try {
+      const res: any = await srsApi.getQuizResult(idToResume);
+      const items = res?.answers || res?.results || res?.answerResults || [];
+      if (!items || items.length === 0) {
+        console.warn("Bài thi dở dang không có câu hỏi (0 items), tự động hủy để giải phóng khóa:", idToResume);
+        try {
+          await srsApi.cancelQuizAttempt(idToResume);
+          if (typeof window !== "undefined") {
+            localStorage.removeItem("srs_active_attempt_id");
+            sessionStorage.removeItem("srs_active_attempt_id");
+          }
+        } catch (cancelErr) {
+          console.error("Lỗi khi tự động hủy bài thi rỗng:", cancelErr);
+        }
+        return false;
+      }
+
+      const restoredQuestions: SrsQuizQuestion[] = items.map((q: any, idx: number) => {
+        const bracketMatch = q.prompt?.match(/「([^」]+)」/);
+        const keywordMatch = q.prompt?.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
+        const cleanWord = bracketMatch
+          ? bracketMatch[1]
+          : keywordMatch
+          ? keywordMatch[1]
+          : q.kanjiWord || q.prompt;
+
+        return {
+          id: q.questionId || q.id || `q-${idx}`,
+          title: `Câu hỏi ${q.position || idx + 1}`,
+          question: q.prompt,
+          questionType: q.questionTypeCode || q.questionType || "MULTIPLE_CHOICE",
+          kanjiWord: cleanWord,
+          reading: q.reading || "",
+          originType: "saved_phrase",
+          originContext: {
+            videoId: "immersion-video",
+            videoTitle: "Ngữ cảnh trắc nghiệm SRS",
+            timestamp: "00:00",
+            savedText: q.prompt,
+          },
+          options: (q.choices || []).map((c: any) => ({
+            id: c.id,
+            text: c.text,
+          })),
+          correctOptionId: q.correctOptionId || "",
+          adaptiveFeedback: {
+            correctTitle: "Giải thích từ vựng",
+            correctExplanation: q.explanation || "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
+            wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
+            nativeProTip: "Học từ vựng trong ngữ cảnh câu giúp nhớ lâu hơn.",
+            usageExampleJp: q.prompt,
+            usageExampleVi: q.reading ? `Cách đọc: ${q.reading}` : "",
+          },
+          sm2State: {
+            repetitions: 1,
+            easeFactor: 2.5,
+            intervalDays: 1,
+            retentionScore: 50,
+          },
+        };
+      });
+
+      // Khôi phục các đáp án đã chọn trước đó
+      const restoredAnswers: Record<number, string> = {};
+      items.forEach((q: any, idx: number) => {
+        if (q.selectedOptionId) {
+          restoredAnswers[idx] = q.selectedOptionId;
+        }
+      });
+
+      // Tìm câu đầu tiên chưa trả lời để đưa học viên vào đúng vị trí đó
+      const firstUnansweredIndex = items.findIndex((q: any) => !q.selectedOptionId);
+      const targetIndex = firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0;
+
+      const activeId = res.attemptId || idToResume;
+      setAttemptId(activeId);
+      setStuckAttemptId(activeId);
+      setQuestions(restoredQuestions);
+      setAnswers(restoredAnswers);
+      setCurrentIndex(targetIndex);
+      setSelectedOptionId(restoredAnswers[targetIndex] || null);
+
+      // Khôi phục đồng hồ đếm ngược 60 phút theo startedAt từ Backend
+      const startTimeMs = res.startedAt ? new Date(res.startedAt).getTime() : Date.now();
+      const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+      expireTimeMsRef.current = expireTimeMs;
+      const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
+      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
+      setIsExpired(initialRemaining <= 0);
+
+      // Lưu lại vào cả localStorage và sessionStorage để không bao giờ bị mất
+      if (typeof window !== "undefined") {
+        localStorage.setItem("srs_active_attempt_id", activeId);
+        sessionStorage.setItem("srs_active_attempt_id", activeId);
+      }
+
+      setQuizLoadError(null);
+      return true;
+    } catch (err: any) {
+      console.error("Lỗi khi tự động khôi phục bài thi cũ:", err);
+      return false;
+    } finally {
+      setIsResumingStuck(false);
+    }
+  }, []);
+
   // 1. Khởi tạo đề thi Quiz từ Backend qua API 2 (POST /api/srs/quiz-attempts)
   const initQuizAttempt = useCallback(async () => {
     setIsLoadingQuiz(true);
@@ -456,6 +566,7 @@ function SrsQuizContent() {
       setAttemptId(attempt.attemptId);
       if (typeof window !== "undefined") {
         localStorage.setItem("srs_active_attempt_id", attempt.attemptId);
+        sessionStorage.setItem("srs_active_attempt_id", attempt.attemptId);
       }
       const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt);
       setQuestions(mappedQuestions);
@@ -487,8 +598,54 @@ function SrsQuizContent() {
         foundStuckId = errData.message.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] || null;
       }
       if (!foundStuckId && typeof window !== "undefined") {
-        foundStuckId = localStorage.getItem("srs_active_attempt_id");
+        foundStuckId =
+          localStorage.getItem("srs_active_attempt_id") ||
+          sessionStorage.getItem("srs_active_attempt_id");
       }
+
+      // HƯỚNG 1 (AUTO-RESUME SEAMLESS UX):
+      // Nếu Backend báo đang có bài thi dở dang (409) và có ID bài thi, tự động nạp bài tiếp tục luôn!
+      const is409Conflict =
+        err?.response?.status === 409 ||
+        String(errData?.code || errData?.errorCode || "").includes("ACTIVE_ATTEMPT");
+
+      if (is409Conflict && foundStuckId) {
+        console.log("Auto-resume: Phát hiện bài thi dở dang, thử khôi phục:", foundStuckId);
+        const resumed = await resumeAttemptById(foundStuckId);
+        if (resumed) {
+          toast.success("Đang tiếp tục bài thi dở dang của bạn!", { icon: "📝" });
+          setIsLoadingQuiz(false);
+          return;
+        } else {
+          // Bài thi dở dang rỗng/lỗi đã được tự động hủy để giải phóng khóa. Tự động tạo bài mới!
+          console.log("Đã giải phóng bài thi cũ rỗng, thử tạo lại bài thi mới...");
+          try {
+            const freshAttempt = await srsApi.createQuizAttempt({
+              itemIds: null,
+              attemptMode: "SrsReview",
+              questionFormat: "MC",
+            });
+            setAttemptId(freshAttempt.attemptId);
+            if (typeof window !== "undefined") {
+              localStorage.setItem("srs_active_attempt_id", freshAttempt.attemptId);
+              sessionStorage.setItem("srs_active_attempt_id", freshAttempt.attemptId);
+            }
+            const mappedQuestions = mapQuizAttemptDtoToQuestions(freshAttempt);
+            setQuestions(mappedQuestions);
+            const startTimeMs = freshAttempt.startedAt ? new Date(freshAttempt.startedAt).getTime() : Date.now();
+            const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+            expireTimeMsRef.current = expireTimeMs;
+            const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
+            setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
+            setIsExpired(initialRemaining <= 0);
+            setIsLoadingQuiz(false);
+            return;
+          } catch (freshErr) {
+            console.error("Không thể tự động tạo lại bài thi mới sau khi dọn khóa:", freshErr);
+          }
+        }
+      }
+
       setStuckAttemptId(foundStuckId);
 
       const parsed = parseQuizApiError(err);
@@ -523,6 +680,17 @@ function SrsQuizContent() {
     const timer = setInterval(updateTimer, 1000);
     return () => clearInterval(timer);
   }, [attemptId, isCompleted, isLoadingQuiz, quizLoadError]);
+
+  // Cảnh báo nhẹ khi người dùng vô tình đóng tab hoặc tải lại trang trong lúc làm bài thi
+  useEffect(() => {
+    if (!attemptId || isCompleted) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [attemptId, isCompleted]);
 
   const currentQuestion = questions[currentIndex];
   const rawCurrentAnswer = selectedOptionId ?? answers[currentIndex] ?? "";
@@ -1034,97 +1202,11 @@ function SrsQuizContent() {
   // 9b. Tiếp tục làm tiếp bài thi cũ đang dở dang (Part 2.2b)
   const handleResumeStuckAttempt = async () => {
     if (!stuckAttemptId) return;
-    setIsResumingStuck(true);
-    try {
-      // Gọi API lấy dữ liệu chi tiết của lượt thi đang dở dang
-      const res: any = await srsApi.getQuizResult(stuckAttemptId);
-      const items = res?.answers || res?.results || res?.answerResults || [];
-      if (!items || items.length === 0) {
-        throw new Error("Không thể khôi phục câu hỏi của bài thi cũ.");
-      }
-
-      // Chuyển đổi dữ liệu câu hỏi từ kết quả trả về
-      const restoredQuestions: SrsQuizQuestion[] = items.map((q: any, idx: number) => {
-        const bracketMatch = q.prompt?.match(/「([^」]+)」/);
-        const keywordMatch = q.prompt?.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
-        const cleanWord = bracketMatch
-          ? bracketMatch[1]
-          : keywordMatch
-          ? keywordMatch[1]
-          : q.kanjiWord || q.prompt;
-
-        return {
-          id: q.questionId || q.id || `q-${idx}`,
-          title: `Câu hỏi ${q.position || idx + 1}`,
-          question: q.prompt,
-          questionType: q.questionTypeCode || q.questionType || "MULTIPLE_CHOICE",
-          kanjiWord: cleanWord,
-          reading: q.reading || "",
-          originType: "saved_phrase",
-          originContext: {
-            videoId: "immersion-video",
-            videoTitle: "Ngữ cảnh trắc nghiệm SRS",
-            timestamp: "00:00",
-            savedText: q.prompt,
-          },
-          options: (q.choices || []).map((c: any) => ({
-            id: c.id,
-            text: c.text,
-          })),
-          correctOptionId: q.correctOptionId || "",
-          adaptiveFeedback: {
-            correctTitle: "Giải thích từ vựng",
-            correctExplanation: q.explanation || "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
-            wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
-            nativeProTip: "Học từ vựng trong ngữ cảnh câu giúp nhớ lâu hơn.",
-            usageExampleJp: q.prompt,
-            usageExampleVi: q.reading ? `Cách đọc: ${q.reading}` : "",
-          },
-          sm2State: {
-            repetitions: 1,
-            easeFactor: 2.5,
-            intervalDays: 1,
-            retentionScore: 50,
-          },
-        };
-      });
-
-      // Khôi phục các đáp án đã chọn trước đó
-      const restoredAnswers: Record<number, string> = {};
-      items.forEach((q: any, idx: number) => {
-        if (q.selectedOptionId) {
-          restoredAnswers[idx] = q.selectedOptionId;
-        }
-      });
-
-      // Thiết lập state bài thi
-      const activeId = res.attemptId || stuckAttemptId;
-      setAttemptId(activeId);
-      setQuestions(restoredQuestions);
-      setAnswers(restoredAnswers);
-      setCurrentIndex(0);
-      setSelectedOptionId(restoredAnswers[0] || null);
-
-      // Khôi phục đồng hồ đếm ngược 60 phút
-      const startTimeMs = res.startedAt ? new Date(res.startedAt).getTime() : Date.now();
-      const expireTimeMs = startTimeMs + 60 * 60 * 1000;
-      expireTimeMsRef.current = expireTimeMs;
-      const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
-      setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
-      setIsExpired(initialRemaining <= 0);
-
-      // Lưu lại vào localStorage
-      if (typeof window !== "undefined") {
-        localStorage.setItem("srs_active_attempt_id", activeId);
-      }
-
-      setQuizLoadError(null);
-      toast.success("Đã khôi phục bài thi dở dang thành công!");
-    } catch (err: any) {
-      console.error("Lỗi khi khôi phục bài thi cũ:", err);
-      toast.error(getApiErrorMessage(err, "Không thể khôi phục bài thi cũ. Bạn có thể bấm 'Hủy bài dở dang' để tạo bài mới."));
-    } finally {
-      setIsResumingStuck(false);
+    const ok = await resumeAttemptById(stuckAttemptId);
+    if (!ok) {
+      toast.error(
+        "Không thể khôi phục bài thi cũ. Bạn có thể bấm 'Hủy bài dở dang' để tạo bài mới."
+      );
     }
   };
 
@@ -1136,6 +1218,7 @@ function SrsQuizContent() {
       await srsApi.cancelQuizAttempt(stuckAttemptId);
       if (typeof window !== "undefined") {
         localStorage.removeItem("srs_active_attempt_id");
+        sessionStorage.removeItem("srs_active_attempt_id");
       }
       setStuckAttemptId(null);
       toast.success("Đã hủy bài thi dở dang thành công! Hệ thống đang tạo bài thi mới...");
@@ -1147,6 +1230,7 @@ function SrsQuizContent() {
       if (cancelErr?.response?.status === 400 || cancelErr?.response?.status === 404) {
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_attempt_id");
+          sessionStorage.removeItem("srs_active_attempt_id");
         }
         setStuckAttemptId(null);
         toast("Bài thi cũ này đã kết thúc trước đó. Đang tải lại đề thi...", {
@@ -1295,7 +1379,7 @@ function SrsQuizContent() {
                 </button>
               )}
 
-              {stuckAttemptId ? (
+              {stuckAttemptId && (
                 <button
                   type="button"
                   disabled={isCancellingStuck || isResumingStuck}
@@ -1308,15 +1392,6 @@ function SrsQuizContent() {
                     <Ban className="w-3.5 h-3.5" />
                   )}
                   <span>Hủy bài dở dang để làm lại</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={initQuizAttempt}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Thử tải lại bài thi</span>
                 </button>
               )}
 
