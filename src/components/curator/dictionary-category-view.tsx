@@ -263,17 +263,7 @@ export function DictionaryCategoryView({
                 {/* Category Header & Info */}
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs transition-transform group-hover:scale-105"
-                        style={{
-                          backgroundColor: `${category.badgeColor}18`,
-                          borderColor: `${category.badgeColor}35`,
-                        }}
-                      >
-                        {category.icon}
-                      </div>
-                      <div>
+                    <div>
                         <h3 className="font-japanese font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors flex items-center gap-1.5">
                           <span>{category.nameJa}</span>
                         </h3>
@@ -281,7 +271,6 @@ export function DictionaryCategoryView({
                           {category.nameVi}
                         </p>
                       </div>
-                    </div>
 
                     <span
                       className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs shrink-0"

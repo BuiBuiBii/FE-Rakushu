@@ -49,35 +49,18 @@ import {
 } from "./knowledge-unit-view";
 
 function getCategoryVisual(code: string = ""): {
-  icon: React.ReactNode;
   badgeColor: string;
 } {
   const c = code.toUpperCase();
-  if (c.includes("ANIME")) {
-    return { icon: "🎬", badgeColor: "#f59e0b" };
-  }
-  if (c.includes("NEWS") || c.includes("TIN")) {
-    return { icon: "📺", badgeColor: "#0284c7" };
-  }
-  if (c.includes("VLOG") || c.includes("VIDEO")) {
-    return { icon: "📹", badgeColor: "#475569" };
-  }
-  if (c.includes("BUSINESS") || c.includes("KINH_DOANH") || c.includes("THUONG_MAI")) {
-    return { icon: "💼", badgeColor: "#7c3aed" };
-  }
-  if (c.includes("CULTURE") || c.includes("VAN_HOA")) {
-    return { icon: "⛩️", badgeColor: "#e11d48" };
-  }
-  if (c.includes("GAME") || c.includes("GAMING")) {
-    return { icon: "🎮", badgeColor: "#0d9488" };
-  }
-  if (c.includes("MUSIC") || c.includes("AM_NHAC")) {
-    return { icon: "🎵", badgeColor: "#ec4899" };
-  }
-  if (c.includes("DAILY") || c.includes("DOI_SONG")) {
-    return { icon: "☕", badgeColor: "#84cc16" };
-  }
-  return { icon: <Layers className="w-6 h-6 text-[#5B8267]" />, badgeColor: "#5B8267" };
+  if (c.includes("ANIME")) return { badgeColor: "#f59e0b" };
+  if (c.includes("NEWS") || c.includes("TIN")) return { badgeColor: "#0284c7" };
+  if (c.includes("VLOG") || c.includes("VIDEO")) return { badgeColor: "#475569" };
+  if (c.includes("BUSINESS") || c.includes("KINH_DOANH") || c.includes("THUONG_MAI")) return { badgeColor: "#7c3aed" };
+  if (c.includes("CULTURE") || c.includes("VAN_HOA")) return { badgeColor: "#e11d48" };
+  if (c.includes("GAME") || c.includes("GAMING")) return { badgeColor: "#0d9488" };
+  if (c.includes("MUSIC") || c.includes("AM_NHAC")) return { badgeColor: "#ec4899" };
+  if (c.includes("DAILY") || c.includes("DOI_SONG")) return { badgeColor: "#84cc16" };
+  return { badgeColor: "#5B8267" };
 }
 
 function getCollectionTypeLabel(type: string): string {
@@ -1043,40 +1026,28 @@ export function ContentKnowledgeCollectionView({
                 {/* Category Header & Info */}
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs transition-transform group-hover:scale-105"
-                        style={{
-                          backgroundColor: `${visual.badgeColor}18`,
-                          borderColor: `${visual.badgeColor}35`,
-                        }}
-                      >
-                        {visual.icon}
-                      </div>
-                      <div className="min-w-0">
-                        {group.category.japaneseName ? (
-                          <>
-                            <h3 className="font-japanese font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors flex items-center gap-1.5 truncate">
-                              <span>{group.category.japaneseName}</span>
-                            </h3>
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                              {group.category.name}
-                            </p>
-                          </>
-                        ) : (
-                          <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors truncate">
-                            {group.category.name}
+                    <div className="min-w-0 flex-1">
+                      {group.category.japaneseName ? (
+                        <>
+                          <h3 className="font-japanese font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors truncate">
+                            {group.category.japaneseName}
                           </h3>
-                        )}
-                      </div>
+                          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            {group.category.name}
+                          </p>
+                        </>
+                      ) : (
+                        <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors truncate">
+                          {group.category.name}
+                        </h3>
+                      )}
                     </div>
 
                     <span
-                      className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs shrink-0"
+                      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white shadow-xs shrink-0"
                       style={{ backgroundColor: visual.badgeColor }}
                     >
-                      <Hash className="w-2.5 h-2.5" />
-                      {group.category.code.toLowerCase()}
+                      #{group.category.code.toLowerCase()}
                     </span>
                   </div>
 
@@ -1086,13 +1057,11 @@ export function ContentKnowledgeCollectionView({
 
                   {/* Counters Row */}
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] font-bold">
-                      <FolderTree className="w-3.5 h-3.5" />
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] font-bold">
                       <span>{group.items.length} bộ sưu tập</span>
                     </span>
 
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
                       <span>{activeCountInGroup} hoạt động</span>
                     </span>
                   </div>
@@ -1147,8 +1116,8 @@ export function ContentKnowledgeCollectionView({
                       </td>
 
                       <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#88be96] flex items-center gap-2">
-                          <Layers className="w-4 h-4 text-[#5B8267] shrink-0" />
+                        <div className="font-bold text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#88be96]">
+
                           <span>{group.category.name}</span>
                         </div>
                         {group.category.description && (
@@ -1165,8 +1134,8 @@ export function ContentKnowledgeCollectionView({
                       </td>
 
                       <td className="py-3 px-4 text-center">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                          <FolderTree className="w-3 h-3 text-amber-500" />
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+
                           <span>{group.items.length} bộ sưu tập</span>
                         </span>
                       </td>
@@ -1179,9 +1148,9 @@ export function ContentKnowledgeCollectionView({
                             {group.items.slice(0, 2).map((subItem) => (
                               <span
                                 key={subItem.id}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                                className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                               >
-                                <FolderTree className="w-3 h-3 text-[#5B8267]" />
+
                                 <span className="truncate max-w-[140px]">{subItem.knowledgeCollectionName}</span>
                               </span>
                             ))}

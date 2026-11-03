@@ -153,22 +153,18 @@ export default function ReportDetailPage() {
   // Nút phụ: "Bác bỏ báo cáo" (có xác nhận ngắn)
   const handleConfirmReject = () => {
     if (!report) return;
-    if (!curatorNotes.trim()) {
-      showToast("Ghi chú là bắt buộc khi bác bỏ báo cáo.");
-      setIsRejectConfirming(false);
-      return;
-    }
+    const noteText = curatorNotes.trim();
     const updated: SubtitleReport = {
       ...report,
       status: "rejected",
-      curatorNotes: curatorNotes.trim(),
+      curatorNotes: noteText || undefined,
       reviewedAt: new Date().toISOString(),
       historyTimeline: [
         ...(report.historyTimeline || []),
         {
           id: `h-${Date.now()}`,
           timeFormatted: "Vừa xong",
-          actionText: `Bác bỏ báo cáo: ${curatorNotes.trim()}`,
+          actionText: noteText ? `Bác bỏ báo cáo: ${noteText}` : "Bác bỏ báo cáo",
         },
       ],
     };
@@ -660,29 +656,24 @@ export default function ReportDetailPage() {
               Quyết định xử lý
             </h2>
 
-            {/* Ô GHI CHÚ */}
+            {/* Ô GHI CHÚ CHO HỌC VIÊN */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <label className="font-semibold text-slate-800 dark:text-slate-200">
-                  Ghi chú
-                </label>
-                <span className="text-[11px] text-slate-600 dark:text-slate-300">
-                  bắt buộc khi bác bỏ, tùy chọn khi hoàn tất
-                </span>
-              </div>
+              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                Ghi chú cho học viên
+              </label>
 
               {/* Textarea cao 3-4 dòng */}
               <textarea
                 value={curatorNotes}
                 onChange={(e) => setCuratorNotes(e.target.value)}
-                placeholder="Nhập ghi chú xử lý hoặc lý do quyết định..."
+                placeholder="Nhập nội dung phản hồi hoặc giải thích gửi đến học viên..."
                 rows={4}
                 className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1.5 focus:ring-[#5B8267]/50 resize-y"
               />
 
               {/* Dòng nói rõ ngay dưới ô textarea */}
               <p className="text-[11px] text-slate-600 dark:text-slate-300 pt-0.5">
-                Ghi chú nội bộ dành cho đội ngũ kiểm duyệt, không gửi cho học viên.
+                Nội dung ghi chú này sẽ được gửi tới học viên đã gửi báo cáo.
               </p>
             </div>
 

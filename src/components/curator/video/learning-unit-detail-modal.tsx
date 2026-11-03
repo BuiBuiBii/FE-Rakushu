@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   BookOpen,
@@ -34,10 +35,15 @@ export function LearningUnitDetailModal({
   segmentId,
   learningUnitId,
 }: LearningUnitDetailModalProps) {
+  const [hasMounted, setHasMounted] = useState<boolean>(false);
   const [data, setData] = useState<LearningUnitDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   // Phát âm tiếng Nhật (Hỗ trợ audioKey hoặc Web Speech API TTS)
   const handleSpeak = useCallback((text: string, audioKey?: string | null) => {
@@ -116,7 +122,7 @@ export function LearningUnitDetailModal({
     };
   }, [isOpen, videoId, segmentId, learningUnitId]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !hasMounted) return null;
 
   const expr = data?.knowledgeUnit?.expression || "Đơn vị học tập";
   const reading = data?.knowledgeUnit?.reading;
@@ -157,13 +163,21 @@ export function LearningUnitDetailModal({
       "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20";
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Chi tiết Đơn vị Học tập"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
     >
+      {/* Full screen backdrop: tràn viền 100% viewport */}
       <div
-        className="w-full max-w-lg bg-white dark:bg-[#121920] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+      />
+
+      <div
+        className="relative z-10 w-full max-w-lg bg-white dark:bg-[#121920] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -321,6 +335,7 @@ export function LearningUnitDetailModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1246,7 +1246,7 @@ function CuratorStudioWorkspaceContent() {
     if (video) {
       setVideo({ ...video, status: "approved" });
     }
-    showToast("🎉 Video đã được phê duyệt thành công sang Sẵn sàng (Ready)!");
+    showToast("🎉 Video đã được phê duyệt thành công sang Sẵn sàng!");
   };
 
   // Tính năng Xóa mềm (Archived) dành cho video đã được duyệt (Ready)
@@ -2402,7 +2402,7 @@ function CuratorStudioWorkspaceContent() {
 
       {/* ── Confirm Delete Cue Modal ── */}
       {deletingCue && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
           <div className="w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
