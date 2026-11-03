@@ -127,7 +127,7 @@ export function QuizQuestionCard({
   const letterLabels = ["A", "B", "C", "D"];
 
   return (
-    <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 shadow-sm space-y-4 sm:space-y-5 flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-[540px] flex flex-col justify-between">
+    <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 pt-4 sm:pt-5 lg:pt-6 px-4 sm:px-6 lg:px-7 pb-6 lg:pb-7 shadow-sm flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-[540px] flex flex-col">
       {/* Nút cờ Báo cáo sự cố câu hỏi Quiz (Góc trên bên phải thẻ) */}
       <button
         type="button"
@@ -139,8 +139,8 @@ export function QuizQuestionCard({
         <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
       </button>
 
-      {/* Header bar: Badge câu hỏi, Badge loại câu hỏi & Từ khóa cho trắc nghiệm */}
-      <div className="space-y-2.5 sm:space-y-3">
+      {/* Header bar: Luôn cố định phía trên cùng của thẻ */}
+      <div className="shrink-0 w-full space-y-2.5 sm:space-y-3">
         <div className="flex items-center justify-between gap-2.5 flex-wrap pr-10">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
@@ -187,9 +187,9 @@ export function QuizQuestionCard({
 
       {/* Answer Area */}
       {isTypingQuestion ? (
-        /* DẠNG GÕ NGHĨA / GÕ TỪ: Phần câu hỏi và ô nhập được đưa vào CHÍNH GIỮA thẻ, cân đối và nổi bật */
-        <div className="my-auto py-3 sm:py-6 w-full max-w-xl mx-auto space-y-5 text-center flex flex-col justify-center">
-          {/* CÂU HỎI & TỪ KHÓA MỤC TIÊU Ở CHÍNH GIỮA */}
+        /* DẠNG GÕ NGHĨA / GÕ TỪ: Phần câu hỏi và ô nhập xích lên trên một chút, gọn gàng và tập trung */
+        <div className="mt-4 sm:mt-7 lg:mt-8 mb-auto w-full max-w-xl mx-auto space-y-5 text-center flex flex-col justify-center">
+          {/* CÂU HỎI & TỪ KHÓA MỤC TIÊU Ở TRÊN */}
           <div className="space-y-2.5">
             <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
               {isTypeMeaning
@@ -236,10 +236,10 @@ export function QuizQuestionCard({
                 onChange={(e) => onSelectOption(e.target.value)}
                 placeholder={
                   isTypeReading
-                    ? "Gõ cách đọc (ví dụ: えんりょなくきく) rồi nhấn Enter..."
+                    ? "Gõ cách đọc (ví dụ: えんりょなくきく)..."
                     : isTypeMeaning
-                    ? "Gõ nghĩa tiếng Việt tại đây rồi nhấn Enter..."
-                    : "Gõ đáp án tại đây rồi nhấn Enter..."
+                    ? "Gõ nghĩa tiếng Việt tại đây..."
+                    : "Gõ đáp án tại đây..."
                 }
                 autoFocus
                 className={cn(
@@ -260,13 +260,10 @@ export function QuizQuestionCard({
                 </button>
               )}
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 text-center">
-              Mẹo: Nhập câu trả lời theo yêu cầu đề bài, sau đó nhấn <strong className="text-slate-600 dark:text-slate-300">Enter ↵</strong> để chuyển câu.
-            </p>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:gap-3 pt-1">
+        <div className="grid grid-cols-1 gap-2.5 sm:gap-3 pt-1 flex-1 flex flex-col justify-center">
           {question.options.map((option, idx) => {
             const isSelected = selectedOptionId === option.id;
             const isCorrect = option.id === question.correctOptionId;

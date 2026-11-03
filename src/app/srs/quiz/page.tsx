@@ -1040,7 +1040,20 @@ function SrsQuizContent() {
       await initQuizAttempt();
     } catch (cancelErr: any) {
       console.error("Lỗi khi giải phóng bài thi dở dang:", cancelErr);
-      toast.error(getApiErrorMessage(cancelErr, "Không thể hủy bài thi dở dang. Vui lòng thử lại!"));
+      // Nếu Backend báo 400 (NOT_IN_PROGRESS) hoặc 404 (NOT_FOUND), nghĩa là attemptId cũ đã xong hoặc không hợp lệ.
+      // Tự động giải phóng ID rác khỏi localStorage để không làm kẹt giao diện học viên.
+      if (cancelErr?.response?.status === 400 || cancelErr?.response?.status === 404) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("srs_active_attempt_id");
+        }
+        setStuckAttemptId(null);
+        toast("Bài thi cũ này đã kết thúc trước đó. Đang tải lại đề thi...", {
+          icon: "ℹ️",
+        });
+        await initQuizAttempt();
+      } else {
+        toast.error(getApiErrorMessage(cancelErr, "Không thể hủy bài thi dở dang. Vui lòng thử lại!"));
+      }
     } finally {
       setIsCancellingStuck(false);
     }
