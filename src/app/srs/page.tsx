@@ -38,6 +38,8 @@ import {
   Archive,
   ArchiveRestore,
   Trash2,
+  Ban,
+  Loader2,
 } from "lucide-react";
 import { TABERU_CLIPS } from "@/services/srs-data";
 import {
@@ -367,10 +369,26 @@ export default function SrsUnifiedHubPage() {
   const [deletedCardIds, setDeletedCardIds] = useState<string[]>([]);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState<boolean>(false);
 
+  // State bài thi dở dang (InProgress) cần xác nhận khi back về trang SRS
+  const [activeQuizAttemptId, setActiveQuizAttemptId] = useState<string | null>(null);
+  const [showActiveQuizModal, setShowActiveQuizModal] = useState<boolean>(false);
+  const [isCancellingActiveQuiz, setIsCancellingActiveQuiz] = useState<boolean>(false);
+
   useEffect(() => {
     setIsMounted(true);
 
     if (typeof window === "undefined") return;
+
+    // Kiểm tra xem có bài thi InProgress dở dang trong bộ nhớ không (khi vừa back từ bài thi ra trang SRS)
+    try {
+      const storedAttemptId =
+        localStorage.getItem("srs_active_attempt_id") ||
+        sessionStorage.getItem("srs_active_attempt_id");
+      if (storedAttemptId) {
+        setActiveQuizAttemptId(storedAttemptId);
+        setShowActiveQuizModal(true);
+      }
+    } catch {}
 
     // Tải danh sách từ lưu trữ và từ đã xóa
     try {
@@ -489,6 +507,43 @@ export default function SrsUnifiedHubPage() {
       setTodayDueReviewedCount(dailyDueReviewed);
     }
   }, []);
+
+  // Tiếp tục làm tiếp bài thi dở dang (Chuyển vào trang quiz)
+  const handleResumeActiveQuiz = () => {
+    setShowActiveQuizModal(false);
+    router.push("/srs/quiz");
+  };
+
+  // Hủy bài thi dở dang để giải phóng khóa
+  const handleCancelActiveQuiz = async () => {
+    if (!activeQuizAttemptId) return;
+    setIsCancellingActiveQuiz(true);
+    try {
+      await srsApi.cancelQuizAttempt(activeQuizAttemptId);
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("srs_active_attempt_id");
+        sessionStorage.removeItem("srs_active_attempt_id");
+      }
+      setActiveQuizAttemptId(null);
+      setShowActiveQuizModal(false);
+      toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.");
+    } catch (err: any) {
+      console.error("Lỗi khi hủy bài thi dở dang từ trang SRS:", err);
+      if (err?.response?.status === 400 || err?.response?.status === 404) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("srs_active_attempt_id");
+          sessionStorage.removeItem("srs_active_attempt_id");
+        }
+        setActiveQuizAttemptId(null);
+        setShowActiveQuizModal(false);
+        toast("Bài thi cũ này đã kết thúc trước đó. Đã dọn dẹp phiên làm bài.", { icon: "ℹ️" });
+      } else {
+        toast.error(getApiErrorMessage(err, "Không thể hủy bài thi. Vui lòng thử lại!"));
+      }
+    } finally {
+      setIsCancellingActiveQuiz(false);
+    }
+  };
 
   const dismissQuizBanner = useCallback(() => {
     setQuizCompletedInfo(null);
@@ -2576,6 +2631,82 @@ export default function SrsUnifiedHubPage() {
                 className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 shadow-md shadow-rose-600/25 transition-all cursor-pointer"
               >
                 Xác nhận xóa
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── Modal Xác Nhận Bài Thi Đang Làm Dở (InProgress) khi quay lại trang SRS ── */}
+      {isMounted && showActiveQuizModal && typeof document !== "undefined" && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !isCancellingActiveQuiz && setShowActiveQuizModal(false)}
+          className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+          >
+            {/* Nút tắt X ở góc trên bên phải popup */}
+            <button
+              type="button"
+              disabled={isCancellingActiveQuiz}
+              onClick={() => setShowActiveQuizModal(false)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+              title="Đóng popup (Esc)"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+              <Clock className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <span>Trạng thái: InProgress</span>
+              </div>
+              <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                Bạn đang có bài thi chưa hoàn tất
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                Hệ thống kiểm tra thấy bạn vừa rời khỏi bài thi trắc nghiệm dở dang (InProgress) còn hiệu lực trong 60 phút. Bạn có muốn tiếp tục làm bài không?
+              </p>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1.5">
+              <p>• <strong>Muốn làm tiếp:</strong> Cho vô làm tiếp các câu hỏi với tiến trình và thời gian đã lưu.</p>
+              <p>• <strong>Không làm tiếp:</strong> Hủy bài thi dở dang này để giải phóng phiên làm bài mà không bị phạt điểm SM-2.</p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={isCancellingActiveQuiz}
+                onClick={handleCancelActiveQuiz}
+                className="w-full sm:w-1/2 order-2 sm:order-1 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isCancellingActiveQuiz ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang hủy...</span>
+                  </span>
+                ) : (
+                  <span>Hủy bài thi</span>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={isCancellingActiveQuiz}
+                onClick={handleResumeActiveQuiz}
+                className="w-full sm:w-1/2 order-1 sm:order-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Tiếp tục làm tiếp</span>
               </button>
             </div>
           </div>
