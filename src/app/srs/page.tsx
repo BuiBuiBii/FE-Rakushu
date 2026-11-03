@@ -378,15 +378,51 @@ export default function SrsUnifiedHubPage() {
 
     if (typeof window === "undefined") return;
 
-    // Kiểm tra xem có bài thi InProgress dở dang trong bộ nhớ không (khi vừa back từ bài thi ra trang SRS)
+    // Kiểm tra xem có bài thi InProgress dở dang trong bộ nhớ hoặc database không (khi vừa back từ bài thi ra trang SRS)
     try {
-      const storedAttemptId =
+      let storedAttemptId =
         localStorage.getItem("srs_active_attempt_id") ||
         sessionStorage.getItem("srs_active_attempt_id");
+
+      if (!storedAttemptId) {
+        const rawSnapshot = localStorage.getItem("srs_active_quiz_snapshot");
+        if (rawSnapshot) {
+          try {
+            const parsed = JSON.parse(rawSnapshot);
+            if (parsed?.attemptId) {
+              storedAttemptId = String(parsed.attemptId);
+              localStorage.setItem("srs_active_attempt_id", storedAttemptId);
+            }
+          } catch {}
+        }
+      }
+
       if (storedAttemptId) {
         setActiveQuizAttemptId(storedAttemptId);
         setShowActiveQuizModal(true);
       }
+
+      // Luôn kiểm tra đồng bộ với Database để phát hiện bài thi InProgress ngay cả khi xóa storage
+      fetch("/api/srs/active-quiz")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.hasActive && data?.attemptId) {
+            setActiveQuizAttemptId(data.attemptId);
+            setShowActiveQuizModal(true);
+            try {
+              localStorage.setItem("srs_active_attempt_id", data.attemptId);
+            } catch {}
+          } else if (!data?.hasActive && storedAttemptId) {
+            try {
+              localStorage.removeItem("srs_active_attempt_id");
+              localStorage.removeItem("srs_active_quiz_snapshot");
+              localStorage.removeItem("srs_active_quiz_answers");
+            } catch {}
+            setActiveQuizAttemptId(null);
+            setShowActiveQuizModal(false);
+          }
+        })
+        .catch(() => {});
     } catch {}
 
     // Tải danh sách từ lưu trữ và từ đã xóa
@@ -515,30 +551,35 @@ export default function SrsUnifiedHubPage() {
 
   // Hủy bài thi dở dang để giải phóng khóa
   const handleCancelActiveQuiz = async () => {
-    if (!activeQuizAttemptId) return;
     setIsCancellingActiveQuiz(true);
+    const toastId = toast.loading("Đang giải phóng bài thi dở dang...");
     try {
-      await srsApi.cancelQuizAttempt(activeQuizAttemptId);
+      if (activeQuizAttemptId) {
+        try {
+          await srsApi.cancelQuizAttempt(activeQuizAttemptId);
+        } catch (apiErr) {
+          console.warn("Backend cancel API trả về lỗi, chuyển sang giải phóng DB:", apiErr);
+        }
+      }
+      // Luôn gọi giải phóng chốt chặn qua API route nội bộ
+      await fetch("/api/srs/active-quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attemptId: activeQuizAttemptId }),
+      });
+
       if (typeof window !== "undefined") {
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
+        localStorage.removeItem("srs_active_quiz_snapshot");
+        localStorage.removeItem("srs_active_quiz_answers");
       }
       setActiveQuizAttemptId(null);
       setShowActiveQuizModal(false);
-      toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.");
+      toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.", { id: toastId });
     } catch (err: any) {
       console.error("Lỗi khi hủy bài thi dở dang từ trang SRS:", err);
-      if (err?.response?.status === 400 || err?.response?.status === 404) {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("srs_active_attempt_id");
-          sessionStorage.removeItem("srs_active_attempt_id");
-        }
-        setActiveQuizAttemptId(null);
-        setShowActiveQuizModal(false);
-        toast("Bài thi cũ này đã kết thúc trước đó. Đã dọn dẹp phiên làm bài.", { icon: "ℹ️" });
-      } else {
-        toast.error(getApiErrorMessage(err, "Không thể hủy bài thi. Vui lòng thử lại!"));
-      }
+      toast.error("Không thể hủy bài thi. Vui lòng thử lại!", { id: toastId });
     } finally {
       setIsCancellingActiveQuiz(false);
     }
@@ -1961,6 +2002,53 @@ export default function SrsUnifiedHubPage() {
           </div>
         </div>
       </div>
+
+      {/* ── Banner Bài Thi Quiz Dở Dang (InProgress) ── */}
+      {activeQuizAttemptId && (
+        <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-emerald-500/10 via-amber-500/10 to-transparent dark:from-emerald-950/40 dark:via-amber-950/20 dark:to-transparent border border-emerald-300/80 dark:border-emerald-700/60 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/20 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs">
+              <BrainCircuit className="w-6 h-6 animate-pulse" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  Bạn đang có một bài thi Quiz chưa hoàn tất
+                </h4>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267] text-white shadow-2xs">
+                  Đang diễn ra (60 phút)
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                Tiến trình làm bài của bạn đang được lưu. Bạn có thể tiếp tục làm ngay hoặc hủy bài để tạo bài mới.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              href="/srs/quiz"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Tiếp tục làm bài thi</span>
+            </Link>
+            <button
+              type="button"
+              onClick={handleCancelActiveQuiz}
+              disabled={isCancellingActiveQuiz}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 hover:border-rose-300 text-xs font-bold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+            >
+              {isCancellingActiveQuiz ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              <span>Hủy bài dở dang</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── 3. Word List Management & Study Launcher ──────── */}
       <div

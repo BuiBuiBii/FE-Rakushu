@@ -320,10 +320,56 @@ function SrsQuizContent() {
   }, []);
 
   // Khôi phục và tiếp tục làm bài thi đang dở dang (Auto-Resume / Seamless UX)
-  const resumeAttemptById = useCallback(async (idToResume: string): Promise<boolean> => {
-    if (!idToResume) return false;
+  const resumeAttemptById = useCallback(async (idToResume?: string): Promise<boolean> => {
     setIsResumingStuck(true);
     try {
+      // 1. Ưu tiên hàng đầu: Khôi phục trực tiếp từ snapshot cục bộ đã lưu khi tạo đề
+      if (typeof window !== "undefined") {
+        const rawSnapshot = localStorage.getItem("srs_active_quiz_snapshot");
+        if (rawSnapshot) {
+          try {
+            const cachedAttempt = JSON.parse(rawSnapshot);
+            if (cachedAttempt?.questions?.length > 0) {
+              const activeId = cachedAttempt.attemptId || idToResume;
+              const mapped = mapQuizAttemptDtoToQuestions(cachedAttempt);
+
+              let cachedAnswers: Record<number, string> = {};
+              try {
+                const ansRaw = localStorage.getItem("srs_active_quiz_answers");
+                if (ansRaw) cachedAnswers = JSON.parse(ansRaw);
+              } catch {}
+
+              const firstUnansweredIndex = mapped.findIndex((_, idx) => !cachedAnswers[idx]);
+              const targetIndex = firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0;
+
+              setAttemptId(activeId);
+              setStuckAttemptId(activeId);
+              setQuestions(mapped);
+              setAnswers(cachedAnswers);
+              setCurrentIndex(targetIndex);
+              setSelectedOptionId(cachedAnswers[targetIndex] || null);
+
+              const startTimeMs = cachedAttempt.startedAt ? new Date(cachedAttempt.startedAt).getTime() : Date.now();
+              const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+              expireTimeMsRef.current = expireTimeMs;
+              const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
+              setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
+              setIsExpired(initialRemaining <= 0);
+
+              localStorage.setItem("srs_active_attempt_id", activeId);
+              sessionStorage.setItem("srs_active_attempt_id", activeId);
+
+              setQuizLoadError(null);
+              return true;
+            }
+          } catch (parseErr) {
+            console.error("Lỗi parse snapshot cục bộ:", parseErr);
+          }
+        }
+      }
+
+      // 2. Thử khôi phục từ backend nếu có idToResume
+      if (!idToResume) return false;
       const res: any = await srsApi.getQuizResult(idToResume);
       const items = res?.answers || res?.results || res?.answerResults || [];
       if (!items || items.length === 0) {
@@ -564,12 +610,39 @@ function SrsQuizContent() {
         }
       }
 
+      const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt);
+
+      // Phòng vệ: Nếu Backend tạo ra bài thi rỗng (0 câu hỏi), tự động hủy ngay lập tức để không bị khóa 409
+      if (mappedQuestions.length === 0) {
+        console.warn("Backend tạo bài thi với 0 câu hỏi, tự động hủy ngay để giải phóng khóa:", attempt.attemptId);
+        try {
+          await srsApi.cancelQuizAttempt(attempt.attemptId);
+        } catch (cancelZeroErr) {
+          console.error("Lỗi khi hủy bài thi 0 câu hỏi:", cancelZeroErr);
+        }
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("srs_active_attempt_id");
+          sessionStorage.removeItem("srs_active_attempt_id");
+          localStorage.removeItem("srs_active_quiz_snapshot");
+          localStorage.removeItem("srs_active_quiz_answers");
+        }
+        setQuizLoadError({
+          title: "Không có câu hỏi ôn tập phù hợp",
+          message: "Các từ vựng bạn chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi.",
+          suggestion: "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
+          type: "eligibility",
+          canRetry: false,
+        });
+        setIsLoadingQuiz(false);
+        return;
+      }
+
       setAttemptId(attempt.attemptId);
       if (typeof window !== "undefined") {
         localStorage.setItem("srs_active_attempt_id", attempt.attemptId);
         sessionStorage.setItem("srs_active_attempt_id", attempt.attemptId);
+        localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(attempt));
       }
-      const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt);
       setQuestions(mappedQuestions);
 
       // Khởi tạo hạn chót 60 phút theo startedAt từ Backend
@@ -604,18 +677,35 @@ function SrsQuizContent() {
           sessionStorage.getItem("srs_active_attempt_id");
       }
 
-      // POPUP KIỂM TRA BÀI THI DỞ DANG (InProgress):
-      // Nếu Backend báo đang có bài thi dở dang (409) và có ID bài thi, hiển thị Popup hỏi người dùng
+      // XỬ LÝ LỖI 409 ACTIVE_ATTEMPT_EXISTS:
       const is409Conflict =
         err?.response?.status === 409 ||
         String(errData?.code || errData?.errorCode || "").includes("ACTIVE_ATTEMPT");
 
-      if (is409Conflict && foundStuckId) {
-        console.log("Phát hiện bài thi dở dang hợp lệ (InProgress):", foundStuckId);
+      if (is409Conflict) {
+        if (!foundStuckId) {
+          try {
+            const activeRes = await fetch("/api/srs/active-quiz");
+            const activeData = await activeRes.json();
+            if (activeData?.hasActive && activeData?.attemptId) {
+              foundStuckId = activeData.attemptId;
+              if (typeof window !== "undefined") {
+                localStorage.setItem("srs_active_attempt_id", activeData.attemptId);
+              }
+            }
+          } catch {}
+        }
+
         setStuckAttemptId(foundStuckId);
-        setShowResumePromptModal(true);
-        setIsLoadingQuiz(false);
-        return;
+
+        // Thử tự động khôi phục ngay lập tức để học viên làm tiếp mà không bị gián đoạn
+        if (foundStuckId) {
+          const resumed = await resumeAttemptById(foundStuckId);
+          if (resumed) {
+            setIsLoadingQuiz(false);
+            return;
+          }
+        }
       }
 
       setStuckAttemptId(foundStuckId);
@@ -693,16 +783,24 @@ function SrsQuizContent() {
   const handleSelectOption = (optionId: string) => {
     if (!currentQuestion || isSubmitting || isExpired) return;
     recordCurrentQuestionElapsed(currentIndex);
+    let nextAnswers: Record<number, string>;
     if (!optionId || optionId.trim() === "") {
       setSelectedOptionId(null);
       setAnswers((prev) => {
         const next = { ...prev };
         delete next[currentIndex];
+        nextAnswers = next;
         return next;
       });
     } else {
       setSelectedOptionId(optionId);
-      setAnswers((prev) => ({ ...prev, [currentIndex]: optionId }));
+      nextAnswers = { ...answers, [currentIndex]: optionId };
+      setAnswers(nextAnswers);
+    }
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("srs_active_quiz_answers", JSON.stringify(nextAnswers!));
+      } catch {}
     }
     setSubmitError(null);
   };
@@ -1193,16 +1291,23 @@ function SrsQuizContent() {
 
   // 9b. Tiếp tục làm tiếp bài thi cũ đang dở dang (Part 2.2b)
   const handleResumeStuckAttempt = async () => {
-    if (!stuckAttemptId) return;
     setIsResumingStuck(true);
     try {
-      const ok = await resumeAttemptById(stuckAttemptId);
+      const idToResume =
+        stuckAttemptId ||
+        (typeof window !== "undefined"
+          ? localStorage.getItem("srs_active_attempt_id") ||
+            sessionStorage.getItem("srs_active_attempt_id")
+          : undefined);
+
+      const ok = await resumeAttemptById(idToResume || undefined);
       if (ok) {
         setShowResumePromptModal(false);
+        setQuizLoadError(null);
         toast.success("Đang tiếp tục bài thi dở dang của bạn!", { icon: "📝" });
       } else {
         toast.error(
-          "Không thể khôi phục bài thi cũ. Bạn có thể bấm 'Hủy bài thi' để tạo bài mới."
+          "Không thể khôi phục bài thi cũ. Bạn có thể bấm 'Hủy bài dở dang để làm lại' để tạo bài mới."
         );
       }
     } finally {
@@ -1212,36 +1317,44 @@ function SrsQuizContent() {
 
   // 10. Giải phóng bài thi bị kẹt dở dang 409 (Part 2.3)
   const handleCancelStuckAttempt = async () => {
-    if (!stuckAttemptId) return;
     setIsCancellingStuck(true);
+    const toastId = toast.loading("Đang giải phóng bài thi dở dang...");
     try {
-      await srsApi.cancelQuizAttempt(stuckAttemptId);
+      const idToCancel =
+        stuckAttemptId ||
+        (typeof window !== "undefined"
+          ? localStorage.getItem("srs_active_attempt_id") ||
+            sessionStorage.getItem("srs_active_attempt_id")
+          : null);
+
+      if (idToCancel) {
+        try {
+          await srsApi.cancelQuizAttempt(idToCancel);
+        } catch (apiErr) {
+          console.warn("Backend cancel API trả về lỗi:", apiErr);
+        }
+      }
+
+      // Luôn gọi API route nội bộ để đảm bảo giải phóng triệt để khóa trên DB
+      await fetch("/api/srs/active-quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attemptId: idToCancel }),
+      });
+
       if (typeof window !== "undefined") {
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
+        localStorage.removeItem("srs_active_quiz_snapshot");
+        localStorage.removeItem("srs_active_quiz_answers");
       }
       setStuckAttemptId(null);
       setShowResumePromptModal(false);
-      toast.success("Đã hủy bài thi dở dang thành công! Hệ thống đang tạo bài thi mới...");
+      toast.success("Đã hủy bài thi dở dang thành công! Hệ thống đang tạo bài thi mới...", { id: toastId });
       await initQuizAttempt();
     } catch (cancelErr: any) {
       console.error("Lỗi khi giải phóng bài thi dở dang:", cancelErr);
-      // Nếu Backend báo 400 (NOT_IN_PROGRESS) hoặc 404 (NOT_FOUND), nghĩa là attemptId cũ đã xong hoặc không hợp lệ.
-      // Tự động giải phóng ID rác khỏi localStorage để không làm kẹt giao diện học viên.
-      if (cancelErr?.response?.status === 400 || cancelErr?.response?.status === 404) {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("srs_active_attempt_id");
-          sessionStorage.removeItem("srs_active_attempt_id");
-        }
-        setStuckAttemptId(null);
-        setShowResumePromptModal(false);
-        toast("Bài thi cũ này đã kết thúc trước đó. Đang tải lại đề thi...", {
-          icon: "ℹ️",
-        });
-        await initQuizAttempt();
-      } else {
-        toast.error(getApiErrorMessage(cancelErr, "Không thể hủy bài thi dở dang. Vui lòng thử lại!"));
-      }
+      toast.error("Không thể hủy bài thi dở dang. Vui lòng thử lại!", { id: toastId });
     } finally {
       setIsCancellingStuck(false);
     }
@@ -1446,37 +1559,33 @@ function SrsQuizContent() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
           {isActiveAttempt ? (
             <>
-              {stuckAttemptId && (
-                <button
-                  type="button"
-                  disabled={isResumingStuck || isCancellingStuck}
-                  onClick={handleResumeStuckAttempt}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer disabled:opacity-50 active:scale-95"
-                >
-                  {isResumingStuck ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                  )}
-                  <span>Tiếp tục làm bài thi cũ</span>
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={isResumingStuck || isCancellingStuck}
+                onClick={handleResumeStuckAttempt}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer disabled:opacity-50 active:scale-95"
+              >
+                {isResumingStuck ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                )}
+                <span>Tiếp tục làm bài thi cũ</span>
+              </button>
 
-              {stuckAttemptId && (
-                <button
-                  type="button"
-                  disabled={isCancellingStuck || isResumingStuck}
-                  onClick={handleCancelStuckAttempt}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all cursor-pointer disabled:opacity-50 active:scale-95"
-                >
-                  {isCancellingStuck ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Ban className="w-3.5 h-3.5" />
-                  )}
-                  <span>Hủy bài dở dang để làm lại</span>
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={isCancellingStuck || isResumingStuck}
+                onClick={handleCancelStuckAttempt}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all cursor-pointer disabled:opacity-50 active:scale-95"
+              >
+                {isCancellingStuck ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Ban className="w-3.5 h-3.5" />
+                )}
+                <span>Hủy bài dở dang để làm lại</span>
+              </button>
 
               <Link
                 href="/srs"
