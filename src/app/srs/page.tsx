@@ -48,7 +48,7 @@ import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
-import { SrsCardDto, SrsItemDto } from "@/types/srs-api";
+import { SrsCardDto, SrsDashboardMetricsDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
   calculateSm2WithDailyGuard,
@@ -349,6 +349,7 @@ function useAnimatedNumber(
 export default function SrsUnifiedHubPage() {
   const router = useRouter();
   const [words, setWords] = useState<SavedSrsWord[]>([]);
+  const [dashboardMetrics, setDashboardMetrics] = useState<SrsDashboardMetricsDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
@@ -702,7 +703,16 @@ export default function SrsUnifiedHubPage() {
     };
 
     try {
-      const items = await srsApi.getItems();
+      const [items, metrics] = await Promise.all([
+        srsApi.getItems(),
+        srsApi.getDashboardMetrics().catch((err) => {
+          console.warn("Could not load SRS dashboard metrics from server:", err);
+          return null;
+        }),
+      ]);
+      if (metrics) {
+        setDashboardMetrics(metrics);
+      }
       const rawWords = items.map((card) => mapSrsCardToSavedWord(card));
 
       // Tự động đồng bộ các từ đang bị Suspend từ Backend vào danh mục lưu trữ
@@ -979,10 +989,15 @@ export default function SrsUnifiedHubPage() {
     };
   }, [stats.avgRetention, stats.masteredCount, stats.learningCount, dailyBaseline, quizCompletedInfo]);
 
+  // Dữ liệu đo lường điều phối ôn tập từ API Backend (ưu tiên Server Metrics chuẩn, fallback sang client stats)
+  const effectiveDueCount = dashboardMetrics?.totalDueCount ?? stats.dueCount;
+  const effectiveOverdueCount = dashboardMetrics?.overdueCount ?? stats.overdueCount;
+  const effectiveDueTodayCount = dashboardMetrics?.dueTodayCount ?? stats.dueTodayCount;
+
   // Animated KPI numbers when returning from a completed quiz
   const animatedDueCount = useAnimatedNumber(
-    stats.dueCount,
-    stats.dueCount + (quizCompletedInfo ? (quizCompletedInfo.dueReviewed ?? 0) : 0),
+    effectiveDueCount,
+    effectiveDueCount + (quizCompletedInfo ? (quizCompletedInfo.dueReviewed ?? 0) : 0),
     isCountAnimating
   );
 
@@ -1480,7 +1495,7 @@ export default function SrsUnifiedHubPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         {/* Card 1: Due Today (Primary Focal Point) */}
         {(() => {
-          const hasOverdue = stats.overdueCount > 0 && stats.dueCount > 0;
+          const hasOverdue = effectiveOverdueCount > 0 && effectiveDueCount > 0;
           return (
             <div
               className={cn(
@@ -1502,7 +1517,7 @@ export default function SrsUnifiedHubPage() {
                   </span>
                   {hasOverdue && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow-2xs">
-                      +{stats.overdueCount} quá hạn
+                      +{effectiveOverdueCount} quá hạn
                     </span>
                   )}
                 </div>
@@ -1558,20 +1573,20 @@ export default function SrsUnifiedHubPage() {
                       {hasOverdue && (
                         <span
                           className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs flex items-center gap-0.5"
-                          title={`Còn ${stats.overdueCount} từ quá hạn từ ngày trước chưa hoàn thành`}
+                          title={`Còn ${effectiveOverdueCount} từ quá hạn từ ngày trước chưa hoàn thành`}
                         >
                           <ArrowUp className="w-2.5 h-2.5 text-rose-600 dark:text-rose-300 shrink-0" />
-                          +{stats.overdueCount} quá hạn
+                          +{effectiveOverdueCount} quá hạn
                         </span>
                       )}
                     </div>
                   ) : hasOverdue ? (
                     <span
                       className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-0.5 shadow-2xs"
-                      title={`Có ${stats.overdueCount} từ quá hạn từ hôm trước`}
+                      title={`Có ${effectiveOverdueCount} từ quá hạn từ hôm trước`}
                     >
                       <ArrowUp className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
-                      +{stats.overdueCount} quá hạn
+                      +{effectiveOverdueCount} quá hạn
                     </span>
                   ) : null}
                 </div>
@@ -1582,20 +1597,20 @@ export default function SrsUnifiedHubPage() {
                     hasOverdue ? "text-rose-700/90 dark:text-rose-300/90" : "text-amber-700/90 dark:text-amber-400/90"
                   )}
                 >
-                  {stats.total === 0
+                  {(dashboardMetrics?.totalActiveWords ?? stats.total) === 0
                     ? "Chưa có từ vựng nào trong sổ tay học tập."
-                    : stats.dueCount === 0 &&
+                    : effectiveDueCount === 0 &&
                       (todayDueReviewedCount > 0 ||
                         (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0))
                     ? `Đã ôn ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ, còn 0 từ vựng cần hoàn thành.`
-                    : stats.dueCount === 0
+                    : effectiveDueCount === 0
                     ? "Hôm nay không có từ vựng nào đến lịch cần ôn. Hãy tiếp tục lưu thêm từ mới nhé!"
                     : hasOverdue
                     ? todayDueReviewedCount > 0
-                      ? `Đã ôn ${todayDueReviewedCount} từ hôm nay, còn lại ${stats.dueCount} từ vựng (gồm ${stats.overdueCount} từ quá hạn từ hôm qua).`
-                      : `Bao gồm ${stats.overdueCount} từ hôm qua chưa làm (quá hạn) + ${stats.dueTodayCount} từ đến lịch hôm nay.`
+                      ? `Đã ôn ${todayDueReviewedCount} từ hôm nay, còn lại ${effectiveDueCount} từ vựng (gồm ${effectiveOverdueCount} từ quá hạn từ hôm qua).`
+                      : `Bao gồm ${effectiveOverdueCount} từ hôm qua chưa làm (quá hạn) + ${effectiveDueTodayCount} từ đến lịch hôm nay.`
                     : todayDueReviewedCount > 0
-                    ? `Đã ôn ${todayDueReviewedCount} từ, còn ${stats.dueCount} từ vựng cần hoàn thành.`
+                    ? `Đã ôn ${todayDueReviewedCount} từ, còn ${effectiveDueCount} từ vựng cần hoàn thành.`
                     : "Đến lịch cần ôn hôm nay để tránh bị quên"}
                 </p>
               </div>
@@ -1610,9 +1625,9 @@ export default function SrsUnifiedHubPage() {
               >
                 <span>{hasOverdue ? "Mức độ ưu tiên" : "Ưu tiên hoàn thành"}</span>
                 <span className="font-bold">
-                  {stats.total === 0
+                  {(dashboardMetrics?.totalActiveWords ?? stats.total) === 0
                     ? "Chưa có từ"
-                    : stats.dueCount === 0
+                    : effectiveDueCount === 0
                     ? todayDueReviewedCount > 0
                       ? "Đã hoàn tất hôm nay"
                       : "Không có lịch ôn"

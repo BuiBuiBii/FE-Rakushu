@@ -1,5 +1,6 @@
 import { axiosClient } from "./axios-client";
 import {
+  SrsDashboardMetricsDto,
   SrsItemDto,
   SrsItemStatus,
   SrsCardDto,
@@ -160,6 +161,21 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
  * Chuẩn hóa theo Đặc tả Kỹ thuật Backend Rakushu
  */
 export const srsApi = {
+  // =====================================================================
+  // 0. DASHBOARD THỐNG KÊ & PHÂN TÍCH SRS (/api/srs/dashboard/metrics)
+  // =====================================================================
+
+  /**
+   * Lấy số liệu thống kê tổng hợp phục vụ render Dashboard / 4 thẻ Header SRS
+   * Endpoint: GET /api/srs/dashboard/metrics
+   */
+  getDashboardMetrics: async (): Promise<SrsDashboardMetricsDto> => {
+    const response = await axiosClient.get<SrsDashboardMetricsDto>(
+      "/api/srs/dashboard/metrics"
+    );
+    return response.data;
+  },
+
   // =====================================================================
   // 1. QUẢN LÝ SỔ TAY TỪ VỰNG SRS (ITEM MANAGEMENT: /api/srs/items)
   // =====================================================================

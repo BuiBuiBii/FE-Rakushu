@@ -9,6 +9,32 @@
 export type SrsItemStatus = "Active" | "Suspended" | "Learning" | "Review" | "Ignored";
 
 /**
+ * Thống kê tổng hợp phục vụ hiển thị Dashboard / Header SRS: GET /api/srs/dashboard/metrics
+ */
+export interface SrsDashboardMetricsDto {
+  /** Tổng số thẻ đến hạn cần ôn (dueTodayCount + overdueCount) */
+  totalDueCount: number;
+  /** Số thẻ đến hạn ôn tập trong ngày hôm nay */
+  dueTodayCount: number;
+  /** Số thẻ quá hạn từ các ngày trước chưa hoàn thành */
+  overdueCount: number;
+  /** Tổng số từ vựng đang hoạt động trong chu trình học (không tính Suspended/Ignored) */
+  totalActiveWords: number;
+  /** Tỷ lệ nhớ thực tế 30 ngày qua (%) */
+  trueRetentionRate: number;
+  /** Số lượt ôn tập đạt chất lượng (Quality >= 3) trong 30 ngày qua */
+  successfulReviewsLast30Days: number;
+  /** Tổng số lượt ôn tập đã thực hiện trong 30 ngày qua */
+  totalReviewsLast30Days: number;
+  /** Số lượng từ vựng cứng đầu / hay quên (Lapses >= 8 hoặc EF <= 1.3) */
+  leechCount: number;
+  /** Tỷ lệ từ thuần thục trên tổng số từ hoạt động (%) */
+  masteryRate: number;
+  /** Số từ đã chuyển vào trí nhớ dài hạn bền vững (Interval >= 21 ngày) */
+  masteredWordsCount: number;
+}
+
+/**
  * Bộ lọc trạng thái từ vựng khi gọi GET /api/srs/items?status={status}
  */
 export type SrsItemStatusFilter =
