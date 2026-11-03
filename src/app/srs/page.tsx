@@ -1817,7 +1817,7 @@ export default function SrsUnifiedHubPage() {
                       hasLeech ? "text-rose-700 dark:text-rose-300" : "text-slate-500 dark:text-slate-400"
                     )}
                   >
-                    Từ bị kẹt (Leech)
+                    Từ hay quên
                   </span>
                   {hasLeech ? (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow-2xs">
@@ -1852,7 +1852,7 @@ export default function SrsUnifiedHubPage() {
                     {animatedLeechCount}
                   </span>
                   <span className={cn("text-xs font-semibold", hasLeech ? "text-rose-600 dark:text-rose-400" : "text-slate-400")}>
-                    từ khó nhớ
+                    từ hay quên
                   </span>
 
                   {hasLeech ? (
@@ -1865,7 +1865,7 @@ export default function SrsUnifiedHubPage() {
                   ) : (
                     <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs">
                       <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      0 từ khó nhớ
+                      0 từ hay quên
                     </span>
                   )}
                 </div>
