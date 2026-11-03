@@ -643,11 +643,14 @@ function SrsQuizContent() {
       const cardQualities: Record<string, number> = {};
       const actualCardIds = quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
 
-      const updatedQuestions = result.results.map((r, idx) => {
+      // Backend trả về mảng kết quả là `answers` (hoặc `results` tùy phiên bản DTO)
+      const rawResults: any[] = (result as any).answers || (result as any).results || [];
+
+      const updatedQuestions = (rawResults.length > 0 ? rawResults : questions).map((r, idx) => {
         const rId = r.questionId || r.itemId || (r as any).id;
         const q =
           questions.find((item) => item.id === rId) || questions[idx];
-        const isCorrect = r.isCorrect;
+        const isCorrect = r.isCorrect ?? (finalAnswers[idx] === q.correctOptionId);
         const elapsedMsForQ = submissionAnswers[idx]?.elapsedMs || 8000;
         const quality = mapQuizAnswerToQuality({
           isCorrect,
@@ -669,23 +672,24 @@ function SrsQuizContent() {
         return {
           question: {
             ...q,
-            correctOptionId: r.correctOptionId,
+            correctOptionId: r.correctOptionId || q.correctOptionId,
             adaptiveFeedback: {
               correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
               correctExplanation:
                 r.feedback ||
+                r.explanation ||
                 (isCorrect
                   ? "Bạn đã ghi nhớ rất tốt!"
-                  : `Đáp án chính xác là ${r.correctOptionId}.`),
+                  : `Đáp án chính xác là ${r.correctOptionId || q.correctOptionId}.`),
               wrongExplanation: isCorrect
                 ? ""
-                : `Bạn đã chọn đáp án ${r.selectedOptionId}, nhưng đáp án chính xác là ${r.correctOptionId}.`,
+                : `Bạn đã chọn đáp án ${r.selectedOptionId || finalAnswers[idx]}, nhưng đáp án chính xác là ${r.correctOptionId || q.correctOptionId}.`,
               nativeProTip: "Hãy luyện tập thêm trong trắc nghiệm và flashcard nhé!",
               usageExampleJp: q.question,
               usageExampleVi: q.reading || "",
             },
           },
-          userSelectedId: r.selectedOptionId,
+          userSelectedId: r.selectedOptionId || finalAnswers[idx],
           isCorrect,
           previousRetention: q.sm2State.retentionScore || 50,
           newRetention,
@@ -693,8 +697,8 @@ function SrsQuizContent() {
         };
       });
 
-      const totalQ = result.totalQuestions || questions.length;
-      const correctA = result.correctAnswers || 0;
+      const totalQ = (result as any).totalItems || (result as any).totalQuestions || questions.length;
+      const correctA = (result as any).correctItems ?? (result as any).correctAnswers ?? updatedQuestions.filter((u) => u.isCorrect).length;
       const accRate = Math.round((correctA / (totalQ || 1)) * 100);
 
       // Tính toán số lượng từ CẦN ÔN thực sự có trong đề thi này
@@ -1034,7 +1038,7 @@ function SrsQuizContent() {
     try {
       // Gọi API lấy dữ liệu chi tiết của lượt thi đang dở dang
       const res: any = await srsApi.getQuizResult(stuckAttemptId);
-      const items = res?.results || res?.answerResults || [];
+      const items = res?.answers || res?.results || res?.answerResults || [];
       if (!items || items.length === 0) {
         throw new Error("Không thể khôi phục câu hỏi của bài thi cũ.");
       }

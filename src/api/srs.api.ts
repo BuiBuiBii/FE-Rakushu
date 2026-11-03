@@ -309,11 +309,20 @@ export const srsApi = {
       selectedOptionId: ans.selectedOptionId ?? ans.textAnswer ?? "",
       ...(ans.textAnswer !== undefined ? { textAnswer: ans.textAnswer } : {}),
     }));
-    const response = await axiosClient.post<SubmitQuizAttemptResponse>(
+    const response = await axiosClient.post<any>(
       `/api/srs/quiz-attempts/${attemptId}/submit`,
       { answers: normalizedAnswers }
     );
-    return response.data;
+    const data = response.data;
+    const ansList = data.answers || data.results || [];
+    return {
+      ...data,
+      totalQuestions: data.totalQuestions ?? data.totalItems ?? ansList.length,
+      correctAnswers: data.correctAnswers ?? data.correctItems ?? 0,
+      completedAt: data.completedAt ?? new Date().toISOString(),
+      results: ansList,
+      answers: ansList,
+    };
   },
 
   /**
@@ -323,10 +332,19 @@ export const srsApi = {
   getQuizResult: async (
     attemptId: string
   ): Promise<SubmitQuizAttemptResponse> => {
-    const response = await axiosClient.get<SubmitQuizAttemptResponse>(
+    const response = await axiosClient.get<any>(
       `/api/srs/quiz-attempts/${attemptId}/result`
     );
-    return response.data;
+    const data = response.data;
+    const ansList = data.answers || data.results || [];
+    return {
+      ...data,
+      totalQuestions: data.totalQuestions ?? data.totalItems ?? ansList.length,
+      correctAnswers: data.correctAnswers ?? data.correctItems ?? 0,
+      completedAt: data.completedAt ?? new Date().toISOString(),
+      results: ansList,
+      answers: ansList,
+    };
   },
 
   /**

@@ -565,21 +565,26 @@ export interface SubmitQuizAttemptResponse {
    * Tổng số câu hỏi trong đề thi (ví dụ: 3 câu)
    */
   totalQuestions: number;
+  totalItems?: number;
 
   /**
    * Số câu học viên trả lời đúng (ví dụ: 3)
    */
   correctAnswers: number;
+  correctItems?: number;
+  answeredItems?: number;
 
   /**
-   * Thời điểm nộp bài hoàn thành (ISO 8601)
+   * Thời điểm bắt đầu và nộp bài hoàn thành (ISO 8601)
    */
+  startedAt?: string;
   completedAt: string;
 
   /**
    * Danh sách kết quả chi tiết từng câu kèm đáp án đúng và feedback của AI
    */
   results: QuizQuestionResultDto[];
+  answers?: QuizQuestionResultDto[];
 }
 
 // =====================================================================
