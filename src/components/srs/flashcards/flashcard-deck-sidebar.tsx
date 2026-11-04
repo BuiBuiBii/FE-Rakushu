@@ -98,8 +98,8 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
                       THẺ {card.cardIndex} · ĐANG HỌC
                     </span>
-                    <div className="w-5 h-5 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-xs">
-                      <Play className="w-2.5 h-2.5 fill-white ml-0.5" />
+                    <div className="w-5 h-5 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-xs shrink-0">
+                      <Play className="w-2.5 h-2.5 fill-white" />
                     </div>
                   </div>
 
