@@ -499,7 +499,7 @@ function SrsQuizContent() {
       // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
       const targetResumeId =
         attemptIdParam ||
-        (!wordsParam && typeof window !== "undefined"
+        (typeof window !== "undefined"
           ? localStorage.getItem("srs_active_attempt_id") ||
             sessionStorage.getItem("srs_active_attempt_id")
           : null);

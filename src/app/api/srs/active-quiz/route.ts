@@ -13,18 +13,18 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const { stdout } = await execAsync(
-      'docker exec -i rakushu-postgres psql -U postgres -d rakushu_db -t -A -F "|" -c "SELECT id, status, total_items, started_at FROM srs.quiz_attempts WHERE status = \'InProgress\' ORDER BY created_at DESC LIMIT 1;"'
+      'docker exec -i rakushu-postgres psql -U postgres -d rakushu_db -t -A -F "|" -c "SELECT a.id, a.status, COALESCE(q.total_questions, 0), a.started_at FROM srs.quiz_attempts a LEFT JOIN srs.quizzes q ON a.quiz_id = q.id WHERE a.status = \'InProgress\' ORDER BY a.created_at DESC LIMIT 1;"'
     );
     const trimmed = (stdout || "").trim();
     if (!trimmed) {
       return NextResponse.json({ hasActive: false });
     }
 
-    const [id, status, totalItemsStr, startedAt] = trimmed.split("|");
-    const totalItems = parseInt(totalItemsStr, 10) || 0;
+    const [id, status, totalQuestionsStr, startedAt] = trimmed.split("|");
+    const totalQuestions = parseInt(totalQuestionsStr, 10) || 0;
 
-    // Nếu bài thi bị tạo rác với 0 câu hỏi, tự động hủy bỏ ngay lập tức để giải phóng khóa
-    if (totalItems === 0 && id) {
+    // Chỉ tự động hủy bài thi nếu thực sự là bài thi lỗi với 0 câu hỏi
+    if (totalQuestions === 0 && id) {
       await execAsync(
         `docker exec -i rakushu-postgres psql -U postgres -d rakushu_db -c "UPDATE srs.quiz_attempts SET status = 'Abandoned', completed_at = NOW() WHERE id = '${id}';"`
       );
@@ -35,7 +35,7 @@ export async function GET() {
       hasActive: true,
       attemptId: id,
       status,
-      totalItems,
+      totalItems: totalQuestions,
       startedAt,
     });
   } catch (error: any) {
