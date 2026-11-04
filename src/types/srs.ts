@@ -137,6 +137,7 @@ export type FlashcardReviewStatus = "learning" | "completed" | "pending";
 
 export interface VideoContextClip {
   id: string;
+  videoId?: string; // Real videoId (UUID)
   videoTitle: string; // e.g. "Jujutsu Kaisen · Tập 2 (00:15 / 23:40)"
   seriesTitle?: string; // e.g. "Jujutsu Kaisen"
   episode?: string; // e.g. "Tập 2"

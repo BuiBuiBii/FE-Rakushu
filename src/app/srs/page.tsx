@@ -241,6 +241,7 @@ function mapSrsCardToSavedWord(
 
       return {
         id: `${cardId}-clip-${i + 1}`,
+        videoId: ctx.videoId || ctx.id,
         videoTitle: ctx.videoTitle || ctx.title || "Video bài học",
         seriesTitle: (ctx.videoTitle || ctx.title || "").split("·")[0]?.trim() || "Kho bài học",
         videoThumbnail: ctx.thumbnailUrl || "",
@@ -260,7 +261,7 @@ function mapSrsCardToSavedWord(
         originalSentence: origSentence,
         translatedSentence: transSentence,
         transcriptSegmentId: ctx.transcriptSegmentId,
-        learningUnitId: ctx.learningUnitId || ctx.videoId,
+        learningUnitId: ctx.learningUnitId,
         sourceType: "anime" as const,
       };
     });
@@ -270,6 +271,7 @@ function mapSrsCardToSavedWord(
     if (backendRef?.clips) {
       videoClips = backendRef.clips.map((c, i) => ({
         id: `${cardId}-clip-${i + 1}`,
+        videoId: c.videoId || backendRef.videoId,
         videoTitle: c.videoTitle,
         seriesTitle: c.videoTitle.split("·")[0]?.trim() || "Video bài học",
         videoThumbnail: "",
@@ -297,7 +299,12 @@ function mapSrsCardToSavedWord(
     "Bài học Rakushu";
   const timestamp = firstClip?.timestamp || "00:00";
   const videoThumbnail = firstClip?.videoThumbnail || "";
-  const videoId = (firstClip as any)?.learningUnitId || (firstClip as any)?.videoId || card.learningUnitId || "default-video";
+  const videoId =
+    firstClip?.videoId ||
+    (firstClip as any)?.videoId ||
+    ("videoId" in card && (card as any).videoId ? (card as any).videoId : undefined) ||
+    REAL_BACKEND_WORD_VIDEO_MAP[card.expression]?.videoId ||
+    "default-video";
 
   const tags: string[] = [
     "SRS",
@@ -924,8 +931,8 @@ export default function SrsUnifiedHubPage() {
       const videoIdsToFetch = Array.from(
         new Set(
           mappedWords
-            .map((w) => w.videoId)
-            .filter((id) => id && id !== "default-video")
+            .flatMap((w) => [w.videoId, ...(w.videoClips?.map((c) => c.videoId) || [])])
+            .filter((id): id is string => typeof id === "string" && id.length > 0 && id !== "default-video" && !id.startsWith("mock-"))
         )
       );
       if (videoIdsToFetch.length > 0) {
@@ -933,14 +940,14 @@ export default function SrsUnifiedHubPage() {
           setWords((prevWords) =>
             prevWords.map((w) => {
               const realThumb = thumbMap[w.videoId];
-              if (realThumb) {
+              if (realThumb || w.videoClips?.some((c) => c.videoId && thumbMap[c.videoId])) {
                 const updatedClips = w.videoClips?.map((c) => ({
                   ...c,
-                  videoThumbnail: thumbMap[w.videoId] || c.videoThumbnail,
+                  videoThumbnail: (c.videoId && thumbMap[c.videoId]) || thumbMap[w.videoId] || c.videoThumbnail,
                 }));
                 return {
                   ...w,
-                  videoThumbnail: realThumb,
+                  videoThumbnail: realThumb || w.videoThumbnail,
                   videoClips: updatedClips || w.videoClips,
                 };
               }
