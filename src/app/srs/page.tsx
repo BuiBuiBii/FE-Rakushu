@@ -546,7 +546,11 @@ export default function SrsUnifiedHubPage() {
   // Tiếp tục làm tiếp bài thi dở dang (Chuyển vào trang quiz)
   const handleResumeActiveQuiz = () => {
     setShowActiveQuizModal(false);
-    router.push("/srs/quiz");
+    if (activeQuizAttemptId) {
+      router.push(`/srs/quiz?attemptId=${activeQuizAttemptId}`);
+    } else {
+      router.push("/srs/quiz");
+    }
   };
 
   // Hủy bài thi dở dang để giải phóng khóa
@@ -2027,7 +2031,7 @@ export default function SrsUnifiedHubPage() {
 
           <div className="flex items-center gap-2.5 shrink-0">
             <Link
-              href="/srs/quiz"
+              href={activeQuizAttemptId ? `/srs/quiz?attemptId=${activeQuizAttemptId}` : "/srs/quiz"}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
