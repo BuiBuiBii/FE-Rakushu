@@ -299,6 +299,9 @@ function SrsQuizContent() {
   );
 
   // State nộp bài và tổng kết điểm
+  const hasInitiatedRef = useRef<string | null>(null);
+  const isInitializingRef = useRef<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showConfirmSubmitModal, setShowConfirmSubmitModal] = useState<boolean>(false);
@@ -520,6 +523,8 @@ function SrsQuizContent() {
   // 1. Khởi tạo đề thi Quiz từ Backend qua API 2 (POST /api/srs/quiz-attempts)
   const initQuizAttempt = useCallback(
     async (forceNew: boolean = false) => {
+      if (!forceNew && isInitializingRef.current) return;
+      isInitializingRef.current = true;
       setIsLoadingQuiz(true);
       setQuizLoadError(null);
       setAttemptId(null);
@@ -783,13 +788,17 @@ function SrsQuizContent() {
       const parsed = parseQuizApiError(err);
       setQuizLoadError(parsed);
     } finally {
+      isInitializingRef.current = false;
       setIsLoadingQuiz(false);
     }
   }, [wordsParam, modeParam]);
 
+  const initKey = `${wordsParam || ""}_${modeParam || ""}_${attemptIdParam || ""}`;
   useEffect(() => {
+    if (hasInitiatedRef.current === initKey) return;
+    hasInitiatedRef.current = initKey;
     initQuizAttempt();
-  }, [initQuizAttempt]);
+  }, [initQuizAttempt, initKey]);
 
   // Hiệu ứng đếm ngược đồng hồ 60 phút theo thời gian thực (tránh lệch khi chuyển tab/sleep)
   useEffect(() => {
@@ -901,7 +910,8 @@ function SrsQuizContent() {
 
   // 4. Nộp bài thi qua API 3 (POST /api/srs/quiz-attempts/{id}/submit)
   const handleSubmitQuiz = async (overrideAnswers?: Record<number, string>) => {
-    if (!attemptId || isSubmitting) return;
+    if (!attemptId || isSubmitting || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
 
     if (isExpired) {
       if (typeof window !== "undefined") {
@@ -931,6 +941,8 @@ function SrsQuizContent() {
       (_, idx) => !finalAnswers[idx] || finalAnswers[idx].trim() === ""
     );
     if (unansweredIndex !== -1) {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
       handleNavigateToQuestion(unansweredIndex);
       setSubmitError(
         `Bạn chưa trả lời Câu ${unansweredIndex + 1}. Vui lòng chọn hoặc nhập đáp án trước khi nộp bài!`
@@ -976,7 +988,23 @@ function SrsQuizContent() {
         const rId = r.questionId || r.itemId || (r as any).id;
         const q =
           questions.find((item) => item.id === rId) || questions[idx];
-        const isCorrect = r.isCorrect ?? (finalAnswers[idx] === q.correctOptionId);
+        const userAns = (r.selectedOptionId || finalAnswers[idx] || "").trim().toLowerCase();
+        const targetCorrectId = (r.correctOptionId || q.correctOptionId || "").trim().toLowerCase();
+        const correctOpt = q.options?.find(
+          (o) => o.id.trim().toLowerCase() === targetCorrectId
+        );
+        const targetCorrectText = (correctOpt?.text || "").trim().toLowerCase();
+
+        let isCorrect: boolean;
+        if (q.options && q.options.length > 0) {
+          // Trắc nghiệm: Bắt buộc userAns phải khớp ID hoặc Text của phương án đúng
+          isCorrect =
+            userAns === targetCorrectId ||
+            (targetCorrectText !== "" && userAns === targetCorrectText);
+        } else {
+          // Câu hỏi nhập liệu (Writing): Ưu tiên kết quả Backend, fallback so sánh chuỗi
+          isCorrect = r.isCorrect ?? (userAns === targetCorrectId);
+        }
         const elapsedMsForQ = submissionAnswers[idx]?.elapsedMs || 8000;
         const quality = mapQuizAnswerToQuality({
           isCorrect,
@@ -1024,7 +1052,7 @@ function SrsQuizContent() {
       });
 
       const totalQ = (result as any).totalItems || (result as any).totalQuestions || questions.length;
-      const correctA = (result as any).correctItems ?? (result as any).correctAnswers ?? updatedQuestions.filter((u) => u.isCorrect).length;
+      const correctA = updatedQuestions.filter((u) => u.isCorrect).length;
       const accRate = Math.round((correctA / (totalQ || 1)) * 100);
 
       // Tính toán số lượng từ CẦN ÔN thực sự có trong đề thi này
@@ -1168,6 +1196,8 @@ function SrsQuizContent() {
 
       setIsCompleted(true);
     } catch (err: any) {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
       console.error("Lỗi khi nộp bài Quiz:", err);
       const backendCode = err?.response?.data?.errorCode || err?.response?.data?.code;
       const errDetail = String(err?.response?.data?.detail || err?.response?.data?.message || "");

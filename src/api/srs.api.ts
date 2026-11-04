@@ -1,3 +1,6 @@
+let _inFlightCreateQuiz: Promise<QuizAttemptDto> | null = null;
+const _inFlightSubmitQuiz = new Map<string, Promise<SubmitQuizAttemptResponse>>();
+
 import { axiosClient } from "./axios-client";
 import {
   SrsDashboardMetricsDto,
@@ -373,6 +376,11 @@ export const srsApi = {
   createQuizAttempt: async (
     payload: CreateQuizAttemptRequest
   ): Promise<QuizAttemptDto> => {
+    // Chống duplicate song song do React StrictMode hoặc người dùng kích hoạt đồng thời
+    if (_inFlightCreateQuiz) {
+      return _inFlightCreateQuiz;
+    }
+
     const idList = payload.cardIds !== undefined ? payload.cardIds : payload.itemIds ?? null;
     const normalizedPayload = {
       cardIds: idList,
@@ -381,11 +389,21 @@ export const srsApi = {
       ...(payload.attemptMode ? { attemptMode: payload.attemptMode } : {}),
     };
 
-    const response = await axiosClient.post<QuizAttemptDto>(
-      "/api/srs/quiz-attempts",
-      normalizedPayload
-    );
-    return response.data;
+    _inFlightCreateQuiz = (async () => {
+      try {
+        const response = await axiosClient.post<QuizAttemptDto>(
+          "/api/srs/quiz-attempts",
+          normalizedPayload
+        );
+        return response.data;
+      } finally {
+        setTimeout(() => {
+          _inFlightCreateQuiz = null;
+        }, 1200);
+      }
+    })();
+
+    return _inFlightCreateQuiz;
   },
 
   /**
@@ -397,6 +415,10 @@ export const srsApi = {
     attemptId: string,
     payload: SubmitQuizAttemptRequest
   ): Promise<SubmitQuizAttemptResponse> => {
+    if (_inFlightSubmitQuiz.has(attemptId)) {
+      return _inFlightSubmitQuiz.get(attemptId)!;
+    }
+
     const normalizedAnswers = payload.answers.map((ans) => ({
       ...ans,
       questionId: ans.questionId || ans.itemId,
@@ -404,20 +426,32 @@ export const srsApi = {
       selectedOptionId: ans.selectedOptionId ?? ans.textAnswer ?? "",
       ...(ans.textAnswer !== undefined ? { textAnswer: ans.textAnswer } : {}),
     }));
-    const response = await axiosClient.post<any>(
-      `/api/srs/quiz-attempts/${attemptId}/submit`,
-      { answers: normalizedAnswers }
-    );
-    const data = response.data;
-    const ansList = data.answers || data.results || [];
-    return {
-      ...data,
-      totalQuestions: data.totalQuestions ?? data.totalItems ?? ansList.length,
-      correctAnswers: data.correctAnswers ?? data.correctItems ?? 0,
-      completedAt: data.completedAt ?? new Date().toISOString(),
-      results: ansList,
-      answers: ansList,
-    };
+
+    const promise = (async () => {
+      try {
+        const response = await axiosClient.post<any>(
+          `/api/srs/quiz-attempts/${attemptId}/submit`,
+          { answers: normalizedAnswers }
+        );
+        const data = response.data;
+        const ansList = data.answers || data.results || [];
+        return {
+          ...data,
+          totalQuestions: data.totalQuestions ?? data.totalItems ?? ansList.length,
+          correctAnswers: data.correctAnswers ?? data.correctItems ?? 0,
+          completedAt: data.completedAt ?? new Date().toISOString(),
+          results: ansList,
+          answers: ansList,
+        };
+      } finally {
+        setTimeout(() => {
+          _inFlightSubmitQuiz.delete(attemptId);
+        }, 3000);
+      }
+    })();
+
+    _inFlightSubmitQuiz.set(attemptId, promise);
+    return promise;
   },
 
   /**

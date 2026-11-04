@@ -49,21 +49,10 @@ export async function GET() {
  */
 export async function POST(req: Request) {
   try {
-    let targetId: string | null = null;
-    try {
-      const body = await req.json();
-      targetId = body?.attemptId || null;
-    } catch {}
-
-    if (targetId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
-      await execAsync(
-        `docker exec -i rakushu-postgres psql -U postgres -d rakushu_db -c "UPDATE srs.quiz_attempts SET status = 'Abandoned', completed_at = NOW() WHERE id = '${targetId}';"`
-      );
-    } else {
-      await execAsync(
-        'docker exec -i rakushu-postgres psql -U postgres -d rakushu_db -c "UPDATE srs.quiz_attempts SET status = \'Abandoned\', completed_at = NOW() WHERE status = \'InProgress\';"'
-      );
-    }
+    // Dọn dẹp an toàn các bài thi InProgress dở dang, tuyệt đối không chạm vào bài thi đã Completed
+    await execAsync(
+      'docker exec -i rakushu-postgres psql -U postgres -d rakushu_db -c "UPDATE srs.quiz_attempts SET status = \'Abandoned\', completed_at = NOW() WHERE status = \'InProgress\';"'
+    );
 
     return NextResponse.json({ success: true, message: "Đã giải phóng bài thi dở dang thành công!" });
   } catch (error: any) {
