@@ -14,7 +14,6 @@ import { useSearchParams, useRouter } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
 import {
   ArrowLeft,
-  BrainCircuit,
   Clock,
   CheckCircle2,
   Ban,
@@ -1088,24 +1087,6 @@ function SrsFlashcardsContent() {
     }
   };
 
-  // Chuyển sang làm Quiz: Tự động hủy phiên xem nháp Flashcard (không gọi submit) để tránh cộng dồn ngày SM-2 2 lần
-  const handleSwitchToQuiz = async () => {
-    if (sessionId) {
-      try {
-        await srsApi.cancelFlashcardSession(sessionId);
-      } catch {}
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("srs_active_flashcard_session_id");
-      }
-    }
-    const targetUrl = wordsParam
-      ? `/srs/quiz?words=${wordsParam}${
-          statusParam ? `&status=${statusParam}` : ""
-        }${titleParam ? `&title=${encodeURIComponent(titleParam)}` : ""}`
-      : "/srs/quiz";
-    router.push(targetUrl);
-  };
-
   // Global Keyboard Shortcuts
   useEffect(() => {
     if (!shortcutsEnabled) return;
@@ -1229,13 +1210,18 @@ function SrsFlashcardsContent() {
               </div>
             )}
 
-            <span className="text-xs font-mono text-slate-500 hidden md:inline">
-              Thẻ{" "}
-              <strong className="text-slate-900 dark:text-white font-bold">
-                {currentIndex + 1}
-              </strong>{" "}
-              / {deck.length} ({completedCount} đã đánh giá)
-            </span>
+            <div className="hidden md:inline-flex items-center gap-2 text-xs font-mono text-slate-500">
+              <span>
+                Thẻ{" "}
+                <strong className="text-slate-900 dark:text-white font-bold">
+                  {currentIndex + 1}
+                </strong>{" "}
+                / {deck.length}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                Đã đánh giá: {completedCount}/{deck.length} thẻ
+              </span>
+            </div>
 
             {/* Nút Hoàn tất & Lưu SM-2 (POST /submit) — bắt buộc đánh giá đủ 100% thẻ */}
             {completedCount > 0 && !isExpired && (
@@ -1260,17 +1246,6 @@ function SrsFlashcardsContent() {
                 </span>
               </button>
             )}
-
-            {/* Nút Chuyển sang làm Quiz (tự hủy phiên xem nháp để không cộng trùng ngày SM-2) */}
-            <button
-              type="button"
-              onClick={handleSwitchToQuiz}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] transition-colors border border-[#5B8267]/20 cursor-pointer"
-              title="Xem nháp xong và chuyển sang thi Quiz (ngày ôn SM-2 sẽ do kết quả bài Quiz quyết định)"
-            >
-              <BrainCircuit className="w-3.5 h-3.5" />
-              <span>Chuyển sang làm Quiz</span>
-            </button>
 
             {/* Nút Hủy phiên học */}
             {sessionId && !isExpired && (
@@ -1425,9 +1400,6 @@ function SrsFlashcardsContent() {
                 </div>
                 <p>
                   • Đã đánh giá đầy đủ 100% ({completedCount}/{deck.length} thẻ) theo quy chuẩn SM-2 (`Forgot` = Q1, `Hard` = Q3, `Easy` = Q5).
-                </p>
-                <p>
-                  • Nếu bạn chỉ muốn xem nháp trước khi thi, hãy bấm &ldquo;Chuyển sang làm Quiz&rdquo; ở góc trên.
                 </p>
               </div>
 
