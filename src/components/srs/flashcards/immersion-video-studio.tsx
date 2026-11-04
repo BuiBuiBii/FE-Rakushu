@@ -8,7 +8,6 @@ import {
   Volume2,
   VolumeX,
   Repeat,
-  Bookmark,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -295,10 +294,10 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const [playbackSpeed, setPlaybackSpeed] = useState<"0.75x" | "1.0x">("1.0x");
   const [isMuted, setIsMuted] = useState(false);
   const [isLoopEnabled, setIsLoopEnabled] = useState(true);
-  const [isSaved, setIsSaved] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [showGrammarTip, setShowGrammarTip] = useState(false);
-  const [progressPercent, setProgressPercent] = useState(38);
+  const [progressPercent, setProgressPercent] = useState(0);
+  const [currentSec, setCurrentSec] = useState<number>(0);
   const [selectedClipIndex, setSelectedClipIndex] = useState(0);
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
   const [activeTokenIndex, setActiveTokenIndex] = useState<number>(-1);
@@ -396,18 +395,81 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     [tokenTimings, clipStartSec, clipEndSec]
   );
 
+  // Định dạng thời gian video mm:ss.s hiển thị mượt mà theo chuẩn trình phát video
+  const formatClipTime = (seconds: number) => {
+    if (isNaN(seconds) || seconds < 0) return "00:00.0";
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    const ms = Math.floor((seconds % 1) * 10);
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${ms}`;
+  };
+
+  const isDraggingSeekRef = useRef(false);
+
+  // Tính toán thời gian và tỷ lệ tua từ vị trí con trỏ chuột/chạm
+  const calculateSeekFromPointer = (clientX: number, target: HTMLDivElement) => {
+    const rect = target.getBoundingClientRect();
+    if (rect.width <= 0) return { ratio: 0, targetSec: clipStartSec };
+    const clickX = clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    const duration = Math.max(0.1, clipEndSec - clipStartSec);
+    const targetSec = clipStartSec + ratio * duration;
+    return { ratio, targetSec };
+  };
+
+  // Thực hiện tua video và cập nhật tiến trình thanh phát
+  const applySeek = (targetSec: number, ratio: number, shouldAutoPlay = false) => {
+    setCurrentSec(targetSec);
+    setProgressPercent(ratio * 100);
+
+    if (hasRealVideo && videoRef.current) {
+      try {
+        videoRef.current.currentTime = targetSec;
+      } catch {}
+      updateActiveToken(targetSec);
+      if (shouldAutoPlay && !isPlaying) {
+        videoRef.current.play().catch(() => {});
+        setIsPlaying(true);
+      }
+    } else {
+      updateActiveToken(targetSec);
+    }
+  };
+
+  const handlePointerDownScrubber = (e: React.PointerEvent<HTMLDivElement>) => {
+    isDraggingSeekRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    const { ratio, targetSec } = calculateSeekFromPointer(e.clientX, e.currentTarget);
+    applySeek(targetSec, ratio, false);
+  };
+
+  const handlePointerMoveScrubber = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingSeekRef.current) return;
+    const { ratio, targetSec } = calculateSeekFromPointer(e.clientX, e.currentTarget);
+    applySeek(targetSec, ratio, false);
+  };
+
+  const handlePointerUpScrubber = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingSeekRef.current) return;
+    isDraggingSeekRef.current = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+    const { ratio, targetSec } = calculateSeekFromPointer(e.clientX, e.currentTarget);
+    applySeek(targetSec, ratio, true);
+  };
+
   // Bấm vào từ bất kỳ để tua video tới ngay từ đó và phát âm
   const handleSeekToToken = (tokenIndex: number) => {
     if (!tokenTimings[tokenIndex]) return;
     const timing = tokenTimings[tokenIndex];
-    const duration = clipEndSec - clipStartSec;
+    const duration = Math.max(0.1, clipEndSec - clipStartSec);
     const targetSec = clipStartSec + duration * timing.start;
 
-    if (hasRealVideo && videoRef.current) {
-      videoRef.current.currentTime = targetSec;
-      videoRef.current.play().catch(() => {});
-      setIsPlaying(true);
-    } else {
+    applySeek(targetSec, timing.start, true);
+    if (!hasRealVideo) {
       const token = displayTokens[tokenIndex];
       speakJapanese(token.kanji || token.text || card.word);
     }
@@ -531,13 +593,13 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   // Reset states when card changes
   useEffect(() => {
     setIsPlaying(false);
-    setIsSaved(false);
     setShowGrammarTip(false);
-    setProgressPercent(35);
+    setProgressPercent(0);
+    setCurrentSec(clipStartSec);
     setSelectedClipIndex(0);
     setVideoLoadFailed(false);
     setActiveTokenIndex(-1);
-  }, [card.id]);
+  }, [card.id, clipStartSec]);
 
   // Đồng bộ tốc độ phát và âm lượng với thẻ <video> thật
   useEffect(() => {
@@ -548,6 +610,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
   // Khi chuyển thẻ hoặc chuyển giữa các cảnh video (Cảnh 1, Cảnh 2...), tự động tua đúng mốc startTime
   useEffect(() => {
+    setCurrentSec(clipStartSec);
+    setProgressPercent(0);
     if (!hasRealVideo || !videoRef.current) return;
     const vid = videoRef.current;
     if (vid.readyState >= 1) {
@@ -557,19 +621,27 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     }
   }, [activeClip.id, clipStartSec, hasRealVideo]);
 
-  // Vòng lặp cập nhật từ đang phát theo thời gian thực (60 FPS mượt mà)
+  // Vòng lặp cập nhật tiến trình và từ đang phát theo thời gian thực (60 FPS mượt mà)
   useEffect(() => {
     if (!isPlaying || !hasRealVideo) return;
     let animId: number;
     const loop = () => {
-      if (videoRef.current) {
-        updateActiveToken(videoRef.current.currentTime);
+      if (videoRef.current && !isDraggingSeekRef.current) {
+        const vid = videoRef.current;
+        setCurrentSec(vid.currentTime);
+        if (clipEndSec > clipStartSec) {
+          const duration = Math.max(0.1, clipEndSec - clipStartSec);
+          const elapsed = Math.max(0, vid.currentTime - clipStartSec);
+          const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
+          setProgressPercent(pct);
+        }
+        updateActiveToken(vid.currentTime);
       }
       animId = requestAnimationFrame(loop);
     };
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [isPlaying, hasRealVideo, updateActiveToken]);
+  }, [isPlaying, hasRealVideo, updateActiveToken, clipStartSec, clipEndSec]);
 
   // Điều khiển Play / Pause cho cả <video> thật lẫn mô phỏng
   const handleTogglePlay = () => {
@@ -581,6 +653,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             videoRef.current.currentTime >= clipEndSec)
         ) {
           videoRef.current.currentTime = clipStartSec;
+          setCurrentSec(clipStartSec);
+          setProgressPercent(0);
         }
         videoRef.current.play().catch(() => {});
         setIsPlaying(true);
@@ -602,14 +676,14 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
   // Tua lại đầu câu thoại (Replay segment)
   const handleReplaySegment = () => {
+    setProgressPercent(0);
+    setCurrentSec(clipStartSec);
     if (hasRealVideo && videoRef.current) {
       videoRef.current.currentTime = clipStartSec;
       videoRef.current.play().catch(() => {});
       setIsPlaying(true);
-      setProgressPercent(15);
       setActiveTokenIndex(0);
     } else {
-      setProgressPercent(15);
       setIsPlaying(true);
       setActiveTokenIndex(0);
       speakJapanese(activeClip.subtitleJp || activeClip.sentenceRomaji || card.word);
@@ -620,7 +694,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const handleSelectClip = (index: number) => {
     setSelectedClipIndex(index);
     setIsPlaying(false);
-    setProgressPercent(25);
+    setProgressPercent(0);
+    const targetStart = clips[index]?.startTimeSeconds ?? 0;
+    setCurrentSec(targetStart);
     setVideoLoadFailed(false);
     setActiveTokenIndex(-1);
   };
@@ -650,6 +726,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         if (simElapsed >= totalSimDuration) {
           if (isLoopEnabled) {
             simElapsed = 0;
+            setProgressPercent(0);
+            setCurrentSec(clipStartSec);
           } else {
             setIsPlaying(false);
             setActiveTokenIndex(-1);
@@ -657,8 +735,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           }
         }
         const ratio = Math.min(0.999, simElapsed / totalSimDuration);
-        const pct = Math.min(95, Math.max(10, Math.round(ratio * 80) + 15));
+        const pct = Math.min(100, Math.max(0, ratio * 100));
         setProgressPercent(pct);
+        setCurrentSec(clipStartSec + ratio * (clipEndSec - clipStartSec));
 
         if (tokenTimings && tokenTimings.length > 0) {
           const found = tokenTimings.find(
@@ -673,7 +752,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       setActiveTokenIndex(-1);
     }
     return () => clearInterval(timer);
-  }, [isPlaying, hasRealVideo, isLoopEnabled, tokenTimings]);
+  }, [isPlaying, hasRealVideo, isLoopEnabled, tokenTimings, clipStartSec, clipEndSec]);
 
   return (
     <div className="relative flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col space-y-3.5">
@@ -780,15 +859,17 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                   vid.currentTime = clipStartSec;
                 }
                 vid.playbackRate = playbackSpeed === "0.75x" ? 0.75 : 1.0;
+                setCurrentSec(clipStartSec);
+                setProgressPercent(0);
               }}
               onTimeUpdate={(e) => {
                 const vid = e.currentTarget;
+                if (isDraggingSeekRef.current) return;
+                setCurrentSec(vid.currentTime);
                 if (clipEndSec > clipStartSec) {
-                  const duration = Math.max(0.5, clipEndSec - clipStartSec);
-                  const pct = Math.min(
-                    95,
-                    Math.max(10, Math.round(((vid.currentTime - clipStartSec) / duration) * 80) + 15)
-                  );
+                  const duration = Math.max(0.1, clipEndSec - clipStartSec);
+                  const elapsed = Math.max(0, vid.currentTime - clipStartSec);
+                  const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
                   setProgressPercent(pct);
                   updateActiveToken(vid.currentTime);
 
@@ -797,6 +878,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                       vid.currentTime = clipStartSec;
                       vid.play().catch(() => {});
                       setActiveTokenIndex(0);
+                      setCurrentSec(clipStartSec);
+                      setProgressPercent(0);
                     } else {
                       vid.pause();
                       setIsPlaying(false);
@@ -904,20 +987,40 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             </button>
 
             <span className="font-mono text-[11px] text-slate-400">
-              {activeClip.loopStart} / {activeClip.loopEnd}
+              {formatClipTime(currentSec > 0 ? currentSec : clipStartSec)} /{" "}
+              {activeClip.loopEnd || formatClipTime(clipEndSec)}
             </span>
           </div>
 
           {/* Scrubber timeline */}
-          <div className="relative flex-1 h-1.5 bg-slate-800 rounded-full cursor-pointer overflow-hidden">
+          <div
+            role="slider"
+            aria-label="Tua video"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progressPercent)}
+            tabIndex={0}
+            onPointerDown={handlePointerDownScrubber}
+            onPointerMove={handlePointerMoveScrubber}
+            onPointerUp={handlePointerUpScrubber}
+            onPointerCancel={() => {
+              isDraggingSeekRef.current = false;
+            }}
+            className="group relative flex-1 h-6 flex items-center cursor-pointer touch-none select-none"
+          >
+            {/* Background Track */}
+            <div className="w-full h-1.5 group-hover:h-2 bg-slate-800 rounded-full overflow-hidden transition-all duration-150 relative">
+              {/* Progress Fill */}
+              <div
+                className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+
+            {/* Playhead thumb (circle) */}
             <div
-              className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full transition-all duration-200"
-              style={{ width: `${progressPercent}%` }}
-            />
-            {/* Loop range bracket markers */}
-            <div
-              className="absolute top-0 bottom-0 bg-emerald-400/30 border-x-2 border-emerald-400"
-              style={{ left: "15%", width: "70%" }}
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md border-2 border-[#5B8267] transition-transform pointer-events-none group-hover:scale-125"
+              style={{ left: `${progressPercent}%` }}
             />
           </div>
 
@@ -1057,46 +1160,60 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           &ldquo;{renderHighlightedText(activeClip.sentenceVi, viCandidates, "not-italic")}&rdquo;
         </p>
 
-        {/* Action Buttons */}
-        <div className="pt-2 flex items-center justify-center flex-wrap gap-2 text-xs">
+        {/* SM-2 Rating Bar (Forgot Q1 | Hard Q3 | Easy Q5) */}
+        <div className="pt-2 flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
           <button
             type="button"
-            onClick={() =>
-              speakJapanese(
-                activeClip.subtitleJp || activeClip.sentenceRomaji || card.word
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors cursor-pointer"
-          >
-            <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>Phát âm mẫu câu này</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsSaved(!isSaved)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-              isSaved
-                ? "bg-[#5B8267] text-white"
-                : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
+            onClick={() => onRate("again")}
+            title="Đánh giá: Quên (Phím tắt: 1)"
+            className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] ${
+              card.rating === "Forgot"
+                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20 shadow-xs"
+                : "border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40"
             }`}
           >
-            <Bookmark
-              className={`w-3.5 h-3.5 ${
-                isSaved ? "fill-white" : "text-slate-400"
-              }`}
-            />
-            <span>{isSaved ? "Đã lưu sổ tay" : "Lưu vào sổ tay"}</span>
+            <span>Quên (1)</span>
+            <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-[10px] font-mono font-bold">
+              {sm2IntervalPreviews.forgotDays}d
+            </span>
           </button>
 
           <button
             type="button"
-            onClick={() => setIsReportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 font-semibold transition-colors cursor-pointer"
-            title="Báo cáo lỗi nội dung thẻ flashcard này"
+            onClick={() => onRate("good")}
+            title="Đánh giá: Khó (Phím tắt: 2)"
+            className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] ${
+              card.rating === "Hard"
+                ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/20 shadow-xs"
+                : "border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+            }`}
           >
-            <Flag className="w-3.5 h-3.5 text-rose-500" />
-            <span>Báo cáo</span>
+            <span>Khó (2)</span>
+            <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-[10px] font-mono font-bold">
+              {sm2IntervalPreviews.hardDays}d
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onRate("easy")}
+            title="Đánh giá: Dễ (Phím tắt: Space)"
+            className={`px-5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] shadow-xs ${
+              card.rating === "Easy"
+                ? "border-[#5B8267] bg-[#5B8267] text-white shadow-md ring-2 ring-[#5B8267]/25"
+                : "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+            }`}
+          >
+            <span>Dễ (Space)</span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                card.rating === "Easy"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300"
+              }`}
+            >
+              {sm2IntervalPreviews.easyDays}d
+            </span>
           </button>
 
           {activeClip.grammarPoint && (
@@ -1104,7 +1221,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               <button
                 type="button"
                 onClick={() => setShowGrammarTip(!showGrammarTip)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
               >
                 <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>Ngữ pháp {activeClip.grammarPoint}</span>
@@ -1246,103 +1363,36 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 5. Session & SM-2 Bar (Forgot Q1 / Hard Q3 / Easy Q5) */}
-      <div className="pt-2 flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
-        {/* Left: Deck Topic */}
-        <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-xs">
-          <span className="text-slate-400 font-mono font-bold">#</span>
-          <span>Phiên học:</span>
-          <span className="font-bold text-slate-800 dark:text-slate-100">
-            {card.deckName || "Mẫu câu N3 - Hội thoại Anime"}
+      {/* 5. Bottom Navigation Stepper */}
+      <div className="pt-2 flex items-center justify-center gap-2.5 text-xs">
+        <button
+          type="button"
+          disabled={currentIndex === 0}
+          onClick={onPrevious}
+          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          title="Thẻ trước"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+
+        <div className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-2 bg-slate-50/60 dark:bg-slate-800/60">
+          <span>{card.cardIndex}</span>
+          <span className="text-slate-400">/</span>
+          <span>{String(totalCards).padStart(2, "0")}</span>
+          <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 text-[10px] font-bold">
+            ✓ {completedCount}
           </span>
         </div>
 
-        {/* Center: Stepper */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={currentIndex === 0}
-            onClick={onPrevious}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-            <span>{card.cardIndex}</span>
-            <span className="text-slate-400">/</span>
-            <span>{String(totalCards).padStart(2, "0")}</span>
-            <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 text-[10px] font-bold">
-              ✓ {completedCount}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            disabled={currentIndex === totalCards - 1}
-            onClick={onNext}
-            className="p-1.5 rounded-lg bg-[#5B8267] text-white hover:bg-[#4d6f57] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs cursor-pointer"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Right: 3-Button SM-2 Rating (Forgot Q1 | Hard Q3 | Easy Q5) */}
-        <div className="flex items-center gap-2 flex-wrap justify-center">
-          <button
-            type="button"
-            onClick={() => onRate("again")}
-            title="Rating: Forgot (Quality = 1 -> Reset về 1 ngày)"
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5 ${
-              card.rating === "Forgot"
-                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20"
-                : "border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-            }`}
-          >
-            <span>Quên (1)</span>
-            <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-[10px] font-mono font-bold">
-              {sm2IntervalPreviews.forgotDays}d
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onRate("good")}
-            title="Rating: Hard (Quality = 3 -> Nhớ khó khăn)"
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5 ${
-              card.rating === "Hard"
-                ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/20"
-                : "border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40"
-            }`}
-          >
-            <span>Khó (2)</span>
-            <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-[10px] font-mono font-bold">
-              {sm2IntervalPreviews.hardDays}d
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onRate("easy")}
-            title="Rating: Easy (Quality = 5 -> Nhớ trôi chảy)"
-            className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
-              card.rating === "Easy"
-                ? "border-[#5B8267] bg-[#5B8267] text-white shadow-sm"
-                : "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
-            }`}
-          >
-            <span>Dễ (Space)</span>
-            <span
-              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
-                card.rating === "Easy"
-                  ? "bg-white/20 text-white"
-                  : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300"
-              }`}
-            >
-              {sm2IntervalPreviews.easyDays}d
-            </span>
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={currentIndex === totalCards - 1}
+          onClick={onNext}
+          className="p-1.5 rounded-lg bg-[#5B8267] text-white hover:bg-[#4d6f57] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs cursor-pointer"
+          title="Thẻ tiếp theo"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Modal Báo cáo vấn đề Thẻ Flashcard đồng bộ hệ thống */}
