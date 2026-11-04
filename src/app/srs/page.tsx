@@ -49,7 +49,7 @@ import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
-import { SrsCardDto, SrsDashboardMetricsDto, SrsItemDto } from "@/types/srs-api";
+import { SrsCardDto, SrsDashboardMetricsDto, SrsItemDto, parseTimeSpanToSeconds } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
   calculateSm2WithDailyGuard,
@@ -215,10 +215,60 @@ function mapSrsCardToSavedWord(
     lapses: cardLapses,
   });
 
-  // Tự động liên kết video clips chân thực từ các bài học Backend Rakushu
-  const backendRef = REAL_BACKEND_WORD_VIDEO_MAP[card.expression];
-  let videoClips: VideoContextClip[] | undefined = backendRef?.clips
-    ? backendRef.clips.map((c, i) => ({
+  // Tích hợp mảng đa ngữ cảnh video thực tế (videoContexts) từ Backend Rakushu
+  const rawContexts =
+    ("videoContexts" in card && Array.isArray(card.videoContexts) && card.videoContexts.length > 0)
+      ? card.videoContexts
+      : ("video" in card && card.video)
+      ? [card.video]
+      : [];
+
+  let videoClips: VideoContextClip[] | undefined = undefined;
+
+  if (rawContexts.length > 0) {
+    videoClips = rawContexts.map((ctx: any, i: number) => {
+      const startSec = parseTimeSpanToSeconds(ctx.startTime);
+      const endSec = parseTimeSpanToSeconds(ctx.endTime);
+      const mm = String(Math.floor(startSec / 60)).padStart(2, "0");
+      const ss = String(Math.floor(startSec % 60)).padStart(2, "0");
+      const formattedTimestamp = `${mm}:${ss}`;
+      const endMm = String(Math.floor(endSec / 60)).padStart(2, "0");
+      const endSs = String(Math.floor(endSec % 60)).padStart(2, "0");
+      const formattedEndTimestamp = `${endMm}:${endSs}`;
+
+      const origSentence = ctx.originalSentence || ctx.originalText || card.expression;
+      const transSentence = ctx.translatedSentence || ctx.translatedText || card.meaning;
+
+      return {
+        id: `${cardId}-clip-${i + 1}`,
+        videoTitle: ctx.videoTitle || ctx.title || "Video bài học",
+        seriesTitle: (ctx.videoTitle || ctx.title || "").split("·")[0]?.trim() || "Kho bài học",
+        videoThumbnail: ctx.thumbnailUrl || "",
+        videoUrl: ctx.videoUrl || "",
+        startTimeSeconds: startSec,
+        endTimeSeconds: endSec > startSec ? endSec : startSec + 5,
+        startTokenIndex: ctx.startTokenIndex ?? null,
+        endTokenIndex: ctx.endTokenIndex ?? null,
+        clipInterval: `Clip ${formattedTimestamp} - ${formattedEndTimestamp}`,
+        timestamp: formattedTimestamp,
+        loopStart: `${formattedTimestamp}.0`,
+        loopEnd: `${formattedEndTimestamp}.0`,
+        subtitleJp: origSentence,
+        sentenceTokens: [{ text: origSentence, isTargetWord: origSentence.includes(card.expression) }],
+        sentenceRomaji: card.reading,
+        sentenceVi: transSentence,
+        originalSentence: origSentence,
+        translatedSentence: transSentence,
+        transcriptSegmentId: ctx.transcriptSegmentId,
+        learningUnitId: ctx.learningUnitId || ctx.videoId,
+        sourceType: "anime" as const,
+      };
+    });
+  } else {
+    // Fallback nếu thẻ chưa có videoContexts
+    const backendRef = REAL_BACKEND_WORD_VIDEO_MAP[card.expression];
+    if (backendRef?.clips) {
+      videoClips = backendRef.clips.map((c, i) => ({
         id: `${cardId}-clip-${i + 1}`,
         videoTitle: c.videoTitle,
         seriesTitle: c.videoTitle.split("·")[0]?.trim() || "Video bài học",
@@ -235,25 +285,19 @@ function mapSrsCardToSavedWord(
         sentenceRomaji: card.reading,
         sentenceVi: c.sentenceVi,
         sourceType: "anime" as const,
-      }))
-    : undefined;
+      }));
+    }
+  }
 
-  let videoCount = backendRef?.clips?.length || 1;
-  let videoTitle =
-    backendRef?.videoTitle ||
+  const firstClip = videoClips && videoClips.length > 0 ? videoClips[0] : null;
+  const videoCount = videoClips?.length || 1;
+  const videoTitle =
+    firstClip?.videoTitle ||
     ("videoTitle" in card && card.videoTitle ? card.videoTitle : undefined) ||
     "Bài học Rakushu";
-  let timestamp = backendRef?.timestamp || "00:00";
-  let videoThumbnail = "";
-  let videoId = backendRef?.videoId || card.learningUnitId || "default-video";
-
-  if (card.expression === "食べる" || card.expression?.includes("食")) {
-    videoClips = TABERU_CLIPS;
-    videoCount = TABERU_CLIPS.length;
-    videoTitle = TABERU_CLIPS[0].videoTitle;
-    timestamp = TABERU_CLIPS[0].timestamp;
-    videoThumbnail = TABERU_CLIPS[0].videoThumbnail;
-  }
+  const timestamp = firstClip?.timestamp || "00:00";
+  const videoThumbnail = firstClip?.videoThumbnail || "";
+  const videoId = (firstClip as any)?.learningUnitId || (firstClip as any)?.videoId || card.learningUnitId || "default-video";
 
   const tags: string[] = [
     "SRS",
