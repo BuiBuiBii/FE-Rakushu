@@ -831,8 +831,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           </div>
         </div>
 
-        {/* Video Canvas Scene (Compact height for comfortable SM-2 ratings view) */}
-        <div className="relative w-full aspect-video max-h-[175px] sm:max-h-[195px] lg:max-h-[210px] xl:max-h-[225px] bg-black overflow-hidden flex items-center justify-center">
+        {/* Video Canvas Scene (Balanced height so SM-2 rating bar stays visible) */}
+        <div className="relative w-full aspect-video max-h-[220px] sm:max-h-[245px] lg:max-h-[260px] xl:max-h-[265px] bg-black overflow-hidden flex items-center justify-center">
           {youtubeVideoId ? (
             <iframe
               key={`${youtubeVideoId}-${selectedClipIndex}-${isPlaying ? "play" : "pause"}`}
@@ -908,18 +908,18 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           <button
             type="button"
             onClick={handleTogglePlay}
-            className="absolute z-10 w-10 h-10 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className="absolute z-10 w-11 h-11 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             {isPlaying ? (
-              <Pause className="w-4 h-4 fill-white" />
+              <Pause className="w-4.5 h-4.5 fill-white" />
             ) : (
-              <Play className="w-4 h-4 fill-white ml-0.5" />
+              <Play className="w-4.5 h-4.5 fill-white ml-0.5" />
             )}
           </button>
 
           {/* Subtitle Overlay Bar (Dynamic tokens for active clip) */}
-          <div className="absolute bottom-2 left-3 right-3 z-10 text-center pointer-events-none">
-            <div className="inline-block px-3 py-1 rounded-lg bg-black/85 backdrop-blur-md border border-white/15 text-xs text-slate-100 tracking-wide shadow-xl max-w-xl leading-relaxed">
+          <div className="absolute bottom-2.5 left-4 right-4 z-10 text-center pointer-events-none">
+            <div className="inline-block px-3.5 py-1.5 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs text-slate-100 tracking-wide shadow-xl max-w-xl leading-relaxed">
               {displayTokens.map((token, idx) => {
                 const isCurrentlyReading = isPlaying && activeTokenIndex === idx;
 
