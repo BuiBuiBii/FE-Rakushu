@@ -464,10 +464,24 @@ function SrsFlashcardsContent() {
     try {
       if (!activeFlashcardSessionInitPromise) {
         activeFlashcardSessionInitPromise = (async (): Promise<FlashcardSessionDto | null> => {
-          const savedActiveId =
+          let savedActiveId =
             typeof window !== "undefined"
               ? localStorage.getItem("srs_active_flashcard_session_id")
               : null;
+
+          // 0. Nếu chưa có sessionId trong localStorage, tự động truy vấn endpoint /api/srs/active-flashcard
+          if (!savedActiveId) {
+            try {
+              const activeCheckRes = await fetch("/api/srs/active-flashcard");
+              const activeCheckData = await activeCheckRes.json();
+              if (activeCheckData?.hasActive && activeCheckData?.sessionId) {
+                savedActiveId = activeCheckData.sessionId;
+                if (typeof window !== "undefined") {
+                  localStorage.setItem("srs_active_flashcard_session_id", activeCheckData.sessionId);
+                }
+              }
+            } catch {}
+          }
 
           // 1. Nếu đang có sessionId lưu trong localStorage -> kiểm tra trạng thái thật trên Backend trước
           if (savedActiveId) {
@@ -565,6 +579,15 @@ function SrsFlashcardsContent() {
         }
         if (!existingId && typeof window !== "undefined") {
           existingId = localStorage.getItem("srs_active_flashcard_session_id");
+        }
+        if (!existingId) {
+          try {
+            const checkRes = await fetch("/api/srs/active-flashcard");
+            const checkData = await checkRes.json();
+            if (checkData?.hasActive && checkData?.sessionId) {
+              existingId = checkData.sessionId;
+            }
+          } catch {}
         }
 
         if (existingId) {
@@ -986,15 +1009,20 @@ function SrsFlashcardsContent() {
         rating: cardRatings[c.id],
       }));
 
-      await srsApi.submitFlashcardSession(sessionId, { ratings });
+      const submitRes = await srsApi.submitFlashcardSession(sessionId, { ratings });
       syncLocalReviewProgress(cardRatings);
 
       if (typeof window !== "undefined") {
         localStorage.removeItem("srs_active_flashcard_session_id");
       }
 
+      const easyCount = (submitRes as any)?.easyCount ?? ratings.filter((r) => r.rating === "Easy").length;
+      const hardCount = (submitRes as any)?.hardCount ?? ratings.filter((r) => r.rating === "Hard").length;
+      const forgotCount = (submitRes as any)?.forgotCount ?? ratings.filter((r) => r.rating === "Forgot").length;
+
       toast.success(
-        `Hoàn tất phiên học Flashcard (${ratings.length} từ)! Lịch ôn tập SM-2 đã được cập nhật.`
+        `Hoàn tất phiên học Flashcard (${ratings.length} từ: ${easyCount} Dễ, ${hardCount} Khó, ${forgotCount} Quên)! Lịch ôn tập SM-2 đã được cập nhật.`,
+        { icon: "🎉", duration: 4500 }
       );
       setShowSubmitModal(false);
       router.push("/srs");

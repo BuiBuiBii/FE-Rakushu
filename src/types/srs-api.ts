@@ -800,11 +800,45 @@ export interface SubmitFlashcardSessionRequest {
 /**
  * Phản hồi sau khi nộp kết quả phiên Flashcard thành công
  */
+/**
+ * Kết quả chi tiết của từng từ vựng sau khi submit phiên Flashcard
+ */
+export interface FlashcardItemResultDto {
+  savedItemId: string;
+  expression: string;
+  rating: string;
+  quality: number;
+  intervalDays: number;
+  repetitions: number;
+  nextDueAt: string;
+  newStatus: string;
+}
+
+/**
+ * Phản hồi chi tiết sau khi nộp kết quả phiên Flashcard thành công
+ * Khớp hoàn toàn với Backend FlashcardSessionResultDto
+ */
+export interface FlashcardSessionResultDto {
+  sessionId: string;
+  status: string;
+  completedAt: string;
+  totalItems: number;
+  forgotCount: number;
+  hardCount: number;
+  easyCount: number;
+  results: FlashcardItemResultDto[];
+}
+
 export interface SubmitFlashcardSessionResponse {
   sessionId: string;
   status: "Completed" | string;
   completedAt?: string;
   totalReviewed?: number;
+  totalItems?: number;
+  forgotCount?: number;
+  hardCount?: number;
+  easyCount?: number;
+  results?: FlashcardItemResultDto[];
   updatedItems?: SrsItemDto[];
   message?: string;
 }
