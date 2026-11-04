@@ -1378,24 +1378,27 @@ function SrsFlashcardsContent() {
 
               <div className="space-y-1.5">
                 <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                  Hoàn tất phiên học Flashcard?
+                  Hoàn thành phiên ôn tập!
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Bạn đã tự đánh giá{" "}
+                  Bạn đã xem và đánh giá xong toàn bộ{" "}
                   <strong className="text-[#5B8267] font-bold">
                     {completedCount}/{deck.length}
                   </strong>{" "}
-                  thẻ từ vựng. Hệ thống sẽ lưu kết quả đánh giá (Quên / Khó / Dễ) và cập nhật ngày ôn tập SM-2 cho các thẻ đã học.
+                  từ vựng trong phiên này.
                 </p>
               </div>
 
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1">
-                <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267]" />
-                  <span>Quy tắc ghi nhận SM-2:</span>
+              <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-xs text-left space-y-1.5">
+                <div className="font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 text-xs">
+                  <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0" />
+                  <span>Cách hệ thống lên lịch ôn cho bạn:</span>
                 </div>
-                <p>
-                  • Đã đánh giá đầy đủ 100% ({completedCount}/{deck.length} thẻ) theo quy chuẩn SM-2 (`Forgot` = Q1, `Hard` = Q3, `Easy` = Q5).
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  • <strong>Từ nhớ tốt (Dễ):</strong> Sẽ được giãn cách và nhắc lại sau nhiều ngày nữa.
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  • <strong>Từ chưa vững (Quên / Khó):</strong> Sẽ được xếp lịch ưu tiên ôn lại sớm hơn để nhớ sâu.
                 </p>
               </div>
 
@@ -1406,7 +1409,7 @@ function SrsFlashcardsContent() {
                   onClick={() => setShowSubmitModal(false)}
                   className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
                 >
-                  Học tiếp
+                  Xem lại thẻ
                 </button>
                 <button
                   type="button"
@@ -1420,7 +1423,7 @@ function SrsFlashcardsContent() {
                       <span>Đang lưu...</span>
                     </>
                   ) : (
-                    <span>Xác nhận hoàn tất</span>
+                    <span>Lưu & Hoàn tất</span>
                   )}
                 </button>
               </div>
@@ -1459,10 +1462,10 @@ function SrsFlashcardsContent() {
 
               <div className="space-y-1.5">
                 <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                  Xác nhận hủy phiên Flashcard?
+                  Dừng phiên học này?
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Phiên học Flashcard hiện tại sẽ được hủy bỏ và giải phóng khóa phiên (60 phút). Tiến trình SM-2 của bạn được giữ nguyên vẹn.
+                  Bạn có muốn dừng phiên học Flashcard hiện tại không? Toàn bộ tiến trình và lịch ôn tập của các từ vựng trước đó vẫn sẽ được giữ nguyên an toàn.
                 </p>
               </div>
 
