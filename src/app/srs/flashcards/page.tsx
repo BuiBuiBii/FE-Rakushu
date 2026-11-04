@@ -1332,7 +1332,7 @@ function SrsFlashcardsContent() {
           </p>
         </div>
       ) : (
-        <main className="flex-1 min-h-0 w-full px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex flex-col lg:flex-row gap-5 overflow-y-auto lg:overflow-hidden">
+        <main className="flex-1 min-h-0 w-full px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex flex-col lg:flex-row gap-4 overflow-y-auto lg:overflow-hidden">
           {/* Left Column: Cards Sidebar */}
           <FlashcardDeckSidebar
             cards={filteredCards}
@@ -1348,7 +1348,7 @@ function SrsFlashcardsContent() {
           />
 
           {/* Right Column: Immersion Studio */}
-          <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto pr-0 lg:pr-1 pb-6 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800 space-y-2.5">
+          <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto pr-0 lg:pr-1 pb-3 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800 space-y-2">
             {sessionLoadNotice && (
               <div className="px-3.5 py-2 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
                 <span>{sessionLoadNotice}</span>

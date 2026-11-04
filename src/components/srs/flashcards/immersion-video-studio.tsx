@@ -755,12 +755,12 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [isPlaying, hasRealVideo, isLoopEnabled, tokenTimings, clipStartSec, clipEndSec]);
 
   return (
-    <div className="relative flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col space-y-3.5">
+    <div className="relative flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xs flex flex-col space-y-2.5">
       {/* Nút Báo cáo ở góc trên bên phải thẻ Flashcard */}
       <button
         type="button"
         onClick={() => setIsReportOpen(true)}
-        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
+        className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
         title="Báo cáo lỗi thẻ Flashcard này"
         aria-label="Báo cáo lỗi thẻ Flashcard"
       >
@@ -768,11 +768,11 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       </button>
 
       {/* 1. Word Header (Centered) - Từ gốc trong video đưa lên trên, cách đọc/phiên âm đưa xuống dưới */}
-      <div className="text-center space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+      <div className="text-center space-y-0.5">
+        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
           {card.word}
         </h1>
-        <div className="flex items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
+        <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
           {card.reading && card.reading !== card.word && (
             <>
               <span className="font-bold text-[#5B8267] dark:text-emerald-400">
@@ -794,10 +794,10 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 2. Video Player Frame (Wide & Prominent) */}
+      {/* 2. Video Player Frame (Compact & Balanced to keep SM-2 rating bar visible) */}
       <div className="w-full bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-md flex flex-col relative group">
         {/* Top Video Header Overlay */}
-        <div className="px-4 py-2.5 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
+        <div className="px-3.5 py-1.5 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
             <span className="font-semibold text-xs tracking-wide truncate">
@@ -831,8 +831,8 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           </div>
         </div>
 
-        {/* Video Canvas Scene */}
-        <div className="relative w-full aspect-video max-h-[260px] sm:max-h-[300px] lg:max-h-[320px] bg-black overflow-hidden flex items-center justify-center">
+        {/* Video Canvas Scene (Compact height for comfortable SM-2 ratings view) */}
+        <div className="relative w-full aspect-video max-h-[175px] sm:max-h-[195px] lg:max-h-[210px] xl:max-h-[225px] bg-black overflow-hidden flex items-center justify-center">
           {youtubeVideoId ? (
             <iframe
               key={`${youtubeVideoId}-${selectedClipIndex}-${isPlaying ? "play" : "pause"}`}
@@ -908,18 +908,18 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           <button
             type="button"
             onClick={handleTogglePlay}
-            className="absolute z-10 w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all cursor-pointer"
+            className="absolute z-10 w-10 h-10 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             {isPlaying ? (
-              <Pause className="w-5 h-5 fill-white" />
+              <Pause className="w-4 h-4 fill-white" />
             ) : (
-              <Play className="w-5 h-5 fill-white ml-0.5" />
+              <Play className="w-4 h-4 fill-white ml-0.5" />
             )}
           </button>
 
           {/* Subtitle Overlay Bar (Dynamic tokens for active clip) */}
-          <div className="absolute bottom-3 left-4 right-4 z-10 text-center pointer-events-none">
-            <div className="inline-block px-4 py-2 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm text-slate-100 tracking-wide shadow-xl max-w-xl leading-relaxed">
+          <div className="absolute bottom-2 left-3 right-3 z-10 text-center pointer-events-none">
+            <div className="inline-block px-3 py-1 rounded-lg bg-black/85 backdrop-blur-md border border-white/15 text-xs text-slate-100 tracking-wide shadow-xl max-w-xl leading-relaxed">
               {displayTokens.map((token, idx) => {
                 const isCurrentlyReading = isPlaying && activeTokenIndex === idx;
 
@@ -962,7 +962,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
 
         {/* Video Scrubber & Playback Controls Bar */}
-        <div className="px-4 py-2.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300 gap-4">
+        <div className="px-3.5 py-1.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300 gap-4">
           <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
@@ -1065,9 +1065,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       </div>
 
       {/* 3. Context Sentence Card (Dynamic according to active clip) */}
-      <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 bg-white dark:bg-slate-900/80 text-center space-y-2 shadow-2xs">
+      <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-2.5 sm:p-3 bg-white dark:bg-slate-900/80 text-center space-y-1.5 shadow-2xs">
         {/* Japanese Furigana Sentence (line-height >= 2.0 per DESIGN.md) */}
-        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.3] flex items-center justify-center flex-wrap gap-x-1.5 gap-y-2 select-none">
+        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.1] flex items-center justify-center flex-wrap gap-x-1.5 gap-y-1.5 select-none">
           {displayTokens.map((token, idx) => {
             const isCurrentlyReading = isPlaying && activeTokenIndex === idx;
 
@@ -1161,7 +1161,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </p>
 
         {/* SM-2 Rating Bar (Forgot Q1 | Hard Q3 | Easy Q5) */}
-        <div className="pt-2 flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
+        <div className="pt-1.5 flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap">
           <button
             type="button"
             onClick={() => onRate("again")}
