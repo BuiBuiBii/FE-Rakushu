@@ -2616,11 +2616,13 @@ export default function SrsUnifiedHubPage() {
             <div className="relative group/player">
               <EmbeddedVideoClip
                 key={currentClip.id || `${previewWord.id}-${currentClipIndex}`}
+                clip={currentClip}
                 context={{
                   videoId: currentClip.id || previewWord.videoId || "default-video",
                   videoTitle: currentClip.videoTitle,
                   timestamp: currentClip.timestamp,
                   videoThumbnail: currentClip.videoThumbnail,
+                  videoSrc: currentClip.videoUrl,
                   savedText:
                     currentClip.subtitleJp ||
                     `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,

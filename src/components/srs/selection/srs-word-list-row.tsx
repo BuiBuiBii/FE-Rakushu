@@ -143,6 +143,25 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
           <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
             {word.meaning}
           </p>
+          {/* Nút xem nhanh clip trên mobile */}
+          <div className="lg:hidden flex items-center gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onPreviewVideo?.(word);
+              }}
+              className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
+            >
+              <Play className="w-2.5 h-2.5 fill-current" />
+              <span>Xem clip ({word.timestamp})</span>
+              {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
+                <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-[#5B8267]/15">
+                  +{ (word.videoCount || word.videoClips?.length || 1) - 1 }
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
