@@ -688,24 +688,20 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
       </button>
 
-      {/* 1. Word Header (Centered) */}
+      {/* 1. Word Header (Centered) - Từ gốc trong video đưa lên trên, cách đọc/phiên âm đưa xuống dưới */}
       <div className="text-center space-y-1">
-        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-          {card.romaji}
+        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+          {card.word}
         </h1>
         <div className="flex items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
-          <span className="font-bold text-slate-800 dark:text-slate-100">
-            {card.word}
-          </span>
           {card.reading && card.reading !== card.word && (
             <>
-              <span className="text-slate-300 dark:text-slate-600">•</span>
-              <span className="text-slate-500 dark:text-slate-400">
+              <span className="font-bold text-[#5B8267] dark:text-emerald-400">
                 [{card.reading}]
               </span>
+              <span className="text-slate-300 dark:text-slate-600">•</span>
             </>
           )}
-          <span className="text-slate-300 dark:text-slate-600">•</span>
           <span>{card.meaning}</span>
           <span className="text-slate-300 dark:text-slate-600">•</span>
           <button

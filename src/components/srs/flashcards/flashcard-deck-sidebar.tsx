@@ -104,11 +104,13 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                   </div>
 
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {card.romaji}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {card.word}
-                  </p>
+                  </h3>
+                  {card.reading && card.reading !== card.word && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {card.reading}
+                    </p>
+                  )}
 
                   <div className="mt-2.5 pt-2 border-t border-[#5B8267]/20 flex items-center justify-between text-[11px] text-slate-500">
                     <div className="flex items-center gap-1.5">
@@ -147,15 +149,17 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
 
                   <div className="flex items-center gap-1.5">
                     <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                      {card.romaji}
+                      {card.word}
                     </h3>
                     <span className="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500">
                       vừa ôn
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {card.word} ({card.reading})
-                  </p>
+                  {card.reading && card.reading !== card.word && (
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {card.reading}
+                    </p>
+                  )}
 
                   <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                     <span className="truncate pr-2">{card.meaning}</span>
@@ -188,11 +192,13 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                 </div>
 
                 <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
-                  {card.romaji}
+                  {card.word}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {card.word} ({card.reading})
-                </p>
+                {card.reading && card.reading !== card.word && (
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {card.reading}
+                  </p>
+                )}
 
                 <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                   <span className="truncate pr-2">{card.meaning}</span>
