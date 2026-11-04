@@ -18,6 +18,8 @@ export interface LearnerLearningUnit {
   description?: string;
   confidence?: number;
   detectionMethod?: string;
+  meaningId?: string;
+  transcriptSegmentId?: string;
 }
 
 export interface LearnerSpeaker {
