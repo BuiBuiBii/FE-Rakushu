@@ -66,12 +66,28 @@ export function HeroFeaturedSection({
   isLoading,
   part = "all",
 }: HeroFeaturedSectionProps) {
-  if (isLoading || (!heroVideo && part === "hero")) {
+  if (isLoading) {
     return <HeroFeaturedSectionSkeleton part={part} />;
   }
 
   const renderHeroCard = () => {
-    if (!heroVideo) return null;
+    if (!heroVideo) {
+      return (
+        <div className="w-full h-full min-h-[320px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col items-center justify-center text-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
+            <Sparkles className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h4 className="text-base font-bold text-slate-800 dark:text-slate-200">
+              Chưa có video bài học nào
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
+              Kho video hiện tại chưa có video tuyển chọn hoặc bài học nào được phát hành.
+            </p>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="w-full h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 sm:gap-5">
         {/* Khung video với phụ đề ở góc dưới (Video to hơn và nổi bật hơn) */}
@@ -180,7 +196,7 @@ export function HeroFeaturedSection({
     );
   };
 
-  const renderRecommendedSection = () => (
+  const renderRecommendedSection = () => !recommendedVideos || recommendedVideos.length === 0 ? null : (
     <div className="space-y-3 pt-1">
       <div className="flex items-center justify-between px-1">
         <h3 className="text-sm font-extrabold text-[#2d3436] dark:text-white tracking-tight">

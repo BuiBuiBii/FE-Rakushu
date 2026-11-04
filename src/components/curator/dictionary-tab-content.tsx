@@ -341,10 +341,11 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
               </span>
             </button>
 
-            {/* Tab 3: Entries */}
+            {/* Tab 3: Entries (Ẩn theo yêu cầu) */}
             <button
               type="button"
               onClick={() => setSubTab("categories")}
+              style={{ display: "none" }}
               className={cn(
                 "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 subTab === "categories"
