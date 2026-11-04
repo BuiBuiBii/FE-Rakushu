@@ -330,7 +330,8 @@ function SrsQuizContent() {
         if (rawSnapshot) {
           try {
             const cachedAttempt = JSON.parse(rawSnapshot);
-            if (cachedAttempt?.questions?.length > 0) {
+            const isMatch = !idToResume || !cachedAttempt.attemptId || cachedAttempt.attemptId === idToResume;
+            if (cachedAttempt?.questions?.length > 0 && isMatch) {
               const activeId = cachedAttempt.attemptId || idToResume;
               const mapped = mapQuizAttemptDtoToQuestions(cachedAttempt);
 
@@ -1145,26 +1146,112 @@ function SrsQuizContent() {
         );
       }
 
-      // Xóa phiên làm bài khỏi localStorage khi đã nộp bài thành công
+      // Xóa triệt để toàn bộ phiên làm bài khỏi localStorage và sessionStorage khi đã nộp bài thành công
       if (typeof window !== "undefined") {
         localStorage.removeItem("srs_active_attempt_id");
+        sessionStorage.removeItem("srs_active_attempt_id");
+        localStorage.removeItem("srs_active_quiz_snapshot");
+        localStorage.removeItem("srs_active_quiz_answers");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("attemptId");
+        window.history.replaceState({}, "", url.toString());
       }
+
+      // Đảm bảo không còn phiên zombie nào InProgress trên database
+      try {
+        await fetch("/api/srs/active-quiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attemptId }),
+        });
+      } catch {}
 
       setIsCompleted(true);
     } catch (err: any) {
       console.error("Lỗi khi nộp bài Quiz:", err);
       const backendCode = err?.response?.data?.errorCode || err?.response?.data?.code;
+      const errDetail = String(err?.response?.data?.detail || err?.response?.data?.message || "");
+
+      // Nếu bài thi báo lỗi "The quiz attempt is not currently in progress" (do bài thi này thực chất đã được nộp thành công trước đó)
+      const isNotInProgress =
+        backendCode === "QUIZ_ATTEMPT.NOT_IN_PROGRESS" ||
+        backendCode === "QuizAttempt.NotInProgress" ||
+        errDetail.toLowerCase().includes("not currently in progress");
+
+      if (isNotInProgress) {
+        try {
+          const finishedResult: any = await srsApi.getQuizResult(attemptId);
+          if (finishedResult && (finishedResult.status === "Completed" || finishedResult.score !== undefined)) {
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("srs_active_attempt_id");
+              sessionStorage.removeItem("srs_active_attempt_id");
+              localStorage.removeItem("srs_active_quiz_snapshot");
+              localStorage.removeItem("srs_active_quiz_answers");
+              const url = new URL(window.location.href);
+              url.searchParams.delete("attemptId");
+              window.history.replaceState({}, "", url.toString());
+            }
+
+            const rawResults: any[] = finishedResult.answers || finishedResult.results || finishedResult.answerResults || [];
+            const totalQ = finishedResult.totalItems || questions.length;
+            const correctA = finishedResult.correctItems ?? rawResults.filter((u) => u.isCorrect).length;
+            const accRate = Math.round((correctA / (totalQ || 1)) * 100);
+
+            const updatedQuestions = (rawResults.length > 0 ? rawResults : questions).map((r, idx) => {
+              const rId = r.questionId || r.itemId || (r as any).id;
+              const q = questions.find((item) => item.id === rId) || questions[idx];
+              const isCorrect = r.isCorrect ?? (finalAnswers[idx] === q.correctOptionId);
+              return {
+                question: {
+                  ...q,
+                  correctOptionId: r.correctOptionId || q.correctOptionId,
+                  adaptiveFeedback: {
+                    correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
+                    correctExplanation: r.feedback || r.explanation || (isCorrect ? "Bạn đã ghi nhớ rất tốt!" : `Đáp án đúng là ${r.correctOptionId || q.correctOptionId}.`),
+                    wrongExplanation: isCorrect ? "" : `Đáp án chính xác là ${r.correctOptionId || q.correctOptionId}.`,
+                    nativeProTip: "Hãy luyện tập thêm trong trắc nghiệm và flashcard nhé!",
+                    usageExampleJp: q.question,
+                    usageExampleVi: q.reading || "",
+                  },
+                },
+                userSelectedId: r.selectedOptionId || finalAnswers[idx],
+                isCorrect,
+                previousRetention: q.sm2State.retentionScore || 50,
+                newRetention: isCorrect ? 80 : 30,
+                newIntervalDays: isCorrect ? 6 : 1,
+              };
+            });
+
+            setSessionResult({
+              totalQuestions: totalQ,
+              dueReviewedCount: totalQ,
+              correctCount: correctA,
+              accuracyRate: accRate,
+              xpEarned: correctA * 25 + 20,
+              solidifiedCount: correctA,
+              updatedQuestions,
+            });
+            setIsCompleted(true);
+            setSubmitError(null);
+            return;
+          }
+        } catch (fetchErr) {
+          console.error("Không thể lấy kết quả bài thi đã hoàn tất:", fetchErr);
+        }
+      }
+
       if (
         backendCode === "QUIZ_ATTEMPT.EXPIRED" ||
         (err?.response?.status === 400 &&
-          String(err?.response?.data?.message || err?.response?.data?.detail || "")
-            .toLowerCase()
-            .includes("expired"))
+          errDetail.toLowerCase().includes("expired"))
       ) {
         setIsExpired(true);
         setShowConfirmSubmitModal(false);
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_attempt_id");
+          sessionStorage.removeItem("srs_active_attempt_id");
+          localStorage.removeItem("srs_active_quiz_snapshot");
+          localStorage.removeItem("srs_active_quiz_answers");
         }
       }
       setSubmitError(

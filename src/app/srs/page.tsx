@@ -429,31 +429,8 @@ export default function SrsUnifiedHubPage() {
 
     if (typeof window === "undefined") return;
 
-    // Kiểm tra xem có bài thi InProgress dở dang trong bộ nhớ hoặc database không (khi vừa back từ bài thi ra trang SRS)
+    // Kiểm tra xem có bài thi InProgress dở dang trong database không (khi vừa back từ bài thi ra trang SRS)
     try {
-      let storedAttemptId =
-        localStorage.getItem("srs_active_attempt_id") ||
-        sessionStorage.getItem("srs_active_attempt_id");
-
-      if (!storedAttemptId) {
-        const rawSnapshot = localStorage.getItem("srs_active_quiz_snapshot");
-        if (rawSnapshot) {
-          try {
-            const parsed = JSON.parse(rawSnapshot);
-            if (parsed?.attemptId) {
-              storedAttemptId = String(parsed.attemptId);
-              localStorage.setItem("srs_active_attempt_id", storedAttemptId);
-            }
-          } catch {}
-        }
-      }
-
-      if (storedAttemptId) {
-        setActiveQuizAttemptId(storedAttemptId);
-        setShowActiveQuizModal(true);
-      }
-
-      // Luôn kiểm tra đồng bộ với Database để phát hiện bài thi InProgress ngay cả khi xóa storage
       fetch("/api/srs/active-quiz")
         .then((res) => res.json())
         .then((data) => {
@@ -462,10 +439,13 @@ export default function SrsUnifiedHubPage() {
             setShowActiveQuizModal(true);
             try {
               localStorage.setItem("srs_active_attempt_id", data.attemptId);
+              sessionStorage.setItem("srs_active_attempt_id", data.attemptId);
             } catch {}
-          } else if (!data?.hasActive && storedAttemptId) {
+          } else {
+            // Không có bài thi nào đang InProgress -> dọn dẹp triệt để storage
             try {
               localStorage.removeItem("srs_active_attempt_id");
+              sessionStorage.removeItem("srs_active_attempt_id");
               localStorage.removeItem("srs_active_quiz_snapshot");
               localStorage.removeItem("srs_active_quiz_answers");
             } catch {}
