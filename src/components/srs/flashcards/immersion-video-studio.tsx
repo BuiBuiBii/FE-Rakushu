@@ -832,7 +832,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
 
         {/* Video Canvas Scene (Balanced height so SM-2 rating bar stays visible) */}
-        <div className="relative w-full aspect-video max-h-[220px] sm:max-h-[245px] lg:max-h-[260px] xl:max-h-[265px] bg-black overflow-hidden flex items-center justify-center">
+        <div className="relative w-full aspect-video max-h-[240px] sm:max-h-[270px] lg:max-h-[290px] xl:max-h-[295px] bg-black overflow-hidden flex items-center justify-center">
           {youtubeVideoId ? (
             <iframe
               key={`${youtubeVideoId}-${selectedClipIndex}-${isPlaying ? "play" : "pause"}`}
