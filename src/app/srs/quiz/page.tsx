@@ -352,10 +352,22 @@ function SrsQuizContent() {
 
               const startTimeMs = cachedAttempt.startedAt ? new Date(cachedAttempt.startedAt).getTime() : Date.now();
               const expireTimeMs = startTimeMs + 60 * 60 * 1000;
-              expireTimeMsRef.current = expireTimeMs;
               const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
+
+              // Nếu bài thi trong snapshot đã quá hạn 60 phút -> Dọn sạch storage và từ chối khôi phục để tạo đề mới
+              if (initialRemaining <= 0) {
+                if (typeof window !== "undefined") {
+                  localStorage.removeItem("srs_active_quiz_snapshot");
+                  localStorage.removeItem("srs_active_quiz_answers");
+                  localStorage.removeItem("srs_active_attempt_id");
+                  sessionStorage.removeItem("srs_active_attempt_id");
+                }
+                return false;
+              }
+
+              expireTimeMsRef.current = expireTimeMs;
               setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
-              setIsExpired(initialRemaining <= 0);
+              setIsExpired(false);
 
               localStorage.setItem("srs_active_attempt_id", activeId);
               sessionStorage.setItem("srs_active_attempt_id", activeId);
@@ -372,6 +384,37 @@ function SrsQuizContent() {
       // 2. Thử khôi phục từ backend nếu có idToResume
       if (!idToResume) return false;
       const res: any = await srsApi.getQuizResult(idToResume);
+
+      // KIỂM TRA TRẠNG THÁI BÀI THI TỪ BACKEND:
+      // Nếu bài thi đã kết thúc (Abandoned, Completed) hoặc đã quá hạn 60 phút:
+      // Tuyệt đối KHÔNG khôi phục, dọn sạch storage để hệ thống tự động tạo đề mới!
+      const isDeadStatus = res?.status === "Abandoned" || res?.status === "Completed";
+      const startTimeMs = res?.startedAt ? new Date(res.startedAt).getTime() : Date.now();
+      const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+      const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
+      const isPastDue = initialRemaining <= 0;
+
+      if (isDeadStatus || isPastDue) {
+        console.warn(
+          `Bài thi ${idToResume} không hợp lệ để khôi phục (Status: ${res?.status}, Hết hạn: ${isPastDue}). Đang dọn dẹp để tạo đề mới...`
+        );
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("srs_active_attempt_id");
+          sessionStorage.removeItem("srs_active_attempt_id");
+          localStorage.removeItem("srs_active_quiz_snapshot");
+          localStorage.removeItem("srs_active_quiz_answers");
+          const url = new URL(window.location.href);
+          url.searchParams.delete("attemptId");
+          window.history.replaceState({}, "", url.toString());
+        }
+        if (res?.status === "InProgress" && isPastDue) {
+          try {
+            await srsApi.cancelQuizAttempt(idToResume);
+          } catch {}
+        }
+        return false;
+      }
+
       const items = res?.answers || res?.results || res?.answerResults || [];
       if (!items || items.length === 0) {
         console.warn("Bài thi dở dang không có câu hỏi (0 items), tự động hủy để giải phóng khóa:", idToResume);
@@ -453,12 +496,9 @@ function SrsQuizContent() {
       setSelectedOptionId(restoredAnswers[targetIndex] || null);
 
       // Khôi phục đồng hồ đếm ngược 60 phút theo startedAt từ Backend
-      const startTimeMs = res.startedAt ? new Date(res.startedAt).getTime() : Date.now();
-      const expireTimeMs = startTimeMs + 60 * 60 * 1000;
       expireTimeMsRef.current = expireTimeMs;
-      const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
       setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
-      setIsExpired(initialRemaining <= 0);
+      setIsExpired(false);
 
       // Lưu lại vào cả localStorage và sessionStorage để không bao giờ bị mất
       if (typeof window !== "undefined") {
@@ -477,40 +517,43 @@ function SrsQuizContent() {
   }, []);
 
   // 1. Khởi tạo đề thi Quiz từ Backend qua API 2 (POST /api/srs/quiz-attempts)
-  const initQuizAttempt = useCallback(async () => {
-    setIsLoadingQuiz(true);
-    setQuizLoadError(null);
-    setAttemptId(null);
-    setStuckAttemptId(null);
-    setCurrentIndex(0);
-    setSelectedOptionId(null);
-    setAnswers({});
-    setShowConfirmSubmitModal(false);
-    setShowCancelModal(false);
-    setIsCompleted(false);
-    setSessionResult(null);
-    setTimeRemaining(3600);
-    setIsExpired(false);
-    expireTimeMsRef.current = null;
-    questionElapsedTimesRef.current = {};
-    questionActiveStartRef.current = Date.now();
+  const initQuizAttempt = useCallback(
+    async (forceNew: boolean = false) => {
+      setIsLoadingQuiz(true);
+      setQuizLoadError(null);
+      setAttemptId(null);
+      setStuckAttemptId(null);
+      setCurrentIndex(0);
+      setSelectedOptionId(null);
+      setAnswers({});
+      setShowConfirmSubmitModal(false);
+      setShowCancelModal(false);
+      setIsCompleted(false);
+      setSessionResult(null);
+      setTimeRemaining(3600);
+      setIsExpired(false);
+      expireTimeMsRef.current = null;
+      questionElapsedTimesRef.current = {};
+      questionActiveStartRef.current = Date.now();
 
-    try {
-      // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
-      const targetResumeId =
-        attemptIdParam ||
-        (typeof window !== "undefined"
-          ? localStorage.getItem("srs_active_attempt_id") ||
-            sessionStorage.getItem("srs_active_attempt_id")
-          : null);
+      try {
+        if (!forceNew) {
+          // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
+          const targetResumeId =
+            attemptIdParam ||
+            (typeof window !== "undefined"
+              ? localStorage.getItem("srs_active_attempt_id") ||
+                sessionStorage.getItem("srs_active_attempt_id")
+              : null);
 
-      if (targetResumeId) {
-        const resumed = await resumeAttemptById(targetResumeId);
-        if (resumed) {
-          setIsLoadingQuiz(false);
-          return;
+          if (targetResumeId) {
+            const resumed = await resumeAttemptById(targetResumeId);
+            if (resumed) {
+              setIsLoadingQuiz(false);
+              return;
+            }
+          }
         }
-      }
 
       let cardIds: string[] = [];
       if (wordsParam && wordsParam.trim()) {
@@ -721,6 +764,15 @@ function SrsQuizContent() {
           if (resumed) {
             setIsLoadingQuiz(false);
             return;
+          } else {
+            // Nếu không thể khôi phục (do đã quá hạn hoặc kết thúc), giải phóng khóa trên server
+            try {
+              await fetch("/api/srs/active-quiz", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ attemptId: foundStuckId }),
+              });
+            } catch {}
           }
         }
       }
@@ -1364,11 +1416,14 @@ function SrsQuizContent() {
         sessionStorage.removeItem("srs_active_attempt_id");
         localStorage.removeItem("srs_active_quiz_snapshot");
         localStorage.removeItem("srs_active_quiz_answers");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("attemptId");
+        window.history.replaceState({}, "", url.toString());
       }
       setStuckAttemptId(null);
       setShowResumePromptModal(false);
       toast.success("Đã hủy bài thi dở dang thành công! Hệ thống đang tạo bài thi mới...", { id: toastId });
-      await initQuizAttempt();
+      await initQuizAttempt(true);
     } catch (cancelErr: any) {
       console.error("Lỗi khi giải phóng bài thi dở dang:", cancelErr);
       toast.error("Không thể hủy bài thi dở dang. Vui lòng thử lại!", { id: toastId });
@@ -1376,6 +1431,44 @@ function SrsQuizContent() {
       setIsCancellingStuck(false);
     }
   };
+
+  // 10b. Tạo bài thi mới ngay lập tức sau khi hết hạn 60 phút hoặc cần đổi đề
+  const handleForceCreateNewQuiz = useCallback(async () => {
+    setIsExpired(false);
+    setQuizLoadError(null);
+    const toastId = toast.loading("Đang khởi tạo đề thi mới...");
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("srs_active_attempt_id");
+        sessionStorage.removeItem("srs_active_attempt_id");
+        localStorage.removeItem("srs_active_quiz_snapshot");
+        localStorage.removeItem("srs_active_quiz_answers");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("attemptId");
+        window.history.replaceState({}, "", url.toString());
+      }
+
+      if (stuckAttemptId) {
+        try {
+          await srsApi.cancelQuizAttempt(stuckAttemptId);
+        } catch {}
+      }
+
+      try {
+        await fetch("/api/srs/active-quiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attemptId: stuckAttemptId || null }),
+        });
+      } catch {}
+
+      toast.success("Đang bốc câu hỏi mới...", { id: toastId });
+      await initQuizAttempt(true);
+    } catch (err: any) {
+      console.error("Lỗi khi tạo bài thi mới:", err);
+      toast.error("Không thể tạo bài thi mới. Vui lòng thử lại!", { id: toastId });
+    }
+  }, [initQuizAttempt, stuckAttemptId]);
 
   const progressPercent =
     questions.length > 0
@@ -1634,7 +1727,7 @@ function SrsQuizContent() {
               {quizLoadError.canRetry && (
                 <button
                   type="button"
-                  onClick={initQuizAttempt}
+                  onClick={() => initQuizAttempt()}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -1690,7 +1783,7 @@ function SrsQuizContent() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={initQuizAttempt}
+              onClick={handleForceCreateNewQuiz}
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs transition-colors shadow-xs cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
