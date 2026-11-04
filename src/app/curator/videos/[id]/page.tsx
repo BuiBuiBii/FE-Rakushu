@@ -439,7 +439,12 @@ function CuratorStudioWorkspaceContent() {
   }, [characters, cues]);
 
   const availableTranscriptSpeakers: TranscriptSpeaker[] = useMemo(() => {
-    return characters.map((c) => ({
+    return characters
+      .filter((c) => {
+        const name = (c.name || "").trim().toLowerCase();
+        return name !== "chưa gán vai" && name !== "chưa gán" && name !== "unassigned";
+      })
+      .map((c) => ({
       speakerLabel: c.id,
       id: c.id,
       name: c.name,
