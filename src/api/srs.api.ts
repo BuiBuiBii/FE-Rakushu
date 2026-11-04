@@ -156,6 +156,86 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
 }
 
 /**
+ * Chuẩn hóa dữ liệu thẻ từ vựng SrsItemDto trả về từ Backend
+ * (Đảm bảo mảng videoContexts, meaningId, savedAt luôn đồng nhất và đầy đủ)
+ */
+function normalizeSrsItem(raw: any): SrsItemDto {
+  if (!raw || typeof raw !== "object") {
+    return {
+      id: "",
+      expression: "",
+      reading: "",
+      meaning: "",
+      status: "Learning",
+      dueAt: new Date().toISOString(),
+      videoContexts: [],
+    };
+  }
+
+  const rawContexts = Array.isArray(raw.videoContexts)
+    ? raw.videoContexts
+    : raw.video
+    ? [raw.video]
+    : [];
+
+  const normalizedVideoContexts = rawContexts.map((ctx: any) => {
+    const origSentence =
+      ctx.originalSentence ||
+      ctx.subtitle?.originalText ||
+      ctx.originalText ||
+      ctx.japaneseText ||
+      "";
+    const transSentence =
+      ctx.translatedSentence ||
+      ctx.subtitle?.translatedText ||
+      ctx.translatedText ||
+      ctx.vietnameseText ||
+      "";
+    const startTok =
+      typeof ctx.startTokenIndex === "number"
+        ? ctx.startTokenIndex
+        : typeof ctx.subtitle?.startTokenIndex === "number"
+        ? ctx.subtitle.startTokenIndex
+        : 0;
+    const endTok =
+      typeof ctx.endTokenIndex === "number"
+        ? ctx.endTokenIndex
+        : typeof ctx.subtitle?.endTokenIndex === "number"
+        ? ctx.subtitle.endTokenIndex
+        : 0;
+
+    return {
+      videoId: ctx.videoId || ctx.id || "",
+      videoTitle: ctx.videoTitle || ctx.title || "Video bài học",
+      videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
+      startTime: String(ctx.startTime || "00:00:00"),
+      endTime: String(ctx.endTime || "00:00:05"),
+      originalSentence: origSentence,
+      translatedSentence: transSentence,
+      startTokenIndex: startTok,
+      endTokenIndex: endTok,
+      transcriptSegmentId: ctx.transcriptSegmentId,
+      learningUnitId: ctx.learningUnitId,
+    };
+  });
+
+  return {
+    ...raw,
+    id: raw.id || raw.itemId || "",
+    meaningId: raw.meaningId || raw.knowledgeMeaningId,
+    knowledgeMeaningId: raw.knowledgeMeaningId || raw.meaningId,
+    expression: raw.expression || raw.word || "",
+    reading: raw.reading || raw.furigana || "",
+    meaning: raw.meaning || "",
+    status: raw.status || "Learning",
+    dueAt: raw.dueAt || new Date().toISOString(),
+    lastReviewedAt: raw.lastReviewedAt || raw.lastReviewAt || null,
+    savedAt: raw.savedAt || raw.createdAt || raw.dueAt || new Date().toISOString(),
+    videoContexts: normalizedVideoContexts,
+  };
+}
+
+/**
  * Service quản lý các lệnh gọi API liên quan đến hệ thống SRS (Spaced Repetition System)
  * Base Path: /api/srs
  * Chuẩn hóa theo Đặc tả Kỹ thuật Backend Rakushu
@@ -190,7 +270,7 @@ export const srsApi = {
     const response = await axiosClient.post<SrsItemDto>("/api/srs/items", {
       meaningId,
     });
-    return response.data;
+    return normalizeSrsItem(response.data);
   },
 
   /**
@@ -230,16 +310,15 @@ export const srsApi = {
       });
 
       const data = response.data;
-      if (Array.isArray(data)) {
-        return data;
-      }
-      if (data && Array.isArray(data.items)) {
-        return data.items;
-      }
-      if (data && Array.isArray(data.data)) {
-        return data.data;
-      }
-      return [];
+      const rawList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.items)
+        ? data.items
+        : Array.isArray(data?.data)
+        ? data.data
+        : [];
+
+      return rawList.map(normalizeSrsItem);
     } catch (err: any) {
       // Nếu 404 (chưa có từ vựng nào trong kho), trả về mảng rỗng []
       if (err?.response?.status === 404) {
@@ -258,7 +337,7 @@ export const srsApi = {
     const response = await axiosClient.patch<SrsItemDto>(
       `/api/srs/items/${id}/suspend`
     );
-    return response.data;
+    return normalizeSrsItem(response.data);
   },
 
   /**
@@ -270,7 +349,7 @@ export const srsApi = {
     const response = await axiosClient.patch<SrsItemDto>(
       `/api/srs/items/${id}/resume`
     );
-    return response.data;
+    return normalizeSrsItem(response.data);
   },
 
   /**
