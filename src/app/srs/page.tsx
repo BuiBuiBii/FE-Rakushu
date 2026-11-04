@@ -609,6 +609,10 @@ export default function SrsUnifiedHubPage() {
         localStorage.removeItem("srs_active_quiz_snapshot");
         localStorage.removeItem("srs_active_quiz_answers");
       }
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
+        sessionStorage.removeItem("srs_quiz_session_started");
+      }
       setActiveQuizAttemptId(null);
       setShowActiveQuizModal(false);
       toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.", { id: toastId });
@@ -1558,6 +1562,11 @@ export default function SrsUnifiedHubPage() {
       }
       params.set("mode", mode);
       params.set("status", activeTab);
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("srs_quiz_session_started", String(Date.now()));
+        sessionStorage.removeItem("srs_quiz_cancelled_at");
+        sessionStorage.removeItem("srs_quiz_cancelled_words");
+      }
       router.push(`/srs/quiz?${params.toString()}`);
     },
     [selectedWordIds, filteredWords, words, activeWords, archivedWords, activeTab, router]

@@ -302,6 +302,7 @@ function SrsQuizContent() {
   const hasInitiatedRef = useRef<string | null>(null);
   const isInitializingRef = useRef<boolean>(false);
   const isSubmittingRef = useRef<boolean>(false);
+  const isTrappingBackRef = useRef<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showConfirmSubmitModal, setShowConfirmSubmitModal] = useState<boolean>(false);
@@ -400,7 +401,7 @@ function SrsQuizContent() {
 
       if (isDeadStatus || isPastDue) {
         console.warn(
-          `Bài thi ${idToResume} không hợp lệ để khôi phục (Status: ${res?.status}, Hết hạn: ${isPastDue}). Đang dọn dẹp để tạo đề mới...`
+          `Bài thi ${idToResume} không hợp lệ để khôi phục (Status: ${res?.status}, Hết hạn: ${isPastDue}). Đang chuyển hướng về trang SRS...`
         );
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_attempt_id");
@@ -416,7 +417,9 @@ function SrsQuizContent() {
             await srsApi.cancelQuizAttempt(idToResume);
           } catch {}
         }
-        return false;
+        // Tuyệt đối không sinh đề mới khi bài thi đã kết thúc / đã bị hủy -> Điều hướng về /srs
+        router.replace("/srs");
+        return true;
       }
 
       const items = res?.answers || res?.results || res?.answerResults || [];
@@ -543,6 +546,20 @@ function SrsQuizContent() {
       questionActiveStartRef.current = Date.now();
 
       try {
+        // Kiểm tra nếu bài thi vừa bị hủy gần đây hoặc người dùng bấm Back từ trang SRS về lại URL cũ
+        if (typeof window !== "undefined" && !forceNew) {
+          const lastCancelledWords = sessionStorage.getItem("srs_quiz_cancelled_words");
+          const cancelledAt = Number(sessionStorage.getItem("srs_quiz_cancelled_at") || 0);
+          const isRecentlyCancelled = Date.now() - cancelledAt < 3600000;
+          const isStarted = sessionStorage.getItem("srs_quiz_session_started");
+
+          if (isRecentlyCancelled && !isStarted && (wordsParam || attemptIdParam)) {
+            console.info("Người dùng back về URL bài thi đã hủy mà không bấm Làm bài mới. Đang quay về /srs...");
+            router.replace("/srs");
+            return;
+          }
+        }
+
         if (!forceNew) {
           // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
           const targetResumeId =
@@ -837,12 +854,14 @@ function SrsQuizContent() {
   useEffect(() => {
     if (!attemptId || isCompleted) return;
 
-    // Đẩy 1 dummy history state để nút Back của trình duyệt kích hoạt popstate mà không thoát ngay
-    window.history.pushState({ inQuiz: true }, "", window.location.href);
+    if (!isTrappingBackRef.current) {
+      window.history.pushState({ inQuiz: true }, "", window.location.href);
+      isTrappingBackRef.current = true;
+    }
 
     const handlePopState = () => {
-      // Giữ lại state không để thoát trang tự do
-      window.history.pushState({ inQuiz: true }, "", window.location.href);
+      // Khi trình duyệt pop dummy state ra khỏi history, isTrappingBackRef.current trở thành false
+      isTrappingBackRef.current = false;
       // Mở popup hỏi người dùng có muốn tiếp tục làm không hay hủy bài
       setShowCancelModal(true);
     };
@@ -1355,7 +1374,7 @@ function SrsQuizContent() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (showCancelModal) {
-          setShowCancelModal(false);
+          handleDismissCancelModal();
           return;
         }
         if (showConfirmSubmitModal) {
@@ -1449,10 +1468,19 @@ function SrsQuizContent() {
   };
 
   // 9. Xác nhận hủy bài thi đang làm dở dang (POST /api/srs/quiz-attempts/{id}/cancel - Part 2.2)
+  const handleDismissCancelModal = useCallback(() => {
+    setShowCancelModal(false);
+    // Nếu tiếp tục làm bài, khôi phục lại dummy state để bắt nút Back tiếp theo
+    if (!isTrappingBackRef.current && attemptId && !isCompleted) {
+      window.history.pushState({ inQuiz: true }, "", window.location.href);
+      isTrappingBackRef.current = true;
+    }
+  }, [attemptId, isCompleted]);
+
   const handleConfirmCancelAttempt = async () => {
     if (!attemptId) {
       setShowCancelModal(false);
-      router.push("/srs");
+      router.replace("/srs");
       return;
     }
 
@@ -1460,13 +1488,18 @@ function SrsQuizContent() {
     try {
       await srsApi.cancelQuizAttempt(attemptId);
       if (typeof window !== "undefined") {
+        sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
+        sessionStorage.setItem("srs_quiz_cancelled_words", wordsParam || "");
+        sessionStorage.removeItem("srs_quiz_session_started");
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
+        localStorage.removeItem("srs_active_quiz_snapshot");
+        localStorage.removeItem("srs_active_quiz_answers");
       }
       toast.success("Đã hủy bài thi thành công. Lộ trình học tập của bạn được bảo toàn nguyên vẹn!");
       setShowCancelModal(false);
       setAttemptId(null);
-      router.push("/srs");
+      router.replace("/srs");
     } catch (err: any) {
       console.error("Lỗi khi hủy bài thi Quiz:", err);
       toast.error(getApiErrorMessage(err, "Không thể hủy bài thi. Vui lòng thử lại!"));
@@ -2240,7 +2273,7 @@ function SrsQuizContent() {
         <div
           role="dialog"
           aria-modal="true"
-          onClick={() => !isCancelling && setShowCancelModal(false)}
+          onClick={() => !isCancelling && handleDismissCancelModal()}
           className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
         >
           <div
@@ -2251,7 +2284,7 @@ function SrsQuizContent() {
             <button
               type="button"
               disabled={isCancelling}
-              onClick={() => setShowCancelModal(false)}
+              onClick={() => handleDismissCancelModal()}
               className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
               title="Đóng popup (Esc)"
             >
@@ -2288,7 +2321,7 @@ function SrsQuizContent() {
               <button
                 type="button"
                 disabled={isCancelling}
-                onClick={() => setShowCancelModal(false)}
+                onClick={() => handleDismissCancelModal()}
                 className="w-1/2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer disabled:opacity-50"
               >
                 Tiếp tục làm bài
