@@ -492,7 +492,7 @@ function CuratorStudioWorkspaceContent() {
         // - GET /api/series
         const [videoRes, transcriptRes, speakersRes, categoriesRes, seriesRes] = await Promise.allSettled([
           videoApi.getVideoById(videoId),
-          videoApi.getVideoTranscriptDetail(videoId),
+          videoApi.getVideoTranscriptDetail(videoId, { pageNumber: 1, pageSize: 100 }),
           speakerApi.getVideoSpeakers(videoId),
           contentCategoryApi.getAll(),
           seriesApi.getAll(),
@@ -557,15 +557,67 @@ function CuratorStudioWorkspaceContent() {
 
         if (transcriptRes.status === "fulfilled" && transcriptRes.value) {
           const val = transcriptRes.value;
-          const rawItems = Array.isArray(val.items)
+          const firstPageItems = Array.isArray(val.items)
             ? val.items
             : Array.isArray(val)
               ? (val as any[])
               : [];
+          let rawItems = [...firstPageItems];
+
+          // Nạp tất cả các trang tiếp theo nếu backend có phân trang (> 1 trang)
+          const totalPages =
+            val.totalPages ||
+            (val.totalCount && val.pageSize
+              ? Math.ceil(val.totalCount / val.pageSize)
+              : 1);
+
+          if (totalPages > 1 && videoId && videoId !== "v1" && videoId !== "vid-01") {
+            try {
+              const remainingPromises = [];
+              for (let p = 2; p <= totalPages; p++) {
+                remainingPromises.push(
+                  videoApi.getVideoTranscriptDetail(videoId, {
+                    pageNumber: p,
+                    pageSize: val.pageSize || 100,
+                  })
+                );
+              }
+              const otherPages = await Promise.allSettled(remainingPromises);
+              for (const pRes of otherPages) {
+                if (pRes.status === "fulfilled" && Array.isArray(pRes.value?.items)) {
+                  rawItems.push(...pRes.value.items);
+                }
+              }
+            } catch (pErr) {
+              console.warn("Không thể tải các trang transcript tiếp theo:", pErr);
+            }
+          }
+
+          rawItems.sort((a, b) => (a.sequence || 0) - (b.sequence || 0));
+
+          // Đọc bản lưu dự phòng trong localStorage
+          let localSavedCues: SubtitleCue[] | null = null;
+          if (typeof window !== "undefined") {
+            try {
+              const rawStored = localStorage.getItem(`curator_cues_${videoId}`);
+              if (rawStored) {
+                localSavedCues = JSON.parse(rawStored);
+              }
+            } catch (_) {}
+          }
 
           if (rawItems.length > 0) {
             const normalizedItems = rawItems.map(normalizeSegmentItem);
             realCues = buildStudioCuesFromTranscript(normalizedItems);
+
+            // Bổ sung các segment đã lưu ở local nếu backend chưa kịp trả về
+            if (localSavedCues && localSavedCues.length > realCues.length) {
+              const existingIds = new Set(realCues.map((c) => c.id));
+              const missingLocalCues = localSavedCues.filter((c) => !existingIds.has(c.id));
+              if (missingLocalCues.length > 0) {
+                realCues = [...realCues, ...missingLocalCues].sort((a, b) => a.startTime - b.startTime);
+              }
+            }
             // Bổ sung các nhân vật trích xuất từ transcript nếu chưa có trong map
             const transcriptChars = buildStudioCharactersFromTranscript(normalizedItems);
             transcriptChars.forEach((tc) => {
@@ -580,11 +632,20 @@ function CuratorStudioWorkspaceContent() {
             });
           } else {
             // Video thực tế nhưng chưa có phân đoạn transcript nào từ backend
-            realCues = [];
+            realCues = localSavedCues || [];
           }
         } else if (apiVideo) {
           // Chưa có transcript từ backend
-          realCues = [];
+          let localSavedCues: SubtitleCue[] | null = null;
+          if (typeof window !== "undefined") {
+            try {
+              const rawStored = localStorage.getItem(`curator_cues_${videoId}`);
+              if (rawStored) {
+                localSavedCues = JSON.parse(rawStored);
+              }
+            } catch (_) {}
+          }
+          realCues = localSavedCues || [];
         }
 
         realCharacters = Array.from(speakerMap.values());
@@ -1082,7 +1143,15 @@ function CuratorStudioWorkspaceContent() {
         showToast(`✓ Đã xóa phân đoạn #${cueIndex}.`);
       }
 
-      setCues((prev) => prev.filter((c) => c.id !== targetCue.id));
+      setCues((prev) => {
+        const next = prev.filter((c) => c.id !== targetCue.id);
+        if (typeof window !== "undefined" && videoId) {
+          try {
+            localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(next));
+          } catch (_) {}
+        }
+        return next;
+      });
       if (activeCueId === targetCue.id) setActiveCueId(null);
       if (stepEditingCue?.id === targetCue.id) {
         setStepEditingCue(null);
@@ -1226,6 +1295,11 @@ function CuratorStudioWorkspaceContent() {
 
   // Export & Save Handlers
   const handleSaveWorkspace = async () => {
+    if (typeof window !== "undefined" && videoId) {
+      try {
+        localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(cues));
+      } catch (_) {}
+    }
     setHasUnsavedChanges(false);
     showToast("✓ Đã lưu toàn bộ dữ liệu làm việc!");
   };
@@ -1681,9 +1755,16 @@ function CuratorStudioWorkspaceContent() {
       const insertIdx = Math.min(Math.max(0, sequenceNum - 1), prev.length);
       const next = [...prev];
       next.splice(insertIdx, 0, newCue);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(next));
+        } catch (_) {}
+      }
       return next;
     });
 
+    setActiveCueId(newCue.id);
+    seekTo(startTime);
     setIsCreateSegmentOpen(false);
     setCreateInsertAfterId(undefined);
     setCreateInsertAfterSequence(undefined);
