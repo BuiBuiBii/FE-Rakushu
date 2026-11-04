@@ -267,7 +267,7 @@ export function CreateSegmentKuromojiModal({
       setTokens(result.tokens);
       setItems(result.items);
       setBunsetsus(result.bunsetsus);
-      setLearningUnits(result.suggestedLearningUnits || []);
+      setLearningUnits([]);
       setValidation(result.timestampValidation);
       setHasTokenized(true);
     } catch (err: any) {
@@ -338,7 +338,7 @@ export function CreateSegmentKuromojiModal({
         const result = await tokenizeJapaneseSegment(text.trim(), startTime, endTime);
         finalItems = result.items;
         finalBunsetsus = result.bunsetsus;
-        finalLearningUnits = result.suggestedLearningUnits || [];
+        finalLearningUnits = [];
       }
 
       const chosenSpeaker =
@@ -394,7 +394,7 @@ export function CreateSegmentKuromojiModal({
                 )}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Tự động phân tích ngữ pháp, từ tố &amp; gợi ý từ vựng
+                Tự động phân tích ngữ pháp, từ tố &amp; cụm Bunsetsu
               </p>
             </div>
           </div>
@@ -699,7 +699,7 @@ export function CreateSegmentKuromojiModal({
               </div>
 
               {/* Learning Units Preview */}
-              {learningUnits.length > 0 && (
+              {false && learningUnits.length > 0 && (
                 <div className="space-y-2">
                   <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-purple-500" />

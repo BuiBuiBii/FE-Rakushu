@@ -1003,7 +1003,9 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
-    if (video?.status === "archived") {
+    if (video?.status === "processing") {
+
+    } if (video?.status === "archived") {
       showToast("🔒 Video đã lưu trữ. Không thể chỉnh sửa câu thoại!");
       return;
     }
@@ -1124,7 +1126,7 @@ function CuratorStudioWorkspaceContent() {
 
   const handleDeleteCue = (cueId: string) => {
     if (video?.status === "processing") {
-      showToast("⏳ Video đang ở trạng thái Processing, không thể xóa phân đoạn lúc này.");
+    } if (false) {
       return;
     }
     const target = cues.find((c) => c.id === cueId);
@@ -1177,7 +1179,8 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleAddNewCue = () => {
-    if (video?.status === "archived") {
+    if (video?.status === "processing") {
+    } if (video?.status === "archived") {
       showToast("🔒 Video đã lưu trữ. Không thể thêm phân đoạn nữa!");
       return;
     }
@@ -2276,7 +2279,8 @@ function CuratorStudioWorkspaceContent() {
                 onEditKuromojiCue={(cue, seq) => handleStartStepEdit(cue, seq)}
                 onInsertAfter={(cueId, seq) => {
                   if (video?.status === "archived") {
-                    showToast("🔒 Video đã lưu trữ. Không thể thêm phân đoạn nữa!");
+
+      showToast("🔒 Video đã lưu trữ. Không thể thêm phân đoạn nữa!");
                     return;
                   }
                   if (video?.status === "processing" && video?.isTranscriptReviewed) {
