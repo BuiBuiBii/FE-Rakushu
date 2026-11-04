@@ -1315,10 +1315,6 @@ function SrsFlashcardsContent() {
             onSelectCard={handleSelectCard}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
-            autoPlayNext={autoPlayNext}
-            onToggleAutoPlay={() => setAutoPlayNext((prev) => !prev)}
-            shortcutsEnabled={shortcutsEnabled}
-            onToggleShortcuts={() => setShortcutsEnabled((prev) => !prev)}
             completedCount={completedCount}
           />
 

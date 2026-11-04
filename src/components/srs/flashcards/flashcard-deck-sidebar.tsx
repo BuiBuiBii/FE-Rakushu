@@ -19,10 +19,10 @@ interface FlashcardDeckSidebarProps {
   onSelectCard: (card: ImmersionFlashcard) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  autoPlayNext: boolean;
-  onToggleAutoPlay: () => void;
-  shortcutsEnabled: boolean;
-  onToggleShortcuts: () => void;
+  autoPlayNext?: boolean;
+  onToggleAutoPlay?: () => void;
+  shortcutsEnabled?: boolean;
+  onToggleShortcuts?: () => void;
   completedCount: number;
 }
 
@@ -32,10 +32,6 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
   onSelectCard,
   searchQuery,
   onSearchChange,
-  autoPlayNext,
-  onToggleAutoPlay,
-  shortcutsEnabled,
-  onToggleShortcuts,
   completedCount,
 }) => {
   return (
@@ -216,34 +212,6 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
             );
           })
         )}
-      </div>
-
-      {/* 3. Footer toggles */}
-      <div className="p-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex items-center justify-between text-xs">
-        <button
-          type="button"
-          onClick={onToggleAutoPlay}
-          className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-        >
-          <span
-            className={`w-2 h-2 rounded-full ${
-              autoPlayNext ? "bg-[#5B8267]" : "bg-slate-300"
-            }`}
-          />
-          <span>Tự động phát câu tiếp</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleShortcuts}
-          className={`font-medium transition-colors ${
-            shortcutsEnabled
-              ? "text-[#5B8267] dark:text-emerald-400"
-              : "text-slate-400 hover:text-slate-600"
-          }`}
-        >
-          Bật phím tắt
-        </button>
       </div>
     </aside>
   );
