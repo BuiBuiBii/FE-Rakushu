@@ -1486,7 +1486,18 @@ function SrsQuizContent() {
 
     setIsCancelling(true);
     try {
+      // 1. Gọi trực tiếp API hủy bài thi chính thức (POST /api/srs/quiz-attempts/{id}/cancel)
       await srsApi.cancelQuizAttempt(attemptId);
+    } catch (err: any) {
+      console.warn("Backend cancelQuizAttempt warning:", err);
+      try {
+        await fetch("/api/srs/active-quiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attemptId }),
+        });
+      } catch {}
+    } finally {
       if (typeof window !== "undefined") {
         sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
         sessionStorage.setItem("srs_quiz_cancelled_words", wordsParam || "");
@@ -1500,10 +1511,6 @@ function SrsQuizContent() {
       setShowCancelModal(false);
       setAttemptId(null);
       router.replace("/srs");
-    } catch (err: any) {
-      console.error("Lỗi khi hủy bài thi Quiz:", err);
-      toast.error(getApiErrorMessage(err, "Không thể hủy bài thi. Vui lòng thử lại!"));
-    } finally {
       setIsCancelling(false);
     }
   };
