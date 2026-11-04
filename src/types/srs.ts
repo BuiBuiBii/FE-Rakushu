@@ -157,6 +157,10 @@ export interface VideoContextClip {
   sentenceRomaji: string;
   sentenceVi: string;
   grammarPoint?: string;
+  originalSentence?: string;
+  translatedSentence?: string;
+  transcriptSegmentId?: string;
+  learningUnitId?: string;
 }
 
 export interface ImmersionFlashcard {

@@ -567,8 +567,8 @@ export const srsApi = {
         reading: item.reading,
         meaning: item.meaning,
         dueAt: item.dueAt,
-        repetitions: item.repetitions,
-        intervalDays: item.intervalDays,
+        repetitions: item.repetitions ?? 0,
+        intervalDays: item.intervalDays ?? 1,
       }));
     }
   },
@@ -590,8 +590,8 @@ export const srsApi = {
         reading: item.reading,
         meaning: item.meaning,
         dueAt: item.dueAt,
-        repetitions: item.repetitions,
-        intervalDays: item.intervalDays,
+        repetitions: item.repetitions ?? 0,
+        intervalDays: item.intervalDays ?? 1,
       }));
     }
   },

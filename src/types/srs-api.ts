@@ -81,6 +81,64 @@ export interface FlashcardSubtitleContextDto {
 }
 
 /**
+ * Ngữ cảnh video thực tế nơi từ vựng xuất hiện (chuẩn mới videoContexts của GET /api/srs/items)
+ */
+export interface SrsVideoContextDto {
+  /** ID của video (UUID) */
+  videoId: string;
+  /** Tiêu đề của video (ví dụ: 第4課 キックオフミーティング...) */
+  videoTitle: string;
+  /** Đường dẫn video trực tiếp (S3 pre-signed URL) */
+  videoUrl: string;
+  /** Thời gian bắt đầu phân đoạn (TimeSpan, ví dụ: "00:02:53.3800000") */
+  startTime: string;
+  /** Thời gian kết thúc phân đoạn (TimeSpan, ví dụ: "00:02:56.5590000") */
+  endTime: string;
+  /** Câu thoại tiếng Nhật gốc chứa từ vựng */
+  originalSentence: string;
+  /** Bản dịch tiếng Việt của câu thoại */
+  translatedSentence: string;
+  /** Vị trí bắt đầu của từ vựng trong câu (token index) */
+  startTokenIndex: number;
+  /** Vị trí kết thúc của từ vựng trong câu (token index) */
+  endTokenIndex: number;
+  /** ID phân đoạn phụ đề (TranscriptSegmentId - UUID) */
+  transcriptSegmentId?: string;
+  /** ID đơn vị bài học (LearningUnitId - UUID) */
+  learningUnitId?: string;
+}
+
+/**
+ * Chuyển đổi định dạng thời gian TimeSpan (HH:mm:ss.fffffff) hoặc mm:ss sang số giây float
+ * Ví dụ: "00:02:53.3800000" -> 173.38
+ */
+export function parseTimeSpanToSeconds(timeStr: string | number | undefined | null): number {
+  if (timeStr === undefined || timeStr === null) return 0;
+  if (typeof timeStr === "number") return timeStr;
+  const str = String(timeStr).trim();
+  if (!str) return 0;
+
+  if (!str.includes(":")) {
+    const val = parseFloat(str);
+    return isNaN(val) ? 0 : val;
+  }
+
+  const parts = str.split(":");
+  if (parts.length === 3) {
+    const hours = parseFloat(parts[0]) || 0;
+    const minutes = parseFloat(parts[1]) || 0;
+    const seconds = parseFloat(parts[2]) || 0;
+    return hours * 3600 + minutes * 60 + seconds;
+  }
+  if (parts.length === 2) {
+    const minutes = parseFloat(parts[0]) || 0;
+    const seconds = parseFloat(parts[1]) || 0;
+    return minutes * 60 + seconds;
+  }
+  return 0;
+}
+
+/**
  * Ngữ cảnh video đính kèm theo thẻ từ vựng hoặc thẻ Flashcard (hỗ trợ đa video videoContexts)
  */
 export interface FlashcardVideoContextDto {
@@ -108,6 +166,9 @@ export interface SrsItemDto {
   /** ID duy nhất của thẻ từ vựng (SrsItemId - GUID/UUID) */
   id: string;
 
+  /** ID của nghĩa từ vựng (MeaningId - GUID/UUID, tách rời transcript) */
+  meaningId?: string;
+
   /** ID của nghĩa tri thức tiếng Nhật liên kết (nếu có) */
   knowledgeMeaningId?: string;
 
@@ -129,26 +190,30 @@ export interface SrsItemDto {
   /** Mô tả phụ hoặc từ loại (ví dụ: Động từ nhóm 2) */
   description?: string;
 
-  /** Trạng thái học hiện tại: Active, Suspended, Learning, Review, Ignored */
-  status: SrsItemStatus;
+  /** Trạng thái học hiện tại: Active, Suspended, Learning, Review, Ignored, Due_today, Overdue */
+  status: SrsItemStatus | string;
 
   /** Thời điểm đến hạn ôn tập (chuẩn ISO 8601) */
   dueAt: string;
 
   /** Khoảng cách ngày ôn tập theo thuật toán SM-2 */
-  intervalDays: number;
+  intervalDays?: number;
 
   /** Hệ số dễ dàng Easiness Factor (SM-2 EF, mặc định 2.5) */
-  easinessFactor: number;
+  easinessFactor?: number;
 
   /** Số lần ôn tập thành công liên tiếp */
-  repetitions: number;
+  repetitions?: number;
 
   /** Số lần bị quên / trả lời sai (Lapses) */
-  lapses: number;
+  lapses?: number;
 
   /** Thời điểm ôn tập gần nhất */
   lastReviewAt?: string | null;
+  lastReviewedAt?: string | null;
+
+  /** Thời điểm lưu từ vào sổ tay (chuẩn mới: "savedAt": "2026-10-16T02:30:00Z") */
+  savedAt?: string;
 
   /** Thời điểm tạo thẻ */
   createdAt?: string;
@@ -156,7 +221,10 @@ export interface SrsItemDto {
   /** Thời điểm cập nhật thẻ */
   updatedAt?: string;
 
-  /** Ngữ cảnh video và phụ đề gốc liên kết từ transcriptSegmentId (nếu Backend trả kèm) */
+  /** Danh sách đa ngữ cảnh video thực tế nơi từ vựng xuất hiện (chuẩn mới GET /api/srs/items) */
+  videoContexts?: SrsVideoContextDto[];
+
+  /** Ngữ cảnh video đơn lẻ (tương thích ngược nếu backend trả cấu trúc cũ) */
   video?: FlashcardVideoContextDto | null;
   videoUrl?: string;
   videoTitle?: string;
