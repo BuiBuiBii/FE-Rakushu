@@ -117,6 +117,28 @@ export function CreateSegmentKuromojiModal({
   const [startTimeInput, setStartTimeInput] = useState(() => formatToXX_XX(defaultStartTime));
   const [endTimeInput, setEndTimeInput] = useState(() => formatToXX_XX(defaultEndTime));
 
+  // Lọc bỏ tùy chọn "Chưa gán vai" (unassigned) khỏi danh sách người nói
+  const displaySpeakers = useMemo(() => {
+    const filtered = (availableSpeakers || []).filter((spk) => {
+      const name = (spk.name || "").trim().toLowerCase();
+      const label = (spk.speakerLabel || "").trim().toLowerCase();
+      const id = (spk.id || "").trim().toLowerCase();
+      return (
+        name !== "chưa gán vai" &&
+        name !== "chưa gán" &&
+        name !== "unassigned" &&
+        label !== "unassigned" &&
+        id !== "unassigned"
+      );
+    });
+    return filtered.length > 0 ? filtered : availableSpeakers;
+  }, [availableSpeakers]);
+
+  // Selected speaker
+  const [selectedSpeakerLabel, setSelectedSpeakerLabel] = useState(
+    () => displaySpeakers[0]?.id || displaySpeakers[0]?.speakerLabel || availableSpeakers[0]?.id || availableSpeakers[0]?.speakerLabel || "spk_0"
+  );
+
   // Placement & Sequence states
   const [placementMode, setPlacementMode] = useState<"after" | "before" | "end" | "start">(() => {
     if (insertAfterId) return "after";
@@ -135,6 +157,15 @@ export function CreateSegmentKuromojiModal({
       setStartTimeInput(formatToXX_XX(defaultStartTime));
       setEndTimeInput(formatToXX_XX(defaultEndTime));
 
+      const firstValid = displaySpeakers[0]?.id || displaySpeakers[0]?.speakerLabel;
+      if (
+        firstValid &&
+        (!selectedSpeakerLabel ||
+          !displaySpeakers.some((s) => (s.id || s.speakerLabel) === selectedSpeakerLabel))
+      ) {
+        setSelectedSpeakerLabel(firstValid);
+      }
+
       if (insertAfterId) {
         setPlacementMode("after");
         setTargetCueId(insertAfterId);
@@ -146,7 +177,7 @@ export function CreateSegmentKuromojiModal({
         setTargetCueId("");
       }
     }
-  }, [isOpen, defaultStartTime, defaultEndTime, insertAfterId, existingCues]);
+  }, [isOpen, defaultStartTime, defaultEndTime, insertAfterId, existingCues, displaySpeakers]);
 
   // Tính toán số thứ tự Sequence mục tiêu (luôn >= 1)
   const computedSequence = useMemo(() => {
@@ -188,11 +219,6 @@ export function CreateSegmentKuromojiModal({
       setEndTimeInput(formatToXX_XX(secondsToTimeSpan(endSec)));
     }
   };
-
-  // Selected speaker
-  const [selectedSpeakerLabel, setSelectedSpeakerLabel] = useState(
-    availableSpeakers[0]?.id || availableSpeakers[0]?.speakerLabel || "spk_0"
-  );
 
   // Tokenization results
   const [isTokenizing, setIsTokenizing] = useState(false);
@@ -316,6 +342,7 @@ export function CreateSegmentKuromojiModal({
       }
 
       const chosenSpeaker =
+        displaySpeakers.find((s) => s.id === selectedSpeakerLabel || s.speakerLabel === selectedSpeakerLabel) ||
         availableSpeakers.find((s) => s.id === selectedSpeakerLabel || s.speakerLabel === selectedSpeakerLabel) || {
           speakerLabel: selectedSpeakerLabel,
           id: selectedSpeakerLabel,
@@ -418,8 +445,8 @@ export function CreateSegmentKuromojiModal({
                     type="button"
                     onClick={() => setPlacementMode("end")}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "end"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      ? "bg-[#5B8267] text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
                     Ở cuối danh sách
@@ -431,8 +458,8 @@ export function CreateSegmentKuromojiModal({
                       if (targetCueId) syncTimestampWithTargetCue(targetCueId, "after");
                     }}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "after"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      ? "bg-[#5B8267] text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
                     Đứng sau câu...
@@ -444,8 +471,8 @@ export function CreateSegmentKuromojiModal({
                       if (targetCueId) syncTimestampWithTargetCue(targetCueId, "before");
                     }}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "before"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      ? "bg-[#5B8267] text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
                     Đứng trước câu...
@@ -458,8 +485,8 @@ export function CreateSegmentKuromojiModal({
                       setEndTimeInput("00:03");
                     }}
                     className={`px-2.5 py-1.5 rounded-lg font-semibold transition-all text-center cursor-pointer ${placementMode === "start"
-                        ? "bg-[#5B8267] text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
+                      ? "bg-[#5B8267] text-white shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80"
                       }`}
                   >
                     Ở đầu câu (#1)
@@ -546,7 +573,7 @@ export function CreateSegmentKuromojiModal({
                   onChange={(e) => setSelectedSpeakerLabel(e.target.value)}
                   className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
                 >
-                  {availableSpeakers.map((spk) => {
+                  {displaySpeakers.map((spk) => {
                     const val = spk.id || spk.speakerLabel;
                     return (
                       <option key={val} value={val}>

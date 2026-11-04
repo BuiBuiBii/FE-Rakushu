@@ -827,7 +827,7 @@ export default function CuratorVideosPage() {
                             {req.status === "completed" && (
                               <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[130px]">
                                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                <span>Sẵn sàng (Ready)</span>
+                                <span>Sẵn sàng</span>
                               </span>
                             )}
                             {req.status === "archived" && (
@@ -1059,7 +1059,7 @@ export default function CuratorVideosPage() {
                         {/* Status badge (7 VideoStatus) */}
                         {req.status === "completed" ? (
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
-                            Sẵn sàng (Ready)
+                            Sẵn sàng
                           </span>
                         ) : req.status === "reviewing" ? (
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-400/30">

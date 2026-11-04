@@ -166,7 +166,39 @@ export interface SubtitleReport {
   // Subtitle items sync metadata (ERD table subtitle_items)
   adjustedTimestamp?: number;
   syncStatus?: "synchronized" | "pending_sync";
+
+  // Mở rộng phục vụ hiển thị theo Trung tâm kiểm duyệt nội dung (Curator Workspace)
+  ticketCode?: string; // vd: "#REP-1024"
+  targetSurface?: "BankQuestion" | "LearningUnit" | "Meaning" | "Video" | string;
+  errorCategoryCode?: "WrongAnswerKey" | "IncorrectMatching" | "UnclearMeaning" | "CutoffContext" | "TypoOrFormatError" | string;
+  targetDetail?: string; // Nội dung lỗi cụ thể
+  sourceEntityId?: string; // vd: "2000...0001"
+  assignedCurator?: string; // vd: "Minh", "Lan" hoặc null
+  questionData?: {
+    questionTitle: string;
+    options: {
+      key: string;
+      text: string;
+      isCurrentAnswer?: boolean;
+      reportedCount?: number;
+    }[];
+  };
+  learnerFeedbacks?: {
+    id: string;
+    reporterName: string;
+    reporterLevel?: string;
+    timeFormatted: string;
+    comment: string;
+    userSelection?: string;
+  }[];
+  historyTimeline?: {
+    id: string;
+    timeFormatted: string;
+    actionText: string;
+  }[];
 }
+
+export type ReportTargetSurface = "all" | "BankQuestion" | "LearningUnit" | "Meaning" | "Video";
 
 export interface ReportMetrics {
   pendingCount: number;
@@ -179,9 +211,10 @@ export interface ReportMetrics {
 
 export interface ReportFilterState {
   searchQuery: string;
-  category: "all" | SubtitleReportCategory;
-  status: "all" | SubtitleReportStatus;
+  category: "all" | SubtitleReportCategory | string;
+  status: "all" | SubtitleReportStatus | string;
   priority: "all" | SubtitleReportPriority;
+  targetSurface?: ReportTargetSurface | string;
   sortBy: "upvotes_desc" | "date_desc" | "priority_desc" | "date_asc";
 }
 

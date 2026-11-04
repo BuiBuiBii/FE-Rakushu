@@ -41,10 +41,13 @@ import type { CustomDictionaryEntry, DictionaryFilterState } from "@/types/curat
 interface DictionaryTabContentProps {
   /** Called whenever the total entries count changes so parent can update KPI cards. */
   onTotalEntriesChange?: (count: number) => void;
+  /** Called whenever curator drills into a collection detail/units view */
+  onViewingCollectionDetailChange?: (isViewing: boolean) => void;
 }
 
 export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
   onTotalEntriesChange,
+  onViewingCollectionDetailChange,
 }) => {
   const [entries, setEntries] = useState<CustomDictionaryEntry[]>(INITIAL_DICTIONARY_ENTRIES);
   const [isReindexing, setIsReindexing] = useState(false);
@@ -379,6 +382,10 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
       {subTab === "knowledge-collections" && (
         <KnowledgeCollectionView
           onTotalCountChange={(count: number) => setMasterCollectionsTotal(count)}
+          onViewingDetailChange={(isViewing) => {
+            setIsViewingCollectionDetail(isViewing);
+            onViewingCollectionDetailChange?.(isViewing);
+          }}
         />
       )}
 
@@ -386,7 +393,10 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
       {subTab === "content-collections" && (
         <ContentKnowledgeCollectionView
           onTotalCountChange={(count: number) => setContentCollectionsTotal(count)}
-          onViewingDetailChange={setIsViewingCollectionDetail}
+          onViewingDetailChange={(isViewing) => {
+            setIsViewingCollectionDetail(isViewing);
+            onViewingCollectionDetailChange?.(isViewing);
+          }}
         />
       )}
 

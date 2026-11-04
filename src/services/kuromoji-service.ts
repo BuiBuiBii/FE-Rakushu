@@ -32,13 +32,16 @@ export function timeSpanToSeconds(timeSpan: string | null | undefined): number {
  */
 export function secondsToTimeSpan(totalSeconds: number): string {
   const clamped = Math.max(0, totalSeconds);
-  const hours = Math.floor(clamped / 3600);
-  const minutes = Math.floor((clamped % 3600) / 60);
-  const seconds = clamped % 60;
-  const secsInt = Math.floor(seconds);
-  const fraction = Math.round((seconds - secsInt) * 10000000);
+  const totalTicks = Math.round(clamped * 10000000);
+  const fractionTicks = totalTicks % 10000000;
+  const wholeSeconds = Math.floor(totalTicks / 10000000);
+  const hours = Math.floor(wholeSeconds / 3600);
+  const minutes = Math.floor((wholeSeconds % 3600) / 60);
+  const seconds = wholeSeconds % 60;
 
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secsInt).padStart(2, "0")}.${String(fraction).padStart(7, "0")}`;
+
+
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(fractionTicks).padStart(7, "0")}`;
 }
 
 /**
@@ -143,12 +146,12 @@ export function redistributeTimestampsEvenly(
 
   let currentOffset = segStartSec;
 
-  return items.map((it) => {
+  return items.map((it, idx) => {
     const isPunct = it.type === "punctuation" || it.surface === "。" || it.surface === "、";
     const weight = isPunct ? 0.3 : Math.max(1, it.surface.length);
     const duration = (weight / totalCharWeight) * totalDuration;
     const startSec = currentOffset;
-    const endSec = currentOffset + duration;
+    const endSec = idx === items.length - 1 ? segEndSec : currentOffset + duration;
     currentOffset = endSec;
 
     return {
