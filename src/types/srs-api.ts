@@ -90,6 +90,8 @@ export interface SrsVideoContextDto {
   videoTitle: string;
   /** Đường dẫn video trực tiếp (S3 pre-signed URL) */
   videoUrl: string;
+  /** Ảnh đại diện của video (S3 pre-signed URL) */
+  thumbnailUrl?: string;
   /** Thời gian bắt đầu phân đoạn (TimeSpan, ví dụ: "00:02:53.3800000") */
   startTime: string;
   /** Thời gian kết thúc phân đoạn (TimeSpan, ví dụ: "00:02:56.5590000") */
@@ -106,6 +108,26 @@ export interface SrsVideoContextDto {
   transcriptSegmentId?: string;
   /** ID đơn vị bài học (LearningUnitId - UUID) */
   learningUnitId?: string;
+  /** Tên nhân vật đối thoại */
+  characterSpeaker?: string;
+  speakerName?: string;
+}
+
+/**
+ * Ngữ cảnh đa phương tiện video của thẻ trong phiên Flashcard (theo chuẩn Backend Swagger mới: FlashcardMediaContextDto)
+ */
+export interface FlashcardMediaContextDto {
+  learningUnitId?: string;
+  videoTitle?: string;
+  videoUrl: string;
+  startTime?: string | number;
+  endTime?: string | number;
+  originalSentence?: string;
+  translatedSentence?: string;
+  startTokenIndex?: number;
+  endTokenIndex?: number;
+  videoId?: string;
+  thumbnailUrl?: string;
 }
 
 /**
@@ -157,6 +179,10 @@ export interface FlashcardVideoContextDto {
   translatedText?: string;
   startTokenIndex?: number;
   endTokenIndex?: number;
+  characterSpeaker?: string;
+  speakerName?: string;
+  learningUnitId?: string;
+  transcriptSegmentId?: string;
 }
 
 /**
@@ -234,6 +260,8 @@ export interface SrsItemDto {
   translatedText?: string;
   startTokenIndex?: number;
   endTokenIndex?: number;
+  characterSpeaker?: string;
+  speakerName?: string;
 }
 
 /**

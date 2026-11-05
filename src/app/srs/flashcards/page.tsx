@@ -30,6 +30,7 @@ import {
   FlashcardRatingType,
   FlashcardSessionCardDto,
   FlashcardSessionDto,
+  SrsItemDto,
 } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
@@ -44,6 +45,7 @@ import {
 import {
   batchGetVideoThumbnails,
   REAL_BACKEND_WORD_VIDEO_MAP,
+  resolveVideoIdFromLesson,
 } from "@/services/video-thumbnail-service";
 import {
   ImmersionFlashcard,
@@ -109,6 +111,12 @@ function mapSessionCardDtoToImmersionCard(
   const firstCtx =
     Array.isArray(dto.videoContexts) && dto.videoContexts.length > 0
       ? dto.videoContexts[0]
+      : Array.isArray((dto as any).videoClips) && (dto as any).videoClips.length > 0
+      ? (dto as any).videoClips[0]
+      : Array.isArray((dto as any).contexts) && (dto as any).contexts.length > 0
+      ? (dto as any).contexts[0]
+      : Array.isArray((dto as any).clips) && (dto as any).clips.length > 0
+      ? (dto as any).clips[0]
       : undefined;
   const rawStart = firstCtx?.startTime ?? dto.startTime ?? dto.video?.startTime;
   const rawEnd = firstCtx?.endTime ?? dto.endTime ?? dto.video?.endTime;
@@ -175,11 +183,25 @@ function mapSessionCardDtoToImmersionCard(
   const isTaberu = word === "食べる" || word.includes("食");
 
   // Chuyển đổi mảng đa ngữ cảnh video (videoContexts[]) từ Backend thành videoClips[] để người học switch qua lại
-  const mappedMultiVideoClips: VideoContextClip[] | null =
+  const rawContexts =
     Array.isArray(dto.videoContexts) && dto.videoContexts.length > 0
-      ? dto.videoContexts.map((vc, clipIdx) => {
-          const vcStartSec = parseTimeValueToSeconds(vc.startTime);
-          const vcParsedEnd = parseTimeValueToSeconds(vc.endTime);
+      ? dto.videoContexts
+      : Array.isArray((dto as any).videoClips) && (dto as any).videoClips.length > 0
+      ? (dto as any).videoClips
+      : Array.isArray((dto as any).contexts) && (dto as any).contexts.length > 0
+      ? (dto as any).contexts
+      : Array.isArray((dto as any).clips) && (dto as any).clips.length > 0
+      ? (dto as any).clips
+      : realRef?.clips && realRef.clips.length > 0
+      ? realRef.clips
+      : [];
+
+  const mappedMultiVideoClips: VideoContextClip[] | null =
+    rawContexts.length > 0
+      ? rawContexts.map((vc: any, clipIdx: number) => {
+          const vcVid = vc.videoId || resolveVideoIdFromLesson(vc);
+          const vcStartSec = parseTimeValueToSeconds(vc.startTime ?? vc.startTimeSeconds);
+          const vcParsedEnd = parseTimeValueToSeconds(vc.endTime ?? vc.endTimeSeconds);
           const vcEndSec = vcParsedEnd > vcStartSec ? vcParsedEnd : vcStartSec + 5;
           const vcStartStamp = formatSecondsToMmSs(vcStartSec);
           const vcEndStamp = formatSecondsToMmSs(vcEndSec);
@@ -193,11 +215,13 @@ function mapSessionCardDtoToImmersionCard(
             vc.originalSentence ||
             vc.subtitle?.originalText ||
             vc.originalText ||
+            vc.subtitleJp ||
             subtitleJp;
           const vcTranslated =
             vc.translatedSentence ||
             vc.subtitle?.translatedText ||
             vc.translatedText ||
+            vc.sentenceVi ||
             sentenceVi;
           const vcStartToken =
             vc.subtitle?.startTokenIndex ??
@@ -208,22 +232,26 @@ function mapSessionCardDtoToImmersionCard(
             vc.endTokenIndex ??
             primaryEndTokenIndex;
 
+          const clipThumbnail =
+            vc.thumbnailUrl ||
+            vc.videoThumbnail ||
+            vc.thumbnail ||
+            (isTaberu && TABERU_CLIPS[clipIdx] ? TABERU_CLIPS[clipIdx].videoThumbnail : thumbnail);
+
           return {
-            id: vc.videoId
-              ? `${cardId}-${vc.videoId}-${clipIdx}`
+            id: vcVid
+              ? `${cardId}-${vcVid}-${clipIdx}`
               : `${cardId}-clip-${clipIdx + 1}`,
+            videoId: vcVid || undefined,
             videoTitle: vcTitle,
             seriesTitle: vcTitle.split("·")[0]?.trim() || `Video #${clipIdx + 1}`,
-            videoThumbnail:
-              isTaberu && TABERU_CLIPS[clipIdx]
-                ? TABERU_CLIPS[clipIdx].videoThumbnail
-                : thumbnail,
+            videoThumbnail: clipThumbnail,
             videoUrl: vc.videoUrl || videoUrl,
             startTimeSeconds: vcStartSec,
             endTimeSeconds: vcEndSec,
             startTokenIndex: vcStartToken,
             endTokenIndex: vcEndToken,
-            sourceType: clipIdx % 2 === 0 ? "anime" : "vlog",
+            sourceType: "anime",
             clipInterval: `Clip ${vcStartStamp} - ${vcEndStamp}`,
             timestamp: vcStartStamp,
             loopStart: vcLoopStart,
@@ -232,6 +260,9 @@ function mapSessionCardDtoToImmersionCard(
             sentenceTokens: [],
             sentenceRomaji: reading,
             sentenceVi: vcTranslated,
+            characterSpeaker: vc.speakerName || vc.characterSpeaker || vc.speaker,
+            transcriptSegmentId: vc.transcriptSegmentId,
+            learningUnitId: vc.learningUnitId,
           };
         })
       : null;
@@ -250,7 +281,9 @@ function mapSessionCardDtoToImmersionCard(
     loopStart: loopStartStamp,
     loopEnd: loopEndStamp,
     videoTitle,
-    videoThumbnail: isTaberu ? TABERU_CLIPS[0].videoThumbnail : thumbnail,
+    videoThumbnail:
+      mappedMultiVideoClips?.[0]?.videoThumbnail ||
+      (isTaberu ? TABERU_CLIPS[0].videoThumbnail : thumbnail),
     videoUrl,
     startTimeSeconds: startSec,
     endTimeSeconds: endSec,
@@ -389,16 +422,11 @@ function SrsFlashcardsContent() {
 
         // Đồng bộ Thumbnail Video thật từ Backend (S3 Presigned)
         const videoIdsToFetch = new Set<string>();
-        session.cards.forEach((c) => {
-          if (Array.isArray(c.videoContexts)) {
-            c.videoContexts.forEach((vc) => {
-              if (vc.videoId) videoIdsToFetch.add(vc.videoId);
-            });
-          }
-          if (c.video?.videoId) videoIdsToFetch.add(c.video.videoId);
-          // Fallback từ bảng ánh xạ thực tế nếu thiếu videoId
-          const realRef = REAL_BACKEND_WORD_VIDEO_MAP[c.expression];
-          if (realRef?.videoId) videoIdsToFetch.add(realRef.videoId);
+        mappedCards.forEach((c) => {
+          c.videoClips?.forEach((clip) => {
+            const vid = clip.videoId || resolveVideoIdFromLesson(clip);
+            if (vid) videoIdsToFetch.add(vid);
+          });
         });
 
         if (videoIdsToFetch.size > 0) {
@@ -406,26 +434,12 @@ function SrsFlashcardsContent() {
             (thumbMap) => {
               setDeck((prevDeck) =>
                 prevDeck.map((card) => {
-                  const realRef = REAL_BACKEND_WORD_VIDEO_MAP[card.word];
-                  const fallbackVid = realRef?.videoId;
-                  if (!card.videoClips || card.videoClips.length === 0) {
-                    const fallbackThumb = fallbackVid
-                      ? thumbMap[fallbackVid]
-                      : "";
-                    if (fallbackThumb) {
-                      return { ...card, videoThumbnail: fallbackThumb };
-                    }
-                    return card;
-                  }
-                  const updatedClips = card.videoClips.map((clip) => {
-                    const matchedVid =
-                      Array.from(videoIdsToFetch).find((vid) =>
-                        clip.id.includes(vid)
-                      ) || fallbackVid;
-                    if (matchedVid && thumbMap[matchedVid]) {
+                  const updatedClips = (card.videoClips || []).map((clip) => {
+                    const vid = clip.videoId || resolveVideoIdFromLesson(clip);
+                    if (vid && thumbMap[vid]) {
                       return {
                         ...clip,
-                        videoThumbnail: thumbMap[matchedVid],
+                        videoThumbnail: thumbMap[vid],
                       };
                     }
                     return clip;
@@ -546,6 +560,32 @@ function SrsFlashcardsContent() {
         setIsLoadingSession(false);
         return;
       }
+
+      // Tự động làm giàu đa ngữ cảnh video (videoContexts) từ GET /api/srs/items nếu thẻ trong phiên chưa có
+      if (
+        Array.isArray(session.cards) &&
+        session.cards.some((c) => !c.videoContexts || c.videoContexts.length === 0)
+      ) {
+        try {
+          const userItems = await srsApi.getItems({ pageSize: 50 });
+          const itemMap = new Map<string, SrsItemDto>();
+          userItems.forEach((it) => {
+            if (it.id) itemMap.set(it.id, it);
+            if (it.expression) itemMap.set(it.expression, it);
+          });
+          session.cards.forEach((c) => {
+            if (!c.videoContexts || c.videoContexts.length === 0) {
+              const matched =
+                itemMap.get(c.savedItemId || c.id || "") ||
+                itemMap.get(c.expression || "");
+              if (matched?.videoContexts && matched.videoContexts.length > 0) {
+                c.videoContexts = matched.videoContexts as any;
+              }
+            }
+          });
+        } catch {}
+      }
+
       applyLoadedSession(session);
     } catch (err: any) {
       const status = err?.response?.status;
@@ -642,12 +682,44 @@ function SrsFlashcardsContent() {
                 repetitions: it.repetitions,
                 intervalDays: it.intervalDays,
                 easinessFactor: (it as any).easinessFactor ?? 2.5,
+                videoContexts: it.videoContexts as any,
+                video: it.video,
               },
               idx
             );
           });
           setDeck(mappedFromItems);
           setSelectedCardId(mappedFromItems[0].id);
+
+          // Đồng bộ Thumbnail Video thật từ Backend (S3 Presigned) cho các thẻ nạp từ sổ tay
+          const videoIdsToFetch = new Set<string>();
+          mappedFromItems.forEach((c) => {
+            c.videoClips?.forEach((clip) => {
+              const vid = clip.videoId || resolveVideoIdFromLesson(clip);
+              if (vid) videoIdsToFetch.add(vid);
+            });
+          });
+
+          if (videoIdsToFetch.size > 0) {
+            batchGetVideoThumbnails(Array.from(videoIdsToFetch)).then((thumbMap) => {
+              setDeck((prevDeck) =>
+                prevDeck.map((card) => {
+                  const updatedClips = (card.videoClips || []).map((clip) => {
+                    const vid = clip.videoId || resolveVideoIdFromLesson(clip);
+                    if (vid && thumbMap[vid]) {
+                      return { ...clip, videoThumbnail: thumbMap[vid] };
+                    }
+                    return clip;
+                  });
+                  return {
+                    ...card,
+                    videoThumbnail: updatedClips[0]?.videoThumbnail || card.videoThumbnail,
+                    videoClips: updatedClips,
+                  };
+                })
+              );
+            });
+          }
         } else {
           setDeck(fallbackDeck);
           if (fallbackDeck[0]?.id) setSelectedCardId(fallbackDeck[0].id);

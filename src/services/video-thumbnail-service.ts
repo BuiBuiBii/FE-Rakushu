@@ -162,6 +162,47 @@ export function formatVideoLessonTitle(rawTitle?: string): {
 }
 
 /**
+ * Trích xuất Video ID (UUID) chuẩn từ đối tượng ngữ cảnh bài học.
+ * Hỗ trợ các trường videoId, id, videoTitle, title và URL S3 có chứa mã bài học (第X課).
+ * Ví dụ: "第9課 定例会議 課題の報告" -> "52000000-0000-0000-0000-000000000009"
+ */
+export function resolveVideoIdFromLesson(ctx?: {
+  videoId?: string;
+  id?: string;
+  videoTitle?: string;
+  title?: string;
+  videoUrl?: string;
+} | null): string {
+  if (!ctx) return "";
+  if (
+    ctx.videoId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ctx.videoId)
+  ) {
+    return ctx.videoId;
+  }
+  if (
+    ctx.id &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ctx.id) &&
+    ctx.id.startsWith("52000000-")
+  ) {
+    return ctx.id;
+  }
+  const text = `${ctx.videoTitle || ""} ${ctx.title || ""}`;
+  let match = text.match(/第(\d+)課/);
+  if (!match && ctx.videoUrl) {
+    try {
+      const decoded = decodeURIComponent(ctx.videoUrl);
+      match = decoded.match(/第(\d+)課/);
+    } catch {}
+  }
+  if (match) {
+    const num = parseInt(match[1], 10);
+    return `52000000-0000-0000-0000-${String(num).padStart(12, "0")}`;
+  }
+  return "";
+}
+
+/**
  * Bảng ánh xạ ngữ cảnh Video từ các bài học thực tế trong Backend Database
  * tương ứng với 20 từ vựng cốt lõi của Rakushu.
  */

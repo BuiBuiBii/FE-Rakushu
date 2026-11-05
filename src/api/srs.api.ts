@@ -29,6 +29,7 @@ import {
   EnrollNoteRequest,
   EnrollNoteResponse,
 } from "@/types/srs-api";
+import { resolveVideoIdFromLesson } from "@/services/video-thumbnail-service";
 
 /**
  * Chuẩn hóa dữ liệu phiên học Flashcard trả về từ Backend
@@ -70,6 +71,12 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
     cards: rawCards.map((c: any) => {
       const rawContexts = Array.isArray(c.videoContexts)
         ? c.videoContexts
+        : Array.isArray(c.videoClips)
+        ? c.videoClips
+        : Array.isArray(c.contexts)
+        ? c.contexts
+        : Array.isArray(c.clips)
+        ? c.clips
         : c.video
         ? [c.video]
         : [];
@@ -100,12 +107,15 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
             ctx.subtitle?.startTokenIndex ?? ctx.startTokenIndex ?? ctx.startIndex;
           const eToken =
             ctx.subtitle?.endTokenIndex ?? ctx.endTokenIndex ?? ctx.endIndex;
+          const resolvedVid =
+            ctx.videoId || resolveVideoIdFromLesson(ctx) || ctx.id || "";
           return {
             ...ctx,
-            videoId: ctx.videoId || ctx.id,
+            videoId: resolvedVid,
             videoTitle: ctx.videoTitle || ctx.title || "",
             title: ctx.title || ctx.videoTitle || "",
             videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
+            thumbnailUrl: ctx.thumbnailUrl || ctx.videoThumbnail || ctx.thumbnail || "",
             startTime: ctx.startTime,
             endTime: ctx.endTime,
             subtitle: ctx.subtitle || {
@@ -177,6 +187,12 @@ function normalizeSrsItem(raw: any): SrsItemDto {
 
   const rawContexts = Array.isArray(raw.videoContexts)
     ? raw.videoContexts
+    : Array.isArray(raw.videoClips)
+    ? raw.videoClips
+    : Array.isArray(raw.contexts)
+    ? raw.contexts
+    : Array.isArray(raw.clips)
+    ? raw.clips
     : raw.video
     ? [raw.video]
     : [];
@@ -206,11 +222,14 @@ function normalizeSrsItem(raw: any): SrsItemDto {
         : typeof ctx.subtitle?.endTokenIndex === "number"
         ? ctx.subtitle.endTokenIndex
         : 0;
+    const resolvedVid =
+      ctx.videoId || resolveVideoIdFromLesson(ctx) || ctx.id || "";
 
     return {
-      videoId: ctx.videoId || ctx.id || "",
+      videoId: resolvedVid,
       videoTitle: ctx.videoTitle || ctx.title || "Video bài học",
       videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
+      thumbnailUrl: ctx.thumbnailUrl || ctx.videoThumbnail || ctx.thumbnail || "",
       startTime: String(ctx.startTime || "00:00:00"),
       endTime: String(ctx.endTime || "00:00:05"),
       originalSentence: origSentence,
