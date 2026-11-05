@@ -1087,7 +1087,7 @@ function SrsFlashcardsContent() {
       const forgotCount = (submitRes as any)?.forgotCount ?? ratings.filter((r) => r.rating === "Forgot").length;
 
       toast.success(
-        `Hoàn tất phiên học Flashcard (${ratings.length} từ: ${easyCount} Dễ, ${hardCount} Khó, ${forgotCount} Quên)! Lịch ôn tập SM-2 đã được cập nhật.`,
+        `Hoàn tất phiên học Flashcard (${ratings.length} từ: ${easyCount} Dễ, ${hardCount} Khó, ${forgotCount} Quên)! Lịch ôn tập đã được cập nhật.`,
         { icon: "🎉", duration: 4500 }
       );
       setShowSubmitModal(false);
@@ -1140,7 +1140,7 @@ function SrsFlashcardsContent() {
         localStorage.removeItem("srs_active_flashcard_session_id");
       }
       toast.success(
-        "Đã hủy phiên học Flashcard. Tiến trình SM-2 được bảo toàn nguyên vẹn!"
+        "Đã hủy phiên học Flashcard. Tiến trình ôn tập được bảo toàn nguyên vẹn!"
       );
       setShowCancelModal(false);
       router.push("/srs");
@@ -1302,8 +1302,8 @@ function SrsFlashcardsContent() {
                 }`}
                 title={
                   completedCount === deck.length
-                    ? "Đã đánh giá đủ 100% thẻ — bấm để hoàn tất và cập nhật SM-2"
-                    : `Còn ${deck.length - completedCount} thẻ chưa đánh giá — bấm để chuyển tới thẻ chưa đánh giá`
+                    ? "Đã đánh giá đủ 100% thẻ — bấm để hoàn tất và cập nhật lịch ôn tập"
+                    : `Còn ${deck.length - completedCount} thẻ chưa đánh giá — bấm để xem số thẻ còn lại`
                 }
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1319,7 +1319,7 @@ function SrsFlashcardsContent() {
                 type="button"
                 onClick={() => setShowCancelModal(true)}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/60 transition-colors cursor-pointer"
-                title="Hủy phiên học Flashcard hiện tại (bảo toàn điểm SM-2)"
+                title="Hủy phiên học Flashcard hiện tại (bảo toàn lịch ôn tập)"
               >
                 <Ban className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Hủy phiên</span>
@@ -1339,7 +1339,7 @@ function SrsFlashcardsContent() {
                 Phiên học Flashcard (60 phút) đã hết hạn!
               </div>
               <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
-                Phiên học đã quá thời hạn 60 phút và tự động được giải phóng (không trừ điểm SM-2). Bạn có thể tạo phiên học mới ngay bên dưới.
+                Phiên học đã quá thời hạn 60 phút và tự động được giải phóng. Bạn có thể tạo phiên học mới ngay bên dưới.
               </p>
             </div>
           </div>
