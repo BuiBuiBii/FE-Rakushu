@@ -900,12 +900,35 @@ function CuratorStudioWorkspaceContent() {
 
   // Keyboard accessibility
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const handleKeyDown = (e: KeyboardEvent) => { /*
       if (
-        document.activeElement?.tagName === "INPUT" ||
-        document.activeElement?.tagName === "TEXTAREA"
+
+
       ) {
   
+      }
+
+      */
+      const target = e.target as HTMLElement | null;
+      const activeEl = document.activeElement as HTMLElement | null;
+
+      // Không can thiệp phím khi người dùng đang nhập liệu trong ô input, textarea, select hoặc contenteditable
+      if (
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable ||
+        activeEl?.tagName === "INPUT" ||
+        activeEl?.tagName === "TEXTAREA" ||
+        activeEl?.tagName === "SELECT" ||
+        activeEl?.isContentEditable
+      ) {
+        return;
+      }
+
+      // Bỏ qua nếu đang dùng phím kết hợp (Ctrl, Cmd, Alt) để không chặn shortcut trình duyệt
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
       }
 
       switch (e.code) {
