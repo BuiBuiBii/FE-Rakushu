@@ -23,6 +23,7 @@ export interface LearnerLearningUnitModalProps {
   videoId: string;
   segmentId: string;
   learningUnitId: string;
+  timestampStr?: string;
 }
 
 export function LearnerLearningUnitModal({
@@ -31,6 +32,7 @@ export function LearnerLearningUnitModal({
   videoId,
   segmentId,
   learningUnitId,
+  timestampStr,
 }: LearnerLearningUnitModalProps) {
   const [data, setData] = useState<LearningUnitDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -353,6 +355,7 @@ export function LearnerLearningUnitModal({
         onClose={() => setIsReportOpen(false)}
         targetType="learning_unit"
         videoId={videoId}
+        timestampStr={timestampStr}
         learningUnit={{
           id: learningUnitId,
           expression: expr,

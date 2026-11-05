@@ -239,13 +239,13 @@ export function CueStudioList({
           </button>
         </div>
 
-        {/* Nút thêm câu mới - Vẫn cho phép tạo segment khi ở trạng thái Processing */}
+        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ */}
         <button
           type="button"
           onClick={onAddNewCue}
-          disabled={isReviewed}
+          disabled={isReadOnly || isReviewed}
           className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          title={isReviewed ? "Đã xác nhận kiểm định, không thể thêm câu mới" : isProcessingState ? "Thêm phân đoạn phụ đề mới (Trạng thái Processing)" : "Thêm câu phân đoạn phụ đề mới"}
+          title={isReadOnly || isReviewed ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới" : isProcessingState ? "Thêm phân đoạn phụ đề mới (Trạng thái Processing)" : "Thêm câu phân đoạn phụ đề mới"}
           aria-label="Thêm câu mới"
         >
           <Plus className="w-4 h-4" />
@@ -663,8 +663,8 @@ export function CueStudioList({
                   )}
 
                   <div className="flex items-center gap-1">
-                    {/* Sửa câu (Kuromoji Tokenizer & Furigana) - Chỉ cho phép khi CHƯA kiểm định */}
-                    {!isReviewed && (!isReadOnly || isProcessingState) && (
+                    {/* Sửa câu (Kuromoji Tokenizer & Furigana) - Luôn cho phép khi chưa xuất bản/lưu trữ */}
+                    {!isReadOnly && !isReviewed && (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -679,18 +679,29 @@ export function CueStudioList({
                       </button>
                     )}
 
-                    {/* Hiển thị nhãn Đã kiểm định - Khóa sửa câu khi đã kiểm định */}
+                    {/* Hiển thị nhãn Đã kiểm định khi video đang ở Processing và đã được kiểm định */}
                     {isReviewed && (
                       <span
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-500/15 border border-teal-500/30 select-none"
-                        title="Phân đoạn này đã được xác nhận kiểm định – Không thể chỉnh sửa câu"
+                        title="Đã xác nhận kiểm định – Không thể chỉnh sửa câu trong trạng thái Processing"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                         <span>Đã kiểm định</span>
                       </span>
                     )}
 
-                    {/* Delete Cue - Khóa xóa khi Processing hoặc Đã kiểm định */}
+                    {/* Hiển thị nhãn Đã lưu trữ khi video bị archived */}
+                    {isReadOnly && !isReviewed && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 select-none"
+                        title="Video đã lưu trữ – Không thể chỉnh sửa câu"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Đã lưu trữ</span>
+                      </span>
+                    )}
+
+                    {/* Delete Cue - Khóa xóa khi Processing hoặc đã xuất bản */}
                     {!isReadOnly && !isProcessingState && !isReviewed && (
                       <button
                         type="button"

@@ -42,28 +42,30 @@ import {
 
 interface KnowledgeCollectionViewProps {
   onTotalCountChange?: (count: number) => void;
+  onViewingDetailChange?: (isViewing: boolean) => void;
 }
 
 const TYPE_OPTIONS: { value: string; label: string }[] = [
-  { value: "all", label: "Tất cả loại (Types)" },
-  { value: "Word", label: "Từ vựng (Word)" },
-  { value: "Collocation", label: "Cụm từ (Collocation)" },
-  { value: "Grammar", label: "Ngữ pháp (Grammar)" },
-  { value: "Terminology", label: "Thuật ngữ (Terminology)" },
-  { value: "ProperNoun", label: "Danh từ riêng (ProperNoun)" },
-  { value: "Mixed", label: "Hỗn hợp (Mixed)" },
+  { value: "all", label: "Tất cả phân loại" },
+  { value: "Word", label: "Từ vựng" },
+  { value: "Collocation", label: "Cụm từ" },
+  { value: "Grammar", label: "Mẫu ngữ pháp" },
+  { value: "Terminology", label: "Thuật ngữ" },
+  { value: "ProperNoun", label: "Danh từ riêng" },
+  { value: "Mixed", label: "Hỗn hợp" },
 ];
 
 const SCOPE_OPTIONS: { value: string; label: string }[] = [
-  { value: "all", label: "Tất cả phạm vi (Scopes)" },
-  { value: "General", label: "Chung (General)" },
-  { value: "Domain", label: "Lĩnh vực (Domain)" },
-  { value: "Franchise", label: "Thương hiệu/Tác phẩm (Franchise)" },
-  { value: "Custom", label: "Tùy chỉnh (Custom)" },
+  { value: "all", label: "Tất cả phạm vi" },
+  { value: "General", label: "Chung" },
+  { value: "Domain", label: "Lĩnh vực chuyên ngành" },
+  { value: "Franchise", label: "Tác phẩm / Thương hiệu" },
+  { value: "Custom", label: "Tùy chỉnh" },
 ];
 
 export function KnowledgeCollectionView({
   onTotalCountChange,
+  onViewingDetailChange,
 }: KnowledgeCollectionViewProps) {
   // Data state from API (NO MOCK DATA)
   const [data, setData] = useState<KnowledgeCollectionDtoPaginatedList | null>(null);
@@ -83,6 +85,10 @@ export function KnowledgeCollectionView({
     const t = setTimeout(() => setToastMessage(null), 4000);
     return () => clearTimeout(t);
   }, [toastMessage]);
+
+  useEffect(() => {
+    onViewingDetailChange?.(!!activeCollectionForUnits);
+  }, [activeCollectionForUnits, onViewingDetailChange]);
 
   // Query parameters according to Swagger specification
   const [pageNumber, setPageNumber] = useState<number>(1);
@@ -353,9 +359,9 @@ export function KnowledgeCollectionView({
               }}
               className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] h-9 cursor-pointer"
             >
-              <option value="">Tất cả trạng thái (Active/Inactive)</option>
-              <option value="true">Đang hoạt động (Active)</option>
-              <option value="false">Tạm ngưng (Inactive)</option>
+              <option value="">Tất cả trạng thái</option>
+              <option value="true">Đang hoạt động</option>
+              <option value="false">Tạm ẩn</option>
             </select>
           </div>
         </div>

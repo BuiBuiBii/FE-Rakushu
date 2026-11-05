@@ -23,10 +23,24 @@ import { authApi, clearAuthTokens } from "@/api";
 import { clearStoredUserRole } from "@/lib/role-auth";
 
 export function CuratorSidebar() {
-  // Mặc định thu gọn để tối ưu không gian hiển thị thẻ từ vựng
   const [isHovered, setIsHovered] = useState<boolean>(false);
-  const [isPinned, setIsPinned] = useState<boolean>(false);
+  const [isPinned, setIsPinned] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("curator_sidebar_pinned") === "true";
+    }
+    return false;
+  });
   const pathname = usePathname();
+
+  const togglePin = () => {
+    setIsPinned((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        localStorage.setItem("curator_sidebar_pinned", String(next));
+      }
+      return next;
+    });
+  };
 
   // Khi hover hoặc khi người dùng chủ động ghim (pin) mở
   const isExpanded = isPinned || isHovered;
@@ -140,9 +154,9 @@ export function CuratorSidebar() {
             {/* Logo: Bấm để mở rộng & ghim / thu gọn */}
             <button
               type="button"
-              onClick={() => setIsPinned((prev) => !prev)}
+              onClick={togglePin}
               className="w-11 h-11 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0 p-0.5"
-              title={isExpanded ? "Thu gọn thanh điều hướng" : "Mở rộng & ghim thanh điều hướng"}
+              title={isPinned ? "Thu gọn thanh điều hướng" : "Mở rộng & ghim thanh điều hướng"}
               aria-label="Thanh điều hướng"
             >
               <LogoIcon className="w-10 h-10" />
@@ -250,7 +264,7 @@ export function CuratorSidebar() {
             onClick={async () => {
               try {
                 await authApi.logout();
-              } catch {}
+              } catch { }
               clearAuthTokens();
               clearStoredUserRole();
               window.location.href = "/login";

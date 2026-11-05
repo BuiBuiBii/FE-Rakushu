@@ -135,6 +135,7 @@ export interface LearnerReportModalProps {
     feedbackText: string;
     reasonLabel: string;
   }) => void;
+  onSubmitSuccess?: () => void;
 }
 
 export function LearnerReportModal({
@@ -149,6 +150,7 @@ export function LearnerReportModal({
   flashcard,
   quizQuestion,
   onSubmitReport,
+  onSubmitSuccess,
 }: LearnerReportModalProps) {
   const reasonList = useMemo(() => {
     if (targetType === "flashcard") return FLASHCARD_REPORT_REASONS;
@@ -189,33 +191,44 @@ export function LearnerReportModal({
         ? "BankQuestion"
         : "LearningUnit");
 
-    onSubmitReport?.({
-      category: selectedReason,
-      targetType: chosenTargetType,
-      feedbackText: feedbackText.trim(),
-      reasonLabel: currentOption?.label || selectedReason,
-    });
+    const reasonLabel = currentOption?.label || "Báo cáo nội dung";
 
-    // Lưu vào mock storage của Curator để xuất hiện đồng bộ trong dashboard /curator/reports
+    // Lưu vào mock data / localStorage để Curator nhìn thấy ngay lập tức
     try {
+      const displayExpression =
+        targetType === "flashcard"
+          ? flashcard?.word || "Từ Flashcard"
+          : targetType === "quiz"
+          ? quizQuestion?.question || "Câu hỏi Quiz"
+          : learningUnit?.expression || videoTitle || "Video";
+
+      const displayMeaning =
+        targetType === "flashcard"
+          ? flashcard?.meaning || ""
+          : targetType === "quiz"
+          ? quizQuestion?.correctAnswer || ""
+          : learningUnit?.meaning || "";
+
       const newReport: SubtitleReport = {
         id: `rep-${Date.now()}`,
-        videoId: videoId || "srs-review",
-        videoTitle: videoTitle || flashcard?.word || quizQuestion?.title || "Báo cáo người học",
-        videoThumbnail: "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=400&auto=format&fit=crop&q=80",
-        videoDurationFormatted: "00:00",
-        videoTimestamp: currentTime || 0,
+        ticketCode: `#REP-${Math.floor(1000 + Math.random() * 9000)}`,
+        targetSurface: chosenTargetType,
+        errorCategoryCode: selectedReason,
+        targetDetail: feedbackText.trim() || reasonLabel,
+        sourceEntityId: flashcard?.id || quizQuestion?.id || learningUnit?.id || videoId,
+        videoId: videoId || "52000000-0000-0000-0000-000000000001",
+        videoTitle: videoTitle || "Video bài học",
+        videoThumbnail:
+          "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=60",
+        videoDurationFormatted: "05:00",
+        videoTimestamp: currentTime || 85,
         timestampFormatted: timestampStr || "00:00",
-        targetToken: flashcard?.word || learningUnit?.expression || quizQuestion?.question || "Nội dung",
-        originalSubtitleJp: flashcard?.sentenceJp || learningUnit?.expression || "",
-        originalSubtitleVn: flashcard?.sentenceVi || flashcard?.meaning || learningUnit?.meaning || "",
-        suggestedCorrectionVn: "",
-        reportedReason: feedbackText.trim() || currentOption?.label || "Báo cáo lỗi người học",
-        reportCategory: (selectedReason === "CutoffContext"
-          ? "timing_mismatch"
-          : selectedReason === "UnclearMeaning" || selectedReason === "WrongAnswerKey"
-          ? "mistranslation"
-          : "other") as any,
+        targetToken: displayExpression,
+        originalSubtitleJp: displayExpression,
+        originalSubtitleVn: displayMeaning,
+        suggestedCorrectionVn: feedbackText.trim() || reasonLabel,
+        reportedReason: feedbackText.trim() || reasonLabel,
+        reportCategory: selectedReason as any,
         priority: "medium",
         status: "pending",
         reporterName: "Học viên",
@@ -224,10 +237,11 @@ export function LearnerReportModal({
         upvotesCount: 1,
         createdAt: new Date().toISOString(),
       };
-      const all = loadReportsFromStorage();
-      saveReportsToStorage([newReport, ...all]);
-    } catch {
-      // Safe fallback
+
+      const existingReports = loadReportsFromStorage();
+      saveReportsToStorage([newReport, ...existingReports]);
+    } catch (saveErr) {
+      console.warn("Không thể lưu báo cáo vào bộ nhớ:", saveErr);
     }
 
     setTimeout(() => {
@@ -240,19 +254,31 @@ export function LearnerReportModal({
         setIsSubmitted(false);
         setFeedbackText("");
         onClose();
-      }, 1400);
-    }, 600);
+        onSubmitReport?.({
+          category: selectedReason,
+          targetType: chosenTargetType,
+          feedbackText,
+          reasonLabel,
+        });
+        onSubmitSuccess?.();
+      }, 1000);
+    }, 400);
   };
+
+  const modalTitle =
+    targetType === "flashcard"
+      ? "Báo cáo sự cố Thẻ Flashcard"
+      : targetType === "quiz"
+      ? "Báo cáo sự cố Câu hỏi Quiz"
+      : "Báo cáo sự cố Video & Phụ đề";
 
   return createPortal(
     <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-[99999] w-screen h-screen flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 select-none overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[90vh] bg-white dark:bg-[#121920] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150 my-auto"
+        className="w-full max-w-lg max-h-[92vh] flex flex-col bg-white dark:bg-[#121920] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -262,14 +288,8 @@ export function LearnerReportModal({
               <Flag className="w-4 h-4 fill-current" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
-                {targetType === "flashcard"
-                  ? "Báo cáo lỗi Thẻ Flashcard"
-                  : targetType === "quiz"
-                  ? "Báo cáo sự cố Câu hỏi Quiz"
-                  : targetType === "learning_unit"
-                  ? "Báo cáo Đơn vị Học tập"
-                  : "Báo cáo Nội dung Bài học"}
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                {modalTitle}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Góp ý giúp cải thiện chất lượng nội dung học tập
@@ -279,8 +299,7 @@ export function LearnerReportModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            title="Đóng (Esc)"
+            className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -288,59 +307,55 @@ export function LearnerReportModal({
 
         {/* Form Body */}
         {isSubmitted ? (
-          <div className="p-8 text-center flex flex-col items-center justify-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+          <div className="p-8 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                Gửi báo cáo thành công!
+              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                Cảm ơn bạn đã đóng góp!
               </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs">
-                Cảm ơn bạn đã phản hồi. Đội ngũ Curator sẽ kiểm định và điều chỉnh nội dung sớm nhất.
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
+                Nội dung phản ánh đã được chuyển đến ban kiểm định ngôn ngữ để rà soát.
               </p>
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 text-xs">
             {/* Scrollable Content Area */}
-            <div className="flex-1 overflow-y-auto px-5 py-3.5 space-y-3 text-xs scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
+            <div className="flex-1 overflow-y-auto p-5 space-y-3.5">
               {/* Target Context Summary Box */}
-              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#18232f] border border-slate-200/80 dark:border-slate-800 space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                  <span>Nội dung phản ánh</span>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span>NỘI DUNG PHẢN ÁNH</span>
                   {timestampStr && (
-                    <span className="font-mono text-slate-500 font-semibold">
-                      Mốc: {timestampStr}
+                    <span className="font-mono text-slate-600 dark:text-slate-300">
+                      MỐC: {timestampStr}
                     </span>
                   )}
                 </div>
+
                 {targetType === "flashcard" && flashcard ? (
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                  <div>
+                    <div className="flex items-baseline gap-2">
                       <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
                         {flashcard.word}
                       </span>
-                      {flashcard.reading && flashcard.reading !== flashcard.word && (
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                          [{flashcard.reading}]
+                      {flashcard.reading && (
+                        <span className="text-xs text-[#5B8267] dark:text-emerald-400">
+                          ({flashcard.reading})
                         </span>
                       )}
                     </div>
                     {flashcard.meaning && (
-                      <p className="text-slate-600 dark:text-slate-300 text-xs line-clamp-1 font-medium">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1 mt-0.5">
                         {flashcard.meaning}
-                      </p>
-                    )}
-                    {flashcard.sentenceJp && (
-                      <p className="text-slate-400 dark:text-slate-500 text-[10.5px] italic line-clamp-1 border-t border-slate-200/60 dark:border-slate-800/60 pt-1 mt-0.5">
-                        &ldquo;{flashcard.sentenceJp}&rdquo;
                       </p>
                     )}
                   </div>
                 ) : targetType === "quiz" && quizQuestion ? (
-                  <div className="space-y-0.5">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2">
+                  <div className="space-y-1">
+                    <span className="font-japanese font-medium text-slate-900 dark:text-white line-clamp-2">
                       {quizQuestion.question || quizQuestion.title}
                     </span>
                     {quizQuestion.correctAnswer && (

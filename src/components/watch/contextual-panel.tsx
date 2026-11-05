@@ -13,12 +13,14 @@ import {
   User,
   ChevronDown,
   Loader2,
+  Flag,
 } from "lucide-react";
 import { SubtitleItem, WatchTabType, WordToken } from "@/types/watch";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { LearnerReportModal } from "./learner-report-modal";
 
 interface LearnerCharacterSpeaker {
   id: string;
@@ -65,6 +67,12 @@ export function ContextualPanel({
   const [savedTokenIds, setSavedTokenIds] = useState<Set<string>>(new Set());
   const [savedItemMap, setSavedItemMap] = useState<Map<string, string>>(new Map()); // tokenId/meaningId -> srsItemId
   const [isSavingToken, setIsSavingToken] = useState<boolean>(false);
+ const [reportingUnit, setReportingUnit] = useState<{
+ id?: string;
+ expression?: string;
+ meaning?: string;
+ timestampStr?: string;
+ } | null>(null);
 
   // Tự động đồng bộ các từ vựng đã có trong Sổ tay SRS của người học
   useEffect(() => {
@@ -512,6 +520,31 @@ export function ContextualPanel({
                       </>
                     )}
                   </button>
+
+                  {/* Nút Báo cáo nội dung bài học */}
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const timeSec = activeSub?.timeInSeconds ?? 0;
+                        const hrs = Math.floor(timeSec / 3600);
+                        const mins = Math.floor((timeSec % 3600) / 60);
+                        const secs = Math.floor(timeSec % 60);
+                        const tStr = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+                        setReportingUnit({
+                          id: currentToken.id,
+                          expression: currentToken.kanji,
+                          meaning: currentToken.meaning,
+                          timestampStr: tStr,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                      title="Báo cáo sai sót về đơn vị học tập này"
+                    >
+                      <Flag className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Báo cáo nội dung bài học</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -575,13 +608,35 @@ export function ContextualPanel({
                           </div>
                         </div>
                         <div className="flex flex-col items-end gap-1 shrink-0">
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             {lu.collection}
                           </span>
-                          <span className="text-[9px] text-[#5B8267] font-semibold flex items-center gap-0.5 group-hover:underline">
-                            <span>Chi tiết</span>
-                            <span>→</span>
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const timeSec = activeSub?.timeInSeconds ?? 0;
+                                const hrs = Math.floor(timeSec / 3600);
+                                const mins = Math.floor((timeSec % 3600) / 60);
+                                const secs = Math.floor(timeSec % 60);
+                                const tStr = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+                                setReportingUnit({
+                                  id: lu.id,
+                                  expression: lu.expression,
+                                  meaning: lu.meaning,
+                                  timestampStr: tStr,
+                                });
+                              }}
+                              className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                              title="Báo cáo nội dung bài học"
+                            >
+                              <Flag className="w-3 h-3 text-rose-500" />
+                            </span>
+                            <span className="text-[9px] text-[#5B8267] font-semibold flex items-center gap-0.5 group-hover:underline">
+                              <span>Chi tiết</span>
+                              <span>→</span>
+                            </span>
+                          </div>
                         </div>
                       </button>
                     );
@@ -1107,6 +1162,21 @@ export function ContextualPanel({
           </div>
         )}
       </div>
+
+      {/* Pop-up Báo cáo nội dung bài học khi click vào Đơn vị học tập */}
+      {reportingUnit && (
+        <LearnerReportModal
+          isOpen={!!reportingUnit}
+          onClose={() => setReportingUnit(null)}
+          targetType="learning_unit"
+          timestampStr={reportingUnit.timestampStr}
+          learningUnit={{
+            id: reportingUnit.id,
+            expression: reportingUnit.expression,
+            meaning: reportingUnit.meaning,
+          }}
+        />
+      )}
     </aside>
   );
 }

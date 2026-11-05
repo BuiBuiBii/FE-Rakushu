@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Sparkles,
@@ -54,6 +55,12 @@ export function SegmentKuromojiEditorModal({
   onSave,
   onJumpToTime,
 }: SegmentKuromojiEditorModalProps) {
+  const [hasMounted, setHasMounted] = useState<boolean>(false);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
   // Input states
   const [text, setText] = useState(segment.text);
   const [subtitleText, setSubtitleText] = useState(segment.subtitle?.text || "");
@@ -201,9 +208,25 @@ export function SegmentKuromojiEditorModal({
     setLearningUnits(learningUnits.filter((u) => u.id !== id));
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in overflow-y-auto">
-      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-white dark:bg-[#151f28] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95">
+  if (!isOpen || !hasMounted) return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Chỉnh sửa Cụm Phát ngôn & Phân rã Kuromoji Tokenizer"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+    >
+      {/* Full screen backdrop: tràn viền 100% viewport */}
+      <div
+        onClick={onClose}
+        className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+      />
+
+      <div
+        className="relative z-10 w-full max-w-4xl max-h-[92vh] flex flex-col bg-white dark:bg-[#151f28] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* ── Modal Header ── */}
         <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#101720]">
           <div className="flex items-center gap-3">
@@ -605,6 +628,7 @@ export function SegmentKuromojiEditorModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

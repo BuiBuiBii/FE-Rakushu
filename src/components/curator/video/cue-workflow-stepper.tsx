@@ -286,7 +286,23 @@ export function CueWorkflowStepper({
   const [vietnameseMeaning, setVietnameseMeaning] = useState<string>(cue.vietnameseMeaning);
 
   // Step 4: Speaker / Character
-  const [speakerId, setSpeakerId] = useState<string | undefined>(cue.speakerId);
+  const validCharacters = useMemo(() => {
+    return (characters || []).filter((ch) => {
+      const name = (ch.name || "").trim().toLowerCase();
+      return name !== "chưa gán vai" && name !== "chưa gán" && name !== "unassigned";
+    });
+  }, [characters]);
+
+  const [speakerId, setSpeakerId] = useState<string | undefined>(() => {
+    const valid = (characters || []).filter((ch) => {
+      const name = (ch.name || "").trim().toLowerCase();
+      return name !== "chưa gán vai" && name !== "chưa gán" && name !== "unassigned";
+    });
+    if (cue.speakerId && valid.some((c) => c.id === cue.speakerId)) {
+      return cue.speakerId;
+    }
+    return valid[0]?.id;
+  });
   const [quickAddName, setQuickAddName] = useState<string>("");
   const [isQuickAddingChar, setIsQuickAddingChar] = useState<boolean>(false);
 
@@ -376,7 +392,11 @@ export function CueWorkflowStepper({
     setBunsetsuList(cue.bunsetsuList);
     setTranscriptItems(cue.transcriptItems || []);
     setVietnameseMeaning(cue.vietnameseMeaning);
-    setSpeakerId(cue.speakerId);
+    const initialSpeaker =
+      cue.speakerId && validCharacters.some((c) => c.id === cue.speakerId)
+        ? cue.speakerId
+        : validCharacters[0]?.id;
+    setSpeakerId(initialSpeaker);
 
     const initialLus = cue.learningUnits && cue.learningUnits.length > 0
       ? cue.learningUnits
@@ -386,7 +406,7 @@ export function CueWorkflowStepper({
     setLearningUnits(initialLus);
     setIsAddingLu(false);
     setCurrentStep("timestamp");
-  }, [cue.id]);
+  }, [cue.id, validCharacters]);
 
   // Current Step Index (0-based)
   const currentStepIndex = useMemo(
@@ -1845,7 +1865,7 @@ export function CueWorkflowStepper({
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {characters.map((ch) => {
+                {validCharacters.map((ch) => {
                   const isSelected = speakerId === ch.id;
 
                   return (
@@ -1901,8 +1921,9 @@ export function CueWorkflowStepper({
                 <button
                   type="button"
                   disabled={isProcessing}
-                  onClick={() => !isProcessing && setSpeakerId(undefined)}
-                  className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 ${
+                  style={{ display: "none" }}
+                  hidden={true}
+                  className={`hidden ${
                     isProcessing ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
                   } ${!speakerId
                     ? "bg-slate-200/60 dark:bg-slate-800 border-slate-400 shadow-xs"
