@@ -10,6 +10,7 @@ import {
   QuizAttemptDto,
   CreateQuizAttemptRequest,
   SubmitQuizAttemptRequest,
+  SrsItemDto,
 } from "@/types/srs-api";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
 import {
@@ -42,10 +43,25 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+function formatTimeSpan(timeSpan?: string | number | null): string {
+  if (!timeSpan) return "00:00";
+  const str = String(timeSpan).trim();
+  const parts = str.split(":");
+  if (parts.length >= 2) {
+    const mins = parts[0].padStart(2, "0");
+    const secs = parts[1].split(".")[0].padStart(2, "0");
+    return `${mins}:${secs}`;
+  }
+  return str;
+}
+
 /**
  * Chuyển đổi dữ liệu DTO từ Backend sang cấu trúc hiển thị SrsQuizQuestion của giao diện
  */
-function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[] {
+function mapQuizAttemptDtoToQuestions(
+  attempt: QuizAttemptDto,
+  userItemsMap?: Map<string, SrsItemDto>
+): SrsQuizQuestion[] {
   return attempt.questions.map((q, idx) => {
     // Trích xuất từ khóa nếu prompt chứa ngoặc 「...」 hoặc có dạng "Từ tiếng Nhật X có nghĩa..."
     const bracketMatch = q.prompt.match(/「([^」]+)」/);
@@ -54,21 +70,38 @@ function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[
       ? bracketMatch[1]
       : keywordMatch
       ? keywordMatch[1]
-      : (q as any).kanjiWord || q.prompt;
+      : (q as any).kanjiWord || "";
+
+    const matchedItem = userItemsMap
+      ? userItemsMap.get(q.itemId || (q as any).id || "") ||
+        (cleanWord ? userItemsMap.get(cleanWord) : undefined)
+      : undefined;
+
+    const videoCtx = matchedItem?.videoContexts?.[0];
+    const exampleJp = videoCtx?.originalSentence || (cleanWord ? `「${cleanWord}」` : "");
+    const exampleVi =
+      videoCtx?.translatedSentence ||
+      (matchedItem?.meaning ? matchedItem.meaning : (q.reading ? `Cách đọc: ${q.reading}` : ""));
+
+    const kanjiWord = matchedItem?.expression || cleanWord || q.prompt;
+    const reading = matchedItem?.reading || q.reading || "";
+    const videoTitle = videoCtx?.videoTitle || "Ngữ cảnh trắc nghiệm SRS";
+    const timestamp = videoCtx?.startTime ? formatTimeSpan(videoCtx.startTime) : "00:00";
 
     return {
       id: q.questionId || q.itemId || (q as any).id || `q-${idx}`,
       title: `Câu hỏi ${q.position || idx + 1}`,
       question: q.prompt,
       questionType: q.questionType,
-      kanjiWord: cleanWord,
-      reading: q.reading || "",
+      kanjiWord,
+      reading,
       originType: "saved_phrase",
       originContext: {
-        videoId: "immersion-video",
-        videoTitle: "Ngữ cảnh trắc nghiệm SRS",
-        timestamp: "00:00",
-        savedText: q.prompt,
+        videoId: videoCtx?.videoId || "immersion-video",
+        videoTitle,
+        timestamp,
+        savedText: exampleJp || q.prompt,
+        videoThumbnail: videoCtx?.thumbnailUrl,
       },
       options: (q.choices || []).map((c) => ({
         id: c.id,
@@ -80,8 +113,22 @@ function mapQuizAttemptDtoToQuestions(attempt: QuizAttemptDto): SrsQuizQuestion[
         correctExplanation: "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
         wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
         nativeProTip: "Học từ vựng trong ngữ cảnh câu giúp nhớ lâu hơn.",
-        usageExampleJp: q.prompt,
-        usageExampleVi: q.reading ? `Cách đọc: ${q.reading}` : "",
+        usageExampleJp: exampleJp,
+        usageExampleVi: exampleVi,
+      },
+      itemFlashcard: {
+        word: kanjiWord,
+        reading,
+        romaji: "",
+        meaning: matchedItem?.meaning || "",
+        partOfSpeech: "Cụm từ / Điểm ngữ pháp trọng tâm",
+        jlptLevel: "N3",
+        tags: ["Hội thoại", "Video trích dẫn"],
+        exampleSentenceJp: exampleJp,
+        exampleSentenceVi: exampleVi,
+        videoTitle,
+        timestamp,
+        videoThumbnail: videoCtx?.thumbnailUrl,
       },
       sm2State: {
         repetitions: 1,
@@ -444,21 +491,24 @@ function SrsQuizContent() {
           ? bracketMatch[1]
           : keywordMatch
           ? keywordMatch[1]
-          : q.kanjiWord || q.prompt;
+          : q.kanjiWord || "";
+
+        const exampleJp = cleanWord ? `「${cleanWord}」` : "";
+        const exampleVi = q.reading ? `Cách đọc: ${q.reading}` : "";
 
         return {
           id: q.questionId || q.id || `q-${idx}`,
           title: `Câu hỏi ${q.position || idx + 1}`,
           question: q.prompt,
           questionType: q.questionTypeCode || q.questionType || "MULTIPLE_CHOICE",
-          kanjiWord: cleanWord,
+          kanjiWord: cleanWord || q.prompt,
           reading: q.reading || "",
           originType: "saved_phrase",
           originContext: {
             videoId: "immersion-video",
             videoTitle: "Ngữ cảnh trắc nghiệm SRS",
             timestamp: "00:00",
-            savedText: q.prompt,
+            savedText: exampleJp || q.prompt,
           },
           options: (q.choices || []).map((c: any) => ({
             id: c.id,
@@ -470,8 +520,21 @@ function SrsQuizContent() {
             correctExplanation: q.explanation || "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
             wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
             nativeProTip: "Học từ vựng trong ngữ cảnh câu giúp nhớ lâu hơn.",
-            usageExampleJp: q.prompt,
-            usageExampleVi: q.reading ? `Cách đọc: ${q.reading}` : "",
+            usageExampleJp: exampleJp,
+            usageExampleVi: exampleVi,
+          },
+          itemFlashcard: {
+            word: cleanWord || "Từ vựng",
+            reading: q.reading || "",
+            romaji: "",
+            meaning: "",
+            partOfSpeech: "Cụm từ / Điểm ngữ pháp trọng tâm",
+            jlptLevel: "N3",
+            tags: ["Hội thoại", "Video trích dẫn"],
+            exampleSentenceJp: exampleJp,
+            exampleSentenceVi: exampleVi,
+            videoTitle: "Ngữ cảnh trắc nghiệm SRS",
+            timestamp: "00:00",
           },
           sm2State: {
             repetitions: 1,
@@ -693,7 +756,21 @@ function SrsQuizContent() {
         }
       }
 
-      const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt);
+      let userItemsMap: Map<string, SrsItemDto> | undefined = undefined;
+      try {
+        const userItems = await srsApi.getItems({ pageSize: 50 });
+        if (Array.isArray(userItems)) {
+          userItemsMap = new Map();
+          userItems.forEach((it) => {
+            if (it.id) userItemsMap!.set(it.id, it);
+            if (it.expression) userItemsMap!.set(it.expression, it);
+          });
+        }
+      } catch (loadItemsErr) {
+        console.warn("Không thể tải srsApi.getItems() cho Quiz:", loadItemsErr);
+      }
+
+      const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt, userItemsMap);
 
       // Phòng vệ: Nếu Backend tạo ra bài thi rỗng (0 câu hỏi), tự động hủy ngay lập tức để không bị khóa 409
       if (mappedQuestions.length === 0) {
@@ -1057,9 +1134,11 @@ function SrsQuizContent() {
               wrongExplanation: isCorrect
                 ? ""
                 : `Bạn đã chọn đáp án ${r.selectedOptionId || finalAnswers[idx]}, nhưng đáp án chính xác là ${r.correctOptionId || q.correctOptionId}.`,
-              nativeProTip: "Hãy luyện tập thêm trong trắc nghiệm và flashcard nhé!",
-              usageExampleJp: q.question,
-              usageExampleVi: q.reading || "",
+              nativeProTip: isCorrect
+                ? "Tuyệt vời! Bạn đã nắm vững cách dùng của từ này trong ngữ cảnh."
+                : "Hãy ôn lại ví dụ câu thoại và luyện nghe phát âm để khắc sâu trí nhớ nhé!",
+              usageExampleJp: q.adaptiveFeedback?.usageExampleJp || (q.kanjiWord ? `「${q.kanjiWord}」` : ""),
+              usageExampleVi: q.adaptiveFeedback?.usageExampleVi || (q.reading ? `Cách đọc: ${q.reading}` : ""),
             },
           },
           userSelectedId: r.selectedOptionId || finalAnswers[idx],
@@ -1258,9 +1337,11 @@ function SrsQuizContent() {
                     correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
                     correctExplanation: r.feedback || r.explanation || (isCorrect ? "Bạn đã ghi nhớ rất tốt!" : `Đáp án đúng là ${r.correctOptionId || q.correctOptionId}.`),
                     wrongExplanation: isCorrect ? "" : `Đáp án chính xác là ${r.correctOptionId || q.correctOptionId}.`,
-                    nativeProTip: "Hãy luyện tập thêm trong trắc nghiệm và flashcard nhé!",
-                    usageExampleJp: q.question,
-                    usageExampleVi: q.reading || "",
+                    nativeProTip: isCorrect
+                      ? "Tuyệt vời! Bạn đã nắm vững cách dùng của từ này trong ngữ cảnh."
+                      : "Hãy ôn lại ví dụ câu thoại và luyện nghe phát âm để khắc sâu trí nhớ nhé!",
+                    usageExampleJp: q.adaptiveFeedback?.usageExampleJp || (q.kanjiWord ? `「${q.kanjiWord}」` : ""),
+                    usageExampleVi: q.adaptiveFeedback?.usageExampleVi || (q.reading ? `Cách đọc: ${q.reading}` : ""),
                   },
                 },
                 userSelectedId: r.selectedOptionId || finalAnswers[idx],
