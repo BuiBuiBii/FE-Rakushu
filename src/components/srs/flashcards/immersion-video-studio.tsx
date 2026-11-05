@@ -10,7 +10,6 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Maximize2,
   Film,
   Flag,
 } from "lucide-react";
@@ -1037,19 +1036,6 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               ) : (
                 <Volume2 className="w-4 h-4" />
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (videoRef.current && videoRef.current.requestFullscreen) {
-                  videoRef.current.requestFullscreen().catch(() => {});
-                }
-              }}
-              className="p-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              title="Toàn màn hình"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
