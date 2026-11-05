@@ -256,7 +256,7 @@ export function LearnerReportModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151f28] shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
               <Flag className="w-4 h-4 fill-current" />
@@ -302,129 +302,132 @@ export function LearnerReportModal({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
-            {/* Target Context Summary Box */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#18232f] border border-slate-200/80 dark:border-slate-800 space-y-1.5">
-              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                <span>Nội dung phản ánh</span>
-                {timestampStr && (
-                  <span className="font-mono text-slate-500 font-semibold">
-                    Mốc: {timestampStr}
-                  </span>
-                )}
-              </div>
-              {targetType === "flashcard" && flashcard ? (
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
-                      {flashcard.word}
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
+            {/* Scrollable Content Area */}
+            <div className="flex-1 overflow-y-auto px-5 py-3.5 space-y-3 text-xs scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
+              {/* Target Context Summary Box */}
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#18232f] border border-slate-200/80 dark:border-slate-800 space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                  <span>Nội dung phản ánh</span>
+                  {timestampStr && (
+                    <span className="font-mono text-slate-500 font-semibold">
+                      Mốc: {timestampStr}
                     </span>
-                    {flashcard.reading && flashcard.reading !== flashcard.word && (
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        [{flashcard.reading}]
+                  )}
+                </div>
+                {targetType === "flashcard" && flashcard ? (
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
+                        {flashcard.word}
+                      </span>
+                      {flashcard.reading && flashcard.reading !== flashcard.word && (
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          [{flashcard.reading}]
+                        </span>
+                      )}
+                    </div>
+                    {flashcard.meaning && (
+                      <p className="text-slate-600 dark:text-slate-300 text-xs line-clamp-1 font-medium">
+                        {flashcard.meaning}
+                      </p>
+                    )}
+                    {flashcard.sentenceJp && (
+                      <p className="text-slate-400 dark:text-slate-500 text-[10.5px] italic line-clamp-1 border-t border-slate-200/60 dark:border-slate-800/60 pt-1 mt-0.5">
+                        &ldquo;{flashcard.sentenceJp}&rdquo;
+                      </p>
+                    )}
+                  </div>
+                ) : targetType === "quiz" && quizQuestion ? (
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2">
+                      {quizQuestion.question || quizQuestion.title}
+                    </span>
+                    {quizQuestion.correctAnswer && (
+                      <span className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-medium block">
+                        Đáp án đúng: {quizQuestion.correctAnswer}
                       </span>
                     )}
                   </div>
-                  {flashcard.meaning && (
-                    <p className="text-slate-600 dark:text-slate-300 text-xs line-clamp-1 font-medium">
-                      {flashcard.meaning}
-                    </p>
-                  )}
-                  {flashcard.sentenceJp && (
-                    <p className="text-slate-400 dark:text-slate-500 text-[10.5px] italic line-clamp-1 border-t border-slate-200/60 dark:border-slate-800/60 pt-1 mt-0.5">
-                      &ldquo;{flashcard.sentenceJp}&rdquo;
-                    </p>
-                  )}
-                </div>
-              ) : targetType === "quiz" && quizQuestion ? (
-                <div className="space-y-1">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2">
-                    {quizQuestion.question || quizQuestion.title}
-                  </span>
-                  {quizQuestion.correctAnswer && (
-                    <span className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-medium block">
-                      Đáp án đúng: {quizQuestion.correctAnswer}
+                ) : targetType === "learning_unit" && learningUnit ? (
+                  <div>
+                    <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
+                      {learningUnit.expression}
                     </span>
-                  )}
-                </div>
-              ) : targetType === "learning_unit" && learningUnit ? (
-                <div>
-                  <span className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
-                    {learningUnit.expression}
-                  </span>
-                  {learningUnit.meaning && (
-                    <span className="text-slate-500 dark:text-slate-400 ml-2">
-                      · {learningUnit.meaning}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <div className="font-medium text-slate-800 dark:text-slate-200 line-clamp-1">
-                  {videoTitle || "Video bài học hiện tại"}
-                </div>
-              )}
-            </div>
+                    {learningUnit.meaning && (
+                      <span className="text-slate-500 dark:text-slate-400 ml-2">
+                        · {learningUnit.meaning}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="font-medium text-slate-800 dark:text-slate-200 line-clamp-1">
+                    {videoTitle || "Video bài học hiện tại"}
+                  </div>
+                )}
+              </div>
 
-            {/* Select Reason */}
-            <div className="space-y-2">
-              <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
-                Chọn loại vấn đề:
-              </label>
+              {/* Select Reason */}
               <div className="space-y-1.5">
-                {reasonList.map((r) => {
-                  const isSelected = selectedReason === r.id;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setSelectedReason(r.id)}
-                      className={cn(
-                        "w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-medium transition-all flex items-center justify-between cursor-pointer",
-                        isSelected
-                          ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/40 font-semibold shadow-2xs"
-                          : "bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800/60 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-                      )}
-                    >
-                      <span>{r.label}</span>
-                      {isSelected && <div className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />}
-                    </button>
-                  );
-                })}
+                <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
+                  Chọn loại vấn đề:
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {reasonList.map((r) => {
+                    const isSelected = selectedReason === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setSelectedReason(r.id)}
+                        className={cn(
+                          "w-full text-left px-3 py-2 rounded-xl border text-[11.5px] font-medium transition-all flex items-center justify-between gap-1.5 cursor-pointer",
+                          isSelected
+                            ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/40 font-semibold shadow-2xs"
+                            : "bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800/60 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                        )}
+                      >
+                        <span className="truncate">{r.label}</span>
+                        {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Description / Suggested Correction */}
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
+                  Chi tiết phản ánh / Đề xuất sửa đổi (tùy chọn):
+                </label>
+                <textarea
+                  rows={2}
+                  value={feedbackText}
+                  onChange={(e) => setFeedbackText(e.target.value)}
+                  placeholder="Mô tả cụ thể vấn đề hoặc gợi ý bản dịch / cách giải thích đúng hơn..."
+                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 resize-none leading-relaxed"
+                  maxLength={500}
+                />
+                <div className="text-[10px] text-slate-400 text-right">
+                  {feedbackText.length}/500 ký tự
+                </div>
               </div>
             </div>
 
-            {/* Description / Suggested Correction */}
-            <div className="space-y-1.5">
-              <label className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
-                Chi tiết phản ánh / Đề xuất sửa đổi (tùy chọn):
-              </label>
-              <textarea
-                rows={3}
-                value={feedbackText}
-                onChange={(e) => setFeedbackText(e.target.value)}
-                placeholder="Mô tả cụ thể vấn đề hoặc gợi ý bản dịch / cách giải thích đúng hơn..."
-                className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 resize-none leading-relaxed"
-                maxLength={500}
-              />
-              <div className="text-[10px] text-slate-400 text-right">
-                {feedbackText.length}/500 ký tự
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            {/* Sticky Action Footer */}
+            <div className="shrink-0 px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-[#151f28]/95 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+                className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-all cursor-pointer disabled:opacity-60 active:scale-95"
               >
                 <span>{isSubmitting ? "Đang gửi..." : "Gửi báo cáo"}</span>
               </button>

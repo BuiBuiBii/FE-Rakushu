@@ -2224,23 +2224,28 @@ function SrsQuizContent() {
 
             <div className="space-y-1.5">
               <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                Xác nhận nộp bài thi
+                Hoàn tất bài kiểm tra!
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                Bạn đã hoàn thành đầy đủ{" "}
+                Tuyệt vời! Bạn đã trả lời đủ{" "}
                 <strong className="text-[#5B8267] font-bold">
                   {questions.length}/{questions.length}
                 </strong>{" "}
-                câu hỏi. Bạn có chắc chắn muốn nộp bài để hệ thống chấm điểm và ghi nhận tiến độ SRS không?
+                câu hỏi. Bạn có muốn nộp bài để xem ngay kết quả không?
               </p>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1">
-              <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Cập nhật sau khi nộp:</span>
+            <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-xs text-left space-y-1.5">
+              <div className="font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 text-xs">
+                <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0" />
+                <span>Sau khi nộp bài:</span>
               </div>
-              <p>• Hệ thống sẽ tự động cập nhật độ nhớ và dãn cách ngày ôn theo thuật toán SM-2.</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                • Hệ thống sẽ chấm điểm và tự động cập nhật lịch ôn tập từ vựng cho bạn.
+              </p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                • Những câu làm sai sẽ được ưu tiên xếp lịch để bạn ôn lại sớm nhất.
+              </p>
             </div>
 
             <div className="flex items-center justify-center gap-2.5 pt-1">
@@ -2249,7 +2254,7 @@ function SrsQuizContent() {
                 onClick={() => setShowConfirmSubmitModal(false)}
                 className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
               >
-                Kiểm tra lại
+                Xem lại bài
               </button>
               <button
                 type="button"
@@ -2266,7 +2271,7 @@ function SrsQuizContent() {
                     <span>Đang nộp...</span>
                   </>
                 ) : (
-                  <span>Xác nhận nộp</span>
+                  <span>Nộp bài ngay</span>
                 )}
               </button>
             </div>
