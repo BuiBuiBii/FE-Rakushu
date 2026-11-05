@@ -370,13 +370,13 @@ export default function CategoryDetailPage() {
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shrink-0 border shadow-xs"
+            className="hidden"
             style={{
               backgroundColor: `${badgeColor}18`,
               borderColor: `${badgeColor}40`,
             }}
           >
-            {icon}
+            {/* icon removed */}
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -402,7 +402,7 @@ export default function CategoryDetailPage() {
               >
                 {status === "active" ? "Hoạt động" : "Bản nháp"}
               </span>
-              {hasUnsavedChanges && (
+              {false && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
                   Có thay đổi chưa lưu
@@ -552,7 +552,7 @@ export default function CategoryDetailPage() {
             </div>
 
             {/* Colors & Icons Presets */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div className="grid grid-cols-1 gap-4 pt-1">
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Màu sắc nhận diện (Brand Accent)
@@ -580,7 +580,7 @@ export default function CategoryDetailPage() {
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Biểu tượng Icon
+                  {null}</label></div><div className="hidden"><label>
                 </label>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {ICON_PRESETS.map((emoji) => (
@@ -605,7 +605,7 @@ export default function CategoryDetailPage() {
             </div>
 
             {/* Linguistic Domain */}
-            <div className="space-y-2 pt-1">
+            <div className="hidden">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Miền ngôn ngữ &amp; Phong cách hội thoại
               </label>
@@ -663,13 +663,13 @@ export default function CategoryDetailPage() {
             <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#10171e] space-y-3">
               <div className="flex items-center gap-3">
                 <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl border shadow-xs"
+                  className="hidden"
                   style={{
                     backgroundColor: `${badgeColor}18`,
                     borderColor: `${badgeColor}40`,
                   }}
                 >
-                  {icon}
+                  {/* icon removed */}
                 </div>
                 <div>
                   <div className="font-japanese font-black text-lg text-slate-900 dark:text-white leading-tight">

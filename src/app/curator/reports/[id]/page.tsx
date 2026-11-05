@@ -23,6 +23,7 @@ import {
   Clock,
   Sparkles,
   Tag,
+  RefreshCw,
 } from "lucide-react";
 import {
   getReportById,
@@ -256,7 +257,7 @@ export default function ReportDetailPage() {
       newStatus === "pending"
         ? "Mới"
         : newStatus === "in_review"
-        ? "Đang xem xét"
+        ? "Đã duyệt (Đang xử lý)"
         : newStatus === "accepted"
         ? "Đã xử lý"
         : "Bác bỏ";
@@ -276,6 +277,47 @@ export default function ReportDetailPage() {
     setReport(updated);
     updateReportInStorage(updated);
     showToast(`Đã chuyển trạng thái ticket sang: ${statusLabel}`);
+  };
+
+  // Nút: "Duyệt báo cáo" (chuyển sang Đã duyệt / in_review trước khi mở nút Đánh dấu đã xử lý)
+  const handleApproveReport = () => {
+    if (!report) return;
+    const updated: SubtitleReport = {
+      ...report,
+      status: "in_review",
+      curatorNotes: curatorNotes.trim() || report.curatorNotes,
+      historyTimeline: [
+        ...(report.historyTimeline || []),
+        {
+          id: `h-${Date.now()}`,
+          timeFormatted: "Vừa xong",
+          actionText: "Curator đã duyệt báo cáo và tiếp nhận xử lý",
+        },
+      ],
+    };
+    setReport(updated);
+    updateReportInStorage(updated);
+    showToast("✓ Đã duyệt báo cáo thành công! Bây giờ bạn có thể chỉnh sửa nội dung và đánh dấu đã xử lý.");
+  };
+
+  // Nút: "Mở lại xem xét"
+  const handleReopen = () => {
+    if (!report) return;
+    const updated: SubtitleReport = {
+      ...report,
+      status: "in_review",
+      historyTimeline: [
+        ...(report.historyTimeline || []),
+        {
+          id: `h-${Date.now()}`,
+          timeFormatted: "Vừa xong",
+          actionText: "Curator mở lại báo cáo để tiếp tục xem xét",
+        },
+      ],
+    };
+    setReport(updated);
+    updateReportInStorage(updated);
+    showToast("Đã mở lại báo cáo sang trạng thái Đang xem xét.");
   };
 
   // Nút chính: "Đánh dấu đã xử lý"
@@ -906,9 +948,71 @@ export default function ReportDetailPage() {
                 </p>
               </div>
 
-              {/* 2 NÚT [ ĐÁNH DẤU ĐÃ XỬ LÝ ] VÀ [ BÁC BỎ BÁO CÁO ] */}
+              {/* QUY TRÌNH XỬ LÝ: DUYỆT BÁO CÁO -> ĐÁNH DẤU ĐÃ XỬ LÝ */}
               <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                {/* Nút chính */}
+                {/* 1. Khi báo cáo mới (Chờ duyệt): Hiển thị nút Duyệt báo cáo trước */}
+                {report.status === "pending" && (
+                  <div className="space-y-2">
+                    <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                      <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                      <span>Báo cáo mới từ học viên. Vui lòng bấm <strong>Duyệt báo cáo</strong> để tiếp nhận và mở quyền đánh dấu đã xử lý.</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleApproveReport}
+                      className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#5B8267] via-[#4e7258] to-[#3f5d47] hover:from-[#4e7258] hover:to-[#354f3c] text-white text-xs font-bold transition-all cursor-pointer shadow-sm hover:shadow flex items-center justify-center gap-2"
+                    >
+                      <ShieldCheck className="w-4 h-4 stroke-[2.2]" />
+                      <span>Duyệt báo cáo</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* 2. Khi báo cáo đã duyệt (Đang xử lý): Hiển thị thông báo & nút Đánh dấu đã xử lý */}
+                {report.status === "in_review" && (
+                  <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 text-[11px] text-blue-800 dark:text-blue-300 flex items-start gap-2 mb-1">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+                    <span>Đã duyệt báo cáo. Bạn hãy chỉnh sửa nội dung bài học rồi bấm <strong>Đánh dấu đã xử lý</strong>.</span>
+                  </div>
+                )}
+
+                {/* 3. Khi báo cáo đã hoàn tất hoặc đã bác bỏ */}
+                {report.status === "accepted" && (
+                  <div className="space-y-2">
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 font-semibold">
+                      <Check className="w-4 h-4 text-emerald-600" />
+                      <span>Báo cáo này đã được xử lý hoàn tất</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleReopen}
+                      className="w-full py-2 px-3 text-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Mở lại để xem xét</span>
+                    </button>
+                  </div>
+                )}
+
+                {report.status === "rejected" && (
+                  <div className="space-y-2">
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2 font-semibold">
+                      <Ban className="w-4 h-4 text-rose-600" />
+                      <span>Báo cáo này đã bị bác bỏ</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleReopen}
+                      className="w-full py-2 px-3 text-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Mở lại để xem xét</span>
+                    </button>
+                  </div>
+                )}
+
+                {report.status === "in_review" && (
                 <button
                   type="button"
                   onClick={handleResolve}
@@ -918,8 +1022,10 @@ export default function ReportDetailPage() {
                   <span>Đánh dấu đã xử lý</span>
                 </button>
 
+                )}
+
                 {/* Nút phụ */}
-                {!isRejectConfirming ? (
+                {(report.status === "pending" || report.status === "in_review") && !isRejectConfirming && (
                   <button
                     type="button"
                     onClick={() => setIsRejectConfirming(true)}
@@ -928,7 +1034,9 @@ export default function ReportDetailPage() {
                     <Ban className="w-3.5 h-3.5" />
                     <span>Bác bỏ báo cáo</span>
                   </button>
-                ) : (
+                )}
+
+                {(report.status === "pending" || report.status === "in_review") && isRejectConfirming && (
                   <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/30 space-y-2.5 animate-in fade-in">
                     <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -1004,10 +1112,10 @@ export default function ReportDetailPage() {
                       {report.status === "accepted"
                         ? "Đã xử lý"
                         : report.status === "in_review"
-                        ? "Đang xem xét"
+                        ? "Đã duyệt (Đang xử lý)"
                         : report.status === "rejected"
                         ? "Đã bác bỏ"
-                        : "Mới"}
+                        : "Mới (Chờ duyệt)"}
                     </span>
                   </span>
                 </div>
