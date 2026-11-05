@@ -593,11 +593,12 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     setIsPlaying(false);
     setShowGrammarTip(false);
     setProgressPercent(0);
-    setCurrentSec(clipStartSec);
+    const initialStart = card.videoClips?.[0]?.startTimeSeconds ?? card.startTimeSeconds ?? 0;
+    setCurrentSec(initialStart);
     setSelectedClipIndex(0);
     setVideoLoadFailed(false);
     setActiveTokenIndex(-1);
-  }, [card.id, clipStartSec]);
+  }, [card.id]);
 
   // Đồng bộ tốc độ phát và âm lượng với thẻ <video> thật
   useEffect(() => {
@@ -616,6 +617,16 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
       try {
         vid.currentTime = clipStartSec;
       } catch {}
+    } else {
+      const handleMetadata = () => {
+        try {
+          vid.currentTime = clipStartSec;
+        } catch {}
+      };
+      vid.addEventListener("loadedmetadata", handleMetadata, { once: true });
+      return () => {
+        vid.removeEventListener("loadedmetadata", handleMetadata);
+      };
     }
   }, [activeClip.id, clipStartSec, hasRealVideo]);
 
@@ -690,6 +701,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
 
   // Switch clip handler
   const handleSelectClip = (index: number) => {
+    if (index === selectedClipIndex) return;
     setSelectedClipIndex(index);
     setIsPlaying(false);
     setProgressPercent(0);
@@ -697,6 +709,12 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
     setCurrentSec(targetStart);
     setVideoLoadFailed(false);
     setActiveTokenIndex(-1);
+    if (videoRef.current) {
+      try {
+        videoRef.current.pause();
+        videoRef.current.currentTime = targetStart;
+      } catch {}
+    }
   };
 
   const handlePrevClip = () => {
