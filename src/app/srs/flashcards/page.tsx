@@ -21,6 +21,8 @@ import {
   RefreshCw,
   Sparkles,
   X,
+  AlertCircle,
+  ArrowRight,
 } from "lucide-react";
 import { FlashcardDeckSidebar } from "@/components/srs/flashcards/flashcard-deck-sidebar";
 import { ImmersionVideoStudio } from "@/components/srs/flashcards/immersion-video-studio";
@@ -952,18 +954,8 @@ function SrsFlashcardsContent() {
     ]
   );
 
-  // Kiểm tra 100% thẻ trong phiên phải được đánh giá đủ trước khi mở modal nộp (FLASHCARD_SESSION.INCOMPLETE_RATINGS)
+  // Mở modal hoàn tất hoặc modal thông báo chưa học xong
   const handleRequestOpenSubmitModal = () => {
-    const unratedIdx = deck.findIndex((c) => !cardRatings[c.id]);
-    if (unratedIdx !== -1) {
-      const unratedCard = deck[unratedIdx];
-      recordCurrentCardElapsed(currentCard?.id);
-      setSelectedCardId(unratedCard.id);
-      toast.error(
-        `Còn ${deck.length - completedCount}/${deck.length} thẻ chưa đánh giá (FLASHCARD_SESSION.INCOMPLETE_RATINGS). Đã chuyển tới thẻ "${unratedCard.word}" để bạn đánh giá đủ Quên / Khó / Dễ!`
-      );
-      return;
-    }
     setShowSubmitModal(true);
   };
 
@@ -974,11 +966,8 @@ function SrsFlashcardsContent() {
     const unratedIdx = deck.findIndex((c) => !cardRatings[c.id]);
     if (unratedIdx !== -1) {
       const unratedCard = deck[unratedIdx];
-      setShowSubmitModal(false);
       setSelectedCardId(unratedCard.id);
-      toast.error(
-        `Tất cả các thẻ trong phiên bắt buộc phải được đánh giá đủ (FLASHCARD_SESSION.INCOMPLETE_RATINGS). Vui lòng đánh giá thẻ "${unratedCard.word}"!`
-      );
+      setShowSubmitModal(true);
       return;
     }
 
@@ -1044,8 +1033,7 @@ function SrsFlashcardsContent() {
         }
         toast.error(getApiErrorMessage(err));
       } else if (errCode === "FLASHCARD_SESSION.INCOMPLETE_RATINGS") {
-        setShowSubmitModal(false);
-        toast.error(getApiErrorMessage(err));
+        setShowSubmitModal(true);
       } else {
         toast.error(
           getApiErrorMessage(
@@ -1372,61 +1360,151 @@ function SrsFlashcardsContent() {
                 <X className="w-4 h-4" />
               </button>
 
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-md shadow-[#5B8267]/20">
-                <Sparkles className="w-7 h-7" />
-              </div>
+              {completedCount === deck.length ? (
+                // ── TRẠNG THÁI 1: ĐÃ ĐÁNH GIÁ ĐỦ 100% THẺ ──
+                <>
+                  <div className="w-14 h-14 mx-auto rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-md shadow-[#5B8267]/20">
+                    <Sparkles className="w-7 h-7" />
+                  </div>
 
-              <div className="space-y-1.5">
-                <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                  Hoàn thành phiên ôn tập!
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Bạn đã xem và đánh giá xong toàn bộ{" "}
-                  <strong className="text-[#5B8267] font-bold">
-                    {completedCount}/{deck.length}
-                  </strong>{" "}
-                  từ vựng trong phiên này.
-                </p>
-              </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                      Hoàn thành phiên ôn tập!
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Bạn đã xem và đánh giá xong toàn bộ{" "}
+                      <strong className="text-[#5B8267] font-bold">
+                        {completedCount}/{deck.length}
+                      </strong>{" "}
+                      từ vựng trong phiên này.
+                    </p>
+                  </div>
 
-              <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-xs text-left space-y-1.5">
-                <div className="font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 text-xs">
-                  <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0" />
-                  <span>Cách hệ thống lên lịch ôn cho bạn:</span>
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  • <strong>Từ nhớ tốt (Dễ):</strong> Sẽ được giãn cách và nhắc lại sau nhiều ngày nữa.
-                </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  • <strong>Từ chưa vững (Quên / Khó):</strong> Sẽ được xếp lịch ưu tiên ôn lại sớm hơn để nhớ sâu.
-                </p>
-              </div>
+                  <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-xs text-left space-y-1.5">
+                    <div className="font-bold text-[#5B8267] dark:text-emerald-400 flex items-center gap-1.5 text-xs">
+                      <CheckCircle2 className="w-4 h-4 text-[#5B8267] shrink-0" />
+                      <span>Cách hệ thống lên lịch ôn cho bạn:</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      • <strong>Từ nhớ tốt (Dễ):</strong> Sẽ được giãn cách và nhắc lại sau nhiều ngày nữa.
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      • <strong>Từ chưa vững (Quên / Khó):</strong> Sẽ được xếp lịch ưu tiên ôn lại sớm hơn để nhớ sâu.
+                    </p>
+                  </div>
 
-              <div className="flex items-center justify-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={isSubmittingSession}
-                  onClick={() => setShowSubmitModal(false)}
-                  className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
-                >
-                  Xem lại thẻ
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmitFlashcardSession}
-                  disabled={isSubmittingSession}
-                  className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-                >
-                  {isSubmittingSession ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <span>Lưu & Hoàn tất</span>
-                  )}
-                </button>
-              </div>
+                  <div className="flex items-center justify-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isSubmittingSession}
+                      onClick={() => setShowSubmitModal(false)}
+                      className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Xem lại thẻ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSubmitFlashcardSession}
+                      disabled={isSubmittingSession}
+                      className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+                    >
+                      {isSubmittingSession ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Đang lưu...</span>
+                        </>
+                      ) : (
+                        <span>Lưu & Hoàn tất</span>
+                      )}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                // ── TRẠNG THÁI 2: CHƯA HOÀN TẤT ĐỦ TẤT CẢ THẺ ──
+                <>
+                  <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-md shadow-amber-500/15">
+                    <AlertCircle className="w-7 h-7" />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                      Chưa hoàn tất phiên học
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Bạn mới tự đánh giá{" "}
+                      <strong className="text-amber-600 dark:text-amber-400 font-bold">
+                        {completedCount}/{deck.length}
+                      </strong>{" "}
+                      thẻ từ vựng (còn{" "}
+                      <strong className="text-slate-800 dark:text-slate-100 font-bold">
+                        {deck.length - completedCount}
+                      </strong>{" "}
+                      thẻ chưa học).
+                    </p>
+                  </div>
+
+                  {/* Thanh tiến độ trực quan */}
+                  <div className="space-y-1.5 px-1 text-left">
+                    <div className="flex justify-between items-center text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <span>Tiến độ hoàn thành:</span>
+                      <span className="font-bold text-amber-600 dark:text-amber-400">
+                        {Math.round((completedCount / deck.length) * 100)}%
+                      </span>
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700">
+                      <div
+                        className="h-full bg-amber-500 rounded-full transition-all duration-300"
+                        style={{ width: `${Math.max(4, (completedCount / deck.length) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Hộp thông tin hướng dẫn */}
+                  <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-xs text-left space-y-1.5">
+                    <div className="font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5 text-xs">
+                      <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>Quy định nộp phiên học:</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Để hệ thống ghi nhận kết quả và tính chu kỳ lặp lại cho từng từ vựng theo thuật toán SM-2, bạn vui lòng hoàn thành tự đánh giá (Quên / Khó / Dễ) cho tất cả các thẻ còn lại nhé.
+                    </p>
+                    {(() => {
+                      const unratedCard = deck.find((c) => !cardRatings[c.id]);
+                      if (!unratedCard) return null;
+                      return (
+                        <p className="text-[11px] text-amber-800 dark:text-amber-300 font-semibold pt-0.5">
+                          👉 Thẻ chưa học tiếp theo: <strong>&ldquo;{unratedCard.word}&rdquo;</strong>
+                        </p>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="flex items-center justify-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowSubmitModal(false)}
+                      className="w-1/3 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Đóng
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const unratedCard = deck.find((c) => !cardRatings[c.id]);
+                        if (unratedCard) {
+                          recordCurrentCardElapsed(currentCard?.id);
+                          setSelectedCardId(unratedCard.id);
+                        }
+                        setShowSubmitModal(false);
+                      }}
+                      className="w-2/3 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+                    >
+                      <span>Tiếp tục học ngay</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>,
           document.body
