@@ -2572,7 +2572,7 @@ export default function SrsUnifiedHubPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-3.5 p-4 sm:p-5 animate-in zoom-in-95 duration-200 my-auto"
+            className="relative w-full max-w-4xl lg:max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-3.5 p-4 sm:p-6 animate-in zoom-in-95 duration-200 my-auto"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -2625,7 +2625,7 @@ export default function SrsUnifiedHubPage() {
                   targetWord: previewWord.word,
                 }}
                 targetWord={previewWord.word}
-                autoPlay={true}
+                autoPlay={false}
               />
 
               {/* Nút quay lại video trước (Bên trái - Đúng vị trí khoanh tròn) */}

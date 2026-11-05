@@ -8,7 +8,6 @@ import {
   Volume2,
   VolumeX,
   Clock,
-  Bookmark,
 } from "lucide-react";
 import { QuizOriginContext, VideoContextClip } from "@/types/srs";
 
@@ -30,7 +29,7 @@ export function EmbeddedVideoClip({
   context,
   clip,
   targetWord,
-  autoPlay = true,
+  autoPlay = false,
 }: EmbeddedVideoClipProps) {
   // Resolve clip data from either clip prop or context prop
   const videoUrl = clip?.videoUrl || context?.videoSrc || "";
@@ -261,16 +260,16 @@ export function EmbeddedVideoClip({
     }
 
     return (
-      <div className="space-y-1 text-center">
-        <p className="text-sm sm:text-base font-bold text-white tracking-wide leading-relaxed">
+      <div className="space-y-0.5 sm:space-y-1 text-center">
+        <p className="text-xs sm:text-sm md:text-base font-bold text-white tracking-wide leading-snug">
           {before}
-          <span className="bg-[#5B8267] text-white px-2 py-0.5 rounded-lg font-black shadow-sm mx-1 inline-block">
+          <span className="bg-[#5B8267] text-white px-1.5 py-0.5 rounded font-black shadow-sm mx-1 inline-block">
             {highlighted}
           </span>
           {after}
         </p>
         {translatedSentence && (
-          <p className="text-xs sm:text-sm text-slate-300 font-normal">{translatedSentence}</p>
+          <p className="text-[11px] sm:text-xs text-slate-300 font-normal leading-normal">{translatedSentence}</p>
         )}
       </div>
     );
@@ -300,7 +299,7 @@ export function EmbeddedVideoClip({
       </div>
 
       {/* Main Video Screen Container */}
-      <div className="relative aspect-video max-h-[340px] w-full bg-black group overflow-hidden flex items-center justify-center">
+      <div className="relative aspect-video max-h-[440px] sm:max-h-[500px] md:max-h-[540px] w-full bg-black group overflow-hidden flex items-center justify-center">
         {/* Real HTML5 Video Player */}
         {useRealVideo ? (
           <video
@@ -310,20 +309,25 @@ export function EmbeddedVideoClip({
             playsInline
             preload="auto"
             muted={isMuted}
+            onClick={handleTogglePlay}
             onTimeUpdate={handleTimeUpdate}
             onError={() => setHasVideoError(true)}
-            className="w-full h-full object-contain bg-black"
+            className="w-full h-full object-contain bg-black cursor-pointer"
           />
         ) : videoThumbnail ? (
           <img
             src={videoThumbnail}
             alt={videoTitle}
-            className={`w-full h-full object-cover transition-transform duration-700 select-none ${
+            onClick={handleTogglePlay}
+            className={`w-full h-full object-cover transition-transform duration-700 select-none cursor-pointer ${
               isPlaying ? "scale-105" : "scale-100"
             }`}
           />
         ) : (
-          <div className="w-full h-full bg-slate-900 flex items-center justify-center text-slate-500">
+          <div
+            onClick={handleTogglePlay}
+            className="w-full h-full bg-slate-900 flex items-center justify-center text-slate-500 cursor-pointer"
+          >
             Khung hình video tại {timestamp}
           </div>
         )}
@@ -331,29 +335,21 @@ export function EmbeddedVideoClip({
         {/* Cinematic Gradient Overlays */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40 pointer-events-none" />
 
-        {/* Big Center Play / Pause Button Overlay */}
-        <button
-          type="button"
-          onClick={handleTogglePlay}
-          aria-label={isPlaying ? "Tạm dừng" : "Phát video"}
-          className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/50 hover:bg-[#5B8267]/90 text-white backdrop-blur-md flex items-center justify-center border border-white/20 transition-all duration-300 hover:scale-110 shadow-2xl z-20 group-hover:opacity-100 opacity-90 cursor-pointer"
-        >
-          {isPlaying ? (
-            <Pause className="w-6 h-6 fill-white" />
-          ) : (
+        {/* Center Play Button Overlay (chỉ hiện khi tạm dừng) */}
+        {!isPlaying && (
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            aria-label="Phát video"
+            className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/60 hover:bg-[#5B8267] text-white backdrop-blur-md flex items-center justify-center border border-white/20 transition-all duration-300 hover:scale-110 shadow-2xl z-20 cursor-pointer active:scale-95"
+          >
             <Play className="w-6 h-6 fill-white ml-0.5" />
-          )}
-        </button>
-
-        {/* Timestamp Callout Pin on Video */}
-        <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md border border-white/10 text-xs font-semibold text-emerald-300">
-          <Bookmark className="w-3.5 h-3.5 text-[#5B8267] fill-[#5B8267]" />
-          <span>Đoạn clip chứa từ vựng đang ôn tập</span>
-        </div>
+          </button>
+        )}
 
         {/* Subtitle Line Bar Overlaid at Bottom of Video */}
-        <div className="absolute bottom-12 inset-x-0 z-20 px-4 flex justify-center pointer-events-none">
-          <div className="bg-black/85 backdrop-blur-md border border-white/15 px-4 py-2.5 rounded-2xl max-w-xl shadow-xl">
+        <div className="absolute bottom-11 sm:bottom-12 inset-x-0 z-20 px-3 sm:px-4 flex justify-center pointer-events-none">
+          <div className="bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl max-w-2xl shadow-xl">
             {renderHighlightedSubtitle()}
           </div>
         </div>
