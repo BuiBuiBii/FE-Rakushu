@@ -954,16 +954,11 @@ function SrsFlashcardsContent() {
   );
 
   // Xử lý khi bấm nút "Hoàn tất phiên học" ở header:
-  // Nếu chưa đánh giá đủ 100% thẻ: Hiện thông báo nhắc nhở thân thiện và chuyển tới thẻ chưa học (không bật popup)
+  // Nếu chưa đánh giá đủ 100% thẻ: Chỉ hiện thông báo nhắc nhở (không chuyển thẻ, không bật popup)
   // Nếu đã đánh giá đủ 100% thẻ: Bật modal xác nhận nộp kết quả
   const handleRequestOpenSubmitModal = () => {
-    const unratedIdx = deck.findIndex((c) => !cardRatings[c.id]);
-    if (unratedIdx !== -1) {
-      const unratedCard = deck[unratedIdx];
-      recordCurrentCardElapsed(currentCard?.id);
-      setSelectedCardId(unratedCard.id);
-
-      const unratedCount = deck.length - completedCount;
+    const unratedCount = deck.length - completedCount;
+    if (unratedCount > 0) {
       toast.custom(
         (t) => (
           <div
@@ -986,7 +981,7 @@ function SrsFlashcardsContent() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                Bạn còn <strong className="text-amber-600 dark:text-amber-400 font-bold">{unratedCount} thẻ</strong> chưa học. Đã chuyển bạn tới thẻ &ldquo;<strong className="text-slate-800 dark:text-slate-100 font-bold">{unratedCard.word}</strong>&rdquo; để tiếp tục nhé!
+                Bạn còn <strong className="text-amber-600 dark:text-amber-400 font-bold">{unratedCount} thẻ</strong> chưa đánh giá. Vui lòng hoàn thành tất cả các thẻ trước khi nộp bài nhé!
               </p>
             </div>
             <button
@@ -999,7 +994,7 @@ function SrsFlashcardsContent() {
             </button>
           </div>
         ),
-        { duration: 4500, id: "flashcard-incomplete-notice" }
+        { duration: 4000, id: "flashcard-incomplete-notice" }
       );
       return;
     }
@@ -1011,12 +1006,9 @@ function SrsFlashcardsContent() {
   const handleSubmitFlashcardSession = async () => {
     if (isSubmittingSession) return;
 
-    const unratedIdx = deck.findIndex((c) => !cardRatings[c.id]);
-    if (unratedIdx !== -1) {
-      const unratedCard = deck[unratedIdx];
-      setSelectedCardId(unratedCard.id);
+    const unratedCount = deck.length - completedCount;
+    if (unratedCount > 0) {
       setShowSubmitModal(false);
-      const unratedCount = deck.length - completedCount;
       toast.custom(
         (t) => (
           <div
@@ -1039,7 +1031,7 @@ function SrsFlashcardsContent() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                Bạn còn <strong className="text-amber-600 dark:text-amber-400 font-bold">{unratedCount} thẻ</strong> chưa học. Đã chuyển bạn tới thẻ &ldquo;<strong className="text-slate-800 dark:text-slate-100 font-bold">{unratedCard.word}</strong>&rdquo; để học tiếp nhé!
+                Bạn còn <strong className="text-amber-600 dark:text-amber-400 font-bold">{unratedCount} thẻ</strong> chưa đánh giá. Vui lòng hoàn thành tất cả các thẻ trước khi nộp bài nhé!
               </p>
             </div>
             <button
@@ -1052,7 +1044,7 @@ function SrsFlashcardsContent() {
             </button>
           </div>
         ),
-        { duration: 4500, id: "flashcard-incomplete-notice" }
+        { duration: 4000, id: "flashcard-incomplete-notice" }
       );
       return;
     }
