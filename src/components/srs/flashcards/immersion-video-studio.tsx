@@ -886,21 +886,21 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             />
           )}
 
-          {/* Center Play / Pause button */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleTogglePlay();
-            }}
-            className="absolute z-10 w-11 h-11 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
-          >
-            {isPlaying ? (
-              <Pause className="w-4.5 h-4.5 fill-white" />
-            ) : (
-              <Play className="w-4.5 h-4.5 fill-white" />
-            )}
-          </button>
+          {/* Center Play button (Chỉ hiển thị khi video đang TẠM DỪNG, khi đang phát sẽ tự ẩn giống YouTube) */}
+          {!isPlaying && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleTogglePlay();
+              }}
+              className="absolute z-10 w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer animate-in fade-in duration-150"
+              title="Phát video"
+              aria-label="Phát video"
+            >
+              <Play className="w-5 h-5 fill-white ml-0.5" />
+            </button>
+          )}
 
           {/* Subtitle Overlay Bar (Dynamic tokens for active clip) */}
           <div className="absolute bottom-2.5 left-4 right-4 z-10 text-center pointer-events-none">
