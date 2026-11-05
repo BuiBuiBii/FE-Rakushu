@@ -7,7 +7,6 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
-  Clock,
 } from "lucide-react";
 import { QuizOriginContext, VideoContextClip } from "@/types/srs";
 
@@ -281,27 +280,6 @@ export function EmbeddedVideoClip({
 
   return (
     <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-slate-950 overflow-hidden shadow-md text-white transition-all">
-      {/* Video Header Strip */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 text-xs">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="font-semibold text-slate-200 truncate max-w-[280px] sm:max-w-md">
-            {videoTitle}
-          </span>
-        </div>
-
-        {/* Timestamp Indicator */}
-        <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
-          <span className="text-slate-400 flex items-center gap-1">
-            <Clock className="w-3 h-3 text-[#5B8267]" />
-            Mốc trích đoạn:
-          </span>
-          <span className="font-bold text-amber-400 bg-amber-950/60 border border-amber-800/60 px-2 py-0.5 rounded-md">
-            {formatSeconds(startTime)} - {formatSeconds(endTime)}
-          </span>
-        </div>
-      </div>
-
       {/* Main Video Screen Container */}
       <div className="relative aspect-video max-h-[340px] sm:max-h-[380px] md:max-h-[410px] w-full bg-black group overflow-hidden flex items-center justify-center">
         {/* Real HTML5 Video Player */}
