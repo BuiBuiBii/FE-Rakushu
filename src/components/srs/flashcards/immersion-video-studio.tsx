@@ -4,7 +4,6 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import {
   Play,
   Pause,
-  RotateCcw,
   Volume2,
   VolumeX,
   Repeat,
@@ -293,7 +292,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<"0.75x" | "1.0x">("1.0x");
   const [isMuted, setIsMuted] = useState(false);
-  const [isLoopEnabled, setIsLoopEnabled] = useState(true);
+  const [isLoopEnabled, setIsLoopEnabled] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [showGrammarTip, setShowGrammarTip] = useState(false);
   const [progressPercent, setProgressPercent] = useState(0);
@@ -794,45 +793,25 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 2. Video Player Frame (Compact & Balanced to keep SM-2 rating bar visible) */}
-      <div className="w-full bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-md flex flex-col relative group">
-        {/* Top Video Header Overlay */}
-        <div className="px-3.5 py-1.5 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between text-xs text-slate-200 z-10">
+      {/* 2. Video Player Section (Constrained width, outer title & outer controls, uncropped contain) */}
+      <div className="w-full max-w-2xl mx-auto space-y-1.5">
+        {/* Title Video Header (Outside, above video, no black overlay) */}
+        <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 px-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="font-semibold text-xs tracking-wide truncate">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+            <span className="font-semibold text-xs tracking-wide truncate text-slate-800 dark:text-slate-200">
               {activeClip.videoTitle}
             </span>
             {activeClip.characterSpeaker && (
-              <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] bg-white/15 text-slate-200 font-medium shrink-0">
+              <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium shrink-0 border border-slate-200 dark:border-slate-700">
                 Nhân vật: {activeClip.characterSpeaker}
               </span>
             )}
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleReplaySegment}
-              className="p-1 rounded hover:bg-white/10 text-slate-300 transition-colors cursor-pointer"
-              title="Lặp lại phân đoạn thoại"
-            >
-              <Repeat className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setPlaybackSpeed((prev) => (prev === "0.75x" ? "1.0x" : "0.75x"))
-              }
-              className="px-2 py-0.5 rounded text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white backdrop-blur-xs transition-colors cursor-pointer"
-            >
-              {playbackSpeed}
-            </button>
-          </div>
         </div>
 
-        {/* Video Canvas Scene (Balanced height so SM-2 rating bar stays visible) */}
-        <div className="relative w-full aspect-video max-h-[240px] sm:max-h-[270px] lg:max-h-[290px] xl:max-h-[295px] bg-black overflow-hidden flex items-center justify-center">
+        {/* Video Canvas Box (Balanced height, object-contain, no dark vignette overlay) */}
+        <div className="relative w-full aspect-video max-h-[250px] sm:max-h-[275px] bg-black rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center group overflow-hidden">
           {youtubeVideoId ? (
             <iframe
               key={`${youtubeVideoId}-${selectedClipIndex}-${isPlaying ? "play" : "pause"}`}
@@ -891,18 +870,15 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
               onError={() => setVideoLoadFailed(true)}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           ) : (
             <img
               src={activeClip.videoThumbnail}
               alt={card.word}
-              className="w-full h-full object-cover opacity-85 group-hover:scale-102 transition-transform duration-500"
+              className="w-full h-full object-contain opacity-90 group-hover:scale-102 transition-transform duration-500"
             />
           )}
-
-          {/* Vignette Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/40 pointer-events-none" />
 
           {/* Center Play / Pause button */}
           <button
@@ -913,7 +889,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             {isPlaying ? (
               <Pause className="w-4.5 h-4.5 fill-white" />
             ) : (
-              <Play className="w-4.5 h-4.5 fill-white ml-0.5" />
+              <Play className="w-4.5 h-4.5 fill-white" />
             )}
           </button>
 
@@ -961,13 +937,15 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
           </div>
         </div>
 
-        {/* Video Scrubber & Playback Controls Bar */}
-        <div className="px-3.5 py-1.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300 gap-4">
-          <div className="flex items-center gap-3 shrink-0">
+        {/* Video Scrubber & Playback Controls Bar (Placed OUTSIDE below the video) */}
+        <div className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200 dark:border-slate-700/80 flex items-center justify-between text-xs text-slate-700 dark:text-slate-200 gap-3 shadow-2xs">
+          {/* Left Controls: Play/Pause, Repeat, Time */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={handleTogglePlay}
-              className="hover:text-white transition-colors cursor-pointer"
+              className="p-1 rounded-md text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              title={isPlaying ? "Tạm dừng" : "Phát"}
             >
               {isPlaying ? (
                 <Pause className="w-4 h-4" />
@@ -979,20 +957,19 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             <button
               type="button"
               onClick={handleReplaySegment}
-              className="hover:text-white transition-colors flex items-center gap-1 text-[11px] cursor-pointer"
-              title="Phát lại câu thoại"
+              className="p-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              title="Lặp lại phân đoạn thoại"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>3s</span>
+              <Repeat className="w-3.5 h-3.5" />
             </button>
 
-            <span className="font-mono text-[11px] text-slate-400">
+            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 select-none">
               {formatClipTime(currentSec > 0 ? currentSec : clipStartSec)} /{" "}
               {activeClip.loopEnd || formatClipTime(clipEndSec)}
             </span>
           </div>
 
-          {/* Scrubber timeline */}
+          {/* Center: Scrubber timeline */}
           <div
             role="slider"
             aria-label="Tua video"
@@ -1009,7 +986,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             className="group relative flex-1 h-6 flex items-center cursor-pointer touch-none select-none"
           >
             {/* Background Track */}
-            <div className="w-full h-1.5 group-hover:h-2 bg-slate-800 rounded-full overflow-hidden transition-all duration-150 relative">
+            <div className="w-full h-1.5 group-hover:h-2 bg-slate-300/80 dark:bg-slate-700 rounded-full overflow-hidden transition-all duration-150 relative">
               {/* Progress Fill */}
               <div
                 className="absolute left-0 top-0 bottom-0 bg-[#5B8267] rounded-full"
@@ -1024,14 +1001,27 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right Controls: Speed, Loop, Volume, Fullscreen */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setPlaybackSpeed((prev) => (prev === "0.75x" ? "1.0x" : "0.75x"))
+              }
+              className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              title="Tốc độ phát"
+            >
+              {playbackSpeed}
+            </button>
+
             <button
               type="button"
               onClick={() => setIsLoopEnabled((prev) => !prev)}
-              className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer hover:border-slate-500 transition-colors"
+              className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 cursor-pointer transition-colors"
+              title="Bật/Tắt lặp lại video"
             >
               Loop:{" "}
-              <span className={isLoopEnabled ? "text-emerald-400" : "text-slate-400"}>
+              <span className={isLoopEnabled ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-500 dark:text-slate-400"}>
                 {isLoopEnabled ? "ON" : "OFF"}
               </span>
             </button>
@@ -1039,10 +1029,11 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             <button
               type="button"
               onClick={() => setIsMuted(!isMuted)}
-              className="hover:text-white transition-colors cursor-pointer"
+              className="p-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              title={isMuted ? "Bật âm thanh" : "Tắt âm thanh"}
             >
               {isMuted ? (
-                <VolumeX className="w-4 h-4" />
+                <VolumeX className="w-4 h-4 text-rose-500" />
               ) : (
                 <Volume2 className="w-4 h-4" />
               )}
@@ -1055,7 +1046,7 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
                   videoRef.current.requestFullscreen().catch(() => {});
                 }
               }}
-              className="hover:text-white transition-colors cursor-pointer"
+              className="p-1 rounded-md text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               title="Toàn màn hình"
             >
               <Maximize2 className="w-3.5 h-3.5" />
