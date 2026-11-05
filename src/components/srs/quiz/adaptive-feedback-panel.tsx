@@ -49,6 +49,31 @@ export function AdaptiveFeedbackPanel({
 
   const { adaptiveFeedback } = question;
 
+  // Lọc sạch nội dung ví dụ thực tế:
+  // Nếu usageExampleJp vô tình chứa câu hỏi tiếng Việt (e.g. "Hãy nhập cách đọc...", "Từ tiếng Nhật..."),
+  // ưu tiên trích xuất từ trong ngoặc 「...」 hoặc fallback về kanjiWord/flashcard.word
+  const rawJp = adaptiveFeedback.usageExampleJp || "";
+  const bracketMatch = rawJp.match(/「([^」]+)」/);
+  const isVietnamesePrompt =
+    rawJp.includes("Hãy") ||
+    rawJp.includes("Cách đọc") ||
+    rawJp.includes("nghĩa là gì") ||
+    rawJp.includes("tiếng Nhật");
+
+  const displayExampleJp = bracketMatch
+    ? isVietnamesePrompt
+      ? `「${bracketMatch[1]}」`
+      : rawJp
+    : isVietnamesePrompt
+    ? question.kanjiWord
+      ? `「${question.kanjiWord}」`
+      : ""
+    : rawJp || (question.kanjiWord ? `「${question.kanjiWord}」` : "");
+
+  const displayExampleVi =
+    adaptiveFeedback.usageExampleVi ||
+    (question.reading ? `Cách đọc: ${question.reading}` : "");
+
   // Resolved Flashcard data for this item (with fallback)
   const flashcard = question.itemFlashcard || {
     word: question.kanjiWord || question.originContext.targetWord || "Từ vựng",
@@ -59,8 +84,8 @@ export function AdaptiveFeedbackPanel({
     partOfSpeech: "Cụm từ / Điểm ngữ pháp trọng tâm",
     jlptLevel: "N3",
     tags: ["Hội thoại", "Video trích dẫn"],
-    exampleSentenceJp: adaptiveFeedback.usageExampleJp,
-    exampleSentenceVi: adaptiveFeedback.usageExampleVi,
+    exampleSentenceJp: displayExampleJp,
+    exampleSentenceVi: displayExampleVi,
     videoTitle: question.originContext.videoTitle,
     timestamp: question.originContext.timestamp,
     videoThumbnail: question.originContext.videoThumbnail,
@@ -69,12 +94,19 @@ export function AdaptiveFeedbackPanel({
   // Past mistake history
   const mistakeHistory = adaptiveFeedback.pastMistakeHistory;
 
-  // Audio speech synthesis helper
+  // Audio speech synthesis helper - CHỈ ĐỌC TIẾNG NHẬT, LOẠI BỎ TOÀN BỘ TIẾNG VIỆT
   const handlePlayAudio = (text: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
+      let textToSpeak = text;
+      const bMatch = text.match(/「([^」]+)」/);
+      if (bMatch) {
+        textToSpeak = bMatch[1];
+      } else {
+        textToSpeak = text.replace(/^(Hãy|Cách đọc|Từ tiếng Nhật|Chọn|Điền).*?[:：]/i, "").trim();
+      }
+      const utterance = new SpeechSynthesisUtterance(textToSpeak || text);
       utterance.lang = "ja-JP";
       utterance.rate = 0.85;
       window.speechSynthesis.speak(utterance);
@@ -238,24 +270,28 @@ export function AdaptiveFeedbackPanel({
             </p>
 
             {/* Real Example */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs flex items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="font-bold text-slate-800 dark:text-slate-200">
-                  {adaptiveFeedback.usageExampleJp}
+            {displayExampleJp && (
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs flex items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-slate-800 dark:text-slate-200">
+                    {displayExampleJp}
+                  </div>
+                  {displayExampleVi && (
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {displayExampleVi}
+                    </div>
+                  )}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {adaptiveFeedback.usageExampleVi}
-                </div>
+                <button
+                  type="button"
+                  onClick={(e) => handlePlayAudio(displayExampleJp, e)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+                  title="Nghe phát âm ví dụ tiếng Nhật"
+                >
+                  <Volume2 className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={(e) => handlePlayAudio(adaptiveFeedback.usageExampleJp, e)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-                title="Nghe phát âm ví dụ"
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
-            </div>
+            )}
           </div>
 
           {/* 1.3 LỊCH SỬ SAI TRONG QUÁ KHỨ (Ký ức AI - Nằm dưới cùng) */}

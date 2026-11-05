@@ -19,10 +19,10 @@ interface FlashcardDeckSidebarProps {
   onSelectCard: (card: ImmersionFlashcard) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  autoPlayNext: boolean;
-  onToggleAutoPlay: () => void;
-  shortcutsEnabled: boolean;
-  onToggleShortcuts: () => void;
+  autoPlayNext?: boolean;
+  onToggleAutoPlay?: () => void;
+  shortcutsEnabled?: boolean;
+  onToggleShortcuts?: () => void;
   completedCount: number;
 }
 
@@ -32,10 +32,6 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
   onSelectCard,
   searchQuery,
   onSearchChange,
-  autoPlayNext,
-  onToggleAutoPlay,
-  shortcutsEnabled,
-  onToggleShortcuts,
   completedCount,
 }) => {
   return (
@@ -98,17 +94,19 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
                       THẺ {card.cardIndex} · ĐANG HỌC
                     </span>
-                    <div className="w-5 h-5 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-xs">
-                      <Play className="w-2.5 h-2.5 fill-white ml-0.5" />
+                    <div className="w-5 h-5 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-xs shrink-0">
+                      <Play className="w-2.5 h-2.5 fill-white" />
                     </div>
                   </div>
 
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {card.romaji}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {card.word}
-                  </p>
+                  </h3>
+                  {card.reading && card.reading !== card.word && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {card.reading}
+                    </p>
+                  )}
 
                   <div className="mt-2.5 pt-2 border-t border-[#5B8267]/20 flex items-center justify-between text-[11px] text-slate-500">
                     <div className="flex items-center gap-1.5">
@@ -147,15 +145,17 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
 
                   <div className="flex items-center gap-1.5">
                     <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                      {card.romaji}
+                      {card.word}
                     </h3>
                     <span className="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500">
                       vừa ôn
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {card.word} ({card.reading})
-                  </p>
+                  {card.reading && card.reading !== card.word && (
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {card.reading}
+                    </p>
+                  )}
 
                   <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                     <span className="truncate pr-2">{card.meaning}</span>
@@ -188,11 +188,13 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                 </div>
 
                 <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
-                  {card.romaji}
+                  {card.word}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {card.word} ({card.reading})
-                </p>
+                {card.reading && card.reading !== card.word && (
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {card.reading}
+                  </p>
+                )}
 
                 <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                   <span className="truncate pr-2">{card.meaning}</span>
@@ -210,34 +212,6 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
             );
           })
         )}
-      </div>
-
-      {/* 3. Footer toggles */}
-      <div className="p-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex items-center justify-between text-xs">
-        <button
-          type="button"
-          onClick={onToggleAutoPlay}
-          className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-        >
-          <span
-            className={`w-2 h-2 rounded-full ${
-              autoPlayNext ? "bg-[#5B8267]" : "bg-slate-300"
-            }`}
-          />
-          <span>Tự động phát câu tiếp</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleShortcuts}
-          className={`font-medium transition-colors ${
-            shortcutsEnabled
-              ? "text-[#5B8267] dark:text-emerald-400"
-              : "text-slate-400 hover:text-slate-600"
-          }`}
-        >
-          Bật phím tắt
-        </button>
       </div>
     </aside>
   );

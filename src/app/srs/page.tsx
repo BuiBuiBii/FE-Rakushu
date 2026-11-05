@@ -27,7 +27,6 @@ import {
   HelpCircle,
   ShieldCheck,
   Compass,
-  RefreshCw,
   ChevronLeft,
   ChevronRight,
   ArrowDownWideNarrow,
@@ -38,13 +37,19 @@ import {
   Archive,
   ArchiveRestore,
   Trash2,
+  Ban,
+  Loader2,
 } from "lucide-react";
 import { TABERU_CLIPS } from "@/services/srs-data";
+import {
+  REAL_BACKEND_WORD_VIDEO_MAP,
+  batchGetVideoThumbnails,
+} from "@/services/video-thumbnail-service";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordListRow } from "@/components/srs/selection/srs-word-list-row";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
-import { SrsCardDto, SrsItemDto } from "@/types/srs-api";
+import { SrsCardDto, SrsDashboardMetricsDto, SrsItemDto, parseTimeSpanToSeconds } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
   calculateSm2WithDailyGuard,
@@ -162,17 +167,27 @@ function mapSrsCardToSavedWord(
   const cardLapses =
     "lapses" in card && typeof card.lapses === "number" ? card.lapses : 0;
   const hasLapsed = cardLapses > 0;
+  const cardReps =
+    typeof card.repetitions === "number"
+      ? card.repetitions
+      : (card as any).repetitionTimes ?? 0;
+  const cardInterval =
+    typeof card.intervalDays === "number"
+      ? card.intervalDays
+      : "status" in card && card.status === "Review"
+      ? 6
+      : 1;
 
   // Xác định trạng thái hạn ôn tập theo đúng chuẩn SM-2
   let dueStatus: SavedSrsWord["dueStatus"] = "learning";
   let dueText =
-    card.repetitions === 0
+    cardReps === 0
       ? hasLapsed
-        ? `Đang học (Cần củng cố • ${card.intervalDays || 1} ngày)`
+        ? `Đang học (Cần củng cố • ${cardInterval} ngày)`
         : "Từ mới lưu"
-      : card.repetitions < 3
-      ? `Đang học (${card.repetitions}/3 • ${card.intervalDays || 1} ngày)`
-      : `Ôn tập (${card.intervalDays} ngày)`;
+      : cardReps < 3
+      ? `Đang học (${cardReps}/3 • ${cardInterval} ngày)`
+      : `Ôn tập (${cardInterval} ngày)`;
 
   if (dueDate.getTime() < startOfToday) {
     dueStatus = "overdue";
@@ -181,50 +196,123 @@ function mapSrsCardToSavedWord(
   } else if (isDue || dueDate <= now) {
     dueStatus = "due_today";
     dueText =
-      card.repetitions === 0
+      cardReps === 0
         ? hasLapsed
           ? "Hôm nay (Cần củng cố)"
           : "Hôm nay (Từ mới)"
-        : card.repetitions < 3
-        ? `Hôm nay (Đang học ${card.repetitions}/3)`
+        : cardReps < 3
+        ? `Hôm nay (Đang học ${cardReps}/3)`
         : "Hôm nay (Ôn tập)";
-  } else if (card.repetitions >= 3) {
+  } else if (cardReps >= 3) {
     dueStatus = "solidified";
-    dueText = `Ôn tập (${card.intervalDays} ngày)`;
+    dueText = `Ôn tập (${cardInterval} ngày)`;
   }
 
   // Ước lượng retention score dựa trên trạng thái SM-2 chuẩn (repetitions, EF, lapses)
   const retentionScore = estimateRetentionScore({
-    repetitions: card.repetitions,
+    repetitions: cardReps,
     easinessFactor: cardEf,
     lapses: cardLapses,
   });
 
-  // Tự động liên kết video clips chân thực từ Anime nếu có sẵn
-  let videoClips: VideoContextClip[] | undefined = undefined;
-  let videoCount = 1;
-  let videoTitle =
-    ("videoTitle" in card && card.videoTitle ? card.videoTitle : undefined) ||
-    "Từ vựng SRS";
-  let timestamp = "00:00";
-  let videoThumbnail =
-    "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=80";
+  // Tích hợp mảng đa ngữ cảnh video thực tế (videoContexts) từ Backend Rakushu
+  const rawContexts =
+    ("videoContexts" in card && Array.isArray(card.videoContexts) && card.videoContexts.length > 0)
+      ? card.videoContexts
+      : ("video" in card && card.video)
+      ? [card.video]
+      : [];
 
-  if (card.expression === "食べる" || card.expression?.includes("食")) {
-    videoClips = TABERU_CLIPS;
-    videoCount = TABERU_CLIPS.length;
-    videoTitle = TABERU_CLIPS[0].videoTitle;
-    timestamp = TABERU_CLIPS[0].timestamp;
-    videoThumbnail = TABERU_CLIPS[0].videoThumbnail;
+  let videoClips: VideoContextClip[] | undefined = undefined;
+
+  if (rawContexts.length > 0) {
+    videoClips = rawContexts.map((ctx: any, i: number) => {
+      const startSec = parseTimeSpanToSeconds(ctx.startTime);
+      const endSec = parseTimeSpanToSeconds(ctx.endTime);
+      const mm = String(Math.floor(startSec / 60)).padStart(2, "0");
+      const ss = String(Math.floor(startSec % 60)).padStart(2, "0");
+      const formattedTimestamp = `${mm}:${ss}`;
+      const endMm = String(Math.floor(endSec / 60)).padStart(2, "0");
+      const endSs = String(Math.floor(endSec % 60)).padStart(2, "0");
+      const formattedEndTimestamp = `${endMm}:${endSs}`;
+
+      const origSentence = ctx.originalSentence || ctx.originalText || card.expression;
+      const transSentence = ctx.translatedSentence || ctx.translatedText || card.meaning;
+
+      return {
+        id: `${cardId}-clip-${i + 1}`,
+        videoId: ctx.videoId || ctx.id,
+        videoTitle: ctx.videoTitle || ctx.title || "Video bài học",
+        seriesTitle: (ctx.videoTitle || ctx.title || "").split("·")[0]?.trim() || "Kho bài học",
+        videoThumbnail: ctx.thumbnailUrl || "",
+        videoUrl: ctx.videoUrl || "",
+        startTimeSeconds: startSec,
+        endTimeSeconds: endSec > startSec ? endSec : startSec + 5,
+        startTokenIndex: ctx.startTokenIndex ?? null,
+        endTokenIndex: ctx.endTokenIndex ?? null,
+        clipInterval: `Clip ${formattedTimestamp} - ${formattedEndTimestamp}`,
+        timestamp: formattedTimestamp,
+        loopStart: `${formattedTimestamp}.0`,
+        loopEnd: `${formattedEndTimestamp}.0`,
+        subtitleJp: origSentence,
+        sentenceTokens: [{ text: origSentence, isTargetWord: origSentence.includes(card.expression) }],
+        sentenceRomaji: card.reading,
+        sentenceVi: transSentence,
+        originalSentence: origSentence,
+        translatedSentence: transSentence,
+        transcriptSegmentId: ctx.transcriptSegmentId,
+        learningUnitId: ctx.learningUnitId,
+        sourceType: "anime" as const,
+      };
+    });
+  } else {
+    // Fallback nếu thẻ chưa có videoContexts
+    const backendRef = REAL_BACKEND_WORD_VIDEO_MAP[card.expression];
+    if (backendRef?.clips) {
+      videoClips = backendRef.clips.map((c, i) => ({
+        id: `${cardId}-clip-${i + 1}`,
+        videoId: c.videoId || backendRef.videoId,
+        videoTitle: c.videoTitle,
+        seriesTitle: c.videoTitle.split("·")[0]?.trim() || "Video bài học",
+        videoThumbnail: "",
+        videoUrl: "",
+        startTimeSeconds: c.startTimeSeconds,
+        endTimeSeconds: c.endTimeSeconds,
+        timestamp: c.timestamp,
+        clipInterval: `Clip ${c.timestamp} - ${c.timestamp}`,
+        loopStart: `${c.timestamp}.0`,
+        loopEnd: `${c.timestamp}.0`,
+        subtitleJp: c.subtitleJp,
+        sentenceTokens: [],
+        sentenceRomaji: card.reading,
+        sentenceVi: c.sentenceVi,
+        sourceType: "anime" as const,
+      }));
+    }
   }
+
+  const firstClip = videoClips && videoClips.length > 0 ? videoClips[0] : null;
+  const videoCount = videoClips?.length || 1;
+  const videoTitle =
+    firstClip?.videoTitle ||
+    ("videoTitle" in card && card.videoTitle ? card.videoTitle : undefined) ||
+    "Bài học Rakushu";
+  const timestamp = firstClip?.timestamp || "00:00";
+  const videoThumbnail = firstClip?.videoThumbnail || "";
+  const videoId =
+    firstClip?.videoId ||
+    (firstClip as any)?.videoId ||
+    ("videoId" in card && (card as any).videoId ? (card as any).videoId : undefined) ||
+    REAL_BACKEND_WORD_VIDEO_MAP[card.expression]?.videoId ||
+    "default-video";
 
   const tags: string[] = [
     "SRS",
-    card.repetitions === 0 && !hasLapsed
+    cardReps === 0 && !hasLapsed
       ? "Chưa ôn lần nào"
-      : `Ôn ${card.repetitions} lần`,
+      : `Ôn ${cardReps} lần`,
   ];
-  if (hasLapsed && card.repetitions < 3) {
+  if (hasLapsed && cardReps < 3) {
     tags.push("Cần củng cố");
   }
 
@@ -234,7 +322,7 @@ function mapSrsCardToSavedWord(
     reading: card.reading,
     romaji: card.reading,
     meaning: card.meaning,
-    videoId: card.learningUnitId || "default-video",
+    videoId,
     videoTitle,
     timestamp,
     videoThumbnail,
@@ -245,9 +333,9 @@ function mapSrsCardToSavedWord(
       ? card.dueAt.slice(0, 10)
       : new Date().toISOString().slice(0, 10),
     sm2State: {
-      repetitions: card.repetitions,
+      repetitions: cardReps,
       easeFactor: cardEf,
-      intervalDays: card.intervalDays,
+      intervalDays: cardInterval,
       retentionScore: retentionScore,
       nextReviewDate: card.dueAt,
     },
@@ -313,6 +401,7 @@ function useAnimatedNumber(
 export default function SrsUnifiedHubPage() {
   const router = useRouter();
   const [words, setWords] = useState<SavedSrsWord[]>([]);
+  const [dashboardMetrics, setDashboardMetrics] = useState<SrsDashboardMetricsDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
@@ -330,10 +419,42 @@ export default function SrsUnifiedHubPage() {
   const [deletedCardIds, setDeletedCardIds] = useState<string[]>([]);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState<boolean>(false);
 
+  // State bài thi dở dang (InProgress) cần xác nhận khi back về trang SRS
+  const [activeQuizAttemptId, setActiveQuizAttemptId] = useState<string | null>(null);
+  const [showActiveQuizModal, setShowActiveQuizModal] = useState<boolean>(false);
+  const [isCancellingActiveQuiz, setIsCancellingActiveQuiz] = useState<boolean>(false);
+
   useEffect(() => {
     setIsMounted(true);
 
     if (typeof window === "undefined") return;
+
+    // Kiểm tra xem có bài thi InProgress dở dang trong database không (khi vừa back từ bài thi ra trang SRS)
+    try {
+      fetch("/api/srs/active-quiz")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.hasActive && data?.attemptId) {
+            setActiveQuizAttemptId(data.attemptId);
+            setShowActiveQuizModal(true);
+            try {
+              localStorage.setItem("srs_active_attempt_id", data.attemptId);
+              sessionStorage.setItem("srs_active_attempt_id", data.attemptId);
+            } catch {}
+          } else {
+            // Không có bài thi nào đang InProgress -> dọn dẹp triệt để storage
+            try {
+              localStorage.removeItem("srs_active_attempt_id");
+              sessionStorage.removeItem("srs_active_attempt_id");
+              localStorage.removeItem("srs_active_quiz_snapshot");
+              localStorage.removeItem("srs_active_quiz_answers");
+            } catch {}
+            setActiveQuizAttemptId(null);
+            setShowActiveQuizModal(false);
+          }
+        })
+        .catch(() => {});
+    } catch {}
 
     // Tải danh sách từ lưu trữ và từ đã xóa
     try {
@@ -452,6 +573,56 @@ export default function SrsUnifiedHubPage() {
       setTodayDueReviewedCount(dailyDueReviewed);
     }
   }, []);
+
+  // Tiếp tục làm tiếp bài thi dở dang (Chuyển vào trang quiz)
+  const handleResumeActiveQuiz = () => {
+    setShowActiveQuizModal(false);
+    if (activeQuizAttemptId) {
+      router.push(`/srs/quiz?attemptId=${activeQuizAttemptId}`);
+    } else {
+      router.push("/srs/quiz");
+    }
+  };
+
+  // Hủy bài thi dở dang để giải phóng khóa
+  const handleCancelActiveQuiz = async () => {
+    setIsCancellingActiveQuiz(true);
+    const toastId = toast.loading("Đang giải phóng bài thi dở dang...");
+    try {
+      if (activeQuizAttemptId) {
+        try {
+          await srsApi.cancelQuizAttempt(activeQuizAttemptId);
+        } catch (apiErr) {
+          console.warn("Backend cancel API trả về lỗi, chuyển sang giải phóng DB:", apiErr);
+        }
+      }
+      // Luôn gọi giải phóng chốt chặn qua API route nội bộ
+      await fetch("/api/srs/active-quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attemptId: activeQuizAttemptId }),
+      });
+
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("srs_active_attempt_id");
+        sessionStorage.removeItem("srs_active_attempt_id");
+        localStorage.removeItem("srs_active_quiz_snapshot");
+        localStorage.removeItem("srs_active_quiz_answers");
+      }
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
+        sessionStorage.removeItem("srs_quiz_session_started");
+      }
+      setActiveQuizAttemptId(null);
+      setShowActiveQuizModal(false);
+      toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.", { id: toastId });
+    } catch (err: any) {
+      console.error("Lỗi khi hủy bài thi dở dang từ trang SRS:", err);
+      toast.error("Không thể hủy bài thi. Vui lòng thử lại!", { id: toastId });
+    } finally {
+      setIsCancellingActiveQuiz(false);
+    }
+  };
 
   const dismissQuizBanner = useCallback(() => {
     setQuizCompletedInfo(null);
@@ -666,7 +837,16 @@ export default function SrsUnifiedHubPage() {
     };
 
     try {
-      const items = await srsApi.getItems();
+      const [items, metrics] = await Promise.all([
+        srsApi.getItems(),
+        srsApi.getDashboardMetrics().catch((err) => {
+          console.warn("Could not load SRS dashboard metrics from server:", err);
+          return null;
+        }),
+      ]);
+      if (metrics) {
+        setDashboardMetrics(metrics);
+      }
       const rawWords = items.map((card) => mapSrsCardToSavedWord(card));
 
       // Tự động đồng bộ các từ đang bị Suspend từ Backend vào danh mục lưu trữ
@@ -730,6 +910,36 @@ export default function SrsUnifiedHubPage() {
       }
 
       setWords(mappedWords);
+
+      // Đồng bộ Thumbnail Video thật từ Backend S3
+      const videoIdsToFetch = Array.from(
+        new Set(
+          mappedWords
+            .flatMap((w) => [w.videoId, ...(w.videoClips?.map((c) => c.videoId) || [])])
+            .filter((id): id is string => typeof id === "string" && id.length > 0 && id !== "default-video" && !id.startsWith("mock-"))
+        )
+      );
+      if (videoIdsToFetch.length > 0) {
+        batchGetVideoThumbnails(videoIdsToFetch).then((thumbMap) => {
+          setWords((prevWords) =>
+            prevWords.map((w) => {
+              const realThumb = thumbMap[w.videoId];
+              if (realThumb || w.videoClips?.some((c) => c.videoId && thumbMap[c.videoId])) {
+                const updatedClips = w.videoClips?.map((c) => ({
+                  ...c,
+                  videoThumbnail: (c.videoId && thumbMap[c.videoId]) || thumbMap[w.videoId] || c.videoThumbnail,
+                }));
+                return {
+                  ...w,
+                  videoThumbnail: realThumb || w.videoThumbnail,
+                  videoClips: updatedClips || w.videoClips,
+                };
+              }
+              return w;
+            })
+          );
+        });
+      }
 
       // Tự động chọn sẵn các từ đến hạn ôn tập để người học có thể bắt đầu ngay
       const initialSelected = mappedWords
@@ -913,28 +1123,57 @@ export default function SrsUnifiedHubPage() {
     };
   }, [stats.avgRetention, stats.masteredCount, stats.learningCount, dailyBaseline, quizCompletedInfo]);
 
+  // Dữ liệu đo lường điều phối ôn tập & phân tích học tập từ API Backend (ưu tiên Server Metrics chuẩn, fallback sang client stats)
+  const effectiveDueCount = dashboardMetrics?.totalDueCount ?? stats.dueCount;
+  const effectiveOverdueCount = dashboardMetrics?.overdueCount ?? stats.overdueCount;
+  const effectiveDueTodayCount = dashboardMetrics?.dueTodayCount ?? stats.dueTodayCount;
+  const effectiveTotalActive = dashboardMetrics?.totalActiveWords ?? stats.total;
+  const effectiveRetentionRate = dashboardMetrics ? Math.round(dashboardMetrics.trueRetentionRate) : stats.avgRetention;
+  const effectiveLeechCount =
+    dashboardMetrics?.leechCount ??
+    words.filter(
+      (w) =>
+        (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3) ||
+        w.tags?.includes("Cần củng cố")
+    ).length;
+  const effectiveMasteredCount = dashboardMetrics?.masteredWordsCount ?? stats.masteredCount;
+  const effectiveMasteryRate = dashboardMetrics ? Math.round(dashboardMetrics.masteryRate) : Math.round((effectiveMasteredCount / (effectiveTotalActive || 1)) * 100);
+  const effectiveLearningCount = dashboardMetrics ? Math.max(0, dashboardMetrics.totalActiveWords - dashboardMetrics.masteredWordsCount) : stats.learningCount;
+
   // Animated KPI numbers when returning from a completed quiz
   const animatedDueCount = useAnimatedNumber(
-    stats.dueCount,
-    stats.dueCount + (quizCompletedInfo ? (quizCompletedInfo.dueReviewed ?? 0) : 0),
+    effectiveDueCount,
+    effectiveDueCount + (quizCompletedInfo ? (quizCompletedInfo.dueReviewed ?? 0) : 0),
     isCountAnimating
   );
 
   const animatedAvgRetention = useAnimatedNumber(
-    stats.avgRetention,
-    dailyBaseline?.retention ?? stats.avgRetention,
+    effectiveRetentionRate,
+    dailyBaseline?.retention ?? effectiveRetentionRate,
+    isCountAnimating
+  );
+
+  const animatedLeechCount = useAnimatedNumber(
+    effectiveLeechCount,
+    effectiveLeechCount,
+    isCountAnimating
+  );
+
+  const animatedMasteryRate = useAnimatedNumber(
+    effectiveMasteryRate,
+    effectiveMasteryRate,
     isCountAnimating
   );
 
   const animatedMasteredCount = useAnimatedNumber(
-    stats.masteredCount,
-    dailyBaseline?.mastered ?? stats.masteredCount,
+    effectiveMasteredCount,
+    dailyBaseline?.mastered ?? effectiveMasteredCount,
     isCountAnimating
   );
 
   const animatedLearningCount = useAnimatedNumber(
-    stats.learningCount,
-    dailyBaseline?.learning ?? stats.learningCount,
+    effectiveLearningCount,
+    dailyBaseline?.learning ?? effectiveLearningCount,
     isCountAnimating
   );
 
@@ -1323,6 +1562,11 @@ export default function SrsUnifiedHubPage() {
       }
       params.set("mode", mode);
       params.set("status", activeTab);
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("srs_quiz_session_started", String(Date.now()));
+        sessionStorage.removeItem("srs_quiz_cancelled_at");
+        sessionStorage.removeItem("srs_quiz_cancelled_words");
+      }
       router.push(`/srs/quiz?${params.toString()}`);
     },
     [selectedWordIds, filteredWords, words, activeWords, archivedWords, activeTab, router]
@@ -1414,7 +1658,7 @@ export default function SrsUnifiedHubPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         {/* Card 1: Due Today (Primary Focal Point) */}
         {(() => {
-          const hasOverdue = stats.overdueCount > 0 && stats.dueCount > 0;
+          const hasOverdue = effectiveOverdueCount > 0 && effectiveDueCount > 0;
           return (
             <div
               className={cn(
@@ -1436,7 +1680,7 @@ export default function SrsUnifiedHubPage() {
                   </span>
                   {hasOverdue && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow-2xs">
-                      +{stats.overdueCount} quá hạn
+                      +{effectiveOverdueCount} quá hạn
                     </span>
                   )}
                 </div>
@@ -1492,45 +1736,43 @@ export default function SrsUnifiedHubPage() {
                       {hasOverdue && (
                         <span
                           className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs flex items-center gap-0.5"
-                          title={`Còn ${stats.overdueCount} từ quá hạn từ ngày trước chưa hoàn thành`}
+                          title={`Còn ${effectiveOverdueCount} từ quá hạn từ ngày trước chưa hoàn thành`}
                         >
                           <ArrowUp className="w-2.5 h-2.5 text-rose-600 dark:text-rose-300 shrink-0" />
-                          +{stats.overdueCount} quá hạn
+                          +{effectiveOverdueCount} quá hạn
                         </span>
                       )}
                     </div>
                   ) : hasOverdue ? (
                     <span
                       className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-0.5 shadow-2xs"
-                      title={`Có ${stats.overdueCount} từ quá hạn từ hôm trước`}
+                      title={`Có ${effectiveOverdueCount} từ quá hạn từ hôm trước`}
                     >
                       <ArrowUp className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
-                      +{stats.overdueCount} quá hạn
+                      +{effectiveOverdueCount} quá hạn
                     </span>
                   ) : null}
                 </div>
 
                 <p
                   className={cn(
-                    "text-xs mt-1.5 leading-relaxed",
+                    "text-xs mt-1.5 leading-relaxed font-normal",
                     hasOverdue ? "text-rose-700/90 dark:text-rose-300/90" : "text-amber-700/90 dark:text-amber-400/90"
                   )}
                 >
-                  {stats.total === 0
+                  {(dashboardMetrics?.totalActiveWords ?? stats.total) === 0
                     ? "Chưa có từ vựng nào trong sổ tay học tập."
-                    : stats.dueCount === 0 &&
-                      (todayDueReviewedCount > 0 ||
-                        (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0))
-                    ? `Đã ôn ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ, còn 0 từ vựng cần hoàn thành.`
-                    : stats.dueCount === 0
-                    ? "Hôm nay không có từ vựng nào đến lịch cần ôn. Hãy tiếp tục lưu thêm từ mới nhé!"
+                    : effectiveDueCount === 0
+                    ? todayDueReviewedCount > 0
+                      ? "Đã hoàn thành toàn bộ từ vựng cần ôn hôm nay!"
+                      : "Không có từ vựng nào đến hạn ôn hôm nay."
                     : hasOverdue
                     ? todayDueReviewedCount > 0
-                      ? `Đã ôn ${todayDueReviewedCount} từ hôm nay, còn lại ${stats.dueCount} từ vựng (gồm ${stats.overdueCount} từ quá hạn từ hôm qua).`
-                      : `Bao gồm ${stats.overdueCount} từ hôm qua chưa làm (quá hạn) + ${stats.dueTodayCount} từ đến lịch hôm nay.`
+                      ? `Đã ôn ${todayDueReviewedCount} từ. Còn ${effectiveDueCount} từ cần ôn (${effectiveOverdueCount} từ quá hạn).`
+                      : `Còn ${effectiveDueCount} từ cần ôn (${effectiveOverdueCount} từ quá hạn).`
                     : todayDueReviewedCount > 0
-                    ? `Đã ôn ${todayDueReviewedCount} từ, còn ${stats.dueCount} từ vựng cần hoàn thành.`
-                    : "Đến lịch cần ôn hôm nay để tránh bị quên"}
+                    ? `Đã ôn ${todayDueReviewedCount} từ. Còn ${effectiveDueCount} từ cần hoàn thành.`
+                    : `Còn ${effectiveDueCount} từ đến hạn cần ôn hôm nay.`}
                 </p>
               </div>
 
@@ -1544,9 +1786,9 @@ export default function SrsUnifiedHubPage() {
               >
                 <span>{hasOverdue ? "Mức độ ưu tiên" : "Ưu tiên hoàn thành"}</span>
                 <span className="font-bold">
-                  {stats.total === 0
+                  {(dashboardMetrics?.totalActiveWords ?? stats.total) === 0
                     ? "Chưa có từ"
-                    : stats.dueCount === 0
+                    : effectiveDueCount === 0
                     ? todayDueReviewedCount > 0
                       ? "Đã hoàn tất hôm nay"
                       : "Không có lịch ôn"
@@ -1559,12 +1801,17 @@ export default function SrsUnifiedHubPage() {
           );
         })()}
 
-        {/* Card 2: Average Retention Score */}
+        {/* Card 2: Average Retention Score (Hiệu suất: Tỉ lệ nhớ thực tế 30 ngày) */}
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Độ nhớ trung bình
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Tỉ lệ nhớ thực tế
+              </span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
+                30 ngày qua
+              </span>
+            </div>
             <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
               <BarChart3 className="w-4 h-4" />
             </div>
@@ -1611,26 +1858,131 @@ export default function SrsUnifiedHubPage() {
             <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
               <div
                 className="h-full bg-[#5B8267] rounded-full transition-all duration-700 ease-out"
-                style={{ width: `${animatedAvgRetention}%` }}
+                style={{ width: `${Math.min(100, Math.max(0, animatedAvgRetention))}%` }}
               />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Chỉ số ghi nhớ bình quân trên toàn bộ từ vựng
+              {dashboardMetrics
+                ? dashboardMetrics.totalReviewsLast30Days > 0
+                  ? `Trả lời đúng ${dashboardMetrics.successfulReviewsLast30Days}/${dashboardMetrics.totalReviewsLast30Days} lượt ôn tập trong 30 ngày qua`
+                  : "Chưa có lượt ôn tập nào trong 30 ngày qua"
+                : "Tỷ lệ trả lời chính xác khi làm bài ôn tập"}
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Mục tiêu dài hạn</span>
+            <span>Mục tiêu chuẩn</span>
             <span className="font-mono font-bold text-slate-600 dark:text-slate-300">&gt; 80%</span>
           </div>
         </div>
 
-        {/* Card 3: Mastered Vocabulary */}
+        {/* Card 3: Leech Vocabulary (Cảnh báo: Từ bị kẹt học vẹt) */}
+        {(() => {
+          const hasLeech = effectiveLeechCount > 0;
+          return (
+            <div
+              onClick={() => {
+                if (hasLeech) {
+                  setSearchQuery("Cần củng cố");
+                  wordListRef.current?.scrollIntoView({ behavior: "smooth" });
+                }
+              }}
+              className={cn(
+                "rounded-2xl border p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300",
+                hasLeech
+                  ? "bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-transparent dark:from-rose-950/40 dark:via-rose-900/10 dark:to-transparent border-rose-300/80 dark:border-rose-800/60 cursor-pointer hover:border-rose-400"
+                  : "bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800"
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className={cn(
+                      "text-xs font-bold uppercase tracking-wider",
+                      hasLeech ? "text-rose-700 dark:text-rose-300" : "text-slate-500 dark:text-slate-400"
+                    )}
+                  >
+                    Từ hay quên
+                  </span>
+                  {hasLeech ? (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow-2xs">
+                      Cảnh báo
+                    </span>
+                  ) : (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      Tối ưu
+                    </span>
+                  )}
+                </div>
+                <div
+                  className={cn(
+                    "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
+                    hasLeech
+                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                  )}
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span
+                    className={cn(
+                      "text-3xl sm:text-4xl font-black font-mono transition-all",
+                      hasLeech ? "text-rose-900 dark:text-rose-200" : "text-slate-900 dark:text-white"
+                    )}
+                  >
+                    {animatedLeechCount}
+                  </span>
+                  <span className={cn("text-xs font-semibold", hasLeech ? "text-rose-600 dark:text-rose-400" : "text-slate-400")}>
+                    từ hay quên
+                  </span>
+
+                  {hasLeech ? (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-0.5 shadow-2xs"
+                      title="Có từ hay bị quên nhiều lần"
+                    >
+                      +{effectiveLeechCount} cần chú ý
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      0 từ hay quên
+                    </span>
+                  )}
+                </div>
+
+                <p className={cn("text-xs mt-1.5 leading-relaxed", hasLeech ? "text-rose-700/90 dark:text-rose-300/90" : "text-slate-500 dark:text-slate-400")}>
+                  {hasLeech
+                    ? `Có ${effectiveLeechCount} từ hay bị quên nhiều lần. Bấm vào để lọc và ôn lại kỹ hơn!`
+                    : "Không có từ nào hay bị quên nhiều lần. Khả năng ghi nhớ rất tốt!"}
+                </p>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Tiêu chí nhận diện</span>
+                <span className="font-semibold text-slate-600 dark:text-slate-300">
+                  Quên từ 4 lần trở lên
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Card 4: Mastery Rate (Tiến độ: Mức độ thành thạo chu kỳ dài hạn) */}
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Ôn tập (Dài hạn)
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Mức độ thành thạo
+              </span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300">
+                Tiến độ
+              </span>
+            </div>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
             </div>
@@ -1638,18 +1990,18 @@ export default function SrsUnifiedHubPage() {
 
           <div>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white transition-all">
-                {animatedMasteredCount}
+              <span className="text-3xl sm:text-4xl font-black font-mono text-emerald-600 dark:text-emerald-400 transition-all">
+                {animatedMasteryRate}%
               </span>
               <span className="text-xs text-slate-400">
-                / {stats.total} từ
+                ({animatedMasteredCount} / {effectiveTotalActive} từ)
               </span>
 
-              {/* Huy hiệu Tăng / Giảm từ ôn tập */}
+              {/* Huy hiệu Tăng / Giảm từ thuần thục */}
               {deltas.masteredDiff > 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Số từ trong nhóm Ôn tập đã tăng ${deltas.masteredDiff} từ so với đầu ngày`}
+                  title={`Số từ thuần thục tăng ${deltas.masteredDiff} từ so với đầu ngày`}
                 >
                   <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   +{deltas.masteredDiff} hôm nay
@@ -1657,7 +2009,7 @@ export default function SrsUnifiedHubPage() {
               ) : deltas.masteredDiff < 0 ? (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                  title={`Số từ trong nhóm Ôn tập đã giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
+                  title={`Số từ thuần thục giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
                 >
                   <ArrowDown className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                   {deltas.masteredDiff} hôm nay
@@ -1665,86 +2017,82 @@ export default function SrsUnifiedHubPage() {
               ) : (
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Số từ trong danh mục Ôn tập ổn định so với đầu ngày"
+                  title="Tỷ lệ thành thạo ổn định"
                 >
                   <Minus className="w-3 h-3 text-slate-400 shrink-0" />
                   Ổn định
                 </span>
               )}
             </div>
+
+            {/* Progress bar thể hiện tỷ lệ % thành thạo */}
+            <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
+              <div
+                className="h-full bg-emerald-500 rounded-full transition-all duration-700 ease-out"
+                style={{ width: `${Math.min(100, Math.max(0, animatedMasteryRate))}%` }}
+              />
+            </div>
+
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Từ đã nắm vững (Chu kỳ lặp lại ngắt quãng &gt; 6 ngày)
+              Từ vựng đã thuộc vững và chuyển sang trí nhớ dài hạn.
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Trí nhớ dài hạn</span>
-            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              {Math.round((animatedMasteredCount / (stats.total || 1)) * 100)}%
-            </span>
-          </div>
-        </div>
-
-        {/* Card 4: Weak Memory & Total Saved */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Đang học (Ngắn hạn)
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-              <BookOpen className="w-4 h-4" />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-sky-600 dark:text-sky-400 transition-all">
-                {animatedLearningCount}
-              </span>
-              <span className="text-xs text-slate-400">
-                từ giai đoạn 1-2 lần
-              </span>
-
-              {/* Huy hiệu Tăng / Giảm từ đang học */}
-              {deltas.learningDiff > 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-700"
-                  title={`Có thêm ${deltas.learningDiff} từ đang trong giai đoạn học ngắn hạn`}
-                >
-                  <ArrowUp className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
-                  +{deltas.learningDiff} hôm nay
-                </span>
-              ) : deltas.learningDiff < 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Đã có ${Math.abs(deltas.learningDiff)} từ hoàn thành 3 lần đúng để lên Ôn tập`}
-                >
-                  <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  {deltas.learningDiff} lên Ôn tập
-                </span>
-              ) : (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Số lượng từ đang học ổn định"
-                >
-                  <Minus className="w-3 h-3 text-slate-400 shrink-0" />
-                  Ổn định
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Cần đạt 3 lần đúng liên tiếp để chuyển sang Ôn tập
-            </p>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Mục tiêu chuyển Ôn tập</span>
-            <span className="font-mono font-bold text-sky-600 dark:text-sky-400">
-              3 lần đúng liên tiếp
+            <span>Chu kỳ dài hạn</span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+              Nhớ vững trên 21 ngày
             </span>
           </div>
         </div>
       </div>
+
+      {/* ── Banner Bài Thi Quiz Dở Dang (InProgress) ── */}
+      {activeQuizAttemptId && (
+        <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-emerald-500/10 via-amber-500/10 to-transparent dark:from-emerald-950/40 dark:via-amber-950/20 dark:to-transparent border border-emerald-300/80 dark:border-emerald-700/60 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/20 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs">
+              <BrainCircuit className="w-6 h-6 animate-pulse" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  Bạn đang có một bài thi Quiz chưa hoàn tất
+                </h4>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267] text-white shadow-2xs">
+                  Đang diễn ra (60 phút)
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                Tiến trình làm bài của bạn đang được lưu. Bạn có thể tiếp tục làm ngay hoặc hủy bài để tạo bài mới.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              href={activeQuizAttemptId ? `/srs/quiz?attemptId=${activeQuizAttemptId}` : "/srs/quiz"}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Tiếp tục làm bài thi</span>
+            </Link>
+            <button
+              type="button"
+              onClick={handleCancelActiveQuiz}
+              disabled={isCancellingActiveQuiz}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 hover:border-rose-300 text-xs font-bold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+            >
+              {isCancellingActiveQuiz ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              <span>Hủy bài dở dang</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── 3. Word List Management & Study Launcher ──────── */}
       <div
@@ -1765,15 +2113,6 @@ export default function SrsUnifiedHubPage() {
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {activeTab === "archived" ? `${archivedWords.length} từ lưu trữ` : `${stats.total} từ vựng`}
                 </span>
-                <button
-                  type="button"
-                  onClick={fetchSrsCards}
-                  disabled={isLoading}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Tải lại danh sách từ vựng từ máy chủ"
-                >
-                  <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
-                </button>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Tích chọn các từ vựng cụ thể bên dưới để bắt đầu học với Flashcard hoặc làm bài Quiz trắc nghiệm.
@@ -1792,7 +2131,6 @@ export default function SrsUnifiedHubPage() {
                     {[
                       { id: "all", label: "Tất cả", count: stats.total, icon: Layers },
                       { id: "due", label: "Cần ôn", count: stats.dueCount, icon: Flame, color: "text-amber-500 fill-amber-500" },
-                      { id: "due_today", label: "Hôm nay", count: stats.dueTodayCount, icon: Clock, color: "text-amber-600" },
                       { id: "overdue", label: "Quá hạn", count: stats.overdueCount, icon: AlertTriangle, color: "text-rose-500", highlight: stats.overdueCount > 0 },
                       { id: "learning", label: "Đang học", count: stats.learningCount, icon: BookOpen, color: "text-sky-500" },
                       { id: "mastered", label: "Ôn tập", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
@@ -2072,7 +2410,7 @@ export default function SrsUnifiedHubPage() {
                     <span className="col-span-4">
                       Từ vựng &amp; Phiên âm ({filteredWords.length})
                     </span>
-                    <span className="col-span-3 text-center">
+                    <span className="col-span-3 text-left pl-3">
                       Nguồn trích dẫn Video
                     </span>
                     <div className="col-span-2 flex items-center justify-center">
@@ -2234,10 +2572,10 @@ export default function SrsUnifiedHubPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-3.5 p-4 sm:p-5 animate-in zoom-in-95 duration-200 my-auto"
+            className="relative w-full max-w-4xl lg:max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-2.5 p-3.5 sm:p-5 animate-in zoom-in-95 duration-200 my-auto"
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shrink-0">
                   <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -2274,18 +2612,20 @@ export default function SrsUnifiedHubPage() {
             <div className="relative group/player">
               <EmbeddedVideoClip
                 key={currentClip.id || `${previewWord.id}-${currentClipIndex}`}
+                clip={currentClip}
                 context={{
                   videoId: currentClip.id || previewWord.videoId || "default-video",
                   videoTitle: currentClip.videoTitle,
                   timestamp: currentClip.timestamp,
                   videoThumbnail: currentClip.videoThumbnail,
+                  videoSrc: currentClip.videoUrl,
                   savedText:
                     currentClip.subtitleJp ||
                     `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
                   targetWord: previewWord.word,
                 }}
                 targetWord={previewWord.word}
-                autoPlay={true}
+                autoPlay={false}
               />
 
               {/* Nút quay lại video trước (Bên trái - Đúng vị trí khoanh tròn) */}
@@ -2354,8 +2694,8 @@ export default function SrsUnifiedHubPage() {
             )}
 
             {/* Word Context Card below Video */}
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="space-y-0.5">
                 <div className="flex items-baseline gap-2">
                   <span className="text-base font-black text-slate-900 dark:text-white">
                     {previewWord.word}
@@ -2377,7 +2717,7 @@ export default function SrsUnifiedHubPage() {
 
               <Link
                 href={`/watch/${(currentClip as any).videoId || previewWord.videoId}`}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
               >
                 <span>Xem đầy đủ tập phim</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -2465,6 +2805,82 @@ export default function SrsUnifiedHubPage() {
                 className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 shadow-md shadow-rose-600/25 transition-all cursor-pointer"
               >
                 Xác nhận xóa
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── Modal Xác Nhận Bài Thi Đang Làm Dở (InProgress) khi quay lại trang SRS ── */}
+      {isMounted && showActiveQuizModal && typeof document !== "undefined" && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !isCancellingActiveQuiz && setShowActiveQuizModal(false)}
+          className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+          >
+            {/* Nút tắt X ở góc trên bên phải popup */}
+            <button
+              type="button"
+              disabled={isCancellingActiveQuiz}
+              onClick={() => setShowActiveQuizModal(false)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+              title="Đóng popup (Esc)"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+              <Clock className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <span>Trạng thái: InProgress</span>
+              </div>
+              <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                Bạn đang có bài thi chưa hoàn tất
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                Hệ thống kiểm tra thấy bạn vừa rời khỏi bài thi trắc nghiệm dở dang (InProgress) còn hiệu lực trong 60 phút. Bạn có muốn tiếp tục làm bài không?
+              </p>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1.5">
+              <p>• <strong>Muốn làm tiếp:</strong> Cho vô làm tiếp các câu hỏi với tiến trình và thời gian đã lưu.</p>
+              <p>• <strong>Không làm tiếp:</strong> Hủy bài thi dở dang này để giải phóng phiên làm bài mà không bị phạt điểm SM-2.</p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={isCancellingActiveQuiz}
+                onClick={handleCancelActiveQuiz}
+                className="w-full sm:w-1/2 order-2 sm:order-1 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isCancellingActiveQuiz ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang hủy...</span>
+                  </span>
+                ) : (
+                  <span>Hủy bài thi</span>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={isCancellingActiveQuiz}
+                onClick={handleResumeActiveQuiz}
+                className="w-full sm:w-1/2 order-1 sm:order-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Tiếp tục làm tiếp</span>
               </button>
             </div>
           </div>
