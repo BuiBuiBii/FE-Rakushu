@@ -103,10 +103,14 @@ export function EmbeddedVideoClip({
     const pct = Math.min(100, Math.max(0, (elapsed / duration) * 100));
     setProgress(pct);
 
-    // Tự động Loop lại khi chạm mốc endTimeSeconds
-    if (curr >= endTime || curr < startTime - 0.5) {
+    // Khi phát hết câu thoại (chạm mốc endTimeSeconds): Dừng lại, KHÔNG tự động lặp lại
+    if (curr >= endTime) {
+      video.pause();
       video.currentTime = startTime;
-      video.play().catch(() => {});
+      setIsPlaying(false);
+      setProgress(100);
+    } else if (curr < startTime - 0.5) {
+      video.currentTime = startTime;
     }
   }, [startTime, endTime]);
 
@@ -299,7 +303,7 @@ export function EmbeddedVideoClip({
       </div>
 
       {/* Main Video Screen Container */}
-      <div className="relative aspect-video max-h-[440px] sm:max-h-[500px] md:max-h-[540px] w-full bg-black group overflow-hidden flex items-center justify-center">
+      <div className="relative aspect-video max-h-[340px] sm:max-h-[380px] md:max-h-[410px] w-full bg-black group overflow-hidden flex items-center justify-center">
         {/* Real HTML5 Video Player */}
         {useRealVideo ? (
           <video
@@ -307,7 +311,9 @@ export function EmbeddedVideoClip({
             src={videoUrl}
             poster={videoThumbnail || undefined}
             playsInline
-            preload="auto"
+            disablePictureInPicture
+            controlsList="nodownload noplaybackrate nofullscreen noremoteplayback"
+            onContextMenu={(e) => e.preventDefault()}
             muted={isMuted}
             onClick={handleTogglePlay}
             onTimeUpdate={handleTimeUpdate}

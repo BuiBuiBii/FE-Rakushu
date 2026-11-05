@@ -2572,10 +2572,10 @@ export default function SrsUnifiedHubPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-4xl lg:max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-3.5 p-4 sm:p-6 animate-in zoom-in-95 duration-200 my-auto"
+            className="relative w-full max-w-4xl lg:max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-2.5 p-3.5 sm:p-5 animate-in zoom-in-95 duration-200 my-auto"
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shrink-0">
                   <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -2694,8 +2694,8 @@ export default function SrsUnifiedHubPage() {
             )}
 
             {/* Word Context Card below Video */}
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
+            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="space-y-0.5">
                 <div className="flex items-baseline gap-2">
                   <span className="text-base font-black text-slate-900 dark:text-white">
                     {previewWord.word}
@@ -2717,7 +2717,7 @@ export default function SrsUnifiedHubPage() {
 
               <Link
                 href={`/watch/${(currentClip as any).videoId || previewWord.videoId}`}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
               >
                 <span>Xem đầy đủ tập phim</span>
                 <ArrowRight className="w-3.5 h-3.5" />
