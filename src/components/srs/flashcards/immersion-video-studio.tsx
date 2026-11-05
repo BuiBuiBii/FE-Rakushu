@@ -810,7 +810,11 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
 
         {/* Video Canvas Box (Balanced height, object-contain, no dark vignette overlay) */}
-        <div className="relative w-full aspect-video max-h-[250px] sm:max-h-[275px] bg-black rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center group overflow-hidden">
+        <div
+          onClick={handleTogglePlay}
+          className="relative w-full aspect-video max-h-[250px] sm:max-h-[275px] bg-black rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center group overflow-hidden cursor-pointer select-none"
+          title={isPlaying ? "Bấm để tạm dừng" : "Bấm để phát"}
+        >
           {youtubeVideoId ? (
             <iframe
               key={`${youtubeVideoId}-${selectedClipIndex}-${isPlaying ? "play" : "pause"}`}
@@ -831,6 +835,9 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               preload="auto"
               muted={isMuted}
               playsInline
+              disablePictureInPicture
+              controlsList="nodownload noplaybackrate nofullscreen noremoteplayback"
+              onContextMenu={(e) => e.preventDefault()}
               onLoadedMetadata={(e) => {
                 const vid = e.currentTarget;
                 if (clipStartSec > 0) {
@@ -869,20 +876,23 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
               onError={() => setVideoLoadFailed(true)}
-              className="w-full h-full object-contain"
+              className="w-full h-full object-contain pointer-events-none"
             />
           ) : (
             <img
               src={activeClip.videoThumbnail}
               alt={card.word}
-              className="w-full h-full object-contain opacity-90 group-hover:scale-102 transition-transform duration-500"
+              className="w-full h-full object-contain opacity-90 group-hover:scale-102 transition-transform duration-500 pointer-events-none"
             />
           )}
 
           {/* Center Play / Pause button */}
           <button
             type="button"
-            onClick={handleTogglePlay}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleTogglePlay();
+            }}
             className="absolute z-10 w-11 h-11 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             {isPlaying ? (
