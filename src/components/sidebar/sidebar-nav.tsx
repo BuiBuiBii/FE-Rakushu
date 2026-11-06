@@ -46,7 +46,7 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
   },
   {
     id: "srs-hub",
-    label: "Ôn tập SRS (SM-2)",
+    label: "Ôn tập",
     subtitle: "Trung tâm Ôn tập",
     href: "/srs",
     icon: BrainCircuit,

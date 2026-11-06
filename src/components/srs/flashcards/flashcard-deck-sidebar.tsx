@@ -8,7 +8,6 @@ import {
   Play,
   Layers,
   X,
-  CheckCircle2,
   Film,
 } from "lucide-react";
 import { ImmersionFlashcard } from "@/types/srs";
@@ -35,17 +34,17 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
   completedCount,
 }) => {
   return (
-    <aside className="w-full lg:w-[320px] xl:w-[350px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden max-lg:h-[380px] lg:h-full">
+    <aside className="w-full lg:w-[290px] xl:w-[330px] 2xl:w-[360px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col shrink-0 overflow-hidden max-lg:h-[360px] lg:h-full">
       {/* 1. Header */}
-      <div className="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-slate-500" />
-            <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+      <div className="p-3.5 sm:p-4 border-b border-slate-100 dark:border-slate-800 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Layers className="w-4 h-4 text-slate-500 shrink-0" />
+            <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
               Thẻ từ vựng ({cards.length})
             </h2>
           </div>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
             {completedCount} Đã duyệt
           </span>
         </div>
@@ -99,7 +98,7 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                     </div>
                   </div>
 
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
                     {card.word}
                   </h3>
                   {card.reading && card.reading !== card.word && (
@@ -109,16 +108,16 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                   )}
 
                   <div className="mt-2.5 pt-2 border-t border-[#5B8267]/20 flex items-center justify-between text-[11px] text-slate-500">
-                    <div className="flex items-center gap-1.5">
-                      <span>{card.clipInterval}</span>
+                    <div className="flex items-center gap-1.5 min-w-0 truncate">
+                      <span className="truncate">{card.clipInterval}</span>
                       {clipsCount > 1 && (
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center gap-0.5">
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center gap-0.5 shrink-0">
                           <Film className="w-2.5 h-2.5" />
                           {clipsCount} clips
                         </span>
                       )}
                     </div>
-                    <span className="inline-flex items-center gap-1 font-medium text-[#5B8267] dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1 font-medium text-[#5B8267] dark:text-emerald-400 shrink-0">
                       <Check className="w-3 h-3 stroke-[2.5]" />
                       <span>Đã chọn</span>
                     </span>
@@ -138,21 +137,21 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       THẺ {card.cardIndex} · HOÀN THÀNH
                     </span>
-                    <div className="w-5 h-5 rounded-full bg-[#5B8267] text-white flex items-center justify-center">
+                    <div className="w-5 h-5 rounded-full bg-[#5B8267] text-white flex items-center justify-center shrink-0">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    <h3 className="text-sm sm:text-[15px] font-bold text-slate-800 dark:text-slate-200 leading-snug truncate">
                       {card.word}
                     </h3>
-                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500">
+                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">
                       vừa ôn
                     </span>
                   </div>
                   {card.reading && card.reading !== card.word && (
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-400 mt-0.5 truncate">
                       {card.reading}
                     </p>
                   )}
@@ -184,14 +183,14 @@ export const FlashcardDeckSidebar: React.FC<FlashcardDeckSidebarProps> = ({
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     THẺ {card.cardIndex}
                   </span>
-                  <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600" />
+                  <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
                 </div>
 
-                <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
+                <h3 className="text-sm sm:text-[15px] font-bold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors leading-snug truncate">
                   {card.word}
                 </h3>
                 {card.reading && card.reading !== card.word && (
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5 truncate">
                     {card.reading}
                   </p>
                 )}
