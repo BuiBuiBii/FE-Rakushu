@@ -445,14 +445,14 @@ function CuratorStudioWorkspaceContent() {
         return name !== "chưa gán vai" && name !== "chưa gán" && name !== "unassigned";
       })
       .map((c) => ({
-      speakerLabel: c.id,
-      id: c.id,
-      name: c.name,
-      japaneseName: c.japaneseName || null,
-      themeColor: c.badgeColor,
-      avatarKey: null,
-      description: null,
-    }));
+        speakerLabel: c.id,
+        id: c.id,
+        name: c.name,
+        japaneseName: c.japaneseName || null,
+        themeColor: c.badgeColor,
+        avatarKey: null,
+        description: null,
+      }));
   }, [characters]);
 
   const approvedLearningUnitsCount = useMemo(() => {
@@ -608,7 +608,7 @@ function CuratorStudioWorkspaceContent() {
               if (rawStored) {
                 localSavedCues = JSON.parse(rawStored);
               }
-            } catch (_) {}
+            } catch (_) { }
           }
 
           if (rawItems.length > 0) {
@@ -648,7 +648,7 @@ function CuratorStudioWorkspaceContent() {
               if (rawStored) {
                 localSavedCues = JSON.parse(rawStored);
               }
-            } catch (_) {}
+            } catch (_) { }
           }
           realCues = localSavedCues || [];
         }
@@ -690,7 +690,7 @@ function CuratorStudioWorkspaceContent() {
           setDuration(studioVideo.durationSeconds);
           setLoading(false);
           return;
-    
+
         }
 
         // Không tìm thấy video trong hệ thống
@@ -1179,7 +1179,7 @@ function CuratorStudioWorkspaceContent() {
         if (typeof window !== "undefined" && videoId) {
           try {
             localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(next));
-          } catch (_) {}
+          } catch (_) { }
         }
         return next;
       });
@@ -1197,9 +1197,10 @@ function CuratorStudioWorkspaceContent() {
         setStepEditingCue(null);
         setActiveStudioTab("list");
       }
-      if (false) { if (false) {
-        setHasUnsavedChanges(true);
-      }
+      if (false) {
+        if (false) {
+          setHasUnsavedChanges(true);
+        }
 
         setStepEditingCue(null);
         setActiveStudioTab("list");
@@ -1349,7 +1350,7 @@ function CuratorStudioWorkspaceContent() {
     if (typeof window !== "undefined" && videoId) {
       try {
         localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(cues));
-      } catch (_) {}
+      } catch (_) { }
     }
     setHasUnsavedChanges(false);
     showToast("✓ Đã lưu toàn bộ dữ liệu làm việc!");
@@ -1787,7 +1788,7 @@ function CuratorStudioWorkspaceContent() {
           if (typeof window !== "undefined") {
             try {
               localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(freshCues));
-            } catch (_) {}
+            } catch (_) { }
           }
 
           const transcriptChars = buildStudioCharactersFromTranscript(normalizedItems);
@@ -1819,7 +1820,7 @@ function CuratorStudioWorkspaceContent() {
         }
         return;
 */
-    
+
         }
       } catch (syncErr) {
         console.warn("[handleCreateSegmentSuccess] Lỗi đồng bộ lại transcript sau khi tạo:", syncErr);
@@ -1896,7 +1897,7 @@ function CuratorStudioWorkspaceContent() {
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem(`curator_cues_${videoId}`, JSON.stringify(next));
-        } catch (_) {}
+        } catch (_) { }
       }
       return next;
     });
@@ -2326,12 +2327,12 @@ function CuratorStudioWorkspaceContent() {
                 if (video?.status === "archived") {
                   showToast("🔒 Video đã lưu trữ. Không thể chỉnh sửa câu nữa!");
                   return;
-            
+
                 }
                 if (video?.status === "processing" && video?.isTranscriptReviewed) {
                   showToast("🔒 Video đã được xác nhận kiểm định trong trạng thái Processing. Không thể chỉnh sửa câu nữa!");
                   return;
-            
+
                 }
                 if (stepEditingCue) {
                   setActiveStudioTab("edit-stepper");
@@ -2342,11 +2343,11 @@ function CuratorStudioWorkspaceContent() {
                 }
               }}
               className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all ${video?.status === "archived" ||
-                  (video?.status === "processing" && Boolean(video?.isTranscriptReviewed))
-                  ? "opacity-50 cursor-not-allowed text-slate-400"
-                  : activeStudioTab === "edit-stepper"
-                    ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30 cursor-pointer"
-                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40 cursor-pointer"
+                (video?.status === "processing" && Boolean(video?.isTranscriptReviewed))
+                ? "opacity-50 cursor-not-allowed text-slate-400"
+                : activeStudioTab === "edit-stepper"
+                  ? "bg-white dark:bg-[#1c2630] text-[#5B8267] shadow-xs border border-[#5B8267]/30 cursor-pointer"
+                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-slate-800/40 cursor-pointer"
                 }`}
               title={
                 video?.status === "archived"
@@ -2419,14 +2420,14 @@ function CuratorStudioWorkspaceContent() {
                 onInsertAfter={(cueId, seq) => {
                   if (video?.status === "archived") {
 
-      showToast("🔒 Video đã lưu trữ. Không thể thêm phân đoạn nữa!");
-      return;
-              
+                    showToast("🔒 Video đã lưu trữ. Không thể thêm phân đoạn nữa!");
+                    return;
+
                   }
                   if (video?.status === "processing" && video?.isTranscriptReviewed) {
                     showToast("🔒 Video đã được xác nhận kiểm định trong trạng thái Processing. Không thể thêm phân đoạn nữa!");
-      return;
-              
+                    return;
+
                   }
                   setCreateInsertAfterId(cueId);
                   setCreateInsertAfterSequence(seq);
@@ -2538,14 +2539,18 @@ function CuratorStudioWorkspaceContent() {
           isOpen={isCreateSegmentOpen}
           onClose={() => {
             setIsCreateSegmentOpen(false);
-            setCreateInsertAfterId(undefined); setCreateInsertAfterSequence(undefined); }} /*
+            setCreateInsertAfterId(undefined);
+            setCreateInsertAfterSequence(undefined);
+          }}
+          onSave={handleCreateSegmentSuccess}
+          /*
             setCreateInsertAfterSequence(undefined);
           setHasUnsavedChanges(false);
           showToast("✓ Đã tạo và lưu phân đoạn thoại mới thành công lên hệ thống!");
           return;
           /*
           }}
-*/ onSave={handleCreateSegmentSuccess}
+*/
           availableSpeakers={availableTranscriptSpeakers}
           insertAfterId={createInsertAfterId}
           insertAfterSequence={createInsertAfterSequence}
@@ -2636,9 +2641,22 @@ function CuratorStudioWorkspaceContent() {
       )}
 
       {/* ── Confirm Delete Cue Modal ── */}
-      {deletingCue && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+      {deletingCue && isMounted && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+        >
+          {/* Full-screen backdrop tràn viền 100% viewport */}
+          <div
+            onClick={() => setDeletingCue(null)}
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+          />
+
+          <div
+            className="relative z-10 w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
                 <Trash2 className="w-5 h-5" />
@@ -2682,13 +2700,26 @@ function CuratorStudioWorkspaceContent() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── Modal Xác Nhận Hoàn Tất Kiểm Định Video (PATCH /api/videos/{videoId}/transcript/is-reviewed) ── */}
-      {isConfirmReviewedModalOpen && (
-        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150">
+      {isConfirmReviewedModalOpen && isMounted && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+        >
+          {/* Full-screen backdrop tràn viền 100% viewport */}
+          <div
+            onClick={() => setIsConfirmReviewedModalOpen(false)}
+            className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity duration-150 animate-in fade-in"
+          />
+          <div
+            className="relative z-10 w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-900/50 shadow-inner">
                 <ShieldCheck className="w-6 h-6 stroke-[2.2]" />
@@ -2738,7 +2769,8 @@ function CuratorStudioWorkspaceContent() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

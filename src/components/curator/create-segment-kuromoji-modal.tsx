@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Sparkles,
@@ -111,6 +112,11 @@ export function CreateSegmentKuromojiModal({
   insertAfterSequence,
   existingCues,
 }: CreateSegmentKuromojiModalProps) {
+  const [hasMounted, setHasMounted] = useState(false);
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
   const [text, setText] = useState("");
   const [subtitleText, setSubtitleText] = useState("");
   // Time inputs in XX:XX format
@@ -375,9 +381,24 @@ export function CreateSegmentKuromojiModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col">
+  if (!isOpen || !hasMounted) return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Thêm phân đoạn thoại mới"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+    >
+      {/* Full screen backdrop: tràn viền 100% viewport */}
+      <div
+        onClick={onClose}
+        className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+      />
+      <div
+        className="relative z-10 w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col animate-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
         <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md z-10">
           <div className="flex items-center gap-2.5">
@@ -767,6 +788,7 @@ export function CreateSegmentKuromojiModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
