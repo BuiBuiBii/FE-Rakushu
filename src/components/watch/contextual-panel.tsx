@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  Send,
   Sparkles,
   Volume2,
   BookOpen,
@@ -21,6 +20,7 @@ import toast from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { LearnerReportModal } from "./learner-report-modal";
+import { ContextualAiTab } from "./contextual-ai-tab";
 
 interface LearnerCharacterSpeaker {
   id: string;
@@ -58,7 +58,6 @@ export function ContextualPanel({
   className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
-  const [aiInputValue, setAiInputValue] = useState<string>("");
   const [reportingUnit, setReportingUnit] = useState<{
     id?: string;
     expression?: string;
@@ -678,73 +677,9 @@ export function ContextualPanel({
           </div>
         )}
 
-        {/* TAB 2: TRỢ LÝ AI */}
+        {/* TAB 2: TRỢ LÝ AI (AI ASSISTANT TAB) */}
         {activeTab === "ai" && (
-          <div className="flex-1 flex flex-col min-h-0">
-            {/* AI Messages Stream */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-3">
-              <div className="bg-slate-100/90 dark:bg-[#16202c] rounded-2xl rounded-tl-sm p-3 text-xs leading-relaxed text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-800">
-                <div className="flex items-center gap-1.5 mb-1 text-[#5B8267] font-semibold text-[11px]">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Trợ lý AI Rakushu
-                </div>
-                Chào bạn! Tôi là trợ lý AI của Rakushu. Bạn cần tôi giải thích hay luyện tập thêm về nội dung câu thoại này không?
-              </div>
-
-              {activeSub?.japanese && (
-                <div className="p-2.5 bg-[#5B8267]/10 border border-[#5B8267]/20 rounded-xl text-xs space-y-1.5">
-                  <p className="font-semibold text-[#5B8267] text-[11px]">
-                    • CÂU THOẠI HIỆN TẠI
-                  </p>
-                  <p className="text-slate-800 dark:text-slate-100 font-japanese font-medium">
-                    {activeSub.japanese}
-                  </p>
-                  {activeSub.vietnamese && (
-                    <p className="text-slate-600 dark:text-slate-400 text-[11px] italic">
-                      {activeSub.vietnamese}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* AI Input & Quick Chips */}
-            <div className="p-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111923] space-y-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                <button
-                  type="button"
-                  onClick={() => setAiInputValue("Giải thích ngữ pháp câu này")}
-                  className="px-2 py-0.5 text-[10px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-full whitespace-nowrap transition-colors"
-                >
-                  Phân tích ngữ pháp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAiInputValue("Cho ví dụ tương tự")}
-                  className="px-2 py-0.5 text-[10px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-full whitespace-nowrap transition-colors"
-                >
-                  Ví dụ tương tự
-                </button>
-              </div>
-
-              <div className="relative">
-                <input
-                  type="text"
-                  value={aiInputValue}
-                  onChange={(e) => setAiInputValue(e.target.value)}
-                  placeholder="Hỏi AI về cụm từ này..."
-                  className="w-full text-xs pl-3 pr-8 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0d141d] dark:text-white focus:bg-white dark:focus:bg-[#16202c] focus:outline-none focus:ring-1 focus:ring-[#5B8267] focus:border-[#5B8267]"
-                />
-                <button
-                  type="button"
-                  className="absolute right-2 top-2 text-[#5B8267] hover:text-[#476852] transition-colors"
-                  title="Gửi câu hỏi"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
+          <ContextualAiTab activeSub={activeSub} onSeekSubtitle={onSeekSubtitle} />
         )}
 
         {/* TAB 3: PHỤ ĐỀ (TRANSCRIPT LIST UI WITH CHARACTER FILTER & SYNC PLAYBACK & REPLAY ONCE) */}
