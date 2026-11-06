@@ -1294,7 +1294,7 @@ function SrsFlashcardsContent() {
 
       {/* 0. Top Bar: Back to SRS Hub, Countdown Timer, Submit & Mode Switch */}
       <header className="w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 z-20 shrink-0">
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="w-full px-2.5 sm:px-4 lg:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 flex-wrap">
             <Link
               href="/srs"
@@ -1434,7 +1434,7 @@ function SrsFlashcardsContent() {
         </div>
       )}
 
-      {/* 1. Main 2-Column Content Studio */}
+      {/* 1. Main 3-Column Content Studio (Deck Sidebar | Flashcard Studio | Context Video Collection) */}
       {isLoadingSession ? (
         <div className="flex-1 flex flex-col items-center justify-center p-8 space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center shadow-sm">
@@ -1445,7 +1445,7 @@ function SrsFlashcardsContent() {
           </p>
         </div>
       ) : (
-        <main className="flex-1 min-h-0 w-full px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex flex-col lg:flex-row gap-4 overflow-y-auto lg:overflow-hidden">
+        <main className="flex-1 min-h-0 w-full px-2.5 sm:px-4 lg:px-4 py-2 sm:py-2.5 flex flex-col lg:flex-row gap-3 overflow-y-auto lg:overflow-hidden">
           {/* Left Column: Cards Sidebar */}
           <FlashcardDeckSidebar
             cards={filteredCards}
@@ -1456,10 +1456,10 @@ function SrsFlashcardsContent() {
             completedCount={completedCount}
           />
 
-          {/* Right Column: Immersion Studio */}
-          <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto pr-0 lg:pr-1 pb-3 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800 space-y-2">
+          {/* Center & Right Columns: Immersion Studio + Context Video Collection */}
+          <div className="flex-1 min-w-0 lg:h-full flex flex-col overflow-visible lg:overflow-hidden gap-2">
             {sessionLoadNotice && (
-              <div className="px-3.5 py-2 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+              <div className="shrink-0 px-3.5 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
                 <span>{sessionLoadNotice}</span>
                 <button
                   type="button"

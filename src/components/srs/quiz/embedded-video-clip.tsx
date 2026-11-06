@@ -4,10 +4,17 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Play,
   Pause,
-  RotateCcw,
+  SkipBack,
+  SkipForward,
+  Lightbulb,
+  Maximize,
+  Minimize,
   Volume2,
   VolumeX,
+  Volume1,
+  Languages,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { QuizOriginContext, VideoContextClip } from "@/types/srs";
 
 export interface EmbeddedVideoClipProps {
@@ -54,15 +61,61 @@ export function EmbeddedVideoClip({
   const wordToHighlight = targetWord || context?.targetWord || "";
 
   const [isPlaying, setIsPlaying] = useState<boolean>(autoPlay);
+  const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<string>("1.0x");
+  const [isCinematic, setIsCinematic] = useState<boolean>(false);
+  const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isHovered, setIsHovered] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
   const [hasVideoError, setHasVideoError] = useState<boolean>(false);
   const [currentPlaybackTime, setCurrentPlaybackTime] = useState<number>(startTime);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const useRealVideo = Boolean(videoUrl && !hasVideoError);
+  const SPEEDS = ["0.75x", "1.0x", "1.25x", "1.5x", "2.0x"];
+
+  const handleCycleSpeed = () => {
+    const nextIndex = (SPEEDS.indexOf(playbackSpeed) + 1) % SPEEDS.length;
+    const newSpeedStr = SPEEDS[nextIndex];
+    setPlaybackSpeed(newSpeedStr);
+    const speedVal = parseFloat(newSpeedStr.replace("x", ""));
+    if (videoRef.current) {
+      videoRef.current.playbackRate = speedVal;
+    }
+  };
+
+  // Đồng bộ âm lượng và tắt tiếng với thẻ <video>
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.volume = isMuted ? 0 : volume;
+      videoRef.current.muted = isMuted;
+    }
+  }, [volume, isMuted]);
+
+  // Lắng nghe sự kiện Fullscreen
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!containerRef.current) return;
+    if (!document.fullscreenElement) {
+      containerRef.current.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
 
   // 1. Quản lý trạng thái Real HTML5 Video
   useEffect(() => {
@@ -217,16 +270,20 @@ export function EmbeddedVideoClip({
     setProgress(Math.round(clickRatio * 100));
   };
 
-  // Bật/tắt Âm thanh
-  const handleToggleMute = () => {
-    const nextMuted = !isMuted;
-    setIsMuted(nextMuted);
-    if (videoRef.current) {
-      videoRef.current.muted = nextMuted;
+  // Tua lùi / tiến trong phạm vi đoạn trích
+  const handleSkip = (secondsDelta: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const duration = Math.max(0.1, endTime - startTime);
+    const newTime = Math.max(startTime, Math.min(endTime, currentPlaybackTime + secondsDelta));
+    if (useRealVideo && videoRef.current) {
+      videoRef.current.currentTime = newTime;
     }
+    setCurrentPlaybackTime(newTime);
+    const pct = Math.min(100, Math.max(0, ((newTime - startTime) / duration) * 100));
+    setProgress(pct);
   };
 
-  // Render phụ đề và bôi đậm từ vựng (dùng startTokenIndex/endTokenIndex hoặc targetWord)
+  // Render phụ đề bên ngoài video và bôi đậm từ vựng (dùng startTokenIndex/endTokenIndex hoặc targetWord)
   const renderHighlightedSubtitle = () => {
     const text = originalSentence;
     if (!text) return null;
@@ -253,35 +310,51 @@ export function EmbeddedVideoClip({
       after = text.slice(idx + wordToHighlight.length);
     } else {
       return (
-        <div className="space-y-1 text-center">
-          <p className="text-sm sm:text-base font-bold text-white tracking-wide">{text}</p>
-          {translatedSentence && (
-            <p className="text-xs sm:text-sm text-slate-300 font-normal">{translatedSentence}</p>
+        <div className="space-y-0.5 text-center">
+          <p className="text-xs sm:text-sm md:text-[15px] font-bold text-slate-900 dark:text-white tracking-wide leading-snug">
+            {text}
+          </p>
+          {showTranslation && translatedSentence && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-snug">
+              {translatedSentence}
+            </p>
           )}
         </div>
       );
     }
 
     return (
-      <div className="space-y-0.5 sm:space-y-1 text-center">
-        <p className="text-xs sm:text-sm md:text-base font-bold text-white tracking-wide leading-snug">
+      <div className="space-y-0.5 text-center">
+        <p className="text-xs sm:text-sm md:text-[15px] font-bold text-slate-900 dark:text-white tracking-wide leading-snug">
           {before}
-          <span className="bg-[#5B8267] text-white px-1.5 py-0.5 rounded font-black shadow-sm mx-1 inline-block">
+          <span className="bg-[#5B8267] text-white px-2 py-0.5 rounded-md font-black shadow-2xs mx-1 inline-block">
             {highlighted}
           </span>
           {after}
         </p>
-        {translatedSentence && (
-          <p className="text-[11px] sm:text-xs text-slate-300 font-normal leading-normal">{translatedSentence}</p>
+        {showTranslation && translatedSentence && (
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-snug">
+            {translatedSentence}
+          </p>
         )}
       </div>
     );
   };
 
   return (
-    <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-slate-950 overflow-hidden shadow-md text-white transition-all">
-      {/* Main Video Screen Container */}
-      <div className="relative aspect-video max-h-[340px] sm:max-h-[380px] md:max-h-[410px] w-full bg-black group overflow-hidden flex items-center justify-center">
+    <div className="flex flex-col gap-2.5 select-none">
+      {/* Khung phát Video (Tăng chiều cao chuẩn tỉ lệ 16:9 để video không bị bè ngang, phủ kín khung không viền đen) */}
+      <div
+        ref={containerRef}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        className={cn(
+          "relative aspect-video max-h-[360px] sm:max-h-[400px] lg:max-h-[430px] w-full rounded-2xl border bg-black overflow-hidden text-white transition-all duration-300 group",
+          isCinematic
+            ? "shadow-[0_20px_60px_rgba(0,0,0,0.85)] border-gray-800 ring-1 ring-white/10"
+            : "border-slate-200/90 dark:border-slate-800 shadow-sm"
+        )}
+      >
         {/* Real HTML5 Video Player */}
         {useRealVideo ? (
           <video
@@ -296,16 +369,14 @@ export function EmbeddedVideoClip({
             onClick={handleTogglePlay}
             onTimeUpdate={handleTimeUpdate}
             onError={() => setHasVideoError(true)}
-            className="w-full h-full object-contain bg-black cursor-pointer"
+            className="w-full h-full object-fill bg-black cursor-pointer select-none"
           />
         ) : videoThumbnail ? (
           <img
             src={videoThumbnail}
             alt={videoTitle}
             onClick={handleTogglePlay}
-            className={`w-full h-full object-cover transition-transform duration-700 select-none cursor-pointer ${
-              isPlaying ? "scale-105" : "scale-100"
-            }`}
+            className="w-full h-full object-fill select-none cursor-pointer"
           />
         ) : (
           <div
@@ -316,95 +387,234 @@ export function EmbeddedVideoClip({
           </div>
         )}
 
-        {/* Cinematic Gradient Overlays */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40 pointer-events-none" />
+        {/* Glassmorphic Center Play/Pause Indicator (Shown when paused) */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleTogglePlay();
+          }}
+          aria-label="Phát video"
+          title={isPlaying ? "Tạm dừng" : "Phát video"}
+          className={cn(
+            "absolute inset-0 m-auto w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center z-25 transition-all duration-300 cursor-pointer",
+            "bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/40 shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-white hover:scale-110 active:scale-95",
+            isPlaying ? "opacity-0 pointer-events-none scale-90" : "opacity-100 scale-100"
+          )}
+        >
+          <Play className="w-7 h-7 sm:w-8 sm:h-8 fill-white text-white ml-1 filter drop-shadow-md" />
+        </button>
 
-        {/* Center Play Button Overlay (chỉ hiện khi tạm dừng) */}
-        {!isPlaying && (
-          <button
-            type="button"
-            onClick={handleTogglePlay}
-            aria-label="Phát video"
-            className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/60 hover:bg-[#5B8267] text-white backdrop-blur-md flex items-center justify-center border border-white/20 transition-all duration-300 hover:scale-110 shadow-2xl z-20 cursor-pointer active:scale-95"
-          >
-            <Play className="w-6 h-6 fill-white ml-0.5" />
-          </button>
-        )}
+        {/* Subtle Gradient Overlay for Control Bar */}
+        <div
+          className={cn(
+            "absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent pointer-events-none z-20 transition-opacity duration-300",
+            !isPlaying || isHovered ? "opacity-100" : "opacity-0"
+          )}
+        />
 
-        {/* Subtitle Line Bar Overlaid at Bottom of Video */}
-        <div className="absolute bottom-11 sm:bottom-12 inset-x-0 z-20 px-3 sm:px-4 flex justify-center pointer-events-none">
-          <div className="bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl max-w-2xl shadow-xl">
-            {renderHighlightedSubtitle()}
-          </div>
-        </div>
-
-        {/* Video Scrubber & Playback Controls Bar */}
-        <div className="absolute bottom-0 inset-x-0 z-30 px-4 py-2 bg-gradient-to-t from-black via-black/80 to-transparent flex flex-col gap-1.5">
-          {/* Progress Timeline with Marker */}
+        {/* Video Control Bar (Đồng bộ từ VideoPlayer của trang Học qua video /watch) */}
+        <div
+          className={cn(
+            "absolute bottom-0 left-0 w-full z-30 p-3 sm:p-3.5 bg-gradient-to-t from-black/95 via-black/60 to-transparent flex flex-col gap-2 transition-opacity duration-300",
+            !isPlaying || isHovered ? "opacity-100" : "opacity-0 pointer-events-none"
+          )}
+        >
+          {/* Progress Bar with Scrubber in Matcha green (#5B8267) */}
           <div
             onClick={handleScrubberClick}
-            className="relative h-1.5 hover:h-2.5 bg-white/25 rounded-full cursor-pointer transition-all group/track"
+            className="relative h-2 hover:h-2.5 bg-white/25 rounded-full cursor-pointer group/progress transition-all duration-150"
+            title="Tua đến vị trí"
           >
-            {/* Active Played Track */}
+            {/* Filled Progress */}
             <div
-              className="absolute left-0 top-0 h-full bg-[#5B8267] rounded-full transition-all"
+              className="absolute top-0 left-0 h-full bg-[#5B8267] rounded-full shadow-[0_0_12px_rgba(91,130,103,0.8)]"
               style={{ width: `${progress}%` }}
             />
-
-            {/* Target Word Exact Timestamp Marker on Scrubber */}
+            {/* Scrubber Knob */}
             <div
-              style={{ left: `${Math.min(96, Math.max(4, progress))}%` }}
-              className="absolute -top-1 w-3.5 h-3.5 -ml-1.5 rounded-full bg-amber-400 border-2 border-black shadow-[0_0_8px_rgba(251,191,36,0.8)] z-10 cursor-pointer"
-              title={`Mốc hiện tại: ${formatSeconds(currentPlaybackTime)}`}
+              className="absolute top-1/2 -translate-y-1/2 -ml-2 w-4 h-4 bg-white rounded-full border-2 border-[#5B8267] shadow-md transition-transform group-hover/progress:scale-125"
+              style={{ left: `${progress}%` }}
             />
           </div>
 
-          {/* Controls: Play, Replay, Audio Toggle, Timestamp */}
-          <div className="flex items-center justify-between text-xs text-slate-300">
-            <div className="flex items-center gap-3">
+          {/* Action Row */}
+          <div className="flex items-center justify-between text-white text-xs pt-1">
+            {/* Left Controls: Play/Pause/Skip + Volume + Time */}
+            <div className="flex items-center space-x-2 sm:space-x-3">
+              {/* Skip Back / Replay Segment */}
               <button
                 type="button"
-                onClick={handleTogglePlay}
-                className="hover:text-white transition-colors cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleReplaySegment();
+                }}
+                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors text-white cursor-pointer"
+                title="Tua về đầu đoạn trích"
+              >
+                <SkipBack className="w-4 h-4 fill-current" />
+              </button>
+
+              {/* Main Play/Pause Button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleTogglePlay();
+                }}
+                className="w-9 h-9 flex items-center justify-center rounded-full bg-[#5B8267] hover:bg-[#476852] text-white shadow-md transition-all transform hover:scale-105 active:scale-95 cursor-pointer"
                 title={isPlaying ? "Tạm dừng" : "Phát"}
               >
-                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleReplaySegment}
-                className="flex items-center gap-1 hover:text-white transition-colors text-[11px] font-semibold text-slate-300 bg-white/10 px-2 py-0.5 rounded-lg hover:bg-white/20 cursor-pointer"
-                title="Phát lại đoạn trích"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Phát lại</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleMute}
-                className="hover:text-white transition-colors ml-1 cursor-pointer"
-                title={isMuted ? "Bật âm thanh" : "Tắt âm thanh"}
-              >
-                {isMuted ? (
-                  <VolumeX className="w-4 h-4 text-rose-400" />
+                {isPlaying ? (
+                  <Pause className="w-4 h-4 fill-current" />
                 ) : (
-                  <Volume2 className="w-4 h-4 text-emerald-400" />
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
                 )}
               </button>
+
+              {/* Skip Forward */}
+              <button
+                type="button"
+                onClick={(e) => handleSkip(2, e)}
+                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors text-white cursor-pointer"
+                title="Tiến 2s"
+              >
+                <SkipForward className="w-4 h-4 fill-current" />
+              </button>
+
+              {/* Volume / Mute */}
+              <div className="flex items-center group/volume space-x-1 pl-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsMuted((prev) => !prev);
+                  }}
+                  className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors text-white cursor-pointer"
+                  title={isMuted ? "Bật âm thanh" : "Tắt tiếng"}
+                >
+                  {isMuted || volume === 0 ? (
+                    <VolumeX className="w-4 h-4 text-rose-300" />
+                  ) : volume < 0.5 ? (
+                    <Volume1 className="w-4 h-4 text-white" />
+                  ) : (
+                    <Volume2 className="w-4 h-4 text-white" />
+                  )}
+                </button>
+
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={isMuted ? 0 : volume}
+                  onChange={(e) => {
+                    const newVol = parseFloat(e.target.value);
+                    setVolume(newVol);
+                    if (isMuted && newVol > 0) setIsMuted(false);
+                  }}
+                  className="w-14 sm:w-16 h-1 bg-white/30 rounded-lg appearance-none cursor-pointer accent-[#5B8267] opacity-0 group-hover/volume:opacity-100 transition-opacity duration-200"
+                  title="Âm lượng"
+                />
+              </div>
+
+              <div className="h-4 w-px bg-white/30 hidden sm:block" />
+
+              {/* Timestamp */}
+              <div className="text-[11px] font-mono text-white/90 select-none">
+                {formatSeconds(currentPlaybackTime)} / {formatSeconds(endTime)}
+              </div>
             </div>
 
-            {/* Current Timestamp Display */}
-            <div className="font-mono text-[11px] text-slate-400 flex items-center gap-1.5">
-              <span>Đoạn clip:</span>
-              <span className="font-bold text-white bg-white/10 px-2 py-0.5 rounded">
-                {formatSeconds(currentPlaybackTime)} / {formatSeconds(endTime)}
-              </span>
+            {/* Right Controls: Lights Out + Subtitle Toggle + Speed + Fullscreen */}
+            <div className="flex items-center space-x-1.5 sm:space-x-2.5">
+              {/* Cinematic Lights Out Toggle Button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsCinematic((prev) => !prev);
+                }}
+                className={cn(
+                  "flex items-center space-x-1.5 px-2.5 py-1 rounded-lg border shadow-sm cursor-pointer backdrop-blur-sm transition-all select-none text-xs font-bold",
+                  isCinematic
+                    ? "bg-amber-500/20 text-amber-300 border-amber-400/60 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
+                    : "bg-white/10 hover:bg-white/20 text-white border-white/20"
+                )}
+                title={isCinematic ? "Bật đèn (Thoát Lights Out)" : "Chế độ Lights Out (Tập trung)"}
+              >
+                <Lightbulb
+                  className={cn(
+                    "w-3.5 h-3.5",
+                    isCinematic ? "text-amber-300 fill-amber-300" : "text-amber-400"
+                  )}
+                />
+                <span className="text-[11px] tracking-wider hidden sm:inline">
+                  {isCinematic ? "Bật đèn" : "Lights Out"}
+                </span>
+              </button>
+
+              {/* Subtitle Translation Toggle */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowTranslation((prev) => !prev);
+                }}
+                className={cn(
+                  "px-2 py-1 rounded-lg text-[10px] font-bold tracking-wider transition-colors flex items-center space-x-1 cursor-pointer border",
+                  showTranslation
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+                    : "bg-white/10 text-white/70 border-white/20 hover:text-white"
+                )}
+                title="Bật/Tắt dịch nghĩa tiếng Việt"
+              >
+                <Languages className="w-3 h-3" />
+                <span className="hidden sm:inline">DỊCH</span>
+              </button>
+
+              <div className="h-4 w-px bg-white/30 hidden sm:block" />
+
+              {/* Playback Speed Controller */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCycleSpeed();
+                }}
+                className="text-[11px] font-bold text-white/90 hover:text-white px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer select-none"
+                title="Đổi tốc độ phát (0.75x, 1.0x, 1.25x, 1.5x, 2.0x)"
+              >
+                {playbackSpeed}
+              </button>
+
+              {/* Fullscreen Button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleFullscreen();
+                }}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/90 hover:text-white transition-colors cursor-pointer"
+                title={isFullscreen ? "Thu nhỏ màn hình" : "Toàn màn hình"}
+              >
+                {isFullscreen ? (
+                  <Minimize className="w-4 h-4" />
+                ) : (
+                  <Maximize className="w-4 h-4" />
+                )}
+              </button>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Khung Phụ đề Câu thoại (Nằm bên ngoài phía dưới video để không che nhân vật, rộng hết cột trái) */}
+      {originalSentence && (
+        <div className="w-full px-4 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800">
+          {renderHighlightedSubtitle()}
+        </div>
+      )}
     </div>
   );
 }

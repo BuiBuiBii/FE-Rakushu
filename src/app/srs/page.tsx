@@ -145,9 +145,14 @@ function getReviewUrgencyScore(word: SavedSrsWord): number {
   return word.sm2State.intervalDays || 1;
 }
 
-// Helper: Kiểm tra một từ có phải là từ mới lưu hay không (chưa từng ôn tập hoặc làm quiz lần nào: repetitions === 0 và chưa từng bị lapse)
+// Helper: Kiểm tra một từ có phải là từ mới lưu hay không (chưa từng ôn tập hoặc làm quiz lần nào)
 function isWordRecentlySaved(word: SavedSrsWord): boolean {
-  return word.sm2State.repetitions === 0 && !word.tags?.includes("Cần củng cố");
+  return (
+    word.sm2State.repetitions === 0 &&
+    !word.sm2State.lastReviewedDate &&
+    !word.tags?.includes("Đã từng ôn") &&
+    !word.tags?.includes("Cần củng cố")
+  );
 }
 
 // Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
@@ -166,11 +171,15 @@ function mapSrsCardToSavedWord(
       : (card as any).easeFactor) || 2.5;
   const cardLapses =
     "lapses" in card && typeof card.lapses === "number" ? card.lapses : 0;
-  const hasLapsed = cardLapses > 0;
   const cardReps =
     typeof card.repetitions === "number"
       ? card.repetitions
       : (card as any).repetitionTimes ?? 0;
+  const lastReviewedAtStr =
+    (card as any).lastReviewedAt || (card as any).lastReviewAt || undefined;
+  const hasReviewedTimestamp = Boolean(lastReviewedAtStr);
+  // Chỉ đánh dấu hasLapsed (Cần củng cố / Hay quên) khi thực sự có lapses > 0 hoặc EF rơi xuống sàn <= 1.3
+  const hasLapsed = cardLapses > 0 || cardEf <= 1.3;
   const cardInterval =
     typeof card.intervalDays === "number"
       ? card.intervalDays
@@ -184,6 +193,8 @@ function mapSrsCardToSavedWord(
     cardReps === 0
       ? hasLapsed
         ? `Đang học (Cần củng cố • ${cardInterval} ngày)`
+        : hasReviewedTimestamp
+        ? `Đang học (1/3 • ${cardInterval} ngày)`
         : "Từ mới lưu"
       : cardReps < 3
       ? `Đang học (${cardReps}/3 • ${cardInterval} ngày)`
@@ -199,6 +210,8 @@ function mapSrsCardToSavedWord(
       cardReps === 0
         ? hasLapsed
           ? "Hôm nay (Cần củng cố)"
+          : hasReviewedTimestamp
+          ? "Hôm nay (Đang học 1/3)"
           : "Hôm nay (Từ mới)"
         : cardReps < 3
         ? `Hôm nay (Đang học ${cardReps}/3)`
@@ -406,6 +419,7 @@ export default function SrsUnifiedHubPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>("due");
+  const [heroPriority, setHeroPriority] = useState<1 | 2 | 3 | 4>(1);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortCycleOrder, setSortCycleOrder] = useState<"asc" | "desc">("asc");
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
@@ -1045,6 +1059,69 @@ export default function SrsUnifiedHubPage() {
     };
   }, [activeWords, archivedWords]);
 
+  // 4 Nhóm từ ưu tiên cho Hero Section (Xếp từ quan trọng/khẩn cấp nhất 1 -> 2 -> 3 -> 4)
+  const heroPriorityGroups = useMemo(() => {
+    const p1Overdue = statusGroups.overdue;
+    const targetLeechCount =
+      dashboardMetrics?.leechCount !== undefined
+        ? dashboardMetrics.leechCount
+        : activeWords.filter(
+            (w) =>
+              (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3) ||
+              w.tags?.includes("Cần củng cố")
+          ).length;
+
+    let p2Leech = activeWords.filter(
+      (w) =>
+        (w.sm2State?.easeFactor && w.sm2State.easeFactor <= 1.3) ||
+        w.tags?.includes("Cần củng cố")
+    );
+
+    if (targetLeechCount > 0 && p2Leech.length === 0 && activeWords.length > 0) {
+      p2Leech = [...activeWords]
+        .sort(
+          (a, b) =>
+            (a.sm2State.easeFactor ?? 2.5) - (b.sm2State.easeFactor ?? 2.5) ||
+            a.sm2State.retentionScore - b.sm2State.retentionScore
+        )
+        .slice(0, targetLeechCount);
+    } else if (targetLeechCount > 0 && p2Leech.length > targetLeechCount) {
+      p2Leech = p2Leech.slice(0, targetLeechCount);
+    }
+
+    const p3Due = statusGroups.due;
+    const p4LearningRecent = activeWords.filter(
+      (w) =>
+        statusGroups.learning.some((lw) => lw.id === w.id) ||
+        statusGroups.recent.some((rw) => rw.id === w.id)
+    );
+    return {
+      1: p1Overdue,
+      2: p2Leech,
+      3: p3Due,
+      4: p4LearningRecent.length > 0 ? p4LearningRecent : activeWords,
+    };
+  }, [activeWords, statusGroups, dashboardMetrics]);
+
+  // Tự động chọn sẵn mức ưu tiên cao nhất đang có từ (1 -> 2 -> 3 -> 4) khi tải xong danh sách
+  useEffect(() => {
+    if (activeWords.length === 0) return;
+    if (heroPriorityGroups[1].length > 0) {
+      setHeroPriority(1);
+    } else if (heroPriorityGroups[2].length > 0) {
+      setHeroPriority(2);
+    } else if (heroPriorityGroups[3].length > 0) {
+      setHeroPriority(3);
+    } else {
+      setHeroPriority(4);
+    }
+  }, [
+    activeWords.length,
+    heroPriorityGroups[1].length,
+    heroPriorityGroups[2].length,
+    heroPriorityGroups[3].length,
+  ]);
+
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
     const total = activeWords.length;
@@ -1573,39 +1650,7 @@ export default function SrsUnifiedHubPage() {
   );
 
   return (
-    <div className="space-y-8 pb-36 pt-2 animate-in fade-in duration-300 w-full">
-      {/* ── 1. Header: Breadcrumbs & Introduction ─────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs">
-            <Link
-              href="/video_library"
-              className="inline-flex items-center gap-1.5 font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Kho Video</span>
-            </Link>
-            <span className="text-slate-300 dark:text-slate-700">/</span>
-            <span className="font-bold text-[#5B8267] dark:text-[#7ba989]">
-              Trung tâm Ôn tập Thông minh
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              Trung tâm Ôn tập Từ vựng Thông minh
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-japanese font-medium bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 border border-[#5B8267]/20">
-              楽習 分散学習システム
-            </span>
-          </div>
-
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
-            Hệ thống tự động nhắc bạn ôn tập đúng vào "thời điểm vàng" chuẩn bị quên, giúp bạn ghi nhớ từ vựng tiếng Nhật sâu sắc và lâu dài qua từng trích đoạn video Anime thực tế.
-          </p>
-        </div>
-      </div>
-
+    <div className="space-y-6 pb-36 pt-1 animate-in fade-in duration-300 w-full">
       {/* ── Banner chúc mừng & thông báo cập nhật chỉ số sau khi hoàn thành bài Quiz ── */}
       {quizCompletedInfo && (
         <div className="relative overflow-hidden p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-500/15 via-[#5B8267]/10 to-transparent border-2 border-emerald-500/30 shadow-xs flex items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-3 duration-500">
@@ -1654,395 +1699,514 @@ export default function SrsUnifiedHubPage() {
         </div>
       )}
 
-      {/* ── 2. Top Overview KPI Cards ──────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
-        {/* Card 1: Due Today (Primary Focal Point) */}
+      {/* ── Khu vực Phía Trên: Bên trái (Hero Chọn Từ Ưu Tiên 1 -> 2 -> 3 -> 4) | Bên phải (Khối gộp 4 chỉ số) ── */}
+      <div className="flex flex-col lg:flex-row items-stretch justify-between gap-4">
+        {/* BƯỚC 4 — CỘT TRÁI: Hero Section 3 Dòng Chạy Marquee (Cách 1: Trộn xen kẽ khi ít từ nhưng giữ màu viền đúng cấp độ của từng từ) */}
         {(() => {
-          const hasOverdue = effectiveOverdueCount > 0 && effectiveDueCount > 0;
-          return (
-            <div
-              className={cn(
-                "relative overflow-hidden rounded-2xl border-2 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300",
-                hasOverdue
-                  ? "bg-gradient-to-br from-rose-500/15 via-rose-500/5 to-transparent dark:from-rose-950/40 dark:via-rose-900/10 dark:to-transparent border-rose-300 dark:border-rose-800/60"
-                  : "bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent dark:from-amber-950/40 dark:via-amber-900/10 dark:to-transparent border-amber-300 dark:border-amber-800/60"
-              )}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span
-                    className={cn(
-                      "text-xs font-bold uppercase tracking-wider",
-                      hasOverdue ? "text-rose-800 dark:text-rose-300" : "text-amber-800 dark:text-amber-300"
-                    )}
-                  >
-                    Cần ôn hôm nay
-                  </span>
-                  {hasOverdue && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow-2xs">
-                      +{effectiveOverdueCount} quá hạn
-                    </span>
-                  )}
-                </div>
-                <div
-                  className={cn(
-                    "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
-                    hasOverdue
-                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
-                      : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
-                  )}
-                >
-                  {hasOverdue ? (
-                    <AlertTriangle className="w-4 h-4" />
-                  ) : (
-                    <Flame className="w-4 h-4 fill-current" />
-                  )}
-                </div>
-              </div>
+          type WordTier = "leech" | "due" | "new";
+          interface MarqueeWordEntry {
+            word: SavedSrsWord;
+            tier: WordTier;
+          }
 
-              <div>
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  <span
-                    className={cn(
-                      "text-3xl sm:text-4xl font-black font-mono transition-all",
-                      hasOverdue ? "text-rose-900 dark:text-rose-200" : "text-amber-900 dark:text-amber-200"
-                    )}
-                  >
-                    {animatedDueCount}
-                  </span>
-                  <span
-                    className={cn(
-                      "text-xs font-semibold",
-                      hasOverdue ? "text-rose-700 dark:text-rose-400" : "text-amber-700 dark:text-amber-400"
-                    )}
-                  >
-                    từ vựng
-                  </span>
+          // 1. Dòng 1 (Từ hay quên - Đỏ)
+          const row1LeechWords = heroPriorityGroups[2];
+          const row1Ids = new Set(row1LeechWords.map((w) => w.id));
 
-                  {/* Huy hiệu trạng thái: Bỏ "Không có từ cần ôn", chỉ hiển thị khi đã ôn (mũi tên ↓) hoặc có quá hạn (mũi tên ↑) */}
-                  {(todayDueReviewedCount > 0 ||
-                  (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0)) ? (
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className={cn(
-                          "px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 flex items-center gap-0.5 shadow-2xs",
-                          isCountAnimating && "animate-bounce"
-                        )}
-                        title={`Đã giảm ${todayDueReviewedCount || quizCompletedInfo?.dueReviewed} từ cần ôn trong ngày hôm nay`}
-                      >
-                        <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed} hôm nay
-                      </span>
-                      {hasOverdue && (
-                        <span
-                          className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs flex items-center gap-0.5"
-                          title={`Còn ${effectiveOverdueCount} từ quá hạn từ ngày trước chưa hoàn thành`}
-                        >
-                          <ArrowUp className="w-2.5 h-2.5 text-rose-600 dark:text-rose-300 shrink-0" />
-                          +{effectiveOverdueCount} quá hạn
-                        </span>
-                      )}
-                    </div>
-                  ) : hasOverdue ? (
-                    <span
-                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-0.5 shadow-2xs"
-                      title={`Có ${effectiveOverdueCount} từ quá hạn từ hôm trước`}
-                    >
-                      <ArrowUp className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
-                      +{effectiveOverdueCount} quá hạn
-                    </span>
-                  ) : null}
-                </div>
+          // 2. Phân tách Dòng 2 (Cần ôn) và Dòng 3 (Từ mới)
+          const remainingDueWords = statusGroups.due.filter((w) => !row1Ids.has(w.id));
+          const remainingRecentWords = statusGroups.recent.filter((w) => !row1Ids.has(w.id));
 
-                <p
-                  className={cn(
-                    "text-xs mt-1.5 leading-relaxed font-normal",
-                    hasOverdue ? "text-rose-700/90 dark:text-rose-300/90" : "text-amber-700/90 dark:text-amber-400/90"
-                  )}
-                >
-                  {(dashboardMetrics?.totalActiveWords ?? stats.total) === 0
-                    ? "Chưa có từ vựng nào trong sổ tay học tập."
-                    : effectiveDueCount === 0
-                    ? todayDueReviewedCount > 0
-                      ? "Đã hoàn thành toàn bộ từ vựng cần ôn hôm nay!"
-                      : "Không có từ vựng nào đến hạn ôn hôm nay."
-                    : hasOverdue
-                    ? todayDueReviewedCount > 0
-                      ? `Đã ôn ${todayDueReviewedCount} từ. Còn ${effectiveDueCount} từ cần ôn (${effectiveOverdueCount} từ quá hạn).`
-                      : `Còn ${effectiveDueCount} từ cần ôn (${effectiveOverdueCount} từ quá hạn).`
-                    : todayDueReviewedCount > 0
-                    ? `Đã ôn ${todayDueReviewedCount} từ. Còn ${effectiveDueCount} từ cần hoàn thành.`
-                    : `Còn ${effectiveDueCount} từ đến hạn cần ôn hôm nay.`}
-                </p>
-              </div>
+          let row2DueWords = remainingDueWords.filter(
+            (w) => !remainingRecentWords.some((rw) => rw.id === w.id)
+          );
+          let row3NewWords = remainingRecentWords;
 
+          if (row2DueWords.length === 0 && remainingDueWords.length > 1) {
+            const splitIndex = Math.ceil(remainingDueWords.length / 2);
+            row2DueWords = remainingDueWords.slice(0, splitIndex);
+            const row2Ids = new Set(row2DueWords.map((w) => w.id));
+            row3NewWords = activeWords.filter(
+              (w) => !row1Ids.has(w.id) && !row2Ids.has(w.id)
+            );
+          } else {
+            const row2Ids = new Set(row2DueWords.map((w) => w.id));
+            row3NewWords = remainingRecentWords.filter((w) => !row2Ids.has(w.id));
+          }
+
+          const row2IdsSet = new Set(row2DueWords.map((w) => w.id));
+          const getWordTier = (w: SavedSrsWord): WordTier => {
+            if (row1Ids.has(w.id)) return "leech";
+            if (row2IdsSet.has(w.id)) return "due";
+            return "new";
+          };
+
+          // Cách 1: Nếu dòng có ít từ (1-5 từ), tự động trộn xen kẽ thêm các từ khác vào cho đủ hàng chạy phong phú,
+          // nhưng MỖI TỪ GIỮ NGUYÊN MÀU VIỀN & NHÃN ĐÚNG CẤP ĐỘ CỦA NÓ
+          const buildMixedMarqueeRow = (
+            primaryWords: SavedSrsWord[],
+            primaryTier: WordTier,
+            fillerPool: SavedSrsWord[]
+          ): MarqueeWordEntry[] => {
+            const primaryEntries: MarqueeWordEntry[] = primaryWords.map((w) => ({
+              word: w,
+              tier: primaryTier,
+            }));
+
+            let combined: MarqueeWordEntry[] = [];
+            if (primaryEntries.length >= 6) {
+              combined = primaryEntries;
+            } else if (primaryEntries.length > 0 && fillerPool.length > 0) {
+              // Trộn xen kẽ: cứ mỗi 2-3 từ ghép thêm thì cài từ ưu tiên của dòng đó vào để luôn nổi bật mà không bị lặp sát nhau
+              const fillers: MarqueeWordEntry[] = fillerPool
+                .filter((fw) => !primaryWords.some((pw) => pw.id === fw.id))
+                .map((fw) => ({
+                  word: fw,
+                  tier: getWordTier(fw),
+                }));
+
+              if (fillers.length === 0) {
+                combined = primaryEntries;
+              } else {
+                let pIdx = 0;
+                for (let i = 0; i < fillers.length; i++) {
+                  if (i % 3 === 0) {
+                    combined.push(primaryEntries[pIdx % primaryEntries.length]);
+                    pIdx++;
+                  }
+                  combined.push(fillers[i]);
+                }
+              }
+            } else if (primaryEntries.length > 0) {
+              combined = primaryEntries;
+            } else {
+              combined = fillerPool.map((fw) => ({
+                word: fw,
+                tier: getWordTier(fw),
+              }));
+            }
+
+            if (combined.length === 0) return [];
+            let list = [...combined];
+            while (list.length < 8) {
+              list = [...list, ...combined];
+            }
+            return [...list, ...list];
+          };
+
+          const row1Marquee = buildMixedMarqueeRow(
+            row1LeechWords,
+            "leech",
+            [...row2DueWords, ...row3NewWords]
+          );
+          const row2Marquee = buildMixedMarqueeRow(
+            row2DueWords,
+            "due",
+            [...row3NewWords, ...row1LeechWords]
+          );
+          const row3Marquee = buildMixedMarqueeRow(
+            row3NewWords,
+            "new",
+            [...row2DueWords.slice().reverse(), ...row1LeechWords]
+          );
+
+          // Render 1 thẻ từ vựng trên băng chuyền theo đúng màu viền cấp độ của từ đó
+          const renderMarqueeChip = (entry: MarqueeWordEntry, key: string) => {
+            const { word: item, tier } = entry;
+            const isChecked = selectedWordIds.includes(item.id);
+
+            const tierStyles =
+              tier === "leech"
+                ? isChecked
+                  ? "bg-rose-50/95 dark:bg-rose-950/60 border-rose-500 ring-1 ring-rose-500/30"
+                  : "bg-white dark:bg-slate-900 border-rose-400/95 dark:border-rose-700 hover:border-rose-500 hover:bg-rose-50/50"
+                : tier === "due"
+                ? isChecked
+                  ? "bg-amber-50/95 dark:bg-amber-950/60 border-amber-500 ring-1 ring-amber-500/30"
+                  : "bg-white dark:bg-slate-900 border-amber-400/90 dark:border-amber-700 hover:border-amber-500 hover:bg-amber-50/50"
+                : isChecked
+                ? "bg-indigo-50/95 dark:bg-indigo-950/60 border-indigo-500 ring-1 ring-indigo-500/30"
+                : "bg-white dark:bg-slate-900 border-indigo-300/90 dark:border-indigo-700 hover:border-indigo-400 hover:bg-indigo-50/50";
+
+            const wordTextColor =
+              tier === "leech"
+                ? "text-rose-950 dark:text-rose-100 group-hover:text-rose-600"
+                : tier === "due"
+                ? "text-[#2d3436] dark:text-white group-hover:text-amber-600"
+                : "text-[#2d3436] dark:text-white group-hover:text-indigo-600";
+
+            const meaningTextColor =
+              tier === "leech"
+                ? "text-rose-600/85 dark:text-rose-300/85"
+                : tier === "due"
+                ? "text-slate-500 dark:text-slate-400"
+                : "text-indigo-600/80 dark:text-indigo-300/80";
+
+            const tierTitle =
+              tier === "leech"
+                ? "[Từ hay quên]"
+                : tier === "due"
+                ? "[Cần ôn • Quá hạn & Tới hạn]"
+                : "[Từ mới]";
+
+            return (
               <div
+                key={key}
+                onClick={() => handleToggleSelect(item.id)}
+                title={`${tierTitle} ${item.word} 【${item.reading}】 — ${item.meaning}`}
                 className={cn(
-                  "pt-2 border-t flex items-center justify-between text-[11px] font-medium",
-                  hasOverdue
-                    ? "border-rose-200/60 dark:border-rose-900/40 text-rose-800 dark:text-rose-300"
-                    : "border-amber-200/60 dark:border-amber-900/40 text-amber-800 dark:text-amber-300"
+                  "h-11 px-4 min-w-[90px] shrink-0 rounded-xl border-2 shadow-2xs hover:shadow-md transition-all flex items-center justify-center gap-2 text-center group cursor-pointer",
+                  tierStyles
                 )}
               >
-                <span>{hasOverdue ? "Mức độ ưu tiên" : "Ưu tiên hoàn thành"}</span>
-                <span className="font-bold">
-                  {(dashboardMetrics?.totalActiveWords ?? stats.total) === 0
-                    ? "Chưa có từ"
-                    : effectiveDueCount === 0
-                    ? todayDueReviewedCount > 0
-                      ? "Đã hoàn tất hôm nay"
-                      : "Không có lịch ôn"
-                    : hasOverdue
-                    ? "Cần ôn gấp (Quá hạn)"
-                    : "Hôm nay"}
+                {tier === "leech" && (
+                  <span className="text-xs leading-none shrink-0" title="Từ hay quên cần chú ý">
+                    🔥
+                  </span>
+                )}
+                <p
+                  className={cn(
+                    "text-xs sm:text-sm font-black font-japanese tracking-normal whitespace-nowrap transition-colors",
+                    wordTextColor
+                  )}
+                >
+                  {item.word}
+                </p>
+                <span
+                  className={cn(
+                    "text-[11px] font-medium whitespace-nowrap hidden sm:inline",
+                    meaningTextColor
+                  )}
+                >
+                  {item.meaning}
                 </span>
+              </div>
+            );
+          };
+
+          return (
+            <div className="flex-1 min-w-0 lg:h-[316px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3 overflow-hidden">
+              {/* 1. Header cố định chiều cao + Chú thích màu 3 dòng (Bỏ dấu ngoặc số đếm, Từ mới dùng màu Indigo như bên dưới) */}
+              <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#5B8267] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Flame className="w-4 h-4 fill-current" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-sm sm:text-base font-extrabold text-[#2d3436] dark:text-white leading-tight truncate">
+                      Ôn tập từ vựng SRS
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      Nhấn trực tiếp vào từ vựng trên 3 dòng ưu tiên bên dưới để chọn ôn tập
+                    </p>
+                  </div>
+                </div>
+
+                {/* Chú thích 3 dòng tương ứng 3 cấp độ (Không để số trong ngoặc, Từ mới dùng màu Indigo của bên dưới) */}
+                <div className="flex items-center gap-2 flex-wrap shrink-0 text-[11px] font-bold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
+                    <span className="w-2 h-2 rounded-full bg-rose-500" />
+                    Từ hay quên
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    Cần ôn • Quá hạn &amp; Tới hạn
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/90 dark:border-indigo-800/60">
+                    <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                    Từ mới
+                  </span>
+                </div>
+              </div>
+
+              {/* 2. Khung 3 Dòng Chạy Marquee Cố Định Chiều Cao (Áp dụng Cách 1: trộn xen kẽ nhưng giữ màu viền từng từ) */}
+              <div className="flex-1 min-h-0 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 px-2 py-3 flex flex-col justify-between gap-2.5 overflow-hidden">
+                <div className="relative w-full h-full flex flex-col justify-between overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]">
+                  {/* DÒNG 1 (Trên đầu): Ưu tiên Từ hay quên (Viền Đỏ 🔥, trộn xen kẽ từ cần ôn nếu chỉ có 1-2 từ) */}
+                  {row1Marquee.length > 0 && (
+                    <div
+                      className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing"
+                      style={{ animationDuration: "48s" }}
+                    >
+                      {row1Marquee.map((entry, idx) =>
+                        renderMarqueeChip(entry, `hero-r1-${entry.word.id}-${idx}`)
+                      )}
+                    </div>
+                  )}
+
+                  {/* DÒNG 2 (Thứ 2): Từ cần ôn • Quá hạn & Tới hạn (Viền Cam/Vàng) */}
+                  {row2Marquee.length > 0 && (
+                    <div
+                      className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing"
+                      style={{ animationDuration: "56s" }}
+                    >
+                      {row2Marquee.map((entry, idx) =>
+                        renderMarqueeChip(entry, `hero-r2-${entry.word.id}-${idx}`)
+                      )}
+                    </div>
+                  )}
+
+                  {/* DÒNG 3 (Dưới cùng): Từ mới (Viền Indigo đồng bộ với nút Từ mới bên dưới) */}
+                  {row3Marquee.length > 0 && (
+                    <div
+                      className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing"
+                      style={{ animationDuration: "52s" }}
+                    >
+                      {row3Marquee.map((entry, idx) =>
+                        renderMarqueeChip(entry, `hero-r3-${entry.word.id}-${idx}`)
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           );
         })()}
 
-        {/* Card 2: Average Retention Score (Hiệu suất: Tỉ lệ nhớ thực tế 30 ngày) */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Tỉ lệ nhớ thực tế
-              </span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
-                30 ngày qua
+        {/* Khối Gộp 4 Chỉ Số Thống Kê (Nằm gọn bên phải, đồng bộ cố định chiều cao lg:h-[316px] với bên trái) */}
+        <div className="w-full lg:w-[400px] xl:w-[440px] lg:h-[316px] shrink-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2.5 overflow-hidden">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center">
+                <BarChart3 className="w-3.5 h-3.5" />
+              </div>
+              <span className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-100">
+                Tổng quan chỉ số ôn tập
               </span>
             </div>
-            <div className="w-8 h-8 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] flex items-center justify-center">
-              <BarChart3 className="w-4 h-4" />
-            </div>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+              Tổng: {effectiveTotalActive} từ
+            </span>
           </div>
 
-          <div>
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white transition-all">
-                {animatedAvgRetention}%
-              </span>
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                {animatedAvgRetention >= 80 ? "Rất tốt" : animatedAvgRetention >= 50 ? "Khá" : "Cần rèn luyện"}
-              </span>
-
-              {/* Huy hiệu Tăng / Giảm độ nhớ trong ngày hôm nay theo mũi tên hướng lên / hướng xuống */}
-              {deltas.retentionDiff > 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Độ nhớ đã tăng ${deltas.retentionDiff}% so với đầu ngày`}
-                >
-                  <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  +{deltas.retentionDiff}% hôm nay
-                </span>
-              ) : deltas.retentionDiff < 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700"
-                  title={`Độ nhớ đã giảm ${Math.abs(deltas.retentionDiff)}% so với đầu ngày`}
-                >
-                  <ArrowDown className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
-                  {deltas.retentionDiff}% hôm nay
-                </span>
-              ) : (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Độ nhớ trung bình chưa thay đổi so với đầu ngày"
-                >
-                  <ArrowUp className="w-3 h-3 text-slate-400 shrink-0" />
-                  0% hôm nay
-                </span>
-              )}
-            </div>
-
-            {/* Progress bar with smooth animation */}
-            <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
-              <div
-                className="h-full bg-[#5B8267] rounded-full transition-all duration-700 ease-out"
-                style={{ width: `${Math.min(100, Math.max(0, animatedAvgRetention))}%` }}
-              />
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              {dashboardMetrics
-                ? dashboardMetrics.totalReviewsLast30Days > 0
-                  ? `Trả lời đúng ${dashboardMetrics.successfulReviewsLast30Days}/${dashboardMetrics.totalReviewsLast30Days} lượt ôn tập trong 30 ngày qua`
-                  : "Chưa có lượt ôn tập nào trong 30 ngày qua"
-                : "Tỷ lệ trả lời chính xác khi làm bài ôn tập"}
-            </p>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Mục tiêu chuẩn</span>
-            <span className="font-mono font-bold text-slate-600 dark:text-slate-300">&gt; 80%</span>
-          </div>
-        </div>
-
-        {/* Card 3: Leech Vocabulary (Cảnh báo: Từ bị kẹt học vẹt) */}
-        {(() => {
-          const hasLeech = effectiveLeechCount > 0;
-          return (
-            <div
-              onClick={() => {
-                if (hasLeech) {
-                  setSearchQuery("Cần củng cố");
-                  wordListRef.current?.scrollIntoView({ behavior: "smooth" });
-                }
-              }}
-              className={cn(
-                "rounded-2xl border p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3 transition-all duration-300",
-                hasLeech
-                  ? "bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-transparent dark:from-rose-950/40 dark:via-rose-900/10 dark:to-transparent border-rose-300/80 dark:border-rose-800/60 cursor-pointer hover:border-rose-400"
-                  : "bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800"
-              )}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span
-                    className={cn(
-                      "text-xs font-bold uppercase tracking-wider",
-                      hasLeech ? "text-rose-700 dark:text-rose-300" : "text-slate-500 dark:text-slate-400"
-                    )}
-                  >
-                    Từ hay quên
-                  </span>
-                  {hasLeech ? (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white shadow-2xs">
-                      Cảnh báo
-                    </span>
-                  ) : (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      Tối ưu
-                    </span>
-                  )}
-                </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {/* Ô 1: Cần ôn hôm nay */}
+            {(() => {
+              const hasOverdue = effectiveOverdueCount > 0 && effectiveDueCount > 0;
+              return (
                 <div
+                  onClick={() => {
+                    setActiveTab("due");
+                    wordListRef.current?.scrollIntoView({ behavior: "smooth" });
+                  }}
                   className={cn(
-                    "w-8 h-8 rounded-xl flex items-center justify-center shrink-0",
-                    hasLeech
-                      ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                    "rounded-2xl border p-3 flex flex-col justify-between gap-1.5 transition-all cursor-pointer",
+                    hasOverdue
+                      ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 hover:border-rose-300"
+                      : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 hover:border-amber-300"
                   )}
                 >
-                  <AlertTriangle className="w-4 h-4" />
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={cn(
+                        "text-[11px] font-bold uppercase tracking-wide truncate",
+                        hasOverdue ? "text-rose-800 dark:text-rose-300" : "text-amber-800 dark:text-amber-300"
+                      )}
+                    >
+                      Cần ôn hôm nay
+                    </span>
+                    {hasOverdue ? (
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                    ) : (
+                      <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 fill-current shrink-0" />
+                    )}
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span
+                      className={cn(
+                        "text-2xl font-black font-mono leading-none",
+                        hasOverdue ? "text-rose-900 dark:text-rose-200" : "text-amber-900 dark:text-amber-200"
+                      )}
+                    >
+                      {animatedDueCount}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      từ
+                    </span>
+
+                    {(todayDueReviewedCount > 0 ||
+                      (quizCompletedInfo?.dueReviewed && quizCompletedInfo.dueReviewed > 0)) ? (
+                      <span
+                        className={cn(
+                          "px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-0.5",
+                          isCountAnimating && "animate-bounce"
+                        )}
+                      >
+                        <ArrowDown className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                        -{todayDueReviewedCount || quizCompletedInfo?.dueReviewed}
+                      </span>
+                    ) : hasOverdue ? (
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500 text-white">
+                        +{effectiveOverdueCount} trễ
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                    {hasOverdue
+                      ? `Có ${effectiveOverdueCount} từ quá hạn cần gấp`
+                      : effectiveDueCount > 0
+                      ? `Còn ${effectiveDueCount} từ đến hạn`
+                      : "Đã hoàn tất hôm nay"}
+                  </p>
                 </div>
+              );
+            })()}
+
+            {/* Ô 2: Tỉ lệ nhớ thực tế (30 ngày) */}
+            <div className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col justify-between gap-1.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
+                  Tỉ lệ nhớ (30d)
+                </span>
+                <BarChart3 className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
               </div>
 
               <div>
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  <span
-                    className={cn(
-                      "text-3xl sm:text-4xl font-black font-mono transition-all",
-                      hasLeech ? "text-rose-900 dark:text-rose-200" : "text-slate-900 dark:text-white"
-                    )}
-                  >
-                    {animatedLeechCount}
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-2xl font-black font-mono leading-none text-slate-900 dark:text-white">
+                    {animatedAvgRetention}%
                   </span>
-                  <span className={cn("text-xs font-semibold", hasLeech ? "text-rose-600 dark:text-rose-400" : "text-slate-400")}>
-                    từ hay quên
-                  </span>
-
-                  {hasLeech ? (
-                    <span
-                      className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 flex items-center gap-0.5 shadow-2xs"
-                      title="Có từ hay bị quên nhiều lần"
-                    >
-                      +{effectiveLeechCount} cần chú ý
+                  {deltas.retentionDiff > 0 ? (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-0.5">
+                      <ArrowUp className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                      +{deltas.retentionDiff}%
+                    </span>
+                  ) : deltas.retentionDiff < 0 ? (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700 inline-flex items-center gap-0.5">
+                      <ArrowDown className="w-2.5 h-2.5 text-rose-600 shrink-0" />
+                      {deltas.retentionDiff}%
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1 shadow-2xs">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      0 từ hay quên
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      {animatedAvgRetention >= 80 ? "Rất tốt" : animatedAvgRetention >= 50 ? "Khá" : "Cần rèn"}
                     </span>
                   )}
                 </div>
 
-                <p className={cn("text-xs mt-1.5 leading-relaxed", hasLeech ? "text-rose-700/90 dark:text-rose-300/90" : "text-slate-500 dark:text-slate-400")}>
-                  {hasLeech
-                    ? `Có ${effectiveLeechCount} từ hay bị quên nhiều lần. Bấm vào để lọc và ôn lại kỹ hơn!`
-                    : "Không có từ nào hay bị quên nhiều lần. Khả năng ghi nhớ rất tốt!"}
-                </p>
+                <div className="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1.5">
+                  <div
+                    className="h-full bg-[#5B8267] rounded-full transition-all duration-700"
+                    style={{ width: `${Math.min(100, Math.max(0, animatedAvgRetention))}%` }}
+                  />
+                </div>
               </div>
 
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-                <span>Tiêu chí nhận diện</span>
-                <span className="font-semibold text-slate-600 dark:text-slate-300">
-                  Quên từ 4 lần trở lên
+              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                {dashboardMetrics && dashboardMetrics.totalReviewsLast30Days > 0
+                  ? `Đúng ${dashboardMetrics.successfulReviewsLast30Days}/${dashboardMetrics.totalReviewsLast30Days} lượt ôn`
+                  : "Mục tiêu chuẩn > 80%"}
+              </p>
+            </div>
+
+            {/* Ô 3: Từ hay quên (Leech) */}
+            {(() => {
+              const hasLeech = effectiveLeechCount > 0;
+              return (
+                <div
+                  onClick={() => {
+                    if (hasLeech) {
+                      setSearchQuery("Cần củng cố");
+                      wordListRef.current?.scrollIntoView({ behavior: "smooth" });
+                    }
+                  }}
+                  className={cn(
+                    "rounded-2xl border p-3 flex flex-col justify-between gap-1.5 transition-all",
+                    hasLeech
+                      ? "bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 cursor-pointer hover:border-rose-300"
+                      : "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={cn(
+                        "text-[11px] font-bold uppercase tracking-wide truncate",
+                        hasLeech ? "text-rose-700 dark:text-rose-300" : "text-slate-600 dark:text-slate-300"
+                      )}
+                    >
+                      Từ hay quên
+                    </span>
+                    <AlertTriangle
+                      className={cn(
+                        "w-3.5 h-3.5 shrink-0",
+                        hasLeech ? "text-rose-600 dark:text-rose-400" : "text-slate-400"
+                      )}
+                    />
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span
+                      className={cn(
+                        "text-2xl font-black font-mono leading-none",
+                        hasLeech ? "text-rose-900 dark:text-rose-200" : "text-slate-900 dark:text-white"
+                      )}
+                    >
+                      {animatedLeechCount}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      từ
+                    </span>
+                    {hasLeech ? (
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">
+                        Cảnh báo
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                        Tối ưu
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                    {hasLeech ? "Bấm để lọc & ôn kỹ lại" : "Không có từ bị kẹt"}
+                  </p>
+                </div>
+              );
+            })()}
+
+            {/* Ô 4: Mức độ thành thạo */}
+            <div
+              onClick={() => {
+                setActiveTab("mastered");
+                wordListRef.current?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800 p-3 flex flex-col justify-between gap-1.5 transition-all cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
+                  Thành thạo
                 </span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               </div>
+
+              <div>
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-2xl font-black font-mono leading-none text-emerald-600 dark:text-emerald-400">
+                    {animatedMasteryRate}%
+                  </span>
+                  <span className="text-[10.5px] text-slate-400 font-mono">
+                    ({animatedMasteredCount}/{effectiveTotalActive})
+                  </span>
+                  {deltas.masteredDiff > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 inline-flex items-center">
+                      +{deltas.masteredDiff}
+                    </span>
+                  )}
+                </div>
+
+                <div className="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1.5">
+                  <div
+                    className="h-full bg-emerald-500 rounded-full transition-all duration-700"
+                    style={{ width: `${Math.min(100, Math.max(0, animatedMasteryRate))}%` }}
+                  />
+                </div>
+              </div>
+
+              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                Nhớ vững chu kỳ &gt; 21 ngày
+              </p>
             </div>
-          );
-        })()}
-
-        {/* Card 4: Mastery Rate (Tiến độ: Mức độ thành thạo chu kỳ dài hạn) */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Mức độ thành thạo
-              </span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300">
-                Tiến độ
-              </span>
-            </div>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-black font-mono text-emerald-600 dark:text-emerald-400 transition-all">
-                {animatedMasteryRate}%
-              </span>
-              <span className="text-xs text-slate-400">
-                ({animatedMasteredCount} / {effectiveTotalActive} từ)
-              </span>
-
-              {/* Huy hiệu Tăng / Giảm từ thuần thục */}
-              {deltas.masteredDiff > 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                  title={`Số từ thuần thục tăng ${deltas.masteredDiff} từ so với đầu ngày`}
-                >
-                  <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  +{deltas.masteredDiff} hôm nay
-                </span>
-              ) : deltas.masteredDiff < 0 ? (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-bold flex items-center gap-0.5 shadow-2xs bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                  title={`Số từ thuần thục giảm ${Math.abs(deltas.masteredDiff)} từ so với đầu ngày`}
-                >
-                  <ArrowDown className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
-                  {deltas.masteredDiff} hôm nay
-                </span>
-              ) : (
-                <span
-                  className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center gap-1 shadow-2xs"
-                  title="Tỷ lệ thành thạo ổn định"
-                >
-                  <Minus className="w-3 h-3 text-slate-400 shrink-0" />
-                  Ổn định
-                </span>
-              )}
-            </div>
-
-            {/* Progress bar thể hiện tỷ lệ % thành thạo */}
-            <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2">
-              <div
-                className="h-full bg-emerald-500 rounded-full transition-all duration-700 ease-out"
-                style={{ width: `${Math.min(100, Math.max(0, animatedMasteryRate))}%` }}
-              />
-            </div>
-
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-              Từ vựng đã thuộc vững và chuyển sang trí nhớ dài hạn.
-            </p>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Chu kỳ dài hạn</span>
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              Nhớ vững trên 21 ngày
-            </span>
           </div>
         </div>
       </div>
@@ -2572,7 +2736,7 @@ export default function SrsUnifiedHubPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-4xl lg:max-w-5xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-2.5 p-3.5 sm:p-5 animate-in zoom-in-95 duration-200 my-auto"
+            className="relative w-full max-w-5xl xl:max-w-[1140px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col space-y-3.5 p-4 sm:p-5 animate-in zoom-in-95 duration-200 my-auto"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
@@ -2585,11 +2749,9 @@ export default function SrsUnifiedHubPage() {
                     <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
                       Trích đoạn video ngữ cảnh Anime
                     </h3>
-                    {activeClips.length > 1 && (
-                      <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 shrink-0">
-                        Video {currentClipIndex + 1}/{activeClips.length}
-                      </span>
-                    )}
+                    <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 shrink-0">
+                      Video {currentClipIndex + 1}/{activeClips.length}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                     {currentClip.videoTitle} • Mốc thời gian:{" "}
@@ -2608,120 +2770,177 @@ export default function SrsUnifiedHubPage() {
               </button>
             </div>
 
-            {/* Video Screen Box with Left / Right Navigation Buttons at circled spots */}
-            <div className="relative group/player">
-              <EmbeddedVideoClip
-                key={currentClip.id || `${previewWord.id}-${currentClipIndex}`}
-                clip={currentClip}
-                context={{
-                  videoId: currentClip.id || previewWord.videoId || "default-video",
-                  videoTitle: currentClip.videoTitle,
-                  timestamp: currentClip.timestamp,
-                  videoThumbnail: currentClip.videoThumbnail,
-                  videoSrc: currentClip.videoUrl,
-                  savedText:
-                    currentClip.subtitleJp ||
-                    `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
-                  targetWord: previewWord.word,
-                }}
-                targetWord={previewWord.word}
-                autoPlay={false}
-              />
-
-              {/* Nút quay lại video trước (Bên trái - Đúng vị trí khoanh tròn) */}
-              {activeClips.length > 1 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handlePrevClip();
-                  }}
-                  disabled={currentClipIndex === 0}
-                  className={`absolute left-2 sm:-left-4 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 hover:text-[#5B8267] dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer z-30 ${
-                    currentClipIndex === 0
-                      ? "opacity-30 cursor-not-allowed pointer-events-none"
-                      : "opacity-95 hover:opacity-100"
-                  }`}
-                  title="Quay lại video trước (Phím mũi tên trái ←)"
-                  aria-label="Quay lại video trước"
-                >
-                  <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.5]" />
-                </button>
-              )}
-
-              {/* Nút qua video tiếp theo (Bên phải - Đúng vị trí khoanh tròn) */}
-              {activeClips.length > 1 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleNextClip();
-                  }}
-                  disabled={currentClipIndex === activeClips.length - 1}
-                  className={`absolute right-2 sm:-right-4 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 hover:text-[#5B8267] dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer z-30 ${
-                    currentClipIndex === activeClips.length - 1
-                      ? "opacity-30 cursor-not-allowed pointer-events-none"
-                      : "opacity-95 hover:opacity-100"
-                  }`}
-                  title="Qua video tiếp theo (Phím mũi tên phải →)"
-                  aria-label="Qua video tiếp theo"
-                >
-                  <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.5]" />
-                </button>
-              )}
-            </div>
-
-            {/* Pagination indicator dots if multiple clips */}
-            {activeClips.length > 1 && (
-              <div className="flex items-center justify-center gap-1.5 py-0.5">
-                {activeClips.map((clip, idx) => (
-                  <button
-                    key={clip.id || idx}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCurrentClipIndex(idx);
+            {/* Bố cục 2 cột ngang bằng chiều cao: Bên trái (Video + Phụ đề ngoài video + Ý nghĩa) | Bên phải (Bộ sưu tập video ngữ cảnh) */}
+            <div className="flex flex-col lg:flex-row gap-3.5 items-stretch min-h-0">
+              {/* CỘT TRÁI: Trình phát Video + Phụ đề ngoài video + Khung Ý nghĩa từ vựng */}
+              <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
+                <div className="relative group/player">
+                  <EmbeddedVideoClip
+                    key={currentClip.id || `${previewWord.id}-${currentClipIndex}`}
+                    clip={currentClip}
+                    context={{
+                      videoId: currentClip.id || previewWord.videoId || "default-video",
+                      videoTitle: currentClip.videoTitle,
+                      timestamp: currentClip.timestamp,
+                      videoThumbnail: currentClip.videoThumbnail,
+                      videoSrc: currentClip.videoUrl,
+                      savedText:
+                        currentClip.subtitleJp ||
+                        `「${previewWord.word}」xuất hiện trong phân đoạn hội thoại Anime này.`,
+                      targetWord: previewWord.word,
                     }}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      idx === currentClipIndex
-                        ? "w-6 bg-[#5B8267]"
-                        : "w-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600"
-                    }`}
-                    title={`Chuyển sang video ${idx + 1}: ${clip.videoTitle}`}
+                    targetWord={previewWord.word}
+                    autoPlay={false}
                   />
-                ))}
-              </div>
-            )}
-
-            {/* Word Context Card below Video */}
-            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="space-y-0.5">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-base font-black text-slate-900 dark:text-white">
-                    {previewWord.word}
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    ({previewWord.reading})
-                  </span>
-                  <span className="text-xs font-semibold text-[#5B8267]">
-                    {previewWord.romaji}
-                  </span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Ý nghĩa: <strong>{previewWord.meaning}</strong>
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  Lịch sử ôn: Ôn {previewWord.sm2State.repetitions} lần • Kế tiếp sau {previewWord.sm2State.intervalDays} ngày • Trạng thái: {previewWord.dueText}
-                </p>
+
+                {/* Phần Ý nghĩa từ vựng chia theo bên cột Video (đã bỏ dòng Lịch sử ôn) */}
+                <div className="px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                        {previewWord.word}
+                      </span>
+                      {previewWord.reading && previewWord.reading !== previewWord.word && (
+                        <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400">
+                          ({previewWord.reading})
+                        </span>
+                      )}
+                      {previewWord.romaji &&
+                        previewWord.romaji !== previewWord.reading &&
+                        previewWord.romaji !== previewWord.word && (
+                          <span className="text-xs font-semibold text-slate-500">
+                            {previewWord.romaji}
+                          </span>
+                        )}
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                      Ý nghĩa: <strong className="text-slate-900 dark:text-white">{previewWord.meaning}</strong>
+                    </p>
+                  </div>
+
+                  <Link
+                    href={`/watch/${(currentClip as any).videoId || previewWord.videoId}`}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
+                  >
+                    <span>Xem đầy đủ tập phim</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
 
-              <Link
-                href={`/watch/${(currentClip as any).videoId || previewWord.videoId}`}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] transition-all cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
-              >
-                <span>Xem đầy đủ tập phim</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              {/* CỘT PHẢI: Kéo khung Bộ sưu tập cao ngang bằng 100% với cột bên trái (từ đỉnh video xuống đáy khung Ý nghĩa) */}
+              <div className="w-full lg:w-[330px] xl:w-[360px] shrink-0 lg:relative">
+                <aside className="w-full lg:absolute lg:inset-0 h-full max-h-[380px] lg:max-h-none bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 flex flex-col overflow-hidden">
+                  {/* Header cột phải */}
+                  <div className="pb-2.5 border-b border-slate-200/70 dark:border-slate-800 space-y-1.5 shrink-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <Video className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
+                          Bộ sưu tập video ngữ cảnh
+                        </span>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                        {activeClips.length} video
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-0.5">
+                      <span className="text-xs font-mono font-medium text-slate-500 dark:text-slate-400">
+                        Clip {currentClipIndex + 1}/{activeClips.length}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={currentClipIndex === 0}
+                          onClick={handlePrevClip}
+                          title="Video trước (←)"
+                          className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={currentClipIndex === activeClips.length - 1}
+                          onClick={handleNextClip}
+                          title="Video tiếp theo (→)"
+                          className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Danh sách thẻ Video */}
+                  <div className="flex-1 min-h-0 overflow-y-auto pt-3 pr-0.5 space-y-3 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+                    {activeClips.map((clip, idx) => {
+                      const isSelected = idx === currentClipIndex;
+                      return (
+                        <button
+                          key={clip.id || idx}
+                          type="button"
+                          onClick={() => setCurrentClipIndex(idx)}
+                          className={`relative group w-full rounded-2xl p-3 text-left transition-all duration-200 flex flex-col justify-between cursor-pointer ${
+                            isSelected
+                              ? "border-2 border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 shadow-xs"
+                              : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          {/* Thumbnail Preview */}
+                          <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 mb-2.5 border border-slate-200/70 dark:border-slate-800 flex items-center justify-center">
+                            {clip.videoThumbnail ? (
+                              <img
+                                src={clip.videoThumbnail}
+                                alt={clip.videoTitle}
+                                className="w-full h-full object-fill"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = "none";
+                                }}
+                              />
+                            ) : null}
+
+                            {/* Timestamp badge */}
+                            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-black/80 text-white backdrop-blur-xs">
+                              {clip.timestamp}
+                            </span>
+                          </div>
+
+                          {/* Clip Meta */}
+                          <div className="space-y-1 min-w-0 w-full">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                                Cảnh {idx + 1}
+                              </span>
+                            </div>
+
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                              {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
+                            </h4>
+
+                            {/* Hàng dưới cùng: Thời lượng Clip bên trái + Nhãn "Đang chọn" ở góc dưới phải */}
+                            <div className="flex items-center justify-between gap-2 pt-1">
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate font-mono">
+                                {clip.clipInterval || `Clip ${clip.timestamp}`}
+                              </p>
+
+                              {isSelected && (
+                                <div className="px-2.5 py-0.5 rounded-lg bg-[#5B8267] text-white text-[10.5px] font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                                  <span>Đang chọn</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </aside>
+              </div>
             </div>
           </div>
         </div>,

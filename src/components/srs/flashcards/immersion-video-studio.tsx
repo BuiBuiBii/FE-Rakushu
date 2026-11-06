@@ -771,68 +771,70 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
   }, [isPlaying, hasRealVideo, isLoopEnabled, tokenTimings, clipStartSec, clipEndSec]);
 
   return (
-    <div className="relative flex-1 w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xs flex flex-col space-y-2.5">
-      {/* Nút Báo cáo ở góc trên bên phải thẻ Flashcard */}
-      <button
-        type="button"
-        onClick={() => setIsReportOpen(true)}
-        className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
-        title="Báo cáo lỗi thẻ Flashcard này"
-        aria-label="Báo cáo lỗi thẻ Flashcard"
-      >
-        <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
-      </button>
+    <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row gap-3 lg:h-full overflow-visible lg:overflow-hidden">
+      {/* Cột giữa: Thẻ từ vựng chính + Trình phát Video + Câu ngữ cảnh & Đánh giá SM-2 */}
+      <div className="relative flex-1 min-w-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-xs flex flex-col justify-between gap-2 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+        {/* Nút Báo cáo ở góc trên bên phải thẻ Flashcard */}
+        <button
+          type="button"
+          onClick={() => setIsReportOpen(true)}
+          className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
+          title="Báo cáo lỗi thẻ Flashcard này"
+          aria-label="Báo cáo lỗi thẻ Flashcard"
+        >
+          <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
+        </button>
 
-      {/* 1. Word Header (Centered) - Từ gốc trong video đưa lên trên, cách đọc/phiên âm đưa xuống dưới */}
-      <div className="text-center space-y-0.5">
-        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-          {card.word}
-        </h1>
-        <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
-          {card.reading && card.reading !== card.word && (
-            <>
-              <span className="font-bold text-[#5B8267] dark:text-emerald-400">
-                [{card.reading}]
-              </span>
-              <span className="text-slate-300 dark:text-slate-600">•</span>
-            </>
-          )}
-          <span>{card.meaning}</span>
-          <span className="text-slate-300 dark:text-slate-600">•</span>
-          <button
-            type="button"
-            onClick={() => speakJapanese(card.word)}
-            className="inline-flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 hover:underline font-semibold cursor-pointer"
-          >
-            <Volume2 className="w-3.5 h-3.5" />
-            <span>Nghe từ</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Video Player Section (Constrained width, outer title & outer controls, uncropped contain) */}
-      <div className="w-full max-w-2xl mx-auto space-y-1.5">
-        {/* Title Video Header (Outside, above video, no black overlay) */}
-        <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 px-1">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            <span className="font-semibold text-xs tracking-wide truncate text-slate-800 dark:text-slate-200">
-              {activeClip.videoTitle}
-            </span>
-            {activeClip.characterSpeaker && (
-              <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium shrink-0 border border-slate-200 dark:border-slate-700">
-                Nhân vật: {activeClip.characterSpeaker}
-              </span>
+        {/* 1. Word Header (Centered) - Cố định chiều cao shrink-0 */}
+        <div className="text-center space-y-0.5 shrink-0">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+            {card.word}
+          </h1>
+          <div className="flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium flex-wrap">
+            {card.reading && card.reading !== card.word && (
+              <>
+                <span className="font-bold text-[#5B8267] dark:text-emerald-400">
+                  [{card.reading}]
+                </span>
+                <span className="text-slate-300 dark:text-slate-600">•</span>
+              </>
             )}
+            <span>{card.meaning}</span>
+            <span className="text-slate-300 dark:text-slate-600">•</span>
+            <button
+              type="button"
+              onClick={() => speakJapanese(card.word)}
+              className="inline-flex items-center gap-1 text-[#5B8267] dark:text-emerald-400 hover:underline font-semibold cursor-pointer"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span>Nghe từ</span>
+            </button>
           </div>
         </div>
 
-        {/* Video Canvas Box (Balanced height, object-contain, no dark vignette overlay) */}
-        <div
-          onClick={handleTogglePlay}
-          className="relative w-full aspect-video max-h-[250px] sm:max-h-[275px] bg-black rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center group overflow-hidden cursor-pointer select-none"
-          title={isPlaying ? "Bấm để tạm dừng" : "Bấm để phát"}
-        >
+        {/* 2. Video Player Section (Cố định chiều cao để các phần dưới không bao giờ nhảy) */}
+        <div className="w-full max-w-[600px] xl:max-w-[650px] mx-auto space-y-1.5 shrink-0">
+          {/* Title Video Header (Outside, above video, no black overlay) */}
+          <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 px-1 h-5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="font-semibold text-xs tracking-wide truncate text-slate-800 dark:text-slate-200">
+                {activeClip.videoTitle}
+              </span>
+              {activeClip.characterSpeaker && (
+                <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium shrink-0 border border-slate-200 dark:border-slate-700">
+                  Nhân vật: {activeClip.characterSpeaker}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Video Canvas Box (Chiều cao cố định vừa vặn, nhường không gian cho khung câu dài bên dưới) */}
+          <div
+            onClick={handleTogglePlay}
+            className="relative w-full aspect-video h-[195px] sm:h-[220px] xl:h-[245px] bg-black rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center group overflow-hidden cursor-pointer select-none"
+            title={isPlaying ? "Bấm để tạm dừng" : "Bấm để phát"}
+          >
           {youtubeVideoId ? (
             <iframe
               key={`${youtubeVideoId}-${selectedClipIndex}-${isPlaying ? "play" : "pause"}`}
@@ -920,43 +922,24 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
             </button>
           )}
 
-          {/* Subtitle Overlay Bar (Dynamic tokens for active clip) */}
+          {/* Subtitle Overlay Bar (Chỉ nhấn mạnh từ mục tiêu được lưu, không chạy karaoke từng từ) */}
           <div className="absolute bottom-2.5 left-4 right-4 z-10 text-center pointer-events-none">
             <div className="inline-block px-3.5 py-1.5 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 text-xs text-slate-100 tracking-wide shadow-xl max-w-xl leading-relaxed">
               {displayTokens.map((token, idx) => {
-                const isCurrentlyReading = isPlaying && activeTokenIndex === idx;
-
                 if (token.isTargetWord) {
                   return (
                     <span
                       key={idx}
-                      className={`relative font-bold mx-1 px-1.5 py-0.5 rounded transition-all duration-150 ${
-                        isCurrentlyReading
-                          ? "text-emerald-300 bg-emerald-500/35 ring-1 ring-emerald-400"
-                          : "text-emerald-400 underline underline-offset-4 decoration-2 bg-emerald-500/20"
-                      }`}
+                      className="font-bold mx-1 px-1.5 py-0.5 rounded text-emerald-400 underline underline-offset-4 decoration-2 bg-emerald-500/20"
                     >
                       {token.kanji || token.text || token.ruby}
-                      {isCurrentlyReading && (
-                        <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-emerald-300 rounded-full" />
-                      )}
                     </span>
                   );
                 }
 
                 return (
-                  <span
-                    key={idx}
-                    className={`relative mx-0.5 px-1 py-0.5 rounded transition-all duration-150 ${
-                      isCurrentlyReading
-                        ? "text-emerald-300 font-bold bg-white/20"
-                        : "text-slate-200"
-                    }`}
-                  >
+                  <span key={idx} className="text-slate-200">
                     {token.kanji || token.text}
-                    {isCurrentlyReading && (
-                      <span className="absolute -bottom-1 left-0 right-0 h-[2px] bg-emerald-400 rounded-full" />
-                    )}
                   </span>
                 );
               })}
@@ -1069,336 +1052,300 @@ export const ImmersionVideoStudio: React.FC<ImmersionVideoStudioProps> = ({
         </div>
       </div>
 
-      {/* 3. Context Sentence Card (Dynamic according to active clip) */}
-      <div className="border border-slate-200/90 dark:border-slate-800 rounded-xl p-2.5 sm:p-3 bg-white dark:bg-slate-900/80 text-center space-y-1.5 shadow-2xs">
-        {/* Japanese Furigana Sentence (line-height >= 2.0 per DESIGN.md) */}
-        <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.1] flex items-center justify-center flex-wrap gap-x-1.5 gap-y-1.5 select-none">
-          {displayTokens.map((token, idx) => {
-            const isCurrentlyReading = isPlaying && activeTokenIndex === idx;
+        {/* 3. Context Sentence Card (Cố định cứng vị trí 3 nút Quên/Khó/Dễ ở mức câu dài + khoảng đệm đáy thoáng không đụng đáy) */}
+        <div className="w-full max-w-[600px] xl:max-w-[650px] mx-auto shrink-0 border border-slate-200/90 dark:border-slate-800 rounded-xl pt-2.5 pb-4 sm:pb-5 px-3 sm:px-4 bg-white dark:bg-slate-900/80 text-center flex flex-col justify-between gap-2 shadow-2xs">
+          <div className="h-[124px] sm:h-[130px] shrink-0 flex flex-col items-center justify-center gap-1 overflow-hidden">
+            {/* Japanese Furigana Sentence (line-height >= 2.0 per DESIGN.md) */}
+            <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 leading-[2.05] flex items-center justify-center flex-wrap gap-x-1 gap-y-0.5 select-none">
+              {displayTokens.map((token, idx) => {
+                // Từ lưu mục tiêu: nổi bật cố định với khung viền xanh Matcha
+                if (token.isTargetWord) {
+                  return (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center px-2 py-0.5 rounded-md border border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 font-bold mx-0.5"
+                    >
+                      {token.ruby ? (
+                        <ruby className="ruby-align">
+                          {token.kanji || token.text}
+                          <rt className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-300">
+                            {token.ruby}
+                          </rt>
+                        </ruby>
+                      ) : (
+                        token.kanji || token.text
+                      )}
+                    </span>
+                  );
+                }
 
-            // Từ lưu mục tiêu (ví dụ từ số 4: đã nổi bật sẵn với khung viền xanh)
-            if (token.isTargetWord) {
-              return (
-                <span
-                  key={idx}
-                  onClick={() => handleSeekToToken(idx)}
-                  title="Từ vựng đang học (Bấm để nghe lại đoạn này)"
-                  className={`relative inline-flex items-center px-2 py-0.5 rounded-md border font-bold mx-0.5 cursor-pointer transition-all duration-200 ${
-                    isCurrentlyReading
-                      ? "border-[#5B8267] bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-300 ring-2 ring-[#5B8267]/60 shadow-sm scale-105 border-b-[3px] border-b-[#5B8267]"
-                      : "border-[#5B8267] bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 hover:bg-[#5B8267]/20"
-                  }`}
-                >
-                  {token.ruby ? (
-                    <ruby className="ruby-align">
-                      {token.kanji || token.text}
-                      <rt className="text-[10px] font-bold text-[#5B8267] dark:text-emerald-300">
-                        {token.ruby}
-                      </rt>
-                    </ruby>
-                  ) : (
-                    token.kanji || token.text
-                  )}
+                // Các từ bình thường trong câu: hiển thị tĩnh tự nhiên, không hover/karaoke
+                const tokenContent = token.ruby ? (
+                  <ruby className="ruby-align">
+                    {token.kanji || token.text}
+                    <rt className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                      {token.ruby}
+                    </rt>
+                  </ruby>
+                ) : (
+                  token.kanji || token.text
+                );
 
-                  {/* Hiệu ứng gạch chân đang đọc cho từ lưu */}
-                  {isCurrentlyReading && (
-                    <span className="absolute -bottom-1 left-1 right-1 h-[2.5px] bg-[#5B8267] dark:bg-emerald-400 rounded-full animate-pulse" />
-                  )}
-                </span>
-              );
-            }
+                return (
+                  <span
+                    key={idx}
+                    className="inline-block px-0.5 text-slate-800 dark:text-slate-200"
+                  >
+                    {tokenContent}
+                  </span>
+                );
+              })}
+            </div>
 
-            // Các từ bình thường (Từ 1, 2, 3... trước hoặc sau từ lưu)
-            const tokenContent = token.ruby ? (
-              <ruby className="ruby-align">
-                {token.kanji || token.text}
-                <rt
-                  className={`text-[10px] font-normal transition-colors ${
-                    isCurrentlyReading
-                      ? "text-[#5B8267] dark:text-emerald-300 font-bold"
-                      : "text-slate-500 dark:text-slate-400"
-                  }`}
-                >
-                  {token.ruby}
-                </rt>
-              </ruby>
-            ) : (
-              token.kanji || token.text
-            );
+            {/* Translation */}
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic leading-snug">
+              <span className="font-bold text-slate-400 mr-1.5 not-italic">文</span>
+              &ldquo;{renderHighlightedText(activeClip.sentenceVi, viCandidates, "not-italic")}&rdquo;
+            </p>
+          </div>
 
-            return (
-              <span
-                key={idx}
-                onClick={() => handleSeekToToken(idx)}
-                title="Bấm để phát từ vị trí từ này"
-                className={`relative inline-block px-1 py-0.5 rounded-sm transition-all duration-150 cursor-pointer ${
-                  isCurrentlyReading
-                    ? "text-[#5B8267] dark:text-emerald-300 font-bold bg-[#5B8267]/15 dark:bg-emerald-500/20 shadow-2xs scale-102"
-                    : "text-slate-800 dark:text-slate-200 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800/60"
-                }`}
-              >
-                {tokenContent}
-
-                {/* Thanh gạch chân theo thời gian thực (Real-time reading underline) */}
-                <span
-                  className={`absolute -bottom-0.5 left-0.5 right-0.5 h-[2.5px] rounded-full transition-all duration-150 ${
-                    isCurrentlyReading
-                      ? "bg-[#5B8267] dark:bg-emerald-400 opacity-100 scale-100"
-                      : "bg-transparent opacity-0 scale-75"
-                  }`}
-                />
-              </span>
-            );
-          })}
-        </div>
-
-        {/* Romaji */}
-        {activeClip.sentenceRomaji && (
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono leading-relaxed">
-            {renderHighlightedText(activeClip.sentenceRomaji, romajiCandidates)}
-          </p>
-        )}
-
-        {/* Translation */}
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium italic leading-relaxed">
-          <span className="font-bold text-slate-400 mr-1.5 not-italic">文</span>
-          &ldquo;{renderHighlightedText(activeClip.sentenceVi, viCandidates, "not-italic")}&rdquo;
-        </p>
-
-        {/* SM-2 Rating Bar (Forgot Q1 | Hard Q3 | Easy Q5) */}
-        <div className="pt-1.5 flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => onRate("again")}
-            title="Đánh giá: Quên (Phím tắt: 1)"
-            className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] ${
-              card.rating === "Forgot"
-                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20 shadow-xs"
-                : "border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-            }`}
-          >
-            <span>Quên (1)</span>
-            <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-[10px] font-mono font-bold">
-              {sm2IntervalPreviews.forgotDays}d
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onRate("good")}
-            title="Đánh giá: Khó (Phím tắt: 2)"
-            className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] ${
-              card.rating === "Hard"
-                ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/20 shadow-xs"
-                : "border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40"
-            }`}
-          >
-            <span>Khó (2)</span>
-            <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-[10px] font-mono font-bold">
-              {sm2IntervalPreviews.hardDays}d
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onRate("easy")}
-            title="Đánh giá: Dễ (Phím tắt: Space)"
-            className={`px-5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] shadow-xs ${
-              card.rating === "Easy"
-                ? "border-[#5B8267] bg-[#5B8267] text-white shadow-md ring-2 ring-[#5B8267]/25"
-                : "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
-            }`}
-          >
-            <span>Dễ (Space)</span>
-            <span
-              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
-                card.rating === "Easy"
-                  ? "bg-white/20 text-white"
-                  : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300"
+          {/* SM-2 Rating Bar (Forgot Q1 | Hard Q3 | Easy Q5) */}
+          <div className="pt-1 shrink-0 flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => onRate("again")}
+              title="Đánh giá: Quên (Phím tắt: 1)"
+              className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] ${
+                card.rating === "Forgot"
+                  ? "border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20 shadow-xs"
+                  : "border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40"
               }`}
             >
-              {sm2IntervalPreviews.easyDays}d
-            </span>
+              <span>Quên (1)</span>
+              <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-[10px] font-mono font-bold">
+                {sm2IntervalPreviews.forgotDays}d
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onRate("good")}
+              title="Đánh giá: Khó (Phím tắt: 2)"
+              className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] ${
+                card.rating === "Hard"
+                  ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/20 shadow-xs"
+                  : "border-amber-200 dark:border-amber-900/60 text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+              }`}
+            >
+              <span>Khó (2)</span>
+              <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-[10px] font-mono font-bold">
+                {sm2IntervalPreviews.hardDays}d
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onRate("easy")}
+              title="Đánh giá: Dễ (Phím tắt: Space)"
+              className={`px-5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] shadow-xs ${
+                card.rating === "Easy"
+                  ? "border-[#5B8267] bg-[#5B8267] text-white shadow-md ring-2 ring-[#5B8267]/25"
+                  : "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+              }`}
+            >
+              <span>Dễ (Space)</span>
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                  card.rating === "Easy"
+                    ? "bg-white/20 text-white"
+                    : "bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-300"
+                }`}
+              >
+                {sm2IntervalPreviews.easyDays}d
+              </span>
+            </button>
+
+            {activeClip.grammarPoint && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowGrammarTip(!showGrammarTip)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
+                  <span>Ngữ pháp {activeClip.grammarPoint}</span>
+                </button>
+
+                {showGrammarTip && (
+                  <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
+                    <p className="font-bold text-emerald-400">
+                      Ngữ pháp: {activeClip.grammarPoint}
+                    </p>
+                    <p className="text-slate-300 text-[11px]">
+                      Điểm ngữ pháp xuất hiện trong câu thoại này để bạn đối chiếu ngữ cảnh tự nhiên.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Navigation Stepper (Cố định luôn ở yên dưới đáy thẻ giữa dù câu ngắn hay dài) */}
+        <div className="mt-auto pt-0.5 flex items-center justify-center gap-2.5 text-xs shrink-0">
+          <button
+            type="button"
+            disabled={currentIndex === 0}
+            onClick={onPrevious}
+            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            title="Thẻ trước"
+          >
+            <ChevronLeft className="w-4 h-4" />
           </button>
 
-          {activeClip.grammarPoint && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowGrammarTip(!showGrammarTip)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Ngữ pháp {activeClip.grammarPoint}</span>
-              </button>
+          <div className="px-3.5 py-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-2 bg-slate-50/60 dark:bg-slate-800/60">
+            <span>{card.cardIndex}</span>
+            <span className="text-slate-400">/</span>
+            <span>{String(totalCards).padStart(2, "0")}</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 text-[10px] font-bold">
+              ✓ {completedCount}
+            </span>
+          </div>
 
-              {showGrammarTip && (
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 p-3 bg-slate-900 text-white text-xs rounded-xl shadow-xl border border-slate-700 z-20 space-y-1 text-left">
-                  <p className="font-bold text-emerald-400">
-                    Ngữ pháp: {activeClip.grammarPoint}
-                  </p>
-                  <p className="text-slate-300 text-[11px]">
-                    Điểm ngữ pháp xuất hiện trong câu thoại này để bạn đối chiếu ngữ cảnh tự nhiên.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
+          <button
+            type="button"
+            disabled={currentIndex === totalCards - 1}
+            onClick={onNext}
+            className="p-1.5 rounded-lg bg-[#5B8267] text-white hover:bg-[#4d6f57] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs cursor-pointer"
+            title="Thẻ tiếp theo"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
-      {/* 4. Multi-Video Collection Strip (Authentic Context Clips) */}
-      <div className="bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 sm:p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <Film className="w-3.5 h-3.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                  Bộ sưu tập video ngữ cảnh
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
-                  {clips.length} video
-                </span>
+      {/* 4. Cột phải (Ngang hàng, mở rộng chiều rộng & chiều dài thẻ): Bộ sưu tập video ngữ cảnh */}
+      <aside className="w-full lg:w-[320px] xl:w-[360px] 2xl:w-[400px] shrink-0 lg:h-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-col overflow-hidden">
+        {/* Header Bộ sưu tập */}
+        <div className="pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-1.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Film className="w-3.5 h-3.5" />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block truncate">
-                Xem ngữ cảnh câu thoại thực tế trong video có chứa từ &ldquo;{card.word}&rdquo;
-              </p>
+              <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
+                Bộ sưu tập video ngữ cảnh
+              </span>
             </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+              {clips.length} video
+            </span>
           </div>
 
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
+            Xem ngữ cảnh câu thoại thực tế trong video có chứa từ &ldquo;{card.word}&rdquo;
+          </p>
+
           {/* Stepper for clips */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400 mr-1">
+          <div className="flex items-center justify-between pt-0.5">
+            <span className="text-xs font-mono font-medium text-slate-500 dark:text-slate-400">
               Clip {selectedClipIndex + 1}/{clips.length}
             </span>
-            <button
-              type="button"
-              disabled={selectedClipIndex === 0}
-              onClick={handlePrevClip}
-              title="Clip ngữ cảnh trước"
-              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              disabled={selectedClipIndex === clips.length - 1}
-              onClick={handleNextClip}
-              title="Clip ngữ cảnh tiếp theo"
-              className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={selectedClipIndex === 0}
+                onClick={handlePrevClip}
+                title="Clip ngữ cảnh trước"
+                className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={selectedClipIndex === clips.length - 1}
+                onClick={handleNextClip}
+                title="Clip ngữ cảnh tiếp theo"
+                className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Video Clips Cards List */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {clips.map((clip, idx) => {
-            const isSelected = idx === selectedClipIndex;
-            return (
-              <button
-                key={clip.id || idx}
-                type="button"
-                onClick={() => handleSelectClip(idx)}
-                className={`relative group rounded-xl p-2 text-left transition-all duration-200 flex flex-col justify-between cursor-pointer ${
-                  isSelected
-                    ? "border-2 border-[#5B8267] bg-white dark:bg-slate-900 shadow-sm ring-2 ring-[#5B8267]/20"
-                    : "border border-slate-200 dark:border-slate-700/80 bg-white/70 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800"
-                }`}
-              >
-                {/* Thumbnail Preview */}
-                <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-slate-900 mb-1.5 border border-slate-200/60 dark:border-slate-800 flex items-center justify-center">
-                  {clip.videoThumbnail ? (
-                    <img
-                      src={clip.videoThumbnail}
-                      alt={clip.videoTitle}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = "none";
-                      }}
-                    />
-                  ) : null}
-                  <div className="absolute inset-0 flex items-center justify-center -z-0 pointer-events-none">
-                    <Film className="w-5 h-5 text-slate-600" />
-                  </div>
-                  <div className="absolute inset-0 bg-black/25 group-hover:bg-black/10 transition-colors pointer-events-none" />
+        <div className="flex-1 min-h-0 overflow-y-auto pt-3 pr-0.5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
+            {clips.map((clip, idx) => {
+              const isSelected = idx === selectedClipIndex;
+              return (
+                <button
+                  key={clip.id || idx}
+                  type="button"
+                  onClick={() => handleSelectClip(idx)}
+                  className={`relative group w-full rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 flex flex-col justify-between cursor-pointer ${
+                    isSelected
+                      ? "border-2 border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 shadow-xs"
+                      : "border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {/* Thumbnail Preview */}
+                  <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 mb-3 border border-slate-200/70 dark:border-slate-800 flex items-center justify-center">
+                    {clip.videoThumbnail ? (
+                      <img
+                        src={clip.videoThumbnail}
+                        alt={clip.videoTitle}
+                        className="w-full h-full object-fill"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = "none";
+                        }}
+                      />
+                    ) : null}
 
-                  {/* Timestamp badge */}
-                  <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-black/75 text-white backdrop-blur-xs">
-                    {clip.timestamp}
-                  </span>
-
-                  {/* Active Playing Indicator */}
-                  {isSelected && (
-                    <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#5B8267] text-white text-[9px] font-bold flex items-center gap-1 shadow-xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                      <span>Đang chọn</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Clip Meta */}
-                <div className="space-y-0.5 min-w-0 w-full">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                      Cảnh {idx + 1}
+                    {/* Timestamp badge */}
+                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-black/80 text-white backdrop-blur-xs">
+                      {clip.timestamp}
                     </span>
-                    {clip.characterSpeaker && (
-                      <span className="text-[9px] font-medium text-[#5B8267] dark:text-emerald-400 truncate max-w-[80px]">
-                        {clip.characterSpeaker}
-                      </span>
-                    )}
                   </div>
 
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
-                    {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
-                  </h4>
+                  {/* Clip Meta */}
+                  <div className="space-y-1.5 min-w-0 w-full">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        Cảnh {idx + 1}
+                      </span>
+                      {clip.characterSpeaker && (
+                        <span className="text-[11px] font-medium text-[#5B8267] dark:text-emerald-400 truncate max-w-[140px]">
+                          {clip.characterSpeaker}
+                        </span>
+                      )}
+                    </div>
 
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate font-mono">
-                    {clip.clipInterval}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
+                    <h4 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                      {clip.seriesTitle || clip.videoTitle.split("·")[0]?.trim()}
+                    </h4>
+
+                    {/* Hàng dưới cùng: Thời lượng Clip bên trái + Nhãn "Đang chọn" ở góc dưới bên phải */}
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate font-mono">
+                        {clip.clipInterval}
+                      </p>
+
+                      {isSelected && (
+                        <div className="px-2.5 py-1 rounded-lg bg-[#5B8267] text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-xs shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                          <span>Đang chọn</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
-
-      {/* 5. Bottom Navigation Stepper */}
-      <div className="pt-2 flex items-center justify-center gap-2.5 text-xs">
-        <button
-          type="button"
-          disabled={currentIndex === 0}
-          onClick={onPrevious}
-          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          title="Thẻ trước"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-
-        <div className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-2 bg-slate-50/60 dark:bg-slate-800/60">
-          <span>{card.cardIndex}</span>
-          <span className="text-slate-400">/</span>
-          <span>{String(totalCards).padStart(2, "0")}</span>
-          <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 text-[10px] font-bold">
-            ✓ {completedCount}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          disabled={currentIndex === totalCards - 1}
-          onClick={onNext}
-          className="p-1.5 rounded-lg bg-[#5B8267] text-white hover:bg-[#4d6f57] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs cursor-pointer"
-          title="Thẻ tiếp theo"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+      </aside>
 
       {/* Modal Báo cáo vấn đề Thẻ Flashcard đồng bộ hệ thống */}
       <LearnerReportModal
