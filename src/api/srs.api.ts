@@ -1,5 +1,9 @@
+let _inFlightCreateQuiz: Promise<QuizAttemptDto> | null = null;
+const _inFlightSubmitQuiz = new Map<string, Promise<SubmitQuizAttemptResponse>>();
+
 import { axiosClient } from "./axios-client";
 import {
+  SrsDashboardMetricsDto,
   SrsItemDto,
   SrsItemStatus,
   SrsCardDto,
@@ -25,6 +29,7 @@ import {
   EnrollNoteRequest,
   EnrollNoteResponse,
 } from "@/types/srs-api";
+import { resolveVideoIdFromLesson } from "@/services/video-thumbnail-service";
 
 /**
  * Chuẩn hóa dữ liệu phiên học Flashcard trả về từ Backend
@@ -45,15 +50,33 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
     ? raw.items
     : [];
 
+  const normalizedSessionId = raw.sessionId || raw.id || "";
+  const normalizedStatus = raw.status || "InProgress";
+  if (
+    normalizedSessionId &&
+    normalizedStatus === "InProgress" &&
+    typeof window !== "undefined"
+  ) {
+    try {
+      localStorage.setItem("srs_active_flashcard_session_id", normalizedSessionId);
+    } catch {}
+  }
+
   return {
     ...raw,
     id: raw.id || raw.sessionId,
-    sessionId: raw.sessionId || raw.id || "",
-    status: raw.status || "InProgress",
+    sessionId: normalizedSessionId,
+    status: normalizedStatus,
     startedAt: raw.startedAt || raw.createdAt || new Date().toISOString(),
     cards: rawCards.map((c: any) => {
       const rawContexts = Array.isArray(c.videoContexts)
         ? c.videoContexts
+        : Array.isArray(c.videoClips)
+        ? c.videoClips
+        : Array.isArray(c.contexts)
+        ? c.contexts
+        : Array.isArray(c.clips)
+        ? c.clips
         : c.video
         ? [c.video]
         : [];
@@ -67,42 +90,65 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
         expression: c.expression || c.word || "",
         reading: c.reading || c.furigana || "",
         meaning: c.meaning || "",
-        videoContexts: rawContexts.map((ctx: any) => ({
-          ...ctx,
-          videoId: ctx.videoId || ctx.id,
-          videoTitle: ctx.videoTitle || ctx.title || "",
-          title: ctx.title || ctx.videoTitle || "",
-          videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
-          startTime: ctx.startTime,
-          endTime: ctx.endTime,
-          subtitle: ctx.subtitle || {
-            originalText: ctx.originalText || ctx.japaneseText || "",
-            translatedText: ctx.translatedText || ctx.vietnameseText || "",
-            startTokenIndex: ctx.startTokenIndex ?? ctx.startIndex,
-            endTokenIndex: ctx.endTokenIndex ?? ctx.endIndex,
-          },
-          originalText:
-            ctx.subtitle?.originalText || ctx.originalText || ctx.japaneseText || "",
-          translatedText:
-            ctx.subtitle?.translatedText || ctx.translatedText || ctx.vietnameseText || "",
-          startTokenIndex:
-            ctx.subtitle?.startTokenIndex ?? ctx.startTokenIndex ?? ctx.startIndex,
-          endTokenIndex:
-            ctx.subtitle?.endTokenIndex ?? ctx.endTokenIndex ?? ctx.endIndex,
-        })),
+        videoContexts: rawContexts.map((ctx: any) => {
+          const origText =
+            ctx.originalSentence ||
+            ctx.subtitle?.originalText ||
+            ctx.originalText ||
+            ctx.japaneseText ||
+            "";
+          const transText =
+            ctx.translatedSentence ||
+            ctx.subtitle?.translatedText ||
+            ctx.translatedText ||
+            ctx.vietnameseText ||
+            "";
+          const sToken =
+            ctx.subtitle?.startTokenIndex ?? ctx.startTokenIndex ?? ctx.startIndex;
+          const eToken =
+            ctx.subtitle?.endTokenIndex ?? ctx.endTokenIndex ?? ctx.endIndex;
+          const resolvedVid =
+            ctx.videoId || resolveVideoIdFromLesson(ctx) || ctx.id || "";
+          return {
+            ...ctx,
+            videoId: resolvedVid,
+            videoTitle: ctx.videoTitle || ctx.title || "",
+            title: ctx.title || ctx.videoTitle || "",
+            videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
+            thumbnailUrl: ctx.thumbnailUrl || ctx.videoThumbnail || ctx.thumbnail || "",
+            startTime: ctx.startTime,
+            endTime: ctx.endTime,
+            subtitle: ctx.subtitle || {
+              originalText: origText,
+              translatedText: transText,
+              startTokenIndex: sToken,
+              endTokenIndex: eToken,
+            },
+            originalSentence: origText,
+            translatedSentence: transText,
+            originalText: origText,
+            translatedText: transText,
+            startTokenIndex: sToken,
+            endTokenIndex: eToken,
+          };
+        }),
         videoUrl: firstCtx.videoUrl || c.video?.videoUrl || c.videoUrl || "",
         startTime: firstCtx.startTime ?? c.video?.startTime ?? c.startTime,
         endTime: firstCtx.endTime ?? c.video?.endTime ?? c.endTime,
         originalText:
+          firstCtx.originalSentence ||
           firstSub.originalText ||
           firstCtx.originalText ||
+          c.originalSentence ||
           c.originalText ||
           c.japaneseText ||
           c.subtitleText ||
           "",
         translatedText:
+          firstCtx.translatedSentence ||
           firstSub.translatedText ||
           firstCtx.translatedText ||
+          c.translatedSentence ||
           c.translatedText ||
           c.vietnameseText ||
           c.translation ||
@@ -123,11 +169,115 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
 }
 
 /**
+ * Chuẩn hóa dữ liệu thẻ từ vựng SrsItemDto trả về từ Backend
+ * (Đảm bảo mảng videoContexts, meaningId, savedAt luôn đồng nhất và đầy đủ)
+ */
+function normalizeSrsItem(raw: any): SrsItemDto {
+  if (!raw || typeof raw !== "object") {
+    return {
+      id: "",
+      expression: "",
+      reading: "",
+      meaning: "",
+      status: "Learning",
+      dueAt: new Date().toISOString(),
+      videoContexts: [],
+    };
+  }
+
+  const rawContexts = Array.isArray(raw.videoContexts)
+    ? raw.videoContexts
+    : Array.isArray(raw.videoClips)
+    ? raw.videoClips
+    : Array.isArray(raw.contexts)
+    ? raw.contexts
+    : Array.isArray(raw.clips)
+    ? raw.clips
+    : raw.video
+    ? [raw.video]
+    : [];
+
+  const normalizedVideoContexts = rawContexts.map((ctx: any) => {
+    const origSentence =
+      ctx.originalSentence ||
+      ctx.subtitle?.originalText ||
+      ctx.originalText ||
+      ctx.japaneseText ||
+      "";
+    const transSentence =
+      ctx.translatedSentence ||
+      ctx.subtitle?.translatedText ||
+      ctx.translatedText ||
+      ctx.vietnameseText ||
+      "";
+    const startTok =
+      typeof ctx.startTokenIndex === "number"
+        ? ctx.startTokenIndex
+        : typeof ctx.subtitle?.startTokenIndex === "number"
+        ? ctx.subtitle.startTokenIndex
+        : 0;
+    const endTok =
+      typeof ctx.endTokenIndex === "number"
+        ? ctx.endTokenIndex
+        : typeof ctx.subtitle?.endTokenIndex === "number"
+        ? ctx.subtitle.endTokenIndex
+        : 0;
+    const resolvedVid =
+      ctx.videoId || resolveVideoIdFromLesson(ctx) || ctx.id || "";
+
+    return {
+      videoId: resolvedVid,
+      videoTitle: ctx.videoTitle || ctx.title || "Video bài học",
+      videoUrl: ctx.videoUrl || ctx.sourceUrl || "",
+      thumbnailUrl: ctx.thumbnailUrl || ctx.videoThumbnail || ctx.thumbnail || "",
+      startTime: String(ctx.startTime || "00:00:00"),
+      endTime: String(ctx.endTime || "00:00:05"),
+      originalSentence: origSentence,
+      translatedSentence: transSentence,
+      startTokenIndex: startTok,
+      endTokenIndex: endTok,
+      transcriptSegmentId: ctx.transcriptSegmentId,
+      learningUnitId: ctx.learningUnitId,
+    };
+  });
+
+  return {
+    ...raw,
+    id: raw.id || raw.itemId || "",
+    meaningId: raw.meaningId || raw.knowledgeMeaningId,
+    knowledgeMeaningId: raw.knowledgeMeaningId || raw.meaningId,
+    expression: raw.expression || raw.word || "",
+    reading: raw.reading || raw.furigana || "",
+    meaning: raw.meaning || "",
+    status: raw.status || "Learning",
+    dueAt: raw.dueAt || new Date().toISOString(),
+    lastReviewedAt: raw.lastReviewedAt || raw.lastReviewAt || null,
+    savedAt: raw.savedAt || raw.createdAt || raw.dueAt || new Date().toISOString(),
+    videoContexts: normalizedVideoContexts,
+  };
+}
+
+/**
  * Service quản lý các lệnh gọi API liên quan đến hệ thống SRS (Spaced Repetition System)
  * Base Path: /api/srs
  * Chuẩn hóa theo Đặc tả Kỹ thuật Backend Rakushu
  */
 export const srsApi = {
+  // =====================================================================
+  // 0. DASHBOARD THỐNG KÊ & PHÂN TÍCH SRS (/api/srs/dashboard/metrics)
+  // =====================================================================
+
+  /**
+   * Lấy số liệu thống kê tổng hợp phục vụ render Dashboard / 4 thẻ Header SRS
+   * Endpoint: GET /api/srs/dashboard/metrics
+   */
+  getDashboardMetrics: async (): Promise<SrsDashboardMetricsDto> => {
+    const response = await axiosClient.get<SrsDashboardMetricsDto>(
+      "/api/srs/dashboard/metrics"
+    );
+    return response.data;
+  },
+
   // =====================================================================
   // 1. QUẢN LÝ SỔ TAY TỪ VỰNG SRS (ITEM MANAGEMENT: /api/srs/items)
   // =====================================================================
@@ -142,7 +292,7 @@ export const srsApi = {
     const response = await axiosClient.post<SrsItemDto>("/api/srs/items", {
       meaningId,
     });
-    return response.data;
+    return normalizeSrsItem(response.data);
   },
 
   /**
@@ -182,16 +332,15 @@ export const srsApi = {
       });
 
       const data = response.data;
-      if (Array.isArray(data)) {
-        return data;
-      }
-      if (data && Array.isArray(data.items)) {
-        return data.items;
-      }
-      if (data && Array.isArray(data.data)) {
-        return data.data;
-      }
-      return [];
+      const rawList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.items)
+        ? data.items
+        : Array.isArray(data?.data)
+        ? data.data
+        : [];
+
+      return rawList.map(normalizeSrsItem);
     } catch (err: any) {
       // Nếu 404 (chưa có từ vựng nào trong kho), trả về mảng rỗng []
       if (err?.response?.status === 404) {
@@ -210,7 +359,7 @@ export const srsApi = {
     const response = await axiosClient.patch<SrsItemDto>(
       `/api/srs/items/${id}/suspend`
     );
-    return response.data;
+    return normalizeSrsItem(response.data);
   },
 
   /**
@@ -222,7 +371,7 @@ export const srsApi = {
     const response = await axiosClient.patch<SrsItemDto>(
       `/api/srs/items/${id}/resume`
     );
-    return response.data;
+    return normalizeSrsItem(response.data);
   },
 
   /**
@@ -246,6 +395,11 @@ export const srsApi = {
   createQuizAttempt: async (
     payload: CreateQuizAttemptRequest
   ): Promise<QuizAttemptDto> => {
+    // Chống duplicate song song do React StrictMode hoặc người dùng kích hoạt đồng thời
+    if (_inFlightCreateQuiz) {
+      return _inFlightCreateQuiz;
+    }
+
     const idList = payload.cardIds !== undefined ? payload.cardIds : payload.itemIds ?? null;
     const normalizedPayload = {
       cardIds: idList,
@@ -254,11 +408,21 @@ export const srsApi = {
       ...(payload.attemptMode ? { attemptMode: payload.attemptMode } : {}),
     };
 
-    const response = await axiosClient.post<QuizAttemptDto>(
-      "/api/srs/quiz-attempts",
-      normalizedPayload
-    );
-    return response.data;
+    _inFlightCreateQuiz = (async () => {
+      try {
+        const response = await axiosClient.post<QuizAttemptDto>(
+          "/api/srs/quiz-attempts",
+          normalizedPayload
+        );
+        return response.data;
+      } finally {
+        setTimeout(() => {
+          _inFlightCreateQuiz = null;
+        }, 1200);
+      }
+    })();
+
+    return _inFlightCreateQuiz;
   },
 
   /**
@@ -270,6 +434,10 @@ export const srsApi = {
     attemptId: string,
     payload: SubmitQuizAttemptRequest
   ): Promise<SubmitQuizAttemptResponse> => {
+    if (_inFlightSubmitQuiz.has(attemptId)) {
+      return _inFlightSubmitQuiz.get(attemptId)!;
+    }
+
     const normalizedAnswers = payload.answers.map((ans) => ({
       ...ans,
       questionId: ans.questionId || ans.itemId,
@@ -277,11 +445,32 @@ export const srsApi = {
       selectedOptionId: ans.selectedOptionId ?? ans.textAnswer ?? "",
       ...(ans.textAnswer !== undefined ? { textAnswer: ans.textAnswer } : {}),
     }));
-    const response = await axiosClient.post<SubmitQuizAttemptResponse>(
-      `/api/srs/quiz-attempts/${attemptId}/submit`,
-      { answers: normalizedAnswers }
-    );
-    return response.data;
+
+    const promise = (async () => {
+      try {
+        const response = await axiosClient.post<any>(
+          `/api/srs/quiz-attempts/${attemptId}/submit`,
+          { answers: normalizedAnswers }
+        );
+        const data = response.data;
+        const ansList = data.answers || data.results || [];
+        return {
+          ...data,
+          totalQuestions: data.totalQuestions ?? data.totalItems ?? ansList.length,
+          correctAnswers: data.correctAnswers ?? data.correctItems ?? 0,
+          completedAt: data.completedAt ?? new Date().toISOString(),
+          results: ansList,
+          answers: ansList,
+        };
+      } finally {
+        setTimeout(() => {
+          _inFlightSubmitQuiz.delete(attemptId);
+        }, 3000);
+      }
+    })();
+
+    _inFlightSubmitQuiz.set(attemptId, promise);
+    return promise;
   },
 
   /**
@@ -291,10 +480,19 @@ export const srsApi = {
   getQuizResult: async (
     attemptId: string
   ): Promise<SubmitQuizAttemptResponse> => {
-    const response = await axiosClient.get<SubmitQuizAttemptResponse>(
+    const response = await axiosClient.get<any>(
       `/api/srs/quiz-attempts/${attemptId}/result`
     );
-    return response.data;
+    const data = response.data;
+    const ansList = data.answers || data.results || [];
+    return {
+      ...data,
+      totalQuestions: data.totalQuestions ?? data.totalItems ?? ansList.length,
+      correctAnswers: data.correctAnswers ?? data.correctItems ?? 0,
+      completedAt: data.completedAt ?? new Date().toISOString(),
+      results: ansList,
+      answers: ansList,
+    };
   },
 
   /**
@@ -374,6 +572,13 @@ export const srsApi = {
       `/api/srs/flashcard-sessions/${sessionId}/submit`,
       payload
     );
+    if (typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem("srs_active_flashcard_session_id") === sessionId) {
+          localStorage.removeItem("srs_active_flashcard_session_id");
+        }
+      } catch {}
+    }
     return response.data;
   },
 
@@ -388,6 +593,13 @@ export const srsApi = {
     const response = await axiosClient.post<CancelFlashcardSessionResponse>(
       `/api/srs/flashcard-sessions/${sessionId}/cancel`
     );
+    if (typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem("srs_active_flashcard_session_id") === sessionId) {
+          localStorage.removeItem("srs_active_flashcard_session_id");
+        }
+      } catch {}
+    }
     return response.data;
   },
 
@@ -487,8 +699,8 @@ export const srsApi = {
         reading: item.reading,
         meaning: item.meaning,
         dueAt: item.dueAt,
-        repetitions: item.repetitions,
-        intervalDays: item.intervalDays,
+        repetitions: item.repetitions ?? 0,
+        intervalDays: item.intervalDays ?? 1,
       }));
     }
   },
@@ -510,8 +722,8 @@ export const srsApi = {
         reading: item.reading,
         meaning: item.meaning,
         dueAt: item.dueAt,
-        repetitions: item.repetitions,
-        intervalDays: item.intervalDays,
+        repetitions: item.repetitions ?? 0,
+        intervalDays: item.intervalDays ?? 1,
       }));
     }
   },

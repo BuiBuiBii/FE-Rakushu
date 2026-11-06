@@ -16,6 +16,7 @@ import {
   ArchiveRestore,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
+import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 interface SrsWordListRowProps {
   word: SavedSrsWord;
@@ -38,6 +39,25 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
   isArchived,
   index,
 }) => {
+  const reps =
+    typeof word.sm2State?.repetitions === "number"
+      ? word.sm2State.repetitions
+      : 0;
+  const intervalDays =
+    typeof word.sm2State?.intervalDays === "number"
+      ? word.sm2State.intervalDays
+      : reps >= 3
+      ? 6
+      : 1;
+
+  const hasDistinctReading = Boolean(
+    word.reading &&
+      word.reading.trim() !== "" &&
+      word.reading.trim() !== word.word.trim()
+  );
+
+  const lessonInfo = formatVideoLessonTitle(word.videoTitle);
+
   const handleSpeak = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -82,19 +102,18 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
               {word.word}
             </h3>
-            <span className="text-xs text-slate-400 font-medium">
-              ({word.reading})
-            </span>
-            <span className="text-xs font-semibold text-[#5B8267] dark:text-emerald-400 hidden xl:inline">
-              {word.romaji}
-            </span>
+            {hasDistinctReading && (
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium bg-slate-100 dark:bg-slate-800/80 px-1.5 py-0.5 rounded">
+                [{word.reading}]
+              </span>
+            )}
 
             {/* Lịch sử ôn tập trên mobile (trên desktop đã chuyển thành 1 cột riêng) */}
             <span
               className={`lg:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors ${
                 word.dueStatus === "overdue"
                   ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800"
-                  : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                  : word.dueStatus === "due_today" || word.isDue || intervalDays <= 1
                   ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
                   : word.dueStatus === "solidified"
                   ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
@@ -105,7 +124,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
                 className={`w-2.5 h-2.5 shrink-0 ${
                   word.dueStatus === "overdue"
                     ? "text-rose-600 dark:text-rose-400"
-                    : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                    : word.dueStatus === "due_today" || word.isDue || intervalDays <= 1
                     ? "text-amber-600 dark:text-amber-400"
                     : word.dueStatus === "solidified"
                     ? "text-emerald-600 dark:text-emerald-400"
@@ -117,53 +136,76 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
                   ? "Quá hạn"
                   : word.dueStatus === "due_today" || word.isDue
                   ? "Hôm nay"
-                  : `${word.sm2State.intervalDays}d`}
+                  : `${intervalDays}d`}
               </span>
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
             {word.meaning}
           </p>
+          {/* Nút xem nhanh clip trên mobile */}
+          <div className="lg:hidden flex items-center gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onPreviewVideo?.(word);
+              }}
+              className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#5B8267] dark:text-emerald-400 hover:underline cursor-pointer"
+            >
+              <Play className="w-2.5 h-2.5 fill-current" />
+              <span>Xem clip ({word.timestamp})</span>
+              {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
+                <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-[#5B8267]/15">
+                  +{ (word.videoCount || word.videoClips?.length || 1) - 1 }
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Cột 2 (Giữa - 3/12): Nguồn trích dẫn Video -> Căn giữa, bấm vào mở preview clip */}
-      <div className="hidden lg:flex lg:col-span-3 items-center justify-center min-w-0 text-[11px] text-slate-500 dark:text-slate-400">
+      {/* Cột 2 (Giữa - 3/12): Nguồn trích dẫn Video -> Căn trái thẳng hàng, hiển thị rõ ràng tiếng Việt */}
+      <div className="hidden lg:flex lg:col-span-3 items-center justify-start pl-3 min-w-0 text-[11px] text-slate-500 dark:text-slate-400">
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             onPreviewVideo?.(word);
           }}
-          className="group/clip flex items-center gap-2 max-w-full p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
+          className="group/clip flex items-center gap-2.5 w-full p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left cursor-pointer"
           title="Bấm để xem nhanh trích đoạn video chứa từ này"
         >
-          <div className="relative w-8 h-6 rounded overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs group-hover/clip:ring-2 group-hover/clip:ring-[#5B8267]/50">
-            <img
-              src={word.videoThumbnail}
-              alt=""
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                (e.target as HTMLElement).style.display = "none";
-              }}
-            />
+          <div className="relative w-11 h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs group-hover/clip:ring-2 group-hover/clip:ring-[#5B8267]/50">
+            {word.videoThumbnail ? (
+              <img
+                src={word.videoThumbnail}
+                alt=""
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = "none";
+                }}
+              />
+            ) : (
+              <Video className="w-4 h-4 text-slate-400" />
+            )}
             {/* Play icon overlay on hover */}
             <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/clip:opacity-100 transition-opacity">
-              <Play className="w-3 h-3 text-white fill-white" />
+              <Play className="w-3.5 h-3.5 text-white fill-white" />
             </div>
           </div>
-          <div className="truncate min-w-0">
+          <div className="truncate min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <span className="truncate font-medium text-slate-700 dark:text-slate-200 group-hover/clip:text-[#5B8267] transition-colors">
-                {word.videoTitle}
+              <span className="truncate font-semibold text-slate-800 dark:text-slate-100 group-hover/clip:text-[#5B8267] transition-colors">
+                {lessonInfo.displayTitle}
               </span>
               {((word.videoCount && word.videoCount > 1) || (word.videoClips && word.videoClips.length > 1)) && (
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
+                <span className="px-1.5 py-0.2 rounded text-[9.5px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 shrink-0">
                   +{ (word.videoCount || word.videoClips?.length || 1) - 1 } clip
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 mt-0.5">
               <span className="font-mono text-[10px] text-slate-400">
                 ({word.timestamp})
               </span>
@@ -182,7 +224,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border shadow-2xs transition-colors ${
             word.dueStatus === "overdue"
               ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/60"
-              : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+              : word.dueStatus === "due_today" || word.isDue || intervalDays <= 1
               ? "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-400 border-amber-200 dark:border-amber-900/60"
               : word.dueStatus === "solidified"
               ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60"
@@ -193,7 +235,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             className={`w-3 h-3 ${
               word.dueStatus === "overdue"
                 ? "text-rose-600 dark:text-rose-400"
-                : word.dueStatus === "due_today" || word.isDue || word.sm2State.intervalDays <= 1
+                : word.dueStatus === "due_today" || word.isDue || intervalDays <= 1
                 ? "text-amber-600 dark:text-amber-400"
                 : word.dueStatus === "solidified"
                 ? "text-emerald-600 dark:text-emerald-400"
@@ -201,11 +243,11 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             }`}
           />
           <span>
-            {word.sm2State.repetitions === 0
+            {reps === 0
               ? "Chưa ôn"
-              : word.sm2State.repetitions < 3
-              ? `Đang học (${word.sm2State.repetitions}/3)`
-              : `Ôn tập (${word.sm2State.repetitions} lần)`}
+              : reps < 3
+              ? `Đang học (${reps}/3)`
+              : `Ôn tập (${intervalDays} ngày)`}
           </span>
         </span>
 
@@ -216,7 +258,7 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
               ? "text-rose-600 dark:text-rose-400 font-bold"
               : word.dueStatus === "due_today" || word.isDue
               ? "text-amber-600 dark:text-amber-400 font-bold"
-              : word.sm2State.intervalDays <= 1
+              : intervalDays <= 1
               ? "text-amber-600 dark:text-amber-400"
               : word.dueStatus === "solidified"
               ? "text-emerald-600 dark:text-emerald-400"
@@ -227,13 +269,11 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
             ? "Đã quá hạn ôn tập"
             : word.dueStatus === "due_today" || word.isDue
             ? "Đến hạn hôm nay"
-            : word.sm2State.repetitions === 0
+            : reps === 0
             ? "Từ mới nạp từ video"
-            : word.sm2State.repetitions < 3
-            ? `Cần thêm ${3 - word.sm2State.repetitions} lần đúng để lên Ôn tập`
-            : word.sm2State.intervalDays
-            ? `Kế tiếp sau ${word.sm2State.intervalDays} ngày`
-            : "Chu kỳ lặp lại ngắt quãng"}
+            : reps < 3
+            ? `Cần thêm ${3 - reps} lần đúng để lên Ôn tập`
+            : `Kế tiếp sau ${intervalDays} ngày`}
         </span>
       </div>
 
@@ -267,38 +307,8 @@ export const SrsWordListRow: React.FC<SrsWordListRowProps> = ({
         )}
       </div>
 
-      {/* Cột 5 (Thao tác nhanh & Phát âm - 1/12): Nút Lưu trữ/Khôi phục & Chiếc loa */}
-      <div className="col-span-1 flex items-center justify-end gap-1.5 shrink-0">
-        {isArchived || word.status === "Suspended" ? (
-          onResume && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onResume(word);
-              }}
-              className="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0 shadow-2xs"
-              title="Khôi phục từ vựng về lại lộ trình học tập"
-            >
-              <ArchiveRestore className="w-3.5 h-3.5" />
-            </button>
-          )
-        ) : (
-          onSuspend && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSuspend(word);
-              }}
-              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0 shadow-2xs"
-              title="Lưu trữ / Tạm hoãn từ vựng (không xuất hiện trong bài Quiz)"
-            >
-              <Archive className="w-3.5 h-3.5" />
-            </button>
-          )
-        )}
-
+      {/* Cột 5 (Phát âm - 1/12): Chiếc loa phát âm tiếng Nhật chuẩn */}
+      <div className="col-span-1 flex items-center justify-center shrink-0">
         <button
           type="button"
           onClick={handleSpeak}

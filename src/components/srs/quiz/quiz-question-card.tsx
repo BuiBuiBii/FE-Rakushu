@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { CheckCircle2, XCircle, Keyboard, Eraser } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { CheckCircle2, XCircle, Keyboard, Eraser, Flag } from "lucide-react";
 import { SrsQuizQuestion } from "@/types/srs";
 import { cn } from "@/lib/utils";
+import { LearnerReportModal } from "@/components/watch/learner-report-modal";
 
 interface QuizQuestionCardProps {
   question: SrsQuizQuestion;
@@ -18,6 +19,13 @@ export function QuizQuestionCard({
   isAnswered,
   onSelectOption,
 }: QuizQuestionCardProps) {
+  const [isReportOpen, setIsReportOpen] = useState(false);
+
+  // Tự động đóng modal khi chuyển sang câu hỏi khác
+  useEffect(() => {
+    setIsReportOpen(false);
+  }, [question.id]);
+
   const rawType = (question.questionType || "").toUpperCase();
   const isTypeReading = rawType.includes("TYPE_READING");
   const isTypeMeaning = rawType.includes("TYPE_MEANING");
@@ -42,12 +50,44 @@ export function QuizQuestionCard({
     ? "Trắc nghiệm: Từ tiếng Nhật → Nghĩa"
     : null;
 
+  // Trích xuất từ khóa trọng tâm (ưu tiên từ nằm trong ngoặc 「...」)
+  const targetWord = useMemo(() => {
+    const bracketMatch = question.question.match(/「([^」]+)」/);
+    if (bracketMatch) return bracketMatch[1];
+    if (
+      question.kanjiWord &&
+      !question.kanjiWord.includes("Hãy nhập") &&
+      !question.kanjiWord.includes("Từ tiếng Nhật") &&
+      question.kanjiWord !== question.question
+    ) {
+      return question.kanjiWord;
+    }
+    return null;
+  }, [question.question, question.kanjiWord]);
+
+  // Từ khóa ngắn gọn hiển thị ở góc trên (chỉ dành cho câu hỏi trắc nghiệm)
+  const displayKeyword = useMemo(() => {
+    if (targetWord) return targetWord;
+    if (
+      question.kanjiWord &&
+      question.kanjiWord !== question.question &&
+      !question.kanjiWord.includes("Hãy nhập") &&
+      !question.kanjiWord.includes("Từ tiếng Nhật")
+    ) {
+      return question.kanjiWord;
+    }
+    return null;
+  }, [targetWord, question.kanjiWord, question.question]);
+
   // Support keyboard shortcuts (1, 2, 3, 4 / A, B, C, D) only for Multiple Choice questions
   useEffect(() => {
     if (isTypingQuestion) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isAnswered) return;
+      if (typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]'))) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target instanceof HTMLInputElement ||
@@ -87,10 +127,21 @@ export function QuizQuestionCard({
   const letterLabels = ["A", "B", "C", "D"];
 
   return (
-    <div className="rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 lg:p-6 shadow-sm space-y-3.5 sm:space-y-4 flex-1 min-h-[410px] sm:min-h-[430px] lg:min-h-[445px] flex flex-col justify-between">
-      <div className="space-y-2.5 sm:space-y-3">
-        {/* Category Title & Kanji Focus */}
-        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+    <div className="relative rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 pt-4 sm:pt-5 lg:pt-6 px-4 sm:px-6 lg:px-7 pb-6 lg:pb-7 shadow-sm flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-[540px] flex flex-col">
+      {/* Nút cờ Báo cáo sự cố câu hỏi Quiz (Góc trên bên phải thẻ) */}
+      <button
+        type="button"
+        onClick={() => setIsReportOpen(true)}
+        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer group/flag z-10"
+        title="Báo cáo sự cố câu hỏi Quiz này"
+        aria-label="Báo cáo sự cố câu hỏi Quiz này"
+      >
+        <Flag className="w-4 h-4 transition-transform group-hover/flag:scale-110" />
+      </button>
+
+      {/* Header bar: Luôn cố định phía trên cùng của thẻ */}
+      <div className="shrink-0 w-full space-y-2.5 sm:space-y-3">
+        <div className="flex items-center justify-between gap-2.5 flex-wrap pr-10">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-[#5B8267]/15">
               {question.title}
@@ -110,13 +161,14 @@ export function QuizQuestionCard({
             )}
           </div>
 
-          {question.kanjiWord && (
+          {/* Chỉ hiển thị Từ khóa góc phải với câu hỏi Trắc nghiệm nhiều lựa chọn */}
+          {!isTypingQuestion && displayKeyword && (
             <div className="flex items-baseline gap-1.5 text-xs text-slate-400">
               <span>Từ khóa:</span>
               <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-japanese">
-                {question.kanjiWord}
+                {displayKeyword}
               </span>
-              {question.reading && !question.kanjiWord.includes(question.reading) && (
+              {question.reading && !displayKeyword.includes(question.reading) && (
                 <span className="text-xs text-slate-500 font-normal font-japanese">
                   ({question.reading})
                 </span>
@@ -125,60 +177,93 @@ export function QuizQuestionCard({
           )}
         </div>
 
-        {/* Main Question Text */}
-        <div className="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white leading-relaxed">
-          {question.question}
-        </div>
+        {/* Với câu hỏi TRẮC NGHIỆM: Đề bài nằm trên đầu */}
+        {!isTypingQuestion && (
+          <div className="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white leading-relaxed">
+            {question.question}
+          </div>
+        )}
       </div>
 
-      {/* Answer Area: Writing Input OR Multiple-Choice Options */}
+      {/* Answer Area */}
       {isTypingQuestion ? (
-        <div className="space-y-3 pt-2 my-auto">
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            {isTypeReading
-              ? "Nhập cách đọc Hiragana / Furigana của từ vựng:"
-              : isTypeMeaning
-              ? "Nhập ý nghĩa tiếng Việt của từ vựng:"
-              : "Nhập câu trả lời của bạn (Tiếng Nhật hoặc Tiếng Việt):"}
-          </label>
-          <div className="relative">
-            <input
-              type="text"
-              disabled={isAnswered}
-              value={selectedOptionId || ""}
-              onChange={(e) => onSelectOption(e.target.value)}
-              placeholder={
-                isTypeReading
-                  ? "Gõ cách đọc (ví dụ: たべる) rồi nhấn Enter..."
-                  : isTypeMeaning
-                  ? "Gõ nghĩa tiếng Việt tại đây rồi nhấn Enter..."
-                  : "Gõ đáp án tại đây rồi nhấn Enter..."
-              }
-              autoFocus
-              className={cn(
-                "w-full px-4 py-3.5 pr-11 rounded-2xl border text-base font-bold font-japanese transition-all focus:outline-none",
-                selectedOptionId && selectedOptionId.trim().length > 0
-                  ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 text-slate-900 dark:text-white ring-2 ring-[#5B8267]/20"
-                  : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:border-[#5B8267] focus:bg-white dark:focus:bg-slate-900"
-              )}
-            />
-            {selectedOptionId && !isAnswered && (
-              <button
-                type="button"
-                onClick={() => onSelectOption("")}
-                title="Xóa nội dung đã gõ"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              >
-                <Eraser className="w-4 h-4" />
-              </button>
+        /* DẠNG GÕ NGHĨA / GÕ TỪ: Phần câu hỏi và ô nhập xích lên trên một chút, gọn gàng và tập trung */
+        <div className="mt-4 sm:mt-7 lg:mt-8 mb-auto w-full max-w-xl mx-auto space-y-5 text-center flex flex-col justify-center">
+          {/* CÂU HỎI & TỪ KHÓA MỤC TIÊU Ở TRÊN */}
+          <div className="space-y-2.5">
+            <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#5B8267] dark:text-emerald-400">
+              {isTypeMeaning
+                ? "Hãy nhập ý nghĩa tiếng Việt của từ/ngữ pháp:"
+                : isTypeReading
+                ? "Hãy nhập cách đọc Hiragana của từ/ngữ pháp:"
+                : "Hãy nhập câu trả lời của bạn:"}
+            </p>
+
+            {targetWord ? (
+              <div className="space-y-1.5">
+                <div className="inline-block px-5 py-2 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black font-japanese text-slate-900 dark:text-white tracking-wide">
+                    「{targetWord}」
+                  </h2>
+                </div>
+                {question.reading && !targetWord.includes(question.reading) && (
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
+                    [{question.reading}]
+                  </p>
+                )}
+              </div>
+            ) : (
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">
+                {question.question}
+              </h2>
             )}
           </div>
-          <p className="text-xs text-slate-400 dark:text-slate-500">
-            Mẹo: Nhập chính xác từ vựng tiếng Nhật (Kanji/Hiragana) hoặc nghĩa tiếng Việt theo yêu cầu đề bài, sau đó nhấn <strong className="text-slate-600 dark:text-slate-300">Enter ↵</strong> để chuyển câu.
-          </p>
+
+          {/* Ô GÕ TRẢ LỜI */}
+          <div className="space-y-2.5 text-left">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center">
+              {isTypeReading
+                ? "Nhập cách đọc Hiragana / Furigana:"
+                : isTypeMeaning
+                ? "Nhập ý nghĩa tiếng Việt của từ vựng:"
+                : "Nhập câu trả lời của bạn:"}
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                disabled={isAnswered}
+                value={selectedOptionId || ""}
+                onChange={(e) => onSelectOption(e.target.value)}
+                placeholder={
+                  isTypeReading
+                    ? "Gõ cách đọc (ví dụ: えんりょなくきく)..."
+                    : isTypeMeaning
+                    ? "Gõ nghĩa tiếng Việt tại đây..."
+                    : "Gõ đáp án tại đây..."
+                }
+                autoFocus
+                className={cn(
+                  "w-full px-4 py-3 sm:py-3.5 pr-11 rounded-2xl border text-sm sm:text-base font-bold transition-all focus:outline-none text-center shadow-xs",
+                  selectedOptionId && selectedOptionId.trim().length > 0
+                    ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/10 text-slate-900 dark:text-white ring-2 ring-[#5B8267]/20"
+                    : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:border-[#5B8267] focus:bg-white dark:focus:bg-slate-900"
+                )}
+              />
+              {selectedOptionId && !isAnswered && (
+                <button
+                  type="button"
+                  onClick={() => onSelectOption("")}
+                  title="Xóa nội dung đã gõ"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                >
+                  <Eraser className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:gap-3 pt-1">
+        <div className="grid grid-cols-1 gap-2.5 sm:gap-3 pt-1 flex-1 flex flex-col justify-center">
           {question.options.map((option, idx) => {
             const isSelected = selectedOptionId === option.id;
             const isCorrect = option.id === question.correctOptionId;
@@ -256,6 +341,26 @@ export function QuizQuestionCard({
           })}
         </div>
       )}
+
+      {/* Modal Báo cáo sự cố câu hỏi Quiz đồng bộ hệ thống */}
+      <LearnerReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        targetType="quiz"
+        videoId={question.originContext?.videoId || question.originContext?.videoSrc}
+        videoTitle={question.originContext?.videoTitle}
+        timestampStr={question.originContext?.timestamp}
+        quizQuestion={{
+          id: question.id,
+          title: question.title,
+          question: question.question,
+          correctAnswer:
+            question.options?.find((o) => o.id === question.correctOptionId)?.text ||
+            question.reading ||
+            question.kanjiWord ||
+            undefined,
+        }}
+      />
     </div>
   );
 }
