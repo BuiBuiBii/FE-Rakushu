@@ -12,6 +12,7 @@ export interface VideoItem {
   description?: string; // Mô tả video (videos.description)
   videoCount?: number; // Deprecated: giữ lại để tương thích ngược nếu cần
   listeners?: string; // Deprecated: không có trong database schema
+  categoryId?: string;
 }
 
 export interface VideoSection {

@@ -9,21 +9,22 @@ import { CategoryFilterBar } from "@/components/video/category-filter-bar";
 import { VideoSection, VideoSectionSkeleton } from "@/components/video/video-section";
 import { HeroFeaturedSection } from "@/components/video/hero-featured-section";
 import {
-  CATEGORY_FILTERS,
-  DISCOVERY_SECTIONS,
+
+
   DETAILED_STREAK_DATA,
   RECENT_SAVED_ITEMS,
-  HERO_VIDEO_DATA,
-  HERO_RECOMMENDED_VIDEOS,
+
+
 } from "@/services/discovery-data";
 import { useRouter } from "next/navigation";
 import {
+  CategoryFilter,
   DiscoveryTab,
   VideoItem,
   VideoSection as VideoSectionType,
   HeroVideoData,
 } from "@/types/discovery";
-import { profileApi, videoApi } from "@/api";
+import { profileApi, videoApi, contentCategoryApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
 import { LearnerVideoItem, GetLearnerVideosParams } from "@/types/video-api";
 
@@ -42,7 +43,7 @@ export default function VideoDiscoveryPage() {
   } | null>(null);
 
   // Danh mục nội dung từ Master Data để map category UUID
-  const [contentCategories, setContentCategories] = useState<{ id: string; name: string }[]>([]);
+  const [contentCategories, setContentCategories] = useState<{ id: string; name: string; code?: string; japaneseName?: string }[]>([]);
 
   // Danh sách video tuyển chọn của Curator từ API
   const [curatedVideos, setCuratedVideos] = useState<VideoItem[]>([]);
@@ -110,6 +111,7 @@ export default function VideoDiscoveryPage() {
       seriesName: item.series?.name,
       sourceType: item.sourceType,
       description: item.description,
+      categoryId: item.contentCategory?.id,
     };
   };
 
@@ -143,7 +145,7 @@ export default function VideoDiscoveryPage() {
       try {
         const [profileRes, categoriesRes] = await Promise.allSettled([
           profileApi.getProfile<LearnerProfileResponse>(),
-          profileApi.getContentCategories(),
+          contentCategoryApi.getAll(),
         ]);
 
         if (isMounted) {
@@ -157,7 +159,15 @@ export default function VideoDiscoveryPage() {
           }
           if (categoriesRes.status === "fulfilled" && Array.isArray(categoriesRes.value)) {
             setContentCategories(
-              categoriesRes.value.map((c: any) => ({ id: c.id, name: c.name }))
+              (categoriesRes.value as any[])
+                .filter((c: any) => c.isActive !== false)
+                .sort((a: any, b: any) => (a.displayOrder || 0) - (b.displayOrder || 0))
+                .map((c: any) => ({
+                  id: c.id,
+                  name: c.name,
+                  code: c.code,
+                  japaneseName: c.japaneseName,
+                }))
             );
           }
         }
@@ -256,6 +266,39 @@ export default function VideoDiscoveryPage() {
     };
   }, [debouncedSearch, activeCategory, contentCategories]);
 
+  // Danh mục thật từ backend được ánh xạ sang CategoryFilter chips
+  const dynamicCategoryFilters: CategoryFilter[] = useMemo(() => {
+    const list: CategoryFilter[] = [
+      { id: "all", label: "Toàn bộ", iconType: "all" },
+    ];
+
+    contentCategories.forEach((cat) => {
+      const lower = (cat.name + " " + (cat.code || "")).toLowerCase();
+      let iconType: CategoryFilter["iconType"] = "all";
+      if (lower.includes("tech") || lower.includes("công nghệ") || lower.includes("it")) {
+        iconType = "tech";
+      } else if (lower.includes("ai") || lower.includes("trí tuệ")) {
+        iconType = "ai";
+      } else if (lower.includes("news") || lower.includes("tin tức") || lower.includes("thời sự")) {
+        iconType = "news";
+      } else if (lower.includes("podcast") || lower.includes("radio") || lower.includes("audio")) {
+        iconType = "podcast";
+      } else if (lower.includes("beginner") || lower.includes("nhập môn") || lower.includes("sơ cấp")) {
+        iconType = "beginner";
+      } else if (lower.includes("life") || lower.includes("đời sống") || lower.includes("cảm hứng") || lower.includes("văn hóa")) {
+        iconType = "inspiration";
+      }
+
+      list.push({
+        id: cat.id,
+        label: cat.name,
+        iconType,
+      });
+    });
+
+    return list;
+  }, [contentCategories]);
+
   // Toàn bộ video sẵn sàng cho hiển thị nổi bật và đề xuất
   const allAvailableVideos = useMemo(() => {
     return [...learnerVideos, ...curatedVideos];
@@ -285,7 +328,7 @@ export default function VideoDiscoveryPage() {
         currentTimestamp: "00:00",
       };
     }
-    return HERO_VIDEO_DATA;
+    return undefined as unknown as HeroVideoData;
   }, [allAvailableVideos]);
 
   // Video đề xuất bên dưới lấy từ các video tiếp theo
@@ -293,7 +336,7 @@ export default function VideoDiscoveryPage() {
     if (allAvailableVideos.length > 1) {
       return allAvailableVideos.slice(1, 4);
     }
-    return HERO_RECOMMENDED_VIDEOS;
+    return [];
   }, [allAvailableVideos]);
 
   // Nhóm các phần hiển thị: luôn đặt mục Video Học Viên Đóng Góp và Tuyển Chọn Từ Curator lên đầu
@@ -323,7 +366,7 @@ export default function VideoDiscoveryPage() {
     }
 
     // 3. Các mục khám phá theo chủ đề mặc định
-    allSections.push(...DISCOVERY_SECTIONS);
+    // Đã loại bỏ mock discovery sections - chỉ hiển thị video thực từ API
 
     return allSections
       .map((section) => {
@@ -337,9 +380,10 @@ export default function VideoDiscoveryPage() {
 
           const matchesCategory =
             activeCategory === "all" ||
+            Boolean(contentCategories.find((c) => c.id === activeCategory)?.name.toLowerCase() === video.tag.toLowerCase()) ||
             video.tag.toLowerCase().includes(activeCategory.toLowerCase()) ||
-            (activeCategory === "beginner" && section.id === "beginner") ||
-            (activeCategory === "podcast" && video.tag === "Podcast");
+
+            (Boolean(video.categoryId && video.categoryId === activeCategory));
 
           const matchesTab =
             activeTab === "library" ||
@@ -399,7 +443,7 @@ export default function VideoDiscoveryPage() {
       {/* 5. Category Filter Chips (Bên trái) & 3 Sub-tabs Thư viện/Khám phá/Shorts (Bên phải, nằm ở trên) */}
       <CategoryFilterBar
         isLoading={isLoading}
-        categories={CATEGORY_FILTERS}
+        categories={dynamicCategoryFilters}
         activeCategoryId={activeCategory}
         onSelectCategory={setActiveCategory}
         activeTab={activeTab}

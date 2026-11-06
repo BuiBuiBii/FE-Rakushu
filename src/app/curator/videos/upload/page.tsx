@@ -1141,8 +1141,8 @@ export default function CuratorUploadVideoPage() {
                 </div>
               </div>
 
-              {/* 6. Tùy chọn ASR / Whisper AI */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 space-y-2 shadow-xs">
+
+              {false && (<div className="hidden">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#5B8267]" />
@@ -1164,6 +1164,8 @@ export default function CuratorUploadVideoPage() {
                   Kích hoạt pipeline nhận diện giọng nói Whisper Large-v3, tạo mốc thời gian phụ đề và nhóm cụm từ Bunsetsu tương tác.
                 </p>
               </div>
+
+              )}
 
               {/* Nút điều hướng bước 2 */}
               <div className="flex items-center justify-between pt-2">

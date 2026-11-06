@@ -701,8 +701,8 @@ export function CueStudioList({
                       </span>
                     )}
 
-                    {/* Delete Cue - Khóa xóa khi Processing hoặc đã xuất bản */}
-                    {!isReadOnly && !isProcessingState && !isReviewed && (
+                    {/* Delete Cue - Cho phép xóa kể cả khi Processing */}
+                    {!isReadOnly && !isReviewed && (
                       <button
                         type="button"
                         onClick={(e) => {

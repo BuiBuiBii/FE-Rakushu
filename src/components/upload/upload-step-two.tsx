@@ -811,6 +811,7 @@ export function UploadStepTwo({
       </div>
 
       {/* 8. Tùy chọn trích xuất phụ đề AI */}
+      {false && (
       <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2 shadow-xs">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -833,6 +834,8 @@ export function UploadStepTwo({
           Bật tính năng Whisper AI để tự động tạo phụ đề tiếng Nhật, phân giải Kanji sang Furigana hỗ trợ học viên tương tác tra từ vựng.
         </p>
       </div>
+
+      )}
 
       {/* Nút điều hướng bước 2 */}
       <div className="flex items-center justify-between pt-3">

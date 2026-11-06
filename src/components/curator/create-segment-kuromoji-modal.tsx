@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Sparkles,
@@ -111,6 +112,11 @@ export function CreateSegmentKuromojiModal({
   insertAfterSequence,
   existingCues,
 }: CreateSegmentKuromojiModalProps) {
+  const [hasMounted, setHasMounted] = useState(false);
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
   const [text, setText] = useState("");
   const [subtitleText, setSubtitleText] = useState("");
   // Time inputs in XX:XX format
@@ -267,7 +273,7 @@ export function CreateSegmentKuromojiModal({
       setTokens(result.tokens);
       setItems(result.items);
       setBunsetsus(result.bunsetsus);
-      setLearningUnits(result.suggestedLearningUnits || []);
+      setLearningUnits([]);
       setValidation(result.timestampValidation);
       setHasTokenized(true);
     } catch (err: any) {
@@ -338,7 +344,7 @@ export function CreateSegmentKuromojiModal({
         const result = await tokenizeJapaneseSegment(text.trim(), startTime, endTime);
         finalItems = result.items;
         finalBunsetsus = result.bunsetsus;
-        finalLearningUnits = result.suggestedLearningUnits || [];
+        finalLearningUnits = [];
       }
 
       const chosenSpeaker =
@@ -375,9 +381,24 @@ export function CreateSegmentKuromojiModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col">
+  if (!isOpen || !hasMounted) return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Thêm phân đoạn thoại mới"
+      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+    >
+      {/* Full screen backdrop: tràn viền 100% viewport */}
+      <div
+        onClick={onClose}
+        className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+      />
+      <div
+        className="relative z-10 w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col animate-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
         <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md z-10">
           <div className="flex items-center gap-2.5">
@@ -394,7 +415,7 @@ export function CreateSegmentKuromojiModal({
                 )}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Tự động phân tích ngữ pháp, từ tố &amp; gợi ý từ vựng
+                Tự động phân tích ngữ pháp, từ tố &amp; cụm Bunsetsu
               </p>
             </div>
           </div>
@@ -699,7 +720,7 @@ export function CreateSegmentKuromojiModal({
               </div>
 
               {/* Learning Units Preview */}
-              {learningUnits.length > 0 && (
+              {false && learningUnits.length > 0 && (
                 <div className="space-y-2">
                   <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-purple-500" />
@@ -767,6 +788,7 @@ export function CreateSegmentKuromojiModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

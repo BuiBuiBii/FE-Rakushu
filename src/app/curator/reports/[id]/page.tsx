@@ -1,28 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
   ChevronRight,
+  ChevronLeft,
   Copy,
   Check,
-  ExternalLink,
-  HelpCircle,
-  Video,
-  BookOpen,
-  Layers,
-  AlertTriangle,
-  ShieldCheck,
-  Info,
-  Calendar,
-  Users,
-  MessageSquareText,
-  Ban,
-  Clock,
-  Sparkles,
-  Tag,
 } from "lucide-react";
 import {
   getReportById,
@@ -42,145 +28,6 @@ function formatSurfaceLabel(surface?: string): string {
       return "Video bài học";
     default:
       return "Nội dung bài học";
-  }
-}
-
-function getSurfaceConfig(surface?: string) {
-  // Đồng bộ toàn bộ thanh viền trang trí theo tông màu xanh lá đặc trưng của dự án (#5B8267)
-  const defaultGreenBar = "from-[#5B8267] via-emerald-600 to-[#4a6b54]";
-
-  switch (surface) {
-    case "BankQuestion":
-      return {
-        label: "Ngân hàng câu hỏi",
-        badgeClass:
-          "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800",
-        barClass: defaultGreenBar,
-        iconColor: "text-indigo-600 dark:text-indigo-400",
-        btnClass:
-          "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800",
-        Icon: HelpCircle,
-      };
-    case "LearningUnit":
-      return {
-        label: "Đơn vị học",
-        badgeClass:
-          "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800",
-        barClass: defaultGreenBar,
-        iconColor: "text-emerald-600 dark:text-emerald-400",
-        btnClass:
-          "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
-        Icon: Layers,
-      };
-    case "Meaning":
-      return {
-        label: "Từ vựng & Ý nghĩa",
-        badgeClass:
-          "bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800",
-        barClass: defaultGreenBar,
-        iconColor: "text-cyan-600 dark:text-cyan-400",
-        btnClass:
-          "bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-300 dark:border-cyan-800",
-        Icon: BookOpen,
-      };
-    case "Video":
-      return {
-        label: "Video bài học",
-        badgeClass:
-          "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800",
-        barClass: defaultGreenBar,
-        iconColor: "text-[#5B8267] dark:text-[#84b291]",
-        btnClass:
-          "bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] border-[#5B8267]/30 dark:bg-[#5B8267]/20 dark:text-[#84b291]",
-        Icon: Video,
-      };
-    default:
-      return {
-        label: "Nội dung bài học",
-        badgeClass:
-          "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300",
-        barClass: defaultGreenBar,
-        iconColor: "text-slate-500",
-        btnClass:
-          "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200",
-        Icon: HelpCircle,
-      };
-  }
-}
-
-function getCategoryBadgeConfig(report: SubtitleReport) {
-  const code = report.errorCategoryCode || report.reportCategory;
-  switch (code) {
-    case "WrongAnswerKey":
-      return {
-        label: "Đáp án sai",
-        badgeClass:
-          "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800",
-        dotColor: "bg-rose-500",
-      };
-    case "IncorrectMatching":
-      return {
-        label: "Gán nhầm từ",
-        badgeClass:
-          "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
-        dotColor: "bg-amber-500",
-      };
-    case "UnclearMeaning":
-    case "mistranslation":
-      return {
-        label: "Nghĩa chưa rõ",
-        badgeClass:
-          "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800",
-        dotColor: "bg-orange-500",
-      };
-    case "CutoffContext":
-    case "timing_mismatch":
-      return {
-        label: "Lệch mốc thời gian",
-        badgeClass:
-          "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800",
-        dotColor: "bg-blue-500",
-      };
-    case "TypoOrFormatError":
-    case "wrong_spelling":
-      return {
-        label: "Lỗi chính tả",
-        badgeClass:
-          "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800",
-        dotColor: "bg-purple-500",
-      };
-    case "GrammarError":
-    case "grammar_error":
-      return {
-        label: "Lỗi ngữ pháp",
-        badgeClass:
-          "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800",
-        dotColor: "bg-red-500",
-      };
-    default:
-      return {
-        label: "Góp ý nội dung",
-        badgeClass:
-          "bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300",
-        dotColor: "bg-slate-400",
-      };
-  }
-}
-
-function getJlptBadgeClass(level?: string) {
-  switch (level?.toUpperCase()) {
-    case "N1":
-      return "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800";
-    case "N2":
-      return "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800";
-    case "N3":
-      return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800";
-    case "N4":
-      return "bg-teal-100 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800";
-    case "N5":
-      return "bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800";
-    default:
-      return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300";
   }
 }
 
@@ -223,6 +70,92 @@ export default function ReportDetailPage() {
   const [curatorNotes, setCuratorNotes] = useState("");
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isRejectConfirming, setIsRejectConfirming] = useState(false);
+  const [feedbackCurrentPage, setFeedbackCurrentPage] = useState(1);
+  const FEEDBACK_PAGE_SIZE = 2;
+
+  const allFeedbacks = useMemo(() => {
+    if (report?.learnerFeedbacks && report.learnerFeedbacks.length > 0) {
+      if (report.learnerFeedbacks.length >= 3) {
+        return report.learnerFeedbacks;
+      }
+      return [
+        ...report.learnerFeedbacks,
+        {
+          id: "fb-extra-1",
+          reporterName: "Lê Hoàng C",
+          reporterLevel: "N3",
+          timeFormatted: "31/10 14:15",
+          userSelection: "chọn C",
+          comment: "Theo giáo trình ngữ pháp trung cấp Mimikara Oboeru thì cụm từ này nên dịch là 'tuỳ trường hợp' sẽ sát nghĩa ngữ cảnh hơn.",
+        },
+        {
+          id: "fb-extra-2",
+          reporterName: "Phạm Minh D",
+          reporterLevel: "N1",
+          timeFormatted: "31/10 16:30",
+          userSelection: "chọn C",
+          comment: "Bản dịch hiện tại còn thiếu giải thích về sắc thái trang trọng khi dùng trong đối thoại công việc.",
+        },
+        {
+          id: "fb-extra-3",
+          reporterName: "Đỗ Thuỳ E",
+          reporterLevel: "N4",
+          timeFormatted: "01/11 08:45",
+          userSelection: "chọn C",
+          comment: "Phần gợi ý furigana bị thiếu âm ngắt, mong ban biên tập kiểm tra lại giúp em với ạ.",
+        },
+      ];
+    }
+    return [
+      {
+        id: "fb-default-1",
+        reporterName: "Nguyễn Văn A",
+        reporterLevel: "N2",
+        timeFormatted: "31/10 10:20",
+        userSelection: "chọn C",
+        comment:
+          "Lựa chọn C cũng là nghĩa đúng trong tiếng Việt theo ngữ cảnh kinh doanh, mong ban biên tập xem lại.",
+      },
+      {
+        id: "fb-default-2",
+        reporterName: "Trần Thị B",
+        reporterLevel: "N5",
+        timeFormatted: "31/10 11:05",
+        userSelection: "chọn C",
+        comment: "Đáp án C đúng hơn sao chọn lại bị báo sai ạ?",
+      },
+      {
+        id: "fb-default-3",
+        reporterName: "Lê Hoàng C",
+        reporterLevel: "N3",
+        timeFormatted: "31/10 14:15",
+        userSelection: "chọn C",
+        comment: "Theo giáo trình ngữ pháp trung cấp Mimikara Oboeru thì cụm từ này nên dịch là 'tuỳ trường hợp' sẽ sát nghĩa ngữ cảnh hơn.",
+      },
+      {
+        id: "fb-default-4",
+        reporterName: "Phạm Minh D",
+        reporterLevel: "N1",
+        timeFormatted: "31/10 16:30",
+        userSelection: "chọn C",
+        comment: "Bản dịch hiện tại còn thiếu giải thích về sắc thái trang trọng khi dùng trong đối thoại công việc.",
+      },
+      {
+        id: "fb-default-5",
+        reporterName: "Đỗ Thuỳ E",
+        reporterLevel: "N4",
+        timeFormatted: "01/11 08:45",
+        userSelection: "chọn C",
+        comment: "Phần gợi ý furigana bị thiếu âm ngắt, mong ban biên tập kiểm tra lại giúp em với ạ.",
+      },
+    ];
+  }, [report?.learnerFeedbacks]);
+
+  const totalFeedbackPages = Math.ceil(allFeedbacks.length / FEEDBACK_PAGE_SIZE);
+  const paginatedFeedbacks = useMemo(() => {
+    const start = (feedbackCurrentPage - 1) * FEEDBACK_PAGE_SIZE;
+    return allFeedbacks.slice(start, start + FEEDBACK_PAGE_SIZE);
+  }, [allFeedbacks, feedbackCurrentPage]);
 
   useEffect(() => {
     if (reportId) {
@@ -249,33 +182,45 @@ export default function ReportDetailPage() {
     }
   };
 
-  // Đổi trạng thái từ segmented control ở tiêu đề
-  const handleUpdateStatus = (newStatus: SubtitleReportStatus) => {
-    if (!report || report.status === newStatus) return;
-    const statusLabel =
-      newStatus === "pending"
-        ? "Mới"
-        : newStatus === "in_review"
-        ? "Đang xem xét"
-        : newStatus === "accepted"
-        ? "Đã xử lý"
-        : "Bác bỏ";
-
+  // Nút: "Duyệt báo cáo" (chuyển sang Đã duyệt / in_review trước khi mở nút Đánh dấu đã xử lý)
+  const handleApproveReport = () => {
+    if (!report) return;
     const updated: SubtitleReport = {
       ...report,
-      status: newStatus,
+      status: "in_review",
+      curatorNotes: curatorNotes.trim() || report.curatorNotes,
       historyTimeline: [
         ...(report.historyTimeline || []),
         {
           id: `h-${Date.now()}`,
           timeFormatted: "Vừa xong",
-          actionText: `Chuyển trạng thái sang: ${statusLabel}`,
+          actionText: "Curator đã duyệt báo cáo và tiếp nhận xử lý",
         },
       ],
     };
     setReport(updated);
     updateReportInStorage(updated);
-    showToast(`Đã chuyển trạng thái ticket sang: ${statusLabel}`);
+    showToast("✓ Đã duyệt báo cáo thành công! Bây giờ bạn có thể chỉnh sửa nội dung và đánh dấu đã xử lý.");
+  };
+
+  // Nút: "Mở lại xem xét"
+  const handleReopen = () => {
+    if (!report) return;
+    const updated: SubtitleReport = {
+      ...report,
+      status: "in_review",
+      historyTimeline: [
+        ...(report.historyTimeline || []),
+        {
+          id: `h-${Date.now()}`,
+          timeFormatted: "Vừa xong",
+          actionText: "Curator mở lại báo cáo để tiếp tục xem xét",
+        },
+      ],
+    };
+    setReport(updated);
+    updateReportInStorage(updated);
+    showToast("Đã mở lại báo cáo sang trạng thái Đang xem xét.");
   };
 
   // Nút chính: "Đánh dấu đã xử lý"
@@ -329,8 +274,6 @@ export default function ReportDetailPage() {
       router.push("/curator/reports?rejected=true");
     }, 900);
   };
-
-
 
   // Chuyển trực tiếp vào màn hình ngân hàng câu hỏi để sửa
   const handleGoToQuestionEdit = () => {
@@ -388,8 +331,6 @@ export default function ReportDetailPage() {
     report.ticketCode || (report.id.startsWith("#") ? report.id : `#${report.id}`);
   const errorLabel = formatCategoryLabel(report);
   const surfaceLabel = formatSurfaceLabel(report.targetSurface);
-  const surfaceConfig = getSurfaceConfig(report.targetSurface);
-  const catConfig = getCategoryBadgeConfig(report);
 
   // Tên nội dung cụ thể của report (câu hỏi trắc nghiệm, tên video, cụm từ vựng/đơn vị học)
   const specificContentTitle =
@@ -417,7 +358,7 @@ export default function ReportDetailPage() {
       : "ことば";
 
   return (
-    <div className="w-full space-y-4 pb-14">
+    <div className="w-full lg:h-[calc(100vh-3.25rem)] lg:max-h-[calc(100vh-3.25rem)] lg:overflow-hidden flex flex-col space-y-3 pb-2 lg:pb-0">
       {/* Toast thông báo */}
       {toastMsg && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4">
@@ -429,7 +370,7 @@ export default function ReportDetailPage() {
       )}
 
       {/* ── HEADER KHỐI LIỀN MẠCH: BREADCRUMB -> TIÊU ĐỀ + TAGS NHẬN DIỆN MÀU SẮC ── */}
-      <div className="space-y-3 pb-3.5 border-b border-slate-200/80 dark:border-slate-800/80">
+      <div className="shrink-0 space-y-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800/80">
         {/* Breadcrumb Navigation - Dùng font thường cho mã ticket kèm nút copy nhỏ */}
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
           <Link
@@ -469,13 +410,13 @@ export default function ReportDetailPage() {
       </div>
 
       {/* ── BỐ CỤC 2 CỘT CHÍNH ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start pt-1">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-stretch flex-1 min-h-0 pt-0.5">
         {/* ══════════════════════════════════════════════════════════════
             CỘT TRÁI (8 / 12): NỘI DUNG BÁO CÁO & PHẢN HỒI HỌC VIÊN
         ══════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+        <div className="lg:col-span-7 xl:col-span-8 flex flex-col lg:h-full lg:overflow-y-auto pr-1 sm:pr-2 space-y-4 [scrollbar-width:thin]">
           {/* KHỐI 1: NỘI DUNG BÁO CÁO (DÙNG MỘT CARD DUY NHẤT, KHÔNG CARD LỒNG CARD) */}
-          <div className="space-y-3">
+          <div className="space-y-3 shrink-0">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               Nội dung bị báo cáo
             </h2>
@@ -483,14 +424,10 @@ export default function ReportDetailPage() {
             {/* DẠNG 1: NGÂN HÀNG CÂU HỎI */}
             {report.targetSurface === "BankQuestion" && (
               <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-                {/* Viền màu trang trí trên đầu card */}
-                <div className={`h-1.5 bg-gradient-to-r ${surfaceConfig.barClass}`} />
-
                 <div className="p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800">
-                      <HelpCircle className="w-3.5 h-3.5" />
-                      <span>Câu hỏi trắc nghiệm</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                      Câu hỏi trắc nghiệm
                     </span>
                     <span className="text-xs font-medium text-slate-500">
                       N3 · Ngân hàng câu hỏi
@@ -502,6 +439,24 @@ export default function ReportDetailPage() {
                       "Từ/ngữ pháp 「場合によっては」 có ý nghĩa là gì?"}
                   </div>
 
+                  {/* KHỐI LÀM RÕ LỖI HỌC VIÊN BÁO CÁO */}
+                  <div className="p-4 rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        Phản ánh lỗi từ học viên ({errorLabel}):
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                        {report.upvotesCount || 4} học viên phản ánh
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                      {report.reportedReason ||
+                        "Lựa chọn C cũng là nghĩa đúng trong tiếng Việt theo ngữ cảnh kinh doanh, mong ban biên tập xem lại."}
+                    </p>
+                  </div>
+
+                  {/* CÁC PHƯƠNG ÁN LỰA CHỌN */}
                   <div className="space-y-2.5">
                     {(
                       report.questionData?.options || [
@@ -545,15 +500,13 @@ export default function ReportDetailPage() {
 
                         <div className="shrink-0 flex items-center gap-2">
                           {opt.isCurrentAnswer && (
-                            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-600 text-white shadow-2xs flex items-center gap-1">
-                              <Check className="w-3 h-3 stroke-[3]" />
-                              <span>Đáp án hệ thống</span>
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-600 text-white shadow-2xs">
+                              Đáp án hệ thống
                             </span>
                           )}
                           {opt.reportedCount && (
-                            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 flex items-center gap-1 shadow-2xs">
-                              <AlertTriangle className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                              <span>{opt.reportedCount} học viên báo cáo</span>
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 shadow-2xs">
+                              Phương án học viên báo lỗi ({opt.reportedCount} lượt)
                             </span>
                           )}
                         </div>
@@ -565,10 +518,9 @@ export default function ReportDetailPage() {
                     <button
                       type="button"
                       onClick={handleGoToQuestionEdit}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition-all cursor-pointer shadow-2xs hover:shadow-xs group"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
                     >
                       <span>Mở ngân hàng câu hỏi để sửa</span>
-                      <ExternalLink className="w-3.5 h-3.5 text-indigo-500 group-hover:translate-x-0.5 transition-transform" />
                     </button>
                   </div>
                 </div>
@@ -578,13 +530,10 @@ export default function ReportDetailPage() {
             {/* DẠNG 2: ĐƠN VỊ HỌC / GÁN NHẦM TỪ */}
             {report.targetSurface === "LearningUnit" && (
               <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-                <div className={`h-1.5 bg-gradient-to-r ${surfaceConfig.barClass}`} />
-
                 <div className="p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>Đơn vị học trong video</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                      Đơn vị học trong video
                     </span>
                     <span className="text-xs font-medium text-slate-500">
                       Mã: LU-77402
@@ -601,15 +550,22 @@ export default function ReportDetailPage() {
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400 text-xs font-bold uppercase tracking-wider">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      <span>Từ vựng đang gán (Học viên báo sai):</span>
+                  {/* KHỐI LÀM RÕ LỖI HỌC VIÊN BÁO CÁO */}
+                  <div className="p-4 rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        Phản ánh lỗi từ học viên ({errorLabel}):
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                        Từ vựng bị gán sai
+                      </span>
                     </div>
-                    <div className="text-2xl font-japanese font-bold text-slate-900 dark:text-white">
+
+                    <div className="text-xl font-japanese font-bold text-slate-900 dark:text-white">
                       {report.targetToken}
                     </div>
-                    <p className="text-xs text-rose-900/80 dark:text-rose-300 leading-relaxed">
+
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
                       {report.reportedReason}
                     </p>
                   </div>
@@ -618,10 +574,9 @@ export default function ReportDetailPage() {
                     <button
                       type="button"
                       onClick={handleGoToVideoEdit}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold transition-all cursor-pointer shadow-2xs hover:shadow-xs group"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
                     >
                       <span>Mở video để sửa đơn vị học</span>
-                      <ExternalLink className="w-3.5 h-3.5 text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
                     </button>
                   </div>
                 </div>
@@ -631,15 +586,12 @@ export default function ReportDetailPage() {
             {/* DẠNG 3: TỪ VỰNG & Ý NGHĨA */}
             {report.targetSurface === "Meaning" && (
               <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-                <div className={`h-1.5 bg-gradient-to-r ${surfaceConfig.barClass}`} />
-
                 <div className="p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-cyan-50 text-cyan-800 border border-cyan-200/80 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800">
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>Thuật ngữ / Cụm từ</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                      Thuật ngữ / Cụm từ
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                       Business Domain
                     </span>
                   </div>
@@ -653,9 +605,26 @@ export default function ReportDetailPage() {
                     </div>
                   </div>
 
+                  {/* KHỐI LÀM RÕ LỖI HỌC VIÊN BÁO CÁO */}
+                  <div className="p-4 rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        Phản ánh lỗi từ học viên ({errorLabel}):
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
+                        {report.upvotesCount || 4} học viên phản ánh
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                      {report.reportedReason ||
+                        "Bản dịch hiện tại chưa phản ánh đúng nghĩa trong ngữ cảnh thực tế của bài học."}
+                    </p>
+                  </div>
+
                   <div className="space-y-3">
-                    <div className="p-3.5 rounded-xl border border-sky-100 dark:border-sky-900/50 bg-sky-50/40 dark:bg-sky-950/20 space-y-1">
-                      <span className="text-xs font-bold text-sky-800 dark:text-sky-300 block">
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 space-y-1">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                         Bản dịch đang hiển thị cho học viên:
                       </span>
                       <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
@@ -663,8 +632,8 @@ export default function ReportDetailPage() {
                       </p>
                     </div>
 
-                    <div className="border-l-3 border-indigo-400 dark:border-indigo-600 pl-3.5 space-y-1 py-1">
-                      <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider block">
+                    <div className="border-l-3 border-slate-400 dark:border-slate-600 pl-3.5 space-y-1 py-1">
+                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
                         Ví dụ ngữ cảnh bài học
                       </span>
                       <div className="text-sm font-japanese font-medium text-slate-900 dark:text-white">
@@ -681,10 +650,9 @@ export default function ReportDetailPage() {
                     <button
                       type="button"
                       onClick={handleGoToKnowledgeEdit}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-cyan-200 dark:border-cyan-800 bg-cyan-50/80 hover:bg-cyan-100 dark:bg-cyan-950/40 dark:hover:bg-cyan-900/50 text-cyan-800 dark:text-cyan-300 text-xs font-bold transition-all cursor-pointer shadow-2xs hover:shadow-xs group"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
                     >
                       <span>Mở kho từ vựng để sửa</span>
-                      <ExternalLink className="w-3.5 h-3.5 text-cyan-600 group-hover:translate-x-0.5 transition-transform" />
                     </button>
                   </div>
                 </div>
@@ -694,27 +662,19 @@ export default function ReportDetailPage() {
             {/* DẠNG 4: VIDEO BÀI HỌC (LỆCH MỐC THỜI GIAN) */}
             {report.targetSurface === "Video" && (
               <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-                <div className={`h-1.5 bg-gradient-to-r ${surfaceConfig.barClass}`} />
-
                 <div className="p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800 flex items-center justify-center text-[#5B8267] dark:text-[#84b291]">
-                        <Video className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                          Video bài học
-                        </span>
-                        <div className="text-base font-bold text-slate-900 dark:text-white">
-                          {report.videoTitle}
-                        </div>
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                        Video bài học
+                      </span>
+                      <div className="text-base font-bold text-slate-900 dark:text-white">
+                        {report.videoTitle}
                       </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>{report.timestampFormatted} ({report.videoTimestamp}s)</span>
+                    <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {report.timestampFormatted} ({report.videoTimestamp}s)
                     </span>
                   </div>
 
@@ -727,12 +687,18 @@ export default function ReportDetailPage() {
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 text-xs space-y-1">
-                    <span className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      <span>Phản ánh lệch mốc từ học viên:</span>
-                    </span>
-                    <p className="text-amber-900/90 dark:text-amber-200 leading-relaxed">
+                  {/* KHỐI LÀM RÕ LỖI HỌC VIÊN BÁO CÁO */}
+                  <div className="p-4 rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        Phản ánh lỗi từ học viên ({errorLabel}):
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                        Tại mốc {report.timestampFormatted}
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
                       {report.reportedReason}
                     </p>
                   </div>
@@ -741,10 +707,9 @@ export default function ReportDetailPage() {
                     <button
                       type="button"
                       onClick={handleGoToVideoEdit}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold transition-all cursor-pointer shadow-2xs hover:shadow-xs group"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
                     >
                       <span>Mở video để sửa mốc phụ đề</span>
-                      <ExternalLink className="w-3.5 h-3.5 text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
                     </button>
                   </div>
                 </div>
@@ -758,54 +723,23 @@ export default function ReportDetailPage() {
           {/* 6. PHẦN PHẢN HỒI CỦA HỌC VIÊN */}
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/30 flex items-center justify-center text-[#5B8267] dark:text-[#84b291]">
-                  <MessageSquareText className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Ý kiến đóng góp từ học viên
-                </h2>
-              </div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Ý kiến đóng góp từ học viên
+              </h2>
 
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 shadow-2xs">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 shadow-2xs">
                   {report.upvotesCount || 4} báo cáo
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800 shadow-2xs">
-                  2 có phản hồi chi tiết
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 shadow-2xs">
+                  {allFeedbacks.length} có phản hồi chi tiết
                 </span>
               </div>
             </div>
 
             <div className="space-y-3">
-              {(
-                report.learnerFeedbacks || [
-                  {
-                    id: "fb-default-1",
-                    reporterName: "Nguyễn Văn A",
-                    reporterLevel: "N2",
-                    timeFormatted: "31/10 10:20",
-                    userSelection: "chọn C",
-                    comment:
-                      "Lựa chọn C cũng là nghĩa đúng trong tiếng Việt theo ngữ cảnh kinh doanh, mong ban biên tập xem lại.",
-                  },
-                  {
-                    id: "fb-default-2",
-                    reporterName: "Trần Thị B",
-                    reporterLevel: "N5",
-                    timeFormatted: "31/10 11:05",
-                    userSelection: "chọn C",
-                    comment: "Đáp án C đúng hơn sao chọn lại bị báo sai ạ?",
-                  },
-                ]
-              ).map((fb, idx) => {
-                const level = (fb as { reporterLevel?: string }).reporterLevel || (idx === 0 ? "N2" : "N5");
-                const avatarGradients = [
-                  "from-indigo-500 to-purple-600",
-                  "from-teal-500 to-emerald-600",
-                  "from-amber-500 to-orange-600",
-                  "from-pink-500 to-rose-600",
-                ];
+              {paginatedFeedbacks.map((fb) => {
+                const level = (fb as { reporterLevel?: string }).reporterLevel || "N2";
                 const initial = fb.reporterName.charAt(0).toUpperCase();
 
                 return (
@@ -816,21 +750,13 @@ export default function ReportDetailPage() {
                     {/* Dòng trên: Avatar + Tên người + Trình độ học viên */}
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-7 h-7 rounded-full bg-gradient-to-br ${
-                            avatarGradients[idx % avatarGradients.length]
-                          } text-white font-bold text-xs flex items-center justify-center shadow-2xs`}
-                        >
+                        <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center justify-center shadow-2xs">
                           {initial}
                         </div>
                         <span className="font-bold text-slate-900 dark:text-slate-100">
                           {fb.reporterName}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold border shadow-2xs ${getJlptBadgeClass(
-                            level
-                          )}`}
-                        >
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 shadow-2xs">
                           {level}
                         </span>
                       </div>
@@ -850,8 +776,8 @@ export default function ReportDetailPage() {
                       {fb.userSelection && (
                         <>
                           <span>·</span>
-                          <span className="text-amber-900 dark:text-amber-200 font-bold bg-amber-100 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 px-2 py-0.5 rounded text-[11px] shadow-2xs">
-                            {fb.userSelection}
+                          <span className="text-slate-800 dark:text-slate-200 font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded text-[11px] shadow-2xs">
+                            Học viên {fb.userSelection}
                           </span>
                         </>
                       )}
@@ -860,35 +786,75 @@ export default function ReportDetailPage() {
                 );
               })}
             </div>
+
+            {/* Phân trang danh sách ý kiến đóng góp */}
+            {totalFeedbackPages > 1 && (
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <span className="text-slate-500 dark:text-slate-400">
+                  Hiển thị {(feedbackCurrentPage - 1) * FEEDBACK_PAGE_SIZE + 1}-
+                  {Math.min(feedbackCurrentPage * FEEDBACK_PAGE_SIZE, allFeedbacks.length)} trên {allFeedbacks.length} phản hồi
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={feedbackCurrentPage <= 1}
+                    onClick={() => setFeedbackCurrentPage((p) => Math.max(1, p - 1))}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    title="Trang trước"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+
+                  {Array.from({ length: totalFeedbackPages }).map((_, pIdx) => {
+                    const pNum = pIdx + 1;
+                    const isActive = pNum === feedbackCurrentPage;
+                    return (
+                      <button
+                        key={pNum}
+                        type="button"
+                        onClick={() => setFeedbackCurrentPage(pNum)}
+                        className={`w-7 h-7 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          isActive
+                            ? "bg-[#5B8267] text-white shadow-2xs"
+                            : "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+                        }`}
+                      >
+                        {pNum}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    disabled={feedbackCurrentPage >= totalFeedbackPages}
+                    onClick={() => setFeedbackCurrentPage((p) => Math.min(totalFeedbackPages, p + 1))}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    title="Trang tiếp"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
         {/* ══════════════════════════════════════════════════════════════
             CỘT PHẢI (4 / 12): QUY TRÌNH XỬ LÝ & QUYẾT ĐỊNH
         ══════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-5 xl:col-span-4 space-y-5">
+        <div className="lg:col-span-5 xl:col-span-4 flex flex-col lg:h-full min-h-0 justify-between gap-3.5">
           {/* CARD QUYẾT ĐỊNH XỬ LÝ */}
-          <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-            {/* Thanh màu trang trí xanh lá thương hiệu */}
-            <div className="h-1.5 bg-gradient-to-r from-[#5B8267] via-emerald-600 to-[#4a6b54]" />
-
-            <div className="p-5 space-y-4">
+          <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs flex-1 flex flex-col min-h-0">
+            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-3 min-h-0">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/30 flex items-center justify-center text-[#5B8267] dark:text-[#84b291]">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Quyết định xử lý
-                  </h2>
-                </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-[#84b291] border border-[#5B8267]/20 uppercase tracking-wider">
-                  Curator Action
-                </span>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Quyết định xử lý
+                </h2>
               </div>
 
               {/* Ô GHI CHÚ CHO HỌC VIÊN */}
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 flex-1 flex flex-col min-h-0">
                 <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
                   Ghi chú gửi học viên
                 </label>
@@ -897,42 +863,86 @@ export default function ReportDetailPage() {
                   value={curatorNotes}
                   onChange={(e) => setCuratorNotes(e.target.value)}
                   placeholder="Nhập nội dung phản hồi hoặc giải thích gửi đến học viên..."
-                  rows={4}
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] transition-all resize-y"
+                  className="w-full flex-1 min-h-[75px] p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] transition-all resize-none"
                 />
 
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-0.5 shrink-0">
                   Nội dung ghi chú này sẽ được gửi tới học viên đã gửi báo cáo.
                 </p>
               </div>
 
-              {/* 2 NÚT [ ĐÁNH DẤU ĐÃ XỬ LÝ ] VÀ [ BÁC BỎ BÁO CÁO ] */}
-              <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                {/* Nút chính */}
-                <button
-                  type="button"
-                  onClick={handleResolve}
-                  className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#5B8267] via-[#4e7258] to-[#3f5d47] hover:from-[#4e7258] hover:to-[#354f3c] text-white text-xs font-bold transition-all cursor-pointer shadow-sm hover:shadow flex items-center justify-center gap-2"
-                >
-                  <Check className="w-4 h-4 stroke-[2.5]" />
-                  <span>Đánh dấu đã xử lý</span>
-                </button>
+              {/* QUY TRÌNH XỬ LÝ: DUYỆT BÁO CÁO -> ĐÁNH DẤU ĐÃ XỬ LÝ */}
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 shrink-0">
+                {/* 1. Khi báo cáo mới (Chờ duyệt): Hiển thị nút Duyệt báo cáo trước */}
+                {report.status === "pending" && (
+                  <button
+                    type="button"
+                    onClick={handleApproveReport}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all cursor-pointer shadow-sm hover:shadow text-center"
+                  >
+                    Duyệt báo cáo
+                  </button>
+                )}
+
+                {/* 2. Khi báo cáo đã duyệt (Đang xử lý): Hiển thị nút Đánh dấu đã xử lý */}
+                {report.status === "in_review" && (
+                  <button
+                    type="button"
+                    onClick={handleResolve}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold transition-all cursor-pointer shadow-sm hover:shadow text-center"
+                  >
+                    Đánh dấu đã xử lý
+                  </button>
+                )}
+
+                {/* 3. Khi báo cáo đã hoàn tất hoặc đã bác bỏ */}
+                {report.status === "accepted" && (
+                  <div className="space-y-2">
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-300 font-semibold text-center">
+                      <span>Báo cáo này đã được xử lý hoàn tất</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleReopen}
+                      className="w-full py-2 px-3 text-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
+                    >
+                      Mở lại để xem xét
+                    </button>
+                  </div>
+                )}
+
+                {report.status === "rejected" && (
+                  <div className="space-y-2">
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 font-semibold text-center">
+                      <span>Báo cáo này đã bị bác bỏ</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleReopen}
+                      className="w-full py-2 px-3 text-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
+                    >
+                      Mở lại để xem xét
+                    </button>
+                  </div>
+                )}
 
                 {/* Nút phụ */}
-                {!isRejectConfirming ? (
+                {(report.status === "pending" || report.status === "in_review") && !isRejectConfirming && (
                   <button
                     type="button"
                     onClick={() => setIsRejectConfirming(true)}
-                    className="w-full py-2 px-3 text-center rounded-xl border border-slate-200 dark:border-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/20 bg-white dark:bg-[#151f28] text-xs font-semibold text-slate-600 dark:text-slate-400 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    className="w-full py-2 px-3 text-center rounded-xl border border-slate-200 dark:border-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/20 bg-white dark:bg-[#151f28] text-xs font-semibold text-slate-600 dark:text-slate-400 transition-all cursor-pointer"
                   >
-                    <Ban className="w-3.5 h-3.5" />
-                    <span>Bác bỏ báo cáo</span>
+                    Bác bỏ báo cáo
                   </button>
-                ) : (
+                )}
+
+                {(report.status === "pending" || report.status === "in_review") && isRejectConfirming && (
                   <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/30 space-y-2.5 animate-in fade-in">
-                    <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Xác nhận bác bỏ báo cáo này? (Khó hoàn tác)</span>
+                    <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                      Xác nhận bác bỏ báo cáo này? (Khó hoàn tác)
                     </p>
                     <div className="flex items-center gap-2">
                       <button
@@ -957,101 +967,55 @@ export default function ReportDetailPage() {
           </div>
 
           {/* HỘP THÔNG TIN TỔNG QUAN BÁO CÁO (GÓC DƯỚI CÙNG BÊN PHẢI) */}
-          <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-            {/* Thanh màu trang trí xanh lá thương hiệu */}
-            <div className="h-1.5 bg-gradient-to-r from-[#5B8267] via-emerald-600 to-[#4a6b54]" />
+          <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs shrink-0">
+            <div className="p-4 sm:p-5 space-y-2.5">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Thông tin báo cáo
+              </h2>
 
-            <div className="p-5 space-y-3.5">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 dark:bg-[#5B8267]/30 flex items-center justify-center text-[#5B8267] dark:text-[#84b291]">
-                  <Info className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Thông tin báo cáo
-                </h2>
-              </div>
-
-              <div className="space-y-2.5 text-xs">
+              <div className="space-y-2 text-xs">
                 {/* Trạng thái */}
-                <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/70">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5" />
-                    <span>Trạng thái:</span>
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 font-bold px-2.5 py-0.5 rounded-full text-[11px] border shadow-2xs ${
-                      report.status === "accepted"
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                        : report.status === "in_review"
-                        ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
-                        : report.status === "rejected"
-                        ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
-                        : "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800"
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        report.status === "accepted"
-                          ? "bg-emerald-500"
-                          : report.status === "in_review"
-                          ? "bg-blue-500"
-                          : report.status === "rejected"
-                          ? "bg-rose-500"
-                          : "bg-sky-500 animate-pulse"
-                      }`}
-                    />
-                    <span>
-                      {report.status === "accepted"
-                        ? "Đã xử lý"
-                        : report.status === "in_review"
-                        ? "Đang xem xét"
-                        : report.status === "rejected"
-                        ? "Đã bác bỏ"
-                        : "Mới"}
-                    </span>
+                <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/70">
+                  <span className="text-slate-500 dark:text-slate-400">Trạng thái:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {report.status === "accepted"
+                      ? "Đã xử lý"
+                      : report.status === "in_review"
+                      ? "Đã duyệt (Đang xử lý)"
+                      : report.status === "rejected"
+                      ? "Đã bác bỏ"
+                      : "Chờ duyệt"}
                   </span>
                 </div>
 
                 {/* Nơi báo cáo */}
-                <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/70">
+                <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/70">
                   <span className="text-slate-500 dark:text-slate-400">Nơi báo cáo:</span>
-                  <span
-                    className={`inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full text-[11px] border shadow-2xs ${surfaceConfig.badgeClass}`}
-                  >
-                    <surfaceConfig.Icon className="w-3 h-3" />
-                    <span>{surfaceLabel}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {surfaceLabel}
                   </span>
                 </div>
 
                 {/* Lý do */}
-                <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/70">
+                <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/70">
                   <span className="text-slate-500 dark:text-slate-400">Lý do:</span>
-                  <span
-                    className={`inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full text-[11px] border shadow-2xs ${catConfig.badgeClass}`}
-                  >
-                    <AlertTriangle className="w-3 h-3" />
-                    <span>{errorLabel}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {errorLabel}
                   </span>
                 </div>
 
                 {/* Số lượng học viên */}
-                <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/70">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Số lượng học viên:</span>
-                  </span>
-                  <span className="font-bold text-slate-900 dark:text-white px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/70">
+                  <span className="text-slate-500 dark:text-slate-400">Số lượng học viên:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
                     {report.upvotesCount || 4} học viên báo cáo
                   </span>
                 </div>
 
                 {/* Ngày báo */}
-                <div className="flex items-center justify-between py-1.5">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Ngày báo:</span>
-                  </span>
-                  <span className="text-slate-700 dark:text-slate-300 font-medium text-right">
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-slate-500 dark:text-slate-400">Ngày báo:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
                     {reportDateCombined}
                   </span>
                 </div>
@@ -1060,8 +1024,6 @@ export default function ReportDetailPage() {
           </div>
         </div>
       </div>
-
-
     </div>
   );
 }
