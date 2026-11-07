@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Clock,
   Languages,
@@ -356,6 +357,18 @@ export function CueWorkflowStepper({
   const [addLuError, setAddLuError] = useState<string | null>(null);
   const [editingLuId, setEditingLuId] = useState<string | null>(null);
   const [deletingLuId, setDeletingLuId] = useState<string | null>(null);
+  const [confirmDeleteLu, setConfirmDeleteLu] = useState<TranscriptLearningUnit | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
 
   const selectedCollection = useMemo(
     () => collectionsList.find((c) => c.id === selectedCollectionId) || null,
@@ -1288,30 +1301,33 @@ export function CueWorkflowStepper({
   };
 
   // ── DELETE /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId} ──
-  const handleDeleteLearningUnit = async (id: string) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa đơn vị học tập này khỏi phân đoạn?")) {
-      return;
-    }
+  const handleConfirmDeleteLearningUnit = async () => {
+    if (!confirmDeleteLu) return;
+    const unitToDelete = confirmDeleteLu;
+    const luId = unitToDelete.id;
+    const luExpr = getLuExpression(unitToDelete);
 
-    setDeletingLuId(id);
+    setDeletingLuId(luId);
     try {
-      if (videoId && cue.id && !id.startsWith("lu-")) {
-        await learningUnitApi.removeSegmentLearningUnit(videoId, cue.id, id);
+      if (videoId && cue.id && !luId.startsWith("lu-")) {
+        await learningUnitApi.removeSegmentLearningUnit(videoId, cue.id, luId);
       }
-      setLearningUnits((prev) => prev.filter((u) => u.id !== id));
-      if (editingLuId === id) {
+      setLearningUnits((prev) => prev.filter((u) => u.id !== luId));
+      if (editingLuId === luId) {
         setIsAddingLu(false);
         setEditingLuId(null);
         setSelectedKu(null);
         setSelectedMeaningId(null);
       }
+      setConfirmDeleteLu(null);
+      showToast(`✓ Đã xoá đơn vị học tập 「${luExpr || "này"}」 khỏi phân đoạn.`);
     } catch (err: any) {
       console.error("Lỗi khi xóa Learning Unit:", err);
       const msg =
         err?.response?.data?.message ||
         err?.message ||
         "Không thể xóa đơn vị học tập khỏi phân đoạn.";
-      alert(msg);
+      showToast(`⚠️ ${msg}`);
     } finally {
       setDeletingLuId(null);
     }
@@ -2694,7 +2710,7 @@ export function CueWorkflowStepper({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteLearningUnit(unit.id)}
+                                onClick={() => setConfirmDeleteLu(unit)}
                                 disabled={deletingLuId === unit.id}
                                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${deletingLuId === unit.id
                                   ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
@@ -2839,6 +2855,101 @@ export function CueWorkflowStepper({
           endTime={endTime}
           confidence={cue.asrConfidence}
         />
+      )}
+
+      {/* ── Toast thông báo kết quả ── */}
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[10000] flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4">
+          <div className="w-4 h-4 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0 text-xs">
+            ✓
+          </div>
+          <span className="text-xs font-medium">{toastMsg}</span>
+        </div>
+      )}
+
+      {/* ── Modal Xác Nhận Xoá Learning Unit (Giao diện chuẩn giống xoá phân đoạn) ── */}
+      {confirmDeleteLu && isMounted && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+        >
+          {/* Full-screen backdrop tràn viền 100% viewport */}
+          <div
+            onClick={() => {
+              if (!deletingLuId) setConfirmDeleteLu(null);
+            }}
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+          />
+
+          <div
+            className="relative z-10 w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Xác nhận xoá đơn vị học tập?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Thao tác này sẽ xoá đơn vị học tập khỏi phân đoạn #{cueIndex}. Bạn có thể thêm lại đơn vị này bất cứ lúc nào.
+                </p>
+              </div>
+            </div>
+
+            {/* Chi tiết đơn vị học tập cần xoá */}
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="font-japanese font-bold text-base text-slate-900 dark:text-white">
+                  {getLuExpression(confirmDeleteLu)}
+                </span>
+                {getLuReading(confirmDeleteLu) && getLuReading(confirmDeleteLu) !== getLuExpression(confirmDeleteLu) && (
+                  <span className="font-japanese text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                    [{getLuReading(confirmDeleteLu)}]
+                  </span>
+                )}
+              </div>
+              {getLuMeaning(confirmDeleteLu) && (
+                <div className="text-slate-600 dark:text-slate-300 font-medium">
+                  🇻🇳 {getLuMeaning(confirmDeleteLu)}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingLuId !== null}
+                onClick={() => setConfirmDeleteLu(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={deletingLuId !== null}
+                onClick={handleConfirmDeleteLearningUnit}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+              >
+                {deletingLuId ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang xoá...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Xác nhận xoá</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
