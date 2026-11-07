@@ -33,9 +33,9 @@ import {
 import {
   IngestionRequest,
   IngestionRequestStatus,
-  CopyrightStatus,
 } from "@/types/curator-requests";
 import { mapLearnerVideoToIngestionRequest } from "@/services/curator-requests-mapper";
+import { markVideoSoftDeleted } from "@/services/video-management-data";
 import { videoApi } from "@/api";
 import {
   LearnerVideoItem,
@@ -117,7 +117,6 @@ export default function CuratorVideosPage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"all" | IngestionRequestStatus>("all");
-  const [copyrightFilter, setCopyrightFilter] = useState<"all" | CopyrightStatus>("all");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -252,6 +251,10 @@ export default function CuratorVideosPage() {
         Archived: "Đã lưu trữ (Archived = 7)",
       };
 
+      if (targetStatus === "Archived") {
+        markVideoSoftDeleted(id);
+      }
+
       showToast(`✓ Đã chuyển trạng thái video 「${title}」 sang "${statusLabelsVi[targetStatus]}".`);
     } catch (err: any) {
       console.error(`Lỗi khi chuyển trạng thái sang ${targetStatus}:`, err?.response?.data || err);
@@ -300,6 +303,7 @@ export default function CuratorVideosPage() {
     setActionLoadingId(id);
     try {
       await videoApi.deleteVideo(id);
+      markVideoSoftDeleted(id);
       setRequests((prev) => prev.filter((r) => r.id !== id));
       setPagination((prev) => ({
         ...prev,
@@ -418,23 +422,20 @@ export default function CuratorVideosPage() {
     };
   }, [requests, pagination.totalCount]);
 
-  // Client-side filtering for UI tabs (status & copyright)
+  // Client-side filtering for UI tabs (status)
   const filteredRequests = useMemo(() => {
     return requests.filter((req) => {
       // Status
       if (statusFilter !== "all" && req.status !== statusFilter) return false;
-      // Copyright
-      if (copyrightFilter !== "all" && req.copyright.status !== copyrightFilter) return false;
       return true;
     });
-  }, [requests, statusFilter, copyrightFilter]);
+  }, [requests, statusFilter]);
 
   const hasActiveFilters =
-    statusFilter !== "all" || copyrightFilter !== "all" || searchQuery.trim() !== "";
+    statusFilter !== "all" || searchQuery.trim() !== "";
 
   const resetFilters = () => {
     setStatusFilter("all");
-    setCopyrightFilter("all");
     setSearchQuery("");
   };
 
@@ -673,26 +674,14 @@ export default function CuratorVideosPage() {
                 onChange={(e) => setStatusFilter(e.target.value as any)}
                 className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
               >
-                <option value="all">Tất cả trạng thái (All)</option>
-                <option value="draft">Bản nháp (Draft = 1)</option>
-                <option value="pending_review">Chờ duyệt (Pending = 2)</option>
-                <option value="rejected">Bị từ chối (Rejected = 3)</option>
-                <option value="engine_processing">Đang xử lý (Processing = 4)</option>
-                <option value="reviewing">Đang kiểm duyệt (Reviewing = 5)</option>
-                <option value="completed">Sẵn sàng (Ready = 6)</option>
-                <option value="archived">Đã lưu trữ (Archived = 7)</option>
-              </select>
-
-              {/* Copyright Filter */}
-              <select
-                value={copyrightFilter}
-                onChange={(e) => setCopyrightFilter(e.target.value as any)}
-                className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
-              >
-                <option value="all">Bản quyền: Tất cả</option>
-                <option value="passed">Bản quyền: Hợp lệ</option>
-                <option value="unverified">Bản quyền: Chưa duyệt</option>
-                <option value="flagged">Bản quyền: Vi phạm</option>
+                <option value="all">Tất cả trạng thái</option>
+                <option value="draft">Bản nháp</option>
+                <option value="pending_review">Chờ duyệt</option>
+                <option value="rejected">Bị từ chối</option>
+                <option value="engine_processing">Đang xử lý</option>
+                <option value="reviewing">Đang kiểm duyệt</option>
+                <option value="completed">Sẵn sàng</option>
+                <option value="archived">Đã lưu trữ</option>
               </select>
 
               {hasActiveFilters && (
@@ -1001,7 +990,7 @@ export default function CuratorVideosPage() {
                                   }
                                   disabled={actionLoadingId === req.id}
                                   className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-xs disabled:opacity-60 cursor-pointer"
-                                  title="Phê duyệt sang Sẵn sàng (Ready = 6)"
+                                  title="Phê duyệt sang Sẵn sàng"
                                 >
                                   {actionLoadingId === req.id ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1258,7 +1247,7 @@ export default function CuratorVideosPage() {
                             }
                             disabled={actionLoadingId === req.id}
                             className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60 cursor-pointer"
-                            title="Phê duyệt sang Sẵn sàng (Ready = 6)"
+                            title="Phê duyệt sang Sẵn sàng"
                           >
                             {actionLoadingId === req.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />

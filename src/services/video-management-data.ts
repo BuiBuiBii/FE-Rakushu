@@ -121,13 +121,73 @@ export const MOCK_IMPORTED_VIDEOS: ImportedVideo[] = [
   },
 ];
 
+export const SOFT_DELETED_VIDEOS_STORAGE_KEY = "rakushu_curator_soft_deleted_videos";
+
+/**
+ * Đánh dấu video đã bị Curator xóa mềm khỏi hệ thống (lưu vào localStorage)
+ */
+export function markVideoSoftDeleted(id: string) {
+  if (typeof window === "undefined" || !id) return;
+  try {
+    const raw = localStorage.getItem(SOFT_DELETED_VIDEOS_STORAGE_KEY);
+    const ids: string[] = raw ? JSON.parse(raw) : [];
+    if (!ids.includes(id)) {
+      ids.push(id);
+      localStorage.setItem(SOFT_DELETED_VIDEOS_STORAGE_KEY, JSON.stringify(ids));
+    }
+  } catch (e) {
+    console.warn("Lỗi lưu video xóa mềm:", e);
+  }
+}
+
+/**
+ * Bỏ đánh dấu video xóa mềm nếu cần phục hồi
+ */
+export function unmarkVideoSoftDeleted(id: string) {
+  if (typeof window === "undefined" || !id) return;
+  try {
+    const raw = localStorage.getItem(SOFT_DELETED_VIDEOS_STORAGE_KEY);
+    const ids: string[] = raw ? JSON.parse(raw) : [];
+    const next = ids.filter((x) => x !== id);
+    localStorage.setItem(SOFT_DELETED_VIDEOS_STORAGE_KEY, JSON.stringify(next));
+  } catch (e) {
+    console.warn("Lỗi gỡ video xóa mềm:", e);
+  }
+}
+
+/**
+ * Kiểm tra xem 1 video có phải đã bị Curator xóa mềm hay không
+ */
+export function isVideoSoftDeleted(
+  id: string,
+  backendStatus?: string | number,
+  isDeletedFlag?: boolean,
+  deletedAt?: string
+): boolean {
+  if (isDeletedFlag === true) return true;
+  if (Boolean(deletedAt)) return true;
+
+  const s = String(backendStatus || "").toLowerCase().trim();
+  if (s === "archived" || s === "7" || s === "deleted" || s === "soft_deleted") return true;
+
+  if (typeof window === "undefined" || !id) return false;
+  try {
+    const raw = localStorage.getItem(SOFT_DELETED_VIDEOS_STORAGE_KEY);
+    const ids: string[] = raw ? JSON.parse(raw) : [];
+    return ids.includes(id);
+  } catch {
+    return false;
+  }
+}
+
 export function calculateVideoManagementStats(videos: ImportedVideo[]): VideoManagementStatsData {
   const total = videos.length;
-  const processing = videos.filter((v) => v.status === "processing").length;
-  const pendingReview = videos.filter((v) => v.status === "pending_review").length;
-  const approved = videos.filter((v) => v.status === "approved" || v.status === "completed").length;
-  const rejected = videos.filter((v) => v.status === "rejected").length;
-  const canceled = videos.filter((v) => v.status === "canceled").length;
+  const processing = videos.filter((v) => !v.isSoftDeleted && v.status === "processing").length;
+  const pendingReview = videos.filter((v) => !v.isSoftDeleted && v.status === "pending_review").length;
+  const approved = videos.filter((v) => !v.isSoftDeleted && (v.status === "approved" || v.status === "completed")).length;
+  const rejected = videos.filter((v) => !v.isSoftDeleted && v.status === "rejected").length;
+  const canceled = videos.filter((v) => !v.isSoftDeleted && v.status === "canceled").length;
+  const softDeleted = videos.filter((v) => v.isSoftDeleted || v.status === "archived").length;
 
   return {
     total,
@@ -137,6 +197,8 @@ export function calculateVideoManagementStats(videos: ImportedVideo[]): VideoMan
     rejected,
     completed: approved,
     canceled,
+    archived: softDeleted,
+    softDeleted,
     uploadingPercentage: 0,
     totalHoursAnalyzed: "3.5 giờ",
   };
@@ -156,9 +218,18 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
     thumbnail = rawThumbnail;
   }
 
+  const isSoftDeleted = isVideoSoftDeleted(
+    item.id,
+    item.status,
+    (item as any).isDeleted,
+    (item as any).deletedAt
+  );
+
   let mappedStatus: import("@/types/video-management").VideoProcessingStatus = "pending_review";
   const statusLower = item.status?.toLowerCase() || "";
-  if (["approved", "published", "completed", "ready"].includes(statusLower)) {
+  if (isSoftDeleted) {
+    mappedStatus = "archived";
+  } else if (["approved", "published", "completed", "ready"].includes(statusLower)) {
     mappedStatus = "approved";
   } else if (["rejected", "declined"].includes(statusLower)) {
     mappedStatus = "rejected";
@@ -203,6 +274,7 @@ export function mapLearnerVideoToImportedVideo(item: import("@/types/video-api")
     categoryColor: (item.contentCategory as any)?.themeColor || (item.contentCategory as any)?.badgeColor || undefined,
     description: item.description,
     status: mappedStatus,
+    isSoftDeleted,
     importedAt: importedDate,
     contentCategoryId: item.contentCategory?.id,
     seriesId: item.series?.id,

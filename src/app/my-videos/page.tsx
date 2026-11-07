@@ -23,12 +23,14 @@ import {
   RotateCw,
   ChevronLeft,
   ChevronRight,
+  Archive,
 } from "lucide-react";
 import { VideoStatusCard } from "@/components/video-management/video-status-card";
 import { EditVideoModal } from "@/components/video-management/edit-video-modal";
 import {
   MOCK_IMPORTED_VIDEOS,
   calculateVideoManagementStats,
+  isVideoSoftDeleted,
 } from "@/services/video-management-data";
 import {
   ImportedVideo,
@@ -75,9 +77,18 @@ function mapLearnerVideoToImportedVideo(
     thumbnail = rawThumbnail;
   }
 
+  const isSoftDeleted = isVideoSoftDeleted(
+    item.id,
+    item.status,
+    (item as any).isDeleted,
+    (item as any).deletedAt
+  );
+
   let mappedStatus: VideoProcessingStatus = "pending_review";
   const statusLower = item.status?.toLowerCase() || "";
-  if (["approved", "published", "completed", "ready"].includes(statusLower)) {
+  if (isSoftDeleted) {
+    mappedStatus = "archived";
+  } else if (["approved", "published", "completed", "ready"].includes(statusLower)) {
     mappedStatus = "approved";
   } else if (["rejected", "declined"].includes(statusLower)) {
     mappedStatus = "rejected";
@@ -137,18 +148,21 @@ function mapLearnerVideoToImportedVideo(
     categoryColor,
     description: item.description,
     status: mappedStatus,
+    isSoftDeleted,
     importedAt: importedDate,
     contentCategoryId: item.contentCategory?.id,
     seriesId: item.series?.id,
     sortOrder: item.sortOrder || 0,
     processingStage:
-      mappedStatus === "pending_review" || mappedStatus === "processing"
-        ? "Đang tải video"
-        : mappedStatus === "approved"
-          ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
-          : mappedStatus === "rejected"
-            ? "Yêu cầu bị từ chối"
-            : undefined,
+      isSoftDeleted
+        ? "Đã bị xóa bởi Curator"
+        : mappedStatus === "pending_review" || mappedStatus === "processing"
+          ? "Đang tải video"
+          : mappedStatus === "approved"
+            ? "Đã duyệt: Sẵn sàng học tập với phụ đề AI"
+            : mappedStatus === "rejected"
+              ? "Yêu cầu bị từ chối"
+              : undefined,
   };
 }
 
@@ -261,26 +275,27 @@ export default function MyVideosPage() {
   // Filtered videos according to Moderation Flow (Flow 1: Digestion)
   const filteredVideos = useMemo(() => {
     return videos.filter((video) => {
-      // 1. Status filter: Đang tải video | Đã duyệt | Bị từ chối | Đã hủy
+      // 1. Status filter: Đang tải video | Đã duyệt | Bị từ chối | Đã hủy | Đã xóa bởi Curator
       if (statusFilter !== "all") {
         if (
           (statusFilter === "pending_review" || statusFilter === "processing") &&
-          video.status !== "pending_review" &&
-          video.status !== "processing"
+          (video.isSoftDeleted || (video.status !== "pending_review" && video.status !== "processing"))
         ) {
           return false;
         }
         if (
           statusFilter === "approved" &&
-          video.status !== "approved" &&
-          video.status !== "completed"
+          (video.isSoftDeleted || (video.status !== "approved" && video.status !== "completed"))
         ) {
           return false;
         }
-        if (statusFilter === "rejected" && video.status !== "rejected") {
+        if (statusFilter === "rejected" && (video.isSoftDeleted || video.status !== "rejected")) {
           return false;
         }
-        if (statusFilter === "canceled" && video.status !== "canceled") {
+        if (statusFilter === "canceled" && (video.status !== "canceled" && !video.isSoftDeleted)) {
+          return false;
+        }
+        if (statusFilter === "archived" && !video.isSoftDeleted && video.status !== "archived") {
           return false;
         }
       }
@@ -648,6 +663,19 @@ export default function MyVideosPage() {
             <XCircle className="w-3.5 h-3.5" />
             <span>Đã hủy ({stats.canceled})</span>
           </button>
+          {(stats.softDeleted || 0) > 0 && (
+            <button
+              type="button"
+              onClick={() => setStatusFilter("archived")}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "archived"
+                ? "bg-slate-700 text-white shadow-2xs shadow-slate-700/25"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750"
+                }`}
+            >
+              <Archive className="w-3.5 h-3.5 text-slate-400" />
+              <span>Đã xóa bởi Curator ({stats.softDeleted})</span>
+            </button>
+          )}
         </div>
       </div>
 

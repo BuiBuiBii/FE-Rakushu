@@ -4,7 +4,8 @@ export type VideoProcessingStatus =
   | "rejected"       // Bị từ chối (Curator từ chối nạp video kèm lý do)
   | "processing"     // Đang xử lý
   | "completed"      // Alias tương đương approved
-  | "canceled";      // Đã hủy bởi người dùng
+  | "canceled"       // Đã hủy bởi người dùng
+  | "archived";      // Đã lưu trữ / Đã bị xóa mềm bởi Curator
 
 export interface ImportedVideo {
   id: string;
@@ -21,6 +22,8 @@ export interface ImportedVideo {
   categoryColor?: string;
   description?: string;
   status: VideoProcessingStatus;
+  isSoftDeleted?: boolean; // True nếu video đã bị Curator xóa mềm khỏi hệ thống
+  deletedAt?: string;
   processingProgress?: number; // 0 - 100
   processingStage?: string; // e.g., "Whisper AI nhận diện phụ đề", "Tạo Furigana GiNZA"
   importedAt: string;
@@ -36,7 +39,7 @@ export interface ImportedVideo {
   sortOrder?: number;
 }
 
-export type VideoFilterTab = "all" | "processing" | "pending_review" | "approved" | "rejected" | "canceled";
+export type VideoFilterTab = "all" | "processing" | "pending_review" | "approved" | "rejected" | "canceled" | "archived";
 
 export interface VideoManagementFilter {
   status: VideoFilterTab;
@@ -52,6 +55,8 @@ export interface VideoManagementStatsData {
   completed: number;
   processing: number;
   canceled: number;
+  archived?: number;
+  softDeleted?: number;
   uploadingPercentage: number;
   totalHoursAnalyzed: string;
 }
