@@ -391,14 +391,20 @@ export default function ReportDetailPage() {
         "Câu hỏi trắc nghiệm"
       : report.videoTitle || report.targetDetail || "Video bài học";
 
-  // Ngày báo gộp
-  const createdDateStr = report.createdAt
-    ? new Date(report.createdAt).toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-      })
-    : "31/10";
-  const reportDateCombined = `${createdDateStr} · Gần nhất hôm nay 11:05`;
+  // Ngày báo
+  const reportDateFormatted = (() => {
+    if (!report.createdAt) return "31/10/2026";
+    try {
+      const d = new Date(report.createdAt);
+      if (isNaN(d.getTime())) return report.createdAt;
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const year = d.getFullYear();
+      return `${day}/${month}/${year}`;
+    } catch {
+      return "31/10/2026";
+    }
+  })();
 
   return (
     <div className="w-full lg:h-[calc(100vh-3.25rem)] lg:max-h-[calc(100vh-3.25rem)] lg:overflow-hidden flex flex-col space-y-3 pb-2 lg:pb-0">
@@ -1368,7 +1374,7 @@ export default function ReportDetailPage() {
                 <div className="flex items-center justify-between py-1">
                   <span className="text-slate-500 dark:text-slate-400">Ngày báo:</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
-                    {reportDateCombined}
+                    {reportDateFormatted}
                   </span>
                 </div>
               </div>
