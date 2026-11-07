@@ -11,7 +11,11 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { SubtitleItem } from "@/types/watch";
-import { AiAssistantOrb } from "@/components/ai-assistant/ai-assistant-orb";
+import { AiAssistantOrb, AiAvatar } from "@/components/ai-assistant/ai-assistant-orb";
+import {
+  generateAiAssistantResponse,
+  ChatHistoryItem,
+} from "@/services/ai-assistant-mock";
 
 export interface AiChatMessage {
   id: string;
@@ -32,29 +36,88 @@ interface ContextualAiTabProps {
   onSeekSubtitle?: (timeInSeconds: number, subtitleId: string) => void;
 }
 
-const QUICK_CHIPS = [
-  "Phân tích ngữ pháp",
-  "Ví dụ tương tự",
-  "Giải thích từ vựng",
-  "Luyện phát âm",
+// 4 Nhóm câu hỏi mẫu đại diện cho 4 Use Cases
+const INITIAL_QUICK_CHIPS = [
+  "Tại sao từ 案件 lại dịch là dự án?",
+  "Từ かける khác gì めがねをかける?",
+  "Câu 行かなきゃ rút gọn từ đâu?",
+  "Tại sao phụ đề ghi là 〜てる mà không phải 〜ている?",
+  "Trợ từ に trong câu này đóng vai trò gì?",
+  "Tại sao Tanaka dùng thể suồng sã với Sato?",
+  "Nhân vật đang mỉa mai hay khen thật lòng?",
+  "Tóm tắt ngắn gọn nội dung video",
+  "Nếu đổi sang kính ngữ (Keigo) thì nói thế nào?",
+];
+
+const INITIAL_MESSAGES: AiChatMessage[] = [
+  {
+    id: "msg-welcome",
+    sender: "ai",
+    text: "Chào bạn! Tôi là trợ lý AI của Rakushu. Bạn cần tôi so sánh tầng nghĩa của từ, giải mã văn nói đời thực hay phân tích sắc thái nhân vật trong video?",
+    subText: "Bạn có thể bấm nhanh các câu hỏi mẫu bên dưới hoặc nhập câu hỏi bất kỳ.",
+    time: "08:05",
+  },
+  {
+    id: "msg-demo-user-1",
+    sender: "user",
+    text: "Tại sao từ 案件 ở đoạn này lại dịch là dự án mà không phải vụ án kiện tụng?",
+    time: "08:06",
+  },
+  {
+    id: "msg-demo-ai-1",
+    sender: "ai",
+    text: "Lý do từ 案件 ở đây được dịch là dự án mà không phải vụ án kiện tụng:",
+    japaneseContext: {
+      sentence: "新規案件のキックオフミーティングを進めます。",
+      reading: "しんきあんけんのキックオフミーティングをすすめます。",
+      translation:
+        "Chúng ta sẽ tiến hành cuộc họp khởi động cho dự án mới.",
+      notes: [
+        "Trong văn bản pháp lý cổ, 案件 (Án Kiện) từng dùng để chỉ hồ sơ hoặc vụ việc pháp lý cần phân xử",
+        "Trong tiếng Nhật công sở hiện đại và ngành CNTT, 案件 là thuật ngữ tiêu chuẩn để chỉ 'dự án, hợp đồng kinh doanh, hạng mục công việc' (Project / Business Deal)",
+        "Dịch là 'dự án' giúp câu văn phản ánh chuẩn xác môi trường làm việc doanh nghiệp",
+      ],
+    },
+    time: "08:06",
+  },
+  {
+    id: "msg-demo-user-2",
+    sender: "user",
+    text: "Thế còn từ đứng ngay trước nó thì sao?",
+    time: "08:07",
+  },
+  {
+    id: "msg-demo-ai-2",
+    sender: "ai",
+    text: "Xét trong cùng câu thoại, từ đứng liền trước từ 案件 là:",
+    japaneseContext: {
+      sentence: "新規 (しんき - Shinki)",
+      reading: "しんき",
+      translation: "Mới, lần đầu tiên triển khai (Âm Hán Việt: TÂN QUY)",
+      notes: [
+        "新規 (しんき): Thường ghép với các danh từ công việc như 新規案件 (dự án mới), 新規顧客 (khách hàng mới)",
+        "Từ đối nghĩa: 既存 (きぞん - Kí Tồn: hiện có, đã tồn tại)",
+      ],
+    },
+    time: "08:07",
+  },
 ];
 
 export function ContextualAiTab({
   activeSub,
   onSeekSubtitle,
 }: ContextualAiTabProps) {
-  const [messages, setMessages] = useState<AiChatMessage[]>([
-    {
-      id: "msg-init-ai",
-      sender: "ai",
-      text: "Chào bạn! Tôi là trợ lý AI của Rakushu. Bạn cần tôi giải thích hay luyện tập thêm về nội dung câu thoại này không?",
-      subText: "Tôi có thể hỗ trợ phân tích cấu trúc, tra từ vựng và gợi ý các mẫu câu tương tự trong video.",
-      time: "08:05",
-    },
-  ]);
+  const [messages, setMessages] = useState<AiChatMessage[]>(INITIAL_MESSAGES);
   const [inputValue, setInputValue] = useState("");
   const [isAiTyping, setIsAiTyping] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [activeChips, setActiveChips] = useState<string[]>([
+    "Nếu đổi câu lúc nãy sang kính ngữ (Keigo) để nói với sếp thì nói thế nào?",
+    "Câu 行かなきゃ thực chất là rút gọn của cấu trúc nào?",
+    "Tại sao phụ đề ghi là 〜てる mà không phải 〜ている?",
+    "Nhân vật đang mỉa mai hay khen thật lòng?",
+  ]);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -78,75 +141,31 @@ export function ContextualAiTab({
       time: currentTime,
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
     setInputValue("");
     setIsAiTyping(true);
 
-    const currentSentence = activeSub?.japanese || "今日は楽しかったです。また明日会いましょう。";
-    const currentTranslation = activeSub?.vietnamese || "Hôm nay tôi rất vui. Hẹn gặp lại bạn vào ngày mai nhé.";
-
     setTimeout(() => {
-      const lower = text.toLowerCase();
-      let replyText = "Tôi đã ghi nhận nội dung thắc mắc của bạn:";
-      let contextData: AiChatMessage["japaneseContext"] | undefined = undefined;
+      // Gọi Engine Mock thông minh bao phủ trọn vẹn 4 Use Cases
+      const historyForMock: ChatHistoryItem[] = nextHistory.map((m) => ({
+        id: m.id,
+        sender: m.sender,
+        text: m.text,
+        japaneseContext: m.japaneseContext,
+      }));
 
-      if (lower.includes("ngữ pháp") || lower.includes("phân tích")) {
-        replyText = "Phân tích cấu trúc ngữ pháp trong câu thoại:";
-        contextData = {
-          sentence: currentSentence,
-          translation: currentTranslation,
-          notes: [
-            "Cấu trúc kết thúc câu thể hiện mức độ lịch sự phù hợp với bối cảnh giao tiếp",
-            "Trợ từ liên kết thể hiện vai trò chủ ngữ và mốc thời gian rõ ràng",
-          ],
-        };
-      } else if (lower.includes("ví dụ") || lower.includes("tương tự")) {
-        replyText = "Dưới đây là một ví dụ tương tự được dùng thường xuyên:";
-        contextData = {
-          sentence: "本日の打ち合わせはお疲れ様でした。また来週連絡いたします。",
-          translation: "Cảm ơn anh/chị vì buổi trao đổi hôm nay. Tuần sau tôi sẽ liên lạc lại ạ.",
-          notes: [
-            "お疲れ様でした: Lời chào cảm ơn trang trọng kết thúc công việc trong ngày",
-            "連絡いたします: Thể khiêm nhường ngữ thông dụng trong công việc",
-          ],
-        };
-      } else if (lower.includes("từ vựng") || lower.includes("tra từ")) {
-        replyText = "Giải thích các từ vựng trọng tâm trong câu:";
-        contextData = {
-          sentence: currentSentence,
-          translation: currentTranslation,
-          notes: activeSub?.learningUnits && activeSub.learningUnits.length > 0
-            ? activeSub.learningUnits.map(
-                (lu) => `${lu.expression} (${lu.reading || ""}): ${lu.meaning}`
-              )
-            : [
-                "Từ vựng nòng cốt truyền đạt ý chính của phát ngôn trong bối cảnh",
-                "Cách dùng tự nhiên giúp câu thoại nghe mềm mại và chuẩn mực",
-              ],
-        };
-      } else if (
-        lower.includes("phát âm") ||
-        lower.includes("nói") ||
-        lower.includes("đàm thoại")
-      ) {
-        replyText = "Hướng dẫn luyện nói và ngữ điệu cho câu thoại:";
-        contextData = {
-          sentence: currentSentence,
-          translation: currentTranslation,
-          notes: [
-            "Chú ý hạ giọng nhẹ ở cuối câu để tạo sắc thái lịch sự tự nhiên",
-            "Tập nhại lại ngữ điệu của nhân vật trong video theo tốc độ vừa phải",
-          ],
-        };
-      } else if (lower.includes("cảm ơn")) {
-        replyText = "Rất vui được đồng hành cùng bạn. Bạn có thể chọn câu thoại tiếp theo hoặc bấm bất kỳ từ nào để tra cứu thêm nhé.";
-      }
+      const aiResult = generateAiAssistantResponse(
+        text,
+        historyForMock,
+        activeSub
+      );
 
       const aiMsg: AiChatMessage = {
         id: `ai-${Date.now()}`,
         sender: "ai",
-        text: replyText,
-        japaneseContext: contextData,
+        text: aiResult.replyText,
+        japaneseContext: aiResult.japaneseContext,
         time: new Date().toLocaleTimeString([], {
           hour: "2-digit",
           minute: "2-digit",
@@ -155,7 +174,15 @@ export function ContextualAiTab({
 
       setMessages((prev) => [...prev, aiMsg]);
       setIsAiTyping(false);
-    }, 950);
+
+      // Cập nhật gợi ý câu hỏi nối tiếp linh hoạt
+      if (
+        aiResult.suggestedFollowUps &&
+        aiResult.suggestedFollowUps.length > 0
+      ) {
+        setActiveChips(aiResult.suggestedFollowUps);
+      }
+    }, 850);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -166,15 +193,8 @@ export function ContextualAiTab({
   };
 
   const handleResetChat = () => {
-    setMessages([
-      {
-        id: "msg-init-ai",
-        sender: "ai",
-        text: "Chào bạn! Tôi là trợ lý AI của Rakushu. Bạn cần tôi giải thích hay luyện tập thêm về nội dung câu thoại này không?",
-        subText: "Tôi có thể hỗ trợ phân tích cấu trúc, tra từ vựng và gợi ý các mẫu câu tương tự trong video.",
-        time: "08:05",
-      },
-    ]);
+    setMessages(INITIAL_MESSAGES);
+    setActiveChips(INITIAL_QUICK_CHIPS.slice(0, 4));
   };
 
   const handleToggleVoice = () => {
@@ -182,8 +202,8 @@ export function ContextualAiTab({
     if (!isRecording) {
       setTimeout(() => {
         setIsRecording(false);
-        setInputValue("Phân tích ngữ pháp câu này");
-      }, 1600);
+        setInputValue("Từ かける ở câu này có nghĩa là gì?");
+      }, 1500);
     }
   };
 
@@ -200,7 +220,7 @@ export function ContextualAiTab({
               Chào bạn! Tôi là trợ lý AI của Rakushu.
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Bạn cần tôi giải thích hay luyện tập thêm về nội dung câu thoại này không?
+              Bạn cần tôi so sánh nghĩa từ, giải mã văn nói hay phân tích sắc thái nhân vật?
             </p>
           </div>
 
@@ -225,14 +245,14 @@ export function ContextualAiTab({
                 } space-y-1`}
               >
                 {!isUser && (
-                  <div className="flex items-center gap-1.5 text-[#5B8267] font-semibold text-[11px] px-1">
-                    <Sparkles className="w-3.5 h-3.5" />
+                  <div className="flex items-center gap-2 text-[#5B8267] font-semibold text-[11px] px-1 mb-0.5">
+                    <AiAvatar />
                     <span>Trợ lý AI Rakushu</span>
                   </div>
                 )}
 
                 <div
-                  className={`max-w-[90%] px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed transition-all ${
+                  className={`max-w-[92%] px-4 py-2.5 text-xs sm:text-[13px] leading-relaxed transition-all ${
                     isUser
                       ? "bg-white dark:bg-[#1a232f] text-slate-800 dark:text-slate-100 rounded-2xl rounded-tr-xs border border-slate-200/80 dark:border-slate-800 shadow-2xs font-normal"
                       : "bg-slate-100/90 dark:bg-[#16202c] text-slate-800 dark:text-slate-100 rounded-2xl rounded-tl-xs border border-slate-200/70 dark:border-slate-800 shadow-2xs font-normal space-y-2"
@@ -246,26 +266,32 @@ export function ContextualAiTab({
                   )}
 
                   {msg.japaneseContext && (
-                    <div className="p-2.5 bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 rounded-xl text-xs space-y-1.5 mt-2">
+                    <div className="p-3 bg-[#5B8267]/10 dark:bg-[#5B8267]/15 border border-[#5B8267]/25 rounded-xl text-xs space-y-1.5 mt-2">
                       <p className="font-semibold text-[#5B8267] dark:text-[#7ba989] text-[10.5px] uppercase tracking-wider">
                         • NỘI DUNG PHÂN TÍCH
                       </p>
                       <p className="text-slate-900 dark:text-white font-japanese font-medium text-sm leading-snug">
                         {msg.japaneseContext.sentence}
                       </p>
+                      {msg.japaneseContext.reading && (
+                        <p className="text-[11px] text-[#5B8267] font-japanese">
+                          【{msg.japaneseContext.reading}】
+                        </p>
+                      )}
                       <p className="text-slate-600 dark:text-slate-400 text-[11px] italic">
                         {msg.japaneseContext.translation}
                       </p>
 
-                      {msg.japaneseContext.notes && msg.japaneseContext.notes.length > 0 && (
-                        <div className="pt-1.5 border-t border-[#5B8267]/15 space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
-                          {msg.japaneseContext.notes.map((note, idx) => (
-                            <p key={idx} className="leading-snug">
-                              {note}
-                            </p>
-                          ))}
-                        </div>
-                      )}
+                      {msg.japaneseContext.notes &&
+                        msg.japaneseContext.notes.length > 0 && (
+                          <div className="pt-2 border-t border-[#5B8267]/15 space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
+                            {msg.japaneseContext.notes.map((note, idx) => (
+                              <p key={idx} className="leading-snug">
+                                • {note}
+                              </p>
+                            ))}
+                          </div>
+                        )}
                     </div>
                   )}
                 </div>
@@ -275,11 +301,14 @@ export function ContextualAiTab({
 
           {/* AI Typing Indicator */}
           {isAiTyping && (
-            <div className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-[#1a232f] border border-slate-200/80 dark:border-slate-800 rounded-2xl w-fit shadow-2xs animate-pulse">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce" />
-              <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce [animation-delay:0.2s]" />
-              <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce [animation-delay:0.4s]" />
-              <span className="text-[11px] text-slate-400 ml-1">Đang soạn câu trả lời...</span>
+            <div className="flex items-center gap-2 px-1">
+              <AiAvatar isSpeaking={true} />
+              <div className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-[#1a232f] border border-slate-200/80 dark:border-slate-800 rounded-2xl w-fit shadow-2xs animate-pulse">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce [animation-delay:0.2s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] animate-bounce [animation-delay:0.4s]" />
+                <span className="text-[11px] text-slate-400 ml-1">Đang tra cứu và phân tích...</span>
+              </div>
             </div>
           )}
 
@@ -289,15 +318,16 @@ export function ContextualAiTab({
 
       {/* ── Bottom Input Section ── */}
       <div className="p-3 bg-transparent border-t border-slate-100 dark:border-slate-800/80 shrink-0 space-y-2">
-        {/* Quick Suggestion Chips */}
+        {/* Dynamic Contextual Chips representing the 4 Use Cases */}
         <div className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar px-1">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {QUICK_CHIPS.map((chip) => (
+            {activeChips.map((chip, idx) => (
               <button
-                key={chip}
+                key={idx}
                 type="button"
                 onClick={() => handleSendMessage(chip)}
-                className="px-2.5 py-1 text-[11px] bg-slate-100 dark:bg-slate-800/80 hover:bg-[#5B8267]/10 hover:text-[#5B8267] dark:hover:bg-[#5B8267]/20 dark:hover:text-[#7ba989] text-slate-600 dark:text-slate-300 rounded-full whitespace-nowrap transition-colors border border-slate-200/60 dark:border-slate-700/60 cursor-pointer font-medium"
+                className="px-2.5 py-1 text-[11px] bg-slate-100 dark:bg-slate-800/80 hover:bg-[#5B8267]/15 hover:text-[#5B8267] dark:hover:bg-[#5B8267]/20 dark:hover:text-[#7ba989] text-slate-700 dark:text-slate-300 rounded-full whitespace-nowrap transition-colors border border-slate-200/60 dark:border-slate-700/60 cursor-pointer font-medium max-w-[280px] truncate"
+                title={chip}
               >
                 {chip}
               </button>
@@ -323,7 +353,7 @@ export function ContextualAiTab({
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Hỏi AI về câu thoại hoặc bài học..."
+              placeholder="Hỏi AI về nghĩa từ, văn nói, nhân vật hoặc kính ngữ..."
               className="w-full bg-transparent text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
             />
           </div>
@@ -334,7 +364,9 @@ export function ContextualAiTab({
                 type="button"
                 onClick={() => {
                   const randomChip =
-                    QUICK_CHIPS[Math.floor(Math.random() * QUICK_CHIPS.length)];
+                    INITIAL_QUICK_CHIPS[
+                      Math.floor(Math.random() * INITIAL_QUICK_CHIPS.length)
+                    ];
                   handleSendMessage(randomChip);
                 }}
                 className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#5B8267] hover:bg-[#476852] text-white shadow-xs transition-all cursor-pointer active:scale-95"
@@ -346,7 +378,9 @@ export function ContextualAiTab({
                 type="button"
                 onClick={handleToggleVoice}
                 className={`p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
-                  isRecording ? "text-red-500 animate-pulse bg-red-50 dark:bg-red-950/40" : ""
+                  isRecording
+                    ? "text-red-500 animate-pulse bg-red-50 dark:bg-red-950/40"
+                    : ""
                 }`}
                 title="Ghi âm giọng nói"
               >
@@ -355,18 +389,26 @@ export function ContextualAiTab({
 
               <button
                 type="button"
-                onClick={() => handleSendMessage("Xem thêm điểm ngữ pháp trong câu này")}
+                onClick={() =>
+                  handleSendMessage(
+                    "Tại sao từ 案件 ở đoạn này lại dịch là dự án mà không phải vụ án kiện tụng?"
+                  )
+                }
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                title="Đính kèm câu hỏi"
+                title="Hỏi về tầng nghĩa của từ"
               >
                 <Paperclip className="w-4 h-4" />
               </button>
 
               <button
                 type="button"
-                onClick={() => handleSendMessage("Cho ví dụ giao tiếp tự nhiên tương tự")}
+                onClick={() =>
+                  handleSendMessage(
+                    "Câu này nghe có vẻ lịch sự nhưng nhân vật đang mỉa mai hay khen thật lòng?"
+                  )
+                }
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                title="Phong cách đối thoại"
+                title="Phân tích sắc thái nhân vật"
               >
                 <Smile className="w-4 h-4" />
               </button>

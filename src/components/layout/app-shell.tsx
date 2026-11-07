@@ -197,7 +197,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
           {children}
         </main>
-        <AiAssistantWidget />
         <ThemeToggle />
       </div>
     );
@@ -277,7 +276,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <AiAssistantWidget />
         <ThemeToggle />
       </div>
     );
@@ -294,7 +292,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <AiAssistantWidget />
         <ThemeToggle />
       </div>
     );
@@ -312,7 +309,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </main>
       </div>
-      <AiAssistantWidget />
       <ThemeToggle />
     </div>
   );

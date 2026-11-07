@@ -72,12 +72,6 @@ export function ContextualPanel({
   const [savedTokenIds, setSavedTokenIds] = useState<Set<string>>(new Set());
   const [savedItemMap, setSavedItemMap] = useState<Map<string, string>>(new Map()); // tokenId/meaningId -> srsItemId
   const [isSavingToken, setIsSavingToken] = useState<boolean>(false);
- const [reportingUnit, setReportingUnit] = useState<{
- id?: string;
- expression?: string;
- meaning?: string;
- timestampStr?: string;
- } | null>(null);
 
   // Tự động đồng bộ các từ vựng đã có trong Sổ tay SRS của người học
   useEffect(() => {

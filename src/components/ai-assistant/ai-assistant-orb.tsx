@@ -14,7 +14,7 @@ export const LEVEL_COLORS = {
 
 interface AiAssistantOrbProps {
   isSpeaking?: boolean;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   level?: LevelGrade;
   className?: string;
   showReflection?: boolean;
@@ -42,6 +42,7 @@ export function AiAssistantOrb({
   }, []);
 
   const dimensions = {
+    xs: { container: "w-6 h-6", aura: "w-5.5 h-5.5", visorW: 20, visorH: 10 },
     sm: { container: "w-12 h-12", aura: "w-11 h-11", visorW: 34, visorH: 18 },
     md: { container: "w-28 h-28", aura: "w-24 h-24", visorW: 68, visorH: 34 },
     lg: { container: "w-36 h-36", aura: "w-32 h-32", visorW: 88, visorH: 44 },
@@ -75,7 +76,12 @@ export function AiAssistantOrb({
           }`}
           style={{
             background: getAuraBackground(),
-            filter: size === "sm" ? "blur(5px)" : "blur(11px)",
+            filter:
+              size === "xs"
+                ? "blur(2.5px)"
+                : size === "sm"
+                ? "blur(5px)"
+                : "blur(11px)",
           }}
         />
 
@@ -92,7 +98,10 @@ export function AiAssistantOrb({
         <div
           className="relative z-10 flex items-center justify-center transition-all duration-300"
           style={{
-            filter: "drop-shadow(0 6px 12px rgba(20, 24, 48, 0.32))",
+            filter:
+              size === "xs"
+                ? "drop-shadow(0 2px 4px rgba(20, 24, 48, 0.28))"
+                : "drop-shadow(0 6px 12px rgba(20, 24, 48, 0.32))",
           }}
         >
           <svg
@@ -187,7 +196,7 @@ export function AiAssistantOrb({
       </div>
 
       {/* ── Optional Floor Reflection (Mirror effect from reference image) ── */}
-      {showReflection && size !== "sm" && (
+      {showReflection && size !== "sm" && size !== "xs" && (
         <div
           className={`overflow-hidden pointer-events-none -mt-2 transition-opacity duration-300 opacity-20 dark:opacity-10`}
           style={{
@@ -205,6 +214,26 @@ export function AiAssistantOrb({
           />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Avatar Orb nhỏ gọn đại diện cho AI trong khung chat
+ */
+export function AiAvatar({
+  className = "",
+  isSpeaking = false,
+}: {
+  className?: string;
+  isSpeaking?: boolean;
+}) {
+  return (
+    <div
+      className={`w-6 h-6 rounded-full overflow-hidden flex items-center justify-center bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs shrink-0 select-none ${className}`}
+      title="Trợ lý AI Rakushu"
+    >
+      <AiAssistantOrb size="xs" showReflection={false} isSpeaking={isSpeaking} />
     </div>
   );
 }
