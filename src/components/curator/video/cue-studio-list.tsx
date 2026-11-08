@@ -415,7 +415,7 @@ export function CueStudioList({
                         e.stopPropagation();
                         onReplaySingle(cue);
                       }}
-                      className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#2E90D9] bg-[#2E90D9]/10 px-2 py-0.5 rounded-md hover:bg-[#2E90D9]/20 transition-colors"
+                      className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 px-2 py-0.5 rounded-md hover:bg-[#5B8267]/20 transition-colors"
                       title="Phát lại riêng câu này 1 lần (Single Replay)"
                     >
                       <RotateCcw className="w-3 h-3" />

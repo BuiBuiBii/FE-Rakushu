@@ -753,7 +753,7 @@ export default function CuratorVideosPage() {
                 <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Tìm theo mã nạp, tiêu đề video, email hoặc tên học viên..."
+                  placeholder="Tìm theo tiêu đề video, email hoặc tên người đăng..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267]"
@@ -837,15 +837,14 @@ export default function CuratorVideosPage() {
           ) : viewMode === "table" ? (
             /* ── Table View ── */
             <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-xs">
-              <table className="w-full min-w-[1020px] table-fixed text-left border-collapse text-xs">
+              <table className="w-full min-w-[920px] table-fixed text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    <th className="py-3.5 pl-5 pr-3 w-[28%]">Video</th>
-                    <th className="py-3.5 px-3 w-[18%]">Người nạp (Học viên)</th>
-                    <th className="py-3.5 px-3 w-[18%]">Nội dung &amp; Thể loại</th>
-                    <th className="py-3.5 px-3 w-[14%]">Thời lượng &amp; Dung lượng</th>
-                    <th className="py-3.5 px-3 w-[11%] text-center">Trạng thái</th>
-                    <th className="py-3.5 pl-3 pr-5 w-[11%] text-center">Thao tác</th>
+                    <th className="py-3.5 pl-5 pr-3 w-[36%]">Tên tựa đề</th>
+                    <th className="py-3.5 px-3 w-[22%]">Người đăng</th>
+                    <th className="py-3.5 px-3 w-[22%]">Nội dung &amp; Thể loại</th>
+                    <th className="py-3.5 px-3 w-[10%] text-center">Trạng thái</th>
+                    <th className="py-3.5 pl-3 pr-5 w-[10%] text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -974,18 +973,6 @@ export default function CuratorVideosPage() {
                             >
                               {firstVideo?.title || req.title}
                             </p>
-                          </div>
-                        </td>
-
-                        {/* Thời lượng & Dung lượng */}
-                        <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                          <div className="flex flex-col text-xs text-slate-600 dark:text-slate-400 font-mono">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
-                              ~{totalMinutes} phút ({totalSeconds}s)
-                            </span>
-                            <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                              {totalSizeFormatted}
-                            </span>
                           </div>
                         </td>
 

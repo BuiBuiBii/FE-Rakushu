@@ -1554,10 +1554,10 @@ export function CueWorkflowStepper({
               <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-[#16202a] space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#2E90D9]" />
+                    <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
                     <span>Kết thúc (End)</span>
                   </label>
-                  <span className="text-[11px] font-mono font-bold text-[#2E90D9]">
+                  <span className="text-[11px] font-mono font-bold text-[#5B8267]">
                     {formatSecondsToXX(endTime)}
                   </span>
                 </div>
@@ -2769,10 +2769,10 @@ export function CueWorkflowStepper({
 
               <div className="space-y-1 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                 <p>
-                  ⏱ <strong>Thời lượng:</strong> {formatSecondsToTimestamp(startTime)} → {formatSecondsToTimestamp(endTime)} ({durationSec.toFixed(2)}s)
+                  <strong>Thời lượng:</strong> {formatSecondsToTimestamp(startTime)} → {formatSecondsToTimestamp(endTime)} ({durationSec.toFixed(2)}s)
                 </p>
                 <div className="flex items-center gap-1.5">
-                  <span>👤 <strong>Nhân vật:</strong></span>
+                  <span><strong>Nhân vật:</strong></span>
                   {currentSpeaker ? (
                     <span className="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
                       {currentSpeaker.avatarUrl ? (
@@ -2784,7 +2784,7 @@ export function CueWorkflowStepper({
                       ) : (
                         <span
                           className="w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: currentSpeaker.badgeColor }}
+                          style={{ backgroundColor: (currentSpeaker as any)?.themeColor || currentSpeaker.badgeColor }}
                         >
                           {currentSpeaker.name.charAt(0)}
                         </span>
@@ -2796,12 +2796,17 @@ export function CueWorkflowStepper({
                   )}
                 </div>
                 <p>
-                  📚 <strong>Đơn vị học tập:</strong> {learningUnits.length} đơn vị
+                  <strong>Đơn vị học tập:</strong> {learningUnits.length} đơn vị
                 </p>
               </div>
 
               <div className="pt-1 border-t border-slate-200 dark:border-slate-800 space-y-1">
-                <p className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
+                <p
+                  className={`font-japanese text-sm font-bold transition-colors ${
+                    !activeSpeakerColor ? "text-slate-900 dark:text-white" : ""
+                  }`}
+                  style={{ color: activeSpeakerColor || undefined }}
+                >
                   {japaneseText}
                 </p>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
