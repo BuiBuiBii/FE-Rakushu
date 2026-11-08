@@ -367,15 +367,6 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
               </span>
             </button>
           </div>
-
-          <div className="text-[11px] text-slate-400 px-2 hidden md:flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>
-              {subTab === "knowledge-collections" && "GET /api/knowledge-collections • Dữ liệu trực tiếp từ API"}
-              {subTab === "content-collections" && "GET /api/content-knowledge-collections • Dữ liệu trực tiếp từ API"}
-              {subTab === "categories" && "Kho từ điển FTS5 • Dữ liệu hệ thống"}
-            </span>
-          </div>
         </div>
       )}
 
