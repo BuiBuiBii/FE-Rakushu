@@ -19,6 +19,7 @@ import { learningUnitApi } from "@/api/learning-unit.api";
 import { LearningUnitDto } from "@/types/learning-unit";
 import { TranscriptLearningUnit } from "@/types/curator-transcript";
 import { cn } from "@/lib/utils";
+import { formatToJlptLevel } from "@/components/curator/knowledge-unit-view";
 
 interface LearningUnitDetailModalProps {
   isOpen: boolean;
@@ -127,9 +128,11 @@ export function LearningUnitDetailModal({
   const expr = data?.knowledgeUnit?.expression || "Đơn vị học tập";
   const reading = data?.knowledgeUnit?.reading;
   const kType = data?.knowledgeUnit?.knowledgeType || "Word";
+  const rawProf = data?.knowledgeUnit?.proficiencyLevel;
   const jlpt =
-    data?.knowledgeUnit?.proficiencyLevel?.name ||
-    data?.knowledgeUnit?.proficiencyLevel?.code ||
+    formatToJlptLevel(rawProf) ||
+    rawProf?.code ||
+    rawProf?.name ||
     "N3";
   const meaningVi = data?.knowledgeMeaning?.meaning || "Chưa có giải nghĩa";
   const meaningJa = data?.knowledgeMeaning?.japaneseMeaning;

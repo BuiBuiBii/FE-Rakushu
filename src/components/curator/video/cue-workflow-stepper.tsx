@@ -61,6 +61,7 @@ import {
 import { KnowledgeUnitDto } from "@/types/knowledge-unit";
 import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
 import { ProficiencyLevelResponse } from "@/types/proficiency-level";
+import { formatToJlptLevel } from "@/components/curator/knowledge-unit-view";
 
 // ── Schema Helpers for Curator mock-transcripts Learning Unit ────────────────
 export function getLuExpression(u: TranscriptLearningUnit): string {
@@ -84,6 +85,8 @@ export function getProficiencyLevelName(
   levels?: ProficiencyLevelResponse[]
 ): string {
   if (!pl) return "N3";
+  const formatted = formatToJlptLevel(pl, levels);
+  if (formatted) return formatted;
   if (typeof pl === "object") {
     return pl.code || pl.name || pl.japaneseName || "N3";
   }
@@ -96,7 +99,7 @@ export function getProficiencyLevelName(
           l.name?.toLowerCase() === pl.toLowerCase()
       );
       if (found) {
-        return found.code || found.name || "N3";
+        return formatToJlptLevel(found, levels) || found.code || found.name || "N3";
       }
     }
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pl);

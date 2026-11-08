@@ -68,6 +68,130 @@ const TYPE_FILTER_OPTIONS: { value: string; label: string }[] = [
   { value: "ProperNoun", label: "Danh từ riêng" },
 ];
 
+/**
+ * Chuyển đổi tên trình độ / mã cấp độ thành chuẩn JLPT Level: N5, N4, N3, N2, N1
+ */
+export function formatToJlptLevel(
+  raw?: string | ProficiencyLevelResponse | null,
+  levels?: ProficiencyLevelResponse[]
+): string | null {
+  if (!raw) return null;
+
+  let text = "";
+  if (typeof raw === "object") {
+    // Ưu tiên kiểm tra code trước (thường lưu "N5", "N4", "N3", "N2", "N1")
+    if (raw.code && /^n[1-5]$/i.test(raw.code.trim())) {
+      return raw.code.trim().toUpperCase();
+    }
+    text = raw.code || raw.name || raw.japaneseName || "";
+  } else if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (/^n[1-5]$/i.test(trimmed)) {
+      return trimmed.toUpperCase();
+    }
+    // Nếu là UUID, tìm trong danh sách levels lấy từ API
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);
+    if (isUuid && levels && levels.length > 0) {
+      const found = levels.find((l) => l.id?.toLowerCase() === trimmed.toLowerCase());
+      if (found) {
+        if (found.code && /^n[1-5]$/i.test(found.code.trim())) {
+          return found.code.trim().toUpperCase();
+        }
+        text = found.code || found.name || "";
+      } else {
+        return null;
+      }
+    } else {
+      text = trimmed;
+    }
+  }
+
+  if (!text) return null;
+
+  const normalized = text.trim().toLowerCase();
+
+  // 1. Kiểm tra chính xác hoặc chứa n1..n5
+  const match = normalized.match(/\b(n[1-5])\b/) || normalized.match(/^(n[1-5])$/);
+  if (match) {
+    return match[1].toUpperCase();
+  }
+  if (normalized.includes("n1")) return "N1";
+  if (normalized.includes("n2")) return "N2";
+  if (normalized.includes("n3")) return "N3";
+  if (normalized.includes("n4")) return "N4";
+  if (normalized.includes("n5")) return "N5";
+
+  // 2. Ánh xạ các thuật ngữ tiếng Việt sang chuẩn JLPT
+  // Sơ trung cấp / Tiền trung cấp -> N4
+  if (
+    normalized.includes("sơ trung") ||
+    normalized.includes("so trung") ||
+    normalized.includes("tiền trung") ||
+    normalized.includes("tien trung") ||
+    normalized === "a2"
+  ) {
+    return "N4";
+  }
+
+  // Trung cao cấp -> N2
+  if (
+    normalized.includes("trung cao") ||
+    normalized.includes("trung-cao") ||
+    normalized === "b2"
+  ) {
+    return "N2";
+  }
+
+  // Sơ cấp / Cơ bản -> N5
+  if (
+    normalized.includes("sơ cấp") ||
+    normalized.includes("so cap") ||
+    normalized.includes("cơ bản") ||
+    normalized === "a1"
+  ) {
+    return "N5";
+  }
+
+  // Trung cấp -> N3
+  if (
+    normalized.includes("trung cấp") ||
+    normalized.includes("trung cap") ||
+    normalized === "b1"
+  ) {
+    return "N3";
+  }
+
+  // Cao cấp / Thượng cấp -> N1
+  if (
+    normalized.includes("cao cấp") ||
+    normalized.includes("cao cap") ||
+    normalized.includes("thượng cấp") ||
+    normalized === "c1" ||
+    normalized === "c2"
+  ) {
+    return "N1";
+  }
+
+  return text.length <= 4 ? text.toUpperCase() : text;
+}
+
+export function getJlptBadgeClass(level: string | null): string {
+  switch (level?.toUpperCase()) {
+    case "N5":
+      return "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-500/30";
+    case "N4":
+      return "bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-500/30";
+    case "N3":
+      return "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-500/30";
+    case "N2":
+      return "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-500/30";
+    case "N1":
+      return "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-500/30";
+    default:
+      return "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-500/30";
+  }
+}
+
 export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps) {
   // Data state from API (NO MOCK DATA)
   const [data, setData] = useState<KnowledgeUnitDtoPaginatedList | null>(null);
@@ -191,18 +315,16 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
     }
   };
 
-  // Helper to map proficiencyLevelId or direct proficiencyLevel object to code / name
+  // Helper to map proficiencyLevelId or direct proficiencyLevel object to JLPT Level (N5, N4, N3, N2, N1)
   const getProficiencyLabel = (
     profId?: string | null,
     profDto?: ProficiencyLevelResponse | null
-  ) => {
-    if (profDto) {
-      return profDto.name || profDto.code || null;
-    }
-    if (!profId) return null;
-    const found = proficiencyLevels.find((p) => p.id === profId);
-    if (!found) return null;
-    return found.code || found.name || profId.slice(0, 4);
+  ): string | null => {
+    return (
+      formatToJlptLevel(profDto, proficiencyLevels) ||
+      (profId ? formatToJlptLevel(profId, proficiencyLevels) : null) ||
+      (profDto?.code || profDto?.name || null)
+    );
   };
 
   // Render badge helper for Type
@@ -573,7 +695,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                   <div className="flex items-center justify-between gap-2 min-h-[22px]">
                     <div className="flex items-center gap-1.5">
                       {profLabel && (
-                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        <span className={cn("font-mono text-[10px] font-bold px-2 py-0.5 rounded border", getJlptBadgeClass(profLabel))}>
                           {profLabel}
                         </span>
                       )}
@@ -762,7 +884,7 @@ export function KnowledgeUnitView({ collection, onBack }: KnowledgeUnitViewProps
                       {/* Cột 4: Trình độ */}
                       <td className="py-3.5 px-4 text-center">
                         {profLabel ? (
-                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                          <span className={cn("font-mono text-[10px] font-bold px-2 py-0.5 rounded border", getJlptBadgeClass(profLabel))}>
                             {profLabel}
                           </span>
                         ) : (
@@ -1219,11 +1341,17 @@ function CreateKnowledgeUnitModal({
                 onChange={(e) => setProficiencyLevelId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] cursor-pointer"
               >
-                {proficiencyLevels.map((lvl) => (
-                  <option key={lvl.id} value={lvl.id}>
-                    {lvl.code || lvl.name || lvl.id.slice(0, 8)} {lvl.name ? `(${lvl.name})` : ""}
-                  </option>
-                ))}
+                {proficiencyLevels.map((lvl) => {
+                  const jlpt = formatToJlptLevel(lvl, proficiencyLevels);
+                  const display = jlpt
+                    ? `${jlpt}${lvl.name ? ` (${lvl.name})` : ""}`
+                    : lvl.code || lvl.name || lvl.id.slice(0, 8);
+                  return (
+                    <option key={lvl.id} value={lvl.id}>
+                      {display}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           </div>
@@ -1424,8 +1552,13 @@ function KnowledgeUnitDetailModal({
                 {typeLabel}
               </span>
               {prof && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                  {prof.code || prof.name}
+                <span
+                  className={cn(
+                    "text-[11px] font-bold px-2 py-0.5 rounded-md border",
+                    getJlptBadgeClass(formatToJlptLevel(prof, proficiencyLevels))
+                  )}
+                >
+                  {formatToJlptLevel(prof, proficiencyLevels) || prof.code || prof.name}
                 </span>
               )}
               <span className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
@@ -1758,11 +1891,17 @@ function EditKnowledgeUnitModal({
                 onChange={(e) => setProficiencyLevelId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e161e] text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267] cursor-pointer"
               >
-                {proficiencyLevels.map((lvl) => (
-                  <option key={lvl.id} value={lvl.id}>
-                    {lvl.code || lvl.name} {lvl.name && lvl.code ? `(${lvl.name})` : ""}
-                  </option>
-                ))}
+                {proficiencyLevels.map((lvl) => {
+                  const jlpt = formatToJlptLevel(lvl, proficiencyLevels);
+                  const display = jlpt
+                    ? `${jlpt}${lvl.name ? ` (${lvl.name})` : ""}`
+                    : lvl.code || lvl.name || lvl.id.slice(0, 8);
+                  return (
+                    <option key={lvl.id} value={lvl.id}>
+                      {display}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           </div>
