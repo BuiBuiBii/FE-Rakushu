@@ -249,7 +249,7 @@ export function CreateSegmentKuromojiModal({
 
     if (!isJapaneseText(text.trim())) {
       setErrorMessage(
-        "Văn bản không phải là chữ Nhật! Hệ thống chỉ phân rã các câu chứa chữ Nhật (Kanji, Hiragana hoặc Katakana)."
+        "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji)."
       );
       return;
     }
@@ -321,6 +321,13 @@ export function CreateSegmentKuromojiModal({
       return;
     }
 
+    if (!isJapaneseText(text.trim())) {
+      setErrorMessage(
+        "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji)."
+      );
+      return;
+    }
+
     const startSec = parseTimeToSeconds(startTimeInput);
     const endSec = parseTimeToSeconds(endTimeInput);
     if (startSec >= endSec) {
@@ -375,7 +382,13 @@ export function CreateSegmentKuromojiModal({
       onClose();
     } catch (err: any) {
       console.error("Lỗi tạo phân đoạn:", err);
-      setErrorMessage("Có lỗi xảy ra khi tạo phân đoạn mới. Vui lòng thử lại!");
+      if (!isJapaneseText(text.trim())) {
+        setErrorMessage(
+          "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji)."
+        );
+      } else {
+        setErrorMessage(err?.message || "Có lỗi xảy ra khi tạo phân đoạn mới. Vui lòng thử lại!");
+      }
     } finally {
       setIsSaving(false);
     }
@@ -633,10 +646,23 @@ export function CreateSegmentKuromojiModal({
               onChange={(e) => {
                 setText(e.target.value);
                 setHasTokenized(false);
+                if (errorMessage) {
+                  setErrorMessage(null);
+                }
               }}
               placeholder="Nhập câu tiếng Nhật (ví dụ: はじめまして、アンと申します。)"
-              className="w-full p-3 rounded-xl text-base bg-white dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+              className={`w-full p-3 rounded-xl text-base bg-white dark:bg-[#0e1720] border text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                text.trim() && !isJapaneseText(text.trim())
+                  ? "border-red-400 dark:border-red-600 focus:ring-red-400"
+                  : "border-slate-200 dark:border-slate-800 focus:ring-[#5B8267]"
+              }`}
             />
+            {text.trim() && !isJapaneseText(text.trim()) && (
+              <p className="text-[11px] text-red-500 dark:text-red-400 flex items-center gap-1 font-medium pt-0.5">
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+                <span>Văn bản không phải là tiếng Nhật (cần chứa Hiragana, Katakana hoặc Kanji).</span>
+              </p>
+            )}
           </div>
 
           {/* Vietnamese Subtitle Input */}
