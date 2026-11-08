@@ -310,6 +310,25 @@ export function CueWorkflowStepper({
   const [quickAddName, setQuickAddName] = useState<string>("");
   const [isQuickAddingChar, setIsQuickAddingChar] = useState<boolean>(false);
 
+  const selectedSpeaker = useMemo(
+    () => characters.find((c) => c.id === speakerId),
+    [characters, speakerId]
+  );
+  const speakerName = selectedSpeaker?.name || cue.originalSegment?.transcriptSpeaker?.name;
+  const speakerColor =
+    selectedSpeaker?.badgeColor ||
+    (selectedSpeaker as any)?.themeColor ||
+    cue.originalSegment?.transcriptSpeaker?.themeColor;
+
+  const isSpeakerAssigned =
+    speakerName &&
+    speakerName !== "Chưa gán vai" &&
+    !speakerName.toLowerCase().startsWith("người nói") &&
+    !speakerName.toLowerCase().startsWith("spk_") &&
+    speakerName !== "Nhân vật";
+
+  const activeSpeakerColor = isSpeakerAssigned && speakerColor ? speakerColor : null;
+
   // Step 5: Learning Units (Using mock-transcripts curator data, CRUD support)
   const [learningUnits, setLearningUnits] = useState<TranscriptLearningUnit[]>(() => {
     if (cue.learningUnits && cue.learningUnits.length > 0) {
@@ -1775,8 +1794,13 @@ export function CueWorkflowStepper({
                 Xem trước Furigana (Interactive Ruby):
               </span>
               <div
-                className="font-japanese text-base sm:text-lg font-bold text-slate-900 dark:text-white furigana-line select-none py-1"
-                style={{ lineHeight: 2.2 }}
+                className={`font-japanese text-base sm:text-lg font-bold furigana-line select-none py-1 transition-colors ${
+                  !activeSpeakerColor ? "text-slate-900 dark:text-white" : ""
+                }`}
+                style={{
+                  lineHeight: 2.2,
+                  color: activeSpeakerColor || undefined,
+                }}
                 dangerouslySetInnerHTML={{ __html: furiganaHtml || japaneseText }}
               />
             </div>

@@ -165,7 +165,7 @@ export function ReportList({
                 >
                   {/* Cột 1: Mã báo cáo (ID Ticket) - Khung bo tròn góc trái */}
                   <td className="py-3.5 px-4 rounded-l-xl border-y border-l border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
-                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-[#84b291] transition-colors">
+                    <span className="font-mono font-bold text-[#5B8267] dark:text-[#7ba989] transition-colors">
                       {ticketId}
                     </span>
                   </td>

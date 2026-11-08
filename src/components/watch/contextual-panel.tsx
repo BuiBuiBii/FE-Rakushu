@@ -914,7 +914,19 @@ export function ContextualPanel({
                 filteredSubtitles.map((sub) => {
                   const isActive = sub.id === activeSubtitleId;
                   const isReplaying = replayingSubtitleId === sub.id;
-                  const speakerColor = sub.speaker?.themeColor || "#5B8267";
+
+                  const isSpeakerUnassigned =
+                    !sub.speaker?.name ||
+                    sub.speaker.name === "Chưa gán vai" ||
+                    sub.speaker.name.toLowerCase().startsWith("người nói") ||
+                    sub.speaker.name.toLowerCase().startsWith("spk_") ||
+                    sub.speaker.name === "Nhân vật";
+
+                  const activeSpeakerColor =
+                    !isSpeakerUnassigned && sub.speaker?.themeColor
+                      ? sub.speaker.themeColor
+                      : null;
+                  const speakerColor = activeSpeakerColor || "#5B8267";
 
                   return (
                     <div
@@ -923,9 +935,22 @@ export function ContextualPanel({
                       className={cn(
                         "cursor-pointer rounded-xl p-2.5 sm:p-3 transition-all duration-200 border",
                         isActive
-                          ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-l-4 border-[#5B8267] shadow-xs"
+                          ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-l-4 shadow-xs"
                           : "bg-white dark:bg-[#16202c] hover:bg-slate-50 dark:hover:bg-slate-800/80 border-slate-200/80 dark:border-slate-800 shadow-2xs"
                       )}
+                      style={
+                        activeSpeakerColor
+                          ? {
+                              borderLeftColor: activeSpeakerColor,
+                              borderLeftWidth: "4px",
+                            }
+                          : isActive
+                          ? {
+                              borderLeftColor: "#5B8267",
+                              borderLeftWidth: "4px",
+                            }
+                          : undefined
+                      }
                       title="Nhấp để đồng bộ và phát câu này"
                     >
                       {/* Timestamp, Speaker Badge, Replay Button & Active Indicator Header */}
@@ -1032,9 +1057,20 @@ export function ContextualPanel({
                       {/* Japanese Sentence */}
                       <p
                         className={cn(
-                          "font-japanese text-sm leading-snug",
-                          isActive ? "text-slate-950 dark:text-white font-bold" : "text-slate-800 dark:text-slate-200 font-medium"
+                          "font-japanese text-sm leading-snug transition-colors",
+                          !activeSpeakerColor &&
+                            (isActive
+                              ? "text-slate-950 dark:text-white font-bold"
+                              : "text-slate-800 dark:text-slate-200 font-medium")
                         )}
+                        style={
+                          activeSpeakerColor
+                            ? {
+                                color: activeSpeakerColor,
+                                fontWeight: isActive ? 700 : 600,
+                              }
+                            : undefined
+                        }
                       >
                         {sub.japanese}
                       </p>

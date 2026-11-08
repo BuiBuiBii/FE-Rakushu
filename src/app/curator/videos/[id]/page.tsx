@@ -2137,8 +2137,29 @@ function CuratorStudioWorkspaceContent() {
   }, [cues, activeCue, currentTime]);
 
   const displaySpeaker = useMemo(() => {
-    if (!displayCue?.speakerId) return undefined;
-    return characters.find((c) => c.id === displayCue.speakerId);
+    if (!displayCue) return undefined;
+    if (displayCue.speakerId) {
+      const found = characters.find(
+        (c) => c.id === displayCue.speakerId || (c as any).speakerLabel === displayCue.speakerId
+      );
+      if (found) return found;
+    }
+    const rawSpk = displayCue.originalSegment?.transcriptSpeaker;
+    if (rawSpk && rawSpk.id) {
+      const found = characters.find((c) => c.id === rawSpk.id);
+      if (found) return found;
+    }
+    if (rawSpk && rawSpk.name && rawSpk.name !== "Chưa gán vai") {
+      return {
+        id: rawSpk.id || "raw-spk",
+        name: rawSpk.name,
+        japaneseName: rawSpk.japaneseName || undefined,
+        badgeColor: rawSpk.themeColor || "#5B8267",
+        avatarUrl: rawSpk.avatarKey || undefined,
+        gender: "male" as const,
+      };
+    }
+    return undefined;
   }, [characters, displayCue]);
 
   const [isGeneratingTranscript, setIsGeneratingTranscript] = useState(false);

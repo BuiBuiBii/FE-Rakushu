@@ -349,7 +349,21 @@ export function CueStudioList({
             const isActive = cue.id === activeCueId;
             const isEditing = cue.id === editingCueId;
             const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
-            const speakerColor = currentSpeaker?.badgeColor || "#5B8267";
+            const speakerName = currentSpeaker?.name || (cue as any).originalSegment?.transcriptSpeaker?.name;
+            const speakerColor =
+              currentSpeaker?.badgeColor ||
+              (currentSpeaker as any)?.themeColor ||
+              (cue as any).originalSegment?.transcriptSpeaker?.themeColor ||
+              "#5B8267";
+
+            const isUnassigned =
+              !speakerName ||
+              speakerName === "Chưa gán vai" ||
+              speakerName.toLowerCase().startsWith("người nói") ||
+              speakerName.toLowerCase().startsWith("spk_") ||
+              speakerName === "Nhân vật";
+
+            const activeSpeakerColor = !isUnassigned && speakerColor ? speakerColor : null;
 
             // Realtime continuous perimeter progress (0.0 -> 1.0)
             const cueDuration = Math.max(0.1, cue.endTime - cue.startTime);
@@ -379,6 +393,14 @@ export function CueStudioList({
                   ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-[#5B8267] dark:border-[#5B8267] shadow-sm"
                   : "bg-white dark:bg-[#121920] border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
                   }`}
+                style={
+                  activeSpeakerColor
+                    ? {
+                        borderLeftColor: activeSpeakerColor,
+                        borderLeftWidth: "4px",
+                      }
+                    : undefined
+                }
               >
 
                 {/* Card Top: Sequence, Timestamp, Speaker Assign & Badges */}
@@ -550,8 +572,13 @@ export function CueStudioList({
                 ) : (
                   <div className="space-y-2 my-2.5">
                     <div
-                      className="font-japanese text-base font-bold text-slate-900 dark:text-white furigana-line block w-full break-words select-text"
-                      style={{ lineHeight: 2.2 }}
+                      className={`font-japanese text-base font-bold furigana-line block w-full break-words select-text transition-colors ${
+                        !activeSpeakerColor ? "text-slate-900 dark:text-white" : ""
+                      }`}
+                      style={{
+                        lineHeight: 2.2,
+                        color: activeSpeakerColor || undefined,
+                      }}
                       dangerouslySetInnerHTML={{ __html: highlightedFuriganaHtml }}
                     />
                     <div className="block w-full text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 font-medium leading-relaxed bg-slate-50/80 dark:bg-[#16202c]/80 px-2.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-800/60">

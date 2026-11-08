@@ -395,7 +395,7 @@ export function mapLearnerLineToSubtitleItem(line: LearnerTranscriptLine): Subti
     durationInSeconds,
     japanese: line.text,
     vietnamese: line.subtitle?.text || "",
-    speaker: line.speaker || undefined,
+    speaker: line.speaker || (line as any).transcriptSpeaker || undefined,
     learningUnits: line.learningUnits,
     tokens,
   };
