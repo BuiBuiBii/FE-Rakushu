@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Pin, X, Film, Clock, Sparkles } from "lucide-react";
 import { SubtitleCue, formatSecondsToTimestamp } from "./types";
 
@@ -52,11 +53,28 @@ export function PinOovModal({
   onChangePinNuanceNote,
   onSelectTokenDetails,
 }: PinOovModalProps) {
-  if (!pinOovCue) return null;
+  const [isMounted, setIsMounted] = useState(false);
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="w-full max-w-xl max-h-[92vh] flex flex-col rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!pinOovCue || !isMounted) return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[99999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+    >
+      <div
+        onClick={onClose}
+        className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+      />
+      <div
+        className="relative z-10 w-full max-w-xl max-h-[92vh] flex flex-col rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-[#111822]/50">
           <div className="flex items-center gap-3">
@@ -299,6 +317,7 @@ export function PinOovModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

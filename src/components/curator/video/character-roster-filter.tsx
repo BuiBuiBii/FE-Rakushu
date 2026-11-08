@@ -36,7 +36,7 @@ export function CharacterRosterFilter({
             <Users className="w-3.5 h-3.5" />
           </div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-            <span>Nhân vật Luyện nói (Imitation)</span>
+            <span>Nhân vật Luyện nói</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
               {characters.length}
             </span>

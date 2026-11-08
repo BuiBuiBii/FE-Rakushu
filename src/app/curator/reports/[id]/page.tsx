@@ -15,6 +15,7 @@ import {
   updateReportInStorage,
 } from "@/services/curator-reports-mock-data";
 import type { SubtitleReport } from "@/types/curator";
+import { CuratorReportStatusBadge } from "@/components/curator/curator-report-status-badge";
 
 function formatSurfaceLabel(surface?: string): string {
   switch (surface) {
@@ -448,6 +449,8 @@ export default function ReportDetailPage() {
                 )}
               </button>
             </div>
+
+            <CuratorReportStatusBadge status={report.status} size="sm" className="ml-1" />
           </div>
         </div>
 
@@ -1209,6 +1212,7 @@ export default function ReportDetailPage() {
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   Quyết định xử lý
                 </h2>
+                <CuratorReportStatusBadge status={report.status} size="sm" />
               </div>
 
               {/* Ô GHI CHÚ CHO HỌC VIÊN */}

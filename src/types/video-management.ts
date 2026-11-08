@@ -39,7 +39,7 @@ export interface ImportedVideo {
   sortOrder?: number;
 }
 
-export type VideoFilterTab = "all" | "processing" | "pending_review" | "approved" | "rejected" | "canceled" | "archived";
+export type VideoFilterTab = "all" | "processing" | "pending_review" | "approved" | "rejected" | "archived";
 
 export interface VideoManagementFilter {
   status: VideoFilterTab;

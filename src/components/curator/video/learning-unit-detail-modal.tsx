@@ -168,7 +168,7 @@ export function LearningUnitDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label="Chi tiết Đơn vị Học tập"
-      className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+      className="fixed inset-0 z-[99999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
     >
       {/* Full screen backdrop: tràn viền 100% viewport */}
       <div

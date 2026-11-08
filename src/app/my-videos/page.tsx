@@ -94,8 +94,6 @@ function mapLearnerVideoToImportedVideo(
     mappedStatus = "rejected";
   } else if (["processing", "encoding", "analyzing"].includes(statusLower)) {
     mappedStatus = "processing";
-  } else if (["canceled", "cancelled"].includes(statusLower)) {
-    mappedStatus = "canceled";
   } else {
     mappedStatus = "pending_review";
   }
@@ -290,9 +288,6 @@ export default function MyVideosPage() {
           return false;
         }
         if (statusFilter === "rejected" && (video.isSoftDeleted || video.status !== "rejected")) {
-          return false;
-        }
-        if (statusFilter === "canceled" && (video.status !== "canceled" && !video.isSoftDeleted)) {
           return false;
         }
         if (statusFilter === "archived" && !video.isSoftDeleted && video.status !== "archived") {
@@ -651,17 +646,6 @@ export default function MyVideosPage() {
           >
             <XCircle className="w-3.5 h-3.5" />
             <span>Bị từ chối ({stats.rejected})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("canceled")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${statusFilter === "canceled"
-              ? "bg-slate-700 text-white shadow-2xs shadow-slate-700/25"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750"
-              }`}
-          >
-            <XCircle className="w-3.5 h-3.5" />
-            <span>Đã hủy ({stats.canceled})</span>
           </button>
           {(stats.softDeleted || 0) > 0 && (
             <button

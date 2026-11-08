@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Network, X, Pin, Sparkles, Layers, Info, Check } from "lucide-react";
 import { SubtitleCue, Bunsetsu, Token, formatSecondsToTimestamp } from "./types";
 
@@ -105,8 +106,13 @@ export function BunsetsuInspectorModal({
   onClose,
   onOpenPinOov,
 }: BunsetsuInspectorModalProps) {
+  const [isMounted, setIsMounted] = useState(false);
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [selectedRel, setSelectedRel] = useState<string | null>(null);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Quyết định dữ liệu hiển thị (từ cue hoặc từ stepper props)
   const activeBunsetsus = explicitBunsetsuList || inspectorCue?.bunsetsuList || [];
@@ -119,6 +125,7 @@ export function BunsetsuInspectorModal({
 
   if (!isOpen && !inspectorCue) return null;
   if (!inspectorCue && activeBunsetsus.length === 0) return null;
+  if (!isMounted) return null;
 
   // ─── Chuẩn bị danh sách Token & Tính toán Head ID cho cây cú pháp ───
   const treeNodes = activeBunsetsus.map((bun, idx) => {
@@ -167,9 +174,22 @@ export function BunsetsuInspectorModal({
     new Set(treeNodes.map((n) => n.relation.toLowerCase()))
   );
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[99999] w-screen h-screen flex items-center justify-center p-3 sm:p-5 overflow-hidden"
+    >
+      {/* Full-screen backdrop tràn viền 100% viewport */}
+      <div
+        onClick={onClose}
+        className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+      />
+
+      <div
+        className="relative z-10 w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#121920]">
           <div className="space-y-0.5">
@@ -645,6 +665,7 @@ export function BunsetsuInspectorModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

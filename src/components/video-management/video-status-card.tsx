@@ -20,6 +20,7 @@ import {
   Archive,
 } from "lucide-react";
 import { ImportedVideo } from "@/types/video-management";
+import { LearnerVideoStatusBadge } from "./learner-video-status-badge";
 import { RichTextViewer } from "@/components/ui/rich-text-viewer";
 import { toSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,6 @@ export function VideoStatusCard({
   const isApproved = !isSoftDeleted && (video.status === "approved" || video.status === "completed");
   const isPendingReview = !isSoftDeleted && video.status === "pending_review";
   const isRejected = !isSoftDeleted && video.status === "rejected";
-  const isCanceled = !isSoftDeleted && video.status === "canceled";
   const isProcessing = !isSoftDeleted && video.status === "processing";
 
   return (
@@ -168,41 +168,12 @@ export function VideoStatusCard({
               </span>
             )}
 
-            {/* Status Pills */}
-            {isSoftDeleted && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 shadow-2xs">
-                <Archive className="w-3.5 h-3.5 text-slate-500" />
-                <span>Đã bị xóa bởi Curator</span>
-              </span>
-            )}
-
-            {isProcessing || isPendingReview ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8A33D]/15 text-[#9A5C05] dark:text-[#E8A33D] border border-[#E8A33D]/30 shadow-2xs">
-                <Loader2 className="w-3.5 h-3.5 text-[#E8A33D] animate-spin" />
-                <span>Đang tải video</span>
-              </span>
-            ) : null}
-
-            {isApproved && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#5B8267]/15 text-[#5B8267] dark:bg-[#5B8267]/20 dark:text-emerald-300 border border-[#5B8267]/30 shadow-2xs">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Đã duyệt</span>
-              </span>
-            )}
-
-            {isRejected && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 shadow-2xs">
-                <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                <span>Bị từ chối</span>
-              </span>
-            )}
-
-            {isCanceled && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>Đã hủy bởi người dùng</span>
-              </span>
-            )}
+            {/* Status Pill chuẩn Figma */}
+            <LearnerVideoStatusBadge
+              status={video.status}
+              isSoftDeleted={isSoftDeleted}
+              size="sm"
+            />
           </div>
 
           {/* Title */}
@@ -238,16 +209,6 @@ export function VideoStatusCard({
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
               <p className="leading-snug">
                 Video này đã bị ban biên tập (Curator) xóa mềm khỏi hệ thống. Nội dung tạm thời không khả dụng cho việc học tập.
-              </p>
-            </div>
-          )}
-
-          {/* Panel: Đã hủy bởi người dùng */}
-          {isCanceled && (
-            <div className="mt-2.5 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
-              <p className="leading-snug">
-                {video.cancelReason || "Tiến trình nạp video bị gián đoạn hoặc hủy bởi người dùng."}
               </p>
             </div>
           )}
@@ -365,30 +326,6 @@ export function VideoStatusCard({
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Gửi lại yêu cầu</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => onEdit?.(video)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Chỉnh sửa thông tin video"
-                >
-                  <Edit3 className="w-4 h-4" />
-                </button>
-              </>
-            )}
-
-            {/* Nếu đã hủy */}
-            {isCanceled && (
-              <>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => onRetry?.(video.id)}
-                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#2E90D9] hover:bg-[#257ab8] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer disabled:opacity-50"
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                  <span>Thử lại</span>
                 </button>
                 <button
                   type="button"
