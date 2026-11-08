@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -32,9 +33,9 @@ import {
 import {
   IngestionRequest,
   IngestionRequestStatus,
-  CopyrightStatus,
 } from "@/types/curator-requests";
 import { mapLearnerVideoToIngestionRequest } from "@/services/curator-requests-mapper";
+import { markVideoSoftDeleted } from "@/services/video-management-data";
 import { videoApi } from "@/api";
 import {
   LearnerVideoItem,
@@ -42,6 +43,7 @@ import {
   VideoStatus,
   VideoStatusName,
 } from "@/types/video-api";
+import { CuratorVideoStatusBadge } from "@/components/curator/curator-video-status-badge";
 
 // Helper for user initials avatar fallback
 function getInitials(name: string) {
@@ -116,10 +118,22 @@ export default function CuratorVideosPage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"all" | IngestionRequestStatus>("all");
-  const [copyrightFilter, setCopyrightFilter] = useState<"all" | CopyrightStatus>("all");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [rejectConfirmTarget, setRejectConfirmTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Quick Video Preview Modal
   const [previewVideo, setPreviewVideo] = useState<{
@@ -242,6 +256,10 @@ export default function CuratorVideosPage() {
         Archived: "Đã lưu trữ (Archived = 7)",
       };
 
+      if (targetStatus === "Archived") {
+        markVideoSoftDeleted(id);
+      }
+
       showToast(`✓ Đã chuyển trạng thái video 「${title}」 sang "${statusLabelsVi[targetStatus]}".`);
     } catch (err: any) {
       console.error(`Lỗi khi chuyển trạng thái sang ${targetStatus}:`, err?.response?.data || err);
@@ -281,23 +299,22 @@ export default function CuratorVideosPage() {
   };
   const handleQuickApprove = handleReviewStatus;
 
-  const handleDeleteVideo = async (id: string, title: string) => {
-    if (
-      !window.confirm(
-        `Bạn có chắc chắn muốn xóa vĩnh viễn video bản nháp「${title}」? Thao tác này không thể hoàn tác.`
-      )
-    ) {
-      return;
-    }
+  const handleDeleteVideo = (id: string, title: string) => {
+    // Kích hoạt toast xác nhận xóa
+    setDeleteConfirmTarget({ id, title });
+  };
 
+  const handleExecuteDelete = async (id: string, title: string) => {
     setActionLoadingId(id);
     try {
       await videoApi.deleteVideo(id);
+      markVideoSoftDeleted(id);
       setRequests((prev) => prev.filter((r) => r.id !== id));
       setPagination((prev) => ({
         ...prev,
         totalCount: Math.max(0, prev.totalCount - 1),
       }));
+      setDeleteConfirmTarget(null);
       showToast(`✓ Đã xóa video bản nháp 「${title}」 thành công.`);
     } catch (err: any) {
       console.error("Lỗi khi xóa video bản nháp:", err);
@@ -308,6 +325,7 @@ export default function CuratorVideosPage() {
           ...prev,
           totalCount: Math.max(0, prev.totalCount - 1),
         }));
+        setDeleteConfirmTarget(null);
         showToast(`Video 「${title}」 đã được xóa khỏi hệ thống.`);
       } else {
         const data = err?.response?.data;
@@ -409,35 +427,225 @@ export default function CuratorVideosPage() {
     };
   }, [requests, pagination.totalCount]);
 
-  // Client-side filtering for UI tabs (status & copyright)
+  // Client-side filtering for UI tabs (status)
   const filteredRequests = useMemo(() => {
     return requests.filter((req) => {
       // Status
       if (statusFilter !== "all" && req.status !== statusFilter) return false;
-      // Copyright
-      if (copyrightFilter !== "all" && req.copyright.status !== copyrightFilter) return false;
       return true;
     });
-  }, [requests, statusFilter, copyrightFilter]);
+  }, [requests, statusFilter]);
 
   const hasActiveFilters =
-    statusFilter !== "all" || copyrightFilter !== "all" || searchQuery.trim() !== "";
+    statusFilter !== "all" || searchQuery.trim() !== "";
 
   const resetFilters = () => {
     setStatusFilter("all");
-    setCopyrightFilter("all");
     setSearchQuery("");
   };
 
   return (
     <div className="w-full space-y-6 text-slate-800 dark:text-slate-100 pb-12">
       {/* Toast Feedback */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-60 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl bg-[#5B8267] text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2">
-          <Check className="w-4 h-4 shrink-0" />
+      {toastMessage && !deleteConfirmTarget && !rejectConfirmTarget && (
+        <div
+          className={`fixed bottom-6 right-6 z-60 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 ${
+            toastMessage.startsWith("⚠️")
+              ? "bg-rose-600 text-white shadow-rose-600/20"
+              : "bg-[#5B8267] text-white shadow-[#5B8267]/20"
+          }`}
+        >
+          {toastMessage.startsWith("⚠️") ? (
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+          ) : (
+            <Check className="w-4 h-4 shrink-0" />
+          )}
           <span>{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            className="ml-2 hover:opacity-75 transition-opacity"
+            title="Đóng thông báo"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
+
+      {/* ── Modal Xác nhận xoá video bản nháp ── */}
+      {deleteConfirmTarget && isMounted && createPortal((() => {
+        const targetReq = requests.find((r) => r.id === deleteConfirmTarget.id);
+        const categoryLabel = targetReq?.videos?.[0]?.category || "Tuyển chọn";
+        const durationSeconds = targetReq?.videos?.reduce((acc, v) => acc + (v.durationSeconds || 0), 0) || 0;
+        const durationText = durationSeconds > 0 ? ` • ~${Math.round(durationSeconds / 60)} phút` : "";
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+          >
+            {/* Full-screen backdrop tràn viền 100% viewport */}
+            <div
+              onClick={() => {
+                if (actionLoadingId !== deleteConfirmTarget.id) {
+                  setDeleteConfirmTarget(null);
+                }
+              }}
+              className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+            />
+
+            <div
+              className="relative z-10 w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Xác nhận xoá bản nháp video?
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Thao tác này sẽ xoá video bản nháp khỏi hệ thống. Thao tác này không thể hoàn tác.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+                <div className="font-bold text-sm text-slate-900 dark:text-white line-clamp-2">
+                  {deleteConfirmTarget.title}
+                </div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  {categoryLabel}{durationText} • Bản nháp
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmTarget(null)}
+                  disabled={actionLoadingId === deleteConfirmTarget.id}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleExecuteDelete(
+                      deleteConfirmTarget.id,
+                      deleteConfirmTarget.title
+                    )
+                  }
+                  disabled={actionLoadingId === deleteConfirmTarget.id}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+                >
+                  {actionLoadingId === deleteConfirmTarget.id ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang xoá...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xác nhận xoá</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })(), document.body)}
+
+      {/* ── Modal Xác nhận từ chối video (Thay thế alert confirm) ── */}
+      {rejectConfirmTarget && isMounted && createPortal((() => {
+        const targetReq = requests.find((r) => r.id === rejectConfirmTarget.id);
+        const categoryLabel = targetReq?.videos?.[0]?.category || "Tuyển chọn";
+        const durationSeconds = targetReq?.videos?.reduce((acc, v) => acc + (v.durationSeconds || 0), 0) || 0;
+        const durationText = durationSeconds > 0 ? ` • ~${Math.round(durationSeconds / 60)} phút` : "";
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+          >
+            {/* Full-screen backdrop tràn viền 100% viewport */}
+            <div
+              onClick={() => {
+                if (actionLoadingId !== rejectConfirmTarget.id) {
+                  setRejectConfirmTarget(null);
+                }
+              }}
+              className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+            />
+
+            <div
+              className="relative z-10 w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                  <XCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Xác nhận từ chối video?
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Video này sẽ được chuyển sang trạng thái <strong>Bị từ chối</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+                <div className="font-bold text-sm text-slate-900 dark:text-white line-clamp-2">
+                  {rejectConfirmTarget.title}
+                </div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  {categoryLabel}{durationText}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectConfirmTarget(null)}
+                  disabled={actionLoadingId === rejectConfirmTarget.id}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const target = rejectConfirmTarget;
+                    setRejectConfirmTarget(null);
+                    await handleReviewStatus(target.id, target.title, "Rejected");
+                  }}
+                  disabled={actionLoadingId === rejectConfirmTarget.id}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+                >
+                  {actionLoadingId === rejectConfirmTarget.id ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang xử lý...</span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Xác nhận từ chối</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })(), document.body)}
 
       {/* ── Breadcrumb Navigation ── */}
       <nav
@@ -545,7 +753,7 @@ export default function CuratorVideosPage() {
                 <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Tìm theo mã nạp, tiêu đề video, email hoặc tên học viên..."
+                  placeholder="Tìm theo tiêu đề video, email hoặc tên người đăng..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267]"
@@ -558,26 +766,14 @@ export default function CuratorVideosPage() {
                 onChange={(e) => setStatusFilter(e.target.value as any)}
                 className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
               >
-                <option value="all">Tất cả trạng thái (All)</option>
-                <option value="draft">Bản nháp (Draft = 1)</option>
-                <option value="pending_review">Chờ duyệt (Pending = 2)</option>
-                <option value="rejected">Bị từ chối (Rejected = 3)</option>
-                <option value="engine_processing">Đang xử lý (Processing = 4)</option>
-                <option value="reviewing">Đang kiểm duyệt (Reviewing = 5)</option>
-                <option value="completed">Sẵn sàng (Ready = 6)</option>
-                <option value="archived">Đã lưu trữ (Archived = 7)</option>
-              </select>
-
-              {/* Copyright Filter */}
-              <select
-                value={copyrightFilter}
-                onChange={(e) => setCopyrightFilter(e.target.value as any)}
-                className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
-              >
-                <option value="all">Bản quyền: Tất cả</option>
-                <option value="passed">Bản quyền: Hợp lệ</option>
-                <option value="unverified">Bản quyền: Chưa duyệt</option>
-                <option value="flagged">Bản quyền: Vi phạm</option>
+                <option value="all">Tất cả trạng thái</option>
+                <option value="draft">Bản nháp</option>
+                <option value="pending_review">Chờ duyệt</option>
+                <option value="rejected">Bị từ chối</option>
+                <option value="engine_processing">Đang xử lý</option>
+                <option value="reviewing">Đang kiểm duyệt</option>
+                <option value="completed">Sẵn sàng</option>
+                <option value="archived">Đã lưu trữ</option>
               </select>
 
               {hasActiveFilters && (
@@ -641,15 +837,14 @@ export default function CuratorVideosPage() {
           ) : viewMode === "table" ? (
             /* ── Table View ── */
             <div className="bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-xs">
-              <table className="w-full min-w-[1020px] table-fixed text-left border-collapse text-xs">
+              <table className="w-full min-w-[920px] table-fixed text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e161e] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                    <th className="py-3.5 pl-5 pr-3 w-[28%]">Video</th>
-                    <th className="py-3.5 px-3 w-[18%]">Người nạp (Học viên)</th>
-                    <th className="py-3.5 px-3 w-[18%]">Nội dung &amp; Thể loại</th>
-                    <th className="py-3.5 px-3 w-[14%]">Thời lượng &amp; Dung lượng</th>
-                    <th className="py-3.5 px-3 w-[11%] text-center">Trạng thái</th>
-                    <th className="py-3.5 pl-3 pr-5 w-[11%] text-center">Thao tác</th>
+                    <th className="py-3.5 pl-5 pr-3 w-[36%]">Tên tựa đề</th>
+                    <th className="py-3.5 px-3 w-[22%]">Người đăng</th>
+                    <th className="py-3.5 px-3 w-[22%]">Nội dung &amp; Thể loại</th>
+                    <th className="py-3.5 px-3 w-[10%] text-center">Trạng thái</th>
+                    <th className="py-3.5 pl-3 pr-5 w-[10%] text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -781,61 +976,10 @@ export default function CuratorVideosPage() {
                           </div>
                         </td>
 
-                        {/* Thời lượng & Dung lượng */}
-                        <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                          <div className="flex flex-col text-xs text-slate-600 dark:text-slate-400 font-mono">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
-                              ~{totalMinutes} phút ({totalSeconds}s)
-                            </span>
-                            <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                              {totalSizeFormatted}
-                            </span>
-                          </div>
-                        </td>
-
                         {/* Trạng thái */}
                         <td className="py-3.5 px-3 align-middle whitespace-nowrap text-center">
                           <div className="flex items-center justify-center">
-                            {req.status === "draft" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-500/15 text-slate-600 dark:text-slate-400 border border-slate-400/30 w-[130px]">
-                                <Clock className="w-3.5 h-3.5 shrink-0" />
-                                <span>Bản nháp</span>
-                              </span>
-                            )}
-                            {req.status === "pending_review" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30 w-[130px]">
-                                <Clock className="w-3.5 h-3.5 shrink-0" />
-                                <span>Chờ kiểm định</span>
-                              </span>
-                            )}
-                            {req.status === "reviewing" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-400/30 w-[130px]">
-                                <span>Đang kiểm duyệt</span>
-                              </span>
-                            )}
-                            {req.status === "engine_processing" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30 w-[130px]">
-                                <span>Đang xử lý</span>
-                              </span>
-                            )}
-                            {req.status === "rejected" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30 w-[130px]">
-                                <XCircle className="w-3.5 h-3.5 shrink-0" />
-                                <span>Bị từ chối</span>
-                              </span>
-                            )}
-                            {req.status === "completed" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 w-[130px]">
-                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                <span>Sẵn sàng</span>
-                              </span>
-                            )}
-                            {req.status === "archived" && (
-                              <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-400/30 w-[130px]">
-                                <Archive className="w-3.5 h-3.5 shrink-0" />
-                                <span>Đã lưu trữ</span>
-                              </span>
-                            )}
+                            <CuratorVideoStatusBadge status={req.status} size="md" className="min-w-[126px] justify-center" />
                           </div>
                         </td>
 
@@ -886,7 +1030,7 @@ export default function CuratorVideosPage() {
                                   }
                                   disabled={actionLoadingId === req.id}
                                   className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98] transition-all shadow-xs disabled:opacity-60 cursor-pointer"
-                                  title="Phê duyệt sang Sẵn sàng (Ready = 6)"
+                                  title="Phê duyệt sang Sẵn sàng"
                                 >
                                   {actionLoadingId === req.id ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -945,21 +1089,29 @@ export default function CuratorVideosPage() {
                                     type="button"
                                     onClick={() => handleDeleteVideo(req.id, req.title)}
                                     disabled={actionLoadingId === req.id}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-transparent hover:border-rose-400/30 cursor-pointer"
+                                    className={`p-1.5 rounded-lg transition-colors border cursor-pointer ${
+                                      deleteConfirmTarget?.id === req.id
+                                        ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
+                                        : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border-transparent hover:border-rose-400/30"
+                                    }`}
                                     title="Xóa vĩnh viễn video bản nháp này"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    {actionLoadingId === req.id ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                                    ) : (
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    )}
                                   </button>
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      if (window.confirm(`Bạn có chắc chắn muốn từ chối video「${req.title}」?`)) {
-                                        handleReviewStatus(req.id, req.title, "Rejected");
-                                      }
-                                    }}
+                                    onClick={() => setRejectConfirmTarget({ id: req.id, title: req.title })}
                                     disabled={actionLoadingId === req.id}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-transparent hover:border-rose-400/30 cursor-pointer"
+                                    className={`p-1.5 rounded-lg transition-colors border cursor-pointer ${
+                                      rejectConfirmTarget?.id === req.id
+                                        ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
+                                        : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border-transparent hover:border-rose-400/30"
+                                    }`}
                                     title="Từ chối video này (Chuyển sang Bị từ chối)"
                                   >
                                     <XCircle className="w-3.5 h-3.5" />
@@ -1057,35 +1209,7 @@ export default function CuratorVideosPage() {
                         </div>
 
                         {/* Status badge (7 VideoStatus) */}
-                        {req.status === "completed" ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
-                            Sẵn sàng
-                          </span>
-                        ) : req.status === "reviewing" ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-400/30">
-                            Đang kiểm duyệt
-                          </span>
-                        ) : req.status === "engine_processing" ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30">
-                            Đang xử lý
-                          </span>
-                        ) : req.status === "rejected" ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-400/30">
-                            Bị từ chối
-                          </span>
-                        ) : req.status === "archived" ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border border-zinc-400/30">
-                            Đã lưu trữ
-                          </span>
-                        ) : req.status === "draft" ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-500/15 text-slate-700 dark:text-slate-400 border border-slate-400/30">
-                            Bản nháp
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-400/30">
-                            Chờ kiểm định
-                          </span>
-                        )}
+                        <CuratorVideoStatusBadge status={req.status} size="sm" />
                       </div>
                     </div>
 
@@ -1135,7 +1259,7 @@ export default function CuratorVideosPage() {
                             }
                             disabled={actionLoadingId === req.id}
                             className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-60 cursor-pointer"
-                            title="Phê duyệt sang Sẵn sàng (Ready = 6)"
+                            title="Phê duyệt sang Sẵn sàng"
                           >
                             {actionLoadingId === req.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1199,18 +1323,22 @@ export default function CuratorVideosPage() {
                               className="p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-slate-200 dark:border-slate-700 hover:border-rose-400/40 cursor-pointer"
                               title="Xóa vĩnh viễn video bản nháp này"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              {actionLoadingId === req.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin text-rose-500" />
+                              ) : (
+                                <Trash2 className="w-4 h-4" />
+                              )}
                             </button>
                           ) : (
                             <button
                               type="button"
-                              onClick={() => {
-                                if (window.confirm(`Bạn có chắc chắn muốn từ chối video「${req.title}」?`)) {
-                                  handleReviewStatus(req.id, req.title, "Rejected");
-                                }
-                              }}
+                              onClick={() => setRejectConfirmTarget({ id: req.id, title: req.title })}
                               disabled={actionLoadingId === req.id}
-                              className="p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-slate-200 dark:border-slate-700 hover:border-rose-400/40 cursor-pointer"
+                              className={`p-2 rounded-xl transition-colors border cursor-pointer ${
+                                rejectConfirmTarget?.id === req.id
+                                  ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-400/50"
+                                  : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border border-slate-200 dark:border-slate-700 hover:border-rose-400/40"
+                              }`}
                               title="Từ chối video này"
                             >
                               <XCircle className="w-4 h-4" />

@@ -2,7 +2,31 @@
 
 import React, { useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Upload,
+  Link as LinkIcon,
+  FileVideo,
+  Play,
+  Camera,
+  Tag,
+  Clock,
+  Layers,
+  Lock,
+  Check,
+  X,
+  AlertCircle,
+  Loader2,
+  Send,
+  ExternalLink,
+  RotateCcw,
+  Image as ImageIcon,
+  CheckCircle2,
+  ChevronDown,
+  ShieldCheck,
+  Film,
+} from "lucide-react";
 import { storageApi, videoApi, profileApi, getAccessToken, seriesApi } from "@/api";
 import { ContentCategoryItem } from "@/types/profile";
 import { CreateVideoRequest } from "@/types/video-api";
@@ -10,12 +34,6 @@ import { SeriesResponse } from "@/types/series";
 import { cn } from "@/lib/utils";
 import { toSlug, cleanInputSlug } from "@/lib/slug";
 import {
-  UploadHeader,
-  UploadStepper,
-  UploadStepOne,
-  UploadStepTwo,
-  UploadStepThree,
-  UploadVideoPreview,
   SOURCE_TYPES,
   FALLBACK_CATEGORIES,
   getCategoryColor,
@@ -87,17 +105,20 @@ function extractVideoDuration(file: File): Promise<string> {
   });
 }
 
-function UploadDetailsContent() {
+function UploadContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  // Kiểu tải lên: "upload" (tệp từ máy) hoặc "external" (liên kết ngoài)
+  const [sourceMode, setSourceMode] = useState<"upload" | "external">("upload");
+
   // Video file & S3 metadata
   const [videoKey, setVideoKey] = useState<string>("");
-  const [fileName, setFileName] = useState<string>("video.mp4");
+  const [fileName, setFileName] = useState<string>("");
   const [fileSize, setFileSize] = useState<number>(0);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   // Upload states
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [uploadedBytes, setUploadedBytes] = useState<number>(0);
@@ -121,7 +142,7 @@ function UploadDetailsContent() {
   const [duration, setDuration] = useState<string>("00:00:00");
   const [contentCategoryId, setContentCategoryId] = useState<string>("");
   const [seriesId, setSeriesId] = useState<string>("");
-  const [sortOrder, setSortOrder] = useState<number>(0);
+  const [sortOrder, setSortOrder] = useState<number>(1);
   const [sourceType, setSourceType] = useState<string>("UploadedByLearner");
   const [userRole, setUserRole] = useState<string>("");
   const [sourceUrl, setSourceUrl] = useState<string>("");
@@ -129,9 +150,6 @@ function UploadDetailsContent() {
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>("");
   const [selectedThumbnailFile, setSelectedThumbnailFile] = useState<File | null>(null);
   const [isUploadingThumbnail, setIsUploadingThumbnail] = useState<boolean>(false);
-
-  // Additional Learner features
-  const [enableAiSubtitles, setEnableAiSubtitles] = useState<boolean>(true);
 
   // Categories list from API
   const [categories, setCategories] = useState<ContentCategoryItem[]>([]);
@@ -149,15 +167,10 @@ function UploadDetailsContent() {
   // Video preview player states
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
   const [videoPlaybackError, setVideoPlaybackError] = useState<boolean>(false);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
-  const previewFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // Active wizard step: 1: Tải file lên, 2: Điền thông tin video, 3: Xác nhận & Gửi kiểm duyệt
-  const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
 
   // Dropdown categories & series
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState<boolean>(false);
@@ -170,7 +183,7 @@ function UploadDetailsContent() {
     return mySeries.find((s) => s.id === seriesId) || undefined;
   }, [mySeries, seriesId]);
 
-  // Thể loại đang được chọn & mã màu curator
+  // Thể loại đang được chọn & mã màu
   const selectedCategory = useMemo(() => {
     return categories.find((c) => c.id === contentCategoryId) || undefined;
   }, [categories, contentCategoryId]);
@@ -178,6 +191,9 @@ function UploadDetailsContent() {
   const selectedCategoryColor = useMemo(() => {
     return selectedCategory ? getCategoryColor(selectedCategory) : "#5B8267";
   }, [selectedCategory]);
+
+  // Trạng thái chỉ đọc (Read-only) khi đang tải lên hoặc xác nhận
+  const isReadOnly = isSubmitting || isUploading || isCompleted;
 
   // Click outside để đóng category dropdown & series dropdown
   useEffect(() => {
@@ -239,7 +255,7 @@ function UploadDetailsContent() {
     };
   }, []);
 
-  // Tải danh sách Series của tôi từ API để người học chọn nhanh
+  // Tải danh sách Series của tôi từ API
   useEffect(() => {
     let isMounted = true;
     const loadSeries = async () => {
@@ -266,7 +282,7 @@ function UploadDetailsContent() {
     };
   }, [searchParams]);
 
-  // Tải thông tin người dùng từ Profile API để lấy full name cố định và role
+  // Tải profile người dùng để lấy userSlug cố định
   useEffect(() => {
     let isMounted = true;
     const initialRole = getUserRoleFromToken();
@@ -295,27 +311,17 @@ function UploadDetailsContent() {
           setUserRole(detectedRole);
         }
       } catch (err) {
-        console.warn("Không thể tải thông tin người dùng cho slug/role:", err);
+        console.warn("Không thể tải thông tin profile:", err);
       }
     };
+
     fetchUserProfile();
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Phân quyền Curator / Learner
-  const isCuratorOrAdmin = userRole.includes("curator") || userRole.includes("admin");
-  const availableSourceTypes = isCuratorOrAdmin
-    ? SOURCE_TYPES
-    : SOURCE_TYPES.filter((st) => st.value !== "Curated");
-
-  useEffect(() => {
-    if (!isCuratorOrAdmin && sourceType === "Curated") {
-      setSourceType("UploadedByLearner");
-    }
-  }, [isCuratorOrAdmin, sourceType]);
-
+  // Cleanup abort controller khi rời trang
   useEffect(() => {
     return () => {
       if (abortControllerRef.current) {
@@ -324,7 +330,7 @@ function UploadDetailsContent() {
     };
   }, []);
 
-  // Xử lý query params
+  // Xử lý query params nếu có videoKey sẵn
   useEffect(() => {
     const qKey = searchParams.get("key");
     const qName = searchParams.get("name");
@@ -339,25 +345,6 @@ function UploadDetailsContent() {
         setVideoSlug(toSlug(cleanName));
       }
       if (qSize) setFileSize(parseInt(qSize, 10) || 0);
-      setActiveStep(2);
-    } else {
-      setVideoKey("");
-      setFileName("");
-      setFileSize(0);
-      setTitle("");
-      setVideoSlug("");
-      setDescription("");
-      setDuration("00:00");
-      setThumbnailKey("");
-      setThumbnailPreviewUrl("");
-      setSelectedFile(null);
-      setIsUploading(false);
-      setIsCompleted(false);
-      setUploadError(null);
-      if (typeof window !== "undefined") {
-        sessionStorage.removeItem("rakushu_uploaded_video");
-      }
-      setActiveStep(1);
     }
   }, [searchParams]);
 
@@ -378,7 +365,6 @@ function UploadDetailsContent() {
       const url = URL.createObjectURL(selectedFile);
       setVideoPreviewUrl(url);
       setVideoPlaybackError(false);
-      setIsPlaying(false);
       return () => {
         URL.revokeObjectURL(url);
       };
@@ -387,6 +373,7 @@ function UploadDetailsContent() {
     }
   }, [selectedFile]);
 
+  // Chụp khung hình video làm thumbnail
   const handleCaptureFrame = () => {
     if (!videoPlayerRef.current) return;
     const video = videoPlayerRef.current;
@@ -422,7 +409,7 @@ function UploadDetailsContent() {
       setFileName(file.name);
       setFileSize(0);
       setVideoKey("");
-      setUploadError("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Không thể gửi file lên!");
+      setUploadError("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte.");
       return;
     }
 
@@ -433,9 +420,13 @@ function UploadDetailsContent() {
     setUploadError(null);
     setIsCompleted(false);
 
-    const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
-    setTitle(cleanTitle);
-    setVideoSlug(toSlug(cleanTitle));
+    if (!title) {
+      const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+      setTitle(cleanTitle);
+      if (!isSlugEditedManually) {
+        setVideoSlug(toSlug(cleanTitle));
+      }
+    }
 
     extractVideoDuration(file).then((dur) => {
       if (dur && dur !== "00:00:00" && dur !== "00:00") {
@@ -443,10 +434,8 @@ function UploadDetailsContent() {
       }
     });
 
-    showToast("Đã chọn video! Đang chuyển sang bước điền thông tin...");
-    setTimeout(() => {
-      setActiveStep(2);
-    }, 400);
+    setFormFieldErrors((prev) => ({ ...prev, video: "" }));
+    showToast("Đã chọn video bài học!");
   };
 
   const performUploadThumbnailFile = async (file: File): Promise<string> => {
@@ -466,7 +455,7 @@ function UploadDetailsContent() {
 
   const performUploadVideoFile = async (file: File): Promise<string> => {
     if (!file || !file.size || file.size <= 0) {
-      throw new Error("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Không thể gửi file lên!");
+      throw new Error("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte.");
     }
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -477,7 +466,7 @@ function UploadDetailsContent() {
     setUploadProgress(0);
     setUploadedBytes(0);
     setTotalBytes(file.size);
-    setStatusText("Đang xin URL tải lên và khởi tạo phiên tải (Multipart)...");
+    setStatusText("Đang khởi tạo phiên tải (Multipart)...");
 
     const result = await storageApi.smartUploadFile(file, {
       concurrency: 4,
@@ -488,7 +477,7 @@ function UploadDetailsContent() {
         setTotalBytes(total);
         setStatusText(
           percent === 100
-            ? "Đang hoàn tất ghép các phần trên máy chủ (Complete Multipart)..."
+            ? "Đang hoàn tất ghép tệp trên máy chủ..."
             : `Đang tải video lên S3 (${percent}%)...`
         );
       },
@@ -496,19 +485,6 @@ function UploadDetailsContent() {
 
     setStatusText("Tải tệp video lên S3 thành công!");
     setVideoKey(result.key);
-
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem(
-        "rakushu_uploaded_video",
-        JSON.stringify({
-          key: result.key,
-          name: file.name,
-          size: file.size,
-          type: file.type || "video/mp4",
-        })
-      );
-    }
-
     return result.key;
   };
 
@@ -525,10 +501,6 @@ function UploadDetailsContent() {
     if (file) {
       if (!file.type.startsWith("image/")) {
         setUploadError("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP).");
-        return;
-      }
-      if (!file.size || file.size <= 0) {
-        setUploadError("Tệp ảnh bìa bị lỗi hoặc có dung lượng bằng 0 byte.");
         return;
       }
       setSelectedThumbnailFile(file);
@@ -576,44 +548,34 @@ function UploadDetailsContent() {
     showToast("Đã hủy quá trình tải lên video.");
   };
 
-  const handleRetryUpload = () => {
-    if (activeStep === 3) {
-      if (!selectedFile || !selectedFile.size || selectedFile.size <= 0) {
-        setUploadError("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Vui lòng chọn tệp video khác.");
-        setActiveStep(1);
-        return;
-      }
-      handleSubmitVideo();
-    } else {
-      setUploadError(null);
-      setSubmitError(null);
-      setSelectedFile(null);
-      setFileName("");
-      setFileSize(0);
-      setVideoKey("");
-      setActiveStep(1);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-        fileInputRef.current.click();
-      }
-    }
-  };
-
   const validateForm = (): {
     isValid: boolean;
     firstError: string;
-    errors: string[];
     fieldErrors: Record<string, string>;
   } => {
     const errs: string[] = [];
     const fieldErrors: Record<string, string> = {};
 
-    if (!selectedFile && !videoKey) {
-      errs.push("Chưa có tệp video. Vui lòng quay lại bước 1 để chọn video.");
-      fieldErrors.video = "Vui lòng chọn tệp video.";
-    } else if (selectedFile && (!selectedFile.size || selectedFile.size <= 0)) {
-      errs.push("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Không thể gửi file lên!");
-      fieldErrors.video = "Tệp video bị lỗi hoặc có dung lượng bằng 0 byte.";
+    if (sourceMode === "upload") {
+      if (!selectedFile && !videoKey) {
+        errs.push("Vui lòng chọn hoặc kéo thả tệp video từ máy.");
+        fieldErrors.video = "Vui lòng chọn tệp video.";
+      } else if (selectedFile && (!selectedFile.size || selectedFile.size <= 0)) {
+        errs.push("Tệp video bị lỗi hoặc có dung lượng 0 byte.");
+        fieldErrors.video = "Tệp video không hợp lệ.";
+      }
+    } else {
+      if (!sourceUrl || !sourceUrl.trim()) {
+        errs.push("Vui lòng nhập đường dẫn URL của video.");
+        fieldErrors.sourceUrl = "Vui lòng dán liên kết URL của video.";
+      } else {
+        try {
+          new URL(sourceUrl.trim());
+        } catch {
+          errs.push("Đường dẫn URL không đúng định dạng hợp lệ.");
+          fieldErrors.sourceUrl = "Định dạng URL không hợp lệ.";
+        }
+      }
     }
 
     if (!title || !title.trim()) {
@@ -629,60 +591,34 @@ function UploadDetailsContent() {
 
     const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
     if (!currentVideoSlug) {
-      errs.push("Đường dẫn slug (URL identifier) không được để trống.");
+      errs.push("Đường dẫn slug không được để trống.");
       fieldErrors.slug = "Đường dẫn slug là bắt buộc.";
     } else if (!/^[a-z0-9-]+$/.test(currentVideoSlug)) {
       errs.push("Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).");
-      fieldErrors.slug = "Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).";
+      fieldErrors.slug = "Chỉ dùng chữ thường, số và dấu gạch nối (-).";
     }
 
     if (!contentCategoryId || !contentCategoryId.trim()) {
       errs.push("Vui lòng chọn thể loại nội dung cho video.");
-      fieldErrors.category = "Vui lòng chọn thể loại nội dung cho video bài học.";
+      fieldErrors.category = "Vui lòng chọn thể loại nội dung.";
     }
 
     if (!thumbnailKey && !selectedThumbnailFile) {
-      errs.push("Vui lòng tải lên ảnh bìa (Thumbnail) hoặc dùng nút 'Lấy ảnh bìa' trên video xem trước.");
-      fieldErrors.thumbnail = "Ảnh bìa là bắt buộc. Vui lòng tải lên ảnh từ máy hoặc nhấn nút 'Lấy ảnh bìa' trên video xem trước.";
-    }
-
-    if (sourceUrl && sourceUrl.trim()) {
-      try {
-        new URL(sourceUrl.trim());
-      } catch {
-        errs.push("Đường dẫn nguồn không đúng định dạng URL hợp lệ.");
-        fieldErrors.sourceUrl = "Đường dẫn nguồn không đúng định dạng URL.";
-      }
+      errs.push("Vui lòng tải ảnh bìa hoặc bấm 'Lấy ảnh bìa' trên video xem trước.");
+      fieldErrors.thumbnail = "Ảnh bìa là bắt buộc.";
     }
 
     const sortNum = Number(sortOrder);
     if (isNaN(sortNum) || sortNum <= 0 || !Number.isInteger(sortNum)) {
-      errs.push("Thứ tự sắp xếp (Sort Order) phải là số nguyên lớn hơn 0 (bắt đầu từ số 1 trở lên). Không được để số 0.");
-      fieldErrors.sortOrder = "Thứ tự sắp xếp phải lớn hơn 0 (từ 1 trở lên). Không được để số 0.";
+      errs.push("Thứ tự sắp xếp phải là số nguyên lớn hơn 0 (bắt đầu từ 1 trở lên).");
+      fieldErrors.sortOrder = "Thứ tự phải lớn hơn 0 (từ 1 trở lên).";
     }
 
     return {
       isValid: errs.length === 0,
-      errors: errs,
       fieldErrors,
       firstError: errs[0] || "",
     };
-  };
-
-  const handleProceedToStep3 = () => {
-    const check = validateForm();
-    if (!check.isValid) {
-      setFormFieldErrors(check.fieldErrors);
-      if (check.fieldErrors.video) {
-        setUploadError(check.fieldErrors.video);
-        setActiveStep(1);
-      } else if (typeof window !== "undefined") {
-        window.scrollTo({ top: 120, behavior: "smooth" });
-      }
-      return;
-    }
-    setFormFieldErrors({});
-    setActiveStep(3);
   };
 
   const handleSubmitVideo = async () => {
@@ -690,22 +626,9 @@ function UploadDetailsContent() {
     if (!check.isValid) {
       setFormFieldErrors(check.fieldErrors);
       setSubmitError(check.firstError);
-      if (check.fieldErrors.video) {
-        setUploadError(check.fieldErrors.video);
-        setActiveStep(1);
-      } else {
-        setActiveStep(2);
-        if (typeof window !== "undefined") {
-          window.scrollTo({ top: 120, behavior: "smooth" });
-        }
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
-      return;
-    }
-
-    if (selectedFile && (!selectedFile.size || selectedFile.size <= 0)) {
-      setUploadError("Tệp video bị lỗi hoặc có dung lượng bằng 0 byte. Không thể gửi file lên!");
-      setSubmitError("Tệp video bị lỗi (dung lượng 0 byte). Không thể gửi file lên!");
-      setActiveStep(1);
       return;
     }
 
@@ -718,22 +641,24 @@ function UploadDetailsContent() {
     let activeThumbnailKey = thumbnailKey;
 
     try {
+      // 1. Upload thumbnail lên S3 nếu có file ảnh mới
       if (selectedThumbnailFile && !activeThumbnailKey) {
         setStatusText("Đang tải ảnh bìa lên S3...");
         activeThumbnailKey = await performUploadThumbnailFile(selectedThumbnailFile);
       }
 
-      if (!activeVideoKey && selectedFile) {
+      // 2. Upload video lên S3 nếu là tệp máy tính và chưa upload
+      if (sourceMode === "upload" && !activeVideoKey && selectedFile) {
         activeVideoKey = await performUploadVideoFile(selectedFile);
       }
 
-      if (!activeVideoKey) {
+      if (sourceMode === "upload" && !activeVideoKey) {
         throw new Error("Không lấy được khóa lưu trữ (storage key) của video sau khi tải lên.");
       }
 
       setStatusText("Đang tạo video bài học và gửi kiểm duyệt...");
       const formattedDuration = formatToTimeSpan(duration);
-      const finalThumbnailKey = (activeThumbnailKey && activeThumbnailKey.trim()) || activeVideoKey;
+      const finalThumbnailKey = (activeThumbnailKey && activeThumbnailKey.trim()) || activeVideoKey || "";
       const cleanDescription = description.trim() || title.trim();
       const currentVideoSlug = (videoSlug.trim() || toSlug(title)).toLowerCase();
       const currentUserSlug = (userSlug || toSlug(userFullName) || "user").toLowerCase();
@@ -745,21 +670,7 @@ function UploadDetailsContent() {
         ? contentCategoryId.trim()
         : (contentCategoryId.trim() || (categories.length > 0 ? categories[0].id : FALLBACK_CATEGORIES[0].id));
 
-      let finalSourceType = sourceType;
-      if (!isCuratorOrAdmin && finalSourceType === "Curated") {
-        finalSourceType = "UploadedByLearner";
-      } else if (sourceType === "Upload" || sourceType === "upload" || !sourceType) {
-        finalSourceType = "UploadedByLearner";
-      } else if (
-        sourceType === "YouTube" ||
-        sourceType === "NHK" ||
-        sourceType === "Podcast" ||
-        sourceType === "Other" ||
-        sourceType === "External" ||
-        sourceType === "url"
-      ) {
-        finalSourceType = "ImportedFromExternal";
-      }
+      const finalSourceType = sourceMode === "upload" ? "UploadedByLearner" : "ImportedFromExternal";
 
       const payload: CreateVideoRequest = {
         title: title.trim(),
@@ -768,25 +679,22 @@ function UploadDetailsContent() {
         duration: formattedDuration,
         contentCategoryId: finalCategoryId,
         seriesId: validSeriesId,
-        sortOrder: Number(sortOrder) || 0,
+        sortOrder: Number(sortOrder) || 1,
         sourceType: finalSourceType,
-        sourceUrl: sourceUrl.trim() || undefined,
-        storageKeyOfVideo: activeVideoKey,
-        storageKeyOfThumbnail: finalThumbnailKey,
+        sourceUrl: sourceMode === "external" ? sourceUrl.trim() : undefined,
+        storageKeyOfVideo: activeVideoKey || undefined,
+        storageKeyOfThumbnail: finalThumbnailKey || undefined,
       };
 
       await videoApi.createVideo(payload);
 
       setIsCompleted(true);
       setStatusText("Hoàn tất đăng tải video!");
-      showToast("🎉 Đăng tải và gửi video kiểm duyệt thành công!");
+      showToast("🎉 Đã gửi video bài học thành công!");
 
-      if (typeof window !== "undefined") {
-        sessionStorage.removeItem("rakushu_uploaded_video");
-      }
       setTimeout(() => {
         router.push("/my-videos");
-      }, 1200);
+      }, 1000);
     } catch (err: any) {
       setIsCompleted(false);
 
@@ -805,18 +713,8 @@ function UploadDetailsContent() {
     }
   };
 
-  const handleCopySlug = () => {
-    const fullSlug = `${userSlug || toSlug(userFullName) || "user"}/${videoSlug || toSlug(title)}`;
-    navigator.clipboard.writeText(fullSlug);
-    showToast("Đã sao chép đường dẫn bài học!");
-  };
-
-  const handleSaveDraft = () => {
-    showToast("Đã lưu bản nháp thông tin video vào bộ nhớ tạm!");
-  };
-
   return (
-    <div className={cn("min-h-screen bg-[#f8fafc] text-slate-900 font-sans flex flex-col", activeStep > 1 && "pb-16")}>
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b131a] text-slate-900 dark:text-slate-100 font-sans pb-16">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
@@ -825,7 +723,7 @@ function UploadDetailsContent() {
         </div>
       )}
 
-      {/* Hidden file input for Step 1 */}
+      {/* Hidden file inputs */}
       <input
         ref={fileInputRef}
         type="file"
@@ -833,206 +731,882 @@ function UploadDetailsContent() {
         className="hidden"
         onChange={handleFileChange}
       />
-
-      {/* 1. Header component */}
-      <UploadHeader
-        title={title}
-        fileName={fileName}
-        fileSize={fileSize}
-        onBack={() => router.push("/my-videos")}
+      <input
+        ref={thumbnailInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleThumbnailChange}
       />
 
-      {/* 2. Stepper component */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-8 lg:px-10 shrink-0">
-        <UploadStepper
-          activeStep={activeStep}
-          selectedFile={selectedFile}
-          videoKey={videoKey}
-          onSelectStep={(st) => {
-            if (st === 3) {
-              handleProceedToStep3();
-            } else {
-              setActiveStep(st);
-            }
-          }}
-        />
-      </div>
+      {/* ── 1. Top Bar Header ── */}
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              href="/my-videos"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+              title="Quay lại Danh sách Video"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Link>
 
-      {/* 3. Main content area */}
-      <main
-        className={cn(
-          "w-full px-4 sm:px-8 lg:px-10 flex-1 flex flex-col",
-          activeStep === 1 ? "py-4 sm:py-6 justify-center" : "pt-6 pb-16"
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate tracking-tight">
+                {title || (fileName ? `Tệp: ${fileName}` : "Nhập video bài học mới")}
+              </h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Chọn nguồn nạp, hoàn thiện thông tin bài học và xác nhận gửi kiểm định trực tiếp.
+              </p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* ── 2. Unified Compact Form Content ── */}
+      <main className="w-full px-4 sm:px-6 lg:px-8 pt-6">
+        {/* Banner Lỗi Submit (nếu có) */}
+        {submitError && (
+          <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+            <div className="space-y-0.5 flex-1">
+              <strong className="font-bold">Chưa thể gửi video kiểm duyệt:</strong>
+              <p>{submitError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubmitError(null)}
+              className="text-rose-500 hover:text-rose-700"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         )}
-      >
-        {activeStep === 1 ? (
-          <UploadStepOne
-            selectedFile={selectedFile}
-            fileName={fileName}
-            fileSize={fileSize}
-            isUploading={isUploading}
-            uploadProgress={uploadProgress}
-            uploadedBytes={uploadedBytes}
-            totalBytes={totalBytes}
-            statusText={statusText}
-            uploadError={uploadError}
-            isDragging={isDragging}
-            isCompleted={isCompleted}
-            fileInputRef={fileInputRef}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onSelectFileInput={() => fileInputRef.current?.click()}
-            onProceedToStepTwo={() => setActiveStep(2)}
-            onRetryUpload={handleRetryUpload}
-            onResetFile={() => {
-              setUploadError(null);
-              setSubmitError(null);
-              setSelectedFile(null);
-              setFileName("");
-              setFileSize(0);
-              setVideoKey("");
-              if (fileInputRef.current) {
-                fileInputRef.current.value = "";
-                fileInputRef.current.click();
-              }
-            }}
-            onCancelUpload={handleCancelUpload}
-          />
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 xl:gap-10 items-start">
-            {/* Cột trái: Form bước 2 hoặc xác nhận bước 3 */}
-            <div className="w-full space-y-6">
-              {activeStep === 2 ? (
-                <UploadStepTwo
-                  title={title}
-                  onTitleChange={handleTitleChange}
-                  videoSlug={videoSlug}
-                  onSlugChange={(val) => {
-                    setIsSlugEditedManually(true);
-                    setVideoSlug(cleanInputSlug(val));
-                    setFormFieldErrors((prev) => ({ ...prev, slug: "" }));
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* ── CỘT TRÁI: Nhập liệu thông tin video ── */}
+          <fieldset
+            disabled={isReadOnly}
+            className={cn(
+              "lg:col-span-7 xl:col-span-8 space-y-5 transition-all border-0 p-0 m-0 min-w-0",
+              isReadOnly && "pointer-events-none opacity-85 select-none"
+            )}
+          >
+            {/* 1. Chọn kiểu tải lên (Upload Method) */}
+            <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <Film className="w-4 h-4 text-[#5B8267]" />
+                  <span>Kiểu tải lên video</span>
+                  <span className="text-rose-500 font-extrabold">*</span>
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  {sourceMode === "upload" ? "Tải tệp từ thiết bị" : "Nhập đường dẫn trực tuyến"}
+                </span>
+              </div>
+
+              {/* Segmented control: Tải tệp vs Liên kết ngoài */}
+              <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl gap-1">
+                <button
+                  type="button"
+                  disabled={isReadOnly}
+                  onClick={() => {
+                    if (isReadOnly) return;
+                    setSourceMode("upload");
+                    setSourceType("UploadedByLearner");
                   }}
-                  onAutoGenerateSlug={() => {
-                    setIsSlugEditedManually(false);
-                    setVideoSlug(toSlug(title));
-                    setFormFieldErrors((prev) => ({ ...prev, slug: "" }));
+                  className={cn(
+                    "flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed",
+                    sourceMode === "upload"
+                      ? "bg-white dark:bg-[#1c2630] text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  )}
+                >
+                  <FileVideo className="w-4 h-4 text-[#5B8267]" />
+                  <span>Tệp từ máy tính</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isReadOnly}
+                  onClick={() => {
+                    if (isReadOnly) return;
+                    setSourceMode("external");
+                    setSourceType("ImportedFromExternal");
                   }}
-                  userSlug={userSlug}
-                  description={description}
-                  onDescriptionChange={setDescription}
-                  contentCategoryId={contentCategoryId}
-                  onCategoryChange={(id) => {
-                    setContentCategoryId(id);
-                    setFormFieldErrors((prev) => ({ ...prev, category: "" }));
-                  }}
-                  selectedCategory={selectedCategory}
-                  selectedCategoryColor={selectedCategoryColor}
-                  categories={categories}
-                  isLoadingCategories={isLoadingCategories}
-                  isCategoryDropdownOpen={isCategoryDropdownOpen}
-                  setIsCategoryDropdownOpen={setIsCategoryDropdownOpen}
-                  categoryDropdownRef={categoryDropdownRef}
-                  duration={duration}
-                  thumbnailKey={thumbnailKey}
-                  thumbnailPreviewUrl={thumbnailPreviewUrl}
-                  selectedThumbnailFile={selectedThumbnailFile}
-                  isUploadingThumbnail={isUploadingThumbnail}
-                  thumbnailInputRef={thumbnailInputRef}
-                  onThumbnailChange={handleThumbnailChange}
-                  onRemoveThumbnail={() => {
-                    setThumbnailKey("");
-                    setSelectedThumbnailFile(null);
-                    setThumbnailPreviewUrl("");
-                    setFormFieldErrors((prev) => ({
-                      ...prev,
-                      thumbnail: "Ảnh bìa là bắt buộc. Vui lòng chọn ảnh từ máy hoặc nhấn 'Lấy ảnh bìa' trên video.",
-                    }));
-                  }}
-                  sourceType={sourceType}
-                  onSourceTypeChange={setSourceType}
-                  availableSourceTypes={availableSourceTypes}
-                  seriesId={seriesId}
-                  onSeriesChange={setSeriesId}
-                  selectedSeries={selectedSeries}
-                  mySeries={mySeries}
-                  isLoadingSeries={isLoadingSeries}
-                  isSeriesDropdownOpen={isSeriesDropdownOpen}
-                  setIsSeriesDropdownOpen={setIsSeriesDropdownOpen}
-                  seriesDropdownRef={seriesDropdownRef}
-                  sortOrder={sortOrder}
-                  onSortOrderChange={(val) => {
-                    setSortOrder(val);
-                    if (val > 0) {
-                      setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
-                    }
-                  }}
-                  enableAiSubtitles={enableAiSubtitles}
-                  onToggleAiSubtitles={setEnableAiSubtitles}
-                  formFieldErrors={formFieldErrors}
-                  onBackToStepOne={() => setActiveStep(1)}
-                  onProceedToStepThree={handleProceedToStep3}
-                />
+                  className={cn(
+                    "flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed",
+                    sourceMode === "external"
+                      ? "bg-white dark:bg-[#1c2630] text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  )}
+                >
+                  <LinkIcon className="w-4 h-4 text-sky-500" />
+                  <span>Liên kết ngoài (URL)</span>
+                </button>
+              </div>
+
+              {/* Vùng chọn file hoặc nhập URL */}
+              {sourceMode === "upload" ? (
+                <div>
+                  {!selectedFile && !videoKey ? (
+                    <div
+                      onDragOver={isReadOnly ? undefined : handleDragOver}
+                      onDragLeave={isReadOnly ? undefined : handleDragLeave}
+                      onDrop={isReadOnly ? undefined : handleDrop}
+                      onClick={() => {
+                        if (!isReadOnly) fileInputRef.current?.click();
+                      }}
+                      className={cn(
+                        "rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center space-y-2",
+                        isReadOnly && "pointer-events-none opacity-60 cursor-not-allowed",
+                        formFieldErrors.video
+                          ? "border-rose-400 bg-rose-50/20"
+                          : isDragging
+                            ? "border-[#5B8267] bg-[#5B8267]/10 scale-[0.99]"
+                            : "border-slate-300 dark:border-slate-700 hover:border-[#5B8267] bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800/80"
+                      )}
+                    >
+                      <div className="w-10 h-10 rounded-full bg-[#5B8267]/15 flex items-center justify-center text-[#5B8267]">
+                        <Upload className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                          Kéo &amp; thả video vào đây, hoặc <span className="text-[#5B8267] underline">Chọn tệp từ máy</span>
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          Hỗ trợ MP4, MKV, MOV, WEBM (Tối đa 1GB)
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 flex items-center justify-center text-[#5B8267] shrink-0">
+                          <FileVideo className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {fileName || selectedFile?.name || "Video đã chọn"}
+                          </p>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                            {fileSize > 0 && <span>{formatBytes(fileSize)}</span>}
+                            <span>•</span>
+                            <span>{duration || "00:00:00"}</span>
+                            <span>•</span>
+                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Đã sẵn sàng</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() => {
+                            if (!isReadOnly) fileInputRef.current?.click();
+                          }}
+                          className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Đổi tệp
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() => {
+                            if (isReadOnly) return;
+                            setSelectedFile(null);
+                            setFileName("");
+                            setFileSize(0);
+                            setVideoKey("");
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          title="Gỡ video"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {formFieldErrors.video && (
+                    <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1 mt-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formFieldErrors.video}</span>
+                    </span>
+                  )}
+                </div>
               ) : (
-                <UploadStepThree
-                  title={title}
-                  duration={duration}
-                  description={description}
-                  selectedCategory={selectedCategory}
-                  selectedCategoryColor={selectedCategoryColor}
-                  selectedSeries={selectedSeries}
-                  sortOrder={sortOrder}
-                  sourceType={sourceType}
-                  availableSourceTypes={availableSourceTypes}
-                  fileName={fileName}
-                  fileSize={fileSize}
-                  videoKey={videoKey}
-                  thumbnailKey={thumbnailKey}
-                  selectedThumbnailFile={selectedThumbnailFile}
-                  thumbnailPreviewUrl={thumbnailPreviewUrl}
-                  enableAiSubtitles={enableAiSubtitles}
-                  userSlug={userSlug}
-                  userFullName={userFullName}
-                  videoSlug={videoSlug}
-                  submitError={submitError}
-                  isSubmitting={isSubmitting}
-                  uploadProgress={uploadProgress}
-                  uploadedBytes={uploadedBytes}
-                  totalBytes={totalBytes}
-                  statusText={statusText}
-                  onBackToStepTwo={() => setActiveStep(2)}
-                  onSubmit={handleSubmitVideo}
-                  onCancelUpload={handleCancelUpload}
-                  onCopySlug={handleCopySlug}
-                />
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <LinkIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="url"
+                      value={sourceUrl}
+                      disabled={isReadOnly}
+                      readOnly={isReadOnly}
+                      onChange={(e) => {
+                        setSourceUrl(e.target.value);
+                        setFormFieldErrors((prev) => ({ ...prev, sourceUrl: "" }));
+                      }}
+                      placeholder="Dán đường dẫn video (https://www.youtube.com/watch?v=... hoặc link video trực tiếp)"
+                      className={cn(
+                        "w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267] disabled:cursor-not-allowed disabled:opacity-75",
+                        formFieldErrors.sourceUrl
+                          ? "border-rose-400 ring-1 ring-rose-400/20"
+                          : "border-slate-200 dark:border-slate-700"
+                      )}
+                    />
+                  </div>
+                  {formFieldErrors.sourceUrl && (
+                    <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formFieldErrors.sourceUrl}</span>
+                    </span>
+                  )}
+                </div>
               )}
             </div>
 
-            {/* Cột phải: Video preview player */}
-            <UploadVideoPreview
-              videoPreviewUrl={videoPreviewUrl}
-              videoPlaybackError={videoPlaybackError}
-              setVideoPlaybackError={setVideoPlaybackError}
-              thumbnailPreviewUrl={thumbnailPreviewUrl}
-              thumbnailKey={thumbnailKey}
-              duration={duration}
-              fileName={fileName}
-              fileSize={fileSize}
-              title={title}
-              videoKey={videoKey}
-              isSubmitting={isSubmitting}
-              isUploading={isUploading}
-              uploadProgress={uploadProgress}
-              isCompleted={isCompleted}
-              submitError={submitError}
-              videoPlayerRef={videoPlayerRef}
-              previewFileInputRef={previewFileInputRef}
-              onCaptureFrame={handleCaptureFrame}
-              onSelectVideoFile={handleSelectVideoFile}
-              setIsPlaying={setIsPlaying}
-            />
+            {/* 2. Thông tin bài học (Video Info) */}
+            <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
+              {/* Tiêu đề video */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="font-bold text-slate-800 dark:text-slate-200">
+                    Tiêu đề video bài học <span className="text-rose-500 font-extrabold">*</span>
+                  </label>
+                  <span className="text-[11px] font-mono text-slate-400">
+                    {title.length}/150
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  maxLength={150}
+                  value={title}
+                  readOnly={isReadOnly}
+                  disabled={isReadOnly}
+                  onChange={(e) => handleTitleChange(e.target.value)}
+                  placeholder="Ví dụ: Đàm thoại tiếng Nhật đời sống hằng ngày - Bài 1"
+                  className={cn(
+                    "w-full px-3 py-2 text-xs sm:text-sm rounded-xl border bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267]",
+                    formFieldErrors.title
+                      ? "border-rose-400 ring-1 ring-rose-400/20"
+                      : "border-slate-200 dark:border-slate-700",
+                    isReadOnly && "opacity-75 cursor-not-allowed"
+                  )}
+                />
+                {formFieldErrors.title && (
+                  <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{formFieldErrors.title}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Đường dẫn Slug */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="font-semibold text-slate-700 dark:text-slate-300">
+                    Đường dẫn bài học (Slug)
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isReadOnly}
+                    onClick={() => {
+                      if (isReadOnly) return;
+                      setIsSlugEditedManually(false);
+                      setVideoSlug(toSlug(title));
+                      setFormFieldErrors((prev) => ({ ...prev, slug: "" }));
+                    }}
+                    className={cn(
+                      "text-[11px] text-[#5B8267] dark:text-[#7ba989] font-semibold hover:underline",
+                      isReadOnly && "opacity-50 cursor-not-allowed pointer-events-none"
+                    )}
+                  >
+                    Tự động tạo
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-[#0e161e] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                  <span className="text-slate-400 font-mono select-none whitespace-nowrap">
+                    rakushu.jp/video/
+                  </span>
+                  <span className="font-mono text-slate-500 bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 rounded select-none">
+                    {userSlug || "user"}
+                  </span>
+                  <span className="text-slate-400 font-mono select-none">/</span>
+                  <input
+                    type="text"
+                    value={videoSlug}
+                    readOnly={isReadOnly}
+                    disabled={isReadOnly}
+                    onChange={(e) => {
+                      if (isReadOnly) return;
+                      setIsSlugEditedManually(true);
+                      setVideoSlug(cleanInputSlug(e.target.value));
+                      setFormFieldErrors((prev) => ({ ...prev, slug: "" }));
+                    }}
+                    placeholder="ten-video-slug"
+                    className={cn(
+                      "flex-1 bg-transparent font-mono text-slate-800 dark:text-slate-200 focus:outline-none",
+                      isReadOnly && "cursor-not-allowed text-slate-500"
+                    )}
+                  />
+                </div>
+                {formFieldErrors.slug && (
+                  <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{formFieldErrors.slug}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* 2 Cột: Thể loại nội dung & Thời lượng */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                {/* Thể loại */}
+                <div className="sm:col-span-8 space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                      <Tag className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>Thể loại nội dung</span>
+                      <span className="text-rose-500 font-extrabold">*</span>
+                    </label>
+                    {isLoadingCategories && (
+                      <span className="text-[10px] text-slate-400 flex items-center gap-1 font-mono">
+                        <Loader2 className="w-3 h-3 animate-spin" /> Đang tải...
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="relative" ref={categoryDropdownRef}>
+                    <button
+                      type="button"
+                      disabled={isReadOnly}
+                      onClick={() => {
+                        if (!isReadOnly) setIsCategoryDropdownOpen((prev) => !prev);
+                      }}
+                      className={cn(
+                        "w-full rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none transition-all flex items-center justify-between gap-2 text-left border cursor-pointer",
+                        formFieldErrors.category
+                          ? "border-rose-400 bg-rose-50/20"
+                          : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200",
+                        isReadOnly && "opacity-75 cursor-not-allowed"
+                      )}
+                    >
+                      {selectedCategory ? (
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: selectedCategoryColor }}
+                          />
+                          <span className="truncate">{selectedCategory.name}</span>
+                          {selectedCategory.japaneseName && (
+                            <span className="text-[11px] text-slate-400 truncate">
+                              ({selectedCategory.japaneseName})
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">-- Chọn thể loại --</span>
+                      )}
+                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+
+                    {isCategoryDropdownOpen && (
+                      <div className="absolute top-full left-0 right-0 mt-1 z-40 bg-white dark:bg-[#151f28] rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 p-1.5 space-y-0.5 max-h-56 overflow-y-auto">
+                        {categories.map((c) => {
+                          const isSel = c.id === contentCategoryId;
+                          const color = getCategoryColor(c);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                setContentCategoryId(c.id);
+                                setIsCategoryDropdownOpen(false);
+                                setFormFieldErrors((prev) => ({ ...prev, category: "" }));
+                              }}
+                              className={cn(
+                                "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                                isSel
+                                  ? "bg-[#5B8267]/15 text-[#5B8267] font-bold"
+                                  : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                              )}
+                            >
+                              <div className="flex items-center gap-2 truncate">
+                                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                                <span className="truncate">{c.name}</span>
+                                {c.japaneseName && (
+                                  <span className="text-[10px] text-slate-400">({c.japaneseName})</span>
+                                )}
+                              </div>
+                              {isSel && <Check className="w-3.5 h-3.5 text-[#5B8267]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  {formFieldErrors.category && (
+                    <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formFieldErrors.category}</span>
+                    </span>
+                  )}
+                </div>
+
+                {/* Thời lượng */}
+                <div className="sm:col-span-4 space-y-1">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
+                    <span>Thời lượng</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={duration}
+                      readOnly={sourceMode === "upload" || isReadOnly}
+                      disabled={isReadOnly}
+                      onChange={(e) => setDuration(e.target.value)}
+                      placeholder="00:00:00"
+                      className={cn(
+                        "w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]",
+                        sourceMode === "upload" || isReadOnly
+                          ? "bg-slate-100 dark:bg-slate-800/80 cursor-not-allowed border-slate-200 dark:border-slate-700"
+                          : "bg-slate-50 dark:bg-[#0e161e] border-slate-200 dark:border-slate-700"
+                      )}
+                    />
+                    {sourceMode === "upload" && (
+                      <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* 2 Cột: Chuỗi bài học (Series) & Thứ tự (Sort Order) */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                {/* Series */}
+                <div className="sm:col-span-8 space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                      <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>Chuỗi bài (Series)</span>
+                    </label>
+                    <Link
+                      href="/my-series"
+                      target="_blank"
+                      className="text-[11px] text-[#5B8267] dark:text-[#7ba989] hover:underline font-semibold inline-flex items-center gap-0.5"
+                    >
+                      <span>Quản lý series</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </Link>
+                  </div>
+
+                  <div className="relative" ref={seriesDropdownRef}>
+                    <button
+                      type="button"
+                      disabled={isReadOnly}
+                      onClick={() => {
+                        if (!isReadOnly) setIsSeriesDropdownOpen((prev) => !prev);
+                      }}
+                      className={cn(
+                        "w-full rounded-xl px-3 py-2 text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2 text-left cursor-pointer",
+                        isReadOnly && "opacity-75 cursor-not-allowed"
+                      )}
+                    >
+                      {selectedSeries ? (
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Layers className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                          <span className="truncate">{selectedSeries.name}</span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">-- Video lẻ (Không thuộc chuỗi) --</span>
+                      )}
+                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+
+                    {isSeriesDropdownOpen && (
+                      <div className="absolute top-full left-0 right-0 mt-1 z-40 bg-white dark:bg-[#151f28] rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 p-1.5 space-y-0.5 max-h-56 overflow-y-auto">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSeriesId("");
+                            setIsSeriesDropdownOpen(false);
+                          }}
+                          className={cn(
+                            "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors cursor-pointer",
+                            !seriesId
+                              ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold"
+                              : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
+                          )}
+                        >
+                          <span>-- Video lẻ (Không thuộc chuỗi) --</span>
+                          {!seriesId && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        {mySeries.map((s) => {
+                          const isSel = s.id === seriesId;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                setSeriesId(s.id);
+                                setIsSeriesDropdownOpen(false);
+                              }}
+                              className={cn(
+                                "w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors cursor-pointer",
+                                isSel
+                                  ? "bg-[#5B8267]/15 text-[#5B8267] font-bold"
+                                  : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
+                              )}
+                            >
+                              <span className="truncate">{s.name}</span>
+                              {isSel && <Check className="w-3.5 h-3.5 text-[#5B8267]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Thứ tự */}
+                <div className="sm:col-span-4 space-y-1">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                    <span>Thứ tự bài</span>
+                    <span className="text-[10px] text-slate-400 font-mono">Bắt đầu từ 1</span>
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={sortOrder}
+                    readOnly={isReadOnly}
+                    disabled={isReadOnly}
+                    onChange={(e) => {
+                      if (isReadOnly) return;
+                      const val = parseInt(e.target.value, 10);
+                      setSortOrder(isNaN(val) ? 1 : Math.max(1, val));
+                      setFormFieldErrors((prev) => ({ ...prev, sortOrder: "" }));
+                    }}
+                    className={cn(
+                      "w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]",
+                      formFieldErrors.sortOrder
+                        ? "border-rose-400"
+                        : "border-slate-200 dark:border-slate-700",
+                      isReadOnly && "opacity-75 cursor-not-allowed"
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Mô tả video */}
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                  Mô tả video bài học
+                </label>
+                <textarea
+                  rows={3}
+                  value={description}
+                  readOnly={isReadOnly}
+                  disabled={isReadOnly}
+                  onChange={(e) => {
+                    if (isReadOnly) return;
+                    setDescription(e.target.value);
+                  }}
+                  placeholder="Giới thiệu nội dung trọng tâm, các mẫu câu hoặc từ vựng đáng chú ý..."
+                  className={cn(
+                    "w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#5B8267] resize-none leading-relaxed",
+                    isReadOnly && "opacity-75 cursor-not-allowed"
+                  )}
+                />
+              </div>
+            </div>
+
+            {/* 3. Ảnh bìa (Thumbnail) */}
+            <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-[#5B8267]" />
+                  <span>Ảnh bìa (Thumbnail)</span>
+                  <span className="text-rose-500 font-extrabold">*</span>
+                </span>
+                {(thumbnailKey || selectedThumbnailFile || thumbnailPreviewUrl) && !isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isReadOnly) return;
+                      setThumbnailKey("");
+                      setSelectedThumbnailFile(null);
+                      setThumbnailPreviewUrl("");
+                    }}
+                    className="text-[11px] text-rose-500 hover:text-rose-600 font-semibold flex items-center gap-1"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Gỡ ảnh</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                {/* Thumbnail Preview box */}
+                <div
+                  onClick={() => {
+                    if (!isReadOnly) thumbnailInputRef.current?.click();
+                  }}
+                  className={cn(
+                    "w-full sm:w-48 aspect-video rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden shrink-0 transition-all group relative",
+                    isReadOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer",
+                    thumbnailPreviewUrl
+                      ? "border-emerald-500/40 bg-black/5"
+                      : "border-slate-300 dark:border-slate-700 hover:border-[#5B8267] bg-slate-50 dark:bg-slate-800/40"
+                  )}
+                >
+                  {thumbnailPreviewUrl ? (
+                    <>
+                      <img
+                        src={thumbnailPreviewUrl}
+                        alt="Thumbnail preview"
+                        className="w-full h-full object-cover"
+                      />
+                      {!isReadOnly && (
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                          <span className="px-2 py-1 rounded bg-white text-[10px] font-bold text-slate-800 shadow">
+                            Đổi ảnh
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-center p-3">
+                      <ImageIcon className="w-6 h-6 text-slate-400 mx-auto mb-1 group-hover:text-[#5B8267] transition-colors" />
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+                        Chọn ảnh từ máy
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Helpful tips */}
+                <div className="text-xs space-y-1.5 flex-1">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isReadOnly}
+                      onClick={() => {
+                        if (!isReadOnly) thumbnailInputRef.current?.click();
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 font-semibold text-slate-700 dark:text-slate-200 text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Tải ảnh từ thiết bị
+                    </button>
+                    {videoPreviewUrl && (
+                      <button
+                        type="button"
+                        disabled={isReadOnly}
+                        onClick={() => {
+                          if (!isReadOnly) handleCaptureFrame();
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-[#5B8267]/40 bg-[#5B8267]/10 hover:bg-[#5B8267]/20 font-semibold text-[#5B8267] dark:text-[#7ba989] text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>Lấy từ video phát</span>
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Khuyến nghị tỉ lệ 16:9 (1280x720). Bạn cũng có thể mở video bên phải và bấm nút camera để chụp khung hình trực tiếp.
+                  </p>
+                  {formFieldErrors.thumbnail && (
+                    <span className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formFieldErrors.thumbnail}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </fieldset>
+
+          {/* ── CỘT PHẢI: Xem trước video & Khung xác nhận ── */}
+          <div className="lg:col-span-5 xl:col-span-4 sticky top-20 space-y-4">
+            {/* 1. Video Preview Player */}
+            <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-xs">
+              <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50 dark:bg-[#0e161e] border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <Play className="w-3.5 h-3.5 fill-[#5B8267] text-[#5B8267]" />
+                  <span>Xem trước video</span>
+                </div>
+                {videoPreviewUrl && !videoPlaybackError && (
+                  <button
+                    type="button"
+                    disabled={isReadOnly}
+                    onClick={() => {
+                      if (!isReadOnly) handleCaptureFrame();
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition-colors",
+                      isReadOnly ? "opacity-50 cursor-not-allowed pointer-events-none" : "cursor-pointer"
+                    )}
+                    title="Chụp khung hình hiện tại làm ảnh bìa"
+                  >
+                    <Camera className="w-3 h-3 text-[#5B8267]" />
+                    <span>Lấy ảnh bìa</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="aspect-video w-full bg-slate-950 relative flex items-center justify-center">
+                {videoPreviewUrl ? (
+                  videoPlaybackError ? (
+                    <div className="p-4 text-center text-xs text-slate-400 space-y-1">
+                      <AlertCircle className="w-6 h-6 text-amber-500 mx-auto" />
+                      <p>Không thể phát bản xem trước định dạng này.</p>
+                    </div>
+                  ) : (
+                    <video
+                      ref={videoPlayerRef}
+                      src={videoPreviewUrl}
+                      controls
+                      playsInline
+                      onError={() => setVideoPlaybackError(true)}
+                      className="w-full h-full object-contain"
+                    />
+                  )
+                ) : (
+                  <div className="p-6 text-center text-xs text-slate-500 space-y-2">
+                    <Film className="w-8 h-8 text-slate-600 mx-auto opacity-40" />
+                    <p className="font-medium text-slate-400">Chưa có video để xem trước</p>
+                    <p className="text-[11px] text-slate-500">
+                      Chọn tệp ở bên trái để xem video trực tiếp tại đây.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Khung Tóm tắt & Xác nhận (Summary & Action Card) */}
+            <div className="bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#5B8267]" />
+                  <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                    Tóm tắt nạp video
+                  </span>
+                </div>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                  Chờ kiểm định
+                </span>
+              </div>
+
+              {/* Thông tin tóm tắt */}
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <span>Nguồn tải:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {sourceMode === "upload" ? "Tệp tải lên máy tính" : "Liên kết trực tuyến"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <span>Thể loại:</span>
+                  {selectedCategory ? (
+                    <span
+                      className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shadow-2xs"
+                      style={{ backgroundColor: selectedCategoryColor }}
+                    >
+                      {selectedCategory.name}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 italic">Chưa chọn</span>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <span>Chuỗi bài:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[160px]">
+                    {selectedSeries?.name || "Video lẻ"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <span>Thời lượng:</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                    {duration}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <span>Người nạp:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {userFullName || userSlug || "Learner"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Progress bar khi đang upload */}
+              {isUploading && (
+                <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-[#5B8267] flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{statusText || "Đang tải video..."}</span>
+                    </span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">
+                      {uploadProgress}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                    <div
+                      className="h-full bg-[#5B8267] transition-all duration-200"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                  {totalBytes > 0 && (
+                    <div className="text-[10px] font-mono text-slate-400 text-right">
+                      {formatBytes(uploadedBytes)} / {formatBytes(totalBytes)}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Nút Submit chính */}
+              <div className="space-y-2 pt-2">
+                <button
+                  type="button"
+                  onClick={handleSubmitVideo}
+                  disabled={isSubmitting || isUploading}
+                  className="w-full py-3 px-4 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer active:scale-[0.99]"
+                >
+                  {isSubmitting || isUploading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{statusText || "Đang xử lý..."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Xác nhận &amp; Gửi kiểm duyệt</span>
+                    </>
+                  )}
+                </button>
+
+                {isUploading && (
+                  <button
+                    type="button"
+                    onClick={handleCancelUpload}
+                    className="w-full py-1.5 text-xs text-rose-500 hover:text-rose-600 font-semibold transition-colors"
+                  >
+                    Hủy tải lên
+                  </button>
+                )}
+
+                <p className="text-[11px] text-slate-400 text-center leading-relaxed pt-1">
+                  Video sẽ được đội ngũ Curator tiếp nhận và thẩm định chất lượng phụ đề trước khi hiển thị trong bài học.
+                </p>
+              </div>
+            </div>
           </div>
-        )}
+        </div>
       </main>
     </div>
   );
@@ -1042,12 +1616,12 @@ export default function UploadPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center text-slate-400 text-xs">
-          Đang tải trang chi tiết video...
+        <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b131a] flex items-center justify-center text-slate-400 text-xs">
+          Đang tải trang nạp video...
         </div>
       }
     >
-      <UploadDetailsContent />
+      <UploadContent />
     </Suspense>
   );
 }

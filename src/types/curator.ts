@@ -294,6 +294,7 @@ export interface CharacterSpeaker {
   japaneseName?: string; // vd: "うずまきナルト"
   avatarUrl?: string;
   badgeColor: string; // Mã màu nhận diện nhân vật (vd: "#E8A33D" cho Naruto, "#2E90D9" cho Sasuke)
+  themeColor?: string; // Mã màu sắc thương hiệu / chủ đạo của nhân vật
   gender?: "male" | "female" | "other";
   linesCount?: number; // Số câu thoại đã gán
 }

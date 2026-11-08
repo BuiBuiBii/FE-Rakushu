@@ -8,7 +8,6 @@ import { getAccessToken, profileApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
 import { ArrowRight, AlertTriangle, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { AiAssistantWidget } from "@/components/ai-assistant";
 import {
   UserRole,
   getStoredUserRole,
@@ -197,7 +196,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
           {children}
         </main>
-        <AiAssistantWidget />
         <ThemeToggle />
       </div>
     );
@@ -260,7 +258,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <AiAssistantWidget />
         <ThemeToggle />
       </div>
     );
@@ -277,7 +274,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <AiAssistantWidget />
         <ThemeToggle />
       </div>
     );
@@ -294,7 +290,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <AiAssistantWidget />
         <ThemeToggle />
       </div>
     );
@@ -312,7 +307,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </main>
       </div>
-      <AiAssistantWidget />
       <ThemeToggle />
     </div>
   );

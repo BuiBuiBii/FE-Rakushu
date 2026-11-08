@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Users, X, Edit3, Check, Trash2, UserPlus, Plus } from "lucide-react";
 import { CharacterSpeaker, PALETTE_COLORS } from "./types";
 
@@ -57,11 +58,20 @@ export function CharacterManagementModal({
   onChangeAddAvatarUrl,
   onAddNewCharacter,
 }: CharacterManagementModalProps) {
-  if (!isOpen) return null;
+  const [isMounted, setIsMounted] = useState(false);
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-6">
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isOpen || !isMounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in" onClick={onClose}>
+      <div 
+        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-6"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -70,7 +80,7 @@ export function CharacterManagementModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Quản lý &amp; Thiết lập Nhân vật Luyện nói (Imitation)
+                Quản lý &amp; Thiết lập Nhân vật Luyện nói
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Kịch bản phân vai đối thoại phục vụ người học luyện phát âm và phản xạ hội thoại
@@ -386,6 +396,7 @@ export function CharacterManagementModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

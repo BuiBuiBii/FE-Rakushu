@@ -21,6 +21,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { StudioVideo } from "./types";
+import { CuratorVideoStatusBadge } from "../curator-video-status-badge";
 
 interface VideoHeaderBannerProps {
   video: StudioVideo;
@@ -89,54 +90,9 @@ export function VideoHeaderBanner({
           <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px] sm:max-w-none shrink-0">
             {video.title}
           </span>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] shrink-0">
-            Kiểm định Video &amp; Phụ đề
-          </span>
 
-          {/* Badge trạng thái đưa ngay trên cùng hàng breadcrumb */}
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ml-1.5 ${
-              video.status === "approved"
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                : video.status === "reviewing"
-                  ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30"
-                  : video.status === "processing"
-                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30"
-                    : video.status === "rejected"
-                      ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
-                      : video.status === "archived"
-                        ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/30"
-                        : video.status === "draft"
-                          ? "bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/30"
-                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-            }`}
-          >
-            {video.status === "approved" ? (
-              <>
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Sẵn sàng</span>
-              </>
-            ) : video.status === "reviewing" ? (
-              <span>Đang kiểm duyệt (Review)</span>
-            ) : video.status === "processing" ? (
-              <>
-                <span className="w-2 h-2 rounded-full bg-sky-500" />
-                <span>Đang xử lý (Processing)</span>
-              </>
-            ) : video.status === "rejected" ? (
-              <span>Bị từ chối</span>
-            ) : video.status === "archived" ? (
-              <>
-                <Archive className="w-3.5 h-3.5" />
-                <span>Đã xóa mềm (Archived)</span>
-              </>
-            ) : video.status === "draft" ? (
-              <span>Bản nháp (Draft)</span>
-            ) : (
-              <span>Chờ xử lý (Pending)</span>
-            )}
-          </span>
+          {/* Badge trạng thái chuẩn Figma dạng capsule đưa ngay trên cùng hàng breadcrumb */}
+          <CuratorVideoStatusBadge status={video.status} className="ml-1.5" size="sm" />
         </nav>
 
         {/* Action Controls */}

@@ -39,6 +39,11 @@ rt {
   line-height: 2.2 !important;
 }
 
+.furigana-line[style*="color"] rt {
+  color: inherit !important;
+  opacity: 0.85;
+}
+
 /* Custom smooth scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

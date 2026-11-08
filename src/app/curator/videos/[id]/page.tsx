@@ -1027,24 +1027,17 @@ function CuratorStudioWorkspaceContent() {
   };
 
   const handleStartStepEdit = async (cue: SubtitleCue, seq: number) => {
-    if (video?.status === "processing") {
-
-    } if (video?.status === "archived") {
+    if (video?.status === "archived") {
       showToast("🔒 Video đã lưu trữ. Không thể chỉnh sửa câu thoại!");
-
+      return;
     }
     if (video?.status === "processing" && video?.isTranscriptReviewed) {
       showToast("🔒 Video đã được xác nhận kiểm định trong trạng thái Processing. Không thể chỉnh sửa câu thoại nữa!");
-
+      return;
     }
     setStepEditingCue(cue);
     setStepEditingCueIndex(seq);
     setActiveStudioTab("edit-stepper");
-    if (video?.status === "processing") {
-      showToast(`📝 Chuyển sang chỉnh sửa câu thoại tiếng Nhật cho phân đoạn #${seq} (Chế độ Processing - Bỏ qua phụ đề & nhân vật)!`);
-    } else {
-      showToast(`📝 Chuyển sang biên tập từng bước cho phân đoạn #${seq}!`);
-    }
 
     // Gắn API GET /api/videos/{videoId}/transcript/segments/{segmentId}
     if (cue.id && videoId) {
@@ -2144,8 +2137,29 @@ function CuratorStudioWorkspaceContent() {
   }, [cues, activeCue, currentTime]);
 
   const displaySpeaker = useMemo(() => {
-    if (!displayCue?.speakerId) return undefined;
-    return characters.find((c) => c.id === displayCue.speakerId);
+    if (!displayCue) return undefined;
+    if (displayCue.speakerId) {
+      const found = characters.find(
+        (c) => c.id === displayCue.speakerId || (c as any).speakerLabel === displayCue.speakerId
+      );
+      if (found) return found;
+    }
+    const rawSpk = displayCue.originalSegment?.transcriptSpeaker;
+    if (rawSpk && rawSpk.id) {
+      const found = characters.find((c) => c.id === rawSpk.id);
+      if (found) return found;
+    }
+    if (rawSpk && rawSpk.name && rawSpk.name !== "Chưa gán vai") {
+      return {
+        id: rawSpk.id || "raw-spk",
+        name: rawSpk.name,
+        japaneseName: rawSpk.japaneseName || undefined,
+        badgeColor: rawSpk.themeColor || "#5B8267",
+        avatarUrl: rawSpk.avatarKey || undefined,
+        gender: "male" as const,
+      };
+    }
+    return undefined;
   }, [characters, displayCue]);
 
   const [isGeneratingTranscript, setIsGeneratingTranscript] = useState(false);

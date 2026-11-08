@@ -14,7 +14,8 @@ import {
   getReportById,
   updateReportInStorage,
 } from "@/services/curator-reports-mock-data";
-import type { SubtitleReport, SubtitleReportStatus } from "@/types/curator";
+import type { SubtitleReport } from "@/types/curator";
+import { CuratorReportStatusBadge } from "@/components/curator/curator-report-status-badge";
 
 function formatSurfaceLabel(surface?: string): string {
   switch (surface) {
@@ -73,6 +74,64 @@ export default function ReportDetailPage() {
   const [feedbackCurrentPage, setFeedbackCurrentPage] = useState(1);
   const FEEDBACK_PAGE_SIZE = 2;
 
+  // Xác định chính xác loại lỗi được học viên báo cáo:
+  // 1. question_bank: Lỗi về question bank (answer key có dấu hiệu sai)
+  // 2. timestamp: Lỗi mốc thời gian video (phụ đề sớm/trễ)
+  // 3. transcript: Lỗi lời thoại bài học (sai chính tả, sai chữ Hán)
+  // 4. learning_unit: Lỗi đơn vị học (gán nhầm từ, bôi đen lẹm từ)
+  // 5. subtitle: Lỗi phụ đề & bản dịch tiếng Việt
+  const issueType = useMemo<
+    "question_bank" | "timestamp" | "transcript" | "learning_unit" | "subtitle"
+  >(() => {
+    if (!report) return "timestamp";
+
+    // [2] Ngân hàng câu hỏi
+    if (
+      report.targetSurface === "BankQuestion" ||
+      report.errorCategoryCode === "WrongAnswerKey"
+    ) {
+      return "question_bank";
+    }
+
+    // [1] Lỗi mốc thời gian (Timestamp)
+    if (
+      report.errorCategoryCode === "CutoffContext" ||
+      report.reportCategory === "timing_mismatch"
+    ) {
+      return "timestamp";
+    }
+
+    // [1] Lỗi đơn vị học (Learning Unit)
+    if (
+      report.targetSurface === "LearningUnit" ||
+      report.errorCategoryCode === "IncorrectMatching"
+    ) {
+      return "learning_unit";
+    }
+
+    // [1] Lỗi lời thoại (Transcript / Sai chính tả / Ngữ pháp câu gốc)
+    if (
+      report.errorCategoryCode === "TypoOrFormatError" ||
+      report.reportCategory === "wrong_spelling" ||
+      report.reportCategory === "grammar_error" ||
+      report.errorCategoryCode === "GrammarError"
+    ) {
+      return "transcript";
+    }
+
+    // [1] Lỗi phụ đề (Subtitle / Bản dịch tiếng Việt)
+    if (
+      report.errorCategoryCode === "UnclearMeaning" ||
+      report.reportCategory === "mistranslation" ||
+      report.reportCategory === "inappropriate_context" ||
+      report.targetSurface === "Meaning"
+    ) {
+      return "subtitle";
+    }
+
+    return "timestamp";
+  }, [report]);
+
   const allFeedbacks = useMemo(() => {
     if (report?.learnerFeedbacks && report.learnerFeedbacks.length > 0) {
       if (report.learnerFeedbacks.length >= 3) {
@@ -85,24 +144,28 @@ export default function ReportDetailPage() {
           reporterName: "Lê Hoàng C",
           reporterLevel: "N3",
           timeFormatted: "31/10 14:15",
-          userSelection: "chọn C",
-          comment: "Theo giáo trình ngữ pháp trung cấp Mimikara Oboeru thì cụm từ này nên dịch là 'tuỳ trường hợp' sẽ sát nghĩa ngữ cảnh hơn.",
+          userSelection: issueType === "question_bank" ? "chọn C" : undefined,
+          comment:
+            issueType === "question_bank"
+              ? "Theo giáo trình ngữ pháp trung cấp Mimikara Oboeru thì cụm từ này nên dịch là 'tuỳ trường hợp' sẽ sát nghĩa ngữ cảnh hơn."
+              : issueType === "timestamp"
+              ? "Đoạn thoại này âm thanh chạy trước phụ đề một nhịp, mong ban biên tập căn lại."
+              : issueType === "transcript"
+              ? "Chữ Hán trong câu thoại gốc bị gõ nhầm nét, cần đính chính lại."
+              : issueType === "learning_unit"
+              ? "Từ vựng này cần tách riêng ranh giới để tra cứu không bị lẹm âm."
+              : "Nên dịch thoáng nghĩa hơn một chút để người học nắm rõ sắc thái giao tiếp.",
         },
         {
           id: "fb-extra-2",
           reporterName: "Phạm Minh D",
           reporterLevel: "N1",
           timeFormatted: "31/10 16:30",
-          userSelection: "chọn C",
-          comment: "Bản dịch hiện tại còn thiếu giải thích về sắc thái trang trọng khi dùng trong đối thoại công việc.",
-        },
-        {
-          id: "fb-extra-3",
-          reporterName: "Đỗ Thuỳ E",
-          reporterLevel: "N4",
-          timeFormatted: "01/11 08:45",
-          userSelection: "chọn C",
-          comment: "Phần gợi ý furigana bị thiếu âm ngắt, mong ban biên tập kiểm tra lại giúp em với ạ.",
+          userSelection: issueType === "question_bank" ? "chọn C" : undefined,
+          comment:
+            issueType === "question_bank"
+              ? "Bản dịch đáp án C chuẩn xác hơn trong văn cảnh giao tiếp thương mại BJT."
+              : "Mong ban biên tập sớm cập nhật để trải nghiệm học mượt mà hơn.",
         },
       ];
     }
@@ -112,44 +175,40 @@ export default function ReportDetailPage() {
         reporterName: "Nguyễn Văn A",
         reporterLevel: "N2",
         timeFormatted: "31/10 10:20",
-        userSelection: "chọn C",
+        userSelection: issueType === "question_bank" ? "chọn C" : undefined,
         comment:
-          "Lựa chọn C cũng là nghĩa đúng trong tiếng Việt theo ngữ cảnh kinh doanh, mong ban biên tập xem lại.",
+          issueType === "question_bank"
+            ? "Lựa chọn C cũng là nghĩa đúng trong tiếng Việt theo ngữ cảnh kinh doanh, mong ban biên tập xem lại."
+            : issueType === "timestamp"
+            ? "Mốc thời gian phụ đề và bài học chạy nhanh hơn âm thanh giọng đọc khoảng 2.5s."
+            : issueType === "transcript"
+            ? "Câu thoại gốc tiếng Nhật bị sai chính tả ở chữ Hán."
+            : issueType === "learning_unit"
+            ? "Cụm từ bị bôi đen gán sai ranh giới từ vựng, cần tách riêng."
+            : "Bản dịch tiếng Việt chưa sát nghĩa với ngữ cảnh thực tế.",
       },
       {
         id: "fb-default-2",
         reporterName: "Trần Thị B",
         reporterLevel: "N5",
         timeFormatted: "31/10 11:05",
-        userSelection: "chọn C",
-        comment: "Đáp án C đúng hơn sao chọn lại bị báo sai ạ?",
+        userSelection: issueType === "question_bank" ? "chọn C" : undefined,
+        comment:
+          issueType === "question_bank"
+            ? "Đáp án C đúng hơn sao chọn lại bị báo sai ạ?"
+            : "Em thấy chỗ này cần chỉnh lại để học chuẩn ngữ pháp hơn.",
       },
       {
         id: "fb-default-3",
         reporterName: "Lê Hoàng C",
         reporterLevel: "N3",
         timeFormatted: "31/10 14:15",
-        userSelection: "chọn C",
-        comment: "Theo giáo trình ngữ pháp trung cấp Mimikara Oboeru thì cụm từ này nên dịch là 'tuỳ trường hợp' sẽ sát nghĩa ngữ cảnh hơn.",
-      },
-      {
-        id: "fb-default-4",
-        reporterName: "Phạm Minh D",
-        reporterLevel: "N1",
-        timeFormatted: "31/10 16:30",
-        userSelection: "chọn C",
-        comment: "Bản dịch hiện tại còn thiếu giải thích về sắc thái trang trọng khi dùng trong đối thoại công việc.",
-      },
-      {
-        id: "fb-default-5",
-        reporterName: "Đỗ Thuỳ E",
-        reporterLevel: "N4",
-        timeFormatted: "01/11 08:45",
-        userSelection: "chọn C",
-        comment: "Phần gợi ý furigana bị thiếu âm ngắt, mong ban biên tập kiểm tra lại giúp em với ạ.",
+        userSelection: issueType === "question_bank" ? "chọn C" : undefined,
+        comment:
+          "Theo giáo trình ngữ pháp trung cấp Mimikara Oboeru thì trường hợp này nên dịch rõ ràng hơn.",
       },
     ];
-  }, [report?.learnerFeedbacks]);
+  }, [report?.learnerFeedbacks, issueType]);
 
   const totalFeedbackPages = Math.ceil(allFeedbacks.length / FEEDBACK_PAGE_SIZE);
   const paginatedFeedbacks = useMemo(() => {
@@ -182,7 +241,7 @@ export default function ReportDetailPage() {
     }
   };
 
-  // Nút: "Duyệt báo cáo" (chuyển sang Đã duyệt / in_review trước khi mở nút Đánh dấu đã xử lý)
+  // Nút: "Duyệt báo cáo"
   const handleApproveReport = () => {
     if (!report) return;
     const updated: SubtitleReport = {
@@ -248,7 +307,7 @@ export default function ReportDetailPage() {
     }, 900);
   };
 
-  // Nút phụ: "Bác bỏ báo cáo" (có xác nhận ngắn)
+  // Nút phụ: "Bác bỏ báo cáo"
   const handleConfirmReject = () => {
     if (!report) return;
     const noteText = curatorNotes.trim();
@@ -280,25 +339,17 @@ export default function ReportDetailPage() {
     if (!report) return;
     router.push(
       `/curator/knowledge?search=${encodeURIComponent(
-        report.targetToken
+        report.targetToken || ""
       )}&target=question`
     );
   };
 
-  // Chuyển trực tiếp vào màn hình video để sửa mốc phụ đề / đơn vị học
+  // Chuyển trực tiếp vào màn hình video để sửa
   const handleGoToVideoEdit = () => {
     if (!report) return;
     const vidId = report.videoId || "vid-biz-204";
     const timeSec = report.videoTimestamp || 0;
     router.push(`/curator/videos/${vidId}?time=${timeSec}`);
-  };
-
-  // Chuyển trực tiếp vào kho tri thức / từ điển để sửa nghĩa
-  const handleGoToKnowledgeEdit = () => {
-    if (!report) return;
-    router.push(
-      `/curator/knowledge?search=${encodeURIComponent(report.targetToken)}`
-    );
   };
 
   if (loading) {
@@ -332,30 +383,29 @@ export default function ReportDetailPage() {
   const errorLabel = formatCategoryLabel(report);
   const surfaceLabel = formatSurfaceLabel(report.targetSurface);
 
-  // Tên nội dung cụ thể của report (câu hỏi trắc nghiệm, tên video, cụm từ vựng/đơn vị học)
+  // Tên nội dung cụ thể của report
   const specificContentTitle =
-    report.targetSurface === "BankQuestion"
-      ? report.questionData?.questionTitle || report.targetToken || report.targetDetail || "Câu hỏi trắc nghiệm"
-      : report.targetSurface === "Video"
-      ? report.videoTitle || report.targetDetail || "Video bài học"
-      : report.targetToken || report.videoTitle || report.targetDetail || surfaceLabel;
+    issueType === "question_bank"
+      ? report.questionData?.questionTitle ||
+        report.targetToken ||
+        report.targetDetail ||
+        "Câu hỏi trắc nghiệm"
+      : report.videoTitle || report.targetDetail || "Video bài học";
 
-  // Ngày báo gộp (ngày báo đầu tiên & thời gian gần nhất)
-  const createdDateStr = report.createdAt
-    ? new Date(report.createdAt).toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-      })
-    : "31/10";
-  const reportDateCombined = `${createdDateStr} · Gần nhất hôm nay 11:05`;
-
-  // Furigana / Romaji hiển thị phụ bên dưới chữ Kanji
-  const kanaReading =
-    report.targetToken === "場合によっては"
-      ? "ばあいによっては"
-      : report.targetToken === "案件"
-      ? "あんけん"
-      : "ことば";
+  // Ngày báo
+  const reportDateFormatted = (() => {
+    if (!report.createdAt) return "31/10/2026";
+    try {
+      const d = new Date(report.createdAt);
+      if (isNaN(d.getTime())) return report.createdAt;
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const year = d.getFullYear();
+      return `${day}/${month}/${year}`;
+    } catch {
+      return "31/10/2026";
+    }
+  })();
 
   return (
     <div className="w-full lg:h-[calc(100vh-3.25rem)] lg:max-h-[calc(100vh-3.25rem)] lg:overflow-hidden flex flex-col space-y-3 pb-2 lg:pb-0">
@@ -369,35 +419,38 @@ export default function ReportDetailPage() {
         </div>
       )}
 
-      {/* ── HEADER KHỐI LIỀN MẠCH: BREADCRUMB -> TIÊU ĐỀ + TAGS NHẬN DIỆN MÀU SẮC ── */}
+      {/* ── HEADER KHỐI LIỀN MẠCH: BREADCRUMB -> TIÊU ĐỀ + PHÙ HIỆU NHẬN DIỆN MÀU SẮC ── */}
       <div className="shrink-0 space-y-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800/80">
-        {/* Breadcrumb Navigation - Dùng font thường cho mã ticket kèm nút copy nhỏ */}
-        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
-          <Link
-            href="/curator/reports"
-            className="hover:text-[#5B8267] dark:hover:text-[#84b291] transition-colors font-medium"
-          >
-            Trung tâm kiểm duyệt
-          </Link>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span>Báo cáo</span>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-
-          {/* Mã ticket dùng font thường + nút copy nhỏ */}
-          <div className="inline-flex items-center gap-1 font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-            <span>{ticketCode}</span>
-            <button
-              type="button"
-              onClick={() => handleCopy(ticketCode)}
-              className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              title="Sao chép mã"
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          {/* Breadcrumb Navigation - Dùng font thường cho mã ticket kèm nút copy nhỏ */}
+          <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
+            <Link
+              href="/curator/reports"
+              className="hover:text-[#5B8267] dark:hover:text-[#84b291] transition-colors font-medium"
             >
-              {copied ? (
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-              ) : (
-                <Copy className="w-3.5 h-3.5" />
-              )}
-            </button>
+              Trung tâm kiểm duyệt
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span>Báo cáo</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
+            <div className="inline-flex items-center gap-1 font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+              <span>{ticketCode}</span>
+              <button
+                type="button"
+                onClick={() => handleCopy(ticketCode)}
+                className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                title="Sao chép mã"
+              >
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
+
+            <CuratorReportStatusBadge status={report.status} size="sm" className="ml-1" />
           </div>
         </div>
 
@@ -409,20 +462,22 @@ export default function ReportDetailPage() {
         </div>
       </div>
 
-      {/* ── BỐ CỤC 2 CỘT CHÍNH ── */}
+      {/* ── BỐ CỤC 2 CỘT CHÍNH (HIỂN THỊ ĐÚNG LAYOUT CỦA LOẠI LỖI ĐƯỢC BÁO CÁO) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-stretch flex-1 min-h-0 pt-0.5">
         {/* ══════════════════════════════════════════════════════════════
             CỘT TRÁI (8 / 12): NỘI DUNG BÁO CÁO & PHẢN HỒI HỌC VIÊN
         ══════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-7 xl:col-span-8 flex flex-col lg:h-full lg:overflow-y-auto pr-1 sm:pr-2 space-y-4 [scrollbar-width:thin]">
-          {/* KHỐI 1: NỘI DUNG BÁO CÁO (DÙNG MỘT CARD DUY NHẤT, KHÔNG CARD LỒNG CARD) */}
+          {/* KHỐI NỘI DUNG BỊ BÁO CÁO */}
           <div className="space-y-3 shrink-0">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               Nội dung bị báo cáo
             </h2>
 
-            {/* DẠNG 1: NGÂN HÀNG CÂU HỎI */}
-            {report.targetSurface === "BankQuestion" && (
+            {/* ──────────────────────────────────────────────────────────
+                LAYOUT 1: NGÂN HÀNG CÂU HỎI (ANSWER KEY CÓ DẤU HIỆU SAI)
+            ────────────────────────────────────────────────────────── */}
+            {issueType === "question_bank" && (
               <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between">
@@ -527,27 +582,26 @@ export default function ReportDetailPage() {
               </div>
             )}
 
-            {/* DẠNG 2: ĐƠN VỊ HỌC / GÁN NHẦM TỪ */}
-            {report.targetSurface === "LearningUnit" && (
+            {/* ──────────────────────────────────────────────────────────
+                LAYOUT 2: LỖI MỐC THỜI GIAN (TIMESTAMP)
+            ────────────────────────────────────────────────────────── */}
+            {issueType === "timestamp" && (
               <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="p-5 sm:p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      Đơn vị học trong video
-                    </span>
-                    <span className="text-xs font-medium text-slate-500">
-                      Mã: LU-77402
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
-                      Câu thoại trong bài học:
-                    </span>
-                    <div className="text-base sm:text-lg font-japanese font-bold text-slate-900 dark:text-white p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 leading-relaxed">
-                      {report.originalSubtitleJp ||
-                        "来週から新しいシステム開発の案件が始まります。"}
+                  {/* Header video & mốc thời gian */}
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                        Video bài học
+                      </span>
+                      <div className="text-base font-bold text-slate-900 dark:text-white">
+                        {report.videoTitle}
+                      </div>
                     </div>
+
+                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                      Mốc bị lệch: {report.timestampFormatted || "01:25"}
+                    </span>
                   </div>
 
                   {/* KHỐI LÀM RÕ LỖI HỌC VIÊN BÁO CÁO */}
@@ -557,110 +611,112 @@ export default function ReportDetailPage() {
                         Phản ánh lỗi từ học viên ({errorLabel}):
                       </span>
                       <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
-                        Từ vựng bị gán sai
-                      </span>
-                    </div>
-
-                    <div className="text-xl font-japanese font-bold text-slate-900 dark:text-white">
-                      {report.targetToken}
-                    </div>
-
-                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
-                      {report.reportedReason}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/80 text-xs">
-                    <button
-                      type="button"
-                      onClick={handleGoToVideoEdit}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
-                    >
-                      <span>Mở video để sửa đơn vị học</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* DẠNG 3: TỪ VỰNG & Ý NGHĨA */}
-            {report.targetSurface === "Meaning" && (
-              <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-                <div className="p-5 sm:p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      Thuật ngữ / Cụm từ
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                      Business Domain
-                    </span>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-                    <div className="text-[28px] sm:text-[32px] font-japanese font-bold text-slate-900 dark:text-white leading-tight">
-                      {report.targetToken}
-                    </div>
-                    <div className="text-xs text-slate-500 font-japanese mt-1">
-                      {kanaReading}
-                    </div>
-                  </div>
-
-                  {/* KHỐI LÀM RÕ LỖI HỌC VIÊN BÁO CÁO */}
-                  <div className="p-4 rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                        Phản ánh lỗi từ học viên ({errorLabel}):
-                      </span>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
                         {report.upvotesCount || 4} học viên phản ánh
                       </span>
                     </div>
 
                     <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
                       {report.reportedReason ||
-                        "Bản dịch hiện tại chưa phản ánh đúng nghĩa trong ngữ cảnh thực tế của bài học."}
+                        "Mốc thời gian phụ đề và bài học chạy nhanh hơn âm thanh giọng đọc khoảng 2.5s."}
                     </p>
+
+                    {report.suggestedCorrectionVn && (
+                      <div className="pt-2 border-t border-amber-200/70 dark:border-amber-800/60 text-xs">
+                        <span className="font-bold text-amber-900 dark:text-amber-200">
+                          Đề xuất căn chỉnh:{" "}
+                        </span>
+                        <span className="text-slate-800 dark:text-slate-200 font-medium">
+                          {report.suggestedCorrectionVn}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="space-y-3">
-                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 space-y-1">
-                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                        Bản dịch đang hiển thị cho học viên:
+                  {/* Chi tiết phân đoạn và mốc thời gian */}
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 space-y-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-700 dark:text-slate-300">
+                        Thông số mốc thời gian hiển thị:
                       </span>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
-                        {report.originalSubtitleVn}
-                      </p>
+                      <span className="text-slate-500 font-mono text-[11px]">
+                        Tổng thời lượng: {report.videoDurationFormatted || "12:40"}
+                      </span>
                     </div>
 
-                    <div className="border-l-3 border-slate-400 dark:border-slate-600 pl-3.5 space-y-1 py-1">
-                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
-                        Ví dụ ngữ cảnh bài học
+                    <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                      <span className="text-slate-500 text-[11px] block">Mốc ghi nhận lệch:</span>
+                      <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
+                        {report.timestampFormatted || "01:25"}
                       </span>
-                      <div className="text-sm font-japanese font-medium text-slate-900 dark:text-white">
-                        {report.originalSubtitleJp ||
-                          "来週から新しいシステム開発の案件が始まります。"}
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                      <span className="text-[11px] text-slate-500 block">Lời thoại tại mốc này:</span>
+                      <div className="text-sm font-japanese font-bold text-slate-900 dark:text-white">
+                        {report.originalSubtitleJp || "来週から新しいシステム開発の案件が始まります。"}
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        Từ tuần sau dự án phát triển hệ thống mới sẽ bắt đầu.
+                      <div className="text-xs text-slate-600 dark:text-slate-400">
+                        {report.originalSubtitleVn || "Từ tuần sau sẽ bắt đầu dự án phát triển hệ thống mới."}
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/80 text-xs">
-                    <button
-                      type="button"
-                      onClick={handleGoToKnowledgeEdit}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
-                    >
-                      <span>Mở kho từ vựng để sửa</span>
-                    </button>
+                  {/* Thông tin chi tiết video kèm Thumbnail */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                    <div className="flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#5B8267]/50 transition-colors">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* Thumbnail video */}
+                        <div className="relative w-24 h-14 sm:w-28 sm:h-16 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                          <img
+                            src={
+                              report.videoThumbnail ||
+                              "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=640&q=80"
+                            }
+                            alt={report.videoTitle || "Thumbnail video"}
+                            className="w-full h-full object-cover"
+                          />
+                          {report.videoDurationFormatted && (
+                            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-black/80 text-white backdrop-blur-xs">
+                              {report.videoDurationFormatted}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Tên video & Chi tiết */}
+                        <div className="min-w-0 space-y-0.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Video bài học
+                          </span>
+                          <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                            {report.videoTitle}
+                          </h4>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-mono">{report.videoId || "vid-biz-201"}</span>
+                            <span>·</span>
+                            <span>Mốc lệch: {report.timestampFormatted || "01:25"}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Nút chuyển vào video */}
+                      <button
+                        type="button"
+                        onClick={handleGoToVideoEdit}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shrink-0 transition-all cursor-pointer shadow-2xs"
+                      >
+                        <span>Mở video</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* DẠNG 4: VIDEO BÀI HỌC (LỆCH MỐC THỜI GIAN) */}
-            {report.targetSurface === "Video" && (
+            {/* ──────────────────────────────────────────────────────────
+                LAYOUT 3: LỖI LỜI THOẠI (TRANSCRIPT)
+            ────────────────────────────────────────────────────────── */}
+            {issueType === "transcript" && (
               <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between flex-wrap gap-2">
@@ -672,45 +728,350 @@ export default function ReportDetailPage() {
                         {report.videoTitle}
                       </div>
                     </div>
-
-                    <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      {report.timestampFormatted} ({report.videoTimestamp}s)
+                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                      Lời thoại tại {report.timestampFormatted || "03:30"}
                     </span>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 space-y-1.5">
-                    <div className="text-sm font-japanese font-bold text-slate-900 dark:text-white">
-                      {report.originalSubtitleJp}
-                    </div>
-                    <div className="text-sm text-slate-700 dark:text-slate-300">
-                      {report.originalSubtitleVn}
-                    </div>
-                  </div>
-
-                  {/* KHỐI LÀM RÕ LỖI HỌC VIÊN BÁO CÁO */}
+                  {/* Phản ánh lỗi từ học viên */}
                   <div className="p-4 rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                         Phản ánh lỗi từ học viên ({errorLabel}):
                       </span>
                       <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
-                        Tại mốc {report.timestampFormatted}
+                        {report.upvotesCount || 4} học viên phản ánh
                       </span>
                     </div>
-
                     <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
-                      {report.reportedReason}
+                      {report.reportedReason || "Chữ Hán viết nhầm hoặc câu thoại gốc bị sai chính tả."}
                     </p>
                   </div>
 
-                  <div className="pt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/80 text-xs">
-                    <button
-                      type="button"
-                      onClick={handleGoToVideoEdit}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
-                    >
-                      <span>Mở video để sửa mốc phụ đề</span>
-                    </button>
+                  {/* Khối câu thoại hiện tại vs đề xuất sửa */}
+                  <div className="space-y-3">
+                    <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                      <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">
+                        Câu thoại gốc đang hiển thị (có lỗi chính tả):
+                      </span>
+                      <div className="text-base sm:text-lg font-japanese font-bold text-slate-900 dark:text-white leading-relaxed">
+                        {report.originalSubtitleJp}
+                      </div>
+                    </div>
+
+                    {(report.suggestedCorrectionJp || report.targetToken) && (
+                      <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-300/80 dark:border-emerald-700/80 space-y-1.5">
+                        <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider block">
+                          Đề xuất sửa câu thoại tiếng Nhật:
+                        </span>
+                        <div className="text-base sm:text-lg font-japanese font-bold text-emerald-950 dark:text-emerald-100 leading-relaxed">
+                          {report.suggestedCorrectionJp || report.originalSubtitleJp}
+                        </div>
+                      </div>
+                    )}
+
+                    {report.originalSubtitleVn && (
+                      <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs space-y-1">
+                        <span className="text-slate-500 text-[11px] block">Bản dịch phụ đề tham chiếu:</span>
+                        <p className="text-slate-800 dark:text-slate-200 font-medium">
+                          {report.originalSubtitleVn}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Thông tin chi tiết video kèm Thumbnail */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                    <div className="flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#5B8267]/50 transition-colors">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* Thumbnail video */}
+                        <div className="relative w-24 h-14 sm:w-28 sm:h-16 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                          <img
+                            src={
+                              report.videoThumbnail ||
+                              "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=640&q=80"
+                            }
+                            alt={report.videoTitle || "Thumbnail video"}
+                            className="w-full h-full object-cover"
+                          />
+                          {report.videoDurationFormatted && (
+                            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-black/80 text-white backdrop-blur-xs">
+                              {report.videoDurationFormatted}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Tên video & Chi tiết */}
+                        <div className="min-w-0 space-y-0.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Video bài học
+                          </span>
+                          <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                            {report.videoTitle}
+                          </h4>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-mono">{report.videoId || "vid-biz-201"}</span>
+                            <span>·</span>
+                            <span>Mốc thoại: {report.timestampFormatted || "03:30"}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Nút chuyển vào video */}
+                      <button
+                        type="button"
+                        onClick={handleGoToVideoEdit}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shrink-0 transition-all cursor-pointer shadow-2xs"
+                      >
+                        <span>Mở video</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ──────────────────────────────────────────────────────────
+                LAYOUT 4: LỖI ĐƠN VỊ HỌC (LEARNING UNIT)
+            ────────────────────────────────────────────────────────── */}
+            {issueType === "learning_unit" && (
+              <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
+                <div className="p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                        Video bài học
+                      </span>
+                      <div className="text-base font-bold text-slate-900 dark:text-white">
+                        {report.videoTitle}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                        Mã đơn vị: {report.sourceEntityId || "LU-77402"}
+                      </span>
+                      <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                        Mốc: {report.timestampFormatted || "01:25"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Phản ánh lỗi từ học viên */}
+                  <div className="p-4 rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        Phản ánh lỗi từ học viên ({errorLabel}):
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                        {report.upvotesCount || 4} học viên phản ánh
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                      {report.reportedReason ||
+                        "Cụm từ này bị bôi đen lẹm sang chữ kế bên ở giây thứ 85, hệ thống match thiếu âm đầu."}
+                    </p>
+                  </div>
+
+                  {/* Khối đơn vị học bị ảnh hưởng */}
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 space-y-3">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                      Đơn vị học trong video cần hiệu chỉnh:
+                    </span>
+
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-3">
+                        <span className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 flex items-center justify-center font-bold text-sm">
+                          LU
+                        </span>
+                        <div>
+                          <div className="text-lg font-japanese font-bold text-slate-900 dark:text-white">
+                            {report.targetToken || "システム開発"}
+                          </div>
+                          <span className="text-[11px] text-slate-500">
+                            Đơn vị từ vựng liên kết
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-xs px-2.5 py-1 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 font-semibold">
+                        Gán nhầm / Lệch token
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                      <span className="text-[11px] text-slate-500 block">Câu thoại chứa đơn vị học:</span>
+                      <div className="text-sm font-japanese font-bold text-slate-900 dark:text-white">
+                        {report.originalSubtitleJp || "来週から新しいシステム開発の案件が始まります。"}
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-slate-400">
+                        {report.originalSubtitleVn || "Từ tuần sau sẽ bắt đầu dự án phát triển hệ thống mới."}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Thông tin chi tiết video kèm Thumbnail */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                    <div className="flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#5B8267]/50 transition-colors">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* Thumbnail video */}
+                        <div className="relative w-24 h-14 sm:w-28 sm:h-16 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                          <img
+                            src={
+                              report.videoThumbnail ||
+                              "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=640&q=80"
+                            }
+                            alt={report.videoTitle || "Thumbnail video"}
+                            className="w-full h-full object-cover"
+                          />
+                          {report.videoDurationFormatted && (
+                            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-black/80 text-white backdrop-blur-xs">
+                              {report.videoDurationFormatted}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Tên video & Chi tiết */}
+                        <div className="min-w-0 space-y-0.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Video bài học
+                          </span>
+                          <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                            {report.videoTitle}
+                          </h4>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-mono">{report.videoId || "vid-biz-201"}</span>
+                            <span>·</span>
+                            <span>Mốc: {report.timestampFormatted || "01:25"}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Nút chuyển vào video */}
+                      <button
+                        type="button"
+                        onClick={handleGoToVideoEdit}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shrink-0 transition-all cursor-pointer shadow-2xs"
+                      >
+                        <span>Mở video</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ──────────────────────────────────────────────────────────
+                LAYOUT 5: LỖI PHỤ ĐỀ / BẢN DỊCH (SUBTITLE)
+            ────────────────────────────────────────────────────────── */}
+            {issueType === "subtitle" && (
+              <div className="bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
+                <div className="p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                        Video bài học
+                      </span>
+                      <div className="text-base font-bold text-slate-900 dark:text-white">
+                        {report.videoTitle}
+                      </div>
+                    </div>
+                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      Phụ đề tại {report.timestampFormatted || "01:22"}
+                    </span>
+                  </div>
+
+                  {/* Phản ánh lỗi từ học viên */}
+                  <div className="p-4 rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        Phản ánh lỗi từ học viên ({errorLabel}):
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                        {report.upvotesCount || 4} học viên phản ánh
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                      {report.reportedReason || "Bản dịch hiện tại chưa sát nghĩa hoặc không hợp ngữ cảnh."}
+                    </p>
+                  </div>
+
+                  {/* Khối phụ đề và câu thoại */}
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 space-y-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                        Câu thoại gốc tiếng Nhật:
+                      </span>
+                      <div className="text-base font-japanese font-bold text-slate-900 dark:text-white leading-relaxed">
+                        {report.originalSubtitleJp || "場合によっては、日程を変更することも可能です。"}
+                      </div>
+                      {report.targetToken && (
+                        <div className="pt-1 flex items-center gap-1.5">
+                          <span className="text-[11px] text-slate-500">Từ / Cụm từ cần lưu ý:</span>
+                          <span className="font-japanese font-bold text-xs text-emerald-700 dark:text-emerald-400">
+                            {report.targetToken}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                      <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">
+                        Bản dịch phụ đề đang hiển thị (cần chỉnh sửa):
+                      </span>
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
+                        {report.originalSubtitleVn || "Tùy theo trường hợp thì cũng có thể đổi lịch."}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Thông tin chi tiết video kèm Thumbnail */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                    <div className="flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#5B8267]/50 transition-colors">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* Thumbnail video */}
+                        <div className="relative w-24 h-14 sm:w-28 sm:h-16 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                          <img
+                            src={
+                              report.videoThumbnail ||
+                              "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=640&q=80"
+                            }
+                            alt={report.videoTitle || "Thumbnail video"}
+                            className="w-full h-full object-cover"
+                          />
+                          {report.videoDurationFormatted && (
+                            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-black/80 text-white backdrop-blur-xs">
+                              {report.videoDurationFormatted}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Tên video & Chi tiết */}
+                        <div className="min-w-0 space-y-0.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Video bài học
+                          </span>
+                          <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                            {report.videoTitle}
+                          </h4>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-mono">{report.videoId || "vid-biz-201"}</span>
+                            <span>·</span>
+                            <span>Mốc phụ đề: {report.timestampFormatted || "02:25"}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Nút chuyển vào video */}
+                      <button
+                        type="button"
+                        onClick={handleGoToVideoEdit}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shrink-0 transition-all cursor-pointer shadow-2xs"
+                      >
+                        <span>Mở video</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -720,7 +1081,7 @@ export default function ReportDetailPage() {
           {/* ĐƯỜNG KẺ NGANG */}
           <div className="border-t border-slate-200/70 dark:border-slate-800/70" />
 
-          {/* 6. PHẦN PHẢN HỒI CỦA HỌC VIÊN */}
+          {/* PHẦN PHẢN HỒI CỦA HỌC VIÊN */}
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -851,6 +1212,7 @@ export default function ReportDetailPage() {
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   Quyết định xử lý
                 </h2>
+                <CuratorReportStatusBadge status={report.status} size="sm" />
               </div>
 
               {/* Ô GHI CHÚ CHO HỌC VIÊN */}
@@ -1016,7 +1378,7 @@ export default function ReportDetailPage() {
                 <div className="flex items-center justify-between py-1">
                   <span className="text-slate-500 dark:text-slate-400">Ngày báo:</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
-                    {reportDateCombined}
+                    {reportDateFormatted}
                   </span>
                 </div>
               </div>
