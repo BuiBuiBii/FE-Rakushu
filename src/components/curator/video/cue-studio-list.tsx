@@ -239,13 +239,19 @@ export function CueStudioList({
           </button>
         </div>
 
-        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ */}
+        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ/đang tạo văn bản */}
         <button
           type="button"
           onClick={onAddNewCue}
-          disabled={isReadOnly || isReviewed}
+          disabled={isReadOnly || isReviewed || isProcessingState}
           className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          title={isReadOnly || isReviewed ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới" : isProcessingState ? "Thêm phân đoạn phụ đề mới (Trạng thái Processing)" : "Thêm câu phân đoạn phụ đề mới"}
+          title={
+            isReadOnly || isReviewed
+              ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới"
+              : isProcessingState
+                ? "Hệ thống đang tự động tạo phân đoạn, tạm thời không thể thêm câu thủ công"
+                : "Thêm câu phân đoạn phụ đề mới"
+          }
           aria-label="Thêm câu mới"
         >
           <Plus className="w-4 h-4" />
@@ -275,18 +281,6 @@ export function CueStudioList({
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
                   Hệ thống đang tự động nhận diện giọng nói và tạo văn bản phân đoạn cho video này. Vui lòng chờ trong giây lát...
                 </p>
-                {onAddNewCue && !isReviewed && (
-                  <div className="mt-4">
-                    <button
-                      type="button"
-                      onClick={onAddNewCue}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Thêm phân đoạn thủ công (Tạo segment)</span>
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           ) : videoStatus?.toLowerCase() === "rejected" ? (

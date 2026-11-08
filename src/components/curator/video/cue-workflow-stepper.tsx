@@ -2829,14 +2829,13 @@ export function CueWorkflowStepper({
               type="button"
               onClick={handleCompleteAndSave}
               disabled={isInvalidStep1}
-              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isInvalidStep1
+              className={`inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isInvalidStep1
                 ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
-                : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer animate-pulse"
+                : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer"
                 }`}
               title={isInvalidStep1 ? "Không thể lưu do có lỗi trùng mốc thời gian" : "Lưu thay đổi & Hoàn thành"}
             >
-              <Check className="w-4 h-4" />
-              <span>✓ Lưu thay đổi &amp; Hoàn thành</span>
+              <span>Lưu thay đổi &amp; Hoàn thành</span>
             </button>
           )}
         </div>

@@ -106,8 +106,7 @@ function extractVideoDuration(file: File): Promise<string> {
 function getCategoryColor(category?: ContentCategoryResponse | null): string {
   if (!category) return "#5B8267";
   if (category.themeColor && category.themeColor.trim()) return category.themeColor.trim();
-  const rawBadge = (category as any)?.badgeColor;
-  if (rawBadge && typeof rawBadge === "string" && rawBadge.trim()) return rawBadge.trim();
+  if (category.badgeColor && category.badgeColor.trim()) return category.badgeColor.trim();
 
   const palette = [
     "#5B8267",
