@@ -383,6 +383,28 @@ export const srsApi = {
     await axiosClient.delete(`/api/srs/items/${id}`);
   },
 
+  /**
+   * 1.5 Lấy thông tin chi tiết một thẻ từ vựng SRS theo ID
+   * Endpoint: GET /api/srs/items/{id}
+   */
+  getItemById: async (id: string): Promise<SrsItemDto | null> => {
+    try {
+      const response = await axiosClient.get<any>(`/api/srs/items/${id}`);
+      return normalizeSrsItem(response.data);
+    } catch (err: any) {
+      if (err?.response?.status === 404 || err?.response?.status === 405) {
+        // Fallback: Tìm trong toàn bộ danh sách items
+        const allItems = await srsApi.getItems();
+        return (
+          allItems.find(
+            (item) => item.id === id || (item as any).savedItemId === id
+          ) || null
+        );
+      }
+      throw err;
+    }
+  },
+
   // =====================================================================
   // 2. VÒNG ĐỜI BÀI KIỂM TRA & ÔN TẬP (/api/srs/quiz-attempts)
   // =====================================================================

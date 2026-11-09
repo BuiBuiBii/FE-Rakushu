@@ -18,6 +18,7 @@ import {
   calculateSm2,
   estimateRetentionScore,
 } from "@/lib/sm2-engine";
+import { appendWordHistoryEvents, SrsWordHistoryEvent } from "@/lib/srs-word-history";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
@@ -308,6 +309,14 @@ function SrsQuizContent() {
   const feedbackParam =
     (searchParams.get("feedback") as "instant" | "end") ||
     (modeParam === "exam" ? "end" : "instant");
+  const demoParam = searchParams.get("demo");
+
+  // Nếu người dùng vào /srs/quiz?demo=true hoặc ?demo=result, chuyển ngay sang trang Demo kết quả
+  useEffect(() => {
+    if (demoParam === "true" || demoParam === "result") {
+      router.replace("/srs/quiz/demo");
+    }
+  }, [demoParam, router]);
 
   // State quản lý bài thi từ API
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -1195,15 +1204,48 @@ function SrsQuizContent() {
         // Thu thập chính xác ID các thẻ đã ôn và kết quả đúng/sai từng từ
         const correctCardIds: string[] = [];
         const wrongCardIds: string[] = [];
+        const historyEvents: SrsWordHistoryEvent[] = [];
+        const nowIso = new Date().toISOString();
 
         questions.forEach((q, idx) => {
           const cId = actualCardIds[idx] || q.id;
-          if (updatedQuestions[idx]?.isCorrect) {
+          const uq = updatedQuestions[idx];
+          const isRight = Boolean(uq?.isCorrect);
+          if (isRight) {
             correctCardIds.push(cId);
           } else {
             wrongCardIds.push(cId);
           }
+
+          const prevRet = uq?.previousRetention ?? (q.sm2State?.retentionScore || 50);
+          const nextRet = uq?.newRetention ?? (isRight ? Math.min(98, prevRet + 18) : Math.max(20, prevRet - 22));
+          const deltaRet = nextRet - prevRet || (isRight ? 15 : -20);
+          const prevInt = q.sm2State?.intervalDays || 1;
+          const nextInt = uq?.newIntervalDays ?? (isRight ? Math.max(1, prevInt) : 1);
+
+          historyEvents.push({
+            id: `quiz-${attemptId || Date.now()}-${cId}`,
+            wordId: cId,
+            wordText: q.kanjiWord || q.itemFlashcard?.word,
+            source: "quiz",
+            timestamp: nowIso,
+            actionLabel: isRight
+              ? "Trả lời đúng trong bài Quiz trắc nghiệm"
+              : "Chọn sai đáp án trong bài Quiz trắc nghiệm",
+            detailNote: isRight
+              ? `Câu hỏi: "${q.question}" • Đúng giúp độ nhớ tăng +${Math.abs(deltaRet)}% (${prevRet}% ➔ ${nextRet}%), chu kỳ ${prevInt}d ➔ ${nextInt}d.`
+              : `Câu hỏi: "${q.question}" • Chọn sai làm độ nhớ giảm -${Math.abs(deltaRet)}% (${prevRet}% ➔ ${nextRet}%), reset chu kỳ về 1 ngày.`,
+            prevRetention: prevRet,
+            newRetention: nextRet,
+            deltaRetention: isRight ? Math.abs(deltaRet) : -Math.abs(deltaRet),
+            prevIntervalDays: prevInt,
+            newIntervalDays: nextInt,
+            isPositive: isRight,
+            sessionId: attemptId || undefined,
+          });
         });
+
+        appendWordHistoryEvents(historyEvents);
 
         // Lưu trữ tổng số từ và kết quả ôn trong ngày hôm nay vào localStorage
         try {
@@ -1942,6 +1984,14 @@ function SrsQuizContent() {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Về Sổ tay SRS</span>
               </Link>
+
+              <Link
+                href="/srs/quiz/demo"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700 font-bold text-xs transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                <span>Xem trước kết quả Quiz (Demo)</span>
+              </Link>
             </>
           ) : isEligibility ? (
             <>
@@ -1958,6 +2008,14 @@ function SrsQuizContent() {
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Về Sổ tay SRS</span>
+              </Link>
+
+              <Link
+                href="/srs/quiz/demo"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700 font-bold text-xs transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                <span>Xem trước kết quả Quiz (Demo)</span>
               </Link>
             </>
           ) : (
@@ -1979,6 +2037,14 @@ function SrsQuizContent() {
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Về Sổ tay SRS</span>
+              </Link>
+
+              <Link
+                href="/srs/quiz/demo"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700 font-bold text-xs transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                <span>Xem trước kết quả Quiz (Demo)</span>
               </Link>
             </>
           )}

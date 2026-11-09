@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   Trophy,
@@ -12,18 +12,23 @@ import {
   X,
   ArrowLeft,
   ArrowRight,
+  Volume2,
+  Video,
+  PenLine,
 } from "lucide-react";
 import { QuizSessionResult } from "@/types/srs";
 import { cn } from "@/lib/utils";
 import { AdaptiveFeedbackPanel } from "./adaptive-feedback-panel";
+import { QuizMediaViewer } from "./quiz-media-viewer";
 
 interface QuizSummaryProps {
   result: QuizSessionResult;
   onRestart: () => void;
   onRetryMistakes?: () => void;
+  headerExtra?: React.ReactNode;
 }
 
-export function QuizSummary({ result, onRestart, onRetryMistakes }: QuizSummaryProps) {
+export function QuizSummary({ result, onRestart, onRetryMistakes, headerExtra }: QuizSummaryProps) {
   const {
     totalQuestions,
     correctCount,
@@ -31,13 +36,58 @@ export function QuizSummary({ result, onRestart, onRetryMistakes }: QuizSummaryP
     updatedQuestions,
   } = result;
 
-  // Selected question to display (null = viewing all numbered boxes)
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  // Selected question to display in the right column (Mặc định chọn câu 1 để người học thấy ngay phần giải thích)
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(
+    updatedQuestions && updatedQuestions.length > 0 ? 0 : null
+  );
   const currentItem = selectedIndex !== null ? updatedQuestions[selectedIndex] : null;
 
   // Animated score and progress bar states
   const [animatedPercent, setAnimatedPercent] = useState<number>(0);
   const [barPercent, setBarPercent] = useState<number>(0);
+
+  // Audio speech synthesis helper - đọc tiếng Nhật cho câu hỏi
+  const handlePlayAudio = (text: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      let textToSpeak = text;
+      const bMatch = text.match(/「([^」]+)」/);
+      if (bMatch) {
+        textToSpeak = bMatch[1];
+      } else {
+        textToSpeak = text.replace(/^(Hãy|Cách đọc|Từ tiếng Nhật|Chọn|Điền).*?[:：]/i, "").trim();
+      }
+      const utterance = new SpeechSynthesisUtterance(textToSpeak || text);
+      utterance.lang = "ja-JP";
+      utterance.rate = 0.85;
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  const rawType = (currentItem?.question.questionType || "").toUpperCase();
+  const isTypingQuestion =
+    rawType.includes("TYPE_READING") ||
+    rawType.includes("TYPE_MEANING") ||
+    !currentItem?.question.options ||
+    currentItem.question.options.length === 0 ||
+    /typing|writing|input|fill|text/i.test(currentItem?.question.questionType || "");
+
+  // Trích xuất từ vựng trọng tâm tiếng Nhật để hiển thị nổi bật ở trung tâm câu hỏi
+  const targetWord = useMemo(() => {
+    if (!currentItem) return null;
+    const bracketMatch = currentItem.question.question.match(/「([^」]+)」/);
+    if (bracketMatch) return bracketMatch[1];
+    if (
+      currentItem.question.kanjiWord &&
+      !currentItem.question.kanjiWord.includes("Hãy nhập") &&
+      !currentItem.question.kanjiWord.includes("Từ tiếng Nhật") &&
+      currentItem.question.kanjiWord !== currentItem.question.question
+    ) {
+      return currentItem.question.kanjiWord;
+    }
+    return null;
+  }, [currentItem]);
 
   useEffect(() => {
     // 1. Trigger the progress bar width expansion
@@ -74,427 +124,467 @@ export function QuizSummary({ result, onRestart, onRetryMistakes }: QuizSummaryP
   }, [accuracyRate]);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
-      {/* 1. Trophy & Overall Score Header Banner */}
-      <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm relative overflow-hidden">
-        {/* Subtle Decorative Background Gradient */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#5B8267]/10 via-transparent to-emerald-500/10 pointer-events-none" />
-
-        <div className="relative flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4 sm:gap-5 text-center md:text-left">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-[#5B8267] text-white flex items-center justify-center shadow-xl shadow-[#5B8267]/30 shrink-0">
-              <Trophy className="w-8 h-8 sm:w-10 sm:h-10" />
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-xs font-black uppercase tracking-wider text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/10 dark:bg-emerald-950/40 px-3 py-1 rounded-full">
-                Tổng kết phiên ôn tập SRS
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                Hoàn thành bài Quiz!
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-xl">
-                Thuật toán SM-2 đã cập nhật độ vững bền trí nhớ cho toàn bộ các cụm từ bạn vừa ôn luyện. Hãy xem lại chi tiết từng câu bên dưới.
-              </p>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full md:w-auto justify-center md:justify-end">
-            {totalQuestions - correctCount > 0 && onRetryMistakes && (
-              <button
-                type="button"
-                onClick={onRetryMistakes}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs font-bold text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors shadow-2xs cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
-                <span>Luyện lại {totalQuestions - correctCount} câu sai</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onRestart}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-              <span>{totalQuestions - correctCount > 0 ? "Làm lại toàn bộ" : "Làm lại Quiz"}</span>
-            </button>
-
-            <Link
-              href={`/srs?quiz_completed=true&due_reviewed=${result.dueReviewedCount ?? 0}&reviewed=${result.totalQuestions}&correct=${result.correctCount}&accuracy=${result.accuracyRate}&solidified=${result.solidifiedCount || 0}`}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs"
-            >
-              <Brain className="w-3.5 h-3.5 text-[#5B8267]" />
-              <span>Trung tâm SRS</span>
-            </Link>
-
-            <Link
-              href="/video_library"
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all hover:-translate-y-0.5"
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Kho Video</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Score Metric: Độ chính xác & Thanh Progress Bar kéo dài toàn bộ chiều rộng */}
-        <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-baseline gap-3">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Độ chính xác:
-              </span>
-              <span className="text-3xl sm:text-4xl font-black text-[#5B8267] dark:text-emerald-400 tracking-tight font-mono">
-                {animatedPercent}%
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20">
-                {correctCount} / {totalQuestions} câu đúng
-              </span>
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 hidden sm:inline">
-                {accuracyRate >= 80 ? "Xuất sắc! 🎉" : accuracyRate >= 50 ? "Khá tốt! 👏" : "Cần ôn tập thêm 💪"}
-              </span>
-            </div>
-          </div>
-
-          {/* Thanh progress bar kéo dài toàn bộ chiều rộng banner */}
-          <div className="space-y-1.5">
-            <div className="h-3 w-full bg-slate-100 dark:bg-slate-800/80 rounded-full overflow-hidden p-0.5">
-              <div
-                className="h-full bg-gradient-to-r from-[#5B8267] via-emerald-500 to-teal-400 rounded-full transition-all duration-1000 ease-out shadow-xs"
-                style={{ width: `${Math.max(barPercent > 0 ? 3 : 0, barPercent)}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[11px] font-semibold text-slate-400 px-0.5">
-              <span>0%</span>
-              <span>50%</span>
-              <span>100%</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Main Review Section: 2-Column Split (Cột trái: Các ô số câu hỏi; Cột phải: Đáp án & Phân tích) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="w-full h-full lg:h-[calc(100vh-20px)] lg:min-h-[600px] flex flex-col min-h-0 animate-in fade-in duration-300">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3 items-stretch w-full flex-1 min-h-0">
         {/* ========================================================================= */}
-        {/* CỘT TRÁI (Left Column): Danh sách ô câu hỏi / Chi tiết câu đang chọn       */}
+        {/* CỘT TRÁI (Left Column: 5 cols lg/xl):                                      */}
+        {/* 1. Trên: Khối thông báo tổng kết & Độ chính xác SIÊU GỌN                  */}
+        {/* 2. Giữa: Danh sách câu hỏi đúng/sai - Ô HÌNH VUÔNG NHỎ GỌN                 */}
+        {/* 3. Dưới: Chi tiết câu hỏi & các đáp án đã chọn (KÉO DÀI XUỐNG ĐÁY)        */}
         {/* ========================================================================= */}
-        <div className="lg:col-span-5 xl:col-span-5 space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2">
-              <Brain className="w-4 h-4 text-[#5B8267]" />
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Danh sách câu hỏi ({updatedQuestions.length})
-              </h3>
-            </div>
-            <span className="text-[11px] text-slate-400">
-              {selectedIndex === null
-                ? "Nhấn ô số để xem chi tiết"
-                : "Đang xem chi tiết câu"}
-            </span>
-          </div>
+        <div className="lg:col-span-5 xl:col-span-5 flex flex-col gap-2.5 h-full min-h-0">
+          {/* 1. KHỐI THÔNG BÁO TỔNG KẾT & ĐỘ CHÍNH XÁC SIÊU GỌN */}
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3 shadow-xs relative overflow-hidden space-y-2 shrink-0">
+            <div className="absolute inset-0 bg-gradient-to-br from-[#5B8267]/8 via-transparent to-emerald-500/5 pointer-events-none" />
 
-          {/* TRƯỜNG HỢP 1: Chưa chọn câu nào -> Hiện các ô số như lúc làm quiz (xanh đúng / đỏ sai) */}
-          {selectedIndex === null ? (
-            <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Kết quả từng câu
-                </span>
-                <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
-                  <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    {correctCount} đúng
-                  </span>
-                  <span>•</span>
-                  <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" />
-                    {totalQuestions - correctCount} sai
-                  </span>
+            {/* Header: Icon cúp nhỏ + Tiêu đề + Huy hiệu số câu đúng */}
+            <div className="relative flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#5B8267] text-white flex items-center justify-center shadow-xs shrink-0">
+                  <Trophy className="w-3.5 h-3.5" />
                 </div>
+                <h2 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+                  Hoàn thành bài Quiz!
+                </h2>
               </div>
-
-              {/* Các ô số vuông vắn như lúc làm quiz */}
-              <div className="grid grid-cols-5 gap-2.5">
-                {updatedQuestions.map((item, idx) => (
-                  <button
-                    key={item.question.id}
-                    type="button"
-                    onClick={() => setSelectedIndex(idx)}
-                    className={cn(
-                      "h-16 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all duration-200 cursor-pointer shadow-2xs hover:scale-105 active:scale-95 group",
-                      item.isCorrect
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-2 border-emerald-500/80 hover:bg-emerald-100 hover:border-emerald-600 shadow-emerald-500/10"
-                        : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-2 border-rose-500/80 hover:bg-rose-100 hover:border-rose-600 shadow-rose-500/10"
-                    )}
-                    title={`Câu ${idx + 1}: ${item.isCorrect ? "Đúng" : "Chưa đúng"} - Nhấn để xem chi tiết`}
-                  >
-                    <span className="text-base sm:text-lg font-black leading-none">{idx + 1}</span>
-                    <span className="text-[10px] font-extrabold flex items-center gap-0.5">
-                      {item.isCorrect ? (
-                        <>
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                          <span>Đúng</span>
-                        </>
-                      ) : (
-                        <>
-                          <XCircle className="w-3 h-3 text-rose-600 dark:text-rose-400" />
-                          <span>Sai</span>
-                        </>
-                      )}
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              <p className="text-[11px] text-slate-400 text-center pt-1">
-                Nhấn vào một ô số để xem câu hỏi và câu trả lời bạn đã chọn.
-              </p>
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 shrink-0">
+                {correctCount}/{totalQuestions} đúng
+              </span>
             </div>
-          ) : (
-            /* TRƯỜNG HỢP 2: Đã chọn 1 câu -> Các ô còn lại bị ẩn đi, hiện câu hỏi & câu trả lời đã chọn + nút tắt */
-            <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm space-y-4 animate-in fade-in duration-200">
-              {/* Header: Ô số + tiêu đề câu + nút tắt */}
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                  {/* Ô vuông số như lúc làm quiz */}
+
+            {/* Độ chính xác & Thanh tiến độ nhỏ gọn (chiếm ưu thế của thẻ) */}
+            <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Độ chính xác:
+                </span>
+                <span className="text-lg sm:text-xl font-black text-[#5B8267] dark:text-emerald-400 font-mono leading-none">
+                  {animatedPercent}%
+                </span>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800/80 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#5B8267] via-emerald-500 to-teal-400 rounded-full transition-all duration-1000 ease-out"
+                  style={{ width: `${Math.max(barPercent > 0 ? 3 : 0, barPercent)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 2. KHỐI DANH SÁCH CÂU HỎI ĐÚNG SAI - Ô HÌNH VUÔNG NHỎ GỌN (TĂNG KÍCH THƯỚC ~170px) */}
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3 shadow-xs flex flex-col justify-between shrink-0 h-[170px]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Brain className="w-3.5 h-3.5 text-[#5B8267]" />
+                <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                  Danh sách câu hỏi ({updatedQuestions.length})
+                </h3>
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+                <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  {correctCount} đúng
+                </span>
+                <span className="text-slate-300 dark:text-slate-700">•</span>
+                <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  {totalQuestions - correctCount} sai
+                </span>
+              </div>
+            </div>
+
+            {/* Grid các ô số câu hỏi: Ô HÌNH VUÔNG NHỎ GỌN, scrollbar siêu mỏng nếu >12 câu */}
+            <div className="p-1 overflow-y-auto max-h-[105px] scrollbar-thin flex-1 min-h-0">
+              <div className="flex flex-wrap gap-2">
+                {updatedQuestions.map((item, idx) => {
+                  const isCurrent = selectedIndex === idx;
+                  return (
+                    <button
+                      key={item.question.id}
+                      type="button"
+                      onClick={() => setSelectedIndex(idx)}
+                      className={cn(
+                        "w-9.5 h-9.5 sm:w-10 sm:h-10 aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all duration-150 cursor-pointer shadow-2xs group relative select-none shrink-0",
+                        isCurrent
+                          ? item.isCorrect
+                            ? "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 border-2 border-emerald-600 dark:border-emerald-400 shadow-xs font-black ring-2 ring-emerald-500/25"
+                            : "bg-rose-100 dark:bg-rose-900/60 text-rose-900 dark:text-rose-100 border-2 border-rose-600 dark:border-rose-400 shadow-xs font-black ring-2 ring-rose-500/25"
+                          : item.isCorrect
+                          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-500/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                          : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-500/60 hover:bg-rose-100 dark:hover:bg-rose-900/60"
+                      )}
+                      title={`Câu ${idx + 1}: ${item.isCorrect ? "Đúng" : "Chưa đúng"} - Nhấn để xem giải thích`}
+                    >
+                      <span className="text-xs sm:text-[13px] font-black leading-none">{idx + 1}</span>
+                      <span className="text-[7.5px] sm:text-[8px] font-bold leading-none">
+                        {item.isCorrect ? "Đúng" : "Sai"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <p className="text-[9px] text-slate-400 text-center">
+              Nhấn ô số để xem chi tiết câu hỏi và giải thích AI.
+            </p>
+          </div>
+
+          {/* 3. THẺ CÂU HỎI & CÁC ĐÁP ÁN ĐÃ CHỌN (KHÓA CỨNG CHIỀU CAO XUỐNG ĐÁY) */}
+          {currentItem && selectedIndex !== null && (
+            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-3.5 shadow-xs flex-1 min-h-0 flex flex-col justify-between animate-in fade-in duration-150 overflow-hidden">
+              {/* Header: Số câu + Trạng thái + Ngữ cảnh video + Nút chuyển câu */}
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <div
                     className={cn(
-                      "w-12 h-12 rounded-2xl flex flex-col items-center justify-center font-black text-sm shrink-0 border-2 shadow-xs",
-                      currentItem?.isCorrect
+                      "w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 border",
+                      currentItem.isCorrect
                         ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-500"
                         : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-500"
                     )}
                   >
                     <span>{selectedIndex + 1}</span>
-                    <span className="text-[9px] font-bold leading-none">
-                      {currentItem?.isCorrect ? "Đúng" : "Sai"}
-                    </span>
                   </div>
-
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Câu {selectedIndex + 1}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Câu {selectedIndex + 1}/{updatedQuestions.length}
                       </span>
                       <span
                         className={cn(
-                          "text-[10px] font-extrabold px-2 py-0.5 rounded-full",
-                          currentItem?.isCorrect
+                          "text-[9px] font-extrabold px-1.5 py-0.2 rounded-full",
+                          currentItem.isCorrect
                             ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/50"
                             : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/50"
                         )}
                       >
-                        {currentItem?.isCorrect ? "Đúng" : "Chưa đúng"}
+                        {currentItem.isCorrect ? "Đúng" : "Chưa đúng"}
                       </span>
+                      {/* Video / Audio ngữ cảnh nhỏ gọn */}
+                      {currentItem.question.originContext && (
+                        <span className="inline-flex items-center gap-1 text-[9.5px] text-slate-500 dark:text-slate-400 bg-slate-100/70 dark:bg-slate-800/60 px-1.5 py-0.2 rounded border border-slate-200/50 dark:border-slate-700/50 max-w-[200px] truncate">
+                          <Video className="w-2.5 h-2.5 text-[#5B8267] shrink-0" />
+                          <span className="truncate">{currentItem.question.originContext.videoTitle}</span>
+                        </span>
+                      )}
                     </div>
-                    <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">
-                      {currentItem?.question.kanjiWord || currentItem?.question.title}
-                    </h4>
                   </div>
                 </div>
 
-                {/* Góc trên cùng bên phải: Nút Tắt và bên dưới là 2 nút arrow Câu trước / Câu sau */}
-                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                {/* Nút chuyển câu trước / sau */}
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setSelectedIndex(null)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-2xs cursor-pointer"
-                    title="Tắt câu này để hiện lại danh sách tất cả các ô câu hỏi"
+                    disabled={selectedIndex === 0}
+                    onClick={() =>
+                      setSelectedIndex((prev) => (prev !== null ? Math.max(0, prev - 1) : 0))
+                    }
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none transition-colors shadow-2xs flex items-center gap-0.5 cursor-pointer"
+                    title="Câu trước"
                   >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Tắt</span>
+                    <ArrowLeft className="w-3 h-3" />
+                    <span className="hidden sm:inline">Trước</span>
                   </button>
 
-                  {/* Nút arrow câu trước và câu sau nằm ngay dưới nút Tắt góc trên cùng bên phải */}
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={selectedIndex === 0}
-                      onClick={() =>
-                        setSelectedIndex((prev) => (prev !== null ? Math.max(0, prev - 1) : 0))
-                      }
-                      className="px-2 py-1 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
-                      title="Câu trước"
-                    >
-                      <ArrowLeft className="w-3 h-3" />
-                      <span>Câu trước</span>
-                    </button>
+                  <button
+                    type="button"
+                    disabled={selectedIndex === updatedQuestions.length - 1}
+                    onClick={() =>
+                      setSelectedIndex((prev) =>
+                        prev !== null ? Math.min(updatedQuestions.length - 1, prev + 1) : 0
+                      )
+                    }
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none transition-colors shadow-2xs flex items-center gap-0.5 cursor-pointer"
+                    title="Câu sau"
+                  >
+                    <span className="hidden sm:inline">Sau</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
 
-                    <button
-                      type="button"
-                      disabled={selectedIndex === updatedQuestions.length - 1}
-                      onClick={() =>
-                        setSelectedIndex((prev) =>
-                          prev !== null ? Math.min(updatedQuestions.length - 1, prev + 1) : 0
-                        )
+              {/* KHU VỰC CÂU HỎI TRỌNG TÂM - CĂN GIỮA ĐẦY ĐỦ, LẤP ĐẦY KHOẢNG TRỐNG */}
+              <div className="flex-1 min-h-0 flex flex-col justify-center items-center py-2 sm:py-2.5 space-y-2">
+                {/* 1. MEDIA VIEWER (AUDIO / IMAGE / VIDEO) NẾU CÂU HỎI CÓ ĐA PHƯƠNG TIỆN */}
+                {(currentItem.question.imageUrl ||
+                  currentItem.question.audioUrl ||
+                  currentItem.question.videoUrl ||
+                  currentItem.question.questionType?.includes("LISTEN") ||
+                  currentItem.question.questionType?.includes("AUDIO") ||
+                  (currentItem.question.questionType?.includes("VIDEO") &&
+                    currentItem.question.originContext?.videoSrc)) ? (
+                  <div className="w-full max-w-lg shrink-0">
+                    <QuizMediaViewer
+                      type={currentItem.question.questionType}
+                      audioUrl={currentItem.question.audioUrl}
+                      audioText={
+                        targetWord ||
+                        currentItem.question.kanjiWord ||
+                        currentItem.question.reading ||
+                        currentItem.question.originContext?.savedText
                       }
-                      className="px-2 py-1 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
-                      title="Câu sau"
-                    >
-                      <span>Câu sau</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
+                      imageUrl={currentItem.question.imageUrl}
+                      imageCaption={
+                        currentItem.question.originContext?.videoTitle ||
+                        targetWord ||
+                        currentItem.question.kanjiWord
+                      }
+                      videoUrl={
+                        currentItem.question.videoUrl ||
+                        currentItem.question.originContext?.videoSrc
+                      }
+                      videoThumbnail={currentItem.question.originContext?.videoThumbnail}
+                      videoTitle={currentItem.question.originContext?.videoTitle}
+                      timestamp={currentItem.question.originContext?.timestamp}
+                      compact={true}
+                    />
                   </div>
-                </div>
-              </div>
-
-              {/* Nội dung câu hỏi */}
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Câu hỏi:
-                </div>
-                <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 leading-relaxed bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-                  {currentItem?.question.question}
-                </p>
-              </div>
-
-              {/* 4 Câu trả lời giống như lúc làm quiz */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  <span>4 lựa chọn câu trả lời:</span>
-                  <span>
-                    {currentItem?.isCorrect ? (
-                      <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Bạn đã chọn đúng
+                ) : (
+                  /* 2. BADGE TỪ VỰNG TIẾNG NHẬT NỔI BẬT (DÀNH CHO CÂU TRẮC NGHIỆM TỪ VỰNG) */
+                  targetWord && (
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+                      <span className="text-2xl sm:text-3xl font-black font-japanese text-slate-900 dark:text-white tracking-wide">
+                        「{targetWord}」
                       </span>
-                    ) : (
-                      <span className="text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
-                        <XCircle className="w-3.5 h-3.5" />
-                        Bạn đã chọn chưa đúng
-                      </span>
-                    )}
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  {currentItem?.question.options.map((option, optIdx) => {
-                    const isSelected = option.id === currentItem.userSelectedId;
-                    const isCorrect = option.id === currentItem.question.correctOptionId;
-
-                    return (
-                      <div
-                        key={option.id}
-                        className={cn(
-                          "p-3 rounded-2xl border transition-all text-xs sm:text-sm flex items-start gap-3 relative",
-                          isCorrect
-                            ? "border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold ring-2 ring-emerald-500/20 shadow-xs"
-                            : isSelected && !isCorrect
-                              ? "border-rose-400 bg-rose-50/80 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 ring-2 ring-rose-400/20 shadow-xs"
-                              : "border-slate-200 dark:border-slate-800/80 opacity-60 bg-slate-50/60 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400"
-                        )}
+                      <button
+                        type="button"
+                        onClick={() => handlePlayAudio(targetWord)}
+                        className="p-1.5 rounded-xl bg-white dark:bg-slate-700 text-slate-400 hover:text-[#5B8267] shadow-2xs border border-slate-200/60 dark:border-slate-600 transition-colors cursor-pointer"
+                        title="Nghe phát âm từ vựng"
                       >
-                        {/* A, B, C, D Badge */}
-                        <div
+                        <Volume2 className="w-4 h-4 text-[#5B8267]" />
+                      </button>
+                    </div>
+                  )
+                )}
+
+                {/* Đề bài câu hỏi: Rõ ràng, căn giữa trang trọng */}
+                <div className="w-full max-w-lg px-3 py-2 sm:py-2.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 shadow-2xs">
+                  <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-200 leading-relaxed text-center">
+                    {currentItem.question.question}
+                  </p>
+                </div>
+              </div>
+
+              {/* KHU VỰC DANH SÁCH CÂU TRẢ LỜI CỐ ĐỊNH / THU GỌN GỌN GÀNG THEO YÊU CẦU */}
+              <div className="shrink-0 pt-1">
+                {isTypingQuestion ? (
+                  /* DẠNG GÕ CHỮ (Writing / Dictation): 2 cột so sánh câu đã nhập vs đáp án đúng */
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* Cột 1: Câu bạn đã viết */}
+                    <div
+                      className={cn(
+                        "p-2.5 rounded-xl border flex flex-col justify-between text-xs min-h-[56px]",
+                        currentItem.isCorrect
+                          ? "border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200"
+                          : "border-rose-400 bg-rose-50/80 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200"
+                      )}
+                    >
+                      <div className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                        <span className="flex items-center gap-1">
+                          <PenLine className="w-2.5 h-2.5" />
+                          Bạn đã viết:
+                        </span>
+                        <span
                           className={cn(
-                            "w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 transition-colors",
-                            isCorrect
-                              ? "bg-emerald-500 text-white"
-                              : isSelected && !isCorrect
-                                ? "bg-rose-500 text-white"
-                                : "bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700"
+                            "font-extrabold text-[9px]",
+                            currentItem.isCorrect ? "text-emerald-600" : "text-rose-600"
                           )}
                         >
-                          {["A", "B", "C", "D"][optIdx]}
-                        </div>
+                          {currentItem.isCorrect ? "Chính xác" : "Chưa đúng"}
+                        </span>
+                      </div>
+                      <div className="font-japanese font-bold text-xs sm:text-sm mt-0.5 truncate">
+                        {currentItem.userSelectedId || "(Không có nội dung nhập)"}
+                      </div>
+                    </div>
 
-                        {/* Option Text & Subtext */}
-                        <div className="flex-1 min-w-0">
-                          <div className="leading-snug font-medium">
-                            {option.text}
-                          </div>
-                          {option.subText && (
-                            <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 font-normal">
-                              {option.subText}
-                            </div>
+                    {/* Cột 2: Đáp án chuẩn xác */}
+                    <div className="p-2.5 rounded-xl border border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 flex flex-col justify-between text-xs min-h-[56px]">
+                      <div className="text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider flex items-center justify-between">
+                        <span>Đáp án chuẩn xác:</span>
+                        <span className="font-extrabold text-[9px] text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-1 py-0.2 rounded border border-emerald-300/40">
+                          Chuẩn
+                        </span>
+                      </div>
+                      <div className="font-japanese font-bold text-xs sm:text-sm mt-0.5 truncate">
+                        {currentItem.question.reading ||
+                          currentItem.question.kanjiWord ||
+                          currentItem.question.correctOptionId}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* DẠNG TRẮC NGHIỆM (Multiple Choice) - Grid 2 cột: A & C bên trái, B & D bên phải */
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {currentItem.question.options.map((option, optIdx) => {
+                      const isSelected = option.id === currentItem.userSelectedId;
+                      const isCorrect = option.id === currentItem.question.correctOptionId;
+
+                      return (
+                        <div
+                          key={option.id}
+                          className={cn(
+                            "px-2.5 py-1.5 sm:py-2 rounded-xl border transition-all text-xs flex items-center gap-2 relative min-h-[44px]",
+                            isCorrect
+                              ? "border-emerald-500 bg-emerald-50/85 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-100 font-semibold ring-1 ring-emerald-500/30 shadow-2xs"
+                              : isSelected && !isCorrect
+                              ? "border-rose-400 bg-rose-50/85 dark:bg-rose-950/50 text-rose-900 dark:text-rose-100 ring-1 ring-rose-400/30 shadow-2xs"
+                              : "border-slate-200 dark:border-slate-800 opacity-60 bg-slate-50/60 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400"
                           )}
-                        </div>
+                        >
+                          <div
+                            className={cn(
+                              "w-5 h-5 rounded-md flex items-center justify-center text-[10.5px] font-black shrink-0",
+                              isCorrect
+                                ? "bg-emerald-500 text-white"
+                                : isSelected && !isCorrect
+                                ? "bg-rose-500 text-white"
+                                : "bg-white dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700"
+                            )}
+                          >
+                            {["A", "B", "C", "D"][optIdx]}
+                          </div>
 
-                        {/* Status Label / Badge */}
-                        <div className="shrink-0 flex items-center gap-1 self-center">
+                          <div className="flex-1 min-w-0">
+                            <div className="leading-snug font-medium line-clamp-2 text-[11.5px] sm:text-xs">
+                              {option.text}
+                            </div>
+                            {option.subText && (
+                              <div className="text-[9.5px] text-slate-400 dark:text-slate-500 mt-0.5 font-normal truncate">
+                                {option.subText}
+                              </div>
+                            )}
+                          </div>
+
                           {isCorrect && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-900/70 px-2 py-0.5 rounded-full border border-emerald-300/50">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                              {isSelected ? "Bạn đã chọn (Đúng)" : "Đáp án đúng"}
+                            <span className="shrink-0 text-[8.5px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/70 px-1.5 py-0.5 rounded border border-emerald-300/50">
+                              {isSelected ? "Đúng" : "Đáp án đúng"}
                             </span>
                           )}
                           {isSelected && !isCorrect && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-100/90 dark:bg-rose-900/70 px-2 py-0.5 rounded-full border border-rose-300/50">
-                              <XCircle className="w-3 h-3 text-rose-600 dark:text-rose-400" />
-                              Bạn đã chọn
+                            <span className="shrink-0 text-[8.5px] font-bold text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-900/70 px-1.5 py-0.5 rounded border border-rose-300/50">
+                              Đã chọn
                             </span>
                           )}
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-
-              {/* Nút tắt câu ở cuối để bấm tiện lợi */}
-              <button
-                type="button"
-                onClick={() => setSelectedIndex(null)}
-                className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Tắt câu này để hiện lại danh sách ô câu hỏi</span>
-              </button>
             </div>
           )}
         </div>
 
         {/* ========================================================================= */}
-        {/* CỘT PHẢI (Right Column): Mục hiển thị đáp án, phân tích & Flashcard       */}
+        {/* CỘT PHẢI BỰ (Right Column: 7 cols lg/xl):                                  */}
+        {/* 1. Trên: Thanh hành động (Luyện lại câu sai, Làm lại, Về SRS, Kho video)   */}
+        {/* 2. Dưới: Khu vực Giải thích Adaptive Feedback (KHÓA CỨNG CHIỀU CAO ĐÁY)    */}
         {/* ========================================================================= */}
-        <div className="lg:col-span-7 xl:col-span-7 lg:sticky lg:top-4 space-y-4">
-          {currentItem && selectedIndex !== null ? (
-            <AdaptiveFeedbackPanel
-              key={`feedback-${currentItem.question.id}`}
-              question={currentItem.question}
-              isCorrect={currentItem.isCorrect}
-              previousRetention={currentItem.previousRetention}
-              newRetention={currentItem.newRetention}
-              newIntervalDays={currentItem.newIntervalDays}
-              userSelectedOptionId={currentItem.userSelectedId}
-              onNextQuestion={
-                selectedIndex + 1 < updatedQuestions.length
-                  ? () => setSelectedIndex((prev) => (prev !== null ? prev + 1 : 0))
-                  : undefined
-              }
-              nextButtonLabel="Xem câu tiếp theo"
-              isLastQuestion={selectedIndex === updatedQuestions.length - 1}
-            />
-          ) : (
-            <div className="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 p-8 sm:p-12 text-center space-y-4 bg-white/50 dark:bg-slate-900/50">
-              <div className="w-14 h-14 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto">
-                <Brain className="w-7 h-7" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Chọn một câu hỏi để xem chi tiết
-                </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-                  Nhấn vào bất kỳ ô số câu hỏi màu xanh (đúng) hoặc màu đỏ (sai) ở bên trái để xem câu hỏi, đáp án đã chọn, giải thích AI và Flashcard.
-                </p>
-              </div>
-              <div className="flex items-center justify-center gap-3 pt-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {correctCount} câu đúng
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/60">
-                  <XCircle className="w-3.5 h-3.5" />
-                  {totalQuestions - correctCount} câu cần củng cố
-                </span>
-              </div>
+        <div className="lg:col-span-7 xl:col-span-7 flex flex-col gap-2.5 min-w-0 h-full min-h-0">
+          {/* THANH HÀNH ĐỘNG TRÊN CÙNG CỦA CỘT PHẢI */}
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20">
+                {correctCount} / {totalQuestions} câu đúng
+              </span>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                {accuracyRate >= 80 ? "Xuất sắc! 🎉" : accuracyRate >= 50 ? "Khá tốt! 👏" : "Cần ôn tập thêm 💪"}
+              </span>
+              {headerExtra}
             </div>
-          )}
+
+            {/* Các nút hành động */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {totalQuestions - correctCount > 0 && onRetryMistakes && (
+                <button
+                  type="button"
+                  onClick={onRetryMistakes}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs font-bold text-amber-700 dark:text-amber-400 hover:bg-amber-100 transition-colors shadow-2xs cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Luyện lại {totalQuestions - correctCount} câu sai</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onRestart}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
+                <span>{totalQuestions - correctCount > 0 ? "Làm lại toàn bộ" : "Làm lại Quiz"}</span>
+              </button>
+
+              <Link
+                href={`/srs?quiz_completed=true&due_reviewed=${result.dueReviewedCount ?? 0}&reviewed=${result.totalQuestions}&correct=${result.correctCount}&accuracy=${result.accuracyRate}&solidified=${result.solidifiedCount || 0}`}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs"
+              >
+                <Brain className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Trung tâm SRS</span>
+              </Link>
+
+              <Link
+                href="/video_library"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Kho Video</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* KHU VỰC GIẢI THÍCH ADAPTIVE FEEDBACK (BÊN PHẢI BỰ) - KHÓA CỨNG CHIỀU CAO XUỐNG ĐÁY */}
+          <div className="flex-1 min-h-0 flex flex-col">
+            {currentItem && selectedIndex !== null ? (
+              <AdaptiveFeedbackPanel
+                key={`feedback-${currentItem.question.id}`}
+                question={currentItem.question}
+                isCorrect={currentItem.isCorrect}
+                previousRetention={currentItem.previousRetention}
+                newRetention={currentItem.newRetention}
+                newIntervalDays={currentItem.newIntervalDays}
+                userSelectedOptionId={currentItem.userSelectedId}
+                onNextQuestion={
+                  selectedIndex + 1 < updatedQuestions.length
+                    ? () => setSelectedIndex((prev) => (prev !== null ? prev + 1 : 0))
+                    : undefined
+                }
+                nextButtonLabel="Xem câu tiếp theo"
+                isLastQuestion={selectedIndex === updatedQuestions.length - 1}
+                className="h-full"
+              />
+            ) : (
+              /* Màn hình chờ khi chưa chọn câu hỏi nào */
+              <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 sm:p-12 text-center space-y-3 bg-white/60 dark:bg-slate-900/60 h-full flex flex-col items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto">
+                  <Brain className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                    Chọn một câu hỏi để xem chi tiết
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
+                    Nhấn vào bất kỳ ô số câu hỏi màu xanh (đúng) hoặc màu đỏ (sai) ở bên trái để xem câu hỏi, đáp án đã chọn và giải thích AI.
+                  </p>
+                </div>
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {correctCount} câu đúng
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/60">
+                    <XCircle className="w-3.5 h-3.5" />
+                    {totalQuestions - correctCount} câu cần củng cố
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

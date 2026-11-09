@@ -37,6 +37,7 @@ import {
   estimateRetentionScore,
   mapFlashcardRatingToQuality,
 } from "@/lib/sm2-engine";
+import { appendWordHistoryEvents, SrsWordHistoryEvent } from "@/lib/srs-word-history";
 import {
   MOCK_IMMERSION_FLASHCARDS,
   TABERU_CLIPS,
@@ -866,6 +867,8 @@ function SrsFlashcardsContent() {
 
         const newCorrectIds: string[] = [];
         const newWrongIds: string[] = [];
+        const historyEvents: SrsWordHistoryEvent[] = [];
+        const nowIso = new Date().toISOString();
 
         ratedIds.forEach((cid) => {
           const r = ratedMap[cid];
@@ -876,7 +879,36 @@ function SrsFlashcardsContent() {
           } else {
             newWrongIds.push(cid);
           }
+
+          const cardObj = deck.find((c) => c.id === cid);
+          const prevRet = cardObj?.sm2State?.retentionScore ?? 45;
+          const delta = r === "Easy" ? 18 : r === "Hard" ? 10 : -20;
+          const nextRet = Math.max(20, Math.min(98, prevRet + delta));
+          const prevInt = cardObj?.sm2State?.intervalDays || 1;
+          const nextInt = r === "Forgot" ? 1 : r === "Hard" ? Math.max(1, prevInt) : Math.max(1, prevInt + 2);
+          const ratingLabelVi = r === "Easy" ? "Dễ (Easy)" : r === "Hard" ? "Khó (Hard)" : "Quên (Forgot)";
+
+          historyEvents.push({
+            id: `fc-${todayStr}-${cid}`,
+            wordId: cid,
+            wordText: cardObj?.word,
+            source: "flashcard",
+            timestamp: nowIso,
+            actionLabel: `Tự đánh giá "${ratingLabelVi}" trên Flashcard`,
+            detailNote:
+              q >= 3
+                ? `Phiên Flashcard ngữ cảnh • Đánh giá "${ratingLabelVi}" giúp độ nhớ tăng +${Math.abs(delta)}% (${prevRet}% ➔ ${nextRet}%).`
+                : `Phiên Flashcard ngữ cảnh • Đánh giá "Quên" làm độ nhớ giảm -${Math.abs(delta)}% (${prevRet}% ➔ ${nextRet}%), cần ôn củng cố lại.`,
+            prevRetention: prevRet,
+            newRetention: nextRet,
+            deltaRetention: delta,
+            prevIntervalDays: prevInt,
+            newIntervalDays: nextInt,
+            isPositive: q >= 3,
+          });
         });
+
+        appendWordHistoryEvents(historyEvents);
 
         const mergedReviewed = Array.from(
           new Set([...prevReviewed, ...ratedIds])

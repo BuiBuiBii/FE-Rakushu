@@ -128,6 +128,14 @@ export function QuizHeader({
         )}
 
         <Link
+          href="/srs/quiz/demo"
+          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 shadow-2xs transition-all cursor-pointer"
+          title="Xem trực tiếp giao diện kết quả tổng kết Quiz với 18 câu hỏi mẫu"
+        >
+          <span>🧪 Test kết quả</span>
+        </Link>
+
+        <Link
           href={
             wordsParam
               ? `/srs/flashcards?words=${wordsParam}${statusKey ? `&status=${statusKey}` : ""}${title ? `&title=${encodeURIComponent(title)}` : ""}`
