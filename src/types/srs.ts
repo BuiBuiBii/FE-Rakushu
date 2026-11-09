@@ -107,6 +107,10 @@ export interface SrsQuizQuestion {
   };
   itemFlashcard?: QuizItemFlashcard;
   sm2State: SM2ItemState;
+  imageUrl?: string;
+  audioUrl?: string;
+  videoUrl?: string;
+  audioDurationSeconds?: number;
 }
 
 export interface QuizSessionResult {

@@ -1,23 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import {
   CheckCircle2,
   AlertCircle,
   Lightbulb,
   ArrowRight,
   RotateCcw,
-  RotateCw,
   History,
   Volume2,
-  BookOpen,
   Sparkles,
-  Layers,
-  Film,
-  ExternalLink,
 } from "lucide-react";
-import Link from "next/link";
 import { SrsQuizQuestion } from "@/types/srs";
+import { cn } from "@/lib/utils";
 
 interface AdaptiveFeedbackPanelProps {
   question: SrsQuizQuestion;
@@ -30,6 +25,7 @@ interface AdaptiveFeedbackPanelProps {
   isLastQuestion?: boolean;
   userSelectedOptionId?: string;
   nextButtonLabel?: string;
+  className?: string;
 }
 
 export function AdaptiveFeedbackPanel({
@@ -43,10 +39,8 @@ export function AdaptiveFeedbackPanel({
   isLastQuestion,
   userSelectedOptionId,
   nextButtonLabel,
+  className,
 }: AdaptiveFeedbackPanelProps) {
-  const [activeTab, setActiveTab] = useState<"feedback" | "flashcard">("feedback");
-  const [isFlipped, setIsFlipped] = useState<boolean>(false);
-
   const { adaptiveFeedback } = question;
 
   // Lọc sạch nội dung ví dụ thực tế:
@@ -74,23 +68,6 @@ export function AdaptiveFeedbackPanel({
     adaptiveFeedback.usageExampleVi ||
     (question.reading ? `Cách đọc: ${question.reading}` : "");
 
-  // Resolved Flashcard data for this item (with fallback)
-  const flashcard = question.itemFlashcard || {
-    word: question.kanjiWord || question.originContext.targetWord || "Từ vựng",
-    reading: question.reading || "",
-    romaji: "",
-    meaning:
-      question.options.find((o) => o.id === question.correctOptionId)?.text || "",
-    partOfSpeech: "Cụm từ / Điểm ngữ pháp trọng tâm",
-    jlptLevel: "N3",
-    tags: ["Hội thoại", "Video trích dẫn"],
-    exampleSentenceJp: displayExampleJp,
-    exampleSentenceVi: displayExampleVi,
-    videoTitle: question.originContext.videoTitle,
-    timestamp: question.originContext.timestamp,
-    videoThumbnail: question.originContext.videoThumbnail,
-  };
-
   // Past mistake history
   const mistakeHistory = adaptiveFeedback.pastMistakeHistory;
 
@@ -115,14 +92,16 @@ export function AdaptiveFeedbackPanel({
 
   return (
     <div
-      className={`rounded-3xl border p-5 sm:p-6 space-y-5 animate-in fade-in slide-in-from-bottom-3 duration-300 shadow-sm ${
+      className={cn(
+        "rounded-2xl border p-3.5 sm:p-4 shadow-xs transition-colors duration-200 flex flex-col justify-between",
         isCorrect
           ? "border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/40 dark:bg-emerald-950/20"
-          : "border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-amber-950/20"
-      }`}
+          : "border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-amber-950/20",
+        className
+      )}
     >
-      {/* 1. Header Navigation Switcher: 2 Tabs [Adaptive Feedback] & [Flashcard] */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+      {/* 1. Header: Phản hồi thích ứng AI */}
+      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
         <div className="flex items-center gap-2">
           <div
             className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
@@ -146,46 +125,22 @@ export function AdaptiveFeedbackPanel({
               {isCorrect ? "Đáp án Chính Xác! (+25 XP)" : "Chưa Chính Xác — Cần củng cố"}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Phần giải đáp gồm 2 mục: Phản hồi AI thích ứng &amp; Thẻ Flashcard tương tác.
+              Phân tích chi tiết và phản hồi thích ứng từ AI.
             </p>
           </div>
         </div>
 
-        {/* 2 Segmented Tabs */}
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-2xs self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab("feedback")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === "feedback"
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>1. Adaptive Feedback</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("flashcard")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === "flashcard"
-                ? "bg-[#5B8267] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>2. Flashcard của từ</span>
-          </button>
+        {/* Badge Phản hồi AI thích ứng */}
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 self-start sm:self-auto shadow-2xs">
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Adaptive Feedback</span>
         </div>
       </div>
 
       {/* ========================================================================= */}
-      {/* TAB 1: ADAPTIVE FEEDBACK & AI MEMORY PAST MISTAKE RECALL                  */}
+      {/* NỘI DUNG: ADAPTIVE FEEDBACK & AI MEMORY PAST MISTAKE RECALL (KHÓA CỐ ĐỊNH) */}
       {/* ========================================================================= */}
-      {activeTab === "feedback" && (
-        <div className="space-y-4 animate-in fade-in duration-200">
+      <div className="space-y-3 py-2 flex-1 min-h-0 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
           {/* Choice Comparison (If in Review Mode) */}
           {userSelectedOptionId && (
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-2">
@@ -248,21 +203,9 @@ export function AdaptiveFeedbackPanel({
 
           {/* 1.2 Native Speaker Pro Tip (Mẹo người bản xứ) */}
           <div className="rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-emerald-400">
-                <Lightbulb className="w-4 h-4" />
-                <span>Mẹo từ người bản xứ (Native Pro-tip)</span>
-              </div>
-
-              {/* Nút gợi ý chuyển xem Flashcard */}
-              <button
-                type="button"
-                onClick={() => setActiveTab("flashcard")}
-                className="text-[11px] font-bold text-[#5B8267] hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <span>Xem Flashcard từ này</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
+            <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-emerald-400">
+              <Lightbulb className="w-4 h-4" />
+              <span>Mẹo từ người bản xứ (Native Pro-tip)</span>
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -340,161 +283,12 @@ export function AdaptiveFeedbackPanel({
             </div>
           )}
         </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TAB 2: FLASHCARD CỦA ITEM ĐÓ (Interactive 2-Sided Flashcard)              */}
-      {/* ========================================================================= */}
-      {activeTab === "flashcard" && (
-        <div className="space-y-3 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between text-xs text-slate-500 px-1">
-            <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-[#5B8267]" />
-              <span>Thẻ Flashcard SRS của từ: <strong>{flashcard.word}</strong></span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsFlipped((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-[#5B8267] hover:text-[#4a6b54] font-bold cursor-pointer transition-colors"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>{isFlipped ? "Quay lại Mặt trước" : "Lật xem Mặt sau"}</span>
-            </button>
-          </div>
-
-          {/* Interactive Flashcard Card Body */}
-          <div
-            onClick={() => setIsFlipped((prev) => !prev)}
-            className="w-full bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-xs hover:border-[#5B8267] transition-all duration-300 cursor-pointer select-none space-y-4 group relative overflow-hidden"
-          >
-            {/* Top Row: JLPT Badge + Card Side Indicator */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#5B8267]/15 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 border border-[#5B8267]/20">
-                  {flashcard.jlptLevel || "JLPT N3"}
-                </span>
-                <span className="text-[11px] font-mono text-slate-400">
-                  {flashcard.tags?.join(" • ") || "Ngữ cảnh video"}
-                </span>
-              </div>
-
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 group-hover:text-[#5B8267] transition-colors">
-                <RotateCw className="w-3 h-3 group-hover:rotate-180 transition-transform duration-500" />
-                <span>{isFlipped ? "Mặt Sau (Nghĩa & Ví dụ)" : "Mặt Trước (Nhấn để lật)"}</span>
-              </span>
-            </div>
-
-            {/* Front Side: Target Word, Furigana, Romaji, Audio */}
-            {!isFlipped ? (
-              <div className="py-6 text-center space-y-3">
-                {/* Furigana */}
-                <p className="text-sm sm:text-base font-bold text-[#5B8267] dark:text-emerald-400 tracking-wider">
-                  【{flashcard.reading || flashcard.word}】
-                </p>
-
-                {/* Main Kanji */}
-                <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-                  {flashcard.word}
-                </h2>
-
-                {/* Romaji */}
-                {flashcard.romaji && (
-                  <p className="text-xs sm:text-sm font-semibold text-slate-400">
-                    {flashcard.romaji}
-                  </p>
-                )}
-
-                {/* Play Audio Button */}
-                <div className="pt-2 flex items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={(e) => handlePlayAudio(flashcard.word, e)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-[#5B8267] hover:text-white text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors shadow-2xs"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                    <span>Nghe phát âm chuẩn</span>
-                  </button>
-
-                  <span className="text-xs text-slate-400">
-                    (Nhấp bất kỳ đâu trên thẻ để lật mặt sau)
-                  </span>
-                </div>
-              </div>
-            ) : (
-              /* Back Side: Full Meaning, Part of Speech, Video Context Sentence */
-              <div className="py-2 space-y-4 animate-in fade-in duration-200">
-                {/* Vietnamese Meaning & Part of Speech */}
-                <div className="space-y-1 border-b border-slate-100 dark:border-slate-800 pb-3">
-                  <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                    <h3 className="text-lg sm:text-xl font-black text-[#5B8267] dark:text-emerald-400">
-                      {flashcard.meaning}
-                    </h3>
-                    {flashcard.partOfSpeech && (
-                      <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                        {flashcard.partOfSpeech}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-400 font-mono">
-                    {flashcard.word} 【{flashcard.reading}】
-                  </p>
-                </div>
-
-                {/* Example sentence from video */}
-                {flashcard.exampleSentenceJp && (
-                  <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-1.5 border border-slate-200/80 dark:border-slate-700/80">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                      <span>Câu ví dụ thực tế trong video:</span>
-                      <button
-                        type="button"
-                        onClick={(e) => handlePlayAudio(flashcard.exampleSentenceJp!, e)}
-                        className="p-1 rounded text-slate-400 hover:text-[#5B8267] transition-colors"
-                        title="Nghe câu ví dụ"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                      {flashcard.exampleSentenceJp}
-                    </p>
-                    {flashcard.exampleSentenceVi && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 italic">
-                        {flashcard.exampleSentenceVi}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* Video Citation Info */}
-                <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-                  <div className="flex items-center gap-2 truncate">
-                    <Film className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
-                    <span className="truncate font-medium">{flashcard.videoTitle}</span>
-                    <span className="font-mono text-slate-400 shrink-0">
-                      ({flashcard.timestamp})
-                    </span>
-                  </div>
-
-                  <Link
-                    href={`/srs/flashcards?words=${question.id}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B8267] hover:underline shrink-0"
-                  >
-                    <span>Mở Flashcards Studio</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </Link>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* 4. Action Buttons (Replay Video & Next Question)                         */}
       {/* ========================================================================= */}
       {(onReplayVideo || onNextQuestion) && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+        <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200/80 dark:border-slate-800">
           {/* Replay Video Segment Button */}
           {onReplayVideo ? (
             <button

@@ -5,6 +5,7 @@ import { CheckCircle2, XCircle, Keyboard, Eraser, Flag } from "lucide-react";
 import { SrsQuizQuestion } from "@/types/srs";
 import { cn } from "@/lib/utils";
 import { LearnerReportModal } from "@/components/watch/learner-report-modal";
+import { QuizMediaViewer } from "./quiz-media-viewer";
 
 interface QuizQuestionCardProps {
   question: SrsQuizQuestion;
@@ -32,6 +33,7 @@ export function QuizQuestionCard({
   const isTypingQuestion =
     isTypeReading ||
     isTypeMeaning ||
+    rawType.includes("DICTATION") ||
     !question.options ||
     question.options.length === 0 ||
     /typing|writing|input|fill|text/i.test(question.questionType || "");
@@ -40,8 +42,18 @@ export function QuizQuestionCard({
     ? "Gõ chữ: Cách đọc Hiragana (TYPE_READING)"
     : isTypeMeaning
     ? "Gõ chữ: Nghĩa tiếng Việt (TYPE_MEANING)"
+    : rawType.includes("LISTENING_DICTATION") || rawType.includes("AUDIO_DICTATION")
+    ? "Nghe & Gõ chữ: (Audio Dictation)"
+    : rawType.includes("VIDEO_DICTATION")
+    ? "Video: Điền từ vào câu thoại"
     : isTypingQuestion
     ? "Câu hỏi gõ chữ (Writing)"
+    : rawType.includes("LISTENING") || rawType.includes("AUDIO")
+    ? "Trắc nghiệm: Luyện nghe (Listening)"
+    : rawType.includes("IMAGE")
+    ? "Trắc nghiệm: Ngữ cảnh hình ảnh (Image)"
+    : rawType.includes("VIDEO")
+    ? "Trắc nghiệm: Video clip ngữ cảnh"
     : rawType.includes("FURIGANA_READING")
     ? "Trắc nghiệm: Cách đọc Furigana"
     : rawType.includes("MEANING_TO_WORD")
@@ -184,6 +196,28 @@ export function QuizQuestionCard({
           </div>
         )}
       </div>
+
+      {/* MEDIA VIEWER: Listening Audio / Image / Video */}
+      {(question.imageUrl ||
+        question.audioUrl ||
+        rawType.includes("LISTEN") ||
+        rawType.includes("AUDIO") ||
+        question.videoUrl ||
+        (rawType.includes("VIDEO") && question.originContext?.videoSrc)) && (
+        <div className="shrink-0 w-full max-w-xl mx-auto pt-3 pb-1">
+          <QuizMediaViewer
+            type={question.questionType}
+            audioUrl={question.audioUrl}
+            audioText={targetWord || question.kanjiWord || question.reading || question.originContext?.savedText}
+            imageUrl={question.imageUrl}
+            imageCaption={question.originContext?.videoTitle || targetWord || question.kanjiWord}
+            videoUrl={question.videoUrl || question.originContext?.videoSrc}
+            videoThumbnail={question.originContext?.videoThumbnail}
+            videoTitle={question.originContext?.videoTitle}
+            timestamp={question.originContext?.timestamp}
+          />
+        </div>
+      )}
 
       {/* Answer Area */}
       {isTypingQuestion ? (
