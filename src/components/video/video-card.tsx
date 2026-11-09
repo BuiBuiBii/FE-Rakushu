@@ -2,8 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
+import { FolderKanban, ChevronRight } from "lucide-react";
 import { VideoItem } from "@/types/discovery";
 import { TagBadge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 interface VideoCardProps {
   video?: VideoItem;
@@ -31,13 +33,20 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
     return <VideoCardSkeleton />;
   }
 
+  // Nếu là video do Curator đăng và thuộc series -> chuyển hướng tới trang chi tiết series cho Learner
+  const isCuratorSeries = Boolean(video.isCurator && (video.seriesId || video.seriesSlug));
+  const isSeriesGroup = Boolean(video.isSeriesGroup || (isCuratorSeries && video.episodeCount));
+  const targetHref = isCuratorSeries
+    ? `/series/${video.seriesId || video.seriesSlug}`
+    : `/watch/${video.id}`;
+
   return (
     <Link
-      href={`/watch/${video.id}`}
-      className="group block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200"
+      href={targetHref}
+      className="group flex flex-col h-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200"
     >
-      {/* 16:9 Thumbnail with Duration Overlay (from videos.duration) */}
-      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800">
+      {/* 16:9 Thumbnail with Duration / Episode Count Overlay */}
+      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">
         <img
           src={video.thumbnail}
           alt={video.title}
@@ -45,38 +54,69 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
           loading="lazy"
         />
 
-        {/* Duration badge on bottom-right (videos.duration) */}
-        {video.duration && (
+        {/* Series Badge on top-left for Curator Series */}
+        {isCuratorSeries && (
+          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 backdrop-blur-sm text-white text-[10.5px] font-semibold flex items-center gap-1 shadow-xs">
+            <FolderKanban className="w-3 h-3" />
+            <span>Series bài học</span>
+          </div>
+        )}
+
+        {/* Badge on bottom-right (Episode count for series group or video duration) */}
+        {isSeriesGroup && video.episodeCount ? (
+          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-white text-[11px] font-mono font-medium flex items-center gap-1">
+            <span>{video.episodeCount} video</span>
+          </div>
+        ) : video.duration ? (
           <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-white text-[11px] font-mono font-medium">
             {video.duration}
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Card Info */}
-      <div className="pt-2.5 px-0.5 pb-1 flex flex-col gap-1.5">
-        <h3
-          className="text-sm font-bold text-[#2d3436] dark:text-slate-100 truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors"
-          title={video.title}
-        >
-          {video.title}
-        </h3>
+      <div className="pt-2.5 px-0.5 pb-1 flex flex-col gap-1.5 flex-1 justify-between">
+        <div className="space-y-1">
+          <h3
+            className="text-sm font-bold text-[#2d3436] dark:text-slate-100 truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors"
+            title={video.title}
+          >
+            {video.title}
+          </h3>
 
-        {/* Series affiliation (videos.series_id -> series.name) */}
-        {video.seriesName ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate flex items-center gap-1">
-            <span className="text-slate-400 dark:text-slate-500 font-normal">Series:</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-200">{video.seriesName}</span>
-          </p>
-        ) : (
-          <p className="text-xs text-slate-400 dark:text-slate-500 font-medium">Video bài học</p>
-        )}
+          {/* Subtitle: Chỉ hiển thị khi là chuỗi series hoặc có tên series */}
+          {isSeriesGroup ? (
+            <p className="text-xs text-[#5B8267] dark:text-[#7ba989] font-medium truncate flex items-center gap-1">
+              <span>Chuỗi bài học • {video.episodeCount || 1} video</span>
+            </p>
+          ) : video.seriesName ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate flex items-center gap-1">
+              <span className="text-slate-400 dark:text-slate-500 font-normal">Series:</span>
+              <span
+                className={cn(
+                  "font-semibold truncate",
+                  isCuratorSeries
+                    ? "text-[#5B8267] dark:text-[#7ba989]"
+                    : "text-slate-700 dark:text-slate-200"
+                )}
+              >
+                {video.seriesName}
+              </span>
+            </p>
+          ) : null}
+        </div>
 
-        {/* Category tag (content_categories.name) */}
-        <div className="pt-0.5">
+        {/* Category tag & Action Hint */}
+        <div className="pt-1 flex items-center justify-between gap-1 mt-auto">
           <TagBadge theme={video.tagTheme}>
             {video.tag}
           </TagBadge>
+          {isCuratorSeries && (
+            <span className="text-[11px] font-bold text-[#5B8267] dark:text-[#7ba989] group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5">
+              <span>Xem series</span>
+              <ChevronRight className="w-3 h-3" />
+            </span>
+          )}
         </div>
       </div>
     </Link>

@@ -101,6 +101,12 @@ export default function VideoDiscoveryPage() {
       thumbnail = rawThumb;
     }
 
+    const isCuratorVideo =
+      !isMyVideo &&
+      (item.sourceType?.toLowerCase() === "curated" ||
+        !item.learner?.id ||
+        Boolean(item.series?.id));
+
     return {
       id: item.id,
       title: item.title || "Video chưa đặt tiêu đề",
@@ -108,7 +114,10 @@ export default function VideoDiscoveryPage() {
       tag: item.contentCategory?.name || (isMyVideo ? "Video của tôi" : "Curator Tuyển Chọn"),
       tagTheme: isMyVideo ? "blue" : "green",
       thumbnail,
+      seriesId: item.series?.id,
+      seriesSlug: item.series?.slug,
       seriesName: item.series?.name,
+      isCurator: isCuratorVideo,
       sourceType: item.sourceType,
       description: item.description,
       categoryId: item.contentCategory?.id,
@@ -245,7 +254,104 @@ export default function VideoDiscoveryPage() {
             }
           });
         }
-        const curatedList: VideoItem[] = curatedItems.map((it) => mapLearnerVideoToVideoItem(it, false));
+
+        // Gộp các video thuộc cùng Series của Curator lại thành MỘT thẻ đại diện duy nhất
+        interface CuratorSeriesAccumulator {
+          series: any;
+          items: LearnerVideoItem[];
+        }
+
+        const seriesGroupsMap = new Map<string, CuratorSeriesAccumulator>();
+        const orderedEntries: Array<
+          | { type: "standalone"; item: LearnerVideoItem }
+          | { type: "series"; key: string }
+        > = [];
+
+        curatedItems.forEach((item) => {
+          const seriesKey =
+            item.series?.id ||
+            item.series?.slug ||
+            (item.series?.name ? `name_${item.series.name}` : null);
+
+          if (seriesKey) {
+            if (!seriesGroupsMap.has(seriesKey)) {
+              seriesGroupsMap.set(seriesKey, {
+                series: item.series,
+                items: [item],
+              });
+              orderedEntries.push({ type: "series", key: seriesKey });
+            } else {
+              seriesGroupsMap.get(seriesKey)!.items.push(item);
+            }
+          } else {
+            orderedEntries.push({ type: "standalone", item });
+          }
+        });
+
+        const curatedList: VideoItem[] = orderedEntries.map((entry) => {
+          if (entry.type === "standalone") {
+            return mapLearnerVideoToVideoItem(entry.item, false);
+          }
+
+          const group = seriesGroupsMap.get(entry.key)!;
+          const sortedGroupItems = [...group.items].sort((a, b) => {
+            if (typeof a.sortOrder === "number" && typeof b.sortOrder === "number") {
+              return a.sortOrder - b.sortOrder;
+            }
+            return (a.title || "").localeCompare(b.title || "");
+          });
+          const firstItem = sortedGroupItems[0] || group.items[0];
+
+          // Xác định ảnh thumbnail đại diện cho series
+          let seriesThumbnail =
+            "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+          if (
+            group.series?.thumbnailKey &&
+            (group.series.thumbnailKey.startsWith("http://") || group.series.thumbnailKey.startsWith("https://"))
+          ) {
+            seriesThumbnail = group.series.thumbnailKey;
+          } else {
+            const thumbAsset = firstItem.mediaAssets?.find(
+              (a: any) =>
+                a.mediaType?.toLowerCase() === "thumbnail" ||
+                a.contentType?.toLowerCase().startsWith("image/")
+            );
+            if (
+              thumbAsset?.storageKey &&
+              (thumbAsset.storageKey.startsWith("http://") || thumbAsset.storageKey.startsWith("https://"))
+            ) {
+              seriesThumbnail = thumbAsset.storageKey;
+            }
+          }
+
+          const seriesTitle =
+            group.series?.name ||
+            group.series?.japaneseName ||
+            firstItem.series?.name ||
+            firstItem.title ||
+            "Chuỗi bài học";
+
+          return {
+            id: group.series?.id ? `series-${group.series.id}` : `series-${firstItem.id}`,
+            watchVideoId: firstItem.id,
+            title: seriesTitle,
+            duration: `${group.items.length} bài học`,
+            tag: firstItem.contentCategory?.name || "Curator Tuyển Chọn",
+            tagTheme: "green" as const,
+            thumbnail: seriesThumbnail,
+            seriesId: group.series?.id || firstItem.series?.id,
+            seriesSlug: group.series?.slug || firstItem.series?.slug,
+            seriesName: group.series?.name || firstItem.series?.name || seriesTitle,
+            isCurator: true,
+            isSeriesGroup: true,
+            episodeCount: group.items.length,
+            videoCount: group.items.length,
+            episodeTitles: group.items.map((it) => it.title).filter(Boolean),
+            sourceType: firstItem.sourceType,
+            description: group.series?.description || firstItem.description,
+            categoryId: firstItem.contentCategory?.id,
+          };
+        });
 
         setCuratedVideos(curatedList);
         setLearnerVideos(learnerList);
@@ -308,8 +414,9 @@ export default function VideoDiscoveryPage() {
   const dynamicHeroVideo: HeroVideoData = useMemo(() => {
     if (allAvailableVideos.length > 0) {
       const first = allAvailableVideos[0];
+      const videoWatchId = first.watchVideoId || first.id;
       return {
-        id: first.id,
+        id: videoWatchId,
         title: first.title,
         japaneseTitle: first.seriesName || first.title,
         description:
@@ -376,19 +483,19 @@ export default function VideoDiscoveryPage() {
             video.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
             video.tag.toLowerCase().includes(searchQuery.toLowerCase()) ||
             Boolean(video.seriesName && video.seriesName.toLowerCase().includes(searchQuery.toLowerCase())) ||
-            Boolean(video.description && video.description.toLowerCase().includes(searchQuery.toLowerCase()));
+            Boolean(video.description && video.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+            Boolean(video.episodeTitles && video.episodeTitles.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase())));
 
           const matchesCategory =
             activeCategory === "all" ||
             Boolean(contentCategories.find((c) => c.id === activeCategory)?.name.toLowerCase() === video.tag.toLowerCase()) ||
             video.tag.toLowerCase().includes(activeCategory.toLowerCase()) ||
-
             (Boolean(video.categoryId && video.categoryId === activeCategory));
 
           const matchesTab =
             activeTab === "library" ||
             (activeTab === "explore" && section.id !== "my-videos" && section.id !== "learner-contributed") ||
-            (activeTab === "shorts" && isShortDuration(video.duration));
+            (activeTab === "shorts" && !video.isSeriesGroup && isShortDuration(video.duration));
 
           return matchesQuery && matchesCategory && matchesTab;
         });
