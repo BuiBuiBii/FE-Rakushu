@@ -14,7 +14,6 @@ import {
   ChevronRight,
   Search,
   BookOpen,
-  Share2,
   AlertTriangle,
   RotateCw,
   Tv,
@@ -102,7 +101,6 @@ export default function LearnerSeriesDetailPage() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [copied, setCopied] = useState<boolean>(false);
 
   // 1. Tải thông tin Series & Danh sách video chỉ đã được duyệt
   const loadSeriesDetail = useCallback(async (isManualRefresh = false) => {
@@ -142,6 +140,30 @@ export default function LearnerSeriesDetailPage() {
         setIsRefreshing(false);
         return;
       }
+
+      // Kiểm tra trạng thái kích hoạt (isActive): Nếu series đang Tạm ẩn thì chặn Learner truy cập
+      if (seriesResult.isActive === false) {
+        setError("Chuỗi bài học này hiện đang tạm ẩn bởi Curator.");
+        setSeries(null);
+        setIsLoading(false);
+        setIsRefreshing(false);
+        return;
+      }
+
+      // Kiểm tra chéo với danh sách series để đảm bảo trạng thái mới nhất từ server
+      try {
+        const allSeries = await seriesApi.getAll();
+        const matched = allSeries.find(
+          (s) => s.id === seriesResult?.id || (seriesResult?.slug && s.slug === seriesResult.slug)
+        );
+        if (matched && matched.isActive === false) {
+          setError("Chuỗi bài học này hiện đang tạm ẩn bởi Curator.");
+          setSeries(null);
+          setIsLoading(false);
+          setIsRefreshing(false);
+          return;
+        }
+      } catch {}
 
       setSeries(seriesResult);
 
@@ -221,15 +243,6 @@ export default function LearnerSeriesDetailPage() {
 
   // Video đầu tiên để bắt đầu học ngay
   const firstVideo = approvedVideos[0] || null;
-
-  // Xử lý sao chép đường dẫn chia sẻ series
-  const handleCopyShare = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    }
-  };
 
   if (isLoading) {
     return <SeriesDetailSkeleton />;
@@ -369,15 +382,6 @@ export default function LearnerSeriesDetailPage() {
                   <span>Đang chuẩn bị bài học</span>
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={handleCopyShare}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-2xs"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>{copied ? "Đã sao chép link!" : "Chia sẻ series"}</span>
-              </button>
             </div>
           </div>
         </div>

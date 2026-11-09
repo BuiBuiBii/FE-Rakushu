@@ -1401,6 +1401,7 @@ export default function CuratorSeriesPage() {
                             setSelectedThumbnailFile(null);
                             setThumbnailPreviewUrl("");
                             setFormThumbnailKey("");
+                            if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
                           }}
                           className="px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                         >
@@ -1413,17 +1414,11 @@ export default function CuratorSeriesPage() {
                       Định dạng hỗ trợ: PNG, JPG, WebP. Tỷ lệ tối ưu 16:9. Ảnh sẽ được tự động tải lên lưu trữ S3 khi lưu.
                     </p>
 
-                    {/* Or URL direct input */}
-                    <input
-                      type="text"
-                      value={formThumbnailKey}
-                      onChange={(e) => {
-                        setFormThumbnailKey(e.target.value);
-                        setThumbnailPreviewUrl(e.target.value);
-                      }}
-                      placeholder="Hoặc dán URL ảnh trực tiếp..."
-                      className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                    />
+                    {selectedThumbnailFile && (
+                      <p className="text-[11px] text-[#5B8267] dark:text-[#88be96] font-medium truncate">
+                        Tệp đã chọn: {selectedThumbnailFile.name}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

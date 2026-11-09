@@ -24,7 +24,7 @@ import {
   VideoSection as VideoSectionType,
   HeroVideoData,
 } from "@/types/discovery";
-import { profileApi, videoApi, contentCategoryApi } from "@/api";
+import { profileApi, videoApi, contentCategoryApi, seriesApi } from "@/api";
 import { LearnerProfileResponse } from "@/types/profile";
 import { LearnerVideoItem, GetLearnerVideosParams } from "@/types/video-api";
 
@@ -222,15 +222,55 @@ export default function VideoDiscoveryPage() {
           }
         }
 
-        // Gọi đồng thời cả 2 nguồn API:
+        // Gọi đồng thời cả 3 nguồn API:
         // 1. getCuratedVideos: danh sách video tuyển chọn tiêu chuẩn (Anonymous/Public)
         // 2. getMyVideos: video do học viên tải lên (lấy các video cá nhân đã được duyệt)
-        const [curatedRes, myRes] = await Promise.allSettled([
+        // 3. seriesApi.getAll: danh sách chuỗi bài học để kiểm tra trạng thái kích hoạt (isActive)
+        const [curatedRes, myRes, seriesRes] = await Promise.allSettled([
           videoApi.getCuratedVideos(params),
           videoApi.getMyVideos(params),
+          seriesApi.getAll(),
         ]);
 
         if (!isMounted) return;
+
+        // Bảng tra cứu trạng thái kích hoạt (isActive) của các Series từ API
+        const seriesActiveMap = new Map<string, boolean>();
+        if (seriesRes.status === "fulfilled" && Array.isArray(seriesRes.value)) {
+          seriesRes.value.forEach((s) => {
+            if (s && s.id) {
+              const active = s.isActive !== false;
+              seriesActiveMap.set(s.id, active);
+              if (s.slug) {
+                seriesActiveMap.set(s.slug, active);
+              }
+              if (s.name) {
+                seriesActiveMap.set(`name_${s.name.trim().toLowerCase()}`, active);
+              }
+            }
+          });
+        }
+
+        // Helper kiểm tra một Series có đang hoạt động (isActive) hay không
+        const isSeriesActive = (series: any): boolean => {
+          if (!series) return true;
+          // 1. Nếu trên object series có sẵn isActive === false -> Tạm ẩn
+          if (series.isActive === false) return false;
+          // 2. Tra cứu theo ID, slug hoặc tên trong seriesActiveMap
+          if (series.id && seriesActiveMap.has(series.id)) {
+            return seriesActiveMap.get(series.id) === true;
+          }
+          if (series.slug && seriesActiveMap.has(series.slug)) {
+            return seriesActiveMap.get(series.slug) === true;
+          }
+          if (series.name) {
+            const nameKey = `name_${series.name.trim().toLowerCase()}`;
+            if (seriesActiveMap.has(nameKey)) {
+              return seriesActiveMap.get(nameKey) === true;
+            }
+          }
+          return series.isActive !== false;
+        };
 
         // 1. Tách danh sách Video của tôi (các video cá nhân do học viên tải lên từ /api/videos/me)
         const myItems: LearnerVideoItem[] = [];
@@ -268,6 +308,12 @@ export default function VideoDiscoveryPage() {
         > = [];
 
         curatedItems.forEach((item) => {
+          // BẢO MẬT & NGHIỆP VỤ: Nếu video thuộc một Series đang bị TẠM ẨN (isActive = false)
+          // -> Lập tức ẩn toàn bộ video này và chuỗi bài này khỏi giao diện của Learner
+          if (item.series && !isSeriesActive(item.series)) {
+            return;
+          }
+
           const seriesKey =
             item.series?.id ||
             item.series?.slug ||
@@ -288,70 +334,77 @@ export default function VideoDiscoveryPage() {
           }
         });
 
-        const curatedList: VideoItem[] = orderedEntries.map((entry) => {
-          if (entry.type === "standalone") {
-            return mapLearnerVideoToVideoItem(entry.item, false);
-          }
-
-          const group = seriesGroupsMap.get(entry.key)!;
-          const sortedGroupItems = [...group.items].sort((a, b) => {
-            if (typeof a.sortOrder === "number" && typeof b.sortOrder === "number") {
-              return a.sortOrder - b.sortOrder;
+        const curatedList: VideoItem[] = orderedEntries
+          .map((entry) => {
+            if (entry.type === "standalone") {
+              return mapLearnerVideoToVideoItem(entry.item, false);
             }
-            return (a.title || "").localeCompare(b.title || "");
-          });
-          const firstItem = sortedGroupItems[0] || group.items[0];
 
-          // Xác định ảnh thumbnail đại diện cho series
-          let seriesThumbnail =
-            "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
-          if (
-            group.series?.thumbnailKey &&
-            (group.series.thumbnailKey.startsWith("http://") || group.series.thumbnailKey.startsWith("https://"))
-          ) {
-            seriesThumbnail = group.series.thumbnailKey;
-          } else {
-            const thumbAsset = firstItem.mediaAssets?.find(
-              (a: any) =>
-                a.mediaType?.toLowerCase() === "thumbnail" ||
-                a.contentType?.toLowerCase().startsWith("image/")
-            );
+            const group = seriesGroupsMap.get(entry.key)!;
+            // Kiểm tra bảo đảm an toàn: nếu series bị tạm ẩn
+            if (!isSeriesActive(group.series)) {
+              return null;
+            }
+
+            const sortedGroupItems = [...group.items].sort((a, b) => {
+              if (typeof a.sortOrder === "number" && typeof b.sortOrder === "number") {
+                return a.sortOrder - b.sortOrder;
+              }
+              return (a.title || "").localeCompare(b.title || "");
+            });
+            const firstItem = sortedGroupItems[0] || group.items[0];
+
+            // Xác định ảnh thumbnail đại diện cho series
+            let seriesThumbnail =
+              "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
             if (
-              thumbAsset?.storageKey &&
-              (thumbAsset.storageKey.startsWith("http://") || thumbAsset.storageKey.startsWith("https://"))
+              group.series?.thumbnailKey &&
+              (group.series.thumbnailKey.startsWith("http://") || group.series.thumbnailKey.startsWith("https://"))
             ) {
-              seriesThumbnail = thumbAsset.storageKey;
+              seriesThumbnail = group.series.thumbnailKey;
+            } else {
+              const thumbAsset = firstItem.mediaAssets?.find(
+                (a: any) =>
+                  a.mediaType?.toLowerCase() === "thumbnail" ||
+                  a.contentType?.toLowerCase().startsWith("image/")
+              );
+              if (
+                thumbAsset?.storageKey &&
+                (thumbAsset.storageKey.startsWith("http://") || thumbAsset.storageKey.startsWith("https://"))
+              ) {
+                seriesThumbnail = thumbAsset.storageKey;
+              }
             }
-          }
 
-          const seriesTitle =
-            group.series?.name ||
-            group.series?.japaneseName ||
-            firstItem.series?.name ||
-            firstItem.title ||
-            "Chuỗi bài học";
+            const seriesTitle =
+              group.series?.name ||
+              group.series?.japaneseName ||
+              firstItem.series?.name ||
+              firstItem.title ||
+              "Chuỗi bài học";
 
-          return {
-            id: group.series?.id ? `series-${group.series.id}` : `series-${firstItem.id}`,
-            watchVideoId: firstItem.id,
-            title: seriesTitle,
-            duration: `${group.items.length} bài học`,
-            tag: firstItem.contentCategory?.name || "Curator Tuyển Chọn",
-            tagTheme: "green" as const,
-            thumbnail: seriesThumbnail,
-            seriesId: group.series?.id || firstItem.series?.id,
-            seriesSlug: group.series?.slug || firstItem.series?.slug,
-            seriesName: group.series?.name || firstItem.series?.name || seriesTitle,
-            isCurator: true,
-            isSeriesGroup: true,
-            episodeCount: group.items.length,
-            videoCount: group.items.length,
-            episodeTitles: group.items.map((it) => it.title).filter(Boolean),
-            sourceType: firstItem.sourceType,
-            description: group.series?.description || firstItem.description,
-            categoryId: firstItem.contentCategory?.id,
-          };
-        });
+            return {
+              id: group.series?.id ? `series-${group.series.id}` : `series-${firstItem.id}`,
+              watchVideoId: firstItem.id,
+              title: seriesTitle,
+              duration: `${group.items.length} bài học`,
+              tag: firstItem.contentCategory?.name || "Curator Tuyển Chọn",
+              tagTheme: "green" as const,
+              thumbnail: seriesThumbnail,
+              seriesId: group.series?.id || firstItem.series?.id,
+              seriesSlug: group.series?.slug || firstItem.series?.slug,
+              seriesName: group.series?.name || firstItem.series?.name || seriesTitle,
+              isCurator: true,
+              isSeriesGroup: true,
+              episodeCount: group.items.length,
+              videoCount: group.items.length,
+              episodeTitles: group.items.map((it) => it.title).filter(Boolean),
+              sourceType: firstItem.sourceType,
+              description: group.series?.description || firstItem.description,
+              categoryId: firstItem.contentCategory?.id,
+            };
+          })
+          .filter((v): v is VideoItem => v !== null);
 
         setCuratedVideos(curatedList);
         setLearnerVideos(learnerList);
