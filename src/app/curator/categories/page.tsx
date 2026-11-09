@@ -148,13 +148,13 @@ const CategoryDetailModal: React.FC<CategoryDetailModalProps> = ({
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-4">
               <div
-                className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl shrink-0 border shadow-sm transition-transform hover:scale-105"
+                className="hidden"
                 style={{
                   backgroundColor: `${category.badgeColor}18`,
                   borderColor: `${category.badgeColor}40`,
                 }}
               >
-                {category.icon}
+                {/* icon removed */}
               </div>
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -546,13 +546,13 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-4">
               <div
-                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-3xl shrink-0 border shadow-xs transition-transform hover:scale-105"
+                className="hidden"
                 style={{
                   backgroundColor: `${badgeColor}18`,
                   borderColor: `${badgeColor}40`,
                 }}
               >
-                {icon}
+                {/* icon removed */}
               </div>
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -782,13 +782,13 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                   <div className="p-4 rounded-2xl border transition-all bg-slate-50/70 dark:bg-[#0e161e] border-slate-200 dark:border-slate-800 space-y-3">
                     <div className="flex items-start gap-3">
                       <div
-                        className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs transition-all"
+                        className="hidden"
                         style={{
                           backgroundColor: `${badgeColor}18`,
                           borderColor: `${badgeColor}40`,
                         }}
                       >
-                        {icon}
+                        {/* icon removed */}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -891,7 +891,7 @@ const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
                   </div>
 
                   {/* Icon Presets & Custom Icon */}
-                  <div className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/80">
+                  <div className="hidden">
                     <div className="flex items-center justify-between">
                       <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                         Biểu tượng (Icon / Emoji)
@@ -1057,13 +1057,13 @@ const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
         {/* Category Preview Card */}
         <div className="mt-5 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800/80 flex items-center gap-3">
           <div
-            className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl shrink-0 border shadow-2xs"
+            className="hidden"
             style={{
               backgroundColor: `${category.badgeColor || "#5B8267"}15`,
               borderColor: `${category.badgeColor || "#5B8267"}30`,
             }}
           >
-            {category.icon || "🎬"}
+            {/* icon removed */}
           </div>
 
           <div className="min-w-0 flex-1">
@@ -1154,7 +1154,7 @@ const CategoriesTable: React.FC<{
           <thead className="bg-slate-50 dark:bg-[#121920] border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
             <tr>
               <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">#</th>
-              <th className="px-4 py-3.5 whitespace-nowrap">Thể loại &amp; Biểu tượng</th>
+              <th className="px-4 py-3.5 whitespace-nowrap">Thể loại</th>
               <th className="px-4 py-3.5 whitespace-nowrap">Mã Slug</th>
               <th className="px-4 py-3.5 min-w-[200px]">Mô tả đặc trưng</th>
               <th className="px-4 py-3.5 text-center whitespace-nowrap">Video nạp</th>
@@ -1173,17 +1173,17 @@ const CategoriesTable: React.FC<{
                   {index + 1}
                 </td>
 
-                {/* Name & Icon */}
+                {/* Name */}
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex items-center gap-3">
+                  <div>
                     <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border shadow-2xs"
+                      className="hidden"
                       style={{
                         backgroundColor: `${cat.badgeColor}18`,
                         borderColor: `${cat.badgeColor}35`,
                       }}
                     >
-                      {cat.icon}
+                      {/* icon removed */}
                     </div>
                     <div>
                       <div className="font-japanese font-bold text-sm text-slate-900 dark:text-white">

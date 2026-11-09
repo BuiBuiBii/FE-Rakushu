@@ -239,13 +239,19 @@ export function CueStudioList({
           </button>
         </div>
 
-        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ */}
+        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ/đang tạo văn bản */}
         <button
           type="button"
           onClick={onAddNewCue}
-          disabled={isReadOnly || isReviewed}
+          disabled={isReadOnly || isReviewed || isProcessingState}
           className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          title={isReadOnly || isReviewed ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới" : isProcessingState ? "Thêm phân đoạn phụ đề mới (Trạng thái Processing)" : "Thêm câu phân đoạn phụ đề mới"}
+          title={
+            isReadOnly || isReviewed
+              ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới"
+              : isProcessingState
+                ? "Hệ thống đang tự động tạo phân đoạn, tạm thời không thể thêm câu thủ công"
+                : "Thêm câu phân đoạn phụ đề mới"
+          }
           aria-label="Thêm câu mới"
         >
           <Plus className="w-4 h-4" />
@@ -275,18 +281,6 @@ export function CueStudioList({
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
                   Hệ thống đang tự động nhận diện giọng nói và tạo văn bản phân đoạn cho video này. Vui lòng chờ trong giây lát...
                 </p>
-                {onAddNewCue && !isReviewed && (
-                  <div className="mt-4">
-                    <button
-                      type="button"
-                      onClick={onAddNewCue}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Thêm phân đoạn thủ công (Tạo segment)</span>
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           ) : videoStatus?.toLowerCase() === "rejected" ? (
@@ -355,7 +349,21 @@ export function CueStudioList({
             const isActive = cue.id === activeCueId;
             const isEditing = cue.id === editingCueId;
             const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
-            const speakerColor = currentSpeaker?.badgeColor || "#5B8267";
+            const speakerName = currentSpeaker?.name || (cue as any).originalSegment?.transcriptSpeaker?.name;
+            const speakerColor =
+              currentSpeaker?.badgeColor ||
+              (currentSpeaker as any)?.themeColor ||
+              (cue as any).originalSegment?.transcriptSpeaker?.themeColor ||
+              "#5B8267";
+
+            const isUnassigned =
+              !speakerName ||
+              speakerName === "Chưa gán vai" ||
+              speakerName.toLowerCase().startsWith("người nói") ||
+              speakerName.toLowerCase().startsWith("spk_") ||
+              speakerName === "Nhân vật";
+
+            const activeSpeakerColor = !isUnassigned && speakerColor ? speakerColor : null;
 
             // Realtime continuous perimeter progress (0.0 -> 1.0)
             const cueDuration = Math.max(0.1, cue.endTime - cue.startTime);
@@ -385,6 +393,14 @@ export function CueStudioList({
                   ? "bg-[#5B8267]/5 dark:bg-[#5B8267]/10 border-[#5B8267] dark:border-[#5B8267] shadow-sm"
                   : "bg-white dark:bg-[#121920] border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
                   }`}
+                style={
+                  activeSpeakerColor
+                    ? {
+                        borderLeftColor: activeSpeakerColor,
+                        borderLeftWidth: "4px",
+                      }
+                    : undefined
+                }
               >
 
                 {/* Card Top: Sequence, Timestamp, Speaker Assign & Badges */}
@@ -399,7 +415,7 @@ export function CueStudioList({
                         e.stopPropagation();
                         onReplaySingle(cue);
                       }}
-                      className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#2E90D9] bg-[#2E90D9]/10 px-2 py-0.5 rounded-md hover:bg-[#2E90D9]/20 transition-colors"
+                      className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 px-2 py-0.5 rounded-md hover:bg-[#5B8267]/20 transition-colors"
                       title="Phát lại riêng câu này 1 lần (Single Replay)"
                     >
                       <RotateCcw className="w-3 h-3" />
@@ -556,8 +572,13 @@ export function CueStudioList({
                 ) : (
                   <div className="space-y-2 my-2.5">
                     <div
-                      className="font-japanese text-base font-bold text-slate-900 dark:text-white furigana-line block w-full break-words select-text"
-                      style={{ lineHeight: 2.2 }}
+                      className={`font-japanese text-base font-bold furigana-line block w-full break-words select-text transition-colors ${
+                        !activeSpeakerColor ? "text-slate-900 dark:text-white" : ""
+                      }`}
+                      style={{
+                        lineHeight: 2.2,
+                        color: activeSpeakerColor || undefined,
+                      }}
                       dangerouslySetInnerHTML={{ __html: highlightedFuriganaHtml }}
                     />
                     <div className="block w-full text-xs sm:text-[13px] text-slate-700 dark:text-slate-300 font-medium leading-relaxed bg-slate-50/80 dark:bg-[#16202c]/80 px-2.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-800/60">
@@ -701,8 +722,8 @@ export function CueStudioList({
                       </span>
                     )}
 
-                    {/* Delete Cue - Khóa xóa khi Processing hoặc đã xuất bản */}
-                    {!isReadOnly && !isProcessingState && !isReviewed && (
+                    {/* Delete Cue - Cho phép xóa kể cả khi Processing */}
+                    {!isReadOnly && !isReviewed && (
                       <button
                         type="button"
                         onClick={(e) => {

@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ChevronRight,
   Home,
   Sparkles,
@@ -22,10 +21,11 @@ import {
   Loader2,
 } from "lucide-react";
 import { StudioVideo } from "./types";
+import { CuratorVideoStatusBadge } from "../curator-video-status-badge";
 
 interface VideoHeaderBannerProps {
   video: StudioVideo;
-  hasUnsavedChanges: boolean;
+  hasUnsavedChanges?: boolean;
   isAligningAi?: boolean;
   completionInfo?: {
     isFullyComplete: boolean;
@@ -65,99 +65,38 @@ export function VideoHeaderBanner({
 }: VideoHeaderBannerProps) {
   return (
     <div className="space-y-3">
-      {/* ── Breadcrumb Navigation ── */}
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap"
-      >
-        <Link
-          href="/curator/videos"
-          className="flex items-center gap-1.5 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors mr-2 px-2.5 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-medium"
+      {/* ── Breadcrumb & Master Video Top Header ── */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
+        {/* Breadcrumb Navigation + Status Badge on the exact same line */}
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-1"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Quay lại Danh sách Video</span>
-        </Link>
-        <Link
-          href="/curator/videos"
-          className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
-        >
-          <Home className="w-3.5 h-3.5 shrink-0" />
-          <span>Curator</span>
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <Link
-          href="/curator/videos"
-          className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors"
-        >
-          {video.videoType === "Curated" ? "Video Tuyển chọn" : "Video Học viên"}
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px] sm:max-w-none">
-          {video.title}
-        </span>
-        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
-          Kiểm định Video &amp; Phụ đề
-        </span>
-      </nav>
+          <Link
+            href="/curator/videos"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Curator</span>
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <Link
+            href="/curator/videos"
+            className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0"
+          >
+            {video.videoType === "Curated" ? "Video Tuyển chọn" : "Video Học viên"}
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px] sm:max-w-none shrink-0">
+            {video.title}
+          </span>
 
-      {/* ── Master Video Top Header ── */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${video.status === "approved"
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                : video.status === "reviewing"
-                  ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30"
-                  : video.status === "processing"
-                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30"
-                    : video.status === "rejected"
-                      ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
-                      : video.status === "archived"
-                        ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border border-zinc-500/30"
-                        : video.status === "draft"
-                          ? "bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/30"
-                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-                }`}
-            >
-              {video.status === "approved" ? (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Sẵn sàng</span>
-                </>
-              ) : video.status === "reviewing" ? (
-                <span>Đang kiểm duyệt (Review)</span>
-              ) : video.status === "processing" ? (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-sky-500" />
-                  <span>Đang xử lý (Processing)</span>
-                </>
-              ) : video.status === "rejected" ? (
-                <span>Bị từ chối</span>
-              ) : video.status === "archived" ? (
-                <>
-                  <Archive className="w-3.5 h-3.5" />
-                  <span>Đã xóa mềm (Archived)</span>
-                </>
-              ) : video.status === "draft" ? (
-                <span>Bản nháp (Draft)</span>
-              ) : (
-                <span>Chờ xử lý (Pending)</span>
-              )}
-            </span>
-
-            {hasUnsavedChanges && (
-              <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1.5 font-medium bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/25 text-xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                Có thay đổi chưa lưu
-              </span>
-            )}
-          </div>
-        </div>
+          {/* Badge trạng thái chuẩn Figma dạng capsule đưa ngay trên cùng hàng breadcrumb */}
+          <CuratorVideoStatusBadge status={video.status} className="ml-1.5" size="sm" />
+        </nav>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {(video.status === "draft" || video.status === "pending") && onStartGenerateTranscript && (
             <button
               type="button"

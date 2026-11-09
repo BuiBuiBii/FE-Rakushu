@@ -341,10 +341,11 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
               </span>
             </button>
 
-            {/* Tab 3: Entries */}
+            {/* Tab 3: Entries (Ẩn theo yêu cầu) */}
             <button
               type="button"
               onClick={() => setSubTab("categories")}
+              style={{ display: "none" }}
               className={cn(
                 "flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 subTab === "categories"
@@ -365,15 +366,6 @@ export const DictionaryTabContent: React.FC<DictionaryTabContentProps> = ({
                 {(currentTotal / 1000).toFixed(1)}k
               </span>
             </button>
-          </div>
-
-          <div className="text-[11px] text-slate-400 px-2 hidden md:flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>
-              {subTab === "knowledge-collections" && "GET /api/knowledge-collections • Dữ liệu trực tiếp từ API"}
-              {subTab === "content-collections" && "GET /api/content-knowledge-collections • Dữ liệu trực tiếp từ API"}
-              {subTab === "categories" && "Kho từ điển FTS5 • Dữ liệu hệ thống"}
-            </span>
           </div>
         </div>
       )}

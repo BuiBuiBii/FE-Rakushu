@@ -4,7 +4,6 @@ import React, { useState, useMemo, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
-  Shield,
   RefreshCw,
   Home,
   ChevronRight,
@@ -207,29 +206,24 @@ function CuratorReportsContent() {
         </span>
       </nav>
 
-      {/* Khung Header chính: TRUNG TÂM KIỂM DUYỆT NỘI DUNG (CURATOR WORKSPACE) */}
-      <div className="bg-white dark:bg-[#131c24] border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs space-y-4">
+      {/* Khung Header chính: BẢNG BÁO CÁO CỦA HỌC VIÊN */}
+      <div className="bg-white dark:bg-[#131c24] border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs space-y-4 border-l-4 border-l-[#5B8267]">
         {/* Tiêu đề & Nút làm mới */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center shrink-0">
-              <Shield className="w-4 h-4" />
-            </div>
-            <div>
-              <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white uppercase font-mono">
-                TRUNG TÂM KIỂM DUYỆT NỘI DUNG (KHÔNG GIAN CURATOR)
-              </h1>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                Tiếp nhận và xử lý các báo cáo phản ánh chất lượng nội dung học tập từ người học
-              </p>
-            </div>
+          <div>
+            <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#5B8267] dark:text-[#7ba989]">
+              Bảng báo cáo của học viên
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Tiếp nhận và xử lý các báo cáo phản ánh chất lượng nội dung học tập từ người học
+            </p>
           </div>
 
           <button
             type="button"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer group"
+            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7ba989] hover:bg-[#5B8267]/10 dark:hover:bg-[#5B8267]/10 transition-all cursor-pointer group"
             title="Làm mới danh sách báo cáo"
           >
             <RefreshCw

@@ -175,7 +175,6 @@ export function ContentKnowledgeCollectionView({
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState<string>("");
   const [contentCategoryId, setContentCategoryId] = useState<string>("");
   const [active, setActive] = useState<string>(""); // "" = all, "true", "false"
-  const [type, setType] = useState<string>("");
 
   // UI state
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
@@ -220,7 +219,6 @@ export function ContentKnowledgeCollectionView({
         searchTerm: debouncedSearchTerm.trim() || undefined,
         contentCategoryId: selectedCategoryForCollections ? selectedCategoryForCollections.id : (contentCategoryId || undefined),
         active: active !== "" ? active : undefined,
-        type: type.trim() || undefined,
       });
 
       setData(result);
@@ -239,7 +237,7 @@ export function ContentKnowledgeCollectionView({
     } finally {
       setIsLoading(false);
     }
-  }, [pageNumber, pageSize, debouncedSearchTerm, contentCategoryId, selectedCategoryForCollections, active, type, onTotalCountChange]);
+  }, [pageNumber, pageSize, debouncedSearchTerm, contentCategoryId, selectedCategoryForCollections, active, onTotalCountChange]);
 
   useEffect(() => {
     fetchCollections();
@@ -866,7 +864,7 @@ export function ContentKnowledgeCollectionView({
         </div>
 
         {/* Filters Row (Preserves swagger query parameters) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
           {/* contentCategoryId */}
           <div>
             <select
@@ -883,25 +881,6 @@ export function ContentKnowledgeCollectionView({
                   {c.name}
                 </option>
               ))}
-            </select>
-          </div>
-
-          {/* type */}
-          <div>
-            <select
-              value={type}
-              onChange={(e) => {
-                setType(e.target.value);
-                setPageNumber(1);
-              }}
-              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] h-9 cursor-pointer"
-            >
-              <option value="">Tất cả phân loại (type)</option>
-              <option value="Mixed">Mixed</option>
-              <option value="Vocabulary">Vocabulary</option>
-              <option value="Grammar">Grammar</option>
-              <option value="Kanji">Kanji</option>
-              <option value="Slang">Slang</option>
             </select>
           </div>
 
@@ -988,14 +967,13 @@ export function ContentKnowledgeCollectionView({
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             Hệ thống không tìm thấy thể loại nào khớp với các tham số tìm kiếm hiện tại.
           </p>
-          {(searchTerm || contentCategoryId || active || type) && (
+          {(searchTerm || contentCategoryId || active) && (
             <button
               type="button"
               onClick={() => {
                 setSearchTerm("");
                 setContentCategoryId("");
                 setActive("");
-                setType("");
                 setPageNumber(1);
               }}
               className="text-xs text-[#5B8267] hover:underline font-semibold cursor-pointer"

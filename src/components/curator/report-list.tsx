@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Eye, ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { SubtitleReport } from "@/types/curator";
+import { CuratorReportStatusBadge } from "./curator-report-status-badge";
 
 interface ReportListProps {
   reports: SubtitleReport[];
@@ -66,41 +67,6 @@ function formatCategoryVietnamese(report: SubtitleReport): string {
       return "Góp ý khác";
     default:
       return report.errorCategoryCode || "Đáp án sai";
-  }
-}
-
-function formatStatusVietnamese(status: string): { label: string; className: string } {
-  switch (status) {
-    case "pending":
-      return {
-        label: "Chờ xử lý",
-        className:
-          "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60",
-      };
-    case "in_review":
-      return {
-        label: "Đang xem xét",
-        className:
-          "text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60",
-      };
-    case "accepted":
-      return {
-        label: "Đã xử lý",
-        className:
-          "text-[#5B8267] dark:text-[#84b291] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border border-[#5B8267]/30",
-      };
-    case "rejected":
-      return {
-        label: "Từ chối",
-        className:
-          "text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700",
-      };
-    default:
-      return {
-        label: "Chờ xử lý",
-        className:
-          "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60",
-      };
   }
 }
 
@@ -190,7 +156,6 @@ export function ReportList({
               const ticketId = report.ticketCode || (report.id.startsWith("#") ? report.id : `#${report.id}`);
               const categoryLabel = formatCategoryVietnamese(report);
               const surfaceLabel = formatSurfaceVietnamese(report.targetSurface);
-              const statusInfo = formatStatusVietnamese(report.status);
 
               return (
                 <tr
@@ -200,7 +165,7 @@ export function ReportList({
                 >
                   {/* Cột 1: Mã báo cáo (ID Ticket) - Khung bo tròn góc trái */}
                   <td className="py-3.5 px-4 rounded-l-xl border-y border-l border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
-                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-[#84b291] transition-colors">
+                    <span className="font-mono font-bold text-[#5B8267] dark:text-[#7ba989] transition-colors">
                       {ticketId}
                     </span>
                   </td>
@@ -248,11 +213,7 @@ export function ReportList({
 
                   {/* Cột 6: Trạng thái - Viền trên & dưới */}
                   <td className="py-3.5 px-4 whitespace-nowrap border-y border-slate-200/90 dark:border-slate-800 group-hover:border-[#5B8267]/40 transition-colors">
-                    <span
-                      className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${statusInfo.className}`}
-                    >
-                      {statusInfo.label}
-                    </span>
+                    <CuratorReportStatusBadge status={report.status} size="sm" />
                   </td>
 
                   {/* Cột 7: Thao tác - Khung bo tròn góc phải */}

@@ -7,6 +7,7 @@ export interface ContentCategoryResponse {
   description: string;
   displayOrder: number;
   themeColor?: string;
+  badgeColor?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

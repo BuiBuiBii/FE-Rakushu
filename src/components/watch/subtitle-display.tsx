@@ -263,7 +263,7 @@ export function SubtitleDisplay({
         <p
           className={cn(
             "text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-1 leading-snug",
-            isCinematic ? "text-slate-200" : "text-slate-700"
+            isCinematic ? "text-slate-200" : "text-slate-700 dark:text-slate-200"
           )}
         >
           {currentSubtitle.vietnamese}

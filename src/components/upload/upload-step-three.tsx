@@ -249,7 +249,7 @@ export function UploadStepThree({
             <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 shadow-2xs space-y-1.5">
               <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Nguồn &amp; Trợ lý AI</span>
+                <span>Nguồn bài giảng</span>
               </span>
               <div className="flex items-center justify-between pt-0.5">
                 <span className="text-xs font-bold text-slate-800">
@@ -257,6 +257,7 @@ export function UploadStepThree({
                 </span>
                 <span
                   className={cn(
+                    "hidden",
                     "px-2 py-0.5 rounded-md text-[11px] font-bold flex items-center gap-1",
                     enableAiSubtitles
                       ? "bg-violet-100 text-violet-700 border border-violet-200"

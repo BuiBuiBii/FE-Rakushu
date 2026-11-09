@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  Send,
   Sparkles,
   Volume2,
   BookOpen,
@@ -21,6 +20,7 @@ import toast from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { LearnerReportModal } from "./learner-report-modal";
+import { ContextualAiTab } from "./contextual-ai-tab";
 
 interface LearnerCharacterSpeaker {
   id: string;
@@ -58,7 +58,12 @@ export function ContextualPanel({
   className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
-  const [aiInputValue, setAiInputValue] = useState<string>("");
+  const [reportingUnit, setReportingUnit] = useState<{
+    id?: string;
+    expression?: string;
+    meaning?: string;
+    timestampStr?: string;
+  } | null>(null);
 
   // Trạng thái phát lại câu 1 lần (tự động reset sau 1 giây, không lặp riết)
   const [replayingSubtitleId, setReplayingSubtitleId] = useState<string | null>(null);
@@ -67,12 +72,6 @@ export function ContextualPanel({
   const [savedTokenIds, setSavedTokenIds] = useState<Set<string>>(new Set());
   const [savedItemMap, setSavedItemMap] = useState<Map<string, string>>(new Map()); // tokenId/meaningId -> srsItemId
   const [isSavingToken, setIsSavingToken] = useState<boolean>(false);
- const [reportingUnit, setReportingUnit] = useState<{
- id?: string;
- expression?: string;
- meaning?: string;
- timestampStr?: string;
- } | null>(null);
 
   // Tự động đồng bộ các từ vựng đã có trong Sổ tay SRS của người học
   useEffect(() => {
@@ -358,21 +357,21 @@ export function ContextualPanel({
   return (
     <aside
       className={cn(
-        "w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm z-10 transition-opacity duration-300 h-full min-h-0",
+        "w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white dark:bg-[#111923] rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-sm z-10 transition-opacity duration-300 h-full min-h-0",
         className
       )}
       data-purpose="contextual-learning"
     >
       {/* 1. Tab Navigation Header (Màu chủ đạo: 🟢 Xanh matcha #5B8267) */}
-      <div className="flex border-b border-gray-200 bg-gray-50 flex-shrink-0 select-none">
+      <div className="flex border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-[#0d141d] flex-shrink-0 select-none">
         <button
           type="button"
           onClick={() => handleTabChange("notes")}
           className={cn(
             "flex-1 py-2.5 px-1 text-[11px] font-bold tracking-tight uppercase whitespace-nowrap text-center transition-all duration-150 border-b-2",
             activeTab === "notes"
-              ? "border-[#5B8267] text-[#5B8267] bg-white shadow-xs"
-              : "border-transparent text-gray-500 hover:text-[#5B8267] hover:bg-gray-100/60"
+              ? "border-[#5B8267] text-[#5B8267] dark:text-[#7ba989] bg-white dark:bg-[#111923] shadow-xs"
+              : "border-transparent text-gray-500 dark:text-slate-400 hover:text-[#5B8267] dark:hover:text-[#7ba989] hover:bg-gray-100/60 dark:hover:bg-slate-800/60"
           )}
         >
           Giải thích &amp; Ghi chú
@@ -384,8 +383,8 @@ export function ContextualPanel({
           className={cn(
             "flex-1 py-2.5 px-1 text-[11px] font-bold tracking-tight uppercase whitespace-nowrap text-center transition-all duration-150 border-b-2",
             activeTab === "ai"
-              ? "border-[#5B8267] text-[#5B8267] bg-white shadow-xs"
-              : "border-transparent text-gray-500 hover:text-[#5B8267] hover:bg-gray-100/60"
+              ? "border-[#5B8267] text-[#5B8267] dark:text-[#7ba989] bg-white dark:bg-[#111923] shadow-xs"
+              : "border-transparent text-gray-500 dark:text-slate-400 hover:text-[#5B8267] dark:hover:text-[#7ba989] hover:bg-gray-100/60 dark:hover:bg-slate-800/60"
           )}
         >
           Trợ lý AI
@@ -397,8 +396,8 @@ export function ContextualPanel({
           className={cn(
             "flex-1 py-2.5 px-1 text-[11px] font-bold tracking-tight uppercase whitespace-nowrap text-center transition-all duration-150 border-b-2",
             activeTab === "transcript"
-              ? "border-[#5B8267] text-[#5B8267] bg-white shadow-xs"
-              : "border-transparent text-gray-500 hover:text-[#5B8267] hover:bg-gray-100/60"
+              ? "border-[#5B8267] text-[#5B8267] dark:text-[#7ba989] bg-white dark:bg-[#111923] shadow-xs"
+              : "border-transparent text-gray-500 dark:text-slate-400 hover:text-[#5B8267] dark:hover:text-[#7ba989] hover:bg-gray-100/60 dark:hover:bg-slate-800/60"
           )}
         >
           Phụ đề
@@ -409,20 +408,20 @@ export function ContextualPanel({
       <div className="flex-1 min-h-0 flex flex-col">
         {/* TAB 1: GIẢI THÍCH & GHI CHÚ (Tra cứu tức thì) */}
         {activeTab === "notes" && (
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs text-slate-700">
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs text-slate-700 dark:text-slate-300">
             {!currentToken ? (
-              <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 space-y-2.5">
+              <div className="p-8 text-center bg-slate-50 dark:bg-[#16202c] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 space-y-2.5">
                 <div className="w-10 h-10 rounded-xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto">
                   <BookOpen className="w-5 h-5" />
                 </div>
-                <h4 className="text-xs font-bold text-slate-700">Tra cứu từ vựng &amp; Ngữ pháp</h4>
-                <p className="text-[11px] text-slate-500 max-w-xs mx-auto leading-relaxed">
+                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">Tra cứu từ vựng &amp; Ngữ pháp</h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
                   Nhấp vào bất kỳ từ vựng hoặc đơn vị học tập nào trên câu phụ đề bên dưới video để tra cứu ý nghĩa chi tiết và lưu Flashcard SRS.
                 </p>
               </div>
             ) : (
               /* Card Tra cứu từ vựng chi tiết */
-              <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">
+              <div className="p-3.5 bg-slate-50/90 dark:bg-[#16202c] rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
                 {/* Header Card: Tag đang chọn */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -449,7 +448,7 @@ export function ContextualPanel({
                       {currentToken.furigana}
                     </p>
                   )}
-                  <h3 className="font-japanese text-2xl font-bold text-slate-900 leading-tight">
+                  <h3 className="font-japanese text-2xl font-bold text-slate-900 dark:text-white leading-tight">
                     {currentToken.kanji}
                   </h3>
                   {currentToken.romaji && (
@@ -461,31 +460,31 @@ export function ContextualPanel({
 
                 {/* Âm Hán Việt */}
                 {currentToken.sinoVietnamese && (
-                  <div className="flex items-center gap-1.5 text-xs bg-white px-2.5 py-1 rounded-lg border border-slate-200/80">
-                    <span className="font-semibold text-slate-500">Hán Việt:</span>
-                    <span className="font-bold text-slate-800 tracking-wider uppercase">
+                  <div className="flex items-center gap-1.5 text-xs bg-white dark:bg-[#111923] px-2.5 py-1 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">Hán Việt:</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-100 tracking-wider uppercase">
                       {currentToken.sinoVietnamese}
                     </span>
                   </div>
                 )}
 
                 {/* Định nghĩa tiếng Việt theo ngữ cảnh */}
-                <div className="pt-1 text-slate-700 leading-relaxed">
-                  <span className="font-semibold text-slate-800">Ý nghĩa: </span>
+                <div className="pt-1 text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">Ý nghĩa: </span>
                   <span>{currentToken.meaning || "Từ vựng tiếng Nhật trong ngữ cảnh câu."}</span>
                 </div>
 
                 {/* Ý nghĩa tiếng Nhật gốc nếu có */}
                 {currentToken.japaneseMeaning && (
-                  <div className="p-2.5 rounded-lg bg-white border border-slate-200/80 text-[11px] text-slate-600">
-                    <span className="font-semibold text-slate-700">Giải nghĩa tiếng Nhật: </span>
-                    <span className="font-japanese font-medium text-slate-800">{currentToken.japaneseMeaning}</span>
+                  <div className="p-2.5 rounded-lg bg-white dark:bg-[#111923] border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">Giải nghĩa tiếng Nhật: </span>
+                    <span className="font-japanese font-medium text-slate-800 dark:text-slate-100">{currentToken.japaneseMeaning}</span>
                   </div>
                 )}
 
                 {/* Ghi chú ngữ cảnh / giải thích chi tiết */}
                 {currentToken.description && (
-                  <div className="text-[11px] text-slate-500 italic bg-amber-50/50 p-2 rounded border border-amber-200/40">
+                  <div className="text-[11px] text-slate-500 dark:text-amber-200/80 italic bg-amber-50/50 dark:bg-amber-950/20 p-2 rounded border border-amber-200/40 dark:border-amber-800/40">
                     💡 {currentToken.description}
                   </div>
                 )}
@@ -552,7 +551,7 @@ export function ContextualPanel({
             {/* Danh sách các đơn vị học tập trong câu thoại này */}
             {activeSub?.learningUnits && activeSub.learningUnits.length > 0 && (
               <div className="space-y-2 pt-1">
-                <h4 className="font-bold text-slate-800 flex items-center justify-between uppercase text-[11px] tracking-wider">
+                <h4 className="font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between uppercase text-[11px] tracking-wider">
                   <span className="flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
                     Đơn vị học tập trong câu ({activeSub.learningUnits.length})
@@ -589,13 +588,13 @@ export function ContextualPanel({
                         className={cn(
                           "w-full text-left p-2.5 rounded-xl border transition-all flex items-start justify-between gap-2 cursor-pointer group hover:shadow-xs",
                           isSelected
-                            ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
-                            : "bg-white hover:bg-slate-50 border-slate-200/80"
+                            ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-[#5B8267] shadow-xs"
+                            : "bg-white dark:bg-[#16202c] hover:bg-slate-50 dark:hover:bg-slate-800/80 border-slate-200/80 dark:border-slate-800"
                         )}
                         title={`Xem chi tiết Đơn vị học tập: ${lu.expression}`}
                       >
                         <div className="min-w-0">
-                          <div className="font-japanese font-bold text-sm text-slate-900 flex items-center gap-2">
+                          <div className="font-japanese font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                             <span>{lu.expression}</span>
                             {lu.reading && lu.reading !== lu.expression && (
                               <span className="text-[11px] font-normal text-[#5B8267]">
@@ -603,7 +602,7 @@ export function ContextualPanel({
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
                             {lu.meaning}
                           </div>
                         </div>
@@ -653,11 +652,11 @@ export function ContextualPanel({
                   lu.collection?.toLowerCase().includes("grammar")
               ) && (
                 <div className="space-y-2 pt-1">
-                  <h4 className="font-bold text-slate-800 flex items-center gap-1.5 uppercase text-[11px] tracking-wider">
+                  <h4 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 uppercase text-[11px] tracking-wider">
                     <BookOpen className="w-3.5 h-3.5 text-[#2E90D9]" />
                     Điểm ngữ pháp trong câu
                   </h4>
-                  <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-2 text-slate-600">
+                  <div className="p-3 bg-white dark:bg-[#16202c] rounded-xl border border-slate-200 dark:border-slate-800 space-y-2 text-slate-600 dark:text-slate-300">
                     {activeSub.learningUnits
                       .filter(
                         (lu) =>
@@ -666,7 +665,7 @@ export function ContextualPanel({
                       )
                       .map((g) => (
                         <p key={g.id}>
-                          <strong className="text-slate-800 font-japanese">
+                          <strong className="text-slate-800 dark:text-white font-japanese">
                             {g.expression}:
                           </strong>{" "}
                           {g.meaning}
@@ -678,73 +677,9 @@ export function ContextualPanel({
           </div>
         )}
 
-        {/* TAB 2: TRỢ LÝ AI */}
+        {/* TAB 2: TRỢ LÝ AI (AI ASSISTANT TAB) */}
         {activeTab === "ai" && (
-          <div className="flex-1 flex flex-col min-h-0">
-            {/* AI Messages Stream */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-3">
-              <div className="bg-slate-100/90 rounded-2xl rounded-tl-sm p-3 text-xs leading-relaxed text-slate-700 border border-slate-200/70">
-                <div className="flex items-center gap-1.5 mb-1 text-[#5B8267] font-semibold text-[11px]">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Trợ lý AI Rakushu
-                </div>
-                Chào bạn! Tôi là trợ lý AI của Rakushu. Bạn cần tôi giải thích hay luyện tập thêm về nội dung câu thoại này không?
-              </div>
-
-              {activeSub?.japanese && (
-                <div className="p-2.5 bg-[#5B8267]/10 border border-[#5B8267]/20 rounded-xl text-xs space-y-1.5">
-                  <p className="font-semibold text-[#5B8267] text-[11px]">
-                    • CÂU THOẠI HIỆN TẠI
-                  </p>
-                  <p className="text-slate-800 font-japanese font-medium">
-                    {activeSub.japanese}
-                  </p>
-                  {activeSub.vietnamese && (
-                    <p className="text-slate-600 text-[11px] italic">
-                      {activeSub.vietnamese}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* AI Input & Quick Chips */}
-            <div className="p-2.5 border-t border-slate-200 bg-white space-y-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                <button
-                  type="button"
-                  onClick={() => setAiInputValue("Giải thích ngữ pháp câu này")}
-                  className="px-2 py-0.5 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full whitespace-nowrap transition-colors"
-                >
-                  Phân tích ngữ pháp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAiInputValue("Cho ví dụ tương tự")}
-                  className="px-2 py-0.5 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full whitespace-nowrap transition-colors"
-                >
-                  Ví dụ tương tự
-                </button>
-              </div>
-
-              <div className="relative">
-                <input
-                  type="text"
-                  value={aiInputValue}
-                  onChange={(e) => setAiInputValue(e.target.value)}
-                  placeholder="Hỏi AI về cụm từ này..."
-                  className="w-full text-xs pl-3 pr-8 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B8267] focus:border-[#5B8267]"
-                />
-                <button
-                  type="button"
-                  className="absolute right-2 top-2 text-[#5B8267] hover:text-[#476852] transition-colors"
-                  title="Gửi câu hỏi"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
+          <ContextualAiTab activeSub={activeSub} onSeekSubtitle={onSeekSubtitle} />
         )}
 
         {/* TAB 3: PHỤ ĐỀ (TRANSCRIPT LIST UI WITH CHARACTER FILTER & SYNC PLAYBACK & REPLAY ONCE) */}
@@ -979,7 +914,19 @@ export function ContextualPanel({
                 filteredSubtitles.map((sub) => {
                   const isActive = sub.id === activeSubtitleId;
                   const isReplaying = replayingSubtitleId === sub.id;
-                  const speakerColor = sub.speaker?.themeColor || "#5B8267";
+
+                  const isSpeakerUnassigned =
+                    !sub.speaker?.name ||
+                    sub.speaker.name === "Chưa gán vai" ||
+                    sub.speaker.name.toLowerCase().startsWith("người nói") ||
+                    sub.speaker.name.toLowerCase().startsWith("spk_") ||
+                    sub.speaker.name === "Nhân vật";
+
+                  const activeSpeakerColor =
+                    !isSpeakerUnassigned && sub.speaker?.themeColor
+                      ? sub.speaker.themeColor
+                      : null;
+                  const speakerColor = activeSpeakerColor || "#5B8267";
 
                   return (
                     <div
@@ -988,9 +935,22 @@ export function ContextualPanel({
                       className={cn(
                         "cursor-pointer rounded-xl p-2.5 sm:p-3 transition-all duration-200 border",
                         isActive
-                          ? "bg-[#5B8267]/10 border-l-4 border-[#5B8267] shadow-xs"
-                          : "hover:bg-slate-50 dark:hover:bg-slate-800/50 border-slate-100 dark:border-slate-800"
+                          ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-l-4 shadow-xs"
+                          : "bg-white dark:bg-[#16202c] hover:bg-slate-50 dark:hover:bg-slate-800/80 border-slate-200/80 dark:border-slate-800 shadow-2xs"
                       )}
+                      style={
+                        activeSpeakerColor
+                          ? {
+                              borderLeftColor: activeSpeakerColor,
+                              borderLeftWidth: "4px",
+                            }
+                          : isActive
+                          ? {
+                              borderLeftColor: "#5B8267",
+                              borderLeftWidth: "4px",
+                            }
+                          : undefined
+                      }
                       title="Nhấp để đồng bộ và phát câu này"
                     >
                       {/* Timestamp, Speaker Badge, Replay Button & Active Indicator Header */}
@@ -1097,9 +1057,20 @@ export function ContextualPanel({
                       {/* Japanese Sentence */}
                       <p
                         className={cn(
-                          "font-japanese text-sm leading-snug",
-                          isActive ? "text-slate-950 dark:text-white font-bold" : "text-slate-800 dark:text-slate-200 font-medium"
+                          "font-japanese text-sm leading-snug transition-colors",
+                          !activeSpeakerColor &&
+                            (isActive
+                              ? "text-slate-950 dark:text-white font-bold"
+                              : "text-slate-800 dark:text-slate-200 font-medium")
                         )}
+                        style={
+                          activeSpeakerColor
+                            ? {
+                                color: activeSpeakerColor,
+                                fontWeight: isActive ? 700 : 600,
+                              }
+                            : undefined
+                        }
                       >
                         {sub.japanese}
                       </p>

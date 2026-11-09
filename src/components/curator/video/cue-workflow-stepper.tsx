@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Clock,
   Languages,
@@ -60,6 +61,7 @@ import {
 import { KnowledgeUnitDto } from "@/types/knowledge-unit";
 import { KnowledgeMeaningDto } from "@/types/knowledge-meaning";
 import { ProficiencyLevelResponse } from "@/types/proficiency-level";
+import { formatToJlptLevel } from "@/components/curator/knowledge-unit-view";
 
 // ── Schema Helpers for Curator mock-transcripts Learning Unit ────────────────
 export function getLuExpression(u: TranscriptLearningUnit): string {
@@ -83,6 +85,8 @@ export function getProficiencyLevelName(
   levels?: ProficiencyLevelResponse[]
 ): string {
   if (!pl) return "N3";
+  const formatted = formatToJlptLevel(pl, levels);
+  if (formatted) return formatted;
   if (typeof pl === "object") {
     return pl.code || pl.name || pl.japaneseName || "N3";
   }
@@ -95,7 +99,7 @@ export function getProficiencyLevelName(
           l.name?.toLowerCase() === pl.toLowerCase()
       );
       if (found) {
-        return found.code || found.name || "N3";
+        return formatToJlptLevel(found, levels) || found.code || found.name || "N3";
       }
     }
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pl);
@@ -306,6 +310,25 @@ export function CueWorkflowStepper({
   const [quickAddName, setQuickAddName] = useState<string>("");
   const [isQuickAddingChar, setIsQuickAddingChar] = useState<boolean>(false);
 
+  const selectedSpeaker = useMemo(
+    () => characters.find((c) => c.id === speakerId),
+    [characters, speakerId]
+  );
+  const speakerName = selectedSpeaker?.name || cue.originalSegment?.transcriptSpeaker?.name;
+  const speakerColor =
+    selectedSpeaker?.badgeColor ||
+    (selectedSpeaker as any)?.themeColor ||
+    cue.originalSegment?.transcriptSpeaker?.themeColor;
+
+  const isSpeakerAssigned =
+    speakerName &&
+    speakerName !== "Chưa gán vai" &&
+    !speakerName.toLowerCase().startsWith("người nói") &&
+    !speakerName.toLowerCase().startsWith("spk_") &&
+    speakerName !== "Nhân vật";
+
+  const activeSpeakerColor = isSpeakerAssigned && speakerColor ? speakerColor : null;
+
   // Step 5: Learning Units (Using mock-transcripts curator data, CRUD support)
   const [learningUnits, setLearningUnits] = useState<TranscriptLearningUnit[]>(() => {
     if (cue.learningUnits && cue.learningUnits.length > 0) {
@@ -356,6 +379,18 @@ export function CueWorkflowStepper({
   const [addLuError, setAddLuError] = useState<string | null>(null);
   const [editingLuId, setEditingLuId] = useState<string | null>(null);
   const [deletingLuId, setDeletingLuId] = useState<string | null>(null);
+  const [confirmDeleteLu, setConfirmDeleteLu] = useState<TranscriptLearningUnit | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
 
   const selectedCollection = useMemo(
     () => collectionsList.find((c) => c.id === selectedCollectionId) || null,
@@ -445,6 +480,33 @@ export function CueWorkflowStepper({
     return text.slice(selectedCharStart, selectedCharEnd);
   }, [japaneseText, selectedCharStart, selectedCharEnd]);
 
+  // Danh sách Knowledge Units khớp đúng trong phạm vi bôi đen hoặc từ khóa tìm kiếm
+  const displayKuList = useMemo(() => {
+    const target = (selectedHighlightedText || kuSearchTerm || "").trim().toLowerCase();
+    if (!target) return [];
+    const targetHira = katakanaToHiragana(target);
+
+    return kuList.filter((ku) => {
+      const expr = (ku.expression || "").trim().toLowerCase();
+      const reading = (ku.reading || "").trim().toLowerCase();
+      if (!expr && !reading) return false;
+
+      // Khớp chính xác hoàn toàn
+      if (expr === target || reading === target) return true;
+
+      // Khớp chuẩn hóa Hiragana/Katakana
+      const exprHira = katakanaToHiragana(expr);
+      const readingHira = katakanaToHiragana(reading);
+      if (exprHira === targetHira || readingHira === targetHira) return true;
+
+      // Khớp trong phạm vi (ký tự bôi đen chứa KU hoặc KU chứa chuỗi bôi đen)
+      if (expr && (target.includes(expr) || expr.includes(target))) return true;
+      if (reading && (targetHira.includes(readingHira) || readingHira.includes(targetHira))) return true;
+
+      return false;
+    });
+  }, [kuList, selectedHighlightedText, kuSearchTerm]);
+
   // 1. Fetch Content-Knowledge-Collections belonging to this video's Content Category
   useEffect(() => {
     if (!isAddingLu) return;
@@ -522,8 +584,9 @@ export function CueWorkflowStepper({
 
   // 2. Fetch active Knowledge Units strictly belonging to selected Knowledge Collection
   useEffect(() => {
-    if (!isAddingLu || !selectedCollectionId) {
-      if (!selectedCollectionId) {
+    const targetQuery = (selectedHighlightedText || kuSearchTerm || "").trim();
+    if (!isAddingLu || !selectedCollectionId || !targetQuery) {
+      if (!selectedCollectionId || !targetQuery) {
         setKuList([]);
       }
       return;
@@ -537,7 +600,7 @@ export function CueWorkflowStepper({
         .getKnowledgeUnits({
           knowledgeCollectionId: selectedCollectionId,
           active: "true",
-          searchTerm: kuSearchTerm.trim() || undefined,
+          searchTerm: targetQuery,
           pageSize: 50,
         })
         .then((res) => {
@@ -558,7 +621,7 @@ export function CueWorkflowStepper({
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [isAddingLu, selectedCollectionId, kuSearchTerm]);
+  }, [isAddingLu, selectedCollectionId, kuSearchTerm, selectedHighlightedText]);
 
   // Fetch meanings when a Knowledge Unit is selected
   useEffect(() => {
@@ -669,7 +732,11 @@ export function CueWorkflowStepper({
   };
 
   // Helper applying character selection and synchronizing tokens + search term
-  const applyCharacterSelection = (start: number, end: number) => {
+  const applyCharacterSelection = (
+    start: number,
+    end: number,
+    isFromKuSelect: boolean = false
+  ) => {
     const text = japaneseText || "";
     if (!text) return;
     const clampedStart = Math.max(0, Math.min(start, text.length));
@@ -683,6 +750,11 @@ export function CueWorkflowStepper({
     const selectedSub = text.slice(clampedStart, clampedEnd).trim();
     if (selectedSub) {
       setKuSearchTerm(selectedSub);
+    }
+
+    if (!isFromKuSelect) {
+      setSelectedKu(null);
+      setSelectedMeaningId(null);
     }
 
     const { startTokenIndex: sTok, endTokenIndex: eTok } = mapCharRangeToTokenRange(
@@ -708,7 +780,7 @@ export function CueWorkflowStepper({
     }
 
     if (foundIdx !== -1) {
-      applyCharacterSelection(foundIdx, foundIdx + expr.length);
+      applyCharacterSelection(foundIdx, foundIdx + expr.length, true);
     } else {
       // 2. Nếu không tìm thấy chính xác trong chuỗi ký tự, tìm qua token surfaces
       for (let s = 0; s < tokenOffsets.length; s++) {
@@ -716,7 +788,7 @@ export function CueWorkflowStepper({
         for (let e = s; e < tokenOffsets.length; e++) {
           acc += tokenOffsets[e].surface || "";
           if (acc === expr) {
-            applyCharacterSelection(tokenOffsets[s].charStart, tokenOffsets[e].charEnd);
+            applyCharacterSelection(tokenOffsets[s].charStart, tokenOffsets[e].charEnd, true);
             return;
           }
         }
@@ -789,17 +861,7 @@ export function CueWorkflowStepper({
     }
   };
 
-  // Khởi tạo vị trí highlight ký tự ban đầu khi mở panel thêm đơn vị học tập
-  useEffect(() => {
-    if (isAddingLu && japaneseText && selectedCharStart === 0 && selectedCharEnd === 0) {
-      if (tokenOffsets.length > 0) {
-        const first = tokenOffsets[0];
-        applyCharacterSelection(first.charStart, first.charEnd);
-      } else {
-        applyCharacterSelection(0, Math.min(2, japaneseText.length));
-      }
-    }
-  }, [isAddingLu, japaneseText, tokenOffsets]);
+
 
   const durationSec = useMemo(
     () => Math.max(0, endTime - startTime),
@@ -1242,6 +1304,10 @@ export function CueWorkflowStepper({
       setSelectedKu(null);
       setSelectedMeaningId(null);
       setKuSearchTerm("");
+      setSelectedCharStart(0);
+      setSelectedCharEnd(0);
+      setSelectedStartIndex(0);
+      setSelectedEndIndex(0);
     } catch (err: any) {
       console.error("Lỗi khi lưu Learning Unit:", err);
       const msg =
@@ -1257,30 +1323,33 @@ export function CueWorkflowStepper({
   };
 
   // ── DELETE /api/videos/{videoId}/transcript/segments/{segmentId}/learning-units/{learningUnitId} ──
-  const handleDeleteLearningUnit = async (id: string) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa đơn vị học tập này khỏi phân đoạn?")) {
-      return;
-    }
+  const handleConfirmDeleteLearningUnit = async () => {
+    if (!confirmDeleteLu) return;
+    const unitToDelete = confirmDeleteLu;
+    const luId = unitToDelete.id;
+    const luExpr = getLuExpression(unitToDelete);
 
-    setDeletingLuId(id);
+    setDeletingLuId(luId);
     try {
-      if (videoId && cue.id && !id.startsWith("lu-")) {
-        await learningUnitApi.removeSegmentLearningUnit(videoId, cue.id, id);
+      if (videoId && cue.id && !luId.startsWith("lu-")) {
+        await learningUnitApi.removeSegmentLearningUnit(videoId, cue.id, luId);
       }
-      setLearningUnits((prev) => prev.filter((u) => u.id !== id));
-      if (editingLuId === id) {
+      setLearningUnits((prev) => prev.filter((u) => u.id !== luId));
+      if (editingLuId === luId) {
         setIsAddingLu(false);
         setEditingLuId(null);
         setSelectedKu(null);
         setSelectedMeaningId(null);
       }
+      setConfirmDeleteLu(null);
+      showToast(`✓ Đã xoá đơn vị học tập 「${luExpr || "này"}」 khỏi phân đoạn.`);
     } catch (err: any) {
       console.error("Lỗi khi xóa Learning Unit:", err);
       const msg =
         err?.response?.data?.message ||
         err?.message ||
         "Không thể xóa đơn vị học tập khỏi phân đoạn.";
-      alert(msg);
+      showToast(`⚠️ ${msg}`);
     } finally {
       setDeletingLuId(null);
     }
@@ -1485,10 +1554,10 @@ export function CueWorkflowStepper({
               <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-[#16202a] space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#2E90D9]" />
+                    <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
                     <span>Kết thúc (End)</span>
                   </label>
-                  <span className="text-[11px] font-mono font-bold text-[#2E90D9]">
+                  <span className="text-[11px] font-mono font-bold text-[#5B8267]">
                     {formatSecondsToXX(endTime)}
                   </span>
                 </div>
@@ -1725,8 +1794,13 @@ export function CueWorkflowStepper({
                 Xem trước Furigana (Interactive Ruby):
               </span>
               <div
-                className="font-japanese text-base sm:text-lg font-bold text-slate-900 dark:text-white furigana-line select-none py-1"
-                style={{ lineHeight: 2.2 }}
+                className={`font-japanese text-base sm:text-lg font-bold furigana-line select-none py-1 transition-colors ${
+                  !activeSpeakerColor ? "text-slate-900 dark:text-white" : ""
+                }`}
+                style={{
+                  lineHeight: 2.2,
+                  color: activeSpeakerColor || undefined,
+                }}
                 dangerouslySetInnerHTML={{ __html: furiganaHtml || japaneseText }}
               />
             </div>
@@ -1997,6 +2071,10 @@ export function CueWorkflowStepper({
                       setIsAddingLu(false);
                       setSelectedCollectionId(null);
                       setCollectionSearchTerm("");
+                      setSelectedCharStart(0);
+                      setSelectedCharEnd(0);
+                      setSelectedStartIndex(0);
+                      setSelectedEndIndex(0);
                     } else {
                       setEditingLuId(null);
                       setIsAddingLu(true);
@@ -2005,6 +2083,10 @@ export function CueWorkflowStepper({
                       setSelectedKu(null);
                       setSelectedMeaningId(null);
                       setKuSearchTerm("");
+                      setSelectedCharStart(0);
+                      setSelectedCharEnd(0);
+                      setSelectedStartIndex(0);
+                      setSelectedEndIndex(0);
                     }
                   }}
                   className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold shadow-xs transition-colors ${
@@ -2041,6 +2123,10 @@ export function CueWorkflowStepper({
                         setSelectedKu(null);
                         setSelectedMeaningId(null);
                         setKuSearchTerm("");
+                        setSelectedCharStart(0);
+                        setSelectedCharEnd(0);
+                        setSelectedStartIndex(0);
+                        setSelectedEndIndex(0);
                       }}
                       className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-md"
                       title="Đóng form"
@@ -2113,12 +2199,17 @@ export function CueWorkflowStepper({
                         <span>Bôi đen văn bản bằng chuột theo ký tự ({japaneseText.length} ký tự)</span>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                          Ký tự: #{selectedCharStart} → #{selectedCharEnd}
-                        </span>
-                        <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] font-semibold border border-[#5B8267]/30">
-                          Token: #{selectedStartIndex} → #{selectedEndIndex} ({selectedEndIndex - selectedStartIndex + 1} tokens)
-                        </span>
+                        {selectedCharEnd > selectedCharStart ? (
+                          <>
+                            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                              Ký tự: #{selectedCharStart} → #{selectedCharEnd}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
+                            Chưa chọn phạm vi
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -2135,16 +2226,18 @@ export function CueWorkflowStepper({
                           Dùng chuột bôi đen trực tiếp các ký tự dưới đây:
                         </span>
                         <span className="font-mono text-[10px]">
-                          Đã chọn {selectedCharEnd - selectedCharStart} ký tự
+                          {selectedCharEnd > selectedCharStart
+                            ? `Đã chọn ${selectedCharEnd - selectedCharStart} ký tự`
+                            : "Chưa chọn ký tự"}
                         </span>
                       </div>
 
                       {/* Character by character rendering with interactive click & drag */}
                       <div className="font-japanese text-xl sm:text-2xl font-bold tracking-wider leading-relaxed flex items-center flex-wrap gap-y-1 select-none">
                         {Array.from(japaneseText || "").map((char, cIdx) => {
-                          const isHighlighted = cIdx >= selectedCharStart && cIdx < selectedCharEnd;
-                          const isStartChar = cIdx === selectedCharStart;
-                          const isEndChar = cIdx === selectedCharEnd - 1;
+                          const isHighlighted = selectedCharEnd > selectedCharStart && cIdx >= selectedCharStart && cIdx < selectedCharEnd;
+                          const isStartChar = selectedCharEnd > selectedCharStart && cIdx === selectedCharStart;
+                          const isEndChar = selectedCharEnd > selectedCharStart && cIdx === selectedCharEnd - 1;
 
                           return (
                             <span
@@ -2172,42 +2265,7 @@ export function CueWorkflowStepper({
                           {selectedHighlightedText || "(Chưa quét chọn)"}
                         </span>
                       </div>
-
-                      <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                        <span>Phạm vi: Token #{selectedStartIndex} đến #{selectedEndIndex}</span>
-                      </div>
                     </div>
-
-                    {/* Quick Token Pickers */}
-                    {tokenOffsets.length > 0 && (
-                      <div className="space-y-1.5 pt-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Hoặc bấm chọn nhanh từ tố trong câu:
-                        </span>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {tokenOffsets.map((tok, idx) => {
-                            const isSelected = idx >= selectedStartIndex && idx <= selectedEndIndex;
-                            return (
-                              <button
-                                key={idx}
-                                type="button"
-                                onClick={() => {
-                                  applyCharacterSelection(tok.charStart, tok.charEnd);
-                                }}
-                                className={`px-2 py-1 rounded-lg text-xs font-japanese transition-all cursor-pointer border ${isSelected
-                                  ? "bg-[#5B8267] text-white border-[#5B8267] font-bold shadow-xs scale-105"
-                                  : "bg-white dark:bg-[#121922] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B8267]"
-                                  }`}
-                                title={`Token #${idx} (Ký tự ${tok.charStart}-${tok.charEnd}): ${tok.surface}`}
-                              >
-                                <span className="text-[9px] font-mono opacity-60 mr-1">#{idx}</span>
-                                <span>{tok.surface}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {/* ── 2. Select Knowledge Collection (Belonging to Video's Content Category) ── */}
@@ -2215,7 +2273,7 @@ export function CueWorkflowStepper({
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                         <FolderTree className="w-3.5 h-3.5 text-[#5B8267]" />
-                        <span>Bước 2: Chọn Bộ sưu tập tri thức (Knowledge Collection)</span>
+                        <span>Bước 2: Chọn Bộ sưu tập tri thức</span>
                         {contentCategoryName && (
                           <span className="text-[10px] lowercase font-normal text-slate-400">
                             (thuộc thể loại <strong className="text-slate-600 dark:text-slate-200">{contentCategoryName}</strong>)
@@ -2336,7 +2394,7 @@ export function CueWorkflowStepper({
                   <div className="space-y-2 p-3.5 rounded-xl bg-white dark:bg-[#121922] border border-slate-200 dark:border-slate-800">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                        Bước 3: Chọn Đơn vị tri thức (Knowledge Unit)
+                        Bước 3: Chọn Đơn vị tri thức
                       </label>
                       {selectedKu && (
                         <button
@@ -2377,12 +2435,27 @@ export function CueWorkflowStepper({
                               <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
                               <span>Đang tải danh sách tri thức của bộ sưu tập...</span>
                             </div>
-                          ) : kuList.length === 0 ? (
-                            <div className="py-6 text-center text-xs text-slate-400">
-                              Không tìm thấy đơn vị tri thức nào phù hợp trong bộ sưu tập này.
+                          ) : !selectedHighlightedText.trim() && !kuSearchTerm.trim() ? (
+                            <div className="py-6 px-4 text-center text-xs text-slate-400 space-y-1">
+                              <p className="font-semibold text-slate-600 dark:text-slate-300">
+                                Chưa bôi đen từ hoặc cụm từ
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                Vui lòng dùng chuột bôi đen các chữ tiếng Nhật ở Bước 1 bên trên để tìm kiếm đơn vị tri thức trong phạm vi đó.
+                              </p>
+                            </div>
+                          ) : displayKuList.length === 0 ? (
+                            <div className="py-6 px-4 text-center text-xs text-slate-400 space-y-1">
+                              <p>
+                                Không tìm thấy đơn vị tri thức nào khớp với{" "}
+                                <strong className="text-[#5B8267]">
+                                  「{selectedHighlightedText.trim() || kuSearchTerm.trim()}」
+                                </strong>{" "}
+                                trong bộ sưu tập này.
+                              </p>
                             </div>
                           ) : (
-                            kuList.map((ku) => (
+                            displayKuList.map((ku) => (
                               <button
                                 key={ku.id}
                                 type="button"
@@ -2514,6 +2587,10 @@ export function CueWorkflowStepper({
                         setSelectedKu(null);
                         setSelectedMeaningId(null);
                         setKuSearchTerm("");
+                        setSelectedCharStart(0);
+                        setSelectedCharEnd(0);
+                        setSelectedStartIndex(0);
+                        setSelectedEndIndex(0);
                       }}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     >
@@ -2660,7 +2737,7 @@ export function CueWorkflowStepper({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteLearningUnit(unit.id)}
+                                onClick={() => setConfirmDeleteLu(unit)}
                                 disabled={deletingLuId === unit.id}
                                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${deletingLuId === unit.id
                                   ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
@@ -2692,10 +2769,10 @@ export function CueWorkflowStepper({
 
               <div className="space-y-1 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                 <p>
-                  ⏱ <strong>Thời lượng:</strong> {formatSecondsToTimestamp(startTime)} → {formatSecondsToTimestamp(endTime)} ({durationSec.toFixed(2)}s)
+                  <strong>Thời lượng:</strong> {formatSecondsToTimestamp(startTime)} → {formatSecondsToTimestamp(endTime)} ({durationSec.toFixed(2)}s)
                 </p>
                 <div className="flex items-center gap-1.5">
-                  <span>👤 <strong>Nhân vật:</strong></span>
+                  <span><strong>Nhân vật:</strong></span>
                   {currentSpeaker ? (
                     <span className="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
                       {currentSpeaker.avatarUrl ? (
@@ -2707,7 +2784,7 @@ export function CueWorkflowStepper({
                       ) : (
                         <span
                           className="w-3.5 h-3.5 rounded-full text-white text-[8px] font-bold flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: currentSpeaker.badgeColor }}
+                          style={{ backgroundColor: (currentSpeaker as any)?.themeColor || currentSpeaker.badgeColor }}
                         >
                           {currentSpeaker.name.charAt(0)}
                         </span>
@@ -2719,12 +2796,17 @@ export function CueWorkflowStepper({
                   )}
                 </div>
                 <p>
-                  📚 <strong>Đơn vị học tập:</strong> {learningUnits.length} đơn vị
+                  <strong>Đơn vị học tập:</strong> {learningUnits.length} đơn vị
                 </p>
               </div>
 
               <div className="pt-1 border-t border-slate-200 dark:border-slate-800 space-y-1">
-                <p className="font-japanese text-sm font-bold text-slate-900 dark:text-white">
+                <p
+                  className={`font-japanese text-sm font-bold transition-colors ${
+                    !activeSpeakerColor ? "text-slate-900 dark:text-white" : ""
+                  }`}
+                  style={{ color: activeSpeakerColor || undefined }}
+                >
                   {japaneseText}
                 </p>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -2779,14 +2861,13 @@ export function CueWorkflowStepper({
               type="button"
               onClick={handleCompleteAndSave}
               disabled={isInvalidStep1}
-              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isInvalidStep1
+              className={`inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isInvalidStep1
                 ? "bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
-                : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer animate-pulse"
+                : "bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-md cursor-pointer"
                 }`}
               title={isInvalidStep1 ? "Không thể lưu do có lỗi trùng mốc thời gian" : "Lưu thay đổi & Hoàn thành"}
             >
-              <Check className="w-4 h-4" />
-              <span>✓ Lưu thay đổi &amp; Hoàn thành</span>
+              <span>Lưu thay đổi &amp; Hoàn thành</span>
             </button>
           )}
         </div>
@@ -2805,6 +2886,101 @@ export function CueWorkflowStepper({
           endTime={endTime}
           confidence={cue.asrConfidence}
         />
+      )}
+
+      {/* ── Toast thông báo kết quả ── */}
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[10000] flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4">
+          <div className="w-4 h-4 rounded-full bg-[#5B8267] flex items-center justify-center text-white shrink-0 text-xs">
+            ✓
+          </div>
+          <span className="text-xs font-medium">{toastMsg}</span>
+        </div>
+      )}
+
+      {/* ── Modal Xác Nhận Xoá Learning Unit (Giao diện chuẩn giống xoá phân đoạn) ── */}
+      {confirmDeleteLu && isMounted && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-hidden"
+        >
+          {/* Full-screen backdrop tràn viền 100% viewport */}
+          <div
+            onClick={() => {
+              if (!deletingLuId) setConfirmDeleteLu(null);
+            }}
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-150 animate-in fade-in"
+          />
+
+          <div
+            className="relative z-10 w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Xác nhận xoá đơn vị học tập?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Thao tác này sẽ xoá đơn vị học tập khỏi phân đoạn #{cueIndex}. Bạn có thể thêm lại đơn vị này bất cứ lúc nào.
+                </p>
+              </div>
+            </div>
+
+            {/* Chi tiết đơn vị học tập cần xoá */}
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0e1720] border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="font-japanese font-bold text-base text-slate-900 dark:text-white">
+                  {getLuExpression(confirmDeleteLu)}
+                </span>
+                {getLuReading(confirmDeleteLu) && getLuReading(confirmDeleteLu) !== getLuExpression(confirmDeleteLu) && (
+                  <span className="font-japanese text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                    [{getLuReading(confirmDeleteLu)}]
+                  </span>
+                )}
+              </div>
+              {getLuMeaning(confirmDeleteLu) && (
+                <div className="text-slate-600 dark:text-slate-300 font-medium">
+                  🇻🇳 {getLuMeaning(confirmDeleteLu)}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingLuId !== null}
+                onClick={() => setConfirmDeleteLu(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={deletingLuId !== null}
+                onClick={handleConfirmDeleteLearningUnit}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+              >
+                {deletingLuId ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang xoá...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Xác nhận xoá</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -370,13 +370,13 @@ export default function CategoryDetailPage() {
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shrink-0 border shadow-xs"
+            className="hidden"
             style={{
               backgroundColor: `${badgeColor}18`,
               borderColor: `${badgeColor}40`,
             }}
           >
-            {icon}
+            {/* icon removed */}
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -402,7 +402,7 @@ export default function CategoryDetailPage() {
               >
                 {status === "active" ? "Hoạt động" : "Bản nháp"}
               </span>
-              {hasUnsavedChanges && (
+              {false && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
                   Có thay đổi chưa lưu
@@ -427,12 +427,6 @@ export default function CategoryDetailPage() {
             <Trash2 className="w-4 h-4" />
             <span className="hidden sm:inline">Xóa thể loại</span>
           </button>
-          <Link
-            href="/curator/categories"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-h-[44px]"
-          >
-            Quay lại danh mục
-          </Link>
           <button
             type="button"
             onClick={handleSaveCategory}
@@ -552,7 +546,7 @@ export default function CategoryDetailPage() {
             </div>
 
             {/* Colors & Icons Presets */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div className="grid grid-cols-1 gap-4 pt-1">
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Màu sắc nhận diện (Brand Accent)
@@ -580,7 +574,7 @@ export default function CategoryDetailPage() {
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Biểu tượng Icon
+                  {null}</label></div><div className="hidden"><label>
                 </label>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {ICON_PRESETS.map((emoji) => (
@@ -605,7 +599,7 @@ export default function CategoryDetailPage() {
             </div>
 
             {/* Linguistic Domain */}
-            <div className="space-y-2 pt-1">
+            <div className="hidden">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Miền ngôn ngữ &amp; Phong cách hội thoại
               </label>
@@ -655,21 +649,20 @@ export default function CategoryDetailPage() {
           {/* Live Preview Card */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] p-5 shadow-sm space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>Xem trước hiển thị (Live Preview)</span>
+              <span>Xem trước hiển thị</span>
             </h3>
 
             {/* Preview Banner */}
             <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#10171e] space-y-3">
               <div className="flex items-center gap-3">
                 <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl border shadow-xs"
+                  className="hidden"
                   style={{
                     backgroundColor: `${badgeColor}18`,
                     borderColor: `${badgeColor}40`,
                   }}
                 >
-                  {icon}
+                  {/* icon removed */}
                 </div>
                 <div>
                   <div className="font-japanese font-black text-lg text-slate-900 dark:text-white leading-tight">
@@ -687,12 +680,6 @@ export default function CategoryDetailPage() {
                   style={{ backgroundColor: badgeColor }}
                 >
                   #{code || "slug"}
-                </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                  {status === "active" ? "Đang hoạt động" : "Bản nháp"}
-                </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                  Thứ tự: #{displayOrder}
                 </span>
               </div>
 

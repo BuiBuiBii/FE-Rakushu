@@ -430,11 +430,8 @@ export default function CuratorSpeakersPage() {
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
               <Users className="w-6 h-6 text-[#5B8267]" />
-              <span>Quản lý Người nói &amp; Nhân vật (Speakers)</span>
+              <span>Quản lý Người nói &amp; Nhân vật</span>
             </h1>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/25">
-              API /api/speakers
-            </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Định danh, avatar, màu sắc đại diện và quản lý danh sách người nói phục vụ chia vai luyện nói (Imitation &amp; Shadowing).

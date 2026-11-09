@@ -24,6 +24,7 @@ import {
   SubtitleReportCategory,
   SubtitleReportPriority,
 } from "@/types/curator";
+import { CuratorReportStatusBadge } from "./curator-report-status-badge";
 import { cn } from "@/lib/utils";
 
 interface ReportInspectionModalProps {
@@ -196,7 +197,8 @@ export function ReportInspectionModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
+            <CuratorReportStatusBadge status={report.status} size="sm" />
             <button
               onClick={onClose}
               aria-label="Đóng thẩm định"

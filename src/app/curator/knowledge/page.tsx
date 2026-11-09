@@ -228,11 +228,6 @@ function KnowledgeContent() {
                       {badgeCount}
                     </span>
                   )}
-                  {tab.id === "dictionary" && (
-                    <span className="px-1.5 py-0.5 text-[11px] font-mono font-medium rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                      {(badgeCount / 1000).toFixed(1)}k
-                    </span>
-                  )}
                   {activeTab === tab.id && (
                     <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B8267]" />
                   )}

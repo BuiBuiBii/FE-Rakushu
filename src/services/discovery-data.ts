@@ -118,7 +118,8 @@ export const RECENT_SAVED_ITEMS: SavedVocabularyItem[] = [
   },
 ];
 
-export const CATEGORY_FILTERS: CategoryFilter[] = [
+export const CATEGORY_FILTERS: CategoryFilter[] = [{ id: "all", label: "Toàn bộ", iconType: "all" }];
+const _UNUSED_CATEGORY_FILTERS: CategoryFilter[] = [
   { id: "all", label: "Toàn bộ", iconType: "all" },
   { id: "beginner", label: "Mới bắt đầu", iconType: "beginner" },
   { id: "podcast", label: "Podcast", iconType: "podcast" },
@@ -128,7 +129,8 @@ export const CATEGORY_FILTERS: CategoryFilter[] = [
   { id: "inspiration", label: "Truyền cảm hứng", iconType: "inspiration" },
 ];
 
-export const DISCOVERY_SECTIONS: VideoSection[] = [
+export const DISCOVERY_SECTIONS: VideoSection[] = [];
+const _UNUSED_DISCOVERY_SECTIONS: VideoSection[] = [
   {
     id: "beginner",
     title: "Nhập môn",
@@ -328,7 +330,8 @@ export const HERO_VIDEO_DATA: HeroVideoData = {
   subtitleTranslation: "Tàu điện ngầm ở Tokyo luôn vận hành đúng giờ một cách chuẩn xác.",
 };
 
-export const HERO_RECOMMENDED_VIDEOS: VideoItem[] = [
+export const HERO_RECOMMENDED_VIDEOS: VideoItem[] = [];
+const _UNUSED_HERO_RECOMMENDED_VIDEOS: VideoItem[] = [
   {
     id: "everyday-tokyo-life",
     title: "Cuộc sống một ngày của nhân viên văn phòng tại Shibuya",
