@@ -227,7 +227,7 @@ export function BunsetsuInspectorModal({
                 {formatSecondsToTimestamp(activeEndTime)}
               </span>
               <span className="text-slate-500 font-mono text-[11px]">
-                Tổng cộng {treeNodes.length} đoản ngữ Bunsetsu · Độ tin cậy: {activeConfidence}%
+                Tổng cộng {treeNodes.length} đoản ngữ Bunsetsu
               </span>
             </div>
             <div

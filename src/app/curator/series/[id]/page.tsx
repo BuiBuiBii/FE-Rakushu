@@ -746,7 +746,9 @@ export default function CuratorSeriesDetailPage() {
                 return (
                   <div
                     key={video.id}
-                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-slate-400 dark:hover:border-zinc-600 hover:shadow-xl transition-all group"
+                    onClick={() => router.push(`/curator/videos/${video.id}`)}
+                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all cursor-pointer group"
+                    title={`Bấm để vào chi tiết kiểm định tập ${idx + 1}`}
                   >
                     <div className="space-y-3">
                       {/* Video Thumbnail with duration badge */}
@@ -777,24 +779,28 @@ export default function CuratorSeriesDetailPage() {
                       </div>
                     </div>
 
-                    {/* Curator Footer actions */}
+                    {/* Curator Footer actions: Icon thùng rác gỡ khỏi series */}
                     <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/90 flex items-center justify-between gap-2">
-                      <Link
-                        href={`/curator/videos/${video.id}`}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8267] dark:text-[#88be96] hover:underline"
-                      >
-                        <Film className="w-3.5 h-3.5" />
-                        <span>Kiểm định phụ đề</span>
-                      </Link>
+                      <span className="text-[11px] font-medium text-slate-400 dark:text-zinc-500">
+                        Tập {idx + 1}
+                      </span>
 
                       <button
                         type="button"
-                        onClick={() => handleDetachVideo(video.id, video.title)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDetachVideo(video.id, video.title);
+                        }}
                         disabled={isDetaching}
-                        className="text-[11px] font-semibold text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
-                        title="Gỡ khỏi series này"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-50"
+                        title="Gỡ khỏi series"
+                        aria-label="Gỡ khỏi series"
                       >
-                        {isDetaching ? "Đang gỡ..." : "Gỡ khỏi series"}
+                        {isDetaching ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-red-500" />
+                        ) : (
+                          <Trash2 className="w-4 h-4" />
+                        )}
                       </button>
                     </div>
                   </div>

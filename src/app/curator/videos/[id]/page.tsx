@@ -2284,14 +2284,6 @@ function CuratorStudioWorkspaceContent() {
             onChangePlaybackRate={changePlaybackRate}
           />
 
-          {/* Dòng trạng thái hệ thống đang xử lý ngay dưới Video Player */}
-          {video?.status === "processing" && (
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
-              <span>Hệ thống đang xử lý</span>
-            </div>
-          )}
-
           {/* 3. Interactive Subtitle Display (Learner style, replaces waveform) */}
           <CuratorSubtitleDisplay
             currentCue={displayCue}
