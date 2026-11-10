@@ -491,13 +491,41 @@ export default function VideoDiscoveryPage() {
     return undefined as unknown as HeroVideoData;
   }, [allAvailableVideos]);
 
-  // Video đề xuất bên dưới lấy từ các video tiếp theo
+  // Video đề xuất bên dưới (hiển thị số từ đã gặp và số từ mới theo use case)
   const dynamicRecommendedVideos: VideoItem[] = useMemo(() => {
-    if (allAvailableVideos.length > 1) {
-      return allAvailableVideos.slice(1, 4);
-    }
-    return [];
-  }, [allAvailableVideos]);
+    return [
+      {
+        id: "52000000-0000-0000-0000-000000000006",
+        title: "Vlog dạo phố Tokyo: Khám phá ẩm thực và đời sống thường nhật",
+        thumbnail: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?q=80&w=800&auto=format&fit=crop",
+        duration: "12:40",
+        tag: "Văn hóa & Đời sống",
+        tagTheme: "green",
+        knownWordsCount: 24,
+        newWordsCount: 6,
+      },
+      {
+        id: "52000000-0000-0000-0000-000000000003",
+        title: "Bản tin tài chính: Dự báo lạm phát và chính sách tiền tệ Nhật Bản",
+        thumbnail: "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=800&auto=format&fit=crop",
+        duration: "18:20",
+        tag: "Kinh tế & Thời sự",
+        tagTheme: "blue",
+        knownWordsCount: 10,
+        newWordsCount: 30,
+      },
+      {
+        id: "52000000-0000-0000-0000-000000000005",
+        title: "Hoạt hình gia đình: Buổi dã ngoại cuối tuần tại công viên",
+        thumbnail: "https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=800&auto=format&fit=crop",
+        duration: "06:30",
+        tag: "Hoạt hình & Thiếu nhi",
+        tagTheme: "amber",
+        knownWordsCount: 24,
+        newWordsCount: 1,
+      },
+    ];
+  }, []);
 
   // Nhóm các phần hiển thị: luôn đặt mục Video Học Viên Đóng Góp và Tuyển Chọn Từ Curator lên đầu
   const filteredSections = useMemo(() => {
@@ -593,7 +621,7 @@ export default function VideoDiscoveryPage() {
         </div>
       </div>
 
-      {/* 3. Video đề xuất dựa trên sở thích của bạn (Nằm dưới Bento Grid) */}
+      {/* 3. Video đề xuất dựa trên sở thích của bạn */}
       <HeroFeaturedSection
         part="recommended"
         isLoading={isLoading || isVideoLoading}

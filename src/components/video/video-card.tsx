@@ -62,6 +62,18 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
           </div>
         )}
 
+        {/* Vocabulary stats badge on top-right of thumbnail */}
+        {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
+          <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
+            <span className="px-2 py-0.5 rounded-md bg-emerald-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
+              {video.knownWordsCount} từ đã gặp
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
+              {video.newWordsCount} từ mới
+            </span>
+          </div>
+        )}
+
         {/* Badge on bottom-right (Episode count for series group or video duration) */}
         {isSeriesGroup && video.episodeCount ? (
           <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-white text-[11px] font-mono font-medium flex items-center gap-1">
