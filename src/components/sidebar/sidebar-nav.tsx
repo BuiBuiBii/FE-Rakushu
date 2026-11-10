@@ -10,6 +10,7 @@ import {
   BrainCircuit,
   AlertCircle,
   FolderKanban,
+  History,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     subtitle: "Chuỗi video của tôi",
     href: "/my-series",
     icon: FolderKanban,
+  },
+  {
+    id: "history",
+    label: "Lịch sử đã xem",
+    subtitle: "Từ vựng đã chạm",
+    href: "/history",
+    icon: History,
   },
   {
     id: "srs-hub",

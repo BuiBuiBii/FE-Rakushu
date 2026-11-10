@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer, formatTime } from "@/components/watch/video-player";
@@ -16,6 +17,7 @@ import {
   fetchLearnerTranscript,
   mapLearnerTranscriptToSubtitleItems,
 } from "@/services/learner-transcript-service";
+import { watchHistoryService } from "@/services/watch-history-service";
 
 interface WatchPageProps {
   params: {
@@ -46,8 +48,26 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [categoryVideos, setCategoryVideos] = useState<LearnerVideoItem[]>([]);
   const [isRecommendationDismissed, setIsRecommendationDismissed] = useState<boolean>(false);
 
+  const searchParams = useSearchParams();
+  const initialTimeParam = searchParams?.get("t");
+  const hasAppliedInitialTime = useRef<boolean>(false);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const recommendationContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Jump to initial timestamp if provided via ?t=... (from History page)
+  useEffect(() => {
+    if (initialTimeParam && !hasAppliedInitialTime.current) {
+      const parsedTime = parseFloat(initialTimeParam);
+      if (!isNaN(parsedTime) && parsedTime > 0) {
+        hasAppliedInitialTime.current = true;
+        setCurrentTime(parsedTime);
+        if (videoRef.current) {
+          videoRef.current.currentTime = parsedTime;
+        }
+      }
+    }
+  }, [initialTimeParam]);
 
   // Fetch real video from backend API if available
   useEffect(() => {
@@ -409,11 +429,94 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     );
   }, [activeSubtitles, activeSubtitleId]);
 
-  // Auto-sync subtitle with playback time
+  // ── Tracking dải thời gian xem thực tế: "Xem đến đâu - Chạm từ vựng đến đó" ──
+  const playbackSegmentStartRef = useRef<number | null>(null);
+  const lastPlaybackTimeRef = useRef<number | null>(null);
+
+  const flushPlaybackSegment = useCallback(() => {
+    if (
+      playbackSegmentStartRef.current !== null &&
+      lastPlaybackTimeRef.current !== null &&
+      lastPlaybackTimeRef.current > playbackSegmentStartRef.current &&
+      realVideo
+    ) {
+      const start = playbackSegmentStartRef.current;
+      const end = lastPlaybackTimeRef.current;
+
+      const unitsList = activeSubtitles.flatMap((sub) =>
+        (sub.tokens || [])
+          .filter((tok) => tok.learningUnitId || tok.jlptLevel || tok.isCore)
+          .map((tok) => ({
+            id: tok.id || `${tok.surface}-${sub.timeInSeconds}`,
+            expression: tok.surface,
+            reading: tok.reading,
+            meaningVi: tok.meaning || tok.vietnamese || sub.vietnamese,
+            jlptLevel: tok.jlptLevel || "N3",
+            startTime: sub.timeInSeconds,
+            endTime: sub.timeInSeconds + (sub.durationInSeconds || 4),
+            cueText: sub.japanese,
+          }))
+      );
+
+      watchHistoryService.recordPlayback({
+        videoId: params.videoId,
+        videoTitle: realVideo.title,
+        japaneseTitle: realVideo.series?.japaneseName,
+        thumbnail:
+          realVideo.thumbnail ||
+          "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop",
+        duration: duration || totalDurationSeconds || 600,
+        seriesTitle: realVideo.series?.name,
+        categoryName: realVideo.contentCategory?.name,
+        start,
+        end,
+        allUnits: unitsList,
+      });
+
+      playbackSegmentStartRef.current = end;
+    }
+  }, [realVideo, activeSubtitles, params.videoId, duration, totalDurationSeconds]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      flushPlaybackSegment();
+      playbackSegmentStartRef.current = null;
+      lastPlaybackTimeRef.current = null;
+    }
+  }, [isPlaying, flushPlaybackSegment]);
+
+  useEffect(() => {
+    return () => {
+      flushPlaybackSegment();
+    };
+  }, [flushPlaybackSegment]);
+
+  // Auto-sync subtitle with playback time & Record continuous playback intervals
   const handleTimeUpdate = useCallback((currSec: number, durSec: number) => {
     setCurrentTime(currSec);
     if (durSec && durSec > 0) {
       setDuration(durSec);
+    }
+
+    // Ghi nhận khoảng thời gian phát liên tục thực tế (không tính tua nhảy cóc)
+    if (isPlaying) {
+      if (playbackSegmentStartRef.current === null) {
+        playbackSegmentStartRef.current = currSec;
+        lastPlaybackTimeRef.current = currSec;
+      } else if (lastPlaybackTimeRef.current !== null) {
+        const diff = currSec - lastPlaybackTimeRef.current;
+        if (diff >= 0 && diff < 2.5) {
+          lastPlaybackTimeRef.current = currSec;
+          if (currSec - playbackSegmentStartRef.current >= 5.0) {
+            flushPlaybackSegment();
+          }
+        } else {
+          // Người dùng tua nhảy cóc (Seek Jump) -> Chốt dải cũ, mở dải mới tại currSec
+          flushPlaybackSegment();
+          playbackSegmentStartRef.current = currSec;
+          lastPlaybackTimeRef.current = currSec;
+        }
+      }
     }
 
     // Automatically highlight active subtitle as playback proceeds
@@ -425,7 +528,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     if (matching && matching.id !== activeSubtitleId) {
       setActiveSubtitleId(matching.id);
     }
-  }, [activeSubtitles, activeSubtitleId]);
+  }, [activeSubtitles, activeSubtitleId, isPlaying, flushPlaybackSegment]);
 
   const handleSeekSubtitle = (timeInSeconds: number, subtitleId: string) => {
     setActiveSubtitleId(subtitleId);
