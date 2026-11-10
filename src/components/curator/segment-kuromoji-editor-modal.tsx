@@ -156,6 +156,18 @@ export function SegmentKuromojiEditorModal({
 
   // ── Save Changes ───────────────────────────────────────────────────────────
   const handleSave = async () => {
+    if (!text.trim()) {
+      setSaveError("Vui lòng nhập câu thoại tiếng Nhật!");
+      return;
+    }
+
+    if (!isJapaneseText(text.trim())) {
+      setSaveError(
+        "Văn bản không phải là tiếng Nhật! Vui lòng nhập câu tiếng Nhật (chứa Hiragana, Katakana hoặc Kanji)."
+      );
+      return;
+    }
+
     // Ép curator kiểm tra timestamp: nếu có item nào chưa có timestamp thì ngăn chặn
     const missingTimestamps = items.filter((it) => !it.startTime || !it.endTime);
     if (missingTimestamps.length > 0) {

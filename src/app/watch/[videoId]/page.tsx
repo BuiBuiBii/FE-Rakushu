@@ -2,12 +2,14 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
+import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
 import { videoApi, speakerApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
@@ -15,6 +17,7 @@ import {
   fetchLearnerTranscript,
   mapLearnerTranscriptToSubtitleItems,
 } from "@/services/learner-transcript-service";
+import { watchHistoryService } from "@/services/watch-history-service";
 
 interface WatchPageProps {
   params: {
@@ -39,7 +42,32 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     learningUnitId: string;
   } | null>(null);
 
+  // Danh sách các video trong cùng chuỗi bài học (Series)
+  const [seriesVideos, setSeriesVideos] = useState<LearnerVideoItem[]>([]);
+  // Danh sách các video có cùng thể loại nội dung (Content Category)
+  const [categoryVideos, setCategoryVideos] = useState<LearnerVideoItem[]>([]);
+  const [isRecommendationDismissed, setIsRecommendationDismissed] = useState<boolean>(false);
+
+  const searchParams = useSearchParams();
+  const initialTimeParam = searchParams?.get("t");
+  const hasAppliedInitialTime = useRef<boolean>(false);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const recommendationContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Jump to initial timestamp if provided via ?t=... (from History page)
+  useEffect(() => {
+    if (initialTimeParam && !hasAppliedInitialTime.current) {
+      const parsedTime = parseFloat(initialTimeParam);
+      if (!isNaN(parsedTime) && parsedTime > 0) {
+        hasAppliedInitialTime.current = true;
+        setCurrentTime(parsedTime);
+        if (videoRef.current) {
+          videoRef.current.currentTime = parsedTime;
+        }
+      }
+    }
+  }, [initialTimeParam]);
 
   // Fetch real video from backend API if available
   useEffect(() => {
@@ -60,6 +88,123 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       isMounted = false;
     };
   }, [params.videoId]);
+
+  // Tải danh sách video cùng chuỗi bài học (Series) nếu video hiện tại thuộc series
+  useEffect(() => {
+    let isMounted = true;
+    const seriesId = realVideo?.series?.id;
+    if (!seriesId || realVideo?.series?.isActive === false) {
+      setSeriesVideos([]);
+      return;
+    }
+
+    videoApi
+      .getCuratedVideos({ seriesId, pageSize: 50 })
+      .then((res) => {
+        if (!isMounted) return;
+        const items = Array.isArray(res?.items) ? res.items : [];
+        const approved = items.filter((it) => {
+          const statusStr = String(it.status ?? "").toLowerCase().trim();
+          return (
+            statusStr === "6" ||
+            ["ready", "approved", "completed", "published"].includes(statusStr) ||
+            (String(it.sourceType ?? "").toLowerCase() === "curated" &&
+              !["draft", "rejected", "pending"].includes(statusStr))
+          );
+        });
+        setSeriesVideos(approved);
+      })
+      .catch(() => {
+        videoApi
+          .getAllVideos({ seriesId, pageSize: 50 })
+          .then((res) => {
+            if (!isMounted) return;
+            const items = Array.isArray(res?.items) ? res.items : [];
+            const approved = items.filter((it) => {
+              const statusStr = String(it.status ?? "").toLowerCase().trim();
+              return (
+                statusStr === "6" ||
+                ["ready", "approved", "completed", "published"].includes(statusStr)
+              );
+            });
+            setSeriesVideos(approved);
+          })
+          .catch(() => {
+            if (isMounted) setSeriesVideos([]);
+          });
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [realVideo?.series?.id, realVideo?.series?.isActive]);
+
+  // Reset trạng thái đóng gợi ý khi đổi video
+  useEffect(() => {
+    setIsRecommendationDismissed(false);
+  }, [params.videoId]);
+
+  // Tải danh sách video đề xuất đa dạng các thể loại (Tối đa 4 video)
+  useEffect(() => {
+    let isMounted = true;
+
+    videoApi
+      .getCuratedVideos({ pageSize: 50 })
+      .then((res) => {
+        if (!isMounted) return;
+        const items = Array.isArray(res?.items) ? res.items : [];
+        const currentSeriesId = realVideo?.series?.id;
+
+        const approved = items.filter((it) => {
+          if (it.id === params.videoId) return false;
+          // Không lặp lại các video cùng chuỗi bài học (đã có tab riêng Trong chuỗi)
+          if (currentSeriesId && it.series?.id === currentSeriesId) return false;
+
+          const statusStr = String(it.status ?? "").toLowerCase().trim();
+          return (
+            statusStr === "6" ||
+            ["ready", "approved", "completed", "published"].includes(statusStr) ||
+            (String(it.sourceType ?? "").toLowerCase() === "curated" &&
+              !["draft", "rejected", "pending"].includes(statusStr))
+          );
+        });
+
+        // Ưu tiên chọn các video thuộc các thể loại khác nhau để đa dạng hóa gợi ý
+        const diverseList: LearnerVideoItem[] = [];
+        const seenCategories = new Set<string>();
+
+        // Lượt 1: Mỗi thể loại lấy 1 video đại diện
+        for (const item of approved) {
+          const catKey = item.contentCategory?.id || item.contentCategory?.name || "other";
+          if (!seenCategories.has(catKey)) {
+            seenCategories.add(catKey);
+            diverseList.push(item);
+            if (diverseList.length >= 4) break;
+          }
+        }
+
+        // Lượt 2: Nếu chưa đủ 4 video thì bổ sung thêm các video khác
+        if (diverseList.length < 4) {
+          const diverseIds = new Set(diverseList.map((v) => v.id));
+          for (const item of approved) {
+            if (!diverseIds.has(item.id)) {
+              diverseList.push(item);
+              if (diverseList.length >= 4) break;
+            }
+          }
+        }
+
+        // Chỉ hiển thị tối đa 4 video
+        setCategoryVideos(diverseList.slice(0, 4));
+      })
+      .catch(() => {
+        if (isMounted) setCategoryVideos([]);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [realVideo?.contentCategory?.id, realVideo?.series?.id, params.videoId]);
 
   // Fetch Learner Transcript endpoint: GET /api/videos/{videoId}/transcript/learning
   useEffect(() => {
@@ -231,6 +376,29 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     return 0;
   }, [realVideo, video.duration]);
 
+  // Thời lượng hiệu lực thực tế để tính tỷ lệ tiến độ xem video
+  const effectiveDuration = duration > 0 ? duration : totalDurationSeconds;
+
+  // Kiểm tra điều kiện đạt từ 90% thời lượng video trở lên
+  const isAtNinetyPercent = useMemo(() => {
+    if (effectiveDuration <= 5 || currentTime <= 0) return false;
+    return currentTime / effectiveDuration >= 0.9;
+  }, [currentTime, effectiveDuration]);
+
+  // Tự động cho phép gợi ý xuất hiện lại nếu người dùng tua lùi lại trước 75%
+  useEffect(() => {
+    if (effectiveDuration > 10 && currentTime / effectiveDuration < 0.75) {
+      setIsRecommendationDismissed(false);
+    }
+  }, [currentTime, effectiveDuration]);
+
+  // Tự động cuộn nhẹ xuống khu vực gợi ý bài học khi vừa đạt 90%
+  useEffect(() => {
+    if (isAtNinetyPercent && !isRecommendationDismissed && recommendationContainerRef.current) {
+      recommendationContainerRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [isAtNinetyPercent, isRecommendationDismissed]);
+
   // Danh sách phụ đề đang kích hoạt: Chỉ sử dụng dữ liệu transcript học tập thực tế từ API
   const activeSubtitles = useMemo(() => {
     return transcriptSubtitles;
@@ -261,11 +429,94 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     );
   }, [activeSubtitles, activeSubtitleId]);
 
-  // Auto-sync subtitle with playback time
+  // ── Tracking dải thời gian xem thực tế: "Xem đến đâu - Chạm từ vựng đến đó" ──
+  const playbackSegmentStartRef = useRef<number | null>(null);
+  const lastPlaybackTimeRef = useRef<number | null>(null);
+
+  const flushPlaybackSegment = useCallback(() => {
+    if (
+      playbackSegmentStartRef.current !== null &&
+      lastPlaybackTimeRef.current !== null &&
+      lastPlaybackTimeRef.current > playbackSegmentStartRef.current &&
+      realVideo
+    ) {
+      const start = playbackSegmentStartRef.current;
+      const end = lastPlaybackTimeRef.current;
+
+      const unitsList = activeSubtitles.flatMap((sub) =>
+        (sub.tokens || [])
+          .filter((tok) => tok.learningUnitId || tok.jlptLevel || tok.isCore)
+          .map((tok) => ({
+            id: tok.id || `${tok.surface}-${sub.timeInSeconds}`,
+            expression: tok.surface,
+            reading: tok.reading,
+            meaningVi: tok.meaning || tok.vietnamese || sub.vietnamese,
+            jlptLevel: tok.jlptLevel || "N3",
+            startTime: sub.timeInSeconds,
+            endTime: sub.timeInSeconds + (sub.durationInSeconds || 4),
+            cueText: sub.japanese,
+          }))
+      );
+
+      watchHistoryService.recordPlayback({
+        videoId: params.videoId,
+        videoTitle: realVideo.title,
+        japaneseTitle: realVideo.series?.japaneseName,
+        thumbnail:
+          realVideo.thumbnail ||
+          "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop",
+        duration: duration || totalDurationSeconds || 600,
+        seriesTitle: realVideo.series?.name,
+        categoryName: realVideo.contentCategory?.name,
+        start,
+        end,
+        allUnits: unitsList,
+      });
+
+      playbackSegmentStartRef.current = end;
+    }
+  }, [realVideo, activeSubtitles, params.videoId, duration, totalDurationSeconds]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      flushPlaybackSegment();
+      playbackSegmentStartRef.current = null;
+      lastPlaybackTimeRef.current = null;
+    }
+  }, [isPlaying, flushPlaybackSegment]);
+
+  useEffect(() => {
+    return () => {
+      flushPlaybackSegment();
+    };
+  }, [flushPlaybackSegment]);
+
+  // Auto-sync subtitle with playback time & Record continuous playback intervals
   const handleTimeUpdate = useCallback((currSec: number, durSec: number) => {
     setCurrentTime(currSec);
     if (durSec && durSec > 0) {
       setDuration(durSec);
+    }
+
+    // Ghi nhận khoảng thời gian phát liên tục thực tế (không tính tua nhảy cóc)
+    if (isPlaying) {
+      if (playbackSegmentStartRef.current === null) {
+        playbackSegmentStartRef.current = currSec;
+        lastPlaybackTimeRef.current = currSec;
+      } else if (lastPlaybackTimeRef.current !== null) {
+        const diff = currSec - lastPlaybackTimeRef.current;
+        if (diff >= 0 && diff < 2.5) {
+          lastPlaybackTimeRef.current = currSec;
+          if (currSec - playbackSegmentStartRef.current >= 5.0) {
+            flushPlaybackSegment();
+          }
+        } else {
+          // Người dùng tua nhảy cóc (Seek Jump) -> Chốt dải cũ, mở dải mới tại currSec
+          flushPlaybackSegment();
+          playbackSegmentStartRef.current = currSec;
+          lastPlaybackTimeRef.current = currSec;
+        }
+      }
     }
 
     // Automatically highlight active subtitle as playback proceeds
@@ -277,7 +528,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     if (matching && matching.id !== activeSubtitleId) {
       setActiveSubtitleId(matching.id);
     }
-  }, [activeSubtitles, activeSubtitleId]);
+  }, [activeSubtitles, activeSubtitleId, isPlaying, flushPlaybackSegment]);
 
   const handleSeekSubtitle = (timeInSeconds: number, subtitleId: string) => {
     setActiveSubtitleId(subtitleId);
@@ -420,10 +671,10 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
         {/* 2. Split Layout (7:5 Grid Ratio like Curator side): Player & Subtitles (7 Cols) vs Contextual Learning Panel (5 Cols) */}
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-h-0 relative items-start h-full">
-          {/* Left Section: Video Player + Below-Player Furigana Subtitles */}
+          {/* Left Section: Video Player + Below-Player Furigana Subtitles + Recommendations */}
           <div
             className={cn(
-              "lg:col-span-7 flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-visible",
+              "lg:col-span-7 flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-y-auto pr-1 pb-6 scrollbar-thin",
               isCinematic ? "z-50" : "z-10"
             )}
           >
@@ -488,6 +739,22 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 ← / →
               </span>
               <span>Chuyển câu</span>
+            </div>
+
+            {/* Đề xuất video cùng chuỗi bài học & cùng thể loại khi xem đến 90% */}
+            <div ref={recommendationContainerRef} className="w-full">
+              <BelowSubtitleRecommendations
+                seriesName={realVideo?.series?.name || realVideo?.series?.japaneseName}
+                seriesId={realVideo?.series?.id || realVideo?.series?.slug}
+                categoryName={realVideo?.contentCategory?.name}
+                currentVideoId={params.videoId}
+                seriesVideos={seriesVideos}
+                categoryVideos={categoryVideos}
+                isVisible={isAtNinetyPercent}
+                isDismissed={isRecommendationDismissed}
+                onDismiss={() => setIsRecommendationDismissed(true)}
+                onReopen={() => setIsRecommendationDismissed(false)}
+              />
             </div>
           </div>
 

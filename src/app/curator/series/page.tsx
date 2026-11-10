@@ -476,23 +476,30 @@ export default function CuratorSeriesPage() {
     } catch (err: any) {
       console.error("Lỗi khi xóa series:", err);
       const status = err.response?.status;
-      const serverMsg =
-        err.response?.data?.message ||
-        err.response?.data?.title ||
-        err.response?.data?.detail;
+      const rawData = err.response?.data;
+      const rawMsg =
+        typeof rawData === "string"
+          ? rawData
+          : rawData?.message || rawData?.detail || rawData?.title || "";
+      const lowerMsg = String(rawMsg || "").toLowerCase();
 
+      // Kiểm tra nếu lỗi do chuỗi bài học có chứa video bên trong (409 Conflict, 400 hoặc thông báo liên quan)
       if (
-        status === 400 ||
         status === 409 ||
-        (serverMsg && serverMsg.toLowerCase().includes("video"))
+        status === 400 ||
+        lowerMsg.includes("conflict") ||
+        lowerMsg.includes("video") ||
+        lowerMsg.includes("contain") ||
+        lowerMsg.includes("constraint") ||
+        lowerMsg.includes("foreign") ||
+        lowerMsg.includes("reference")
       ) {
-        setDeleteError(
-          serverMsg ||
-          "Không thể xóa: Chuỗi bài học này đang chứa video. Hệ thống chỉ cho phép xóa những chuỗi bài rỗng!"
-        );
+        setDeleteError("Không thể xóa do có video bên trong");
       } else {
         setDeleteError(
-          serverMsg || "Không thể xóa chuỗi bài học. Vui lòng thử lại sau."
+          rawMsg && !lowerMsg.includes("internal")
+            ? rawMsg
+            : "Không thể xóa chuỗi bài học. Vui lòng thử lại sau."
         );
       }
     } finally {
@@ -1401,6 +1408,7 @@ export default function CuratorSeriesPage() {
                             setSelectedThumbnailFile(null);
                             setThumbnailPreviewUrl("");
                             setFormThumbnailKey("");
+                            if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
                           }}
                           className="px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                         >
@@ -1413,17 +1421,11 @@ export default function CuratorSeriesPage() {
                       Định dạng hỗ trợ: PNG, JPG, WebP. Tỷ lệ tối ưu 16:9. Ảnh sẽ được tự động tải lên lưu trữ S3 khi lưu.
                     </p>
 
-                    {/* Or URL direct input */}
-                    <input
-                      type="text"
-                      value={formThumbnailKey}
-                      onChange={(e) => {
-                        setFormThumbnailKey(e.target.value);
-                        setThumbnailPreviewUrl(e.target.value);
-                      }}
-                      placeholder="Hoặc dán URL ảnh trực tiếp..."
-                      className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                    />
+                    {selectedThumbnailFile && (
+                      <p className="text-[11px] text-[#5B8267] dark:text-[#88be96] font-medium truncate">
+                        Tệp đã chọn: {selectedThumbnailFile.name}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1535,8 +1537,9 @@ export default function CuratorSeriesPage() {
             </div>
 
             {deleteError && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs">
-                {deleteError}
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center gap-2 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="font-semibold">{deleteError}</span>
               </div>
             )}
 

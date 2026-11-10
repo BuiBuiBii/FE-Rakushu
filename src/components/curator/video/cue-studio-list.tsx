@@ -239,18 +239,16 @@ export function CueStudioList({
           </button>
         </div>
 
-        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ/đang tạo văn bản */}
+        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ/kể cả đang tạo văn bản */}
         <button
           type="button"
           onClick={onAddNewCue}
-          disabled={isReadOnly || isReviewed || isProcessingState}
+          disabled={isReadOnly || isReviewed}
           className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           title={
             isReadOnly || isReviewed
               ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới"
-              : isProcessingState
-                ? "Hệ thống đang tự động tạo phân đoạn, tạm thời không thể thêm câu thủ công"
-                : "Thêm câu phân đoạn phụ đề mới"
+              : "Thêm câu phân đoạn phụ đề mới"
           }
           aria-label="Thêm câu mới"
         >
@@ -697,6 +695,21 @@ export function CueStudioList({
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Sửa câu</span>
+                      </button>
+                    )}
+
+                    {/* Thêm phân đoạn ngay sau câu này */}
+                    {onInsertAfter && !isReadOnly && !isReviewed && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInsertAfter(cue.id, cueSequenceNum);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer min-h-[36px]"
+                        title="Chèn thêm phân đoạn mới sau câu này"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
                       </button>
                     )}
 
