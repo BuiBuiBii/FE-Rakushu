@@ -20,7 +20,6 @@ import {
   Network,
   Sparkles,
   CheckCircle2,
-  ShieldCheck,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -306,8 +305,8 @@ export function CueStudioList({
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
                   {videoStatus === "draft"
-                    ? "Video này đang ở trạng thái Bản nháp. Hãy bấm nút 'Tạo văn bản' để kích hoạt AI nhận diện giọng nói và bóc tách câu thoại."
-                    : "Video này đang chờ kiểm định và chưa được tạo văn bản. Hãy bấm nút 'Tạo văn bản' để kích hoạt AI bóc tách câu thoại."}
+                    ? "Video này đang ở trạng thái Bản nháp. Hãy bấm nút 'Tạo nội dung hội thoại' để kích hoạt AI nhận diện giọng nói và bóc tách câu thoại."
+                    : "Video này đang chờ kiểm định và chưa được tạo văn bản. Hãy bấm nút 'Tạo nội dung hội thoại' để kích hoạt AI bóc tách câu thoại."}
                 </p>
                 {onStartGenerateTranscript && (
                   <div className="mt-3.5">
@@ -317,7 +316,7 @@ export function CueStudioList({
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>Tạo văn bản ngay</span>
+                      <span>Tạo nội dung hội thoại</span>
                     </button>
                   </div>
                 )}

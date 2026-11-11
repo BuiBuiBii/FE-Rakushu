@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Users, Plus, User, ChevronDown, Check } from "lucide-react";
+import { Users, Plus, User, ChevronDown, Check, Loader2, CheckCircle2, Archive } from "lucide-react";
 import { CharacterSpeaker } from "./types";
 
 interface CharacterRosterFilterProps {
@@ -11,6 +11,13 @@ interface CharacterRosterFilterProps {
   totalCuesCount: number;
   onSelectSpeakerFilter: (filterId: string) => void;
   onOpenCharManagementModal?: () => void;
+  videoStatus?: string;
+  isTranscriptReviewed?: boolean;
+  onMarkTranscriptReviewed?: () => void;
+  isMarkingReviewed?: boolean;
+  onPublishApprove?: () => void;
+  onToggleArchiveVideo?: () => void;
+  isArchiving?: boolean;
 }
 
 export function CharacterRosterFilter({
@@ -20,6 +27,13 @@ export function CharacterRosterFilter({
   totalCuesCount,
   onSelectSpeakerFilter,
   onOpenCharManagementModal,
+  videoStatus,
+  isTranscriptReviewed,
+  onMarkTranscriptReviewed,
+  isMarkingReviewed,
+  onPublishApprove,
+  onToggleArchiveVideo,
+  isArchiving,
 }: CharacterRosterFilterProps) {
   const [isCharFilterDropdownOpen, setIsCharFilterDropdownOpen] = useState(false);
 
@@ -29,24 +43,11 @@ export function CharacterRosterFilter({
       : charactersWithCounts.find((c) => c.id === selectedSpeakerFilter) || null;
 
   return (
-    <div className="p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm space-y-2.5 shrink-0">
+    <div className="p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#151f28] shadow-sm shrink-0">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#5B8267]/15 text-[#5B8267] flex items-center justify-center">
-            <Users className="w-3.5 h-3.5" />
-          </div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-            <span>Nhân vật Luyện nói</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
-              {characters.length}
-            </span>
-          </h3>
-        </div>
-      </div>
-
-      {/* Filter Controls embedded directly on the character card */}
-      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pt-0.5">
-        {/* Tab Tất cả */}
+        {/* Filter Controls embedded directly on the character card */}
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          {/* Tab Tất cả */}
         <button
           type="button"
           onClick={() => {
@@ -220,6 +221,67 @@ export function CharacterRosterFilter({
           )}
         </div>
       </div>
+
+      {/* Action Buttons: Kiểm duyệt nội dung hội thoại, Duyệt xuất bản, Xóa mềm */}
+      <div className="flex items-center gap-2">
+        {/* 1. Nút Kiểm duyệt nội dung hội thoại (Khi đang xử lý - Processing) */}
+        {onMarkTranscriptReviewed &&
+          videoStatus !== "draft" &&
+          videoStatus !== "pending" &&
+          videoStatus !== "reviewing" &&
+          videoStatus !== "approved" &&
+          videoStatus !== "archived" &&
+          videoStatus !== "rejected" && (
+            <button
+              type="button"
+              onClick={isTranscriptReviewed ? undefined : onMarkTranscriptReviewed}
+              disabled={isMarkingReviewed || isTranscriptReviewed}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                isTranscriptReviewed
+                  ? "bg-teal-500/15 border-teal-500/40 text-teal-700 dark:text-teal-300 cursor-not-allowed opacity-90 select-none shadow-none pointer-events-none"
+                  : "bg-teal-600 hover:bg-teal-700 text-white border-transparent shadow-xs active:scale-[0.98] cursor-pointer"
+              }`}
+              title={
+                isTranscriptReviewed
+                  ? "Đã xác nhận kiểm duyệt toàn bộ thông tin phụ đề và học liệu"
+                  : "Xác nhận kiểm duyệt toàn bộ nội dung hội thoại"
+              }
+            >
+              {isMarkingReviewed && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              )}
+              <span>{isTranscriptReviewed ? "Đã kiểm duyệt nội dung hội thoại" : "Kiểm duyệt nội dung hội thoại"}</span>
+            </button>
+          )}
+
+        {/* 2. Nút Duyệt xuất bản (Khi video ở trạng thái Reviewing) */}
+        {onPublishApprove && videoStatus === "reviewing" && (
+          <button
+            type="button"
+            onClick={onPublishApprove}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors cursor-pointer"
+            title="Phê duyệt xuất bản video sang trạng thái Sẵn sàng"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Duyệt xuất bản</span>
+          </button>
+        )}
+
+        {/* 3. Nút Xóa mềm (Khi video đã được duyệt - Approved / Ready) */}
+        {onToggleArchiveVideo && videoStatus === "approved" && (
+          <button
+            type="button"
+            onClick={onToggleArchiveVideo}
+            disabled={isArchiving}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-rose-400/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-all cursor-pointer"
+            title="Xóa mềm (Chuyển video sang trạng thái Archived = 7)"
+          >
+            <Archive className="w-3.5 h-3.5" />
+            <span>Xóa mềm (Lưu trữ)</span>
+          </button>
+        )}
+      </div>
     </div>
-  );
+  </div>
+);
 }
