@@ -50,6 +50,11 @@ export interface SeriesFormErrors {
 }
 
 /**
+ * Regex kiểm tra chỉ chứa ký tự tiếng Nhật (Hiragana, Katakana, Kanji, ký tự kéo dài ー, dấu phân cách ・, 、 và khoảng trắng)
+ */
+export const JAPANESE_CHARACTERS_REGEX = /^[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF\u3400-\u4DBF\u3000-\u303F\u30FC\s]+$/;
+
+/**
  * Chuyển đổi tên tiêu đề chuỗi bài sang slug chuẩn URL không dấu
  */
 export function toSeriesSlug(str: string): string {
@@ -76,7 +81,7 @@ export function validateCreateSeries(data: Partial<CreateSeriesRequest>): {
 
   // 1. Validate name (Bắt buộc)
   if (!data.name || !data.name.trim()) {
-    errors.name = "Tên chuỗi bài học không được để trống.";
+    errors.name = "Không thể thiếu tên chuỗi bài học.";
   } else if (data.name.trim().length < 2) {
     errors.name = "Tên chuỗi bài học phải có ít nhất 2 ký tự.";
   } else if (data.name.trim().length > 150) {
@@ -86,15 +91,19 @@ export function validateCreateSeries(data: Partial<CreateSeriesRequest>): {
   // 2. Validate slug (Bắt buộc hoặc tự sinh từ name)
   const effectiveSlug = (data.slug || "").trim();
   if (!effectiveSlug) {
-    errors.slug = "Đường dẫn định danh (Slug) không được để trống.";
+    errors.slug = "Không thể thiếu đường dẫn định danh.";
   } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(effectiveSlug)) {
-    errors.slug = "Slug chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).";
+    errors.slug = "Đường dẫn định danh chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).";
   } else if (effectiveSlug.length > 150) {
-    errors.slug = "Slug không được vượt quá 150 ký tự.";
+    errors.slug = "Đường dẫn định danh không được vượt quá 150 ký tự.";
   }
 
-  // 3. Validate japaneseName (Tùy chọn)
-  if (data.japaneseName && data.japaneseName.trim().length > 150) {
+  // 3. Validate japaneseName (Bắt buộc & chỉ ký tự tiếng Nhật)
+  if (!data.japaneseName || !data.japaneseName.trim()) {
+    errors.japaneseName = "Không thể thiếu tên tiếng Nhật.";
+  } else if (!JAPANESE_CHARACTERS_REGEX.test(data.japaneseName.trim())) {
+    errors.japaneseName = "Tên tiếng Nhật chỉ chấp nhận ký tự tiếng Nhật (Kanji, Hiragana, Katakana).";
+  } else if (data.japaneseName.trim().length > 150) {
     errors.japaneseName = "Tên tiếng Nhật không được vượt quá 150 ký tự.";
   }
 
@@ -106,8 +115,10 @@ export function validateCreateSeries(data: Partial<CreateSeriesRequest>): {
     }
   }
 
-  // 5. Validate thumbnailKey (Tùy chọn)
-  if (data.thumbnailKey && data.thumbnailKey.trim().length > 500) {
+  // 5. Validate thumbnailKey (Bắt buộc)
+  if (!data.thumbnailKey || !data.thumbnailKey.trim()) {
+    errors.thumbnailKey = "Không thể thiếu ảnh bìa chuỗi bài học.";
+  } else if (data.thumbnailKey.trim().length > 500) {
     errors.thumbnailKey = "Mã/Đường dẫn ảnh bìa không được vượt quá 500 ký tự.";
   }
 
@@ -133,7 +144,7 @@ export function validateUpdateSeries(data: Partial<UpdateSeriesRequest>): {
 
   if (data.name !== undefined) {
     if (!data.name.trim()) {
-      errors.name = "Tên chuỗi bài học không được để trống.";
+      errors.name = "Không thể thiếu tên chuỗi bài học.";
     } else if (data.name.trim().length < 2) {
       errors.name = "Tên chuỗi bài học phải có ít nhất 2 ký tự.";
     } else if (data.name.trim().length > 150) {
@@ -141,8 +152,14 @@ export function validateUpdateSeries(data: Partial<UpdateSeriesRequest>): {
     }
   }
 
-  if (data.japaneseName && data.japaneseName.trim().length > 150) {
-    errors.japaneseName = "Tên tiếng Nhật không được vượt quá 150 ký tự.";
+  if (data.japaneseName !== undefined) {
+    if (!data.japaneseName.trim()) {
+      errors.japaneseName = "Không thể thiếu tên tiếng Nhật.";
+    } else if (!JAPANESE_CHARACTERS_REGEX.test(data.japaneseName.trim())) {
+      errors.japaneseName = "Tên tiếng Nhật chỉ chấp nhận ký tự tiếng Nhật (Kanji, Hiragana, Katakana).";
+    } else if (data.japaneseName.trim().length > 150) {
+      errors.japaneseName = "Tên tiếng Nhật không được vượt quá 150 ký tự.";
+    }
   }
 
   if (data.displayOrder !== undefined && data.displayOrder !== null) {
@@ -152,7 +169,9 @@ export function validateUpdateSeries(data: Partial<UpdateSeriesRequest>): {
     }
   }
 
-  if (data.thumbnailKey && data.thumbnailKey.trim().length > 500) {
+  if (data.thumbnailKey !== undefined && (!data.thumbnailKey || !data.thumbnailKey.trim())) {
+    errors.thumbnailKey = "Không thể thiếu ảnh bìa chuỗi bài học.";
+  } else if (data.thumbnailKey && data.thumbnailKey.trim().length > 500) {
     errors.thumbnailKey = "Mã/Đường dẫn ảnh bìa không được vượt quá 500 ký tự.";
   }
 
