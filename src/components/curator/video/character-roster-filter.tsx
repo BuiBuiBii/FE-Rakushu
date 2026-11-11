@@ -18,6 +18,7 @@ interface CharacterRosterFilterProps {
   onPublishApprove?: () => void;
   onToggleArchiveVideo?: () => void;
   isArchiving?: boolean;
+  isLearnerVideo?: boolean;
 }
 
 export function CharacterRosterFilter({
@@ -34,6 +35,7 @@ export function CharacterRosterFilter({
   onPublishApprove,
   onToggleArchiveVideo,
   isArchiving,
+  isLearnerVideo,
 }: CharacterRosterFilterProps) {
   const [isCharFilterDropdownOpen, setIsCharFilterDropdownOpen] = useState(false);
 
@@ -267,8 +269,8 @@ export function CharacterRosterFilter({
           </button>
         )}
 
-        {/* 3. Nút Xóa mềm (Khi video đã được duyệt - Approved / Ready) */}
-        {onToggleArchiveVideo && videoStatus === "approved" && (
+        {/* 3. Nút Xóa mềm (Chỉ hiển thị với video Tuyển chọn - Curated khi đã duyệt, KHÔNG hiển thị cho video của Learner) */}
+        {onToggleArchiveVideo && videoStatus === "approved" && !isLearnerVideo && (
           <button
             type="button"
             onClick={onToggleArchiveVideo}

@@ -1374,10 +1374,13 @@ function CuratorStudioWorkspaceContent() {
     showToast("🎉 Video đã được phê duyệt thành công sang Sẵn sàng!");
   };
 
-  // Tính năng Xóa mềm (Archived) dành cho video đã được duyệt (Ready)
+  // Tính năng Xóa mềm (Archived) chỉ dành riêng cho video Tuyển chọn (Curated) đã được duyệt (Ready)
   const [isArchiving, setIsArchiving] = useState(false);
   const handleToggleArchiveVideo = async () => {
-    if (!video || video.status !== "approved") return;
+    const isLearner =
+      video?.videoType === "Learner" ||
+      Boolean(video?.uploaderName && !/curator|biên tập|tuyển chọn|admin/i.test(video.uploaderName));
+    if (!video || video.status !== "approved" || isLearner) return;
     const confirmMsg = `Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${video.title}」? Sau khi xóa mềm, video sẽ không còn hiển thị cho học viên.`;
     if (!window.confirm(confirmMsg)) return;
 
@@ -2214,6 +2217,17 @@ function CuratorStudioWorkspaceContent() {
     );
   }
 
+  const isLearnerVideo =
+    video?.videoType === "Learner" ||
+    Boolean(
+      video?.uploaderName &&
+        !/curator|biên tập|tuyển chọn|admin/i.test(video.uploaderName)
+    ) ||
+    Boolean(
+      video?.uploaderRole &&
+        /learner|học viên/i.test(video.uploaderRole)
+    );
+
   return (
     <div className="w-full space-y-3.5 text-slate-800 dark:text-slate-100">
       {/* ── Toast Feedback ── */}
@@ -2235,7 +2249,7 @@ function CuratorStudioWorkspaceContent() {
         onExportJson={handleExportJson}
         onSaveWorkspace={handleSaveWorkspace}
         onPublishApprove={handlePublishApprove}
-        onToggleArchiveVideo={handleToggleArchiveVideo}
+        onToggleArchiveVideo={isLearnerVideo ? undefined : handleToggleArchiveVideo}
         isArchiving={isArchiving}
         onMarkTranscriptReviewed={handleOpenMarkReviewedModal}
         isMarkingReviewed={isMarkingReviewed}
@@ -2396,8 +2410,9 @@ function CuratorStudioWorkspaceContent() {
                 onMarkTranscriptReviewed={handleOpenMarkReviewedModal}
                 isMarkingReviewed={isMarkingReviewed}
                 onPublishApprove={handlePublishApprove}
-                onToggleArchiveVideo={handleToggleArchiveVideo}
+                onToggleArchiveVideo={isLearnerVideo ? undefined : handleToggleArchiveVideo}
                 isArchiving={isArchiving}
+                isLearnerVideo={isLearnerVideo}
               />
 
               {/* 2. Subtitle Cue Studio List Component */}
