@@ -388,8 +388,8 @@ export function ContextualPanel({
   return (
     <aside
       className={cn(
-        "w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white dark:bg-[#111923] rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-sm z-10 transition-opacity duration-300 h-full min-h-0",
-        className
+        "w-full flex-shrink-0 flex flex-col bg-white dark:bg-[#111923] rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-sm z-10 transition-all duration-300 h-full min-h-0",
+        className || "lg:col-span-4"
       )}
       data-purpose="contextual-learning"
     >

@@ -616,17 +616,17 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   if (isLoading) {
     return (
       <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] dark:bg-[#0b131b] text-[#0f172a] dark:text-slate-100 select-none">
-        <div className="w-full max-w-7xl xl:max-w-[1560px] mx-auto flex flex-col h-full min-h-0">
+        <div className="w-full max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1840px] mx-auto flex flex-col h-full min-h-0">
           {/* Top Row Skeleton (Breadcrumb) */}
           <div className="flex items-center gap-2.5 mb-2.5 py-1 flex-shrink-0 animate-pulse">
             <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800" />
             <div className="h-4 w-72 sm:w-96 bg-slate-200 dark:bg-slate-800 rounded-lg" />
           </div>
 
-          {/* 12-Column Split Layout Skeleton (7:5 Ratio like Curator) */}
+          {/* 12-Column Split Layout Skeleton (8:4 Ratio) */}
           <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-h-0 relative items-start h-full">
-            {/* Left Column Skeleton (7 cols) */}
-            <div className="lg:col-span-7 flex flex-col min-w-0 h-full overflow-hidden animate-pulse">
+            {/* Left Column Skeleton (8 cols) */}
+            <div className="lg:col-span-8 flex flex-col min-w-0 h-full overflow-hidden animate-pulse">
               {/* Info Card Skeleton */}
               <div className="w-full h-12 rounded-2xl bg-slate-200 dark:bg-slate-800 mb-2.5 shrink-0" />
               {/* 16:9 Video Box Skeleton */}
@@ -637,15 +637,10 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
                 <div className="w-80 sm:w-96 h-14 rounded-2xl bg-slate-200" />
                 <div className="w-64 h-4 rounded bg-slate-200 mt-1" />
               </div>
-
-              {/* Hint Bar Skeleton */}
-              <div className="hidden md:flex items-center justify-center gap-3 py-1">
-                <div className="w-48 h-3.5 rounded bg-slate-200" />
-              </div>
             </div>
 
-            {/* Right Column Skeleton (5 cols) */}
-            <aside className="w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm h-full animate-pulse">
+            {/* Right Column Skeleton (4 cols) */}
+            <aside className="w-full lg:col-span-4 flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm h-full animate-pulse">
               {/* Tab Header Skeleton */}
               <div className="flex border-b border-gray-200 bg-gray-50 h-10">
                 <div className="flex-1 border-r border-gray-200/60 bg-gray-100" />
@@ -675,7 +670,14 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
   return (
     <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] dark:bg-[#0b131b] text-[#0f172a] dark:text-slate-100 select-none">
-      <div className="w-full max-w-7xl xl:max-w-[1560px] mx-auto flex flex-col h-full min-h-0">
+      <div
+        className={cn(
+          "w-full mx-auto flex flex-col h-full min-h-0 transition-all duration-300",
+          isCinematic
+            ? "max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-2 sm:px-4"
+            : "max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1840px]"
+        )}
+      >
         {/* 1. Top Row: Breadcrumb Navigation */}
         <div className="flex items-center justify-between gap-3 mb-2.5 py-1 flex-shrink-0 z-10">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
@@ -726,13 +728,15 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           </div>
         </div>
 
-        {/* 2. Split Layout (7:5 Grid Ratio like Curator side): Player & Subtitles (7 Cols) vs Contextual Learning Panel (5 Cols) */}
+        {/* 2. Split Layout: Video Player & Subtitles vs Contextual Learning Panel */}
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-h-0 relative items-start h-full">
           {/* Left Section: Video Player + Below-Player Furigana Subtitles + Recommendations */}
           <div
             className={cn(
-              "lg:col-span-7 flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-y-auto pr-1 pb-6 scrollbar-thin",
-              isCinematic ? "z-50" : "z-10"
+              "flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-y-auto pr-1 pb-6 scrollbar-thin",
+              isCinematic
+                ? "lg:col-span-12 w-full max-w-4xl xl:max-w-5xl mx-auto z-50 items-center"
+                : "lg:col-span-8 z-10"
             )}
           >
             {/* 1. Video Information Card (Hiển thị tựa đề video, thể loại, series) */}
@@ -783,66 +787,46 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             )}
 
             {/* 16:9 Video Container with Real Playback */}
-            <VideoPlayer
-              videoUrl={resolvedVideoUrl}
-              thumbnail={video.thumbnail}
-              currentTimeStr={formatTime(currentTime)}
-              durationStr={formatTime(duration || totalDurationSeconds)}
-              currentTime={currentTime}
-              duration={duration || totalDurationSeconds}
-              isPlaying={isPlaying}
-              onTogglePlay={handleTogglePlay}
-              onTimeUpdate={handleTimeUpdate}
-              onSeek={(seconds) => {
-                setCurrentTime(seconds);
-                if (videoRef.current) {
-                  videoRef.current.currentTime = seconds;
-                }
-              }}
-              isCinematic={isCinematic}
-              onToggleCinematic={() => setIsCinematic((prev) => !prev)}
-              videoRef={videoRef}
-              showTranslation={showTranslation}
-              onToggleTranslation={() => setShowTranslation((prev) => !prev)}
-            />
+            <div className="w-full">
+              <VideoPlayer
+                videoUrl={resolvedVideoUrl}
+                thumbnail={video.thumbnail}
+                currentTimeStr={formatTime(currentTime)}
+                durationStr={formatTime(duration || totalDurationSeconds)}
+                currentTime={currentTime}
+                duration={duration || totalDurationSeconds}
+                isPlaying={isPlaying}
+                onTogglePlay={handleTogglePlay}
+                onTimeUpdate={handleTimeUpdate}
+                onSeek={(seconds) => {
+                  setCurrentTime(seconds);
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = seconds;
+                  }
+                }}
+                isCinematic={isCinematic}
+                onToggleCinematic={() => setIsCinematic((prev) => !prev)}
+                videoRef={videoRef}
+                showTranslation={showTranslation}
+                onToggleTranslation={() => setShowTranslation((prev) => !prev)}
+              />
+            </div>
 
-            {/* Interactive Furigana Subtitle Area Below Player */}
-            <SubtitleDisplay
-              currentSubtitle={currentSubtitle}
-              isCinematic={isCinematic}
-              selectedTokenId={selectedToken?.id}
-              showTranslation={showTranslation}
-              onSelectToken={(token) => {
-                setSelectedToken(token);
-                setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
-              }}
-              onViewLearningUnitDetail={(segmentId, learningUnitId) => {
-                setViewingLearningUnit({ segmentId, learningUnitId });
-              }}
-            />
-
-            {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
-            <div
-              className={cn(
-                "hidden md:flex items-center justify-center gap-3 py-1 text-[11px] font-medium transition-colors select-none",
-                isCinematic ? "text-slate-400" : "text-slate-400"
-              )}
-            >
-              <span>Phím tắt:</span>
-              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-                Space
-              </span>
-              <span>Phát/Dừng</span>
-              <span>•</span>
-              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-                L
-              </span>
-              <span>Lights Out</span>
-              <span>•</span>
-              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-                ← / →
-              </span>
-              <span>Chuyển câu</span>
+            {/* Interactive Furigana Subtitle Area Below Player (Căn giữa trực quan) */}
+            <div className="w-full flex justify-center">
+              <SubtitleDisplay
+                currentSubtitle={currentSubtitle}
+                isCinematic={isCinematic}
+                selectedTokenId={selectedToken?.id}
+                showTranslation={showTranslation}
+                onSelectToken={(token) => {
+                  setSelectedToken(token);
+                  setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
+                }}
+                onViewLearningUnitDetail={(segmentId, learningUnitId) => {
+                  setViewingLearningUnit({ segmentId, learningUnitId });
+                }}
+              />
             </div>
 
             {/* Đề xuất video cùng chuỗi bài học & cùng thể loại khi xem đến 90% */}
@@ -862,7 +846,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             </div>
           </div>
 
-          {/* Right Section: Contextual Learning Panel (Behind dark overlay in cinematic mode) */}
+          {/* Right Section: Contextual Learning Panel (Ẩn khi bật chế độ rạp chiếu phim Cinematic) */}
           <ContextualPanel
             subtitles={activeSubtitles}
             activeSubtitleId={activeSubtitleId}
@@ -878,6 +862,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             onViewLearningUnitDetail={(segmentId, learningUnitId) => {
               setViewingLearningUnit({ segmentId, learningUnitId });
             }}
+            className={cn(isCinematic ? "hidden" : "lg:col-span-4")}
           />
         </div>
       </div>
