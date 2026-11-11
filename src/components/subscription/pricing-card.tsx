@@ -24,12 +24,12 @@ export function PricingCard({
   return (
     <div
       className={cn(
-        "relative bg-white rounded-3xl p-7 md:p-8 flex flex-col justify-between transition-all duration-300 hover:shadow-xl",
+        "relative bg-white dark:bg-[#151f28] rounded-3xl p-7 md:p-8 flex flex-col justify-between transition-all duration-300 hover:shadow-xl",
         plan.isCurrent
           ? "border-2 border-[#5B8267] shadow-xl ring-4 ring-[#5B8267]/15 z-20"
           : plan.isPopular
           ? "border-2 border-[#5B8267] shadow-xl ring-4 ring-[#5B8267]/10 z-20"
-          : "border border-slate-200/90 shadow-md z-10"
+          : "border border-slate-200/90 dark:border-slate-800 shadow-md z-10"
       )}
     >
       {/* Current Active Plan Badge OR Most Popular Top Badge */}
@@ -48,12 +48,12 @@ export function PricingCard({
       <div>
         {/* Plan Title & Optional Badge */}
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xl font-extrabold text-[#2d3436] tracking-tight">
+          <h3 className="text-xl font-extrabold text-[#2d3436] dark:text-white tracking-tight">
             {plan.name}
           </h3>
 
           {plan.badge && (
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/80">
               {plan.badge}
             </span>
           )}
@@ -61,13 +61,13 @@ export function PricingCard({
 
         {/* Price Row */}
         <div className="flex items-baseline gap-1 mt-4">
-          <span className="text-3xl md:text-4xl font-black tracking-tight text-[#2d3436]">
+          <span className="text-3xl md:text-4xl font-black tracking-tight text-[#2d3436] dark:text-white">
             {currentPrice.toLocaleString("vi-VN")}
           </span>
-          <span className="text-base font-bold text-[#2d3436] ml-0.5">
+          <span className="text-base font-bold text-[#2d3436] dark:text-slate-200 ml-0.5">
             {plan.currency}
           </span>
-          <span className="text-xs md:text-sm font-semibold text-slate-400 ml-1">
+          <span className="text-xs md:text-sm font-semibold text-slate-400 dark:text-slate-400 ml-1">
             {plan.periodLabel}
           </span>
         </div>
@@ -76,18 +76,18 @@ export function PricingCard({
         <div className="mt-3 min-h-[42px]">
           <RichTextViewer
             content={plan.description}
-            className="text-xs md:text-sm text-slate-500 font-normal leading-relaxed"
+            className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed"
           />
         </div>
 
         {/* Features List with Green Checkmarks */}
-        <div className="mt-6 pt-6 border-t border-slate-100 space-y-3.5">
+        <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3.5">
           {plan.features.map((feature, idx) => (
             <div key={idx} className="flex items-start gap-3">
-              <div className="w-4 h-4 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+              <div className="w-4 h-4 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
                 <Check className="w-3 h-3 stroke-[3]" />
               </div>
-              <span className="text-xs md:text-sm text-slate-600 leading-snug">
+              <span className="text-xs md:text-sm text-slate-600 dark:text-slate-300 leading-snug">
                 {feature}
               </span>
             </div>
@@ -111,7 +111,7 @@ export function PricingCard({
               ? "bg-emerald-50 dark:bg-emerald-950/40 text-[#5B8267] dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/80 cursor-default shadow-xs"
               : plan.ctaVariant === "solid"
               ? "bg-[#385e45] hover:bg-[#2d4d38] text-white shadow-md shadow-[#385e45]/20 cursor-pointer"
-              : "bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 shadow-2xs cursor-pointer"
+              : "bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white shadow-2xs cursor-pointer"
           )}
         >
           {plan.isCurrent && <Check className="w-4 h-4 stroke-[3]" />}

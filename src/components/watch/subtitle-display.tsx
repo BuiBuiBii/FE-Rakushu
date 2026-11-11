@@ -36,11 +36,11 @@ export function SubtitleDisplay({
   }
 
   return (
-    <div className="flex-1 flex flex-col items-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40">
+    <div className="flex-1 flex flex-col items-center justify-center text-center mt-2.5 gap-2 w-full max-w-4xl mx-auto px-2 pb-2 select-none relative z-40">
       {/* Active Subtitle Furigana Pill (Nối liền các chữ thành câu tiếng Nhật tự nhiên, không bị rời rạc) */}
       <div
         className={cn(
-          "rounded-2xl px-6 py-3.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300 relative z-40",
+          "rounded-2xl px-6 py-3.5 text-center shadow-[0_8px_30px_rgba(0,0,0,0.3)] transition-all duration-300 relative z-40 mx-auto",
           "bg-slate-900/85 backdrop-blur-xl border border-slate-700/60 max-w-3xl",
           isCinematic ? "shadow-2xl border-slate-600/70" : ""
         )}
@@ -262,7 +262,7 @@ export function SubtitleDisplay({
       {showTranslation && (
         <p
           className={cn(
-            "text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-1 leading-snug",
+            "text-sm sm:text-base font-medium transition-colors duration-300 text-center max-w-2xl px-4 mt-1 leading-snug mx-auto",
             isCinematic ? "text-slate-200" : "text-slate-700 dark:text-slate-200"
           )}
         >

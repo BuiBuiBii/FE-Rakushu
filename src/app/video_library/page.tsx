@@ -30,7 +30,7 @@ import { LearnerVideoItem, GetLearnerVideosParams } from "@/types/video-api";
 
 export default function VideoDiscoveryPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<DiscoveryTab>("library");
+  const [activeTab, setActiveTab] = useState<DiscoveryTab>("curated");
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
@@ -45,7 +45,17 @@ export default function VideoDiscoveryPage() {
   // Danh mục nội dung từ Master Data để map category UUID
   const [contentCategories, setContentCategories] = useState<{ id: string; name: string; code?: string; japaneseName?: string }[]>([]);
 
-  // Danh sách video tuyển chọn của Curator từ API
+  // Danh sách các nhóm Series của Curator từ API
+  const [curatedSeriesGroups, setCuratedSeriesGroups] = useState<{
+    seriesId: string;
+    seriesSlug?: string;
+    seriesName: string;
+    videos: VideoItem[];
+    totalEpisodes: number;
+  }[]>([]);
+  // Danh sách video tuyển chọn đơn lẻ (không thuộc series)
+  const [standaloneCuratedVideos, setStandaloneCuratedVideos] = useState<VideoItem[]>([]);
+  // Danh sách toàn bộ video tuyển chọn (để phục vụ hero video và tính toán)
   const [curatedVideos, setCuratedVideos] = useState<VideoItem[]>([]);
   // Danh sách video do học viên tải lên đã được Curator duyệt thành công
   const [learnerVideos, setLearnerVideos] = useState<VideoItem[]>([]);
@@ -111,7 +121,7 @@ export default function VideoDiscoveryPage() {
       id: item.id,
       title: item.title || "Video chưa đặt tiêu đề",
       duration: item.duration || "05:00",
-      tag: item.contentCategory?.name || (isMyVideo ? "Video của tôi" : "Curator Tuyển Chọn"),
+      tag: item.contentCategory?.name || (isMyVideo ? "Video của tôi" : "Video Tuyển Chọn"),
       tagTheme: isMyVideo ? "blue" : "green",
       thumbnail,
       seriesId: item.series?.id,
@@ -234,18 +244,22 @@ export default function VideoDiscoveryPage() {
 
         if (!isMounted) return;
 
-        // Bảng tra cứu trạng thái kích hoạt (isActive) của các Series từ API
+        // Bảng tra cứu metadata và trạng thái kích hoạt (isActive) của các Series từ API
         const seriesActiveMap = new Map<string, boolean>();
+        const seriesMetaMap = new Map<string, any>();
         if (seriesRes.status === "fulfilled" && Array.isArray(seriesRes.value)) {
           seriesRes.value.forEach((s) => {
             if (s && s.id) {
               const active = s.isActive !== false;
               seriesActiveMap.set(s.id, active);
+              seriesMetaMap.set(s.id, s);
               if (s.slug) {
                 seriesActiveMap.set(s.slug, active);
+                seriesMetaMap.set(s.slug, s);
               }
               if (s.name) {
                 seriesActiveMap.set(`name_${s.name.trim().toLowerCase()}`, active);
+                seriesMetaMap.set(`name_${s.name.trim().toLowerCase()}`, s);
               }
             }
           });
@@ -295,17 +309,14 @@ export default function VideoDiscoveryPage() {
           });
         }
 
-        // Gộp các video thuộc cùng Series của Curator lại thành MỘT thẻ đại diện duy nhất
+        // Tách các video theo từng Series riêng biệt của Curator
         interface CuratorSeriesAccumulator {
           series: any;
           items: LearnerVideoItem[];
         }
 
         const seriesGroupsMap = new Map<string, CuratorSeriesAccumulator>();
-        const orderedEntries: Array<
-          | { type: "standalone"; item: LearnerVideoItem }
-          | { type: "series"; key: string }
-        > = [];
+        const standaloneItems: LearnerVideoItem[] = [];
 
         curatedItems.forEach((item) => {
           // BẢO MẬT & NGHIỆP VỤ: Nếu video thuộc một Series đang bị TẠM ẨN (isActive = false)
@@ -321,96 +332,117 @@ export default function VideoDiscoveryPage() {
 
           if (seriesKey) {
             if (!seriesGroupsMap.has(seriesKey)) {
+              const meta =
+                (item.series?.id && seriesMetaMap.get(item.series.id)) ||
+                (item.series?.slug && seriesMetaMap.get(item.series.slug)) ||
+                item.series;
+
               seriesGroupsMap.set(seriesKey, {
-                series: item.series,
+                series: { ...meta, ...item.series },
                 items: [item],
               });
-              orderedEntries.push({ type: "series", key: seriesKey });
             } else {
               seriesGroupsMap.get(seriesKey)!.items.push(item);
             }
           } else {
-            orderedEntries.push({ type: "standalone", item });
+            standaloneItems.push(item);
           }
         });
 
-        const curatedList: VideoItem[] = orderedEntries
-          .map((entry) => {
-            if (entry.type === "standalone") {
-              return mapLearnerVideoToVideoItem(entry.item, false);
-            }
+        // Sắp xếp các Series: Series cũ hơn lên trước, Series mới tạo sẽ tự động nằm ở DƯỚI
+        const sortedSeriesGroups = Array.from(seriesGroupsMap.values()).sort((a, b) => {
+          const orderA = typeof a.series?.displayOrder === "number" ? a.series.displayOrder : 999999;
+          const orderB = typeof b.series?.displayOrder === "number" ? b.series.displayOrder : 999999;
+          if (orderA !== orderB) return orderA - orderB;
 
-            const group = seriesGroupsMap.get(entry.key)!;
-            // Kiểm tra bảo đảm an toàn: nếu series bị tạm ẩn
-            if (!isSeriesActive(group.series)) {
-              return null;
-            }
+          // So sánh theo thời gian tạo Series: series tạo trước lên trên, series mới tạo xuống dưới
+          const timeA = a.series?.createdAt ? new Date(a.series.createdAt).getTime() : 0;
+          const timeB = b.series?.createdAt ? new Date(b.series.createdAt).getTime() : 0;
+          if (timeA && timeB && timeA !== timeB) return timeA - timeB;
 
+          // Fallback: so sánh theo thời gian tạo video đầu tiên trong series
+          const videoTimeA = Math.min(
+            ...a.items.map((it: any) => (it.createdAt ? new Date(it.createdAt).getTime() : Infinity))
+          );
+          const videoTimeB = Math.min(
+            ...b.items.map((it: any) => (it.createdAt ? new Date(it.createdAt).getTime() : Infinity))
+          );
+          if (isFinite(videoTimeA) && isFinite(videoTimeB) && videoTimeA !== videoTimeB) {
+            return videoTimeA - videoTimeB;
+          }
+
+          return (a.series?.name || "").localeCompare(b.series?.name || "");
+        });
+
+        const seriesGroupsResult = sortedSeriesGroups
+          .map((group) => {
             const sortedGroupItems = [...group.items].sort((a, b) => {
               if (typeof a.sortOrder === "number" && typeof b.sortOrder === "number") {
                 return a.sortOrder - b.sortOrder;
               }
               return (a.title || "").localeCompare(b.title || "");
             });
-            const firstItem = sortedGroupItems[0] || group.items[0];
 
-            // Xác định ảnh thumbnail đại diện cho series
-            let seriesThumbnail =
-              "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+            // Tối đa 8 video cho mỗi series được hiển thị trực tiếp bên ngoài
+            const displayedGroupItems = sortedGroupItems.slice(0, 8);
+
+            const seriesTitle =
+              group.series?.name ||
+              group.series?.japaneseName ||
+              group.items[0]?.series?.name ||
+              "Chuỗi bài học";
+
+            let seriesThumbnail = "";
             if (
               group.series?.thumbnailKey &&
               (group.series.thumbnailKey.startsWith("http://") || group.series.thumbnailKey.startsWith("https://"))
             ) {
               seriesThumbnail = group.series.thumbnailKey;
-            } else {
-              const thumbAsset = firstItem.mediaAssets?.find(
-                (a: any) =>
-                  a.mediaType?.toLowerCase() === "thumbnail" ||
-                  a.contentType?.toLowerCase().startsWith("image/")
-              );
-              if (
-                thumbAsset?.storageKey &&
-                (thumbAsset.storageKey.startsWith("http://") || thumbAsset.storageKey.startsWith("https://"))
-              ) {
-                seriesThumbnail = thumbAsset.storageKey;
-              }
             }
 
-            const seriesTitle =
-              group.series?.name ||
-              group.series?.japaneseName ||
-              firstItem.series?.name ||
-              firstItem.title ||
-              "Chuỗi bài học";
+            const mappedVideos = displayedGroupItems.map((it) => {
+              const videoItem = mapLearnerVideoToVideoItem(it, false);
+              videoItem.seriesId = group.series?.id || it.series?.id;
+              videoItem.seriesSlug = group.series?.slug || it.series?.slug;
+              videoItem.seriesName = seriesTitle;
+              videoItem.isCurator = true;
+              videoItem.isSeriesGroup = false;
+
+              if (
+                seriesThumbnail &&
+                (!videoItem.thumbnail || videoItem.thumbnail.includes("unsplash.com"))
+              ) {
+                videoItem.thumbnail = seriesThumbnail;
+              }
+
+              return videoItem;
+            });
 
             return {
-              id: group.series?.id ? `series-${group.series.id}` : `series-${firstItem.id}`,
-              watchVideoId: firstItem.id,
-              title: seriesTitle,
-              duration: `${group.items.length} bài học`,
-              tag: firstItem.contentCategory?.name || "Curator Tuyển Chọn",
-              tagTheme: "green" as const,
-              thumbnail: seriesThumbnail,
-              seriesId: group.series?.id || firstItem.series?.id,
-              seriesSlug: group.series?.slug || firstItem.series?.slug,
-              seriesName: group.series?.name || firstItem.series?.name || seriesTitle,
-              isCurator: true,
-              isSeriesGroup: true,
-              episodeCount: group.items.length,
-              videoCount: group.items.length,
-              episodeTitles: group.items.map((it) => it.title).filter(Boolean),
-              sourceType: firstItem.sourceType,
-              description: group.series?.description || firstItem.description,
-              categoryId: firstItem.contentCategory?.id,
+              seriesId: group.series?.id || group.items[0]?.series?.id || "",
+              seriesSlug: group.series?.slug || group.items[0]?.series?.slug,
+              seriesName: seriesTitle,
+              videos: mappedVideos,
+              totalEpisodes: group.items.length,
             };
           })
-          .filter((v): v is VideoItem => v !== null);
+          .filter((g) => g.videos.length > 0);
 
-        setCuratedVideos(curatedList);
+        const standaloneResult: VideoItem[] = standaloneItems
+          .map((it) => mapLearnerVideoToVideoItem(it, false))
+          .filter((v): v is VideoItem => v !== null && Boolean(v.id));
+
+        setCuratedSeriesGroups(seriesGroupsResult);
+        setStandaloneCuratedVideos(standaloneResult);
+        setCuratedVideos(
+          seriesGroupsResult.flatMap((g) => g.videos).concat(standaloneResult)
+        );
         setLearnerVideos(learnerList);
       } catch (err) {
         console.warn("Lỗi khi tải danh sách video thư viện từ API:", err);
         if (isMounted) {
+          setCuratedSeriesGroups([]);
+          setStandaloneCuratedVideos([]);
           setCuratedVideos([]);
           setLearnerVideos([]);
         }
@@ -527,11 +559,35 @@ export default function VideoDiscoveryPage() {
     ];
   }, []);
 
-  // Nhóm các phần hiển thị: luôn đặt mục Video Học Viên Đóng Góp và Tuyển Chọn Từ Curator lên đầu
+  // Nhóm các phần hiển thị: Video Tuyển Chọn (theo từng Series) và Video của tôi
   const filteredSections = useMemo(() => {
     const allSections: VideoSectionType[] = [];
 
-    // 1. Video của tôi (Học viên tự tải lên và đã được duyệt)
+    // 1. Từng Series tuyển chọn riêng biệt (chỉ hiển thị tiêu đề "Video Tuyển Chọn" ở series đầu tiên, các series mới tạo ở dưới sẽ không lặp lại)
+    curatedSeriesGroups.forEach((group, index) => {
+      allSections.push({
+        id: `curator-series-${group.seriesId || index}`,
+        title: index === 0 ? "Video Tuyển Chọn" : "",
+        iconType: "media",
+        accentColor: "green",
+        seriesHref: `/series/${group.seriesId || group.seriesSlug}`,
+        seriesName: group.seriesName,
+        videos: group.videos,
+      });
+    });
+
+    // 2. Video Tuyển Chọn Đơn Lẻ (nếu có video không thuộc series nào)
+    if (standaloneCuratedVideos.length > 0) {
+      allSections.push({
+        id: "curator-standalone",
+        title: "Video Tuyển Chọn",
+        iconType: "media",
+        accentColor: "green",
+        videos: standaloneCuratedVideos,
+      });
+    }
+
+    // 3. Video của tôi (Học viên tự tải lên và đã được duyệt)
     if (learnerVideos.length > 0) {
       allSections.push({
         id: "my-videos",
@@ -541,20 +597,6 @@ export default function VideoDiscoveryPage() {
         videos: learnerVideos,
       });
     }
-
-    // 2. Video Tuyển Chọn Từ Curator
-    if (curatedVideos.length > 0) {
-      allSections.push({
-        id: "curator-curated",
-        title: "Video Tuyển Chọn Từ Curator",
-        iconType: "media",
-        accentColor: "green",
-        videos: curatedVideos,
-      });
-    }
-
-    // 3. Các mục khám phá theo chủ đề mặc định
-    // Đã loại bỏ mock discovery sections - chỉ hiển thị video thực từ API
 
     return allSections
       .map((section) => {
@@ -574,9 +616,10 @@ export default function VideoDiscoveryPage() {
             (Boolean(video.categoryId && video.categoryId === activeCategory));
 
           const matchesTab =
+            activeTab === "all" ||
             activeTab === "library" ||
-            (activeTab === "explore" && section.id !== "my-videos" && section.id !== "learner-contributed") ||
-            (activeTab === "shorts" && !video.isSeriesGroup && isShortDuration(video.duration));
+            (activeTab === "curated" && section.id.startsWith("curator-")) ||
+            (activeTab === "my_videos" && (section.id === "my-videos" || section.id === "learner-contributed"));
 
           return matchesQuery && matchesCategory && matchesTab;
         });
@@ -587,19 +630,11 @@ export default function VideoDiscoveryPage() {
         };
       })
       .filter((section) => section.videos.length > 0);
-  }, [searchQuery, activeCategory, activeTab, curatedVideos, learnerVideos]);
+  }, [searchQuery, activeCategory, activeTab, curatedSeriesGroups, standaloneCuratedVideos, learnerVideos]);
 
   return (
-    <div className="space-y-6 pb-16">
-      {/* 1. Header: Notifications + User Account Pill */}
-      <HeaderSearch
-        isLoading={isLoading}
-        userName={userData?.name}
-        userLevel={userData?.level}
-        avatarUrl={userData?.avatarUrl}
-      />
-
-      {/* 2. Top Bento Grid: Hero Video (Trái) + SRS Review & Streak Banner (Phải) */}
+    <div className="space-y-6 pb-16 pt-1">
+      {/* 1. Top Bento Grid: Hero Video (Trái) + SRS Review & Streak Banner (Phải) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Cột trái: Hero Video Card */}
         <div className="lg:col-span-7 xl:col-span-7 2xl:col-span-7 flex">

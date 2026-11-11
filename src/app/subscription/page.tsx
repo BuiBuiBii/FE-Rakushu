@@ -105,18 +105,18 @@ export default function SubscriptionPage() {
 
   return (
     <div className="pb-24 pt-2">
-      {/* 1. Header Banner with Green Gradient & Dot Pattern */}
+      {/* 1. Header with Title, Description, Billing Cycle & Compare */}
       <PricingHeader
         billingCycle={billingCycle}
         onBillingCycleChange={setBillingCycle}
         onOpenCompare={() => setIsCompareOpen(true)}
       />
 
-      {/* 2. Pricing Tier Cards (Overlapping into Header Banner) */}
-      <div className="-mt-16 md:-mt-24 relative z-20 px-2 sm:px-4 max-w-6xl mx-auto">
+      {/* 2. Pricing Tier Cards */}
+      <div className="relative z-20 px-2 sm:px-4 max-w-6xl mx-auto pt-6">
         {/* Banner thông báo gói hiện tại của học viên (chỉ khi có gói Active) */}
         {!isLoading && activeSubscription && (activeSubscription.status || "").toLowerCase() === "active" && (
-          <div className="mb-6 p-4 md:p-5 rounded-3xl bg-white/95 dark:bg-[#151c17]/95 backdrop-blur-md border border-[#5B8267]/30 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="mb-6 p-4 md:p-5 rounded-3xl bg-white/95 dark:bg-[#151f28]/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
             <div className="flex items-center gap-3.5">
               <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200/60 dark:border-emerald-800">
                 <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />

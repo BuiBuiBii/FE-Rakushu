@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   Layers,
   ListVideo,
-  Tv,
   BrainCircuit,
   AlertCircle,
   FolderKanban,
@@ -62,13 +61,6 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
       text: "8 CẦN ÔN",
       variant: "circle",
     },
-  },
-  {
-    id: "practice_video",
-    label: "Luyện xem Video",
-    subtitle: "Phụ đề tương tác",
-    href: "/watch/demo",
-    icon: Tv,
   },
   {
     id: "issues",

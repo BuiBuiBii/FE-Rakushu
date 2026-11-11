@@ -101,7 +101,7 @@ export function VideoStatusCard({
         {/* Center Overlay Icon for Approved */}
         {isApproved && (
           <Link
-            href="/watch/demo"
+            href={`/watch/${video.id}`}
             className="absolute inset-0 bg-black/20 hover:bg-black/35 flex items-center justify-center transition-colors group/play"
             title="Bấm để vào học ngay"
           >
@@ -178,16 +178,24 @@ export function VideoStatusCard({
 
           {/* Title */}
           <div>
-            <h3
-              className={cn(
-                "text-sm sm:text-base font-bold leading-snug line-clamp-1 transition-colors",
-                isSoftDeleted
-                  ? "text-slate-600 dark:text-slate-400"
-                  : "text-slate-900 dark:text-white group-hover:text-[#5B8267]"
-              )}
-            >
-              {video.title}
-            </h3>
+            {isApproved ? (
+              <Link href={`/watch/${video.id}`} className="block group/title">
+                <h3 className="text-sm sm:text-base font-bold leading-snug line-clamp-1 transition-colors text-slate-900 dark:text-white group-hover/title:text-[#5B8267]">
+                  {video.title}
+                </h3>
+              </Link>
+            ) : (
+              <h3
+                className={cn(
+                  "text-sm sm:text-base font-bold leading-snug line-clamp-1 transition-colors",
+                  isSoftDeleted
+                    ? "text-slate-600 dark:text-slate-400"
+                    : "text-slate-900 dark:text-white group-hover:text-[#5B8267]"
+                )}
+              >
+                {video.title}
+              </h3>
+            )}
           </div>
 
           {video.japaneseTitle && (
@@ -244,7 +252,7 @@ export function VideoStatusCard({
             {isApproved && (
               <>
                 <Link
-                  href="/watch/demo"
+                  href={`/watch/${video.id}`}
                   className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm active:scale-98 transition-all"
                 >
                   <Play className="w-3.5 h-3.5 fill-white" />

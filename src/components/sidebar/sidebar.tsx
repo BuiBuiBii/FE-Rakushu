@@ -1,14 +1,68 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { SidebarHeader } from "./sidebar-header";
 import { SidebarNav } from "./sidebar-nav";
 import { SidebarVipCard } from "./sidebar-vip-card";
 import { cn } from "@/lib/utils";
+import { profileApi } from "@/api";
+import { LearnerProfileResponse } from "@/types/profile";
+
+function getInitials(name?: string): string {
+  if (!name) return "LO";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
 export function Sidebar() {
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const [isPinned, setIsPinned] = useState<boolean>(false);
+  const [userProfile, setUserProfile] = useState<{
+    name: string;
+    level: string;
+    email?: string;
+    avatarUrl?: string;
+  } | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("rakushu_user_profile");
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    profileApi
+      .getProfile<LearnerProfileResponse>()
+      .then((res) => {
+        if (!isMounted || !res) return;
+        const data = {
+          name: res.fullName || "Learner One",
+          level: (res.profile?.level?.code as string) || "N5",
+          email: res.email || "",
+          avatarUrl: (res.profile?.avatar as string) || "",
+        };
+        setUserProfile(data);
+        try {
+          localStorage.setItem("rakushu_user_profile", JSON.stringify(data));
+        } catch {}
+      })
+      .catch(() => {
+        if (!userProfile) {
+          setUserProfile({
+            name: "Learner One",
+            level: "N5",
+          });
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Khi hover hoặc khi người dùng chủ động ghim (pin) mở
   const isExpanded = isPinned || isHovered;
@@ -42,7 +96,7 @@ export function Sidebar() {
             : "w-20 shadow-none -translate-x-full md:translate-x-0"
         )}
       >
-        <div className="flex flex-col w-full">
+        <div className="flex flex-col w-full overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {/* 1. Header (Logo, Brand Name, Toggle) */}
           <SidebarHeader
             isCollapsed={isCollapsed}
@@ -53,8 +107,51 @@ export function Sidebar() {
           <SidebarNav isCollapsed={isCollapsed} />
         </div>
 
-        {/* 3. Bottom VIP Pro Upgrade Card */}
-        <SidebarVipCard isCollapsed={isCollapsed} />
+        {/* 3. Footer Area: VIP Upgrade Card + Learner Profile */}
+        <div className="w-full pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-col gap-2 pb-1 mt-auto shrink-0">
+          {/* Bottom VIP Pro Upgrade Card */}
+          <SidebarVipCard isCollapsed={isCollapsed} />
+
+          {/* Learner user preview (Avatar giữ nguyên vị trí, text trượt mở êm ru, link sang /profile) */}
+          <Link
+            href="/profile"
+            className={cn(
+              "flex items-center rounded-2xl transition-all duration-300 ease-out overflow-hidden hover:bg-slate-100 dark:hover:bg-slate-800/60 cursor-pointer",
+              !isCollapsed
+                ? "p-2 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800"
+                : "p-0 bg-transparent border-transparent justify-center"
+            )}
+            title={isCollapsed ? `${userProfile?.name || "Learner One"} (${userProfile?.level || "N5"})` : undefined}
+          >
+            <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0 shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-800/80 mx-0.5 overflow-hidden">
+              {userProfile?.avatarUrl ? (
+                <img
+                  src={userProfile.avatarUrl}
+                  alt={userProfile.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span>{getInitials(userProfile?.name)}</span>
+              )}
+            </div>
+
+            <div
+              className={cn(
+                "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-all duration-300 ease-out",
+                !isCollapsed
+                  ? "opacity-100 max-w-[160px] translate-x-0 ml-2.5 pointer-events-auto delay-75"
+                  : "opacity-0 max-w-0 -translate-x-2 ml-0 pointer-events-none"
+              )}
+            >
+              <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
+                {userProfile?.name || "Learner One"}
+              </p>
+              <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase truncate">
+                {userProfile?.level ? `${userProfile.level} LEARNER` : "LEARNER"}
+              </p>
+            </div>
+          </Link>
+        </div>
       </aside>
     </div>
   );

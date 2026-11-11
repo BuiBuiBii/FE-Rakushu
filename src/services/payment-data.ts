@@ -7,7 +7,6 @@ export const PAYMENT_METHODS: PaymentMethodOption[] = [
     subtitle: "Hỗ trợ VNPAY-QR, Thẻ ATM nội địa (NCB, VCB,...), Thẻ quốc tế Visa/Mastercard",
     badge: "Tự động kích hoạt",
     badgeType: "success",
-    feeLabel: "Miễn phí",
   },
   {
     id: "sepay",
@@ -15,7 +14,6 @@ export const PAYMENT_METHODS: PaymentMethodOption[] = [
     subtitle: "Chuyển khoản ngân hàng tự động quét mã QR qua SePay Open Banking",
     badge: "Sắp tới",
     badgeType: "neutral",
-    feeLabel: "Miễn phí",
     disabled: true,
   },
 ];

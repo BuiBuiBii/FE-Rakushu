@@ -141,17 +141,6 @@ export function CheckoutPaymentMethods({
                         </span>
                       )}
                     </div>
-
-                    <span
-                      className={cn(
-                        "text-xs font-bold shrink-0",
-                        isDisabled
-                          ? "text-slate-400 dark:text-neutral-500"
-                          : "text-[#5B8267]"
-                      )}
-                    >
-                      {method.feeLabel}
-                    </span>
                   </div>
 
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">

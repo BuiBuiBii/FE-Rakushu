@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, FolderKanban, ChevronRight } from "lucide-react";
 import { VideoSection as VideoSectionType } from "@/types/discovery";
 import { VideoCard, VideoCardSkeleton } from "@/components/video/video-card";
 import { cn } from "@/lib/utils";
@@ -53,21 +53,39 @@ export function VideoSection({ section, isLoading }: VideoSectionProps) {
   return (
     <section className="space-y-3.5">
       {/* Section Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-extrabold tracking-tight text-[#2d3436] dark:text-white">
-          {section.title}
-        </h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+        <div>
+          {section.title ? (
+            <h2 className="text-xl font-extrabold tracking-tight text-[#2d3436] dark:text-white">
+              {section.title}
+            </h2>
+          ) : null}
+
+          {section.seriesHref && section.seriesName && (
+            <Link
+              href={section.seriesHref}
+              className={cn(
+                "inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B8267] dark:text-[#7ba989] hover:text-[#44664e] dark:hover:text-[#9bc2a7] transition-colors group cursor-pointer",
+                section.title ? "mt-1" : "text-sm font-bold"
+              )}
+            >
+              <FolderKanban className={section.title ? "w-3.5 h-3.5" : "w-4 h-4"} />
+              <span>Chuỗi bài học: <strong className="font-bold underline decoration-dotted underline-offset-2">{section.seriesName}</strong></span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </Link>
+          )}
+        </div>
 
         {section.viewAllHref && (
           <Link
             href={section.viewAllHref}
             className={cn(
-              "inline-flex items-center gap-1 text-xs font-bold transition-colors group",
+              "inline-flex items-center gap-1.5 text-xs font-bold transition-colors group",
               getLinkColor(section.accentColor)
             )}
           >
-            <span>Xem tất cả</span>
-            <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+            <span>{section.viewAllText || "Xem tất cả"}</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </Link>
         )}
       </div>

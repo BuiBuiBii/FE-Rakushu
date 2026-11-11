@@ -2,7 +2,6 @@
 
 import React from "react";
 import Link from "next/link";
-import { FolderKanban, ChevronRight } from "lucide-react";
 import { VideoItem } from "@/types/discovery";
 import { TagBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -33,10 +32,11 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
     return <VideoCardSkeleton />;
   }
 
-  // Nếu là video do Curator đăng và thuộc series -> chuyển hướng tới trang chi tiết series cho Learner
+  // Nếu là thẻ nhóm đại diện cả series -> dẫn tới trang series; nếu là từng video lẻ -> dẫn tới trang xem video
   const isCuratorSeries = Boolean(video.isCurator && (video.seriesId || video.seriesSlug));
-  const isSeriesGroup = Boolean(video.isSeriesGroup || (isCuratorSeries && video.episodeCount));
-  const targetHref = isCuratorSeries
+  const hasSeries = Boolean(video.seriesId || video.seriesSlug);
+  const isSeriesGroup = Boolean(video.isSeriesGroup);
+  const targetHref = isSeriesGroup
     ? `/series/${video.seriesId || video.seriesSlug}`
     : `/watch/${video.id}`;
 
@@ -53,14 +53,6 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           loading="lazy"
         />
-
-        {/* Series Badge on top-left for Curator Series */}
-        {isCuratorSeries && (
-          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 backdrop-blur-sm text-white text-[10.5px] font-semibold flex items-center gap-1 shadow-xs">
-            <FolderKanban className="w-3 h-3" />
-            <span>Series bài học</span>
-          </div>
-        )}
 
         {/* Vocabulary stats badge on top-right of thumbnail */}
         {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
@@ -118,17 +110,11 @@ export function VideoCard({ video, isLoading }: VideoCardProps) {
           ) : null}
         </div>
 
-        {/* Category tag & Action Hint */}
+        {/* Category tag */}
         <div className="pt-1 flex items-center justify-between gap-1 mt-auto">
           <TagBadge theme={video.tagTheme}>
             {video.tag}
           </TagBadge>
-          {isCuratorSeries && (
-            <span className="text-[11px] font-bold text-[#5B8267] dark:text-[#7ba989] group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5">
-              <span>Xem series</span>
-              <ChevronRight className="w-3 h-3" />
-            </span>
-          )}
         </div>
       </div>
     </Link>

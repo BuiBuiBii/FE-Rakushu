@@ -57,9 +57,19 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
       if (data && data.items && data.items.length > 0) {
         setSubscriptions(data.items);
-        const active = data.items.find(
+        let active = data.items.find(
           (s) => s.status?.toLowerCase() === "active"
         );
+        if (active && (!active.subscriptionUsages || active.subscriptionUsages.length === 0)) {
+          try {
+            const detailed = await subscriptionApi.getSubscriptionById(active.id);
+            if (detailed?.subscriptionUsages && detailed.subscriptionUsages.length > 0) {
+              active = detailed;
+            }
+          } catch {
+            // bỏ qua nếu không hỗ trợ
+          }
+        }
         setActiveSubscription(active || null);
       } else {
         setSubscriptions([]);
