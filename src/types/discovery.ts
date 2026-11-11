@@ -30,6 +30,9 @@ export interface VideoSection {
   iconType: "beginner" | "grammar" | "media" | "playlist";
   accentColor: "green" | "blue" | "amber" | "neutral";
   viewAllHref?: string;
+  viewAllText?: string;
+  seriesName?: string;
+  seriesHref?: string;
   videos: VideoItem[];
 }
 
@@ -70,7 +73,7 @@ export interface SavedVocabularyItem {
   timestamp: string;
 }
 
-export type DiscoveryTab = "library" | "explore" | "shorts";
+export type DiscoveryTab = "curated" | "my_videos" | "all" | "library" | "explore" | "shorts";
 
 export interface HeroSubtitleToken {
   surface: string;

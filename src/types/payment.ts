@@ -8,7 +8,7 @@ export interface PaymentMethodOption {
   subtitle: string;
   badge?: string;
   badgeType?: "success" | "neutral" | "warning";
-  feeLabel: string;
+  feeLabel?: string;
   disabled?: boolean;
 }
 
