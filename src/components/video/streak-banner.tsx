@@ -47,6 +47,18 @@ export function StreakBanner({ data, isLoading }: StreakBannerProps) {
 
   useEffect(() => {
     fetchSubscriptions();
+
+    const handleUpdate = () => {
+      fetchSubscriptions();
+    };
+
+    window.addEventListener("rakushu_subscription_updated", handleUpdate);
+    window.addEventListener("storage", handleUpdate);
+
+    return () => {
+      window.removeEventListener("rakushu_subscription_updated", handleUpdate);
+      window.removeEventListener("storage", handleUpdate);
+    };
   }, [fetchSubscriptions]);
 
   const isSkeleton = isLoading !== undefined ? isLoading : internalLoading;
@@ -264,17 +276,23 @@ export function StreakBanner({ data, isLoading }: StreakBannerProps) {
       return resultDays;
     }
 
-    // Dữ liệu mẫu hoàn chỉnh khi người dùng chưa có lượt ghi nhận
-    const fallbackDays = [
-      {
-        offset: 0,
-        label: "Hôm nay",
-        items: [
-          {
-            id: "feat-video-today",
-            feature: { id: "1", code: "VIDEO", name: "Video", isActive: true, createdAt: "", updatedAt: "" },
+    // Khi chưa có usages ghi nhận từ hệ thống
+    // Khởi tạo ngày hiện tại (Hôm nay) với hạn mức chuẩn từ gói kích hoạt hoặc hệ thống, usedValue = 0 (chưa dùng)
+    const initialItems: SubscriptionUsageItem[] =
+      activeSubscription?.plan?.entitlements &&
+      activeSubscription.plan.entitlements.length > 0
+        ? activeSubscription.plan.entitlements.map((ent, idx) => ({
+            id: ent.id || `ent-${idx}`,
+            feature: {
+              id: ent.feature?.id || String(idx + 1),
+              code: ent.feature?.code || "FEATURE",
+              name: ent.feature?.name || "Tính năng",
+              isActive: true,
+              createdAt: "",
+              updatedAt: "",
+            },
             usedValue: 0,
-            maxValue: 5,
+            maxValue: ent.limitValue ?? 0,
             isOverLimit: false,
             isExpired: false,
             isCanceled: false,
@@ -282,181 +300,87 @@ export function StreakBanner({ data, isLoading }: StreakBannerProps) {
             periodEnd: "",
             createdAt: "",
             updatedAt: "",
-          },
-          {
-            id: "feat-quiz-today",
-            feature: { id: "2", code: "QUIZ", name: "Quiz trắc nghiệm", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 0,
-            maxValue: 5,
-            isOverLimit: false,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-          {
-            id: "feat-chat-today",
-            feature: { id: "3", code: "CHAT_AI", name: "Hỏi Trợ lý AI", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 12,
-            maxValue: 100,
-            isOverLimit: false,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-          {
-            id: "feat-shadowing-today",
-            feature: { id: "4", code: "SHADOWING", name: "Phát âm & Shadowing", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 15,
-            maxValue: 60,
-            isOverLimit: false,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-        ],
-      },
-      {
-        offset: 1,
-        label: "Hôm qua",
-        items: [
-          {
-            id: "feat-video-yesterday",
-            feature: { id: "1", code: "VIDEO", name: "Video", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 2,
-            maxValue: 5,
-            isOverLimit: false,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-          {
-            id: "feat-quiz-yesterday",
-            feature: { id: "2", code: "QUIZ", name: "Quiz trắc nghiệm", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 3,
-            maxValue: 5,
-            isOverLimit: false,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-          {
-            id: "feat-chat-yesterday",
-            feature: { id: "3", code: "CHAT_AI", name: "Hỏi Trợ lý AI", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 35,
-            maxValue: 100,
-            isOverLimit: false,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-          {
-            id: "feat-shadowing-yesterday",
-            feature: { id: "4", code: "SHADOWING", name: "Phát âm & Shadowing", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 45,
-            maxValue: 60,
-            isOverLimit: false,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-        ],
-      },
-      {
-        offset: 2,
-        label: "",
-        items: [
-          {
-            id: "feat-video-d2",
-            feature: { id: "1", code: "VIDEO", name: "Video", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 5,
-            maxValue: 5,
-            isOverLimit: true,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-          {
-            id: "feat-quiz-d2",
-            feature: { id: "2", code: "QUIZ", name: "Quiz trắc nghiệm", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 5,
-            maxValue: 5,
-            isOverLimit: true,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-          {
-            id: "feat-chat-d2",
-            feature: { id: "3", code: "CHAT_AI", name: "Hỏi Trợ lý AI", isActive: true, createdAt: "", updatedAt: "" },
-            usedValue: 68,
-            maxValue: 100,
-            isOverLimit: false,
-            isExpired: false,
-            isCanceled: false,
-            periodStart: "",
-            periodEnd: "",
-            createdAt: "",
-            updatedAt: "",
-          },
-        ],
-      },
-    ];
+          }))
+        : [
+            {
+              id: "feat-video-today",
+              feature: { id: "1", code: "VIDEO", name: "Video", isActive: true, createdAt: "", updatedAt: "" },
+              usedValue: 0,
+              maxValue: 5,
+              isOverLimit: false,
+              isExpired: false,
+              isCanceled: false,
+              periodStart: "",
+              periodEnd: "",
+              createdAt: "",
+              updatedAt: "",
+            },
+            {
+              id: "feat-quiz-today",
+              feature: { id: "2", code: "QUIZ", name: "Quiz trắc nghiệm", isActive: true, createdAt: "", updatedAt: "" },
+              usedValue: 0,
+              maxValue: 5,
+              isOverLimit: false,
+              isExpired: false,
+              isCanceled: false,
+              periodStart: "",
+              periodEnd: "",
+              createdAt: "",
+              updatedAt: "",
+            },
+            {
+              id: "feat-chat-today",
+              feature: { id: "3", code: "CHAT_AI", name: "Hỏi Trợ lý AI", isActive: true, createdAt: "", updatedAt: "" },
+              usedValue: 0,
+              maxValue: 100,
+              isOverLimit: false,
+              isExpired: false,
+              isCanceled: false,
+              periodStart: "",
+              periodEnd: "",
+              createdAt: "",
+              updatedAt: "",
+            },
+            {
+              id: "feat-shadowing-today",
+              feature: { id: "4", code: "SHADOWING", name: "Phát âm & Shadowing", isActive: true, createdAt: "", updatedAt: "" },
+              usedValue: 0,
+              maxValue: 60,
+              isOverLimit: false,
+              isExpired: false,
+              isCanceled: false,
+              periodStart: "",
+              periodEnd: "",
+              createdAt: "",
+              updatedAt: "",
+            },
+          ];
 
-    return fallbackDays.map((fb) => {
-      const targetDate = new Date(todayStart - fb.offset * 86400000);
-      const year = targetDate.getFullYear();
-      const month = targetDate.getMonth() + 1;
-      const day = targetDate.getDate();
-      const dateKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      const dayOfWeekIndex = targetDate.getDay();
-      const dayName = daysOfWeek[dayOfWeekIndex];
-      const formatted = `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
-      const shortFormatted = `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}`;
-      const isToday = fb.offset === 0;
-      const isYesterday = fb.offset === 1;
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const day = now.getDate();
+    const dateKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const dayOfWeekIndex = now.getDay();
+    const dayName = daysOfWeek[dayOfWeekIndex];
+    const formatted = `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
+    const shortFormatted = `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}`;
 
-      return {
+    return [
+      {
         dateKey,
         dateLabel: `${dayName}, ${formatted}`,
         shortDateLabel: `${dayName}, ${shortFormatted}`,
-        relativeLabel: isToday ? "Hôm nay" : isYesterday ? "Hôm qua" : "",
+        relativeLabel: "Hôm nay",
         dayOfWeekIndex,
-        isToday,
-        isYesterday,
-        isPast: fb.offset > 0,
-        items: fb.items as SubscriptionUsageItem[],
-        totalUsed: fb.items.reduce((sum, i) => sum + (i.usedValue || 0), 0),
-        totalMax: fb.items.reduce((sum, i) => sum + (i.maxValue || 0), 0),
-      };
-    });
-  }, [usages]);
+        isToday: true,
+        isYesterday: false,
+        isPast: false,
+        items: initialItems,
+        totalUsed: initialItems.reduce((sum, i) => sum + (i.usedValue || 0), 0),
+        totalMax: initialItems.reduce((sum, i) => sum + (i.maxValue || 0), 0),
+      },
+    ];
+  }, [usages, activeSubscription]);
 
   // Xác định ngày đang chọn xem
   const effectiveSelectedDay = useMemo(() => {

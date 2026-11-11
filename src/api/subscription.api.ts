@@ -34,6 +34,21 @@ export const subscriptionApi = {
         }
         return true;
       });
+
+      if (active) {
+        // Nếu gói chưa có subscriptionUsages hoặc mảng rỗng, thử lấy chi tiết từ getSubscriptionById
+        if (!active.subscriptionUsages || active.subscriptionUsages.length === 0) {
+          try {
+            const detailed = await subscriptionApi.getSubscriptionById(active.id);
+            if (detailed?.subscriptionUsages && detailed.subscriptionUsages.length > 0) {
+              return detailed;
+            }
+          } catch {
+            // Nếu không có quyền hoặc endpoint admin, tiếp tục dùng active
+          }
+        }
+      }
+
       return active || null;
     } catch (err) {
       console.error("Lỗi khi tải gói đăng ký cá nhân:", err);

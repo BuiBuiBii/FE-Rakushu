@@ -590,16 +590,8 @@ export default function VideoDiscoveryPage() {
   }, [searchQuery, activeCategory, activeTab, curatedVideos, learnerVideos]);
 
   return (
-    <div className="space-y-6 pb-16">
-      {/* 1. Header: Notifications + User Account Pill */}
-      <HeaderSearch
-        isLoading={isLoading}
-        userName={userData?.name}
-        userLevel={userData?.level}
-        avatarUrl={userData?.avatarUrl}
-      />
-
-      {/* 2. Top Bento Grid: Hero Video (Trái) + SRS Review & Streak Banner (Phải) */}
+    <div className="space-y-6 pb-16 pt-1">
+      {/* 1. Top Bento Grid: Hero Video (Trái) + SRS Review & Streak Banner (Phải) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Cột trái: Hero Video Card */}
         <div className="lg:col-span-7 xl:col-span-7 2xl:col-span-7 flex">
