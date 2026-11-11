@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -9,14 +9,15 @@ import {
   FolderKanban,
   CheckCircle2,
   Clock,
-  Sparkles,
-  Layers,
   ChevronRight,
+  ChevronLeft,
+  ChevronDown,
   Search,
   BookOpen,
   AlertTriangle,
   RotateCw,
-  Tv,
+  Film,
+  LayoutGrid,
 } from "lucide-react";
 import { seriesApi, videoApi } from "@/api";
 import { SeriesResponse } from "@/types/series";
@@ -40,11 +41,22 @@ function isVideoApproved(item: LearnerVideoItem): boolean {
   return false;
 }
 
+// Helper loại bỏ các thẻ HTML để hiển thị văn bản rõ ràng, không bị lộ thẻ <p>, <br>
+function cleanDescription(text?: string): string {
+  if (!text) return "";
+  return text
+    .replace(/<\/p>/gi, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 // Helper format thời lượng video sang chuỗi đẹp mm:ss
 function formatDuration(duration?: string | number): string {
   if (!duration) return "05:00";
   const str = String(duration).trim();
-  if (str.includes(":") || str.includes("m") || str.includes("s")) return str;
+  if (str.includes(":") || str.includes("m") || str.includes("s") || str.includes("phút")) return str;
   const num = Number(duration);
   if (!isNaN(num) && num > 0) {
     const mins = Math.floor(num / 60);
@@ -54,31 +66,40 @@ function formatDuration(duration?: string | number): string {
   return "05:00";
 }
 
-// Skeleton loading cho trang chi tiết Series
+// Skeleton loading cho trang chi tiết Series dạng Cinematic Netflix
 function SeriesDetailSkeleton() {
   return (
     <div className="space-y-6 pb-20 animate-pulse">
       {/* Breadcrumb Skeleton */}
-      <div className="h-4 w-60 bg-slate-200 dark:bg-slate-800 rounded-md" />
+      <div className="flex items-center justify-between">
+        <div className="h-5 w-64 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+        <div className="h-8 w-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+      </div>
 
-      {/* Hero Banner Skeleton */}
-      <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 md:p-8 flex flex-col md:flex-row gap-6 md:gap-8">
-        <div className="w-full md:w-80 aspect-video md:aspect-[4/3] rounded-2xl bg-slate-200 dark:bg-slate-800 shrink-0" />
-        <div className="flex-1 space-y-4">
-          <div className="h-6 w-36 bg-slate-200 dark:bg-slate-800 rounded-full" />
-          <div className="h-8 w-3/4 bg-slate-200 dark:bg-slate-800 rounded-lg" />
-          <div className="h-4 w-1/2 bg-slate-100 dark:bg-slate-800/60 rounded" />
-          <div className="h-16 w-full bg-slate-100 dark:bg-slate-800/60 rounded-xl" />
-          <div className="h-11 w-48 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+      {/* Cinematic Banner Skeleton */}
+      <div className="w-full rounded-3xl bg-slate-900 border border-slate-800 min-h-[360px] sm:min-h-[420px] p-6 sm:p-10 flex flex-col justify-end space-y-4">
+        <div className="flex items-center gap-2">
+          <div className="h-6 w-36 bg-slate-800 rounded-full" />
+          <div className="h-6 w-24 bg-slate-800 rounded-full" />
         </div>
+        <div className="h-5 w-48 bg-slate-800 rounded" />
+        <div className="h-10 w-2/3 bg-slate-800 rounded-xl" />
+        <div className="h-12 w-full max-w-xl bg-slate-800/60 rounded-xl" />
+        <div className="h-11 w-44 bg-slate-800 rounded-full mt-2" />
       </div>
 
       {/* Episodes List Skeleton */}
-      <div className="space-y-4 pt-2">
-        <div className="h-6 w-48 bg-slate-200 dark:bg-slate-800 rounded-lg" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div className="space-y-4 pt-4">
+        <div className="flex items-center justify-between">
+          <div className="h-8 w-40 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+          <div className="h-9 w-60 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+        </div>
+        <div className="flex gap-4 overflow-hidden">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-3">
+            <div
+              key={i}
+              className="w-[300px] shrink-0 rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-[#18181b] p-3 space-y-3"
+            >
               <div className="aspect-video w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-4/5 bg-slate-200 dark:bg-slate-800 rounded" />
               <div className="h-3 w-1/2 bg-slate-100 dark:bg-slate-800/60 rounded" />
@@ -101,6 +122,12 @@ export default function LearnerSeriesDetailPage() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [viewMode, setViewMode] = useState<"carousel" | "grid">("carousel");
+
+  // Carousel scroll ref & state
+  const episodesCarouselRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   // 1. Tải thông tin Series & Danh sách video chỉ đã được duyệt
   const loadSeriesDetail = useCallback(async (isManualRefresh = false) => {
@@ -225,9 +252,43 @@ export default function LearnerSeriesDetailPage() {
     );
   }, [approvedVideos, searchQuery]);
 
-  // Thumbnail đại diện của series
-  const seriesThumbnail = useMemo(() => {
-    if (series?.thumbnailKey && (series.thumbnailKey.startsWith("http://") || series.thumbnailKey.startsWith("https://"))) {
+  // Kiểm tra trạng thái cuộn Carousel
+  const checkScrollButtons = useCallback(() => {
+    const el = episodesCarouselRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 20);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 20);
+  }, []);
+
+  useEffect(() => {
+    const el = episodesCarouselRef.current;
+    if (!el) return;
+    checkScrollButtons();
+    el.addEventListener("scroll", checkScrollButtons);
+    window.addEventListener("resize", checkScrollButtons);
+    return () => {
+      el.removeEventListener("scroll", checkScrollButtons);
+      window.removeEventListener("resize", checkScrollButtons);
+    };
+  }, [checkScrollButtons, filteredVideos, viewMode]);
+
+  const handleScrollEpisodes = (direction: "left" | "right") => {
+    const el = episodesCarouselRef.current;
+    if (!el) return;
+    const scrollAmount = direction === "left" ? -400 : 400;
+    el.scrollBy({ left: scrollAmount, behavior: "smooth" });
+  };
+
+  // Thumbnail đại diện của series (Cinematic Hero Banner)
+  const bannerImage = useMemo(() => {
+    if (
+      series?.thumbnailKey &&
+      (series.thumbnailKey.startsWith("http://") ||
+        series.thumbnailKey.startsWith("https://") ||
+        series.thumbnailKey.startsWith("blob:") ||
+        series.thumbnailKey.startsWith("data:") ||
+        series.thumbnailKey.startsWith("/"))
+    ) {
       return series.thumbnailKey;
     }
     // Lấy thumbnail của tập đầu tiên nếu series chưa có ảnh riêng
@@ -238,7 +299,7 @@ export default function LearnerSeriesDetailPage() {
       );
       if (thumbAsset?.storageKey) return thumbAsset.storageKey;
     }
-    return "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop";
+    return "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=1200&auto=format&fit=crop";
   }, [series, approvedVideos]);
 
   // Video đầu tiên để bắt đầu học ngay
@@ -284,142 +345,208 @@ export default function LearnerSeriesDetailPage() {
   }
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6 pb-20 animate-in fade-in duration-200">
       {/* ── 1. Breadcrumbs & Top Back Button ── */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2">
           <Link
             href="/video_library"
-            className="hover:text-[#5B8267] transition-colors flex items-center gap-1"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-2xs"
           >
-            <Tv className="w-3.5 h-3.5" />
-            <span>Kho Video</span>
+            <ArrowLeft className="w-3.5 h-3.5 text-[#5B8267]" />
+            <span>Kho video</span>
           </Link>
-          <ChevronRight className="w-3 h-3 text-slate-400" />
-          <span className="text-slate-400 dark:text-slate-500">Chuỗi bài học</span>
-          <ChevronRight className="w-3 h-3 text-slate-400" />
-          <span className="font-semibold text-slate-800 dark:text-slate-200 max-w-[220px] truncate">
-            {series.name}
-          </span>
+          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block" />
+          <div className="text-xs text-slate-400 hidden sm:flex items-center gap-1.5">
+            <span>Chuỗi bài học</span>
+            <ChevronRight className="w-3 h-3 text-slate-400" />
+            <span className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[220px]">
+              {series.name}
+            </span>
+          </div>
         </div>
 
-        <Link
-          href="/video_library"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-colors shadow-2xs"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Về Kho video</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => loadSeriesDetail(true)}
+            disabled={isRefreshing || isLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs"
+            title="Làm mới dữ liệu"
+          >
+            <RotateCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin text-[#5B8267]")} />
+            <span className="hidden sm:inline">Làm mới</span>
+          </button>
+
+          <Link
+            href="/video_library"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Về Kho video</span>
+          </Link>
+        </div>
       </div>
 
-      {/* ── 2. Series Header Banner (Curator Series Hero) ── */}
-      <div className="relative rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 md:p-8 shadow-sm overflow-hidden">
-        {/* Subtle decorative background gradient */}
-        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#5B8267]/10 dark:bg-[#5B8267]/5 blur-3xl pointer-events-none" />
+      {/* ── 2. Series Hero Banner (Cinematic Netflix-Style) ── */}
+      <div className="relative w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-800/80 bg-slate-950 min-h-[340px] sm:min-h-[400px] md:min-h-[460px] flex flex-col justify-end">
+        {/* Background image */}
+        {bannerImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={bannerImage}
+            alt={series.name}
+            className="absolute inset-0 w-full h-full object-cover object-center select-none"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-tr from-slate-950 via-slate-900 to-[#1b2b23] flex items-center justify-center">
+            <FolderKanban className="w-24 h-24 text-white/10" />
+          </div>
+        )}
 
-        <div className="relative z-10 flex flex-col md:flex-row gap-6 md:gap-8 items-start">
-          {/* Series Thumbnail Banner */}
-          <div className="relative w-full md:w-80 aspect-video md:aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 shadow-md shrink-0 group">
-            <img
-              src={seriesThumbnail}
-              alt={series.name}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#5B8267]/90 text-white text-xs font-bold w-fit backdrop-blur-xs">
-                <FolderKanban className="w-3.5 h-3.5" />
-                <span>Series Curator Tuyển Chọn</span>
+        {/* Ambient Overlay Gradients for optimal readability */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/50 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+
+        {/* Top-right order badge */}
+        <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+          {series.displayOrder !== undefined && (
+            <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-black/60 text-white/90 backdrop-blur-md border border-white/10 shadow-sm">
+              #{series.displayOrder}
+            </span>
+          )}
+        </div>
+
+        {/* Bottom-left Content: Series Name & Metadata & Start Learning CTA */}
+        <div className="relative z-10 p-6 sm:p-8 md:p-10 max-w-3xl space-y-3.5">
+          {/* Badges */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold backdrop-blur-md shadow-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Series Curator Tuyển Chọn</span>
+            </span>
+
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium text-slate-300 bg-black/40 backdrop-blur-md border border-white/10">
+              {approvedVideos.length} bài học đã phát hành
+            </span>
+
+            {series.slug && (
+              <span className="font-mono text-xs text-slate-400 bg-black/40 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/10">
+                slug: {series.slug}
               </span>
-            </div>
+            )}
           </div>
 
-          {/* Series Information & Actions */}
-          <div className="flex-1 flex flex-col justify-between space-y-4">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-                  <CheckCircle2 className="w-3 h-3" />
-                  <span>Đã thẩm định ngôn ngữ</span>
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                  {approvedVideos.length} bài học đã phát hành
-                </span>
-              </div>
+          {/* Japanese Name */}
+          {series.japaneseName && (
+            <h3 className="font-japanese text-sm sm:text-base font-bold text-emerald-400 drop-shadow-md">
+              {series.japaneseName}
+            </h3>
+          )}
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                {series.name}
-              </h1>
+          {/* Main Series Title */}
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight drop-shadow-lg leading-tight">
+            {series.name}
+          </h1>
 
-              {series.japaneseName && (
-                <p className="text-sm sm:text-base font-japanese font-bold text-[#5B8267] dark:text-[#7ba989]">
-                  {series.japaneseName}
-                </p>
-              )}
+          {/* Clean Description (No raw <p> tags!) */}
+          <p className="text-xs sm:text-sm md:text-base text-slate-300 line-clamp-3 leading-relaxed drop-shadow-sm max-w-2xl pt-0.5">
+            {cleanDescription(series.description) ||
+              "Chuỗi bài học tương tác theo lộ trình được tuyển chọn và kiểm duyệt kỹ lưỡng bởi đội ngũ Curator Rakushu, tích hợp đầy đủ phụ đề Furigana chuẩn và bài học ngữ pháp."}
+          </p>
 
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed pt-1">
-                {series.description ||
-                  "Chuỗi bài học tương tác theo lộ trình được tuyển chọn và kiểm duyệt kỹ lưỡng bởi đội ngũ Curator Rakushu, tích hợp đầy đủ phụ đề Furigana chuẩn và bài học ngữ pháp."}
-              </p>
-            </div>
-
-            {/* Quick Metrics & Call-to-Action */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              {firstVideo ? (
-                <Link
-                  href={`/watch/${firstVideo.id}`}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-sm font-bold shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer"
-                >
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>Bắt đầu học (Tập 1)</span>
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-300 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-sm font-bold opacity-60 cursor-not-allowed"
-                >
-                  <Clock className="w-4 h-4" />
-                  <span>Đang chuẩn bị bài học</span>
-                </button>
-              )}
-            </div>
+          {/* Call-to-Action Start Learning Button */}
+          <div className="pt-2 flex items-center gap-3">
+            {firstVideo ? (
+              <Link
+                href={`/watch/${firstVideo.id}`}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#5B8267] hover:bg-[#496a53] text-white text-sm font-bold shadow-lg shadow-[#5B8267]/30 hover:scale-102 active:scale-98 transition-all cursor-pointer"
+              >
+                <Play className="w-4 h-4 fill-current ml-0.5" />
+                <span>Bắt đầu học (Tập 1)</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-slate-800 text-slate-400 text-sm font-bold opacity-60 cursor-not-allowed border border-slate-700"
+              >
+                <Clock className="w-4 h-4" />
+                <span>Đang chuẩn bị bài học</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* ── 3. Episodes Section: Danh sách video đã được duyệt ── */}
-      <div className="space-y-4">
-        {/* Section Title & Search */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="space-y-0.5">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#5B8267]" />
-              <span>Các tập bài học trong chuỗi ({approvedVideos.length})</span>
+      <div className="space-y-5 pt-2">
+        {/* Header: "Episodes" title with Season pill + Search & View Toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
+              <span>Episodes</span>
+              <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 font-normal">
+                ({approvedVideos.length})
+              </span>
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Chỉ hiển thị những video bài học đã được Curator thẩm định và phê duyệt chất lượng.
-            </p>
+
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 text-xs font-semibold text-slate-700 dark:text-zinc-200 shadow-xs cursor-default">
+              <span>Season 1</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-400" />
+            </div>
           </div>
 
-          {/* Tìm kiếm bài học bên trong series */}
-          {approvedVideos.length > 3 && (
+          <div className="flex items-center gap-2.5">
+            {/* View Mode Toggle (Carousel / Grid) */}
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-zinc-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-zinc-700/80">
+              <button
+                type="button"
+                onClick={() => setViewMode("carousel")}
+                className={cn(
+                  "p-1.5 rounded-lg transition-all cursor-pointer",
+                  viewMode === "carousel"
+                    ? "bg-white dark:bg-zinc-700 text-[#5B8267] dark:text-white shadow-2xs"
+                    : "text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                )}
+                title="Dạng hàng ngang (Carousel)"
+              >
+                <Film className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("grid")}
+                className={cn(
+                  "p-1.5 rounded-lg transition-all cursor-pointer",
+                  viewMode === "grid"
+                    ? "bg-white dark:bg-zinc-700 text-[#5B8267] dark:text-white shadow-2xs"
+                    : "text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                )}
+                title="Dạng lưới (Grid)"
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Search video */}
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm tập bài học..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]"
+                placeholder="Tìm tập trong series..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267]"
               />
             </div>
-          )}
+          </div>
         </div>
 
-        {/* Video Cards Grid */}
+        {/* Video Cards (Carousel / Grid) */}
         {filteredVideos.length === 0 ? (
-          <div className="py-14 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-6 space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+          <div className="py-14 text-center bg-white dark:bg-zinc-900/60 rounded-3xl border border-dashed border-slate-200 dark:border-zinc-800 p-6 space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-400 flex items-center justify-center mx-auto">
               <BookOpen className="w-6 h-6" />
             </div>
             <div className="space-y-1">
@@ -433,7 +560,116 @@ export default function LearnerSeriesDetailPage() {
               </p>
             </div>
           </div>
+        ) : viewMode === "carousel" ? (
+          /* Netflix-Style Carousel Track with Left/Right Nav Arrows */
+          <div className="relative group/carousel -mx-2 sm:-mx-4 px-2 sm:px-4">
+            {canScrollLeft && (
+              <button
+                type="button"
+                onClick={() => handleScrollEpisodes("left")}
+                className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 sm:w-10 h-16 sm:h-20 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center rounded-r-xl backdrop-blur-md border border-white/10 shadow-2xl transition-all cursor-pointer hover:scale-105"
+                title="Tập trước"
+              >
+                <ChevronLeft className="w-5 h-5 text-white" />
+              </button>
+            )}
+
+            {canScrollRight && (
+              <button
+                type="button"
+                onClick={() => handleScrollEpisodes("right")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 sm:w-10 h-16 sm:h-20 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center rounded-l-xl backdrop-blur-md border border-white/10 shadow-2xl transition-all cursor-pointer hover:scale-105"
+                title="Tập kế tiếp"
+              >
+                <ChevronRight className="w-5 h-5 text-white" />
+              </button>
+            )}
+
+            <div
+              ref={episodesCarouselRef}
+              className="flex gap-4 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 no-scrollbar snap-x snap-mandatory"
+            >
+              {filteredVideos.map((video, idx) => {
+                const thumbAsset = video.mediaAssets?.find(
+                  (a) => a.mediaType?.toLowerCase() === "thumbnail" || a.contentType?.toLowerCase().startsWith("image/")
+                );
+                const thumbUrl =
+                  thumbAsset?.storageKey ||
+                  "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
+                const durText = formatDuration(video.duration);
+                const episodeNum = idx + 1;
+
+                return (
+                  <div
+                    key={video.id}
+                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all group"
+                  >
+                    <div className="space-y-3">
+                      {/* Video Thumbnail with duration badge & Play button */}
+                      <Link
+                        href={`/watch/${video.id}`}
+                        className="relative aspect-video w-full rounded-xl bg-black overflow-hidden flex items-center justify-center block cursor-pointer group/thumb"
+                      >
+                        <img
+                          src={thumbUrl}
+                          alt={video.title}
+                          className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300 select-none"
+                          loading="lazy"
+                        />
+
+                        {/* Hover play button */}
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-[#5B8267]/90 text-white flex items-center justify-center shadow-lg transform scale-90 group-hover/thumb:scale-100 transition-transform">
+                            <Play className="w-5 h-5 ml-0.5 fill-white" />
+                          </div>
+                        </div>
+
+                        {/* Episode number badge */}
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 text-white text-[10.5px] font-bold backdrop-blur-xs shadow-xs">
+                          Bài #{episodeNum}
+                        </span>
+
+                        {/* Duration badge */}
+                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-white font-medium text-[11px] backdrop-blur-xs font-mono shadow-sm">
+                          {durText}
+                        </span>
+                      </Link>
+
+                      {/* Episode Title & Description */}
+                      <div className="space-y-1">
+                        <Link
+                          href={`/watch/${video.id}`}
+                          className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors block cursor-pointer"
+                          title={video.title}
+                        >
+                          {episodeNum}. {video.title}
+                        </Link>
+                        <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                          {cleanDescription(video.description) || "Chưa có mô tả cho tập bài học này."}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Footer: Category & Học ngay */}
+                    <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/90 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-semibold text-[#5B8267] dark:text-[#88be96] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-2 py-0.5 rounded-md truncate max-w-[170px]">
+                        {video.contentCategory?.name || "Curator Tuyển Chọn"}
+                      </span>
+                      <Link
+                        href={`/watch/${video.id}`}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#5B8267] dark:text-[#88be96] hover:translate-x-0.5 transition-transform shrink-0"
+                      >
+                        <span>Học ngay</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         ) : (
+          /* Grid View */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filteredVideos.map((video, idx) => {
               const thumbAsset = video.mediaAssets?.find(
@@ -446,65 +682,64 @@ export default function LearnerSeriesDetailPage() {
               const episodeNum = idx + 1;
 
               return (
-                <Link
+                <div
                   key={video.id}
-                  href={`/watch/${video.id}`}
-                  className="group block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 shadow-sm hover:shadow-md hover:border-[#5B8267]/50 dark:hover:border-[#5B8267]/50 transition-all duration-200"
+                  className="rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all group"
                 >
-                  {/* Thumbnail với Episode Badge & Duration */}
-                  <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800">
-                    <img
-                      src={thumbUrl}
-                      alt={video.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      loading="lazy"
-                    />
-
-                    {/* Số tập bài học */}
-                    <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 text-white text-[10.5px] font-bold backdrop-blur-xs flex items-center gap-1 shadow-xs">
-                      <span>Bài #{episodeNum}</span>
-                    </div>
-
-                    {/* Thời lượng */}
-                    <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-white text-[11px] font-mono font-medium">
-                      {durText}
-                    </div>
-
-                    {/* Play Overlay Button on Hover */}
-                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <div className="w-10 h-10 rounded-full bg-[#5B8267] text-white flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
-                        <Play className="w-4 h-4 fill-current ml-0.5" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Thông tin bài học */}
-                  <div className="pt-2.5 px-0.5 pb-1 flex flex-col gap-1.5">
-                    <h3
-                      className="text-sm font-bold text-slate-800 dark:text-slate-100 line-clamp-2 group-hover:text-[#5B8267] dark:group-hover:text-[#7ba989] transition-colors leading-snug"
-                      title={video.title}
+                  <div className="space-y-3">
+                    <Link
+                      href={`/watch/${video.id}`}
+                      className="relative aspect-video w-full rounded-xl bg-black overflow-hidden flex items-center justify-center block cursor-pointer group/thumb"
                     >
-                      {video.title}
-                    </h3>
+                      <img
+                        src={thumbUrl}
+                        alt={video.title}
+                        className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300 select-none"
+                        loading="lazy"
+                      />
 
-                    {video.description && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
-                        {video.description}
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="w-12 h-12 rounded-full bg-[#5B8267]/90 text-white flex items-center justify-center shadow-lg transform scale-90 group-hover/thumb:scale-100 transition-transform">
+                          <Play className="w-5 h-5 ml-0.5 fill-white" />
+                        </div>
+                      </div>
+
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 text-white text-[10.5px] font-bold backdrop-blur-xs shadow-xs">
+                        Bài #{episodeNum}
+                      </span>
+
+                      <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-white font-medium text-[11px] backdrop-blur-xs font-mono shadow-sm">
+                        {durText}
+                      </span>
+                    </Link>
+
+                    <div className="space-y-1">
+                      <Link
+                        href={`/watch/${video.id}`}
+                        className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors block cursor-pointer"
+                        title={video.title}
+                      >
+                        {episodeNum}. {video.title}
+                      </Link>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                        {cleanDescription(video.description) || "Chưa có mô tả cho tập bài học này."}
                       </p>
-                    )}
-
-                    {/* Footer card: Thể loại + Nút học */}
-                    <div className="pt-1 flex items-center justify-between text-xs">
-                      <span className="text-[10px] font-semibold text-[#5B8267] dark:text-[#7ba989] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-2 py-0.5 rounded-md">
-                        {video.contentCategory?.name || "Curator Tuyển Chọn"}
-                      </span>
-                      <span className="text-[11px] font-bold text-[#5B8267] dark:text-[#7ba989] group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5">
-                        <span>Học ngay</span>
-                        <ChevronRight className="w-3 h-3" />
-                      </span>
                     </div>
                   </div>
-                </Link>
+
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/90 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold text-[#5B8267] dark:text-[#88be96] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-2 py-0.5 rounded-md truncate max-w-[170px]">
+                      {video.contentCategory?.name || "Curator Tuyển Chọn"}
+                    </span>
+                    <Link
+                      href={`/watch/${video.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#5B8267] dark:text-[#88be96] hover:translate-x-0.5 transition-transform shrink-0"
+                    >
+                      <span>Học ngay</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -513,4 +748,3 @@ export default function LearnerSeriesDetailPage() {
     </div>
   );
 }
-

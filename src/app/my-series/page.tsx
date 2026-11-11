@@ -590,7 +590,7 @@ export default function MySeriesPage() {
             onClick={() => fetchMySeries(true)}
             disabled={isLoading || isRefreshing}
             title="Làm mới danh sách series"
-            className="h-11 w-11 rounded-full border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
+            className="h-11 w-11 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
           >
             <RotateCw
               className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`}
@@ -610,37 +610,37 @@ export default function MySeriesPage() {
 
       {/* 2. Thống kê nhanh */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center shrink-0">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center shrink-0">
             <FolderKanban className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Tổng số chuỗi bài</div>
-            <div className="text-xl font-extrabold text-slate-900 mt-0.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tổng số chuỗi bài</div>
+            <div className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
               {isLoading ? "..." : seriesList.length}
             </div>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Đang hoạt động</div>
-            <div className="text-xl font-extrabold text-emerald-700 mt-0.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Đang hoạt động</div>
+            <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">
               {isLoading ? "..." : activeCount}
             </div>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center shrink-0">
             <Clock className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Tạm ẩn / Bản nháp</div>
-            <div className="text-xl font-extrabold text-slate-700 mt-0.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tạm ẩn / Bản nháp</div>
+            <div className="text-xl font-extrabold text-slate-700 dark:text-slate-300 mt-0.5">
               {isLoading ? "..." : inactiveCount}
             </div>
           </div>
@@ -648,17 +648,17 @@ export default function MySeriesPage() {
       </div>
 
       {/* 3. Search & Tabs Filter */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
         {/* Filter Tabs */}
-        <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
+        <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-[#0e161e] p-1 rounded-xl">
           <button
             type="button"
             onClick={() => setActiveTab("all")}
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
               activeTab === "all"
-                ? "bg-white text-slate-900 shadow-2xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white dark:bg-[#1c2936] text-slate-900 dark:text-white shadow-2xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >
             Tất cả ({seriesList.length})
@@ -669,8 +669,8 @@ export default function MySeriesPage() {
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
               activeTab === "active"
-                ? "bg-white text-emerald-700 shadow-2xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white dark:bg-[#1c2936] text-emerald-700 dark:text-emerald-400 shadow-2xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >
             Đang hoạt động ({activeCount})
@@ -681,8 +681,8 @@ export default function MySeriesPage() {
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
               activeTab === "inactive"
-                ? "bg-white text-slate-700 shadow-2xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white dark:bg-[#1c2936] text-slate-700 dark:text-slate-200 shadow-2xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >
             Tạm ẩn ({inactiveCount})
@@ -697,13 +697,13 @@ export default function MySeriesPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm theo tên series, tiếng Nhật, slug..."
-            className="w-full bg-slate-50 border border-slate-200/80 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:bg-white transition-all"
+            className="w-full bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:bg-white dark:focus:bg-[#111b24] transition-all"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -717,38 +717,38 @@ export default function MySeriesPage() {
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div
               key={i}
-              className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse p-4 space-y-3"
+              className="h-64 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 animate-pulse p-4 space-y-3"
             >
-              <div className="h-32 bg-slate-100 rounded-xl w-full" />
-              <div className="h-4 bg-slate-100 rounded w-3/4" />
-              <div className="h-3 bg-slate-100 rounded w-1/2" />
-              <div className="h-3 bg-slate-100 rounded w-full" />
+              <div className="h-32 bg-slate-100 dark:bg-slate-800 rounded-xl w-full" />
+              <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-3/4" />
+              <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-1/2" />
+              <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-full" />
             </div>
           ))}
         </div>
       ) : error ? (
-        <div className="p-8 rounded-2xl bg-white border border-rose-200 text-center space-y-3">
+        <div className="p-8 rounded-2xl bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-900/50 text-center space-y-3">
           <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
-          <h3 className="text-base font-bold text-slate-900">Không thể tải dữ liệu series</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">{error}</p>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">Không thể tải dữ liệu series</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">{error}</p>
           <button
             type="button"
             onClick={() => fetchMySeries(true)}
-            className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-600 cursor-pointer"
           >
             Thử lại ngay
           </button>
         </div>
       ) : filteredSeries.length === 0 ? (
-        <div className="p-12 rounded-3xl bg-white border border-dashed border-slate-200 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto">
+        <div className="p-12 rounded-3xl bg-white dark:bg-[#151f28] border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center mx-auto">
             <FolderKanban className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-bold text-slate-900">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
               {searchQuery ? "Không tìm thấy series phù hợp" : "Bạn chưa tạo series nào"}
             </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
               {searchQuery
                 ? "Hãy thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc."
                 : "Tạo series để liên kết các bài học cùng giáo trình hoặc chủ đề, giúp bạn theo dõi việc học tiếng Nhật có hệ thống hơn."}
@@ -780,7 +780,7 @@ export default function MySeriesPage() {
             return (
               <div
                 key={series.id}
-                className="group rounded-2xl bg-white border border-slate-200/90 hover:border-[#5B8267]/40 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col"
+                className="group rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 hover:border-[#5B8267]/40 dark:hover:border-[#5B8267]/60 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col"
               >
                 {/* Thumbnail / Header của Series Card */}
                 <Link
@@ -851,24 +851,24 @@ export default function MySeriesPage() {
                 <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                   <div className="space-y-1.5">
                     {series.japaneseName && (
-                      <span className="text-[11px] font-semibold text-[#5B8267] block line-clamp-1">
+                      <span className="text-[11px] font-semibold text-[#5B8267] dark:text-[#88be96] block line-clamp-1">
                         {series.japaneseName}
                       </span>
                     )}
                     <Link href={`/my-series/${series.id}`} className="block group/title">
-                      <h3 className="text-sm font-bold text-slate-900 group-hover/title:text-[#5B8267] transition-colors line-clamp-2 cursor-pointer">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover/title:text-[#5B8267] dark:group-hover/title:text-[#88be96] transition-colors line-clamp-2 cursor-pointer">
                         {series.name}
                       </h3>
                     </Link>
-                    <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
                       {series.description || "Chưa có mô tả chi tiết cho series này."}
                     </p>
                   </div>
 
-                  <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                  <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 font-mono">
                       <span>Slug:</span>
-                      <span className="text-slate-600 truncate max-w-[180px]">
+                      <span className="text-slate-600 dark:text-slate-300 truncate max-w-[180px]">
                         {series.slug}
                       </span>
                     </div>
@@ -886,7 +886,7 @@ export default function MySeriesPage() {
 
                       <Link
                         href={`/upload?seriesId=${series.id}`}
-                        className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-[#5B8267] hover:border-[#5B8267]/40 hover:bg-[#5B8267]/5 transition-colors cursor-pointer"
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#88be96] hover:border-[#5B8267]/40 hover:bg-[#5B8267]/5 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
                         title="Tải video mới vào chuỗi bài này"
                       >
                         <Plus className="w-4 h-4" />
@@ -895,7 +895,7 @@ export default function MySeriesPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(series)}
-                        className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         title="Chỉnh sửa series"
                       >
                         <Edit3 className="w-4 h-4" />
@@ -904,7 +904,7 @@ export default function MySeriesPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenDeleteModal(series)}
-                        className="p-2 rounded-xl border border-rose-200 text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                        className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                         title="Xóa chuỗi bài học này"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1220,7 +1220,7 @@ export default function MySeriesPage() {
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   Hủy bỏ
                 </button>
@@ -1290,7 +1290,7 @@ export default function MySeriesPage() {
                 type="button"
                 onClick={handleCloseDeleteModal}
                 disabled={isDeleting}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50 transition-colors"
               >
                 Hủy bỏ
               </button>
