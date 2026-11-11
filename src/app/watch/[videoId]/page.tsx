@@ -747,33 +747,28 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
                     <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
 
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-slate-500 dark:text-slate-400 text-xs">Thể loại:</span>
-                      <span className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1">
-                        <Tag className="w-3 h-3 text-[#5B8267]" />
-                        {categoryName}
-                      </span>
-                    </div>
+                    <span className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1">
+                      <Tag className="w-3 h-3 text-[#5B8267]" />
+                      {categoryName}
+                    </span>
 
                     <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
 
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-slate-500 dark:text-slate-400 text-xs">Chuỗi bài học (Series):</span>
-                      {seriesName ? (
-                        <Link
-                          href="/my-series"
-                          className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 transition-colors"
-                          title="Xem chuỗi bài học này"
-                        >
-                          <Layers className="w-3 h-3 text-[#5B8267] shrink-0" />
-                          <span className="hover:underline">{seriesName}</span>
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-slate-400 italic">
-                          Không thuộc chuỗi (Video độc lập)
-                        </span>
-                      )}
-                    </div>
+                    {seriesName ? (
+                      <Link
+                        href="/my-series"
+                        className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 transition-colors"
+                        title="Xem chuỗi bài học này"
+                      >
+                        <Layers className="w-3 h-3 text-[#5B8267] shrink-0" />
+                        <span className="hover:underline">{seriesName}</span>
+                      </Link>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 italic">
+                        <Layers className="w-3 h-3 text-slate-400" />
+                        Không thuộc chuỗi (Video độc lập)
+                      </span>
+                    )}
                   </div>
 
                   {/* Badge Tuyển chọn (Chỉ hiển thị khi là video Curator Tuyển Chọn) */}
@@ -871,6 +866,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           <ContextualPanel
             subtitles={activeSubtitles}
             activeSubtitleId={activeSubtitleId}
+            currentTime={currentTime}
             onSeekSubtitle={handleSeekSubtitle}
             selectedToken={selectedToken}
             activeTab={activeTab}
