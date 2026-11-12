@@ -20,6 +20,7 @@ import {
   Network,
   Sparkles,
   CheckCircle2,
+  Scissors,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -120,6 +121,7 @@ interface CueStudioListProps {
   onInspectBunsetsu?: (cue: SubtitleCue) => void;
   onOpenPinOov?: (cue: SubtitleCue) => void;
   onEditKuromojiCue: (cue: SubtitleCue, index: number) => void;
+  onSplitCue?: (cue: SubtitleCue, index: number) => void;
   onInsertAfter?: (cueId: string, index: number) => void;
   onDeleteCue: (cueId: string) => void;
   onAddNewCue: () => void;
@@ -164,6 +166,7 @@ export function CueStudioList({
   onInspectBunsetsu,
   onOpenPinOov,
   onEditKuromojiCue,
+  onSplitCue,
   onInsertAfter,
   onDeleteCue,
   onAddNewCue,
@@ -670,6 +673,22 @@ export function CueStudioList({
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Sửa câu</span>
+                      </button>
+                    )}
+
+                    {/* Tách phân đoạn (Split Segment) */}
+                    {onSplitCue && !isReadOnly && !isReviewed && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSplitCue(cue, cueSequenceNum);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 transition-colors cursor-pointer min-h-[36px]"
+                        title="Tách phân đoạn này thành 2 phân đoạn nhỏ hơn (Snap-to-token)"
+                      >
+                        <Scissors className="w-3.5 h-3.5" />
+                        <span>Tách câu</span>
                       </button>
                     )}
 

@@ -13,4 +13,5 @@ export * from "./transcript-speaker-modal";
 export * from "./cue-workflow-stepper";
 export * from "./curator-subtitle-display";
 export * from "./learning-unit-detail-modal";
+export * from "./split-segment-modal";
 export * from "../curator-video-status-badge";
