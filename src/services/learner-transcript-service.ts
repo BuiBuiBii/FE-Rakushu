@@ -138,9 +138,8 @@ export function buildLearnerTranscriptLines(rawItems?: any[]): LearnerTranscript
     // Ưu tiên dữ liệu nhân vật thực tế; nếu chưa được gán vai thì hiển thị "Chưa gán vai"
     const hasAssignedSpeaker =
       rawSpeaker?.name &&
-      !rawSpeaker.name.toLowerCase().startsWith("người nói") &&
-      !rawSpeaker.name.toLowerCase().startsWith("spk_") &&
-      rawSpeaker.name !== "Nhân vật";
+      rawSpeaker.name !== "Chưa gán vai" &&
+      !rawSpeaker.name.toLowerCase().startsWith("spk_");
 
     const spkName = hasAssignedSpeaker ? rawSpeaker.name : "Chưa gán vai";
     const spkJpName = hasAssignedSpeaker ? (rawSpeaker?.japaneseName || null) : null;

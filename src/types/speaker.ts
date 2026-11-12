@@ -49,3 +49,5 @@ export interface UpdateSpeakerRequestDto {
   description?: string | null;
   themeColor?: string | null;
 }
+
+export type { TranscriptSpeakerDto } from "./transcript-speaker";
