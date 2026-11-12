@@ -127,10 +127,10 @@ export function CategoryFilterBar({
           </div>
         </div>
 
-        {/* Nút Tải video (Cùng hàng thể loại, bên phải cùng) */}
+        {/* Nút Nhập video mới (Cùng hàng thể loại, bên phải cùng) */}
         {onImportClick && (
           <div className="shrink-0">
-            <ImportVideoButton onClick={onImportClick} label="Tải video" />
+            <ImportVideoButton onClick={onImportClick} label="Nhập video mới" />
           </div>
         )}
       </div>

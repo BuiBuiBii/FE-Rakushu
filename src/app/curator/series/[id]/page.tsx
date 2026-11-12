@@ -44,28 +44,54 @@ import { LearnerVideoItem } from "@/types/video-api";
 import { cn } from "@/lib/utils";
 
 function formatEpisodeDuration(duration?: string | number): string {
-  if (!duration) return "24m";
+  if (!duration) return "00:00";
   const str = String(duration).trim();
-  if (str.includes("m") || str.includes("s") || str.includes("phút")) return str;
-  const parts = str.split(":");
-  if (parts.length === 3) {
-    const h = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10);
-    if (h > 0) return `${h * 60 + m}m`;
-    return `${m}m`;
+
+  // Đã ở dạng chuỗi mốc thời gian "HH:mm:ss" hoặc "mm:ss"
+  if (str.includes(":")) {
+    const parts = str.split(":");
+    if (parts.length === 3) {
+      const h = parseInt(parts[0], 10) || 0;
+      const m = parseInt(parts[1], 10) || 0;
+      const s = parseInt(parts[2], 10) || 0;
+      if (h > 0) {
+        return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    if (parts.length === 2) {
+      const m = parseInt(parts[0], 10) || 0;
+      const s = parseInt(parts[1], 10) || 0;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
   }
-  if (parts.length === 2) {
-    const m = parseInt(parts[0], 10);
-    const s = parseInt(parts[1], 10);
-    if (m > 0) return `${m}m`;
-    return `${s}s`;
+
+  // Nếu ở dạng "3m", "3m 5s", "180s", "1h 20m"
+  if (str.includes("m") || str.includes("s") || str.includes("h") || str.includes("phút")) {
+    const hMatch = str.match(/(\d+)\s*h/i);
+    const mMatch = str.match(/(\d+)\s*(?:m|phút)/i);
+    const sMatch = str.match(/(\d+)\s*(?:s|giây)/i);
+    const h = hMatch ? parseInt(hMatch[1], 10) : 0;
+    const m = mMatch ? parseInt(mMatch[1], 10) : 0;
+    const s = sMatch ? parseInt(sMatch[1], 10) : 0;
+    if (h > 0) {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
+
+  // Nếu là số giây nguyên (VD: 185 -> 03:05)
   const num = Number(str);
   if (!isNaN(num) && num > 0) {
-    const m = Math.floor(num / 60);
-    if (m > 0) return `${m}m`;
-    return `${num}s`;
+    const h = Math.floor(num / 3600);
+    const m = Math.floor((num % 3600) / 60);
+    const s = Math.floor(num % 60);
+    if (h > 0) {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
+
   return str;
 }
 
@@ -525,16 +551,6 @@ export default function CuratorSeriesDetailPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => loadData(true)}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
-            title="Làm mới dữ liệu"
-          >
-            <RotateCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin text-[#5B8267]")} />
-            <span className="hidden sm:inline">Làm mới</span>
-          </button>
-          <button
-            type="button"
             onClick={handleOpenEditModal}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
           >
@@ -554,13 +570,13 @@ export default function CuratorSeriesDetailPage() {
 
       {/* ── 2. Series Hero Banner (Cinematic Netflix-Style) ── */}
       <div className="relative w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-800/80 bg-slate-950 min-h-[340px] sm:min-h-[400px] md:min-h-[450px] flex flex-col justify-end">
-        {/* Background image */}
+        {/* Background image: hiển thị sáng và rõ nét */}
         {bannerImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={bannerImage}
             alt={series.name}
-            className="absolute inset-0 w-full h-full object-cover object-center select-none"
+            className="absolute inset-0 w-full h-full object-cover object-center select-none brightness-105"
           />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-tr from-slate-950 via-slate-900 to-[#1b2b23] flex items-center justify-center">
@@ -568,10 +584,9 @@ export default function CuratorSeriesDetailPage() {
           </div>
         )}
 
-        {/* Ambient Overlay Gradients for optimal readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/50 to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+        {/* Ambient Overlay Gradients for optimal readability - làm mỏng để ảnh sáng rõ */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/20 to-transparent pointer-events-none" />
 
         {/* Top-right order badge */}
         <div className="absolute top-4 right-4 z-10">

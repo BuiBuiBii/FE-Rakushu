@@ -318,21 +318,21 @@ export function HeroFeaturedSection({
             </span>
           </div>
 
-          {/* Phụ đề transcript tiếng Nhật hiện lên ở dưới video */}
-          <div className="absolute inset-x-3 bottom-3 p-2.5 sm:p-3 rounded-xl bg-neutral-900/90 backdrop-blur-md border border-white/15 text-white shadow-xl z-10">
+          {/* Phụ đề transcript tiếng Nhật hiện lên ở dưới video (ôm gọn vừa khít theo nội dung văn bản) */}
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[90%] w-fit px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-black/75 backdrop-blur-md border border-white/15 text-white shadow-xl z-10 text-center">
             {isStopped ? (
               /* Trạng thái khi dừng sau 5 hoặc 10 phân đoạn */
               <div className="flex items-center justify-between gap-3 animate-in fade-in duration-300">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="text-xs sm:text-sm font-bold text-emerald-300">
+                  <span className="text-xs sm:text-sm font-bold text-emerald-300 whitespace-nowrap">
                     Đã xem xong
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleReplay}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition-all cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition-all cursor-pointer shadow-xs whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Phát lại</span>
@@ -340,8 +340,8 @@ export function HeroFeaturedSection({
               </div>
             ) : currentSubtitle ? (
               /* Hiển thị transcript segment hiện tại từ backend API */
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-end justify-center gap-x-1.5 gap-y-1 font-japanese furigana-line leading-relaxed text-center">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-end justify-center gap-x-1.5 gap-y-0.5 font-japanese furigana-line leading-snug text-center">
                   {currentSubtitle.tokens && currentSubtitle.tokens.length > 0 ? (
                     currentSubtitle.tokens.map((token, idx) => (
                       <span key={token.id || idx} className="inline-block">
@@ -367,15 +367,15 @@ export function HeroFeaturedSection({
                 </div>
 
                 {currentSubtitle.vietnamese && (
-                  <p className="text-[10px] sm:text-[11px] text-slate-300 font-normal text-center mt-1 truncate">
+                  <p className="text-[10px] sm:text-[11px] text-slate-300 font-normal text-center mt-0.5 truncate">
                     {currentSubtitle.vietnamese}
                   </p>
                 )}
               </div>
             ) : (
               /* Fallback subtitle nếu video chưa có transcript */
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-end justify-center gap-x-1.5 gap-y-1 font-japanese furigana-line leading-relaxed text-center">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-end justify-center gap-x-1.5 gap-y-0.5 font-japanese furigana-line leading-snug text-center">
                   {heroVideo.subtitles.map((token, idx) => (
                     <span key={idx} className="inline-block">
                       {token.reading ? (
@@ -409,7 +409,7 @@ export function HeroFeaturedSection({
                 </div>
 
                 {heroVideo.subtitleTranslation && (
-                  <p className="text-[10px] sm:text-[11px] text-slate-300 font-normal text-center mt-1 truncate">
+                  <p className="text-[10px] sm:text-[11px] text-slate-300 font-normal text-center mt-0.5 truncate">
                     {heroVideo.subtitleTranslation}
                   </p>
                 )}
@@ -420,13 +420,13 @@ export function HeroFeaturedSection({
 
         {/* Thông tin cốt lõi & Các nút hành động nằm dưới video */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-1">
-          <div className="space-y-1 max-w-md">
+          <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-center gap-2 mb-0.5">
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989]">
                 {heroVideo.japaneseTitle || heroVideo.tag}
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-[#2d3436] dark:text-white tracking-tight line-clamp-1" title={heroVideo.title}>
+            <h2 className="text-xl sm:text-2xl font-black text-[#2d3436] dark:text-white tracking-tight break-words" title={heroVideo.title}>
               {heroVideo.title}
             </h2>
 
@@ -460,7 +460,7 @@ export function HeroFeaturedSection({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#1c3f24] hover:bg-[#255230] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-4 h-4 fill-current shrink-0" />
-                <span>Tải video đầu tiên</span>
+                <span>Nhập video đầu tiên</span>
               </Link>
             )}
 
@@ -468,7 +468,7 @@ export function HeroFeaturedSection({
               href="/upload"
               className="w-full inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-bold transition-all active:scale-95 cursor-pointer whitespace-nowrap shadow-xs"
             >
-              <span>Tải video</span>
+              <span>Nhập video mới</span>
             </Link>
           </div>
         </div>

@@ -14,7 +14,7 @@ interface ImportVideoButtonProps {
 export function ImportVideoButton({
   className,
   onClick,
-  label = "Tải video",
+  label = "Nhập video mới",
 }: ImportVideoButtonProps) {
   const commonClasses = cn(
     "inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-full bg-[#1c3f24] hover:bg-[#255230] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#1c3f24]/20 transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer",
