@@ -1,4 +1,6 @@
 import { SavedSrsWord } from "@/types/srs";
+import { SavedItemScheduleDto } from "@/types/srs-api";
+import { estimateRetentionScore } from "@/lib/sm2-engine";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export type WordHistorySource = "quiz" | "flashcard" | "saved";
@@ -66,6 +68,139 @@ export function appendWordHistoryEvents(events: SrsWordHistoryEvent[]): void {
   }
 }
 
+function createOriginSavedEvent(word: SavedSrsWord): SrsWordHistoryEvent {
+  const lessonInfo = formatVideoLessonTitle(word.videoTitle);
+  const baseRetention = 20;
+  return {
+    id: `origin-${word.id}`,
+    wordId: word.id,
+    wordText: word.word,
+    source: "saved",
+    timestamp: word.savedDate || new Date().toISOString(),
+    actionLabel: "Lưu vào sổ tay từ Video bài học",
+    detailNote: `Trích xuất từ "${lessonInfo.displayTitle}" tại mốc ${word.timestamp || "00:00"} (Khởi tạo độ nhớ ban đầu ${baseRetention}%).`,
+    prevRetention: 0,
+    newRetention: baseRetention,
+    deltaRetention: baseRetention,
+    prevIntervalDays: 0,
+    newIntervalDays: 1,
+    isPositive: true,
+  };
+}
+
+function summarizeVariationEvents(allEvents: SrsWordHistoryEvent[]): {
+  events: SrsWordHistoryEvent[];
+  latestDelta: number;
+  latestSource: WordHistorySource | null;
+  latestReasonShort: string;
+} {
+  const latestReviewEvent = allEvents.find((e) => e.source === "quiz" || e.source === "flashcard");
+
+  if (latestReviewEvent) {
+    return {
+      events: allEvents,
+      latestDelta: latestReviewEvent.deltaRetention,
+      latestSource: latestReviewEvent.source,
+      latestReasonShort:
+        latestReviewEvent.source === "quiz"
+          ? latestReviewEvent.isPositive
+            ? "Đúng Quiz"
+            : "Sai Quiz"
+          : latestReviewEvent.isPositive
+          ? "Nhớ Flashcard"
+          : "Quên Flashcard",
+    };
+  }
+
+  return {
+    events: allEvents,
+    latestDelta: 0,
+    latestSource: "saved",
+    latestReasonShort: "Mới lưu",
+  };
+}
+
+/**
+ * Xây dựng dòng thời gian biến thiên THẬT từ Audit Log của Backend (GET /api/srs/schedules/{savedItemId})
+ */
+export function buildTimelineFromBackendSchedule(
+  word: SavedSrsWord,
+  schedule: SavedItemScheduleDto
+): {
+  events: SrsWordHistoryEvent[];
+  latestDelta: number;
+  latestSource: WordHistorySource | null;
+  latestReasonShort: string;
+} {
+  const originEvent = createOriginSavedEvent(word);
+  const rawHistory = Array.isArray(schedule.reviewHistory)
+    ? [...schedule.reviewHistory].sort(
+        (a, b) =>
+          a.reviewNumber - b.reviewNumber ||
+          new Date(a.reviewedAt).getTime() - new Date(b.reviewedAt).getTime()
+      )
+    : [];
+
+  let prevRetention = originEvent.newRetention;
+  let prevIntervalDays = 1;
+  const chronologicalEvents: SrsWordHistoryEvent[] = [];
+
+  for (const h of rawHistory) {
+    const source: WordHistorySource = h.quizAttemptId
+      ? "quiz"
+      : h.flashcardSessionId
+      ? "flashcard"
+      : "quiz";
+    const isPositive = h.quality >= 3;
+    const newRetention = estimateRetentionScore({
+      repetitions: h.repetitions,
+      easinessFactor: h.easinessFactor,
+      lapses: h.lapses,
+    });
+    const deltaRetention = newRetention - prevRetention;
+
+    let actionLabel = "";
+    if (source === "flashcard") {
+      actionLabel =
+        h.quality >= 5
+          ? `Đánh giá Dễ (Easy) trên Flashcard • Lần #${h.reviewNumber}`
+          : h.quality >= 3
+          ? `Đánh giá Khó (Hard) trên Flashcard • Lần #${h.reviewNumber}`
+          : `Đánh giá Quên (Forgot) trên Flashcard • Lần #${h.reviewNumber}`;
+    } else {
+      actionLabel = isPositive
+        ? `Làm đúng bài kiểm tra Quiz • Lần #${h.reviewNumber}`
+        : `Làm sai câu hỏi Quiz • Lần #${h.reviewNumber}`;
+    }
+
+    const detailNote = `Quality SM-2: ${h.quality}/5 • Độ nhớ ${prevRetention}% → ${newRetention}% • Chu kỳ: ${h.intervalDays} ngày • EF: ${h.easinessFactor.toFixed(2)} • Lapses: ${h.lapses}`;
+
+    chronologicalEvents.push({
+      id: `audit-${schedule.savedItemId}-${h.reviewNumber}-${h.reviewedAt}`,
+      wordId: word.id,
+      wordText: word.word,
+      source,
+      timestamp: h.reviewedAt,
+      actionLabel,
+      detailNote,
+      prevRetention,
+      newRetention,
+      deltaRetention,
+      prevIntervalDays,
+      newIntervalDays: h.intervalDays,
+      isPositive,
+      sessionId: h.quizAttemptId || h.flashcardSessionId || undefined,
+    });
+
+    prevRetention = newRetention;
+    prevIntervalDays = h.intervalDays;
+  }
+
+  // Sắp xếp mới nhất lên đầu danh sách lịch sử (đồ thị SVG phía UI sẽ reverse lại theo thứ tự thời gian)
+  const allEvents = [...chronologicalEvents.reverse(), originEvent];
+  return summarizeVariationEvents(allEvents);
+}
+
 /**
  * Tổng hợp danh sách lịch sử biến thiên hoàn chỉnh cho 1 từ vựng:
  * Kết hợp dữ liệu thực vừa làm (localStorage) + trạng thái SM-2 từ Backend + mốc lưu từ Video gốc
@@ -96,7 +231,6 @@ export function buildWordVariationTimeline(word: SavedSrsWord): {
   const intervalDays = word.sm2State?.intervalDays ?? 1;
   const currentRetention = word.sm2State?.retentionScore ?? 20;
   const hasLapsed = word.tags?.includes("Cần củng cố") || (word.sm2State?.easeFactor ?? 2.5) < 2.1;
-  const lessonInfo = formatVideoLessonTitle(word.videoTitle);
 
   const syntheticEvents: SrsWordHistoryEvent[] = [];
 
@@ -136,8 +270,8 @@ export function buildWordVariationTimeline(word: SavedSrsWord): {
             : `Vượt qua lượt ôn Đang học (${reps}/3)`,
         detailNote:
           reps >= 3
-            ? `Trả lời chính xác giúp độ nhớ tăng +${ currentRetention - prevRet }%, giãn chu kỳ ôn lên ${intervalDays} ngày.`
-            : `Ghi nhớ tốt giúp tăng +${ currentRetention - prevRet }% độ nhớ, tiến gần mốc thuộc vững (${reps}/3 lần đúng).`,
+            ? `Trả lời chính xác giúp độ nhớ tăng +${currentRetention - prevRet}%, giãn chu kỳ ôn lên ${intervalDays} ngày.`
+            : `Ghi nhớ tốt giúp tăng +${currentRetention - prevRet}% độ nhớ, tiến gần mốc thuộc vững (${reps}/3 lần đúng).`,
         prevRetention: prevRet,
         newRetention: currentRetention,
         deltaRetention: currentRetention - prevRet,
@@ -148,47 +282,7 @@ export function buildWordVariationTimeline(word: SavedSrsWord): {
     }
   }
 
-  // Mốc gốc: Lưu từ vựng từ Video bài học
-  const baseRetention = 20;
-  const originEvent: SrsWordHistoryEvent = {
-    id: `origin-${word.id}`,
-    wordId: word.id,
-    wordText: word.word,
-    source: "saved",
-    timestamp: word.savedDate || new Date().toISOString(),
-    actionLabel: "Lưu vào sổ tay từ Video bài học",
-    detailNote: `Trích xuất từ "${lessonInfo.displayTitle}" tại mốc ${word.timestamp || "00:00"} (Khởi tạo độ nhớ ban đầu ${baseRetention}%).`,
-    prevRetention: 0,
-    newRetention: baseRetention,
-    deltaRetention: baseRetention,
-    prevIntervalDays: 0,
-    newIntervalDays: 1,
-    isPositive: true,
-  };
-
+  const originEvent = createOriginSavedEvent(word);
   const allEvents = [...uniqueRecorded, ...syntheticEvents, originEvent];
-  const latestReviewEvent = allEvents.find((e) => e.source === "quiz" || e.source === "flashcard");
-
-  if (latestReviewEvent) {
-    return {
-      events: allEvents,
-      latestDelta: latestReviewEvent.deltaRetention,
-      latestSource: latestReviewEvent.source,
-      latestReasonShort:
-        latestReviewEvent.source === "quiz"
-          ? latestReviewEvent.isPositive
-            ? "Đúng Quiz"
-            : "Sai Quiz"
-          : latestReviewEvent.isPositive
-          ? "Nhớ Flashcard"
-          : "Quên Flashcard",
-    };
-  }
-
-  return {
-    events: allEvents,
-    latestDelta: 0,
-    latestSource: "saved",
-    latestReasonShort: "Mới lưu",
-  };
+  return summarizeVariationEvents(allEvents);
 }

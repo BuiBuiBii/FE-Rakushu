@@ -29,13 +29,22 @@ import {
 import { cn } from "@/lib/utils";
 import toast, { Toaster } from "react-hot-toast";
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
+import { SavedItemScheduleDto } from "@/types/srs-api";
 import { srsApi } from "@/api/srs.api";
 import { mapSrsCardToSavedWord } from "@/lib/srs-mapper";
 import {
+  savePendingFlashcardLaunch,
+  savePendingQuizLaunch,
+} from "@/lib/srs-launch";
+import {
   buildWordVariationTimeline,
+  buildTimelineFromBackendSchedule,
   SrsWordHistoryEvent,
 } from "@/lib/srs-word-history";
-import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
+import {
+  formatVideoLessonTitle,
+  batchGetVideoThumbnails,
+} from "@/services/video-thumbnail-service";
 import { MOCK_SAVED_SRS_WORDS } from "@/services/srs-data";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 
@@ -69,6 +78,7 @@ export default function SrsWordDetailPage() {
   const wordId = decodeURIComponent(rawId);
 
   const [word, setWord] = useState<SavedSrsWord | null>(null);
+  const [scheduleData, setScheduleData] = useState<SavedItemScheduleDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
@@ -82,25 +92,94 @@ export default function SrsWordDetailPage() {
     async function loadWord() {
       setIsLoading(true);
       setError(null);
+      setScheduleData(null);
+
+      const applyLoadedItem = (
+        dto: Parameters<typeof mapSrsCardToSavedWord>[0],
+        schedule: SavedItemScheduleDto | null
+      ) => {
+        const latestReviewAt =
+          schedule?.reviewHistory && schedule.reviewHistory.length > 0
+            ? [...schedule.reviewHistory].sort(
+                (a, b) =>
+                  new Date(b.reviewedAt).getTime() - new Date(a.reviewedAt).getTime()
+              )[0].reviewedAt
+            : undefined;
+
+        const mergedDto = schedule
+          ? {
+              ...dto,
+              dueAt: schedule.dueAt ?? dto.dueAt,
+              intervalDays: schedule.currentIntervalDays,
+              easinessFactor: schedule.currentEasinessFactor,
+              repetitions: schedule.currentRepetitions,
+              lapses: schedule.currentLapses,
+              ...(latestReviewAt ? { lastReviewedAt: latestReviewAt } : {}),
+            }
+          : dto;
+
+        const mapped = mapSrsCardToSavedWord(mergedDto);
+        setScheduleData(schedule);
+        setWord(mapped);
+        setIsLoading(false);
+
+        const videoIds = Array.from(
+          new Set(
+            [mapped.videoId, ...(mapped.videoClips?.map((c) => c.videoId) || [])].filter(
+              (id): id is string =>
+                typeof id === "string" &&
+                id.length > 0 &&
+                id !== "default-video" &&
+                !id.startsWith("mock-")
+            )
+          )
+        );
+        if (videoIds.length > 0) {
+          batchGetVideoThumbnails(videoIds).then((thumbMap) => {
+            if (isCancelled) return;
+            setWord((prev) => {
+              if (!prev) return prev;
+              const updatedClips = prev.videoClips?.map((c) => ({
+                ...c,
+                videoThumbnail:
+                  (c.videoId && thumbMap[c.videoId]) ||
+                  thumbMap[prev.videoId] ||
+                  c.videoThumbnail,
+              }));
+              return {
+                ...prev,
+                videoThumbnail: thumbMap[prev.videoId] || prev.videoThumbnail,
+                videoClips: updatedClips || prev.videoClips,
+              };
+            });
+          });
+        }
+      };
+
       try {
-        // 1. Thử gọi API chi tiết
-        const itemDto = await srsApi.getItemById(wordId).catch(() => null);
+        // 1. Gọi song song Chi tiết từ vựng + Lịch SM-2 & Audit Log (GET /api/srs/saved-items/{id} & /api/srs/schedules/{id})
+        const [itemDto, scheduleDto] = await Promise.all([
+          srsApi.getSavedItemById(wordId).catch(() => null),
+          srsApi.getSavedItemSchedule(wordId).catch(() => null),
+        ]);
         if (!isCancelled && itemDto) {
-          const mapped = mapSrsCardToSavedWord(itemDto);
-          setWord(mapped);
-          setIsLoading(false);
+          applyLoadedItem(itemDto, scheduleDto);
           return;
         }
 
-        // 2. Fallback: Tìm trong danh sách items từ API
-        const allItems = await srsApi.getItems().catch(() => []);
+        // 2. Fallback: Tìm trong danh sách saved-items từ API (nếu URL truyền expression) rồi nạp detail + schedule
+        const allItems = await srsApi.getSavedItems().catch(() => []);
         const matchedApi = allItems.find(
           (it) => it.id === wordId || it.expression === wordId
         );
         if (!isCancelled && matchedApi) {
-          const mapped = mapSrsCardToSavedWord(matchedApi);
-          setWord(mapped);
-          setIsLoading(false);
+          const [detailDto, matchedSchedule] = await Promise.all([
+            srsApi.getSavedItemById(matchedApi.id).catch(() => null),
+            srsApi.getSavedItemSchedule(matchedApi.id).catch(() => null),
+          ]);
+          if (!isCancelled) {
+            applyLoadedItem(detailDto || matchedApi, matchedSchedule);
+          }
           return;
         }
 
@@ -139,7 +218,7 @@ export default function SrsWordDetailPage() {
     };
   }, [wordId]);
 
-  // Xây dựng dòng thời gian biến thiên của từ vựng
+  // Xây dựng dòng thời gian biến thiên của từ vựng (ưu tiên Audit Log thật từ GET /api/srs/schedules/{id})
   const variation = useMemo(() => {
     if (!word) {
       return {
@@ -149,8 +228,11 @@ export default function SrsWordDetailPage() {
         latestReasonShort: "",
       };
     }
+    if (scheduleData) {
+      return buildTimelineFromBackendSchedule(word, scheduleData);
+    }
     return buildWordVariationTimeline(word);
-  }, [word]);
+  }, [word, scheduleData]);
 
   // Danh sách các video ngữ cảnh bài học của từ vựng
   const availableClips: VideoContextClip[] = useMemo(() => {
@@ -234,24 +316,51 @@ export default function SrsWordDetailPage() {
 
   const handlePracticeFlashcard = useCallback(() => {
     if (!word) return;
-    if (typeof window !== "undefined") {
-      try {
-        const isDue =
-          word.isDue ||
-          word.dueStatus === "due_today" ||
-          word.dueStatus === "overdue";
-        sessionStorage.setItem(
-          "srs_current_quiz_due_ids",
-          JSON.stringify(isDue ? [word.id] : [])
-        );
-      } catch {}
-    }
-    router.push(`/srs/flashcards?words=${word.id}`);
+    const isDue =
+      word.isDue ||
+      word.dueStatus === "due_today" ||
+      word.dueStatus === "overdue";
+    savePendingFlashcardLaunch({
+      itemIds: [word.id],
+      dueWordIds: isDue ? [word.id] : [],
+    });
+    router.push("/srs/flashcards");
   }, [word, router]);
 
-  const handlePracticeQuiz = useCallback(() => {
+  const handlePracticeQuiz = useCallback(async () => {
     if (!word) return;
-    router.push(`/srs/quiz?words=${word.id}`);
+    try {
+      const activeList = await srsApi.getSavedItems({ isActive: true });
+      const activeMapped = activeList.map((card) => mapSrsCardToSavedWord(card));
+      const companions = activeMapped
+        .filter((w) => w.id !== word.id)
+        .slice(0, 2);
+      const quizWords = [word, ...companions];
+      const uniqueIds = Array.from(new Set(quizWords.map((w) => w.id)));
+
+      if (uniqueIds.length < 2) {
+        toast.error("Cần có tối thiểu 2 từ vựng đang kích hoạt trong sổ tay để tạo đề Quiz trắc nghiệm!");
+        return;
+      }
+
+      const dueWordIds = quizWords
+        .filter(
+          (w) =>
+            w.isDue ||
+            w.dueStatus === "due_today" ||
+            w.dueStatus === "overdue"
+        )
+        .map((w) => w.id);
+
+      savePendingQuizLaunch({
+        itemIds: uniqueIds,
+        dueWordIds,
+        mode: "exam",
+      });
+      router.push("/srs/quiz");
+    } catch {
+      toast.error("Không thể khởi tạo bài kiểm tra Quiz. Vui lòng thử lại!");
+    }
   }, [word, router]);
 
   // Loading skeleton state

@@ -17,6 +17,7 @@ import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
+import { Toaster } from "react-hot-toast";
 import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
 import { videoApi, speakerApi } from "@/api";
@@ -45,6 +46,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [savedItemsSyncKey, setSavedItemsSyncKey] = useState<number>(0);
   const [viewingLearningUnit, setViewingLearningUnit] = useState<{
     segmentId: string;
     learningUnitId: string;
@@ -466,13 +468,14 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
       const unitsList = activeSubtitles.flatMap((sub) =>
         (sub.tokens || [])
-          .filter((tok) => tok.learningUnitId || tok.jlptLevel || tok.isCore)
+          .filter((tok) => tok.meaningId || tok.jlpt || tok.meaning)
           .map((tok) => ({
-            id: tok.id || `${tok.surface}-${sub.timeInSeconds}`,
-            expression: tok.surface,
-            reading: tok.reading,
-            meaningVi: tok.meaning || tok.vietnamese || sub.vietnamese,
-            jlptLevel: tok.jlptLevel || "N3",
+            id: tok.id || `${tok.kanji}-${sub.timeInSeconds}`,
+            expression: tok.kanji,
+            reading: tok.furigana,
+            meaningVi: tok.meaning || sub.vietnamese,
+            jlptLevel: tok.jlpt || "N3",
+            pos: tok.partOfSpeech,
             startTime: sub.timeInSeconds,
             endTime: sub.timeInSeconds + (sub.durationInSeconds || 4),
             cueText: sub.japanese,
@@ -484,7 +487,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
         videoTitle: realVideo.title,
         japaneseTitle: realVideo.series?.japaneseName,
         thumbnail:
-          realVideo.thumbnail ||
+          video.thumbnail ||
           "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop",
         duration: duration || totalDurationSeconds || 600,
         seriesTitle: realVideo.series?.name,
@@ -496,7 +499,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
       playbackSegmentStartRef.current = end;
     }
-  }, [realVideo, activeSubtitles, params.videoId, duration, totalDurationSeconds]);
+  }, [realVideo, video.thumbnail, activeSubtitles, params.videoId, duration, totalDurationSeconds]);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -862,6 +865,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             onViewLearningUnitDetail={(segmentId, learningUnitId) => {
               setViewingLearningUnit({ segmentId, learningUnitId });
             }}
+            savedItemsSyncKey={savedItemsSyncKey}
             className={cn(isCinematic ? "hidden" : "lg:col-span-4")}
           />
         </div>
@@ -885,6 +889,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           videoId={params.videoId}
           segmentId={viewingLearningUnit.segmentId}
           learningUnitId={viewingLearningUnit.learningUnitId}
+          onSavedStateChange={() => setSavedItemsSyncKey((prev) => prev + 1)}
           timestampStr={(() => {
             const matchedSub = transcriptSubtitles.find((s) => s.id === viewingLearningUnit.segmentId);
             const timeSec = matchedSub?.timeInSeconds ?? currentTime;
@@ -895,6 +900,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           })()}
         />
       )}
+
+      <Toaster position="top-center" />
     </div>
   );
 }

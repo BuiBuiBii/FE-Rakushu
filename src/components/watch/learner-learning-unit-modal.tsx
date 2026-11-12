@@ -11,8 +11,12 @@ import {
   AlertCircle,
   Sparkles,
   Flag,
+  Loader2,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { learningUnitApi } from "@/api/learning-unit.api";
+import { srsApi } from "@/api/srs.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { LearningUnitDto } from "@/types/learning-unit";
 import { LearnerReportModal } from "./learner-report-modal";
 import { cn } from "@/lib/utils";
@@ -24,6 +28,7 @@ export interface LearnerLearningUnitModalProps {
   segmentId: string;
   learningUnitId: string;
   timestampStr?: string;
+  onSavedStateChange?: () => void;
 }
 
 export function LearnerLearningUnitModal({
@@ -33,11 +38,14 @@ export function LearnerLearningUnitModal({
   segmentId,
   learningUnitId,
   timestampStr,
+  onSavedStateChange,
 }: LearnerLearningUnitModalProps) {
   const [data, setData] = useState<LearningUnitDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isSavedFlashcard, setIsSavedFlashcard] = useState<boolean>(false);
+  const [savedItemId, setSavedItemId] = useState<string | null>(null);
+  const [isSavingFlashcard, setIsSavingFlashcard] = useState<boolean>(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
   const [isReportOpen, setIsReportOpen] = useState<boolean>(false);
 
@@ -62,6 +70,8 @@ export function LearnerLearningUnitModal({
     setIsLoading(true);
     setError(null);
     setData(null);
+    setIsSavedFlashcard(false);
+    setSavedItemId(null);
 
     learningUnitApi
       .getLearningUnitById(videoId, segmentId, learningUnitId)
@@ -86,6 +96,166 @@ export function LearnerLearningUnitModal({
       isMounted = false;
     };
   }, [isOpen, videoId, segmentId, learningUnitId]);
+
+  // Đồng bộ trạng thái đã lưu trong Sổ tay SRS khi mở modal
+  useEffect(() => {
+    if (!isOpen || !data) return;
+    let isMounted = true;
+    const meaningId = data.knowledgeMeaning?.id;
+    const exprVal = data.knowledgeUnit?.expression;
+
+    srsApi
+      .getSavedItems()
+      .then((items) => {
+        if (!isMounted) return;
+        const matched = items.find(
+          (item) =>
+            (meaningId &&
+              (item.meaningId === meaningId ||
+                item.knowledgeMeaningId === meaningId)) ||
+            (learningUnitId && item.learningUnitId === learningUnitId) ||
+            (exprVal && item.expression === exprVal)
+        );
+        if (matched) {
+          setIsSavedFlashcard(true);
+          setSavedItemId(matched.id);
+        } else {
+          setIsSavedFlashcard(false);
+          setSavedItemId(null);
+        }
+      })
+      .catch(() => {
+        // Không làm gián đoạn hiển thị modal nếu người học chưa đăng nhập hoặc offline
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, data, learningUnitId]);
+
+  const handleToggleSaveFlashcard = useCallback(async () => {
+    if (!data || isSavingFlashcard) return;
+    const meaningId = data.knowledgeMeaning?.id;
+    const exprVal = data.knowledgeUnit?.expression || "Đơn vị học tập";
+
+    if (!meaningId) {
+      toast.error("Đơn vị học tập này chưa có thông tin nghĩa để lưu vào Sổ tay.");
+      return;
+    }
+
+    setIsSavingFlashcard(true);
+    try {
+      if (!isSavedFlashcard) {
+        try {
+          const createdId = await srsApi.saveSavedItem({ meaningId });
+          let resolvedId = createdId;
+          if (!resolvedId) {
+            const items = await srsApi.getSavedItems().catch(() => []);
+            const matched = items.find(
+              (item) =>
+                item.meaningId === meaningId ||
+                item.knowledgeMeaningId === meaningId ||
+                (learningUnitId && item.learningUnitId === learningUnitId)
+            );
+            resolvedId = matched?.id || "";
+          }
+          setIsSavedFlashcard(true);
+          if (resolvedId) setSavedItemId(resolvedId);
+          toast.success(`Đã lưu "${exprVal}" vào Sổ tay ôn tập SRS!`, {
+            id: `modal-srs-${meaningId}`,
+            duration: 3000,
+            icon: "✨",
+          });
+          onSavedStateChange?.();
+        } catch (err: any) {
+          const errCode =
+            err?.response?.data?.errorCode || err?.response?.data?.code;
+          const status = err?.response?.status;
+          const msgLower = String(
+            err?.response?.data?.message || err?.response?.data?.detail || ""
+          ).toLowerCase();
+
+          if (
+            status === 409 ||
+            errCode === "SAVED_ITEM.DUPLICATE_MEANING" ||
+            errCode === "SAVED_ITEM.ALREADY_EXISTS" ||
+            msgLower.includes("duplicate") ||
+            msgLower.includes("already exists")
+          ) {
+            setIsSavedFlashcard(true);
+            const items = await srsApi.getSavedItems().catch(() => []);
+            const matched = items.find(
+              (item) =>
+                item.meaningId === meaningId ||
+                item.knowledgeMeaningId === meaningId ||
+                (learningUnitId && item.learningUnitId === learningUnitId)
+            );
+            if (matched?.id) setSavedItemId(matched.id);
+            toast("Từ vựng này đã có trong Sổ tay ôn tập của bạn rồi!", {
+              id: `modal-srs-${meaningId}`,
+              duration: 3000,
+              icon: "ℹ️",
+            });
+            onSavedStateChange?.();
+          } else {
+            toast.error(
+              getApiErrorMessage(
+                err,
+                "Không thể lưu từ vựng vào Sổ tay. Vui lòng thử lại!"
+              )
+            );
+          }
+        }
+      } else {
+        let targetId = savedItemId;
+        if (!targetId) {
+          const items = await srsApi.getSavedItems().catch(() => []);
+          const matched = items.find(
+            (item) =>
+              item.meaningId === meaningId ||
+              item.knowledgeMeaningId === meaningId ||
+              (learningUnitId && item.learningUnitId === learningUnitId) ||
+              (exprVal && item.expression === exprVal)
+          );
+          targetId = matched?.id || null;
+        }
+
+        if (targetId) {
+          try {
+            await srsApi.deleteSavedItem(targetId);
+          } catch (err: any) {
+            if (err?.response?.status !== 404) {
+              toast.error(
+                getApiErrorMessage(
+                  err,
+                  "Không thể gỡ từ vựng khỏi Sổ tay. Vui lòng thử lại!"
+                )
+              );
+              return;
+            }
+          }
+        }
+
+        setIsSavedFlashcard(false);
+        setSavedItemId(null);
+        toast(`Đã gỡ "${exprVal}" khỏi Sổ tay SRS`, {
+          id: `modal-srs-${meaningId}`,
+          duration: 2500,
+          icon: "🗑️",
+        });
+        onSavedStateChange?.();
+      }
+    } finally {
+      setIsSavingFlashcard(false);
+    }
+  }, [
+    data,
+    isSavingFlashcard,
+    isSavedFlashcard,
+    savedItemId,
+    learningUnitId,
+    onSavedStateChange,
+  ]);
 
   // Phát âm tiếng Nhật (Web Speech API)
   const handleSpeak = useCallback((text: string) => {
@@ -301,15 +471,21 @@ export function LearnerLearningUnitModal({
 
                 <button
                   type="button"
-                  onClick={() => setIsSavedFlashcard((prev) => !prev)}
+                  onClick={handleToggleSaveFlashcard}
+                  disabled={isSavingFlashcard}
                   className={cn(
-                    "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer",
+                    "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed",
                     isSavedFlashcard
                       ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                       : "bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#476852] dark:text-emerald-300 border-[#5B8267]/30"
                   )}
                 >
-                  {isSavedFlashcard ? (
+                  {isSavingFlashcard ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{isSavedFlashcard ? "Đang gỡ..." : "Đang lưu..."}</span>
+                    </>
+                  ) : isSavedFlashcard ? (
                     <>
                       <Check className="w-4 h-4" />
                       <span>Đã lưu vào Sổ tay</span>

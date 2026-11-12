@@ -214,7 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Banner nhắc nhở hoàn tất tạo hồ sơ (khi mất mạng hoặc gián đoạn trước đó)
   const renderIncompleteProfileBanner = () => {
-    if (!hasIncompleteProfile || isBannerDismissed || pathname.startsWith("/create-profile") || pathname.startsWith("/srs/quiz")) return null;
+    if (!hasIncompleteProfile || isBannerDismissed || pathname.startsWith("/create-profile") || pathname.startsWith("/srs/quiz") || pathname.startsWith("/srs/flashcards")) return null;
     return (
       <div className="bg-gradient-to-r from-amber-500 via-[#E8A33D] to-[#5B8267] text-white px-4 md:pl-24 py-2.5 shadow-md flex items-center justify-between gap-3 text-xs shrink-0 z-40 animate-in fade-in slide-in-from-top-2 duration-300">
         <div className="flex items-center gap-2 min-w-0">
@@ -263,13 +263,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // 5. Flashcards Studio: Cần Sidebar + Khung tràn viền cho 2-column immersion studio (độc lập cuộn bên phải)
+  // 5. Flashcards Studio: Focus Mode — ẩn Sidebar trái để tránh thoát nhầm phiên SRS
   if (pathname.startsWith("/srs/flashcards")) {
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-        {renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-slate-100/70 dark:bg-slate-950">
-          <Sidebar />
           <main className="flex-1 min-w-0 h-full overflow-hidden p-0 bg-slate-100/70 dark:bg-slate-950">
             {children}
           </main>
@@ -280,13 +278,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // 6. Trang Upload video (Studio layout): Cần Sidebar + Khung Full màn hình tràn viền nền sáng #f8fafc, không chừa khoảng trắng
-  // 5b. Trang Ôn tập Quiz: Tận dụng bề ngang, giảm padding
+  // 5b. Trang Ôn tập Quiz: Focus Mode — ẩn Sidebar khi làm bài thật (giữ Sidebar ở /srs/quiz/demo)
   if (pathname.startsWith("/srs/quiz")) {
+    const isQuizDemo = pathname.startsWith("/srs/quiz/demo");
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-        {renderIncompleteProfileBanner()}
+        {isQuizDemo && renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
-          <Sidebar />
+          {isQuizDemo && <Sidebar />}
           <main className="flex-1 min-w-0 h-full overflow-y-auto px-2 sm:px-3 lg:px-4 py-2 bg-[#f8fafc] dark:bg-slate-950">
             <div className="w-full h-full flex flex-col min-h-0">
               {children}

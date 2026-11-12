@@ -76,11 +76,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   // Bài thi Quiz (QUIZ_ATTEMPT)
   "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS": "Bạn đang có một bài thi đang dở dang chưa hoàn tất. Vui lòng tiếp tục làm bài hoặc hủy bài thi cũ trước khi tạo bài mới.",
   "QUIZ_ATTEMPT.EXPIRED": "Thời gian làm bài thi (60 phút) đã hết hạn. Bài thi đã tự động đóng và điểm số SM-2 của bạn được bảo toàn nguyên vẹn.",
-  "QUIZ_ATTEMPT.NO_MISTAKES": "Chúc mừng! Bạn đã trả lời chính xác 100%, không có câu sai nào để thi lại.",
   "QUIZ_ATTEMPT.NOT_FOUND": "Không tìm thấy bài thi với mã đã cung cấp.",
   "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED": "Bài thi trước chưa được nộp hoàn thành, không thể xem kết quả hoặc thi lại.",
-  "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY": "Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại.",
-  "QUIZ_ATTEMPT.INVALID_RETRY_MODE": "Chế độ thi lại không hợp lệ (chỉ hỗ trợ All hoặc MistakesOnly).",
   "QUIZ_ATTEMPT.ALREADY_SUBMITTED": "Bài thi này đã được nộp chấm điểm trước đó.",
   "QUIZ_ATTEMPT.ALREADY_CANCELLED": "Bài thi này đã được hủy trước đó.",
   "QUIZ_ATTEMPT.EMPTY_ITEMS": "Vui lòng chọn ít nhất một từ vựng để bắt đầu bài kiểm tra.",

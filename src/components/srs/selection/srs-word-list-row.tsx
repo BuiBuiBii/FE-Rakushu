@@ -29,11 +29,8 @@ interface SrsWordListRowProps {
   isSelected: boolean;
   onToggleSelect: (id: string) => void;
   onPreviewVideo?: (word: SavedSrsWord) => void;
-  onSuspend?: (word: SavedSrsWord) => void;
-  onResume?: (word: SavedSrsWord) => void;
   onPracticeFlashcard?: (word: SavedSrsWord) => void;
   onPracticeQuiz?: (word: SavedSrsWord) => void;
-  isArchived?: boolean;
   index: number;
 }
 

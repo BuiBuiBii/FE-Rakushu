@@ -44,6 +44,7 @@ interface ContextualPanelProps {
     segmentId: string,
     learningUnitId: string
   ) => void;
+  savedItemsSyncKey?: number;
   className?: string;
 }
 
@@ -57,6 +58,7 @@ export function ContextualPanel({
   onTabChange,
   onSelectToken,
   onViewLearningUnitDetail,
+  savedItemsSyncKey,
   className,
 }: ContextualPanelProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<WatchTabType>("notes");
@@ -80,11 +82,15 @@ export function ContextualPanel({
     let isMounted = true;
     const fetchSavedItems = async () => {
       try {
-        const items = await srsApi.getItems("All");
+        const items = await srsApi.getSavedItems();
         if (!isMounted) return;
         const savedIds = new Set<string>();
         const map = new Map<string, string>();
         items.forEach((item) => {
+          if (item.meaningId) {
+            savedIds.add(item.meaningId);
+            map.set(item.meaningId, item.id);
+          }
           if (item.knowledgeMeaningId) {
             savedIds.add(item.knowledgeMeaningId);
             map.set(item.knowledgeMeaningId, item.id);
@@ -98,16 +104,8 @@ export function ContextualPanel({
             map.set(item.expression, item.id);
           }
         });
-        setSavedTokenIds((prev) => {
-          const next = new Set(prev);
-          savedIds.forEach((id) => next.add(id));
-          return next;
-        });
-        setSavedItemMap((prev) => {
-          const next = new Map(prev);
-          map.forEach((val, key) => next.set(key, val));
-          return next;
-        });
+        setSavedTokenIds(savedIds);
+        setSavedItemMap(map);
       } catch (err) {
         // Không gián đoạn nếu học viên chưa đăng nhập hoặc offline
       }
@@ -116,7 +114,7 @@ export function ContextualPanel({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [savedItemsSyncKey]);
 
   // Trạng thái bộ lọc nhân vật (Filter Character Speaker giống Curator)
   const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string>("all");
@@ -285,17 +283,17 @@ export function ContextualPanel({
       });
 
       try {
-        // Gọi API chuẩn mới: POST /api/srs/items ({ meaningId }) — đã decouple khỏi video
-        if (meaningId && !meaningId.startsWith("tok-")) {
-          const savedItem = await srsApi.saveItem({
+        // Gọi API chuẩn SRS 2.0: POST /api/srs/saved-items ({ meaningId }) -> trả về savedItemId (UUID)
+        if (meaningId && !meaningId.startsWith("tok-") && !meaningId.startsWith("lu-")) {
+          const savedItemId = await srsApi.saveSavedItem({
             meaningId: meaningId,
           });
-          if (savedItem?.id) {
+          if (savedItemId) {
             setSavedItemMap((prev) => {
               const next = new Map(prev);
-              next.set(targetId, savedItem.id);
-              next.set(meaningId, savedItem.id);
-              next.set(currentToken.kanji, savedItem.id);
+              next.set(targetId, savedItemId);
+              next.set(meaningId, savedItemId);
+              next.set(currentToken.kanji, savedItemId);
               return next;
             });
           }
@@ -343,7 +341,7 @@ export function ContextualPanel({
       }
     } else {
       setIsSavingToken(true);
-      // Gỡ bỏ từ vựng
+      // Optimistic update: gỡ bỏ từ vựng trên UI
       setSavedTokenIds((prev) => {
         const next = new Set(prev);
         next.delete(targetId);
@@ -352,10 +350,15 @@ export function ContextualPanel({
         return next;
       });
 
-      const srsItemId = savedItemMap.get(targetId) || savedItemMap.get(meaningId) || savedItemMap.get(currentToken.kanji);
-      if (srsItemId && !srsItemId.startsWith("tok-")) {
+      const srsItemId =
+        savedItemMap.get(targetId) ||
+        savedItemMap.get(meaningId) ||
+        savedItemMap.get(currentToken.kanji);
+      let deleteSucceeded = true;
+
+      if (srsItemId && !srsItemId.startsWith("tok-") && !srsItemId.startsWith("lu-")) {
         try {
-          await srsApi.deleteItem(srsItemId);
+          await srsApi.deleteSavedItem(srsItemId);
           setSavedItemMap((prev) => {
             const next = new Map(prev);
             next.delete(targetId);
@@ -363,15 +366,40 @@ export function ContextualPanel({
             next.delete(currentToken.kanji);
             return next;
           });
-        } catch (err) {
-          console.warn("Xóa từ khỏi Sổ tay qua Backend thất bại:", err);
+        } catch (err: any) {
+          if (err?.response?.status === 404) {
+            // Đã bị xóa trước đó ở phía Backend -> vẫn xóa map cục bộ
+            setSavedItemMap((prev) => {
+              const next = new Map(prev);
+              next.delete(targetId);
+              next.delete(meaningId);
+              next.delete(currentToken.kanji);
+              return next;
+            });
+          } else {
+            deleteSucceeded = false;
+            // Rollback optimistic state nếu lỗi mạng / server
+            setSavedTokenIds((prev) => {
+              const next = new Set(prev);
+              next.add(targetId);
+              if (meaningId) next.add(meaningId);
+              next.add(currentToken.kanji);
+              return next;
+            });
+            console.error("Xóa từ khỏi Sổ tay qua Backend thất bại:", err);
+            toast.error(
+              getApiErrorMessage(err, "Không thể gỡ từ vựng khỏi Sổ tay. Vui lòng thử lại!")
+            );
+          }
         }
       }
 
-      toast(`Đã gỡ "${currentToken.kanji}" khỏi Sổ tay SRS`, {
-        id: `srs-save-${targetId}`,
-        duration: 2500,
-      });
+      if (deleteSucceeded) {
+        toast(`Đã gỡ "${currentToken.kanji}" khỏi Sổ tay SRS`, {
+          id: `srs-save-${targetId}`,
+          duration: 2500,
+        });
+      }
       setIsSavingToken(false);
     }
   };

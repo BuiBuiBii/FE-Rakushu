@@ -25,7 +25,6 @@ import {
   ArrowUpNarrowWide,
   ArrowUpRight,
   Activity,
-  Ban,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
@@ -124,20 +123,11 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
   let statusBadge = (
     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap shrink-0">
       <Clock className="w-2.5 h-2.5 text-indigo-500" />
-      <span>{reps === 0 && !hasLapsed ? "Từ mới" : `Đang học (${reps}/3)`}</span>
+      <span>{word.dueText || "Đang học"}</span>
     </span>
   );
 
-  if (word.status === "Suspended") {
-    borderTheme =
-      "border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/60 opacity-80";
-    statusBadge = (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-slate-700 whitespace-nowrap shrink-0">
-        <Ban className="w-2.5 h-2.5 text-slate-400" />
-        <span>Tạm hoãn</span>
-      </span>
-    );
-  } else if (word.dueStatus === "overdue" || hasLapsed) {
+  if (word.dueStatus === "overdue" || hasLapsed) {
     borderTheme =
       "border-rose-300 dark:border-rose-800/80 bg-rose-50/20 dark:bg-rose-950/10";
     statusBadge = (
@@ -155,13 +145,13 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
         <span>Cần ôn</span>
       </span>
     );
-  } else if (word.dueStatus === "solidified" || reps >= 3 || word.status === "Review") {
+  } else if (word.dueStatus === "solidified" || reps >= 3) {
     borderTheme =
       "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/10";
     statusBadge = (
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap shrink-0">
         <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
-        <span>Ôn tập ({intervalDays}d)</span>
+        <span>{word.dueText || `Ôn tập (${intervalDays}d)`}</span>
       </span>
     );
   }

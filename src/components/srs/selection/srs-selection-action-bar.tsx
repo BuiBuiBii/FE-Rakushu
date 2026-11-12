@@ -3,6 +3,10 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, BrainCircuit, ArrowRight, Layers, CheckCircle2 } from "lucide-react";
+import {
+  savePendingFlashcardLaunch,
+  savePendingQuizLaunch,
+} from "@/lib/srs-launch";
 
 interface SrsSelectionActionBarProps {
   selectedWordIds: string[];
@@ -19,14 +23,14 @@ export const SrsSelectionActionBar: React.FC<SrsSelectionActionBarProps> = ({
 
   const handleLaunchFlashcards = () => {
     if (!isReady) return;
-    const query = selectedWordIds.join(",");
-    router.push(`/srs/flashcards?words=${query}`);
+    savePendingFlashcardLaunch({ itemIds: selectedWordIds });
+    router.push("/srs/flashcards");
   };
 
   const handleLaunchQuiz = () => {
     if (!isReady) return;
-    const query = selectedWordIds.join(",");
-    router.push(`/srs/quiz?words=${query}`);
+    savePendingQuizLaunch({ itemIds: selectedWordIds, mode: "exam" });
+    router.push("/srs/quiz");
   };
 
   return (

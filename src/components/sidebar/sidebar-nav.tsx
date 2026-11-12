@@ -7,9 +7,9 @@ import {
   Layers,
   ListVideo,
   BrainCircuit,
+  History,
   AlertCircle,
   FolderKanban,
-  History,
 } from "lucide-react";
 import { NavItem } from "@/types/sidebar";
 import { cn } from "@/lib/utils";
@@ -63,6 +63,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     },
   },
   {
+    id: "srs-history",
+    label: "Lịch sử làm bài",
+    subtitle: "Quiz & Flashcard",
+    href: "/srs/history",
+    icon: History,
+  },
+  {
     id: "issues",
     label: "Báo cáo sự cố",
     subtitle: "Góp ý & Hỗ trợ",
@@ -88,7 +95,10 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
             );
           }
           if (item.href === "/srs") {
-            return pathname === "/srs" || pathname.startsWith("/srs/");
+            return (
+              (pathname === "/srs" || pathname.startsWith("/srs/")) &&
+              !pathname.startsWith("/srs/history")
+            );
           }
           return pathname === item.href || pathname.startsWith(item.href + "/");
         })();

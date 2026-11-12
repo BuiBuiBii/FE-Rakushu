@@ -30,22 +30,21 @@ import {
   Compass,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   ArrowDown,
   ArrowUp,
   Minus,
-  Archive,
-  ArchiveRestore,
   Trash2,
-  Ban,
   Loader2,
   Activity,
 } from "lucide-react";
 import { TABERU_CLIPS } from "@/services/srs-data";
 import {
-  REAL_BACKEND_WORD_VIDEO_MAP,
+  savePendingFlashcardLaunch,
+  savePendingQuizLaunch,
+} from "@/lib/srs-launch";
+import {
   batchGetVideoThumbnails,
   formatVideoLessonTitle,
 } from "@/services/video-thumbnail-service";
@@ -53,23 +52,11 @@ import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsWordBentoGrid } from "@/components/srs/selection/srs-word-bento-grid";
 import { EmbeddedVideoClip } from "@/components/srs/quiz/embedded-video-clip";
 import { srsApi } from "@/api/srs.api";
-import { SrsCardDto, SrsDashboardMetricsDto, SrsItemDto, parseTimeSpanToSeconds } from "@/types/srs-api";
+import { SrsDashboardMetricsDto, SrsItemDto } from "@/types/srs-api";
 import { getApiErrorMessage } from "@/lib/api-error";
-import {
-  calculateSm2WithDailyGuard,
-  estimateRetentionScore,
-} from "@/lib/sm2-engine";
+import { calculateSm2WithDailyGuard } from "@/lib/sm2-engine";
+import { mapSrsCardToSavedWord } from "@/lib/srs-mapper";
 import { cn } from "@/lib/utils";
-
-type FilterTab =
-  | "all"
-  | "due"
-  | "due_today"
-  | "overdue"
-  | "recent"
-  | "learning"
-  | "mastered"
-  | "archived";
 
 // Helper: Remove Vietnamese tones and lowercase for accent-insensitive search
 function normalizeSearchText(str: string): string {
@@ -149,221 +136,6 @@ function getReviewUrgencyScore(word: SavedSrsWord): number {
   return word.sm2State.intervalDays || 1;
 }
 
-// Helper: Kiểm tra một từ có phải là từ mới lưu hay không (chưa từng ôn tập hoặc làm quiz lần nào)
-function isWordRecentlySaved(word: SavedSrsWord): boolean {
-  return (
-    word.sm2State.repetitions === 0 &&
-    !word.sm2State.lastReviewedDate &&
-    !word.tags?.includes("Đã từng ôn") &&
-    !word.tags?.includes("Cần củng cố")
-  );
-}
-
-// Helper: Chuyển đổi dữ liệu SrsCardDto từ Backend sang SavedSrsWord cho giao diện
-function mapSrsCardToSavedWord(
-  card: SrsCardDto | SrsItemDto,
-  dueCardIds?: Set<string>
-): SavedSrsWord {
-  const cardId = "id" in card && card.id ? card.id : (card as SrsCardDto).cardId;
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dueDate = card.dueAt ? new Date(card.dueAt) : now;
-  const isDue = dueCardIds ? dueCardIds.has(cardId) : dueDate <= now;
-  const cardEf =
-    ("easinessFactor" in card && typeof card.easinessFactor === "number"
-      ? card.easinessFactor
-      : (card as any).easeFactor) || 2.5;
-  const cardLapses =
-    "lapses" in card && typeof card.lapses === "number" ? card.lapses : 0;
-  const cardReps =
-    typeof card.repetitions === "number"
-      ? card.repetitions
-      : (card as any).repetitionTimes ?? 0;
-  const lastReviewedAtStr =
-    (card as any).lastReviewedAt || (card as any).lastReviewAt || undefined;
-  const hasReviewedTimestamp = Boolean(lastReviewedAtStr);
-  // Chỉ đánh dấu hasLapsed (Cần củng cố / Hay quên) khi thực sự có lapses > 0 hoặc EF rơi xuống sàn <= 1.3
-  const hasLapsed = cardLapses > 0 || cardEf <= 1.3;
-  const cardInterval =
-    typeof card.intervalDays === "number"
-      ? card.intervalDays
-      : "status" in card && card.status === "Review"
-      ? 6
-      : 1;
-
-  // Xác định trạng thái hạn ôn tập theo đúng chuẩn SM-2
-  let dueStatus: SavedSrsWord["dueStatus"] = "learning";
-  let dueText =
-    cardReps === 0
-      ? hasLapsed
-        ? `Đang học (Cần củng cố • ${cardInterval} ngày)`
-        : hasReviewedTimestamp
-        ? `Đang học (1/3 • ${cardInterval} ngày)`
-        : "Từ mới lưu"
-      : cardReps < 3
-      ? `Đang học (${cardReps}/3 • ${cardInterval} ngày)`
-      : `Ôn tập (${cardInterval} ngày)`;
-
-  if (dueDate.getTime() < startOfToday) {
-    dueStatus = "overdue";
-    const diffDays = Math.max(1, Math.floor((startOfToday - dueDate.getTime()) / (24 * 60 * 60 * 1000)));
-    dueText = `Quá hạn ${diffDays} ngày`;
-  } else if (isDue || dueDate <= now) {
-    dueStatus = "due_today";
-    dueText =
-      cardReps === 0
-        ? hasLapsed
-          ? "Hôm nay (Cần củng cố)"
-          : hasReviewedTimestamp
-          ? "Hôm nay (Đang học 1/3)"
-          : "Hôm nay (Từ mới)"
-        : cardReps < 3
-        ? `Hôm nay (Đang học ${cardReps}/3)`
-        : "Hôm nay (Ôn tập)";
-  } else if (cardReps >= 3) {
-    dueStatus = "solidified";
-    dueText = `Ôn tập (${cardInterval} ngày)`;
-  }
-
-  // Ước lượng retention score dựa trên trạng thái SM-2 chuẩn (repetitions, EF, lapses)
-  const retentionScore = estimateRetentionScore({
-    repetitions: cardReps,
-    easinessFactor: cardEf,
-    lapses: cardLapses,
-  });
-
-  // Tích hợp mảng đa ngữ cảnh video thực tế (videoContexts) từ Backend Rakushu
-  const rawContexts =
-    ("videoContexts" in card && Array.isArray(card.videoContexts) && card.videoContexts.length > 0)
-      ? card.videoContexts
-      : ("video" in card && card.video)
-      ? [card.video]
-      : [];
-
-  let videoClips: VideoContextClip[] | undefined = undefined;
-
-  if (rawContexts.length > 0) {
-    videoClips = rawContexts.map((ctx: any, i: number) => {
-      const startSec = parseTimeSpanToSeconds(ctx.startTime);
-      const endSec = parseTimeSpanToSeconds(ctx.endTime);
-      const mm = String(Math.floor(startSec / 60)).padStart(2, "0");
-      const ss = String(Math.floor(startSec % 60)).padStart(2, "0");
-      const formattedTimestamp = `${mm}:${ss}`;
-      const endMm = String(Math.floor(endSec / 60)).padStart(2, "0");
-      const endSs = String(Math.floor(endSec % 60)).padStart(2, "0");
-      const formattedEndTimestamp = `${endMm}:${endSs}`;
-
-      const origSentence = ctx.originalSentence || ctx.originalText || card.expression;
-      const transSentence = ctx.translatedSentence || ctx.translatedText || card.meaning;
-
-      return {
-        id: `${cardId}-clip-${i + 1}`,
-        videoId: ctx.videoId || ctx.id,
-        videoTitle: ctx.videoTitle || ctx.title || "Video bài học",
-        seriesTitle: (ctx.videoTitle || ctx.title || "").split("·")[0]?.trim() || "Kho bài học",
-        videoThumbnail: ctx.thumbnailUrl || "",
-        videoUrl: ctx.videoUrl || "",
-        startTimeSeconds: startSec,
-        endTimeSeconds: endSec > startSec ? endSec : startSec + 5,
-        startTokenIndex: ctx.startTokenIndex ?? null,
-        endTokenIndex: ctx.endTokenIndex ?? null,
-        clipInterval: `Clip ${formattedTimestamp} - ${formattedEndTimestamp}`,
-        timestamp: formattedTimestamp,
-        loopStart: `${formattedTimestamp}.0`,
-        loopEnd: `${formattedEndTimestamp}.0`,
-        subtitleJp: origSentence,
-        sentenceTokens: [{ text: origSentence, isTargetWord: origSentence.includes(card.expression) }],
-        sentenceRomaji: card.reading,
-        sentenceVi: transSentence,
-        originalSentence: origSentence,
-        translatedSentence: transSentence,
-        transcriptSegmentId: ctx.transcriptSegmentId,
-        learningUnitId: ctx.learningUnitId,
-        sourceType: "anime" as const,
-      };
-    });
-  } else {
-    // Fallback nếu thẻ chưa có videoContexts
-    const backendRef = REAL_BACKEND_WORD_VIDEO_MAP[card.expression];
-    if (backendRef?.clips) {
-      videoClips = backendRef.clips.map((c, i) => ({
-        id: `${cardId}-clip-${i + 1}`,
-        videoId: c.videoId || backendRef.videoId,
-        videoTitle: c.videoTitle,
-        seriesTitle: c.videoTitle.split("·")[0]?.trim() || "Video bài học",
-        videoThumbnail: "",
-        videoUrl: "",
-        startTimeSeconds: c.startTimeSeconds,
-        endTimeSeconds: c.endTimeSeconds,
-        timestamp: c.timestamp,
-        clipInterval: `Clip ${c.timestamp} - ${c.timestamp}`,
-        loopStart: `${c.timestamp}.0`,
-        loopEnd: `${c.timestamp}.0`,
-        subtitleJp: c.subtitleJp,
-        sentenceTokens: [],
-        sentenceRomaji: card.reading,
-        sentenceVi: c.sentenceVi,
-        sourceType: "anime" as const,
-      }));
-    }
-  }
-
-  const firstClip = videoClips && videoClips.length > 0 ? videoClips[0] : null;
-  const videoCount = videoClips?.length || 1;
-  const videoTitle =
-    firstClip?.videoTitle ||
-    ("videoTitle" in card && card.videoTitle ? card.videoTitle : undefined) ||
-    "Bài học Rakushu";
-  const timestamp = firstClip?.timestamp || "00:00";
-  const videoThumbnail = firstClip?.videoThumbnail || "";
-  const videoId =
-    firstClip?.videoId ||
-    (firstClip as any)?.videoId ||
-    ("videoId" in card && (card as any).videoId ? (card as any).videoId : undefined) ||
-    REAL_BACKEND_WORD_VIDEO_MAP[card.expression]?.videoId ||
-    "default-video";
-
-  const tags: string[] = [
-    "SRS",
-    cardReps === 0 && !hasLapsed
-      ? "Chưa ôn lần nào"
-      : `Ôn ${cardReps} lần`,
-  ];
-  if (hasLapsed && cardReps < 3) {
-    tags.push("Cần củng cố");
-  }
-
-  return {
-    id: cardId,
-    word: card.expression,
-    reading: card.reading,
-    romaji: card.reading,
-    meaning: card.meaning,
-    videoId,
-    videoTitle,
-    timestamp,
-    videoThumbnail,
-    videoCount,
-    videoClips,
-    savedOrigin: "saved_phrase",
-    savedDate: card.dueAt
-      ? card.dueAt.slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
-    sm2State: {
-      repetitions: cardReps,
-      easeFactor: cardEf,
-      intervalDays: cardInterval,
-      retentionScore: retentionScore,
-      nextReviewDate: card.dueAt,
-    },
-    isDue: isDue || dueDate <= now,
-    dueStatus,
-    dueText,
-    tags,
-    status: "status" in card && card.status ? card.status : undefined,
-  };
-}
-
 // Kiểu dữ liệu thông tin tổng kết sau khi hoàn thành bài Quiz
 interface QuizCompletedInfo {
   reviewed: number;
@@ -422,77 +194,157 @@ export default function SrsUnifiedHubPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<FilterTab>("due");
-  const [heroPriority, setHeroPriority] = useState<1 | 2 | 3 | 4>(1);
+  const [filterDueOnly, setFilterDueOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortCycleOrder, setSortCycleOrder] = useState<"asc" | "desc">("asc");
   const [previewWord, setPreviewWord] = useState<SavedSrsWord | null>(null);
   const [currentClipIndex, setCurrentClipIndex] = useState<number>(0);
+  const [isLoadingPreviewVideo, setIsLoadingPreviewVideo] = useState<boolean>(false);
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [quizCompletedInfo, setQuizCompletedInfo] = useState<QuizCompletedInfo | null>(null);
   const [todayReviewedCount, setTodayReviewedCount] = useState<number>(0);
   const [todayDueReviewedCount, setTodayDueReviewedCount] = useState<number>(0);
   const [isCountAnimating, setIsCountAnimating] = useState<boolean>(false);
-  const [archivedCardIds, setArchivedCardIds] = useState<string[]>([]);
   const [deletedCardIds, setDeletedCardIds] = useState<string[]>([]);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState<boolean>(false);
-  const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState<boolean>(false);
-  const filterDropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        filterDropdownRef.current &&
-        !filterDropdownRef.current.contains(e.target as Node)
-      ) {
-        setIsFilterDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  // State bài thi dở dang (InProgress) cần xác nhận khi back về trang SRS
+  // State phiên Quiz & Flashcard đang làm dở (InProgress < 60 phút) khi vào trang SRS
   const [activeQuizAttemptId, setActiveQuizAttemptId] = useState<string | null>(null);
-  const [showActiveQuizModal, setShowActiveQuizModal] = useState<boolean>(false);
+  const [activeQuizMeta, setActiveQuizMeta] = useState<{
+    answeredItems?: number;
+    totalItems?: number;
+    expiresAt?: string;
+  } | null>(null);
+  const [activeFlashcardSessionId, setActiveFlashcardSessionId] = useState<string | null>(null);
+  const [activeFlashcardMeta, setActiveFlashcardMeta] = useState<{
+    totalItems?: number;
+    expiresAt?: string;
+  } | null>(null);
+  const [activeModalKind, setActiveModalKind] = useState<"quiz" | "flashcard" | null>(null);
   const [isCancellingActiveQuiz, setIsCancellingActiveQuiz] = useState<boolean>(false);
+  const [isCancellingActiveFlashcard, setIsCancellingActiveFlashcard] = useState<boolean>(false);
 
   useEffect(() => {
     setIsMounted(true);
 
     if (typeof window === "undefined") return;
 
-    // Kiểm tra xem có bài thi InProgress dở dang trong database không (khi vừa back từ bài thi ra trang SRS)
-    try {
-      fetch("/api/srs/active-quiz")
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.hasActive && data?.attemptId) {
-            setActiveQuizAttemptId(data.attemptId);
-            setShowActiveQuizModal(true);
-            try {
-              localStorage.setItem("srs_active_attempt_id", data.attemptId);
-              sessionStorage.setItem("srs_active_attempt_id", data.attemptId);
-            } catch {}
-          } else {
-            // Không có bài thi nào đang InProgress -> dọn dẹp triệt để storage
-            try {
-              localStorage.removeItem("srs_active_attempt_id");
-              sessionStorage.removeItem("srs_active_attempt_id");
-              localStorage.removeItem("srs_active_quiz_snapshot");
-              localStorage.removeItem("srs_active_quiz_answers");
-            } catch {}
-            setActiveQuizAttemptId(null);
-            setShowActiveQuizModal(false);
-          }
-        })
-        .catch(() => {});
-    } catch {}
+    const isSessionNotExpired = (expiresAt?: string, createdAt?: string): boolean => {
+      const expireMs = expiresAt
+        ? new Date(expiresAt).getTime()
+        : createdAt
+        ? new Date(createdAt).getTime() + 60 * 60 * 1000
+        : Infinity;
+      return Number.isNaN(expireMs) || expireMs > Date.now();
+    };
 
-    // Tải danh sách từ lưu trữ và từ đã xóa
+    // Kiểm tra song song cả Quiz và Flashcard InProgress còn hạn 60 phút trên Backend SRS 2.0
+    Promise.allSettled([
+      srsApi.getAttempts({ status: "InProgress", pageNumber: 1, pageSize: 1 }),
+      srsApi.getFlashcardSessions({ status: "InProgress", pageNumber: 1, pageSize: 1 }),
+    ]).then(([quizRes, fcRes]) => {
+      let validQuizId: string | null = null;
+      let validFcId: string | null = null;
+
+      if (quizRes.status === "fulfilled") {
+        const activeAttempt = quizRes.value?.items?.[0];
+        if (
+          activeAttempt?.id &&
+          isSessionNotExpired(activeAttempt.expiresAt, activeAttempt.createdAt)
+        ) {
+          validQuizId = activeAttempt.id;
+          setActiveQuizAttemptId(activeAttempt.id);
+          setActiveQuizMeta({
+            answeredItems: activeAttempt.answeredItems,
+            totalItems: activeAttempt.totalItems,
+            expiresAt: activeAttempt.expiresAt,
+          });
+          try {
+            localStorage.setItem("srs_active_attempt_id", activeAttempt.id);
+            sessionStorage.setItem("srs_active_attempt_id", activeAttempt.id);
+          } catch {}
+        } else {
+          if (activeAttempt?.id) {
+            const pastDueMs = activeAttempt.expiresAt
+              ? Date.now() - new Date(activeAttempt.expiresAt).getTime()
+              : 2000;
+            const delayMs =
+              !Number.isNaN(pastDueMs) && pastDueMs < 2000
+                ? 2000 - Math.max(0, pastDueMs)
+                : 0;
+            if (delayMs > 0) {
+              setTimeout(() => {
+                srsApi.expireAttempt(activeAttempt.id).catch(() => {});
+              }, delayMs);
+            } else {
+              srsApi.expireAttempt(activeAttempt.id).catch(() => {});
+            }
+            try {
+              localStorage.removeItem(`srs_attempt_details_${activeAttempt.id}`);
+            } catch {}
+          }
+          try {
+            localStorage.removeItem("srs_active_attempt_id");
+            sessionStorage.removeItem("srs_active_attempt_id");
+            localStorage.removeItem("srs_active_quiz_snapshot");
+            localStorage.removeItem("srs_active_quiz_answers");
+          } catch {}
+          setActiveQuizAttemptId(null);
+          setActiveQuizMeta(null);
+        }
+      }
+
+      if (fcRes.status === "fulfilled") {
+        const activeFc = fcRes.value?.items?.[0];
+        if (
+          activeFc?.id &&
+          isSessionNotExpired(activeFc.expiresAt, activeFc.createdAt)
+        ) {
+          validFcId = activeFc.id;
+          setActiveFlashcardSessionId(activeFc.id);
+          setActiveFlashcardMeta({
+            totalItems: activeFc.totalItems,
+            expiresAt: activeFc.expiresAt,
+          });
+          try {
+            localStorage.setItem("srs_active_flashcard_session_id", activeFc.id);
+          } catch {}
+        } else {
+          if (activeFc?.id) {
+            const pastDueMs = activeFc.expiresAt
+              ? Date.now() - new Date(activeFc.expiresAt).getTime()
+              : 2000;
+            const delayMs =
+              !Number.isNaN(pastDueMs) && pastDueMs < 2000
+                ? 2000 - Math.max(0, pastDueMs)
+                : 0;
+            if (delayMs > 0) {
+              setTimeout(() => {
+                srsApi.expireFlashcardSession(activeFc.id).catch(() => {});
+              }, delayMs);
+            } else {
+              srsApi.expireFlashcardSession(activeFc.id).catch(() => {});
+            }
+          }
+          try {
+            localStorage.removeItem("srs_active_flashcard_session_id");
+          } catch {}
+          setActiveFlashcardSessionId(null);
+          setActiveFlashcardMeta(null);
+        }
+      }
+
+      if (validQuizId) {
+        setActiveModalKind("quiz");
+      } else if (validFcId) {
+        setActiveModalKind("flashcard");
+      } else {
+        setActiveModalKind(null);
+      }
+    });
+
+    // Tải danh sách từ đã xóa
     try {
-      const rawArchived = localStorage.getItem("srs_archived_card_ids");
-      if (rawArchived) setArchivedCardIds(JSON.parse(rawArchived));
       const rawDeleted = localStorage.getItem("srs_deleted_card_ids");
       if (rawDeleted) setDeletedCardIds(JSON.parse(rawDeleted));
     } catch {}
@@ -640,7 +492,7 @@ export default function SrsUnifiedHubPage() {
 
   // Tiếp tục làm tiếp bài thi dở dang (Chuyển vào trang quiz)
   const handleResumeActiveQuiz = () => {
-    setShowActiveQuizModal(false);
+    setActiveModalKind(null);
     if (activeQuizAttemptId) {
       router.push(`/srs/quiz?attemptId=${activeQuizAttemptId}`);
     } else {
@@ -648,26 +500,28 @@ export default function SrsUnifiedHubPage() {
     }
   };
 
-  // Hủy bài thi dở dang để giải phóng khóa
+  // Hủy bài thi dở dang để giải phóng khóa (SRS 2.0: DELETE /api/srs/attempts/{attemptId})
   const handleCancelActiveQuiz = async () => {
     setIsCancellingActiveQuiz(true);
     const toastId = toast.loading("Đang giải phóng bài thi dở dang...");
     try {
       if (activeQuizAttemptId) {
-        try {
-          await srsApi.cancelQuizAttempt(activeQuizAttemptId);
-        } catch (apiErr) {
-          console.warn("Backend cancel API trả về lỗi, chuyển sang giải phóng DB:", apiErr);
+        const expireMs = activeQuizMeta?.expiresAt
+          ? new Date(activeQuizMeta.expiresAt).getTime()
+          : Infinity;
+        if (!Number.isNaN(expireMs) && expireMs <= Date.now()) {
+          const waitMs = Math.max(0, expireMs + 2000 - Date.now());
+          if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+          await srsApi.expireAttempt(activeQuizAttemptId);
+        } else {
+          await srsApi.deleteAttempt(activeQuizAttemptId);
         }
       }
-      // Luôn gọi giải phóng chốt chặn qua API route nội bộ
-      await fetch("/api/srs/active-quiz", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ attemptId: activeQuizAttemptId }),
-      });
 
       if (typeof window !== "undefined") {
+        if (activeQuizAttemptId) {
+          localStorage.removeItem(`srs_attempt_details_${activeQuizAttemptId}`);
+        }
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
         localStorage.removeItem("srs_active_quiz_snapshot");
@@ -678,7 +532,8 @@ export default function SrsUnifiedHubPage() {
         sessionStorage.removeItem("srs_quiz_session_started");
       }
       setActiveQuizAttemptId(null);
-      setShowActiveQuizModal(false);
+      setActiveQuizMeta(null);
+      setActiveModalKind((curr) => (curr === "quiz" ? null : curr));
       toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.", { id: toastId });
     } catch (err: any) {
       console.error("Lỗi khi hủy bài thi dở dang từ trang SRS:", err);
@@ -688,13 +543,117 @@ export default function SrsUnifiedHubPage() {
     }
   };
 
+  // Tiếp tục phiên Flashcard đang học dở
+  const handleResumeActiveFlashcard = () => {
+    setActiveModalKind(null);
+    router.push("/srs/flashcards");
+  };
+
+  // Hủy phiên Flashcard dở dang (SRS 2.0: DELETE /api/srs/flashcard-sessions/{sessionId})
+  const handleCancelActiveFlashcard = async () => {
+    setIsCancellingActiveFlashcard(true);
+    const toastId = toast.loading("Đang giải phóng phiên Flashcard dở dang...");
+    try {
+      if (activeFlashcardSessionId) {
+        const expireMs = activeFlashcardMeta?.expiresAt
+          ? new Date(activeFlashcardMeta.expiresAt).getTime()
+          : Infinity;
+        if (!Number.isNaN(expireMs) && expireMs <= Date.now()) {
+          const waitMs = Math.max(0, expireMs + 2000 - Date.now());
+          if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+          await srsApi.expireFlashcardSession(activeFlashcardSessionId);
+        } else {
+          await srsApi.deleteFlashcardSession(activeFlashcardSessionId);
+        }
+      }
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("srs_active_flashcard_session_id");
+      }
+      setActiveFlashcardSessionId(null);
+      setActiveFlashcardMeta(null);
+      setActiveModalKind((curr) => (curr === "flashcard" ? null : curr));
+      toast.success("Đã hủy phiên Flashcard dở dang thành công!", { id: toastId });
+    } catch (err: any) {
+      console.error("Lỗi khi hủy phiên Flashcard dở dang:", err);
+      toast.error("Không thể hủy phiên Flashcard. Vui lòng thử lại!", { id: toastId });
+    } finally {
+      setIsCancellingActiveFlashcard(false);
+    }
+  };
+
   const toggleCycleSort = useCallback(() => {
     setSortCycleOrder((prev) => (prev === "asc" ? "desc" : "asc"));
   }, []);
 
-  const handleOpenPreviewVideo = useCallback((word: SavedSrsWord) => {
+  const handleOpenPreviewVideo = useCallback(async (word: SavedSrsWord) => {
     setPreviewWord(word);
     setCurrentClipIndex(0);
+
+    const hasRealVideoUrl = word.videoClips?.some((c) => Boolean(c.videoUrl));
+    if (hasRealVideoUrl || !word.id) {
+      setIsLoadingPreviewVideo(false);
+      return;
+    }
+
+    setIsLoadingPreviewVideo(true);
+    try {
+      const detail = await srsApi.getSavedItemById(word.id);
+      if (!detail || !detail.videoContexts || detail.videoContexts.length === 0) {
+        return;
+      }
+
+      const mappedDetail = mapSrsCardToSavedWord(detail);
+      const mergeVideoFields = (target: SavedSrsWord): SavedSrsWord => ({
+        ...target,
+        videoId: mappedDetail.videoId || target.videoId,
+        videoTitle: mappedDetail.videoTitle || target.videoTitle,
+        timestamp: mappedDetail.timestamp || target.timestamp,
+        videoThumbnail: mappedDetail.videoThumbnail || target.videoThumbnail,
+        videoCount: mappedDetail.videoCount,
+        videoClips: mappedDetail.videoClips,
+      });
+
+      setPreviewWord((curr) => (curr && curr.id === word.id ? mergeVideoFields(curr) : curr));
+      setWords((prevWords) =>
+        prevWords.map((w) => (w.id === word.id ? mergeVideoFields(w) : w))
+      );
+
+      // Bổ sung thumbnail nếu SrsItemVideoContextDto chưa trả sẵn
+      const videoIds = Array.from(
+        new Set(
+          (mappedDetail.videoClips?.map((c) => c.videoId) || []).filter(
+            (id): id is string =>
+              typeof id === "string" &&
+              id.length > 0 &&
+              id !== "default-video" &&
+              !id.startsWith("mock-")
+          )
+        )
+      );
+      if (videoIds.length > 0) {
+        batchGetVideoThumbnails(videoIds).then((thumbMap) => {
+          const applyThumbs = (target: SavedSrsWord): SavedSrsWord => ({
+            ...target,
+            videoThumbnail: thumbMap[target.videoId] || target.videoThumbnail,
+            videoClips: target.videoClips?.map((c) => ({
+              ...c,
+              videoThumbnail:
+                (c.videoId && thumbMap[c.videoId]) ||
+                thumbMap[target.videoId] ||
+                c.videoThumbnail,
+            })),
+          });
+          setPreviewWord((curr) => (curr && curr.id === word.id ? applyThumbs(curr) : curr));
+          setWords((prevWords) =>
+            prevWords.map((w) => (w.id === word.id ? applyThumbs(w) : w))
+          );
+        });
+      }
+    } catch (err) {
+      console.warn("Không thể tải videoContexts từ GET /api/srs/saved-items/{id}:", err);
+    } finally {
+      setIsLoadingPreviewVideo(false);
+    }
   }, []);
 
   // Tính toán danh sách video clips cho từ đang xem (hỗ trợ nhiều video)
@@ -887,9 +846,12 @@ export default function SrsUnifiedHubPage() {
 
     try {
       const [items, metrics] = await Promise.all([
-        srsApi.getItems(),
-        srsApi.getDashboardMetrics().catch((err) => {
-          console.warn("Could not load SRS dashboard metrics from server:", err);
+        srsApi.getSavedItems({
+          isActive: true,
+          dueOnly: filterDueOnly,
+        }),
+        srsApi.getScheduleMetrics().catch((err) => {
+          console.warn("Could not load SRS schedule metrics from server:", err);
           return null;
         }),
       ]);
@@ -898,13 +860,11 @@ export default function SrsUnifiedHubPage() {
       }
       const rawWords = items.map((card) => mapSrsCardToSavedWord(card));
 
-      // Tự động đồng bộ các từ đang bị Suspend từ Backend vào danh mục lưu trữ
-      const backendSuspendedIds = items
-        .filter((item) => "status" in item && item.status === "Suspended")
-        .map((item) => ("id" in item && item.id ? item.id : (item as any).cardId));
-      if (backendSuspendedIds.length > 0) {
-        setArchivedCardIds((prev) => Array.from(new Set([...prev, ...backendSuspendedIds])));
-      }
+      setDeletedCardIds([]);
+      try {
+        localStorage.removeItem("srs_archived_card_ids");
+        localStorage.removeItem("srs_deleted_card_ids");
+      } catch {}
 
       // Lưu trữ daily baseline mốc ban đầu (khi chưa áp dụng ôn tập hôm nay)
       if (typeof window !== "undefined") {
@@ -960,47 +920,11 @@ export default function SrsUnifiedHubPage() {
 
       setWords(mappedWords);
 
-      // Đồng bộ Thumbnail Video thật từ Backend S3
-      const videoIdsToFetch = Array.from(
-        new Set(
-          mappedWords
-            .flatMap((w) => [w.videoId, ...(w.videoClips?.map((c) => c.videoId) || [])])
-            .filter((id): id is string => typeof id === "string" && id.length > 0 && id !== "default-video" && !id.startsWith("mock-"))
-        )
-      );
-      if (videoIdsToFetch.length > 0) {
-        batchGetVideoThumbnails(videoIdsToFetch).then((thumbMap) => {
-          setWords((prevWords) =>
-            prevWords.map((w) => {
-              const realThumb = thumbMap[w.videoId];
-              if (realThumb || w.videoClips?.some((c) => c.videoId && thumbMap[c.videoId])) {
-                const updatedClips = w.videoClips?.map((c) => ({
-                  ...c,
-                  videoThumbnail: (c.videoId && thumbMap[c.videoId]) || thumbMap[w.videoId] || c.videoThumbnail,
-                }));
-                return {
-                  ...w,
-                  videoThumbnail: realThumb || w.videoThumbnail,
-                  videoClips: updatedClips || w.videoClips,
-                };
-              }
-              return w;
-            })
-          );
-        });
-      }
-
       // Tự động chọn sẵn các từ đến hạn ôn tập để người học có thể bắt đầu ngay
       const initialSelected = mappedWords
         .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
         .map((w) => w.id);
-      if (initialSelected.length > 0) {
-        setSelectedWordIds(initialSelected);
-        setActiveTab("due");
-      } else {
-        setSelectedWordIds([]);
-        setActiveTab("all");
-      }
+      setSelectedWordIds(initialSelected);
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
       // Nếu là lỗi 404 (chưa có từ vựng nào trong kho tài khoản), coi như kho từ đang trống (0 từ)
@@ -1020,7 +944,7 @@ export default function SrsUnifiedHubPage() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [filterDueOnly]);
 
   useEffect(() => {
     fetchSrsCards();
@@ -1044,23 +968,14 @@ export default function SrsUnifiedHubPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Phân tách từ vựng đang học và từ vựng đã lưu trữ (loại bỏ từ đã xóa)
-  const { activeWords, archivedWords } = useMemo(() => {
-    const valid = words.filter((w) => !deletedCardIds.includes(w.id));
-    const active: SavedSrsWord[] = [];
-    const archived: SavedSrsWord[] = [];
-    for (const w of valid) {
-      if (archivedCardIds.includes(w.id) || w.status === "Suspended") {
-        archived.push(w);
-      } else {
-        active.push(w);
-      }
-    }
-    return { activeWords: active, archivedWords: archived };
-  }, [words, deletedCardIds, archivedCardIds]);
+  // Danh sách từ vựng hợp lệ trong sổ tay (loại bỏ từ đã xóa)
+  const activeWords = useMemo(
+    () => words.filter((w) => !deletedCardIds.includes(w.id)),
+    [words, deletedCardIds]
+  );
 
-  // Phân nhóm từ vựng theo trạng thái học tập SM-2 (chỉ tính trên từ vựng đang học activeWords)
-  const statusGroups = useMemo(() => {
+  // Nhóm từ đến hạn & quá hạn phục vụ Hero Spotlight và chọn từ mặc định
+  const { dueWords, overdueWords, dueTodayWords } = useMemo(() => {
     const overdue = activeWords.filter((w) => w.dueStatus === "overdue");
     const dueToday = activeWords.filter(
       (w) => w.dueStatus === "due_today" || (w.isDue && w.dueStatus !== "overdue")
@@ -1068,38 +983,11 @@ export default function SrsUnifiedHubPage() {
     const due = activeWords.filter(
       (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
     );
-    // 1. "Mới lưu / Từ mới": Các từ vừa lưu khi xem video, chưa ôn tập hoặc làm quiz lần nào (repetitions === 0)
-    const recent = activeWords.filter(isWordRecentlySaved);
+    return { dueWords: due, overdueWords: overdue, dueTodayWords: dueToday };
+  }, [activeWords]);
 
-    // 2. "Đang học": Giai đoạn học ngắn hạn (repetitions = 1 hoặc 2, chưa đạt 3 lần đúng liên tiếp, hoặc bị rớt từ Ôn tập về do quality < 3)
-    // Gộp cả "Trí nhớ yếu / Cần củng cố" vào đây vì trạng thái learning là đã học ngắn hạn chưa thuộc
-    const learning = activeWords.filter(
-      (w) =>
-        (w.sm2State.repetitions >= 1 && w.sm2State.repetitions < 3 && w.dueStatus !== "solidified") ||
-        (w.sm2State.repetitions === 0 && w.tags?.includes("Cần củng cố")) ||
-        (w.status === "Learning" && !isWordRecentlySaved(w))
-    );
-
-    // 3. "Ôn tập": Các từ làm đúng từ 3 lần trở lên (hoặc trạng thái solidified - chu kỳ lặp lại ngắt quãng hoặc status = Review từ Backend)
-    const mastered = activeWords.filter(
-      (w) => w.dueStatus === "solidified" || w.sm2State.repetitions >= 3 || w.status === "Review"
-    );
-
-    return {
-      overdue,
-      dueToday,
-      due,
-      recent,
-      learning,
-      mastered,
-      all: activeWords,
-      archived: archivedWords,
-    };
-  }, [activeWords, archivedWords]);
-
-  // 4 Nhóm từ ưu tiên cho Hero Section (Xếp từ quan trọng/khẩn cấp nhất 1 -> 2 -> 3 -> 4)
+  // 4 Nhóm từ ưu tiên cho Hero Section
   const heroPriorityGroups = useMemo(() => {
-    const p1Overdue = statusGroups.overdue;
     const targetLeechCount =
       dashboardMetrics?.leechCount !== undefined
         ? dashboardMetrics.leechCount
@@ -1127,49 +1015,22 @@ export default function SrsUnifiedHubPage() {
       p2Leech = p2Leech.slice(0, targetLeechCount);
     }
 
-    const p3Due = statusGroups.due;
-    const p4LearningRecent = activeWords.filter(
-      (w) =>
-        statusGroups.learning.some((lw) => lw.id === w.id) ||
-        statusGroups.recent.some((rw) => rw.id === w.id)
-    );
     return {
-      1: p1Overdue,
+      1: overdueWords,
       2: p2Leech,
-      3: p3Due,
-      4: p4LearningRecent.length > 0 ? p4LearningRecent : activeWords,
+      3: dueWords,
+      4: activeWords,
     };
-  }, [activeWords, statusGroups, dashboardMetrics]);
-
-  // Tự động chọn sẵn mức ưu tiên cao nhất đang có từ (1 -> 2 -> 3 -> 4) khi tải xong danh sách
-  useEffect(() => {
-    if (activeWords.length === 0) return;
-    if (heroPriorityGroups[1].length > 0) {
-      setHeroPriority(1);
-    } else if (heroPriorityGroups[2].length > 0) {
-      setHeroPriority(2);
-    } else if (heroPriorityGroups[3].length > 0) {
-      setHeroPriority(3);
-    } else {
-      setHeroPriority(4);
-    }
-  }, [
-    activeWords.length,
-    heroPriorityGroups[1].length,
-    heroPriorityGroups[2].length,
-    heroPriorityGroups[3].length,
-  ]);
+  }, [activeWords, dueWords, overdueWords, dashboardMetrics]);
 
   // Calculate comprehensive statistics
   const stats = useMemo(() => {
     const total = activeWords.length;
-    const overdueCount = statusGroups.overdue.length;
-    const dueTodayCount = statusGroups.dueToday.length;
-    const dueCount = statusGroups.due.length;
-    const recentCount = statusGroups.recent.length;
-    const learningCount = statusGroups.learning.length;
-    const masteredCount = statusGroups.mastered.length;
-    const archivedCount = archivedWords.length;
+    const overdueCount = overdueWords.length;
+    const dueTodayCount = dueTodayWords.length;
+    const dueCount = dueWords.length;
+    const masteredCount = dashboardMetrics?.masteredWordsCount ?? 0;
+    const learningCount = Math.max(0, total - masteredCount);
     const avgRetention = Math.round(
       activeWords.reduce((acc, curr) => acc + curr.sm2State.retentionScore, 0) / (total || 1)
     );
@@ -1180,14 +1041,12 @@ export default function SrsUnifiedHubPage() {
       overdueCount,
       dueTodayCount,
       dueCount,
-      recentCount,
       learningCount,
       masteredCount,
-      archivedCount,
       avgRetention,
       totalRepetitions,
     };
-  }, [activeWords, archivedWords, statusGroups]);
+  }, [activeWords, dueWords, overdueWords, dueTodayWords, dashboardMetrics]);
 
   // Lưu trữ và duy trì Baseline của ngày hôm nay để so sánh tăng / giảm cho cả 4 thẻ
   const dailyBaseline = useMemo(() => {
@@ -1206,15 +1065,15 @@ export default function SrsUnifiedHubPage() {
       const initialBase = {
         date: todayStr,
         retention: baseRetention,
-        mastered: statusGroups.mastered.length,
-        learning: statusGroups.learning.length,
+        mastered: stats.masteredCount,
+        learning: stats.learningCount,
       };
       localStorage.setItem(baselineKey, JSON.stringify(initialBase));
       return initialBase;
     } catch {
       return null;
     }
-  }, [activeWords.length, statusGroups.mastered.length, statusGroups.learning.length]);
+  }, [activeWords.length, stats.masteredCount, stats.learningCount]);
 
   // Chênh lệch (Delta) của 4 thẻ so với mốc bắt đầu ngày hôm đó
   const deltas = useMemo(() => {
@@ -1292,49 +1151,18 @@ export default function SrsUnifiedHubPage() {
     isCountAnimating
   );
 
-  // Filter words according to active tab and search query with cross-tab detection & Urgency Sorting
-  const { filteredWords, allTabMatchCount } = useMemo(() => {
-    let list: SavedSrsWord[] = [];
-    const pool = activeTab === "archived" ? archivedWords : activeWords;
-    let allMatches = pool.length;
+  // Filter words by search query & Urgency Sorting (lọc isActive / dueOnly đã gọi trực tiếp từ Backend)
+  const filteredWords = useMemo(() => {
+    const list = searchQuery.trim()
+      ? activeWords.filter((w) => wordMatchesQuery(w, searchQuery))
+      : activeWords;
 
-    // Nếu người dùng đang gõ tìm kiếm: Tìm kiếm thông minh trên pool từ vựng tương ứng
-    if (searchQuery.trim()) {
-      list = pool.filter((w) => wordMatchesQuery(w, searchQuery));
-      allMatches = activeWords.filter((w) => wordMatchesQuery(w, searchQuery)).length;
-    } else {
-      // Nếu không gõ tìm kiếm: Lọc theo tab danh mục đang chọn
-      if (activeTab === "due") {
-        list = statusGroups.due;
-      } else if (activeTab === "due_today") {
-        list = statusGroups.dueToday;
-      } else if (activeTab === "overdue") {
-        list = statusGroups.overdue;
-      } else if (activeTab === "recent") {
-        list = statusGroups.recent;
-      } else if (activeTab === "learning") {
-        list = statusGroups.learning;
-      } else if (activeTab === "mastered") {
-        list = statusGroups.mastered;
-      } else if (activeTab === "archived") {
-        list = archivedWords;
-      } else {
-        list = activeWords;
-      }
-    }
-
-    // Sắp xếp theo Chu kỳ ôn (Gần tới ngày lên trên, nhiều ngày xuống dưới)
-    const sortedWords = [...list].sort((a, b) => {
+    return [...list].sort((a, b) => {
       const scoreA = getReviewUrgencyScore(a);
       const scoreB = getReviewUrgencyScore(b);
       return sortCycleOrder === "asc" ? scoreA - scoreB : scoreB - scoreA;
     });
-
-    return {
-      filteredWords: sortedWords,
-      allTabMatchCount: allMatches,
-    };
-  }, [activeWords, archivedWords, activeTab, searchQuery, sortCycleOrder, statusGroups]);
+  }, [activeWords, searchQuery, sortCycleOrder]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -1349,187 +1177,17 @@ export default function SrsUnifiedHubPage() {
     setSelectedWordIds(filteredIds);
   }, [filteredWords]);
 
-  // Quick preset: Chọn các từ cần ôn (đến hạn + quá hạn)
-  const handleSelectDueWords = useCallback(() => {
-    const dueIds = statusGroups.due.map((w) => w.id);
-    setSelectedWordIds(dueIds);
-  }, [statusGroups.due]);
-
-  // Quick preset: Chọn các từ mới lưu
-  const handleSelectRecentWords = useCallback(() => {
-    const recentIds = statusGroups.recent.map((w) => w.id);
-    setSelectedWordIds(recentIds);
-  }, [statusGroups.recent]);
-
-  // Quick preset: Chọn các từ đang học
-  const handleSelectLearningWords = useCallback(() => {
-    const learningIds = statusGroups.learning.map((w) => w.id);
-    setSelectedWordIds(learningIds);
-  }, [statusGroups.learning]);
-
-  // Quick preset: Chọn các từ đã thuộc
-  const handleSelectMasteredWords = useCallback(() => {
-    const masteredIds = statusGroups.mastered.map((w) => w.id);
-    setSelectedWordIds(masteredIds);
-  }, [statusGroups.mastered]);
-
-  // Quick preset: Chọn toàn bộ từ vựng trong sổ tay (theo tab hiện tại)
+  // Quick preset: Chọn toàn bộ từ vựng trong sổ tay
   const handleSelectAllWords = useCallback(() => {
-    const pool = activeTab === "archived" ? archivedWords : activeWords;
-    setSelectedWordIds(pool.map((w) => w.id));
-  }, [activeTab, archivedWords, activeWords]);
+    setSelectedWordIds(activeWords.map((w) => w.id));
+  }, [activeWords]);
 
   // Deselect all
   const handleDeselectAll = useCallback(() => {
     setSelectedWordIds([]);
   }, []);
 
-  // Xử lý lưu trữ (Suspend) hoặc khôi phục (Resume) các từ đã chọn qua API Backend
-  const handleArchiveSelected = useCallback(async () => {
-    if (selectedWordIds.length === 0) return;
-    const targetIds = [...selectedWordIds];
-
-    if (activeTab === "archived") {
-      // 1. Khôi phục lại danh sách học tập (Gọi PATCH /api/srs/items/{id}/resume)
-      const toastId = toast.loading(`Đang khôi phục ${targetIds.length} từ vựng...`);
-      try {
-        const results = await Promise.allSettled(
-          targetIds.map((id) => srsApi.resumeItem(id))
-        );
-        const successCount = results.filter((r) => r.status === "fulfilled").length;
-
-        // Cập nhật state lạc quan (Optimistic Update)
-        const nextArchived = archivedCardIds.filter((id) => !targetIds.includes(id));
-        setArchivedCardIds(nextArchived);
-        setWords((prev) =>
-          prev.map((w) =>
-            targetIds.includes(w.id)
-              ? { ...w, status: "Learning", dueStatus: "due_today", isDue: true, dueText: "Hôm nay (Đang học)" }
-              : w
-          )
-        );
-        try {
-          localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-        } catch {}
-
-        if (successCount > 0) {
-          toast.success(`Đã khôi phục ${successCount}/${targetIds.length} từ vựng về lại lộ trình học tập!`, {
-            id: toastId,
-          });
-        } else {
-          const firstErr = (results[0] as PromiseRejectedResult)?.reason;
-          toast.error(getApiErrorMessage(firstErr, "Không thể khôi phục từ vựng. Vui lòng thử lại!"), {
-            id: toastId,
-          });
-        }
-        setSelectedWordIds([]);
-      } catch (err: any) {
-        toast.error(getApiErrorMessage(err, "Không thể khôi phục từ vựng."), { id: toastId });
-      }
-    } else {
-      // 2. Lưu trữ từ vựng (Gọi PATCH /api/srs/items/{id}/suspend)
-      const toastId = toast.loading(`Đang lưu trữ ${targetIds.length} từ vựng...`);
-      try {
-        const results = await Promise.allSettled(
-          targetIds.map((id) => srsApi.suspendItem(id))
-        );
-        const successCount = results.filter((r) => r.status === "fulfilled").length;
-
-        const nextArchived = Array.from(new Set([...archivedCardIds, ...targetIds]));
-        setArchivedCardIds(nextArchived);
-        setWords((prev) =>
-          prev.map((w) => (targetIds.includes(w.id) ? { ...w, status: "Suspended" } : w))
-        );
-        try {
-          localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-        } catch {}
-
-        if (successCount > 0) {
-          toast.success(
-            `Đã chuyển ${successCount}/${targetIds.length} từ vựng vào mục Lưu trữ. Không xuất hiện trong bài Quiz nữa.`,
-            { id: toastId }
-          );
-        } else {
-          const firstErr = (results[0] as PromiseRejectedResult)?.reason;
-          toast.error(getApiErrorMessage(firstErr, "Không thể lưu trữ từ vựng. Vui lòng thử lại!"), {
-            id: toastId,
-          });
-        }
-        setSelectedWordIds([]);
-      } catch (err: any) {
-        toast.error(getApiErrorMessage(err, "Không thể lưu trữ từ vựng."), { id: toastId });
-      }
-    }
-  }, [selectedWordIds, activeTab, archivedCardIds]);
-
-  // 1.1 Tạm hoãn 1 từ vựng (Suspend) qua PATCH /api/srs/items/{id}/suspend
-  const handleSuspendSingleWord = useCallback(async (word: SavedSrsWord) => {
-    const toastId = toast.loading(`Đang lưu trữ "${word.word}"...`);
-    try {
-      await srsApi.suspendItem(word.id);
-      setArchivedCardIds((prev) => {
-        const next = Array.from(new Set([...prev, word.id]));
-        try {
-          localStorage.setItem("srs_archived_card_ids", JSON.stringify(next));
-        } catch {}
-        return next;
-      });
-      setWords((prev) =>
-        prev.map((w) => (w.id === word.id ? { ...w, status: "Suspended" } : w))
-      );
-      setSelectedWordIds((prev) => prev.filter((id) => id !== word.id));
-      toast.success(
-        `Đã chuyển "${word.word}" vào mục Lưu trữ. Từ này sẽ không xuất hiện trong bài Quiz nữa.`,
-        { id: toastId }
-      );
-    } catch (err: any) {
-      console.error("Lỗi khi lưu trữ từ:", err);
-      toast.error(getApiErrorMessage(err, "Không thể lưu trữ từ vựng."), { id: toastId });
-    }
-  }, []);
-
-  // 1.2 Khôi phục 1 từ vựng (Resume) qua PATCH /api/srs/items/{id}/resume
-  const handleResumeSingleWord = useCallback(async (word: SavedSrsWord) => {
-    const toastId = toast.loading(`Đang khôi phục "${word.word}"...`);
-    try {
-      await srsApi.resumeItem(word.id);
-      setArchivedCardIds((prev) => {
-        const next = prev.filter((id) => id !== word.id);
-        try {
-          localStorage.setItem("srs_archived_card_ids", JSON.stringify(next));
-        } catch {}
-        return next;
-      });
-      setWords((prev) =>
-        prev.map((w) =>
-          w.id === word.id
-            ? { ...w, status: "Learning", dueStatus: "due_today", isDue: true, dueText: "Hôm nay (Đang học)" }
-            : w
-        )
-      );
-      toast.success(
-        `Đã khôi phục "${word.word}" về lại lộ trình học tập (hạn ôn: hôm nay)!`,
-        { id: toastId }
-      );
-    } catch (err: any) {
-      console.error("Lỗi khi khôi phục từ:", err);
-      toast.error(getApiErrorMessage(err, "Không thể khôi phục từ vựng."), { id: toastId });
-    }
-  }, []);
-
-  // Thống kê phân loại từ chọn xóa: Từ mới lưu (xóa cứng) vs Từ đã có lịch sử kiểm tra (xóa mềm)
-  const deleteSummary = useMemo(() => {
-    const selected = words.filter((w) => selectedWordIds.includes(w.id));
-    const newWords = selected.filter((w) => w.sm2State.repetitions === 0);
-    const quizzedWords = selected.filter((w) => w.sm2State.repetitions > 0);
-    return {
-      total: selected.length,
-      newWordsCount: newWords.length,
-      quizzedWordsCount: quizzedWords.length,
-    };
-  }, [words, selectedWordIds]);
-
-  // Xử lý xác nhận xóa từ vựng đã chọn khỏi sổ tay (Gọi DELETE /api/srs/items/{id})
+  // Xử lý xác nhận xóa vĩnh viễn từ vựng đã chọn khỏi sổ tay (Gọi DELETE /api/srs/saved-items/{id})
   const handleConfirmDelete = useCallback(async () => {
     if (selectedWordIds.length === 0) return;
     const targetIds = [...selectedWordIds];
@@ -1538,63 +1196,51 @@ export default function SrsUnifiedHubPage() {
     const toastId = toast.loading(`Đang xóa ${count} từ vựng...`);
     try {
       const results = await Promise.allSettled(
-        targetIds.map((id) => srsApi.deleteItem(id))
+        targetIds.map((id) => srsApi.deleteSavedItem(id))
       );
-      const successCount = results.filter((r) => r.status === "fulfilled").length;
+      const succeededIds = targetIds.filter((_, idx) => results[idx].status === "fulfilled");
 
-      const nextDeleted = Array.from(new Set([...deletedCardIds, ...targetIds]));
-      setDeletedCardIds(nextDeleted);
-      const nextArchived = archivedCardIds.filter((id) => !targetIds.includes(id));
-      setArchivedCardIds(nextArchived);
+      if (succeededIds.length > 0) {
+        const succeededSet = new Set(succeededIds);
+        setWords((prev) => prev.filter((w) => !succeededSet.has(w.id)));
+        const nextDeleted = Array.from(new Set([...deletedCardIds, ...succeededIds]));
+        setDeletedCardIds(nextDeleted);
+        setSelectedWordIds((prev) => prev.filter((id) => !succeededSet.has(id)));
 
-      try {
-        localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
-        localStorage.setItem("srs_archived_card_ids", JSON.stringify(nextArchived));
-      } catch {}
+        try {
+          localStorage.setItem("srs_deleted_card_ids", JSON.stringify(nextDeleted));
+        } catch {}
 
-      if (successCount > 0) {
-        if (deleteSummary.quizzedWordsCount > 0 && deleteSummary.newWordsCount > 0) {
-          toast.success(
-            `Đã xóa ${successCount} từ vựng (${deleteSummary.newWordsCount} từ mới xóa cứng, ${deleteSummary.quizzedWordsCount} từ đã thi xóa mềm bảo toàn dữ liệu).`,
-            { id: toastId, duration: 4000 }
-          );
-        } else if (deleteSummary.quizzedWordsCount > 0) {
-          toast.success(
-            `Đã xóa mềm ${successCount} từ vựng khỏi sổ tay (bảo toàn lịch sử thi và điểm số).`,
-            { id: toastId, duration: 3500 }
-          );
-        } else {
-          toast.success(`Đã xóa hoàn toàn ${successCount} từ mới lưu khỏi cơ sở dữ liệu.`, {
-            id: toastId,
-            duration: 3000,
-          });
-        }
+        toast.success(
+          `Đã xóa vĩnh viễn ${succeededIds.length}/${count} từ vựng cùng lịch ôn tập khỏi sổ tay SRS.`,
+          { id: toastId, duration: 3500 }
+        );
+        srsApi
+          .getScheduleMetrics()
+          .then((metrics) => setDashboardMetrics(metrics))
+          .catch(() => {});
       } else {
         const firstErr = (results[0] as PromiseRejectedResult)?.reason;
         toast.error(getApiErrorMessage(firstErr, "Không thể xóa từ vựng. Vui lòng thử lại!"), {
           id: toastId,
         });
       }
-      setSelectedWordIds([]);
       setConfirmDeleteModal(false);
     } catch (err: any) {
       toast.error(getApiErrorMessage(err, "Lỗi khi xóa từ vựng."), { id: toastId });
       setConfirmDeleteModal(false);
     }
-  }, [selectedWordIds, deletedCardIds, archivedCardIds, deleteSummary]);
+  }, [selectedWordIds, deletedCardIds]);
 
   // Navigate to Flashcards Studio
   const handleStartFlashcards = useCallback(() => {
     let targetWords: SavedSrsWord[] = [];
-    const pool = activeTab === "archived" ? archivedWords : activeWords;
     if (selectedWordIds.length > 0) {
-      targetWords = (activeTab === "archived" ? archivedWords : words).filter((w) =>
-        selectedWordIds.includes(w.id)
-      );
+      targetWords = activeWords.filter((w) => selectedWordIds.includes(w.id));
     } else if (filteredWords.length > 0) {
       targetWords = filteredWords;
     } else {
-      targetWords = pool;
+      targetWords = activeWords;
     }
 
     if (targetWords.length === 0) {
@@ -1609,28 +1255,22 @@ export default function SrsUnifiedHubPage() {
       .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
       .map((w) => w.id);
 
-    if (typeof window !== "undefined") {
-      try {
-        sessionStorage.setItem("srs_current_quiz_due_ids", JSON.stringify(dueWordIds));
-      } catch {}
-    }
-
-    router.push(`/srs/flashcards?words=${targetWords.map((w) => w.id).join(",")}`);
-  }, [selectedWordIds, filteredWords, words, activeWords, archivedWords, activeTab, router]);
+    savePendingFlashcardLaunch({
+      itemIds: targetWords.map((w) => w.id),
+      dueWordIds,
+    });
+    router.push("/srs/flashcards");
+  }, [selectedWordIds, filteredWords, activeWords, router]);
 
   const handlePracticeSingleFlashcard = useCallback(
     (word: SavedSrsWord) => {
-      if (typeof window !== "undefined") {
-        try {
-          const isWordDue =
-            word.isDue || word.dueStatus === "due_today" || word.dueStatus === "overdue";
-          sessionStorage.setItem(
-            "srs_current_quiz_due_ids",
-            JSON.stringify(isWordDue ? [word.id] : [])
-          );
-        } catch {}
-      }
-      router.push(`/srs/flashcards?words=${word.id}`);
+      const isWordDue =
+        word.isDue || word.dueStatus === "due_today" || word.dueStatus === "overdue";
+      savePendingFlashcardLaunch({
+        itemIds: [word.id],
+        dueWordIds: isWordDue ? [word.id] : [],
+      });
+      router.push("/srs/flashcards");
     },
     [router]
   );
@@ -1654,40 +1294,26 @@ export default function SrsUnifiedHubPage() {
         .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
         .map((w) => w.id);
 
-      if (typeof window !== "undefined") {
-        try {
-          sessionStorage.setItem("srs_current_quiz_due_ids", JSON.stringify(dueWordIds));
-          sessionStorage.setItem("srs_quiz_session_started", String(Date.now()));
-          sessionStorage.removeItem("srs_quiz_cancelled_at");
-          sessionStorage.removeItem("srs_quiz_cancelled_words");
-        } catch {}
-      }
-
-      const params = new URLSearchParams();
-      params.set("words", uniqueIds.join(","));
-      if (dueWordIds.length > 0) {
-        params.set("dueWords", dueWordIds.join(","));
-      }
-      params.set("mode", "exam");
-      params.set("status", activeTab);
-      router.push(`/srs/quiz?${params.toString()}`);
+      savePendingQuizLaunch({
+        itemIds: uniqueIds,
+        dueWordIds,
+        mode: "exam",
+      });
+      router.push("/srs/quiz");
     },
-    [filteredWords, activeWords, activeTab, router]
+    [filteredWords, activeWords, router]
   );
 
   // Navigate to Smart Quiz directly (Hỗ trợ báo lỗi qua react-hot-toast cả khi ở trên và khi cuộn xuống dưới)
   const handleStartQuiz = useCallback(
     (mode: "exam" | "practice" = "exam", triggerPosition: "top" | "bottom" = "top") => {
       let targetWords: SavedSrsWord[] = [];
-      const pool = activeTab === "archived" ? archivedWords : activeWords;
       if (selectedWordIds.length > 0) {
-        targetWords = (activeTab === "archived" ? archivedWords : words).filter((w) =>
-          selectedWordIds.includes(w.id)
-        );
+        targetWords = activeWords.filter((w) => selectedWordIds.includes(w.id));
       } else if (filteredWords.length > 0) {
         targetWords = filteredWords;
       } else {
-        targetWords = pool;
+        targetWords = activeWords;
       }
 
       const toastPosition = triggerPosition === "bottom" ? "bottom-center" : "top-center";
@@ -1721,27 +1347,14 @@ export default function SrsUnifiedHubPage() {
         .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
         .map((w) => w.id);
 
-      if (typeof window !== "undefined") {
-        try {
-          sessionStorage.setItem("srs_current_quiz_due_ids", JSON.stringify(dueWordIds));
-        } catch {}
-      }
-
-      const params = new URLSearchParams();
-      params.set("words", uniqueIds.join(","));
-      if (dueWordIds.length > 0) {
-        params.set("dueWords", dueWordIds.join(","));
-      }
-      params.set("mode", mode);
-      params.set("status", activeTab);
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem("srs_quiz_session_started", String(Date.now()));
-        sessionStorage.removeItem("srs_quiz_cancelled_at");
-        sessionStorage.removeItem("srs_quiz_cancelled_words");
-      }
-      router.push(`/srs/quiz?${params.toString()}`);
+      savePendingQuizLaunch({
+        itemIds: uniqueIds,
+        dueWordIds,
+        mode,
+      });
+      router.push("/srs/quiz");
     },
-    [selectedWordIds, filteredWords, words, activeWords, archivedWords, activeTab, router]
+    [selectedWordIds, filteredWords, activeWords, router]
   );
 
   return (
@@ -1758,7 +1371,7 @@ export default function SrsUnifiedHubPage() {
             // 1. Ưu tiên 1: Từ hay quên hoặc quá hạn (Cần củng cố gấp)
             const urgentCandidates = [
               ...heroPriorityGroups[2],
-              ...statusGroups.due.filter((w) => w.dueStatus === "overdue"),
+              ...overdueWords,
             ];
             for (const w of urgentCandidates) {
               if (!seen.has(w.id)) {
@@ -1769,7 +1382,7 @@ export default function SrsUnifiedHubPage() {
             }
 
             // 2. Ưu tiên 2: Từ đến hạn ôn hôm nay
-            for (const w of statusGroups.due) {
+            for (const w of dueWords) {
               if (!seen.has(w.id)) {
                 list.push(w);
                 seen.add(w.id);
@@ -1965,7 +1578,7 @@ export default function SrsUnifiedHubPage() {
                           </div>
                         </div>
 
-                        {/* Hàng Đáy: Nút hành động nhanh (Flashcard & Quiz) */}
+                        {/* Hàng Đáy: Thông tin hạn ôn & Nút xem chi tiết */}
                         <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
                           <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate">
                             {item.dueText || "Đang học"}
@@ -1981,32 +1594,6 @@ export default function SrsUnifiedHubPage() {
                               <Activity className="w-2.5 h-2.5 text-[#5B8267]" />
                               <span>Chi tiết ➔</span>
                             </Link>
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handlePracticeSingleFlashcard(item);
-                              }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold transition-all shadow-2xs active:scale-95 cursor-pointer"
-                              title="Ôn Flashcard riêng từ này"
-                            >
-                              <BookOpen className="w-2.5 h-2.5 text-sky-500" />
-                              <span>Flashcard</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handlePracticeSingleQuiz(item);
-                              }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#5B8267] hover:bg-[#4a6b54] text-white text-[10px] font-bold transition-all shadow-2xs active:scale-95 cursor-pointer"
-                              title="Làm bài Quiz kiểm tra từ này"
-                            >
-                              <BrainCircuit className="w-2.5 h-2.5" />
-                              <span>Quiz</span>
-                            </button>
                           </div>
                         </div>
                       </div>
@@ -2029,9 +1616,19 @@ export default function SrsUnifiedHubPage() {
                 Tổng quan chỉ số ôn tập
               </span>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-              Tổng: {effectiveTotalActive} từ
-            </span>
+            <div className="flex items-center gap-1.5">
+              <Link
+                href="/srs/history"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/25 transition-colors"
+                title="Xem lịch sử làm Quiz và phiên Flashcard"
+              >
+                <Clock className="w-3 h-3" />
+                Lịch sử
+              </Link>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                Tổng: {effectiveTotalActive} từ
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -2041,7 +1638,7 @@ export default function SrsUnifiedHubPage() {
               return (
                 <div
                   onClick={() => {
-                    setActiveTab("due");
+                    setFilterDueOnly(true);
                     wordListRef.current?.scrollIntoView({ behavior: "smooth" });
                   }}
                   className={cn(
@@ -2223,7 +1820,7 @@ export default function SrsUnifiedHubPage() {
             {/* Ô 4: Mức độ thành thạo */}
             <div
               onClick={() => {
-                setActiveTab("mastered");
+                setFilterDueOnly(false);
                 wordListRef.current?.scrollIntoView({ behavior: "smooth" });
               }}
               className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800 p-3 flex flex-col justify-between gap-1.5 transition-all cursor-pointer"
@@ -2266,244 +1863,215 @@ export default function SrsUnifiedHubPage() {
         </div>
       </div>
 
-      {/* ── Banner Bài Thi Quiz Dở Dang (InProgress) ── */}
-      {activeQuizAttemptId && (
-        <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-emerald-500/10 via-amber-500/10 to-transparent dark:from-emerald-950/40 dark:via-amber-950/20 dark:to-transparent border border-emerald-300/80 dark:border-emerald-700/60 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/20 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs">
-              <BrainCircuit className="w-6 h-6 animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  Bạn đang có một bài thi Quiz chưa hoàn tất
-                </h4>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267] text-white shadow-2xs">
-                  Đang diễn ra (60 phút)
-                </span>
+      {/* ── Banner Các Phiên Quiz / Flashcard Đang Làm Dở (< 60 phút) ── */}
+      {[
+        activeQuizAttemptId
+          ? {
+              kind: "quiz" as const,
+              id: activeQuizAttemptId,
+              title: "Bạn đang có một bài thi Quiz chưa hoàn tất",
+              desc:
+                typeof activeQuizMeta?.totalItems === "number" && activeQuizMeta.totalItems > 0
+                  ? `Đã làm ${activeQuizMeta.answeredItems ?? 0}/${activeQuizMeta.totalItems} câu. Tiếp tục làm ngay hoặc hủy bài để tạo bài mới.`
+                  : "Tiến trình làm bài của bạn đang được lưu. Bạn có thể tiếp tục làm ngay hoặc hủy bài để tạo bài mới.",
+              expiresAt: activeQuizMeta?.expiresAt,
+              href: `/srs/quiz?attemptId=${activeQuizAttemptId}`,
+              resumeLabel: "Tiếp tục làm bài thi",
+              cancelLabel: "Hủy bài dở dang",
+              isCancelling: isCancellingActiveQuiz,
+              onCancel: handleCancelActiveQuiz,
+            }
+          : null,
+        activeFlashcardSessionId
+          ? {
+              kind: "flashcard" as const,
+              id: activeFlashcardSessionId,
+              title: "Bạn đang có phiên học Flashcard chưa hoàn tất",
+              desc:
+                typeof activeFlashcardMeta?.totalItems === "number" && activeFlashcardMeta.totalItems > 0
+                  ? `Phiên gồm ${activeFlashcardMeta.totalItems} thẻ đang chờ hoàn tất. Tiếp tục học ngay hoặc hủy phiên cũ.`
+                  : "Các đánh giá thẻ Flashcard của bạn đang được lưu. Tiếp tục học ngay hoặc hủy phiên để tạo bộ mới.",
+              expiresAt: activeFlashcardMeta?.expiresAt,
+              href: "/srs/flashcards",
+              resumeLabel: "Tiếp tục học Flashcard",
+              cancelLabel: "Hủy phiên dở dang",
+              isCancelling: isCancellingActiveFlashcard,
+              onCancel: handleCancelActiveFlashcard,
+            }
+          : null,
+      ]
+        .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
+        .map((entry) => {
+          const minsLeft = entry.expiresAt
+            ? Math.max(1, Math.ceil((new Date(entry.expiresAt).getTime() - Date.now()) / 60000))
+            : null;
+          return (
+            <div
+              key={`${entry.kind}-${entry.id}`}
+              className="rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-emerald-500/10 via-amber-500/10 to-transparent dark:from-emerald-950/40 dark:via-amber-950/20 dark:to-transparent border border-emerald-300/80 dark:border-emerald-700/60 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-[#5B8267]/20 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs">
+                  {entry.kind === "quiz" ? (
+                    <BrainCircuit className="w-6 h-6 animate-pulse" />
+                  ) : (
+                    <BookOpen className="w-6 h-6 animate-pulse" />
+                  )}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      {entry.title}
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5B8267] text-white shadow-2xs">
+                      {minsLeft !== null ? `Còn ~${minsLeft} phút` : "Đang diễn ra (60 phút)"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{entry.desc}</p>
+                </div>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                Tiến trình làm bài của bạn đang được lưu. Bạn có thể tiếp tục làm ngay hoặc hủy bài để tạo bài mới.
-              </p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <Link
-              href={activeQuizAttemptId ? `/srs/quiz?attemptId=${activeQuizAttemptId}` : "/srs/quiz"}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Tiếp tục làm bài thi</span>
-            </Link>
-            <button
-              type="button"
-              onClick={handleCancelActiveQuiz}
-              disabled={isCancellingActiveQuiz}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 hover:border-rose-300 text-xs font-bold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-            >
-              {isCancellingActiveQuiz ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="w-3.5 h-3.5" />
-              )}
-              <span>Hủy bài dở dang</span>
-            </button>
-          </div>
-        </div>
-      )}
+              <div className="flex items-center gap-2.5 shrink-0">
+                <Link
+                  href={entry.href}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4a6b54] text-white text-xs font-bold shadow-md shadow-[#5B8267]/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>{entry.resumeLabel}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={entry.onCancel}
+                  disabled={entry.isCancelling}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 hover:border-rose-300 text-xs font-bold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                >
+                  {entry.isCancelling ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>{entry.cancelLabel}</span>
+                </button>
+              </div>
+            </div>
+          );
+        })}
 
       {/* ── 3. Word List Management & Study Launcher ──────── */}
       <div
         ref={wordListRef}
         className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-sm overflow-visible transition-all duration-300"
       >
-        {/* Sổ tay từ vựng Section Header + Filter & Search Toolbar trên cùng 1 hàng */}
-        {(() => {
-          const filterOptions: {
-            id: FilterTab;
-            label: string;
-            count: number;
-            icon: React.ElementType;
-            color?: string;
-          }[] = [
-            { id: "all", label: "Tất cả", count: stats.total, icon: Layers, color: "text-[#5B8267]" },
-            { id: "due", label: "Cần ôn", count: stats.dueCount, icon: Flame, color: "text-amber-500 fill-amber-500" },
-            { id: "overdue", label: "Quá hạn", count: stats.overdueCount, icon: AlertTriangle, color: "text-rose-500" },
-            { id: "learning", label: "Đang học", count: stats.learningCount, icon: BookOpen, color: "text-sky-500" },
-            { id: "mastered", label: "Ôn tập", count: stats.masteredCount, icon: CheckCircle2, color: "text-emerald-500" },
-            { id: "recent", label: "Từ mới", count: stats.recentCount, icon: Sparkles, color: "text-indigo-500" },
-            { id: "archived", label: "Lưu trữ", count: stats.archivedCount, icon: Archive, color: "text-slate-500" },
-          ];
-          const currentOption =
-            filterOptions.find((opt) => opt.id === activeTab) || filterOptions[0];
-          const CurrentIcon = currentOption.icon;
-
-          return (
-            <div className="p-4 sm:px-6 sm:py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 border-b border-slate-100 dark:border-slate-800">
-              {/* Bên trái: Tiêu đề + Tổng số từ */}
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
-                  <Layers className="w-5 h-5" />
-                </div>
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                    Danh mục từ vựng trong sổ tay ôn tập
-                  </h3>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                    {activeTab === "archived" ? `${archivedWords.length} từ lưu trữ` : `${stats.total} từ vựng`}
-                  </span>
-                </div>
+        {/* Sổ tay từ vựng Section Header + Bộ lọc dueOnly + Search Toolbar */}
+        <div className="p-4 sm:px-6 sm:py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 border-b border-slate-100 dark:border-slate-800">
+          {/* Bên trái: Tiêu đề + Tổng số từ + Bộ lọc dueOnly & Chọn nhanh */}
+          <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0">
+            <div className="flex items-center gap-3 sm:shrink-0 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
+                <Layers className="w-5 h-5" />
               </div>
-
-              {/* Bên phải: Dropdown Filter + Chọn đang lọc + Tìm kiếm */}
-              <div className="flex flex-wrap items-center gap-2.5 xl:justify-end">
-                {/* Dropdown chọn bộ lọc */}
-                <div ref={filterDropdownRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
-                    className="inline-flex items-center justify-between gap-3 min-w-[165px] sm:min-w-[180px] px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition-all cursor-pointer shadow-2xs"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <CurrentIcon
-                        className={cn(
-                          "w-4 h-4 shrink-0",
-                          currentOption.color || "text-[#5B8267]"
-                        )}
-                      />
-                      <span>{currentOption.label}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10.5px] font-mono font-black bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400">
-                        {currentOption.count}
-                      </span>
-                    </span>
-                    <ChevronDown
-                      className={cn(
-                        "w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0",
-                        isFilterDropdownOpen && "rotate-180"
-                      )}
-                    />
-                  </button>
-
-                  {/* Menu Dropdown */}
-                  {isFilterDropdownOpen && (
-                    <div className="absolute left-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-30 animate-in fade-in zoom-in-95 duration-150">
-                      {filterOptions.map((opt) => {
-                        const Icon = opt.icon;
-                        const isSelected = activeTab === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveTab(opt.id);
-                              setIsFilterDropdownOpen(false);
-                            }}
-                            className={cn(
-                              "w-full px-3.5 py-2 text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer",
-                              isSelected
-                                ? "bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400"
-                                : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
-                            )}
-                          >
-                            <span className="inline-flex items-center gap-2.5">
-                              <Icon
-                                className={cn(
-                                  "w-3.5 h-3.5 shrink-0",
-                                  opt.color || "text-slate-500"
-                                )}
-                              />
-                              <span>{opt.label}</span>
-                            </span>
-                            <span
-                              className={cn(
-                                "px-2 py-0.5 rounded-full text-[10.5px] font-mono font-black",
-                                isSelected
-                                  ? "bg-[#5B8267] text-white"
-                                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                              )}
-                            >
-                              {opt.count}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Chọn tất cả từ đang lọc */}
-                <button
-                  type="button"
-                  onClick={handleSelectFiltered}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95"
-                  title="Chọn tất cả các từ đang hiển thị trên bảng theo bộ lọc / tìm kiếm hiện tại"
-                >
-                  <Check className="w-3.5 h-3.5 text-[#5B8267]" />
-                  <span>Chọn đang lọc ({filteredWords.length})</span>
-                </button>
-
-                {selectedWordIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleDeselectAll}
-                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-semibold"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Bỏ chọn ({selectedWordIds.length})</span>
-                  </button>
-                )}
-
-                <span className="hidden 2xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 text-xs font-bold shrink-0">
-                  Đang chọn: {selectedWordIds.length} từ
+              <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                  Danh mục từ vựng trong sổ tay ôn tập
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                  {stats.total} từ vựng
                 </span>
-
-                {/* Multi-field Intelligent Search Box */}
-                <div className="relative w-full sm:w-64 lg:w-72 shrink-0">
-                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm Hán tự, Romaji, nghĩa, Anime..."
-                    className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#5B8267] focus:ring-2 focus:ring-[#5B8267]/20 focus:outline-none transition-all shadow-2xs font-medium"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 rounded hover:bg-slate-200/50"
-                      title="Xóa từ khóa"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
               </div>
             </div>
-          );
-        })()}
+
+            <div className="flex flex-wrap items-center gap-2 xl:flex-1 xl:min-w-[340px]">
+              {/* Bộ lọc API: dueOnly (Tất cả / Đến hạn ôn) */}
+              <div
+                className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
+                role="group"
+                aria-label="Lọc theo hạn ôn tập (dueOnly)"
+              >
+                <button
+                  type="button"
+                  onClick={() => setFilterDueOnly(false)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                    !filterDueOnly
+                      ? "bg-white dark:bg-slate-900 text-[#5B8267] dark:text-emerald-400 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                >
+                  Tất cả
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterDueOnly(true)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                    filterDueOnly
+                      ? "bg-white dark:bg-slate-900 text-amber-600 dark:text-amber-400 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  )}
+                >
+                  <Flame className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Đến hạn ôn</span>
+                </button>
+              </div>
+
+              {/* Chọn tất cả từ đang lọc */}
+              <button
+                type="button"
+                onClick={handleSelectFiltered}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0 whitespace-nowrap"
+                title="Chọn tất cả các từ đang hiển thị trên bảng theo bộ lọc / tìm kiếm hiện tại"
+              >
+                <Check className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Chọn đang lọc ({filteredWords.length})</span>
+              </button>
+
+              {selectedWordIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDeselectAll}
+                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer font-semibold shrink-0 whitespace-nowrap"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Bỏ chọn ({selectedWordIds.length})</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Bên phải: Đang chọn (màn hình rộng) + Tìm kiếm */}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 xl:ml-auto xl:justify-end">
+            <span className="hidden min-[1600px]:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 text-xs font-bold shrink-0 tabular-nums">
+              Đang chọn: {selectedWordIds.length} từ
+            </span>
+
+            {/* Multi-field Intelligent Search Box */}
+            <div className="relative w-full sm:w-64 lg:w-72 shrink-0">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm Hán tự, cách đọc, nghĩa..."
+                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#5B8267] focus:ring-2 focus:ring-[#5B8267]/20 focus:outline-none transition-all shadow-2xs font-medium"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 rounded hover:bg-slate-200/50"
+                  title="Xóa từ khóa"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
 
         {/* Permanent Word List Content Area (Luôn mở cố định) */}
         <div className="p-4 sm:p-6 space-y-4">
-          {/* Cross-tab search notification banner */}
-          {searchQuery.trim() && filteredWords.length === 0 && allTabMatchCount > 0 && activeTab !== "all" && (
-            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-in fade-in duration-200">
-              <span>
-                Không tìm thấy từ khóa &quot;<strong>{searchQuery}</strong>&quot; trong mục hiện tại, nhưng có <strong>{allTabMatchCount} từ</strong> phù hợp trong toàn bộ sổ tay.
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveTab("all")}
-                className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 transition-colors cursor-pointer self-start sm:self-auto"
-              >
-                Xem tất cả ({allTabMatchCount}) ➔
-              </button>
-            </div>
-          )}
-
-              {/* Word Rows List */}
-              {isLoading ? (
+          {/* Word Rows List */}
+          {isLoading ? (
                 <div className="space-y-3 py-4">
                   {[1, 2, 3, 4, 5].map((i) => (
                     <div
@@ -2532,6 +2100,26 @@ export default function SrsUnifiedHubPage() {
                     <span>Thử lại</span>
                   </button>
                 </div>
+              ) : words.length === 0 && filterDueOnly ? (
+                <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+                    <CheckCircle2 className="w-6 h-6 text-[#5B8267]" />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    Tuyệt vời! Hiện tại không có từ vựng nào đến hạn ôn tập
+                  </p>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    Bạn đã hoàn thành các từ đến hạn ôn. Hãy chuyển sang xem tất cả từ vựng hoặc luyện tập tự do.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setFilterDueOnly(false)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer mt-2"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Xem tất cả từ vựng</span>
+                  </button>
+                </div>
               ) : words.length === 0 ? (
                 <div className="text-center py-20 bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl space-y-4 p-8 max-w-lg mx-auto shadow-2xs">
                   <div className="w-16 h-16 mx-auto rounded-3xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center text-[#5B8267]">
@@ -2556,53 +2144,17 @@ export default function SrsUnifiedHubPage() {
               ) : filteredWords.length === 0 ? (
                 <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
                   <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
-                    {activeTab === "recent" ? (
-                      <Sparkles className="w-6 h-6 text-indigo-400" />
-                    ) : activeTab === "learning" ? (
-                      <BookOpen className="w-6 h-6 text-sky-400" />
-                    ) : activeTab === "overdue" ? (
-                      <AlertTriangle className="w-6 h-6 text-rose-500" />
-                    ) : activeTab === "archived" ? (
-                      <Archive className="w-6 h-6 text-slate-400" />
-                    ) : activeTab === "due" || activeTab === "due_today" ? (
-                      <CheckCircle2 className="w-6 h-6 text-[#5B8267]" />
-                    ) : (
-                      <Search className="w-6 h-6" />
-                    )}
+                    <Search className="w-6 h-6" />
                   </div>
                   <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                     {searchQuery
                       ? `Không tìm thấy từ vựng nào phù hợp với "${searchQuery}"`
-                      : activeTab === "recent"
-                      ? "Không có từ mới nào đang chờ ôn tập"
-                      : activeTab === "learning"
-                      ? "Chưa có từ vựng nào trong danh sách đang học (1-2 lần đúng)"
-                      : activeTab === "due_today"
-                      ? "Tuyệt vời! Không có từ vựng nào đến hạn ôn hôm nay"
-                      : activeTab === "overdue"
-                      ? "Tuyệt vời! Bạn không có từ vựng nào bị quá hạn ôn tập"
-                      : activeTab === "due"
-                      ? "Tuyệt vời! Không có từ vựng nào đến hạn ôn hôm nay"
-                      : activeTab === "mastered"
-                      ? "Chưa có từ vựng nào đạt mốc ôn tập (≥ 3 lần ôn)"
-                      : activeTab === "archived"
-                      ? "Chưa có từ vựng nào trong mục Lưu trữ"
-                      : "Không có từ vựng nào trong mục này"}
+                      : "Không có từ vựng nào trong danh sách hiện tại"}
                   </p>
                   <p className="text-xs text-slate-400 max-w-md mx-auto">
                     {searchQuery
-                      ? "Hãy thử xóa từ khóa tìm kiếm hoặc chọn tab khác."
-                      : activeTab === "recent"
-                      ? "Tất cả các từ vựng bạn lưu đã được đưa vào lộ trình ôn tập (đã làm Quiz ít nhất 1 lần). Hãy xem video để khám phá và lưu thêm từ mới nhé!"
-                      : activeTab === "learning"
-                      ? "Các từ đang học ngắn hạn (1-2 lần đúng hoặc làm sai rớt về) sẽ nằm ở đây cho đến khi bạn làm đúng đủ 3 lần để chuyển sang phần Ôn tập."
-                      : activeTab === "overdue"
-                      ? "Các từ bị quá hạn ôn sẽ xuất hiện tại đây để bạn ưu tiên ôn tập trước nhằm tránh quên lãng kiến thức."
-                      : activeTab === "archived"
-                      ? "Các từ bị tạm hoãn sẽ được lưu tại đây và không xuất hiện trong bài thi Quiz. Bạn có thể bấm Khôi phục bất cứ lúc nào."
-                      : activeTab === "due" || activeTab === "due_today"
-                      ? "Bạn đã hoàn thành tốt các chu kỳ ôn tập. Hãy quay lại vào ngày mai hoặc luyện tập thêm từ mới."
-                      : "Hãy chọn tab khác hoặc xem thêm bài học."}
+                      ? "Hãy thử xóa từ khóa tìm kiếm hoặc điều chỉnh bộ lọc."
+                      : "Hãy thử đổi bộ lọc hoặc lưu thêm từ mới từ video bài học."}
                   </p>
                   {searchQuery && (
                     <button
@@ -2658,25 +2210,6 @@ export default function SrsUnifiedHubPage() {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto shrink-0 flex-wrap">
-              <button
-                type="button"
-                onClick={handleArchiveSelected}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-xs active:scale-95"
-                title={activeTab === "archived" ? "Khôi phục về danh mục học tập" : "Lưu trữ các từ đã chọn"}
-              >
-                {activeTab === "archived" ? (
-                  <>
-                    <ArchiveRestore className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <span>Khôi phục</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive className="w-4 h-4 text-slate-500" />
-                    <span>Lưu trữ</span>
-                  </>
-                )}
-              </button>
-
               <button
                 type="button"
                 onClick={() => setConfirmDeleteModal(true)}
@@ -2736,6 +2269,12 @@ export default function SrsUnifiedHubPage() {
                     <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/30 shrink-0">
                       Video {currentClipIndex + 1}/{activeClips.length}
                     </span>
+                    {isLoadingPreviewVideo && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 shrink-0">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <span>Đang tải video...</span>
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                     {currentClip.videoTitle} • Mốc thời gian:{" "}
@@ -2760,7 +2299,7 @@ export default function SrsUnifiedHubPage() {
               <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
                 <div className="relative group/player">
                   <EmbeddedVideoClip
-                    key={currentClip.id || `${previewWord.id}-${currentClipIndex}`}
+                    key={`${currentClip.id || `${previewWord.id}-${currentClipIndex}`}-${currentClip.videoUrl ? "live" : "init"}`}
                     clip={currentClip}
                     context={{
                       videoId: currentClip.id || previewWord.videoId || "default-video",
@@ -2954,44 +2493,17 @@ export default function SrsUnifiedHubPage() {
 
             <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-3">
               <p>
-                Bạn có chắc chắn muốn xóa <strong>{selectedWordIds.length} từ vựng</strong> đã chọn khỏi sổ tay ôn tập không?
+                Bạn có chắc chắn muốn xóa vĩnh viễn <strong>{selectedWordIds.length} từ vựng</strong> đã chọn khỏi sổ tay ôn tập không?
               </p>
 
-              {deleteSummary.newWordsCount > 0 && deleteSummary.quizzedWordsCount === 0 && (
-                <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-900/50 text-xs text-amber-900 dark:text-amber-300 space-y-1">
-                  <p className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-400">
-                    <span>⚡ Xóa trực tiếp khỏi Cơ sở dữ liệu ({deleteSummary.newWordsCount} từ)</span>
-                  </p>
-                  <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300/90">
-                    Các từ này mới lưu từ video và chưa từng tham gia bài kiểm tra nào. Hệ thống sẽ xóa vĩnh viễn khỏi Database ngay lập tức.
-                  </p>
-                </div>
-              )}
-
-              {deleteSummary.quizzedWordsCount > 0 && deleteSummary.newWordsCount === 0 && (
-                <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/90 dark:border-indigo-900/50 text-xs text-indigo-900 dark:text-indigo-300 space-y-1">
-                  <p className="font-bold flex items-center gap-1.5 text-indigo-800 dark:text-indigo-400">
-                    <span>🛡️ Xóa mềm bảo toàn dữ liệu ({deleteSummary.quizzedWordsCount} từ)</span>
-                  </p>
-                  <p className="text-[11px] leading-relaxed text-indigo-700 dark:text-indigo-300/90">
-                    Các từ này đã có lịch sử làm bài kiểm tra. Hệ thống sẽ xóa mềm (ẩn khỏi danh sách ôn tập) để bảo toàn điểm số và kết quả các bài thi đã làm.
-                  </p>
-                </div>
-              )}
-
-              {deleteSummary.newWordsCount > 0 && deleteSummary.quizzedWordsCount > 0 && (
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 space-y-2">
-                  <p className="font-bold text-slate-800 dark:text-white">Chi tiết phương thức xử lý:</p>
-                  <ul className="space-y-1.5 text-[11px] list-disc list-inside text-slate-600 dark:text-slate-300">
-                    <li>
-                      <strong className="text-amber-700 dark:text-amber-400">{deleteSummary.newWordsCount} từ mới lưu</strong>: Xóa trực tiếp khỏi Database (vì chưa phát sinh dữ liệu bài thi).
-                    </li>
-                    <li>
-                      <strong className="text-indigo-700 dark:text-indigo-400">{deleteSummary.quizzedWordsCount} từ đã từng thi</strong>: Xóa mềm để bảo toàn tính toàn vẹn lịch sử làm bài.
-                    </li>
-                  </ul>
-                </div>
-              )}
+              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/90 dark:border-rose-900/50 text-xs text-rose-900 dark:text-rose-200 space-y-1">
+                <p className="font-bold flex items-center gap-1.5 text-rose-800 dark:text-rose-300">
+                  <span>⚠️ Lưu ý quan trọng (SRS 2.0)</span>
+                </p>
+                <p className="text-[11px] leading-relaxed text-rose-700 dark:text-rose-300/90">
+                  Thao tác này sẽ xóa vĩnh viễn từ vựng cùng toàn bộ lịch ôn tập SM-2 và nhật ký ôn tập của các từ đó khỏi cơ sở dữ liệu.
+                </p>
+              </div>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -3015,81 +2527,105 @@ export default function SrsUnifiedHubPage() {
         document.body
       )}
 
-      {/* ── Modal Xác Nhận Bài Thi Đang Làm Dở (InProgress) khi quay lại trang SRS ── */}
-      {isMounted && showActiveQuizModal && typeof document !== "undefined" && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => !isCancellingActiveQuiz && setShowActiveQuizModal(false)}
-          className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
-        >
+      {/* ── Modal Xác Nhận Phiên Quiz / Flashcard Đang Làm Dở (< 60 phút) khi quay lại trang SRS ── */}
+      {isMounted && activeModalKind !== null && typeof document !== "undefined" && (() => {
+        const isQuiz = activeModalKind === "quiz";
+        const isCancelling = isQuiz ? isCancellingActiveQuiz : isCancellingActiveFlashcard;
+        const expiresAt = isQuiz ? activeQuizMeta?.expiresAt : activeFlashcardMeta?.expiresAt;
+        const minsLeft = expiresAt
+          ? Math.max(1, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 60000))
+          : null;
+
+        return createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => !isCancelling && setActiveModalKind(null)}
+            className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
           >
-            {/* Nút tắt X ở góc trên bên phải popup */}
-            <button
-              type="button"
-              disabled={isCancellingActiveQuiz}
-              onClick={() => setShowActiveQuizModal(false)}
-              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-              title="Đóng popup (Esc)"
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
             >
-              <X className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => setActiveModalKind(null)}
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                title="Đóng popup (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
 
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
-              <Clock className="w-7 h-7" />
-            </div>
-
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                <span>Trạng thái: InProgress</span>
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+                <Clock className="w-7 h-7" />
               </div>
-              <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                Bạn đang có bài thi chưa hoàn tất
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                Hệ thống kiểm tra thấy bạn vừa rời khỏi bài thi trắc nghiệm dở dang (InProgress) còn hiệu lực trong 60 phút. Bạn có muốn tiếp tục làm bài không?
-              </p>
-            </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1.5">
-              <p>• <strong>Muốn làm tiếp:</strong> Cho vô làm tiếp các câu hỏi với tiến trình và thời gian đã lưu.</p>
-              <p>• <strong>Không làm tiếp:</strong> Hủy bài thi dở dang này để giải phóng phiên làm bài mà không bị phạt điểm SM-2.</p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={isCancellingActiveQuiz}
-                onClick={handleCancelActiveQuiz}
-                className="w-full sm:w-1/2 order-2 sm:order-1 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {isCancellingActiveQuiz ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang hủy...</span>
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                  <span>
+                    {minsLeft !== null
+                      ? `InProgress • Còn ~${minsLeft} phút`
+                      : "Trạng thái: InProgress"}
                   </span>
-                ) : (
-                  <span>Hủy bài thi</span>
-                )}
-              </button>
-              <button
-                type="button"
-                disabled={isCancellingActiveQuiz}
-                onClick={handleResumeActiveQuiz}
-                className="w-full sm:w-1/2 order-1 sm:order-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Tiếp tục làm tiếp</span>
-              </button>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                  {isQuiz
+                    ? "Bạn đang có bài thi chưa hoàn tất"
+                    : "Bạn đang có phiên Flashcard học dở"}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                  {isQuiz
+                    ? typeof activeQuizMeta?.totalItems === "number" && activeQuizMeta.totalItems > 0
+                      ? `Hệ thống ghi nhận bạn đang làm dở ${activeQuizMeta.answeredItems ?? 0}/${activeQuizMeta.totalItems} câu hỏi và vẫn còn thời hạn. Bạn muốn tiếp tục làm bài hay hủy bỏ?`
+                      : "Hệ thống kiểm tra thấy bạn vừa rời khỏi bài thi trắc nghiệm dở dang (InProgress) còn hiệu lực trong 60 phút. Bạn có muốn tiếp tục làm bài không?"
+                    : typeof activeFlashcardMeta?.totalItems === "number" && activeFlashcardMeta.totalItems > 0
+                    ? `Bạn đang học dở phiên Flashcard gồm ${activeFlashcardMeta.totalItems} thẻ còn thời hạn trong 60 phút. Bạn muốn học tiếp hay hủy bỏ?`
+                    : "Hệ thống kiểm tra thấy bạn đang học dở một phiên Flashcard (InProgress) còn hiệu lực trong 60 phút. Bạn có muốn học tiếp không?"}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1.5">
+                <p>
+                  • <strong>Muốn làm tiếp:</strong> Khôi phục toàn bộ tiến trình và thời gian còn lại.
+                </p>
+                <p>
+                  • <strong>Không làm tiếp:</strong> Hủy phiên dở dang để giải phóng khóa mà không bị phạt điểm SM-2.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={isCancelling}
+                  onClick={isQuiz ? handleCancelActiveQuiz : handleCancelActiveFlashcard}
+                  className="w-full sm:w-1/2 order-2 sm:order-1 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isCancelling ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang hủy...</span>
+                    </span>
+                  ) : (
+                    <span>{isQuiz ? "Hủy bài thi" : "Hủy phiên học"}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={isCancelling}
+                  onClick={isQuiz ? handleResumeActiveQuiz : handleResumeActiveFlashcard}
+                  className="w-full sm:w-1/2 order-1 sm:order-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>{isQuiz ? "Tiếp tục làm tiếp" : "Tiếp tục học tiếp"}</span>
+                </button>
+              </div>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+          </div>,
+          document.body
+        );
+      })()}
 
       {/* ── Hot Toast Container (react-hot-toast tự động nổi trên màn hình cả khi cuộn chuột) ── */}
       <Toaster

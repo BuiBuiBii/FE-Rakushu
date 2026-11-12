@@ -15,6 +15,7 @@ import {
   Volume2,
   Video,
   PenLine,
+  Loader2,
 } from "lucide-react";
 import { QuizSessionResult } from "@/types/srs";
 import { cn } from "@/lib/utils";
@@ -24,11 +25,18 @@ import { QuizMediaViewer } from "./quiz-media-viewer";
 interface QuizSummaryProps {
   result: QuizSessionResult;
   onRestart: () => void;
-  onRetryMistakes?: () => void;
+  onRefreshEvaluation?: () => void;
+  isRefreshingAi?: boolean;
   headerExtra?: React.ReactNode;
 }
 
-export function QuizSummary({ result, onRestart, onRetryMistakes, headerExtra }: QuizSummaryProps) {
+export function QuizSummary({
+  result,
+  onRestart,
+  onRefreshEvaluation,
+  isRefreshingAi = false,
+  headerExtra,
+}: QuizSummaryProps) {
   const {
     totalQuestions,
     correctCount,
@@ -149,6 +157,9 @@ export function QuizSummary({ result, onRestart, onRetryMistakes, headerExtra }:
               </div>
               <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20 shrink-0">
                 {correctCount}/{totalQuestions} đúng
+                {result.totalAttemptQuestions && result.totalAttemptQuestions > totalQuestions
+                  ? ` • Nộp ${totalQuestions}/${result.totalAttemptQuestions} câu`
+                  : ""}
               </span>
             </div>
 
@@ -411,9 +422,9 @@ export function QuizSummary({ result, onRestart, onRetryMistakes, headerExtra }:
                         </span>
                       </div>
                       <div className="font-japanese font-bold text-xs sm:text-sm mt-0.5 truncate">
-                        {currentItem.question.reading ||
-                          currentItem.question.kanjiWord ||
-                          currentItem.question.correctOptionId}
+                        {currentItem.question.correctOptionId ||
+                          currentItem.question.reading ||
+                          currentItem.question.kanjiWord}
                       </div>
                     </div>
                   </div>
@@ -482,7 +493,7 @@ export function QuizSummary({ result, onRestart, onRetryMistakes, headerExtra }:
 
         {/* ========================================================================= */}
         {/* CỘT PHẢI BỰ (Right Column: 7 cols lg/xl):                                  */}
-        {/* 1. Trên: Thanh hành động (Luyện lại câu sai, Làm lại, Về SRS, Kho video)   */}
+        {/* 1. Trên: Thanh hành động (Làm lại Quiz, Về SRS, Kho video)                  */}
         {/* 2. Dưới: Khu vực Giải thích Adaptive Feedback (KHÓA CỨNG CHIỀU CAO ĐÁY)    */}
         {/* ========================================================================= */}
         <div className="lg:col-span-7 xl:col-span-7 flex flex-col gap-2.5 min-w-0 h-full min-h-0">
@@ -491,33 +502,47 @@ export function QuizSummary({ result, onRestart, onRetryMistakes, headerExtra }:
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#5B8267]/10 text-[#5B8267] dark:text-emerald-400 border border-[#5B8267]/20">
                 {correctCount} / {totalQuestions} câu đúng
+                {result.totalAttemptQuestions && result.totalAttemptQuestions > totalQuestions
+                  ? ` (làm ${totalQuestions}/${result.totalAttemptQuestions} câu)`
+                  : ""}
               </span>
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 {accuracyRate >= 80 ? "Xuất sắc! 🎉" : accuracyRate >= 50 ? "Khá tốt! 👏" : "Cần ôn tập thêm 💪"}
               </span>
+              {result.isEvaluated === false && (
+                result.aiEvalTimedOut && onRefreshEvaluation ? (
+                  <button
+                    type="button"
+                    disabled={isRefreshingAi}
+                    onClick={onRefreshEvaluation}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {isRefreshingAi ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <RotateCcw className="w-3 h-3" />
+                    )}
+                    <span>{isRefreshingAi ? "Đang kiểm tra..." : "Tải phản hồi AI"}</span>
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>AI đang chấm phản hồi...</span>
+                  </span>
+                )
+              )}
               {headerExtra}
             </div>
 
             {/* Các nút hành động */}
             <div className="flex items-center gap-2 flex-wrap">
-              {totalQuestions - correctCount > 0 && onRetryMistakes && (
-                <button
-                  type="button"
-                  onClick={onRetryMistakes}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs font-bold text-amber-700 dark:text-amber-400 hover:bg-amber-100 transition-colors shadow-2xs cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Luyện lại {totalQuestions - correctCount} câu sai</span>
-                </button>
-              )}
-
               <button
                 type="button"
                 onClick={onRestart}
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-                <span>{totalQuestions - correctCount > 0 ? "Làm lại toàn bộ" : "Làm lại Quiz"}</span>
+                <span>Làm lại Quiz</span>
               </button>
 
               <Link

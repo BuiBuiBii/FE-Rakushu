@@ -39,6 +39,11 @@ import {
 } from "@/lib/sm2-engine";
 import { appendWordHistoryEvents, SrsWordHistoryEvent } from "@/lib/srs-word-history";
 import {
+  clearPendingFlashcardLaunch,
+  readPendingFlashcardLaunch,
+  sanitizeSrsFlashcardsUrl,
+} from "@/lib/srs-launch";
+import {
   MOCK_IMMERSION_FLASHCARDS,
   TABERU_CLIPS,
   getImmersionFlashcardsForWordIds,
@@ -97,6 +102,12 @@ function parseTimeValueToSeconds(val?: number | string | null): number {
   return 0;
 }
 
+function getFlashcardRatingLabel(rating: FlashcardRatingType): string {
+  if (rating === "Forgot") return "QUÊN (Q1)";
+  if (rating === "Hard") return "KHÓ (Q3)";
+  return "DỄ (Q5)";
+}
+
 /**
  * Chuyển đổi thẻ FlashcardSessionCardDto từ Backend sang ImmersionFlashcard cho giao diện Studio
  */
@@ -105,7 +116,7 @@ function mapSessionCardDtoToImmersionCard(
   idx: number
 ): ImmersionFlashcard {
   const anyDto = dto as any;
-  const cardId = dto.savedItemId || dto.id || anyDto.itemId || anyDto.cardId || `fc-${idx + 1}`;
+  const cardId = dto.savedItemId || dto.id || anyDto.cardId || `fc-${idx + 1}`;
   const word = dto.expression || anyDto.word || "単語";
   const reading = dto.reading || word;
   const meaning = dto.meaning || "";
@@ -268,6 +279,8 @@ function mapSessionCardDtoToImmersionCard(
         })
       : null;
 
+  const existingRating = dto.rating || undefined;
+
   return {
     id: cardId,
     cardIndex: String(idx + 1).padStart(2, "0"),
@@ -275,8 +288,9 @@ function mapSessionCardDtoToImmersionCard(
     word,
     reading,
     meaning,
-    status: "learning",
-    statusLabel: "ĐANG HỌC",
+    status: existingRating ? "completed" : "learning",
+    statusLabel: existingRating ? getFlashcardRatingLabel(existingRating) : "ĐANG HỌC",
+    rating: existingRating,
     clipInterval: `Clip ${startStamp} - ${endStamp}`,
     timestamp: startStamp,
     loopStart: loopStartStamp,
@@ -362,8 +376,15 @@ function SrsFlashcardsContent() {
   const [timeRemaining, setTimeRemaining] = useState<number>(3600);
   const [isExpired, setIsExpired] = useState<boolean>(false);
   const expireTimeMsRef = useRef<number | null>(null);
+  const hasAutoExpiredRef = useRef<boolean>(false);
   const cardActiveStartRef = useRef<number>(Date.now());
   const cardElapsedTimesRef = useRef<Record<string, number>>({});
+  // Lưu map savedItemId -> flashcard_session_item.id (itemId) phục vụ On-Demand Rating (POST/PUT .../items)
+  const sessionItemIdMapRef = useRef<Record<string, string>>({});
+  // Hàng đợi tuần tự theo savedItemId để tránh race condition khi học viên đổi rating nhanh liên tiếp
+  const ratingQueueMapRef = useRef<Map<string, Promise<void>>>(new Map());
+  const isTrappingBackRef = useRef<boolean>(false);
+  const isExitingSessionRef = useRef<boolean>(false);
 
   const [deck, setDeck] = useState<ImmersionFlashcard[]>(fallbackDeck);
   const [selectedCardId, setSelectedCardId] = useState<string>(
@@ -383,15 +404,21 @@ function SrsFlashcardsContent() {
     setSessionLoadNotice(null);
     setIsExpired(false);
     setCardRatings({});
+    sessionItemIdMapRef.current = {};
+    ratingQueueMapRef.current.clear();
     cardElapsedTimesRef.current = {};
     cardActiveStartRef.current = Date.now();
 
-    const rawIds = wordsParam
-      ? wordsParam
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
+    const pendingLaunch = readPendingFlashcardLaunch();
+    const rawIds =
+      pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0
+        ? pendingLaunch.itemIds
+        : wordsParam
+        ? wordsParam
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
     const isGuid = (val: string) =>
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         val
@@ -400,6 +427,8 @@ function SrsFlashcardsContent() {
 
     // Nếu người dùng truyền toàn ID mẫu không phải UUID -> hiển thị bộ thẻ mẫu
     if (rawIds.length > 0 && validGuidIds.length === 0) {
+      clearPendingFlashcardLaunch();
+      sanitizeSrsFlashcardsUrl();
       setSessionId(null);
       setDeck(fallbackDeck);
       if (fallbackDeck[0]?.id) setSelectedCardId(fallbackDeck[0].id);
@@ -415,11 +444,26 @@ function SrsFlashcardsContent() {
       }
 
       if (Array.isArray(session.cards) && session.cards.length > 0) {
+        const restoredRatings: Record<string, FlashcardRatingType> = {};
+        const restoredItemIdMap: Record<string, string> = {};
+        session.cards.forEach((c) => {
+          const savedId = c.savedItemId || c.id;
+          if (savedId && c.rating) {
+            restoredRatings[savedId] = c.rating;
+          }
+          if (savedId && c.itemId) {
+            restoredItemIdMap[savedId] = c.itemId;
+          }
+        });
+        sessionItemIdMapRef.current = restoredItemIdMap;
+        setCardRatings(restoredRatings);
+
         const mappedCards = session.cards.map((c, i) =>
           mapSessionCardDtoToImmersionCard(c, i)
         );
         setDeck(mappedCards);
-        setSelectedCardId(mappedCards[0].id);
+        const firstUnrated = mappedCards.find((c) => !c.rating);
+        setSelectedCardId((firstUnrated || mappedCards[0]).id);
 
         // Đồng bộ Thumbnail Video thật từ Backend (S3 Presigned)
         const videoIdsToFetch = new Set<string>();
@@ -468,6 +512,7 @@ function SrsFlashcardsContent() {
         ? new Date(session.expiresAt).getTime()
         : startMs + 60 * 60 * 1000;
       expireTimeMsRef.current = expireMs;
+      hasAutoExpiredRef.current = false;
       const remaining = Math.max(
         0,
         Math.floor((expireMs - Date.now()) / 1000)
@@ -484,15 +529,19 @@ function SrsFlashcardsContent() {
               ? localStorage.getItem("srs_active_flashcard_session_id")
               : null;
 
-          // 0. Nếu chưa có sessionId trong localStorage, tự động truy vấn endpoint /api/srs/active-flashcard
+          // 0. Nếu chưa có sessionId trong localStorage, truy vấn API chuẩn SRS 2.0: GET /api/srs/flashcard-sessions?status=InProgress
           if (!savedActiveId) {
             try {
-              const activeCheckRes = await fetch("/api/srs/active-flashcard");
-              const activeCheckData = await activeCheckRes.json();
-              if (activeCheckData?.hasActive && activeCheckData?.sessionId) {
-                savedActiveId = activeCheckData.sessionId;
+              const activeList = await srsApi.getFlashcardSessions({
+                status: "InProgress",
+                pageNumber: 1,
+                pageSize: 1,
+              });
+              const activeSummary = activeList.items?.[0];
+              if (activeSummary?.id) {
+                savedActiveId = activeSummary.id;
                 if (typeof window !== "undefined") {
-                  localStorage.setItem("srs_active_flashcard_session_id", activeCheckData.sessionId);
+                  localStorage.setItem("srs_active_flashcard_session_id", activeSummary.id);
                 }
               }
             } catch {}
@@ -504,10 +553,18 @@ function SrsFlashcardsContent() {
               const existingSession = await srsApi.getFlashcardSession(
                 savedActiveId
               );
+              const expireMs = existingSession?.expiresAt
+                ? new Date(existingSession.expiresAt).getTime()
+                : existingSession?.startedAt
+                ? new Date(existingSession.startedAt).getTime() + 60 * 60 * 1000
+                : Infinity;
+              const isSessionPastDue =
+                !Number.isNaN(expireMs) && expireMs <= Date.now();
               const isStillInProgress =
                 existingSession &&
                 (!existingSession.status ||
-                  existingSession.status === "InProgress");
+                  existingSession.status === "InProgress") &&
+                !isSessionPastDue;
 
               if (isStillInProgress) {
                 // Nếu người học không chỉ định bộ từ mới (?words=...) -> tiếp tục phiên đang dở ngay lập tức (tránh lỗi 409)
@@ -519,7 +576,14 @@ function SrsFlashcardsContent() {
                   return existingSession;
                 }
                 // Nếu người học chọn bộ từ mới từ Sổ tay -> hủy phiên cũ 1 lần duy nhất trước khi tạo phiên mới
-                await srsApi.cancelFlashcardSession(savedActiveId).catch(() => {});
+                await srsApi.deleteFlashcardSession(savedActiveId).catch(() => {});
+              } else if (existingSession?.status === "InProgress" && isSessionPastDue) {
+                // Phiên đã quá hạn 60 phút theo expiresAt -> chốt trạng thái Expired trước khi tạo phiên mới
+                const waitMs = !Number.isNaN(expireMs)
+                  ? Math.max(0, expireMs + 2000 - Date.now())
+                  : 0;
+                if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+                await srsApi.expireFlashcardSession(savedActiveId).catch(() => {});
               }
               if (typeof window !== "undefined") {
                 localStorage.removeItem("srs_active_flashcard_session_id");
@@ -534,9 +598,9 @@ function SrsFlashcardsContent() {
           // 2. Xác định danh sách itemIds cần đưa vào phiên học Flashcard
           let targetItemIds = validGuidIds;
           if (targetItemIds.length === 0) {
-            const dueItems = await srsApi.getItems("Due_today");
+            const dueItems = await srsApi.getSavedItems({ isActive: true, dueOnly: true });
             const pool =
-              dueItems.length > 0 ? dueItems : await srsApi.getItems();
+              dueItems.length > 0 ? dueItems : await srsApi.getSavedItems({ isActive: true });
             targetItemIds = pool
               .map((it) => ("id" in it && it.id ? it.id : (it as any).cardId))
               .filter(Boolean);
@@ -551,6 +615,8 @@ function SrsFlashcardsContent() {
           });
         })().finally(() => {
           activeFlashcardSessionInitPromise = null;
+          clearPendingFlashcardLaunch();
+          sanitizeSrsFlashcardsUrl();
         });
       }
 
@@ -562,26 +628,23 @@ function SrsFlashcardsContent() {
         return;
       }
 
-      // Tự động làm giàu đa ngữ cảnh video (videoContexts) từ GET /api/srs/items nếu thẻ trong phiên chưa có
+      // Nếu thẻ trong phiên thiếu videoContexts, gọi bổ sung từ GET /api/srs/saved-items/{id}
       if (
         Array.isArray(session.cards) &&
         session.cards.some((c) => !c.videoContexts || c.videoContexts.length === 0)
       ) {
         try {
-          const userItems = await srsApi.getItems({ pageSize: 50 });
-          const itemMap = new Map<string, SrsItemDto>();
-          userItems.forEach((it) => {
-            if (it.id) itemMap.set(it.id, it);
-            if (it.expression) itemMap.set(it.expression, it);
-          });
-          session.cards.forEach((c) => {
-            if (!c.videoContexts || c.videoContexts.length === 0) {
-              const matched =
-                itemMap.get(c.savedItemId || c.id || "") ||
-                itemMap.get(c.expression || "");
-              if (matched?.videoContexts && matched.videoContexts.length > 0) {
-                c.videoContexts = matched.videoContexts as any;
-              }
+          const cardsMissingContext = session.cards.filter(
+            (c) => (!c.videoContexts || c.videoContexts.length === 0) && c.savedItemId
+          );
+          const details = await Promise.all(
+            cardsMissingContext.map((c) =>
+              srsApi.getSavedItemById(c.savedItemId).catch(() => null)
+            )
+          );
+          details.forEach((detail, idx) => {
+            if (detail?.videoContexts && detail.videoContexts.length > 0) {
+              cardsMissingContext[idx].videoContexts = detail.videoContexts as any;
             }
           });
         } catch {}
@@ -623,10 +686,14 @@ function SrsFlashcardsContent() {
         }
         if (!existingId) {
           try {
-            const checkRes = await fetch("/api/srs/active-flashcard");
-            const checkData = await checkRes.json();
-            if (checkData?.hasActive && checkData?.sessionId) {
-              existingId = checkData.sessionId;
+            const activeList = await srsApi.getFlashcardSessions({
+              status: "InProgress",
+              pageNumber: 1,
+              pageSize: 1,
+            });
+            const activeSummary = activeList.items?.[0];
+            if (activeSummary?.id) {
+              existingId = activeSummary.id;
             }
           } catch {}
         }
@@ -635,12 +702,36 @@ function SrsFlashcardsContent() {
           try {
             const resumed = await srsApi.getFlashcardSession(existingId);
             if (!resumed.status || resumed.status === "InProgress") {
+              const resumedExpireMs = resumed.expiresAt
+                ? new Date(resumed.expiresAt).getTime()
+                : resumed.startedAt
+                ? new Date(resumed.startedAt).getTime() + 60 * 60 * 1000
+                : Infinity;
+              const isResumedPastDue =
+                !Number.isNaN(resumedExpireMs) && resumedExpireMs <= Date.now();
+
+              if (isResumedPastDue) {
+                const waitMs = Math.max(0, resumedExpireMs + 2000 - Date.now());
+                if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+                await srsApi.expireFlashcardSession(existingId).catch(() => {});
+                if (validGuidIds.length > 0) {
+                  const freshSession = await srsApi.createFlashcardSession({
+                    itemIds: validGuidIds,
+                  });
+                  applyLoadedSession(freshSession);
+                } else {
+                  applyLoadedSession(resumed);
+                }
+                setIsLoadingSession(false);
+                return;
+              }
+
               if (validGuidIds.length === 0) {
                 applyLoadedSession(resumed);
                 setIsLoadingSession(false);
                 return;
               }
-              await srsApi.cancelFlashcardSession(existingId);
+              await srsApi.deleteFlashcardSession(existingId);
               const freshSession = await srsApi.createFlashcardSession({
                 itemIds: validGuidIds,
               });
@@ -658,9 +749,9 @@ function SrsFlashcardsContent() {
         }
       }
 
-      // Nếu Backend chưa có thẻ đến hạn hoặc ngoại tuyến -> nạp dữ liệu từ GET /api/srs/items hoặc bộ thẻ fallback
+      // Nếu Backend chưa có thẻ đến hạn hoặc ngoại tuyến -> nạp dữ liệu từ GET /api/srs/saved-items hoặc bộ thẻ fallback
       try {
-        const items = await srsApi.getItems();
+        const items = await srsApi.getSavedItems({ isActive: true });
         const filteredItems =
           validGuidIds.length > 0
             ? items.filter((it) => {
@@ -684,7 +775,6 @@ function SrsFlashcardsContent() {
                 intervalDays: it.intervalDays,
                 easinessFactor: (it as any).easinessFactor ?? 2.5,
                 videoContexts: it.videoContexts as any,
-                video: it.video,
               },
               idx
             );
@@ -753,10 +843,8 @@ function SrsFlashcardsContent() {
 
     const updateTimer = () => {
       if (!expireTimeMsRef.current) return;
-      const remaining = Math.max(
-        0,
-        Math.floor((expireTimeMsRef.current - Date.now()) / 1000)
-      );
+      const remainingMs = expireTimeMsRef.current - Date.now();
+      const remaining = Math.max(0, Math.floor(remainingMs / 1000));
       setTimeRemaining(remaining);
       if (remaining <= 0) {
         setIsExpired(true);
@@ -764,13 +852,52 @@ function SrsFlashcardsContent() {
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_flashcard_session_id");
         }
+        if (
+          remainingMs <= -2000 &&
+          !hasAutoExpiredRef.current &&
+          !isSubmittingSession
+        ) {
+          hasAutoExpiredRef.current = true;
+          srsApi.expireFlashcardSession(sessionId).catch(() => {});
+        }
       }
     };
 
     updateTimer();
     const timer = setInterval(updateTimer, 1000);
     return () => clearInterval(timer);
-  }, [sessionId, isLoadingSession]);
+  }, [sessionId, isLoadingSession, isSubmittingSession]);
+
+  // Cảnh báo trình duyệt khi vô tình đóng tab / reload / gõ URL khác lúc phiên đang chạy
+  useEffect(() => {
+    if (!sessionId || isExpired || isSubmittingSession || isCancellingSession) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isExitingSessionRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [sessionId, isExpired, isSubmittingSession, isCancellingSession]);
+
+  // Bắt nút Back trình duyệt khi đang học dở phiên Flashcard (InProgress)
+  useEffect(() => {
+    if (!sessionId || isExpired || isLoadingSession) return;
+
+    if (!isTrappingBackRef.current) {
+      window.history.pushState({ inFlashcards: true }, "", window.location.href);
+      isTrappingBackRef.current = true;
+    }
+
+    const handlePopState = () => {
+      if (isExitingSessionRef.current) return;
+      isTrappingBackRef.current = false;
+      setShowCancelModal(true);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [sessionId, isExpired, isLoadingSession]);
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
@@ -994,6 +1121,55 @@ function SrsFlashcardsContent() {
     []
   );
 
+  // Ghi nhận / Cập nhật đánh giá On-Demand lên Backend theo chuỗi tuần tự từng thẻ
+  // (POST /api/srs/flashcard-sessions/{sessionId}/items hoặc PUT .../items/{itemId})
+  const persistCardRatingOnDemand = useCallback(
+    (activeSessionId: string, savedItemId: string, rating: FlashcardRatingType) => {
+      const prevTask = ratingQueueMapRef.current.get(savedItemId) ?? Promise.resolve();
+      const nextTask = prevTask
+        .catch(() => {})
+        .then(async () => {
+          const existingItemId = sessionItemIdMapRef.current[savedItemId];
+          if (existingItemId) {
+            await srsApi.updateFlashcardSessionItem(activeSessionId, existingItemId, rating);
+            return;
+          }
+          try {
+            const createdItemId = await srsApi.createFlashcardSessionItem(activeSessionId, {
+              savedItemId,
+              rating,
+            });
+            if (createdItemId) {
+              sessionItemIdMapRef.current[savedItemId] = createdItemId;
+            }
+          } catch (err: any) {
+            if (err?.response?.status === 409) {
+              const latest = await srsApi.getFlashcardSession(activeSessionId);
+              const matched = latest.cards?.find((c) => c.savedItemId === savedItemId);
+              if (matched?.itemId) {
+                sessionItemIdMapRef.current[savedItemId] = matched.itemId;
+                await srsApi.updateFlashcardSessionItem(
+                  activeSessionId,
+                  matched.itemId,
+                  rating
+                );
+                return;
+              }
+            }
+            console.warn(`Không thể đồng bộ rating On-Demand cho thẻ ${savedItemId}:`, err);
+            toast.error(
+              getApiErrorMessage(err, "Không thể lưu đánh giá thẻ lên máy chủ."),
+              { id: `fc-rate-err-${savedItemId}` }
+            );
+          }
+        });
+
+      ratingQueueMapRef.current.set(savedItemId, nextTask);
+      return nextTask;
+    },
+    []
+  );
+
   // Rate with SM-2 (Forgot Q1 | Hard Q3 | Easy Q5)
   const handleRate = useCallback(
     (grade: SM2Grade) => {
@@ -1005,12 +1181,7 @@ function SrsFlashcardsContent() {
 
       const rating: FlashcardRatingType =
         grade === "again" ? "Forgot" : grade === "good" || grade === "hard" ? "Hard" : "Easy";
-      const statusLabel =
-        rating === "Forgot"
-          ? "QUÊN (Q1)"
-          : rating === "Hard"
-          ? "KHÓ (Q3)"
-          : "DỄ (Q5)";
+      const statusLabel = getFlashcardRatingLabel(rating);
 
       const nextRatings = {
         ...cardRatings,
@@ -1035,12 +1206,17 @@ function SrsFlashcardsContent() {
 
       syncLocalReviewProgress(nextRatings);
 
+      // Gọi On-Demand Rating lên Backend ngay khi chọn (nếu là phiên Backend thật)
+      if (sessionId) {
+        persistCardRatingOnDemand(sessionId, ratedCard.id, rating);
+      }
+
       // Auto advance to next card if enabled
       if (autoPlayNext && currentIndex < deck.length - 1) {
         setSelectedCardId(deck[currentIndex + 1].id);
       } else if (
         currentIndex === deck.length - 1 &&
-        Object.keys(nextRatings).length === deck.length
+        Object.keys(nextRatings).length > 0
       ) {
         setShowSubmitModal(true);
       }
@@ -1053,52 +1229,19 @@ function SrsFlashcardsContent() {
       recordCurrentCardElapsed,
       cardRatings,
       syncLocalReviewProgress,
+      sessionId,
+      persistCardRatingOnDemand,
       autoPlayNext,
     ]
   );
 
   // Xử lý khi bấm nút "Hoàn tất phiên học" ở header:
-  // Nếu chưa đánh giá đủ 100% thẻ: Chỉ hiện thông báo nhắc nhở (không chuyển thẻ, không bật popup)
-  // Nếu đã đánh giá đủ 100% thẻ: Bật modal xác nhận nộp kết quả
+  // Hỗ trợ nộp sớm khi đã đánh giá tối thiểu 1 thẻ (chỉ tính các thẻ đã đánh giá)
   const handleRequestOpenSubmitModal = () => {
-    const unratedCount = deck.length - completedCount;
-    if (unratedCount > 0) {
-      toast.custom(
-        (t) => (
-          <div
-            className={`${
-              t.visible
-                ? "animate-in fade-in slide-in-from-top-3 duration-200"
-                : "animate-out fade-out duration-150"
-            } max-w-sm w-full bg-white dark:bg-slate-900 shadow-xl rounded-2xl pointer-events-auto flex border border-amber-200/90 dark:border-amber-800/70 p-3.5 gap-3 items-start`}
-          >
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0 text-left">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs font-bold text-slate-900 dark:text-white">
-                  Chưa hoàn tất phiên học
-                </span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
-                  {completedCount}/{deck.length} thẻ
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                Bạn còn <strong className="text-amber-600 dark:text-amber-400 font-bold">{unratedCount} thẻ</strong> chưa đánh giá. Vui lòng hoàn thành tất cả các thẻ trước khi nộp bài nhé!
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => toast.dismiss(t.id)}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg transition-colors cursor-pointer"
-              title="Đóng thông báo"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ),
-        { duration: 4000, id: "flashcard-incomplete-notice" }
+    if (completedCount === 0) {
+      toast.error(
+        "Bạn chưa đánh giá thẻ nào (Quên / Khó / Dễ). Hãy đánh giá ít nhất 1 thẻ trước khi nộp nhé!",
+        { duration: 3500, id: "flashcard-incomplete-notice" }
       );
       return;
     }
@@ -1106,57 +1249,14 @@ function SrsFlashcardsContent() {
     setShowSubmitModal(true);
   };
 
-  // Nộp kết quả phiên học Flashcard lên Backend (POST /api/srs/flashcard-sessions/{id}/submit)
+  // Nộp kết quả phiên học Flashcard lên Backend (PATCH /api/srs/flashcard-sessions/{id}/submit)
   const handleSubmitFlashcardSession = async () => {
     if (isSubmittingSession) return;
-
-    const unratedCount = deck.length - completedCount;
-    if (unratedCount > 0) {
-      setShowSubmitModal(false);
-      toast.custom(
-        (t) => (
-          <div
-            className={`${
-              t.visible
-                ? "animate-in fade-in slide-in-from-top-3 duration-200"
-                : "animate-out fade-out duration-150"
-            } max-w-sm w-full bg-white dark:bg-slate-900 shadow-xl rounded-2xl pointer-events-auto flex border border-amber-200/90 dark:border-amber-800/70 p-3.5 gap-3 items-start`}
-          >
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0 text-left">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs font-bold text-slate-900 dark:text-white">
-                  Chưa hoàn tất phiên học
-                </span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
-                  {completedCount}/{deck.length} thẻ
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                Bạn còn <strong className="text-amber-600 dark:text-amber-400 font-bold">{unratedCount} thẻ</strong> chưa đánh giá. Vui lòng hoàn thành tất cả các thẻ trước khi nộp bài nhé!
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => toast.dismiss(t.id)}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg transition-colors cursor-pointer"
-              title="Đóng thông báo"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ),
-        { duration: 4000, id: "flashcard-incomplete-notice" }
-      );
-      return;
-    }
 
     const ratedEntries = Object.entries(cardRatings);
     if (ratedEntries.length === 0) {
       toast.error(
-        "Bạn chưa đánh giá thẻ nào (Quên / Khó / Dễ). Hãy đánh giá đầy đủ tất cả thẻ trước khi nộp nhé!"
+        "Bạn chưa đánh giá thẻ nào (Quên / Khó / Dễ). Hãy đánh giá ít nhất 1 thẻ trước khi nộp nhé!"
       );
       return;
     }
@@ -1174,26 +1274,48 @@ function SrsFlashcardsContent() {
 
     setIsSubmittingSession(true);
     try {
-      const ratings = deck.map((c) => ({
-        savedItemId: c.id,
-        rating: cardRatings[c.id],
-      }));
+      // 1. Đảm bảo toàn bộ rating On-Demand đang chạy dở đều đã lưu xong xuống Backend
+      if (ratingQueueMapRef.current.size > 0) {
+        await Promise.allSettled(Array.from(ratingQueueMapRef.current.values()));
+      }
 
-      const submitRes = await srsApi.submitFlashcardSession(sessionId, { ratings });
+      // 2. Đồng bộ bù nếu có thẻ đã đánh giá nào chưa kịp tạo flashcard_session_item trên Backend
+      const missingCards = deck.filter(
+        (c) => cardRatings[c.id] && !sessionItemIdMapRef.current[c.id]
+      );
+      if (missingCards.length > 0) {
+        await Promise.all(
+          missingCards.map((c) =>
+            persistCardRatingOnDemand(sessionId, c.id, cardRatings[c.id])
+          )
+        );
+      }
+
+      // Chỉ thống kê những thẻ thực sự đã được đánh giá
+      const ratings = deck
+        .filter((c) => Boolean(cardRatings[c.id]))
+        .map((c) => ({
+          savedItemId: c.id,
+          rating: cardRatings[c.id],
+        }));
+
+      // 3. Nộp bài qua PATCH /api/srs/flashcard-sessions/{sessionId}/submit -> lấy GET .../result
+      const submitRes = await srsApi.submitFlashcardSession(sessionId);
       syncLocalReviewProgress(cardRatings);
 
       if (typeof window !== "undefined") {
         localStorage.removeItem("srs_active_flashcard_session_id");
       }
 
-      const easyCount = (submitRes as any)?.easyCount ?? ratings.filter((r) => r.rating === "Easy").length;
-      const hardCount = (submitRes as any)?.hardCount ?? ratings.filter((r) => r.rating === "Hard").length;
-      const forgotCount = (submitRes as any)?.forgotCount ?? ratings.filter((r) => r.rating === "Forgot").length;
+      const easyCount = submitRes?.easyCount ?? ratings.filter((r) => r.rating === "Easy").length;
+      const hardCount = submitRes?.hardCount ?? ratings.filter((r) => r.rating === "Hard").length;
+      const forgotCount = submitRes?.forgotCount ?? ratings.filter((r) => r.rating === "Forgot").length;
 
       toast.success(
-        `Hoàn tất phiên học Flashcard (${ratings.length} từ: ${easyCount} Dễ, ${hardCount} Khó, ${forgotCount} Quên)! Lịch ôn tập đã được cập nhật.`,
+        `Hoàn tất phiên học Flashcard (${ratings.length}/${deck.length} từ đã đánh giá: ${easyCount} Dễ, ${hardCount} Khó, ${forgotCount} Quên)! Lịch ôn tập đã được cập nhật.`,
         { icon: "🎉", duration: 4500 }
       );
+      isExitingSessionRef.current = true;
       setShowSubmitModal(false);
       router.push("/srs");
     } catch (err: any) {
@@ -1214,9 +1336,8 @@ function SrsFlashcardsContent() {
           localStorage.removeItem("srs_active_flashcard_session_id");
         }
         toast.error(getApiErrorMessage(err));
-      } else if (errCode === "FLASHCARD_SESSION.INCOMPLETE_RATINGS") {
-        setShowSubmitModal(true);
       } else {
+        setShowSubmitModal(false);
         toast.error(
           getApiErrorMessage(
             err,
@@ -1229,7 +1350,15 @@ function SrsFlashcardsContent() {
     }
   };
 
-  // Hủy phiên học Flashcard dở dang (POST /api/srs/flashcard-sessions/{id}/cancel)
+  const handleDismissCancelModal = useCallback(() => {
+    setShowCancelModal(false);
+    if (!isTrappingBackRef.current && sessionId && !isExpired) {
+      window.history.pushState({ inFlashcards: true }, "", window.location.href);
+      isTrappingBackRef.current = true;
+    }
+  }, [sessionId, isExpired]);
+
+  // Hủy phiên học Flashcard dở dang (DELETE /api/srs/flashcard-sessions/{sessionId} -> Canceled)
   const handleConfirmCancelSession = async () => {
     if (!sessionId) {
       setShowCancelModal(false);
@@ -1239,13 +1368,24 @@ function SrsFlashcardsContent() {
 
     setIsCancellingSession(true);
     try {
-      await srsApi.cancelFlashcardSession(sessionId);
+      const expireMs = expireTimeMsRef.current;
+      const expiredNow =
+        isExpired || (expireMs !== null && Date.now() >= expireMs);
+      if (expiredNow) {
+        const waitMs =
+          expireMs !== null ? Math.max(0, expireMs + 2000 - Date.now()) : 0;
+        if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+        await srsApi.expireFlashcardSession(sessionId);
+      } else {
+        await srsApi.deleteFlashcardSession(sessionId);
+      }
       if (typeof window !== "undefined") {
         localStorage.removeItem("srs_active_flashcard_session_id");
       }
       toast.success(
         "Đã hủy phiên học Flashcard. Tiến trình ôn tập được bảo toàn nguyên vẹn!"
       );
+      isExitingSessionRef.current = true;
       setShowCancelModal(false);
       router.push("/srs");
     } catch (err: any) {
@@ -1264,7 +1404,7 @@ function SrsFlashcardsContent() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (showCancelModal) {
-          setShowCancelModal(false);
+          handleDismissCancelModal();
           return;
         }
         if (showSubmitModal) {
@@ -1330,6 +1470,12 @@ function SrsFlashcardsContent() {
           <div className="flex items-center gap-2.5 flex-wrap">
             <Link
               href="/srs"
+              onClick={(e) => {
+                if (sessionId && !isExpired && !isSubmittingSession) {
+                  e.preventDefault();
+                  setShowCancelModal(true);
+                }
+              }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -1393,22 +1539,14 @@ function SrsFlashcardsContent() {
               </span>
             </div>
 
-            {/* Nút Hoàn tất & Lưu SM-2 (POST /submit) — bắt buộc đánh giá đủ 100% thẻ */}
+            {/* Nút Hoàn tất & Lưu SM-2 (hỗ trợ nộp sớm chỉ với các thẻ đã đánh giá) */}
             {completedCount > 0 && !isExpired && (
               <button
                 type="button"
                 onClick={handleRequestOpenSubmitModal}
                 disabled={isSubmittingSession}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 ${
-                  completedCount === deck.length
-                    ? "bg-[#5B8267] hover:bg-[#4A6B54] text-white"
-                    : "bg-amber-500/90 hover:bg-amber-600 text-white"
-                }`}
-                title={
-                  completedCount === deck.length
-                    ? "Đã đánh giá đủ 100% thẻ — bấm để hoàn tất và cập nhật lịch ôn tập"
-                    : `Còn ${deck.length - completedCount} thẻ chưa đánh giá — bấm để xem số thẻ còn lại`
-                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 bg-[#5B8267] hover:bg-[#4A6B54] text-white"
+                title={`Nộp và cập nhật lịch ôn tập cho ${completedCount}/${deck.length} thẻ đã đánh giá`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>
@@ -1548,14 +1686,29 @@ function SrsFlashcardsContent() {
 
               <div className="space-y-1.5">
                 <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                  Hoàn thành phiên ôn tập!
+                  {completedCount < deck.length
+                    ? "Hoàn tất phiên học sớm?"
+                    : "Hoàn thành phiên ôn tập!"}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Bạn đã xem và đánh giá xong toàn bộ{" "}
-                  <strong className="text-[#5B8267] font-bold">
-                    {completedCount}/{deck.length}
-                  </strong>{" "}
-                  từ vựng trong phiên này.
+                  {completedCount < deck.length ? (
+                    <>
+                      Bạn đã đánh giá{" "}
+                      <strong className="text-[#5B8267] font-bold">
+                        {completedCount}/{deck.length}
+                      </strong>{" "}
+                      từ vựng. Hệ thống sẽ lưu kết quả và cập nhật lịch SM-2 chỉ cho{" "}
+                      <strong>{completedCount} từ đã đánh giá</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Bạn đã xem và đánh giá xong toàn bộ{" "}
+                      <strong className="text-[#5B8267] font-bold">
+                        {completedCount}/{deck.length}
+                      </strong>{" "}
+                      từ vựng trong phiên này.
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -1602,7 +1755,7 @@ function SrsFlashcardsContent() {
           document.body
         )}
 
-      {/* ── MODAL XÁC NHẬN HỦY PHIÊN HỌC FLASHCARD (POST /cancel) ── */}
+      {/* ── MODAL XÁC NHẬN TIẾP TỤC / HỦY PHIÊN FLASHCARD (DELETE /flashcard-sessions/{id}) ── */}
       {isMounted &&
         showCancelModal &&
         typeof document !== "undefined" &&
@@ -1610,7 +1763,7 @@ function SrsFlashcardsContent() {
           <div
             role="dialog"
             aria-modal="true"
-            onClick={() => !isCancellingSession && setShowCancelModal(false)}
+            onClick={() => !isCancellingSession && handleDismissCancelModal()}
             className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
           >
             <div
@@ -1620,39 +1773,31 @@ function SrsFlashcardsContent() {
               <button
                 type="button"
                 disabled={isCancellingSession}
-                onClick={() => setShowCancelModal(false)}
+                onClick={handleDismissCancelModal}
                 className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
 
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-md shadow-rose-500/10">
-                <Ban className="w-7 h-7" />
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+                <Clock className="w-7 h-7" />
               </div>
 
               <div className="space-y-1.5">
                 <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                  Dừng phiên học này?
+                  Bạn đang học dở phiên Flashcard!
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Bạn có muốn dừng phiên học Flashcard hiện tại không? Toàn bộ tiến trình và lịch ôn tập của các từ vựng trước đó vẫn sẽ được giữ nguyên an toàn.
+                  Phiên học vẫn còn hiệu lực trong 60 phút. Bạn muốn tiếp tục học hay hủy hẳn phiên này?
                 </p>
               </div>
 
-              <div className="flex items-center justify-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={isCancellingSession}
-                  onClick={() => setShowCancelModal(false)}
-                  className="w-1/2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
-                >
-                  Tiếp tục học
-                </button>
+              <div className="flex items-center justify-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={handleConfirmCancelSession}
                   disabled={isCancellingSession}
-                  className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all cursor-pointer active:scale-95"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer active:scale-95 disabled:opacity-50"
                 >
                   {isCancellingSession ? (
                     <>
@@ -1660,8 +1805,16 @@ function SrsFlashcardsContent() {
                       <span>Đang hủy...</span>
                     </>
                   ) : (
-                    <span>Xác nhận hủy</span>
+                    <span>Hủy phiên</span>
                   )}
+                </button>
+                <button
+                  type="button"
+                  disabled={isCancellingSession}
+                  onClick={handleDismissCancelModal}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Tiếp tục học
                 </button>
               </div>
             </div>

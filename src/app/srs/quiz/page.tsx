@@ -7,9 +7,8 @@ import Link from "next/link";
 import { srsApi } from "@/api/srs.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
-  QuizAttemptDto,
-  CreateQuizAttemptRequest,
-  SubmitQuizAttemptRequest,
+  QuizAttemptDetailDto,
+  QuizAttemptResultDto,
   SrsItemDto,
 } from "@/types/srs-api";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
@@ -19,6 +18,12 @@ import {
   estimateRetentionScore,
 } from "@/lib/sm2-engine";
 import { appendWordHistoryEvents, SrsWordHistoryEvent } from "@/lib/srs-word-history";
+import {
+  clearPendingQuizLaunch,
+  PendingQuizLaunch,
+  readPendingQuizLaunch,
+  sanitizeSrsQuizUrl,
+} from "@/lib/srs-launch";
 import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
@@ -59,69 +64,116 @@ function formatTimeSpan(timeSpan?: string | number | null): string {
 /**
  * Chuyển đổi dữ liệu DTO từ Backend sang cấu trúc hiển thị SrsQuizQuestion của giao diện
  */
+async function loadUserItemsMapForQuiz(): Promise<Map<string, SrsItemDto> | undefined> {
+  try {
+    const userItems = await srsApi.getSavedItems({ isActive: true, pageSize: 50 });
+    if (Array.isArray(userItems)) {
+      const map = new Map<string, SrsItemDto>();
+      userItems.forEach((it) => {
+        if (it.id) map.set(it.id, it);
+        if (it.expression) map.set(it.expression, it);
+      });
+      return map;
+    }
+  } catch (loadItemsErr) {
+    console.warn("Không thể tải srsApi.getSavedItems() cho Quiz:", loadItemsErr);
+  }
+  return undefined;
+}
+
+function formatSecondsMmSs(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 function mapQuizAttemptDtoToQuestions(
-  attempt: QuizAttemptDto,
+  attempt: QuizAttemptDetailDto,
   userItemsMap?: Map<string, SrsItemDto>
 ): SrsQuizQuestion[] {
-  return attempt.questions.map((q, idx) => {
-    // Trích xuất từ khóa nếu prompt chứa ngoặc 「...」 hoặc có dạng "Từ tiếng Nhật X có nghĩa..."
-    const bracketMatch = q.prompt.match(/「([^」]+)」/);
-    const keywordMatch = q.prompt.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
-    const cleanWord = bracketMatch
-      ? bracketMatch[1]
-      : keywordMatch
-      ? keywordMatch[1]
-      : (q as any).kanjiWord || "";
+  const rawQuestions = Array.isArray(attempt.questions) ? attempt.questions : [];
+  return rawQuestions.map((q, idx) => {
+    const promptText = q.question || "";
+    const seq = q.sequence ?? idx + 1;
+    const meta = q.mediaMetadata;
+
+    // Trích xuất từ khóa ưu tiên từ mediaMetadata.targetWord, rồi mới parse câu hỏi
+    const bracketMatch = promptText.match(/「([^」]+)」/);
+    const keywordMatch = promptText.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
+    const cleanWord =
+      meta?.targetWord ||
+      (bracketMatch
+        ? bracketMatch[1]
+        : keywordMatch
+        ? keywordMatch[1]
+        : "");
 
     const matchedItem = userItemsMap
-      ? userItemsMap.get(q.itemId || (q as any).id || "") ||
+      ? userItemsMap.get(q.itemId || "") ||
         (cleanWord ? userItemsMap.get(cleanWord) : undefined)
       : undefined;
 
-    const videoCtx = matchedItem?.videoContexts?.[0];
-    const exampleJp = videoCtx?.originalSentence || (cleanWord ? `「${cleanWord}」` : "");
+    const kanjiWord = meta?.targetWord || matchedItem?.expression || cleanWord || promptText;
+    const reading = meta?.reading || "";
+    const exampleJp =
+      meta?.fullSentence ||
+      meta?.clozeSentence ||
+      (cleanWord ? `「${cleanWord}」` : "");
     const exampleVi =
-      videoCtx?.translatedSentence ||
-      (matchedItem?.meaning ? matchedItem.meaning : (q.reading ? `Cách đọc: ${q.reading}` : ""));
+      meta?.vietnameseSub ||
+      matchedItem?.meaning ||
+      (reading ? `Cách đọc: ${reading}` : "");
 
-    const kanjiWord = matchedItem?.expression || cleanWord || q.prompt;
-    const reading = matchedItem?.reading || q.reading || "";
-    const videoTitle = videoCtx?.videoTitle || "Ngữ cảnh trắc nghiệm SRS";
-    const timestamp = videoCtx?.startTime ? formatTimeSpan(videoCtx.startTime) : "00:00";
+    const videoTitle = "Ngữ cảnh trắc nghiệm SRS";
+    const timestamp =
+      typeof meta?.startTime === "number"
+        ? formatSecondsMmSs(meta.startTime)
+        : "00:00";
+
+    const normalizedMediaType = String(q.mediaType || "NONE").toUpperCase();
+    const resolvedMediaUrl = q.mediaUrl || undefined;
+    const imageUrl = normalizedMediaType === "IMAGE" ? resolvedMediaUrl : undefined;
+    const audioUrl = normalizedMediaType === "AUDIO" ? resolvedMediaUrl : undefined;
+    const videoUrl = normalizedMediaType === "VIDEO" ? resolvedMediaUrl : undefined;
 
     return {
-      id: q.questionId || q.itemId || (q as any).id || `q-${idx}`,
-      title: `Câu hỏi ${q.position || idx + 1}`,
-      question: q.prompt,
-      questionType: q.questionType,
+      id: q.itemId || `q-${idx}`,
+      title: `Câu hỏi ${seq}`,
+      question: promptText,
+      questionType: q.questionType || undefined,
       kanjiWord,
       reading,
       originType: "saved_phrase",
       originContext: {
-        videoId: videoCtx?.videoId || "immersion-video",
+        videoId: "immersion-video",
         videoTitle,
         timestamp,
-        savedText: exampleJp || q.prompt,
-        videoThumbnail: videoCtx?.thumbnailUrl,
+        savedText: exampleJp || promptText,
+        videoThumbnail: imageUrl,
       },
       options: (q.choices || []).map((c) => ({
         id: c.id,
         text: c.text,
       })),
-      correctOptionId: "", // Backend sẽ trả về sau khi nộp bài
+      correctOptionId: q.correctAnswer || "", // Ẩn khi InProgress; trả về sau khi nộp bài
       adaptiveFeedback: {
         correctTitle: "Giải thích từ vựng",
-        correctExplanation: "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
+        correctExplanation:
+          q.explanation || q.feedback || "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
         wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
-        nativeProTip: "Học từ vựng trong ngữ cảnh câu giúp nhớ lâu hơn.",
+        nativeProTip: "",
         usageExampleJp: exampleJp,
         usageExampleVi: exampleVi,
+        aiFeedback: q.feedback ?? null,
+        baseExplanation: q.explanation ?? null,
       },
       itemFlashcard: {
+        id: q.itemId,
         word: kanjiWord,
         reading,
         romaji: "",
-        meaning: matchedItem?.meaning || "",
+        meaning: meta?.vietnameseSub || matchedItem?.meaning || "",
         partOfSpeech: "Cụm từ / Điểm ngữ pháp trọng tâm",
         jlptLevel: "N3",
         tags: ["Hội thoại", "Video trích dẫn"],
@@ -129,7 +181,7 @@ function mapQuizAttemptDtoToQuestions(
         exampleSentenceVi: exampleVi,
         videoTitle,
         timestamp,
-        videoThumbnail: videoCtx?.thumbnailUrl,
+        videoThumbnail: imageUrl,
       },
       sm2State: {
         repetitions: 1,
@@ -137,8 +189,209 @@ function mapQuizAttemptDtoToQuestions(
         intervalDays: 1,
         retentionScore: 50,
       },
+      imageUrl,
+      audioUrl,
+      videoUrl,
     };
   });
+}
+
+function collectKnownDueWordIds(dueWordsParamStr: string | null): string[] {
+  const knownDueIds: string[] = [];
+  const dueWordsParam = dueWordsParamStr?.split(",").filter(Boolean);
+  if (dueWordsParam && dueWordsParam.length > 0) {
+    knownDueIds.push(...dueWordsParam);
+  }
+  if (typeof window !== "undefined") {
+    try {
+      const rawSessionDue = sessionStorage.getItem("srs_current_quiz_due_ids");
+      if (rawSessionDue) {
+        const parsed = JSON.parse(rawSessionDue);
+        if (Array.isArray(parsed)) knownDueIds.push(...parsed);
+      }
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const rawBase = localStorage.getItem(`srs_daily_baseline_${todayStr}`);
+      if (rawBase) {
+        const parsed = JSON.parse(rawBase);
+        if (Array.isArray(parsed?.dueCardIds)) knownDueIds.push(...parsed.dueCardIds);
+      }
+    } catch {}
+  }
+  return Array.from(new Set(knownDueIds));
+}
+
+function mapResultToQuizSessionData(
+  result: QuizAttemptResultDto,
+  questions: SrsQuizQuestion[],
+  finalAnswers: Record<number, string>,
+  elapsedTimes: Record<number, number>,
+  quizCardIds: string[],
+  knownDueIds: string[]
+) {
+  const actualCardIds =
+    quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
+  const rawResults: any[] = Array.isArray(result.answers) ? result.answers : [];
+  const cardQualities: Record<string, number> = {};
+
+  // Chỉ lọc những câu học viên đã thực sự trả lời (cho phép nộp sớm, VD 3/10 câu -> chỉ chấm 3 câu đó)
+  const sourceEntries: Array<{ r: any; q: SrsQuizQuestion; qIdx: number }> = [];
+  if (rawResults.length > 0) {
+    rawResults.forEach((r, idx) => {
+      const rId = r.itemId;
+      const foundIdx = questions.findIndex((item) => item.id === rId);
+      const qIdx = foundIdx >= 0 ? foundIdx : idx;
+      const q = questions[qIdx];
+      if (!q) return;
+      const ans = String(r.selectedAnswer ?? finalAnswers[qIdx] ?? "").trim();
+      if (!ans) return;
+      sourceEntries.push({ r, q, qIdx });
+    });
+  } else {
+    questions.forEach((q, qIdx) => {
+      const ans = String(finalAnswers[qIdx] ?? "").trim();
+      if (!ans) return;
+      sourceEntries.push({ r: q, q, qIdx });
+    });
+  }
+
+  const answeredCardIds: string[] = [];
+
+  const updatedQuestions = sourceEntries.map(({ r, q, qIdx }) => {
+    const userRawAns = String(r.selectedAnswer ?? finalAnswers[qIdx] ?? "").trim();
+    const targetCorrectRaw = String(r.correctAnswer ?? q.correctOptionId ?? "").trim();
+
+    const userAnsLower = userRawAns.toLowerCase();
+    const targetCorrectLower = targetCorrectRaw.toLowerCase();
+    const correctOpt = q.options?.find(
+      (o) => o.id.trim().toLowerCase() === targetCorrectLower
+    );
+    const targetCorrectTextLower = (correctOpt?.text || "").trim().toLowerCase();
+
+    const fallbackIsCorrect =
+      q.options && q.options.length > 0
+        ? userAnsLower === targetCorrectLower ||
+          (targetCorrectTextLower !== "" && userAnsLower === targetCorrectTextLower)
+        : userAnsLower === targetCorrectLower;
+
+    const isCorrect =
+      typeof r.isCorrect === "boolean" ? r.isCorrect : fallbackIsCorrect;
+
+    const elapsedMsForQ = r.timeSpentMs || elapsedTimes[qIdx] || 8000;
+    const quality =
+      typeof r.quality === "number" && r.quality > 0
+        ? r.quality
+        : mapQuizAnswerToQuality({
+            isCorrect,
+            elapsedMs: elapsedMsForQ,
+          });
+    const cardIdForQ = actualCardIds[qIdx] || q.id;
+    cardQualities[cardIdForQ] = quality;
+    answeredCardIds.push(cardIdForQ);
+
+    const sm2Preview = calculateSm2({
+      lastRepetitions: q.sm2State.repetitions,
+      lastFactor: q.sm2State.easeFactor,
+      lastInterval: q.sm2State.intervalDays,
+      lastLapses: 0,
+      quality,
+    });
+
+    const userDisplayText =
+      q.options?.find((o) => o.id.trim().toLowerCase() === userAnsLower)?.text ||
+      r.choices?.find((c: any) => String(c?.id || "").trim().toLowerCase() === userAnsLower)?.text ||
+      userRawAns;
+    const correctDisplayText =
+      correctOpt?.text ||
+      r.choices?.find((c: any) => String(c?.id || "").trim().toLowerCase() === targetCorrectLower)?.text ||
+      targetCorrectRaw;
+
+    const rawFeedback =
+      typeof r.feedback === "string" && r.feedback.trim().length > 0
+        ? r.feedback.trim()
+        : null;
+    const rawExplanation =
+      typeof r.explanation === "string" && r.explanation.trim().length > 0
+        ? r.explanation.trim()
+        : null;
+    const postMeta = r.mediaMetadata;
+    const resolvedReading = postMeta?.reading || q.reading || "";
+    const resolvedExampleJp =
+      postMeta?.fullSentence ||
+      postMeta?.clozeSentence ||
+      q.adaptiveFeedback?.usageExampleJp ||
+      (q.kanjiWord ? `「${q.kanjiWord}」` : "");
+    const resolvedExampleVi =
+      postMeta?.vietnameseSub ||
+      q.adaptiveFeedback?.usageExampleVi ||
+      (resolvedReading ? `Cách đọc: ${resolvedReading}` : "");
+
+    return {
+      question: {
+        ...q,
+        reading: resolvedReading,
+        correctOptionId: targetCorrectRaw || q.correctOptionId,
+        adaptiveFeedback: {
+          correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
+          correctExplanation:
+            rawFeedback ||
+            rawExplanation ||
+            "Chính xác! Bạn đã ghi nhớ tốt từ vựng này.",
+          wrongExplanation:
+            rawFeedback ||
+            rawExplanation ||
+            (userDisplayText
+              ? `Bạn đã chọn đáp án "${userDisplayText}", nhưng đáp án chính xác là "${correctDisplayText}".`
+              : `Đáp án chính xác là "${correctDisplayText}".`),
+          nativeProTip: "",
+          usageExampleJp: resolvedExampleJp,
+          usageExampleVi: resolvedExampleVi,
+          aiFeedback: rawFeedback,
+          baseExplanation: rawExplanation,
+          isPendingAiEvaluation: result.isEvaluated === false,
+        },
+      },
+      userSelectedId: userRawAns || finalAnswers[qIdx],
+      isCorrect,
+      previousRetention: q.sm2State.retentionScore || 50,
+      newRetention: sm2Preview.retentionScore,
+      newIntervalDays: sm2Preview.intervalDays,
+    };
+  });
+
+  const totalAttemptQuestions =
+    (result as any).totalItems ||
+    (result as any).totalQuestions ||
+    questions.length;
+  const totalQ = updatedQuestions.length;
+  const correctA = updatedQuestions.filter((u) => u.isCorrect).length;
+  const accRate = Math.round((correctA / (totalQ || 1)) * 100);
+  const dueCardIdsInQuiz = answeredCardIds.filter((cId) =>
+    knownDueIds.some((did) => did === cId)
+  );
+
+  const sessionResult: QuizSessionResult = {
+    totalQuestions: totalQ,
+    answeredQuestions: totalQ,
+    totalAttemptQuestions,
+    dueReviewedCount: dueCardIdsInQuiz.length,
+    isEvaluated:
+      typeof result.isEvaluated === "boolean" ? result.isEvaluated : true,
+    correctCount: correctA,
+    accuracyRate: accRate,
+    xpEarned: correctA * 25 + 20,
+    solidifiedCount: correctA,
+    updatedQuestions,
+  };
+
+  return {
+    sessionResult,
+    cardQualities,
+    actualCardIds: answeredCardIds,
+    dueCardIdsInQuiz,
+    totalQ,
+    correctA,
+    accRate,
+  };
 }
 
 export interface ParsedQuizError {
@@ -181,7 +434,7 @@ function parseQuizApiError(err: any): ParsedQuizError {
         "Hệ thống đã đợi hơn 60 giây nhưng máy chủ chưa kịp hoàn tất tạo bộ câu hỏi Quiz. Điều này thường do dịch vụ AI đang bị quá tải hoặc đường truyền mạng chập chờn.",
       suggestion:
         "Bạn có thể bấm 'Thử lại kết nối', hoặc quay lại Sổ tay SRS để chọn ít từ hơn (5 - 10 từ) giúp AI tạo đề nhanh hơn.",
-      technicalDetail: err?.message || "timeout of 60000ms exceeded (POST /api/srs/quiz-attempts)",
+      technicalDetail: err?.message || "timeout of 60000ms exceeded (POST /api/srs/quizzes)",
       type: "timeout",
       canRetry: true,
     };
@@ -306,10 +559,13 @@ function SrsQuizContent() {
   const statusParam = searchParams.get("status");
   const titleParam = searchParams.get("title");
   const modeParam = (searchParams.get("mode") as "exam" | "practice") || "exam";
+  const [activeMode, setActiveMode] = useState<"exam" | "practice">(modeParam);
   const feedbackParam =
     (searchParams.get("feedback") as "instant" | "end") ||
-    (modeParam === "exam" ? "end" : "instant");
+    (activeMode === "exam" ? "end" : "instant");
   const demoParam = searchParams.get("demo");
+  const pendingQuizConfigRef = useRef<PendingQuizLaunch | null>(null);
+  const activeAttemptIdRef = useRef<string | null>(null);
 
   // Nếu người dùng vào /srs/quiz?demo=true hoặc ?demo=result, chuyển ngay sang trang Demo kết quả
   useEffect(() => {
@@ -320,15 +576,98 @@ function SrsQuizContent() {
 
   // State quản lý bài thi từ API
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [quizId, setQuizId] = useState<string | null>(null);
   const [quizCardIds, setQuizCardIds] = useState<string[]>([]);
   const [questions, setQuestions] = useState<SrsQuizQuestion[]>([]);
   const [isLoadingQuiz, setIsLoadingQuiz] = useState<boolean>(true);
   const [quizLoadError, setQuizLoadError] = useState<ParsedQuizError | null>(null);
 
+  // Hàng đợi lưu đáp án tức thời theo từng câu hỏi (POST/PUT /api/srs/attempts/{attemptId}/details)
+  const detailIdMapRef = useRef<Record<string, string>>({});
+  const detailSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const detailDebounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const lastSavedAnswerRef = useRef<Record<string, string>>({});
+  const aiEvalPollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      Object.values(detailDebounceTimersRef.current).forEach((t) => clearTimeout(t));
+      if (aiEvalPollTimerRef.current) clearTimeout(aiEvalPollTimerRef.current);
+    };
+  }, []);
+
+  const clearPendingDetailTimers = useCallback(() => {
+    Object.values(detailDebounceTimersRef.current).forEach((t) => clearTimeout(t));
+    detailDebounceTimersRef.current = {};
+  }, []);
+
+  const enqueueSaveQuestionDetail = useCallback(
+    (attId: string, qId: string, answerText: string, timeSpentMs: number) => {
+      const trimmed = answerText.trim();
+      if (!attId || !qId || !trimmed) return;
+      const cacheKey = `${attId}:${qId}`;
+      if (lastSavedAnswerRef.current[cacheKey] === trimmed) return;
+
+      detailSaveQueueRef.current = detailSaveQueueRef.current
+        .then(async () => {
+          const safeMs = Math.min(600000, Math.max(800, Math.round(timeSpentMs || 1000)));
+          if (!detailIdMapRef.current[qId] && typeof window !== "undefined") {
+            try {
+              const cached = JSON.parse(
+                localStorage.getItem(`srs_attempt_details_${attId}`) || "{}"
+              );
+              if (cached && typeof cached === "object") {
+                detailIdMapRef.current = { ...cached, ...detailIdMapRef.current };
+              }
+            } catch {}
+          }
+
+          const existingDetailId = detailIdMapRef.current[qId];
+          if (existingDetailId) {
+            await srsApi.updateAttemptDetail(attId, existingDetailId, {
+              selectedAnswer: trimmed,
+              timeSpentMs: safeMs,
+            });
+            lastSavedAnswerRef.current[cacheKey] = trimmed;
+            return;
+          }
+
+          try {
+            const newDetailId = await srsApi.createAttemptDetail(attId, {
+              quizItemId: qId,
+              selectedAnswer: trimmed,
+              timeSpentMs: safeMs,
+            });
+            if (newDetailId) {
+              detailIdMapRef.current[qId] = newDetailId;
+              if (typeof window !== "undefined") {
+                try {
+                  localStorage.setItem(
+                    `srs_attempt_details_${attId}`,
+                    JSON.stringify(detailIdMapRef.current)
+                  );
+                } catch {}
+              }
+            }
+            lastSavedAnswerRef.current[cacheKey] = trimmed;
+          } catch (detailErr: any) {
+            if (detailErr?.response?.status === 409) {
+              console.warn(`Detail câu hỏi ${qId} đã được ghi trên server trước đó (409).`);
+            } else {
+              console.warn(`Lỗi lưu đáp án nháp câu ${qId}:`, detailErr);
+            }
+          }
+        })
+        .catch(() => {});
+    },
+    []
+  );
+
   // State đồng hồ đếm ngược 60 phút
   const [timeRemaining, setTimeRemaining] = useState<number>(3600);
   const [isExpired, setIsExpired] = useState<boolean>(false);
   const expireTimeMsRef = useRef<number | null>(null);
+  const hasAutoExpiredRef = useRef<boolean>(false);
 
   // Bộ đo thời gian thực tế từng câu hỏi (elapsedMs)
   const questionActiveStartRef = useRef<number>(Date.now());
@@ -364,6 +703,8 @@ function SrsQuizContent() {
   const [showConfirmSubmitModal, setShowConfirmSubmitModal] = useState<boolean>(false);
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
   const [sessionResult, setSessionResult] = useState<QuizSessionResult | null>(null);
+  const [isRefreshingAi, setIsRefreshingAi] = useState<boolean>(false);
+  const lastSubmittedAnswersRef = useRef<Record<number, string>>({});
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   // State hủy bài thi (Cancel Quiz Attempt - Part 2.2)
@@ -390,9 +731,10 @@ function SrsQuizContent() {
         if (rawSnapshot) {
           try {
             const cachedAttempt = JSON.parse(rawSnapshot);
-            const isMatch = !idToResume || !cachedAttempt.attemptId || cachedAttempt.attemptId === idToResume;
+            const cachedId = cachedAttempt.id || cachedAttempt.attemptId;
+            const isMatch = !idToResume || !cachedId || cachedId === idToResume;
             if (cachedAttempt?.questions?.length > 0 && isMatch) {
-              const activeId = cachedAttempt.attemptId || idToResume;
+              const activeId = cachedId || idToResume;
               const mapped = mapQuizAttemptDtoToQuestions(cachedAttempt);
 
               let cachedAnswers: Record<number, string> = {};
@@ -411,22 +753,49 @@ function SrsQuizContent() {
               setCurrentIndex(targetIndex);
               setSelectedOptionId(cachedAnswers[targetIndex] || null);
 
-              const startTimeMs = cachedAttempt.startedAt ? new Date(cachedAttempt.startedAt).getTime() : Date.now();
-              const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+              detailIdMapRef.current = {};
+              lastSavedAnswerRef.current = {};
+              try {
+                const cachedDetails = JSON.parse(
+                  localStorage.getItem(`srs_attempt_details_${activeId}`) || "{}"
+                );
+                if (cachedDetails && typeof cachedDetails === "object") {
+                  detailIdMapRef.current = cachedDetails;
+                }
+              } catch {}
+
+              const startTimeMs = cachedAttempt.createdAt
+                ? new Date(cachedAttempt.createdAt).getTime()
+                : Date.now();
+              const expireTimeMs = cachedAttempt.expiresAt
+                ? new Date(cachedAttempt.expiresAt).getTime()
+                : startTimeMs + 60 * 60 * 1000;
               const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
 
-              // Nếu bài thi trong snapshot đã quá hạn 60 phút -> Dọn sạch storage và từ chối khôi phục để tạo đề mới
+              // Nếu bài thi trong snapshot đã quá hạn -> Dọn sạch storage và chốt Expired trên Backend
               if (initialRemaining <= 0) {
                 if (typeof window !== "undefined") {
+                  if (activeId) localStorage.removeItem(`srs_attempt_details_${activeId}`);
                   localStorage.removeItem("srs_active_quiz_snapshot");
                   localStorage.removeItem("srs_active_quiz_answers");
                   localStorage.removeItem("srs_active_attempt_id");
                   sessionStorage.removeItem("srs_active_attempt_id");
                 }
+                if (activeId) {
+                  const waitMs = Math.max(0, expireTimeMs + 2000 - Date.now());
+                  if (waitMs > 0) {
+                    setTimeout(() => {
+                      srsApi.expireAttempt(activeId).catch(() => {});
+                    }, waitMs);
+                  } else {
+                    srsApi.expireAttempt(activeId).catch(() => {});
+                  }
+                }
                 return false;
               }
 
               expireTimeMsRef.current = expireTimeMs;
+              hasAutoExpiredRef.current = false;
               setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
               setIsExpired(false);
 
@@ -442,16 +811,23 @@ function SrsQuizContent() {
         }
       }
 
-      // 2. Thử khôi phục từ backend nếu có idToResume
+      // 2. Thử khôi phục từ backend nếu có idToResume (SRS 2.0: GET /api/srs/attempts/{attemptId})
       if (!idToResume) return false;
-      const res: any = await srsApi.getQuizResult(idToResume);
+      const res = await srsApi.getAttemptById(idToResume);
 
       // KIỂM TRA TRẠNG THÁI BÀI THI TỪ BACKEND:
-      // Nếu bài thi đã kết thúc (Abandoned, Completed) hoặc đã quá hạn 60 phút:
-      // Tuyệt đối KHÔNG khôi phục, dọn sạch storage để hệ thống tự động tạo đề mới!
-      const isDeadStatus = res?.status === "Abandoned" || res?.status === "Completed";
-      const startTimeMs = res?.startedAt ? new Date(res.startedAt).getTime() : Date.now();
-      const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+      // Nếu bài thi đã kết thúc (Canceled, Completed, Expired) hoặc đã quá hạn expiresAt:
+      // Tuyệt đối KHÔNG khôi phục, dọn sạch storage!
+      const isDeadStatus =
+        res?.status === "Canceled" ||
+        res?.status === "Completed" ||
+        res?.status === "Expired";
+      const startTimeMs = res?.createdAt
+        ? new Date(res.createdAt).getTime()
+        : Date.now();
+      const expireTimeMs = res?.expiresAt
+        ? new Date(res.expiresAt).getTime()
+        : startTimeMs + 60 * 60 * 1000;
       const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
       const isPastDue = initialRemaining <= 0;
 
@@ -470,7 +846,9 @@ function SrsQuizContent() {
         }
         if (res?.status === "InProgress" && isPastDue) {
           try {
-            await srsApi.cancelQuizAttempt(idToResume);
+            const waitMs = Math.max(0, expireTimeMs + 2000 - Date.now());
+            if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+            await srsApi.expireAttempt(idToResume);
           } catch {}
         }
         // Tuyệt đối không sinh đề mới khi bài thi đã kết thúc / đã bị hủy -> Điều hướng về /srs
@@ -478,12 +856,13 @@ function SrsQuizContent() {
         return true;
       }
 
-      const items = res?.answers || res?.results || res?.answerResults || [];
-      if (!items || items.length === 0) {
+      const items = Array.isArray(res?.questions) ? res.questions : [];
+      if (items.length === 0) {
         console.warn("Bài thi dở dang không có câu hỏi (0 items), tự động hủy để giải phóng khóa:", idToResume);
         try {
-          await srsApi.cancelQuizAttempt(idToResume);
+          await srsApi.deleteAttempt(idToResume);
           if (typeof window !== "undefined") {
+            localStorage.removeItem(`srs_attempt_details_${idToResume}`);
             localStorage.removeItem("srs_active_attempt_id");
             sessionStorage.removeItem("srs_active_attempt_id");
           }
@@ -493,80 +872,43 @@ function SrsQuizContent() {
         return false;
       }
 
-      const restoredQuestions: SrsQuizQuestion[] = items.map((q: any, idx: number) => {
-        const bracketMatch = q.prompt?.match(/「([^」]+)」/);
-        const keywordMatch = q.prompt?.match(/Từ tiếng Nhật\s+([^\s]+)\s+có nghĩa/i);
-        const cleanWord = bracketMatch
-          ? bracketMatch[1]
-          : keywordMatch
-          ? keywordMatch[1]
-          : q.kanjiWord || "";
+      const userItemsMap = await loadUserItemsMapForQuiz();
+      const restoredQuestions = mapQuizAttemptDtoToQuestions(res, userItemsMap);
+      const activeId = res.id || idToResume;
 
-        const exampleJp = cleanWord ? `「${cleanWord}」` : "";
-        const exampleVi = q.reading ? `Cách đọc: ${q.reading}` : "";
+      // Khôi phục map detailId đã lưu (nếu cùng trình duyệt) & đáp án đã chọn trên Backend
+      detailIdMapRef.current = {};
+      lastSavedAnswerRef.current = {};
+      if (typeof window !== "undefined") {
+        try {
+          const cachedDetails = JSON.parse(
+            localStorage.getItem(`srs_attempt_details_${activeId}`) || "{}"
+          );
+          if (cachedDetails && typeof cachedDetails === "object") {
+            detailIdMapRef.current = cachedDetails;
+          }
+        } catch {}
+      }
 
-        return {
-          id: q.questionId || q.id || `q-${idx}`,
-          title: `Câu hỏi ${q.position || idx + 1}`,
-          question: q.prompt,
-          questionType: q.questionTypeCode || q.questionType || "MULTIPLE_CHOICE",
-          kanjiWord: cleanWord || q.prompt,
-          reading: q.reading || "",
-          originType: "saved_phrase",
-          originContext: {
-            videoId: "immersion-video",
-            videoTitle: "Ngữ cảnh trắc nghiệm SRS",
-            timestamp: "00:00",
-            savedText: exampleJp || q.prompt,
-          },
-          options: (q.choices || []).map((c: any) => ({
-            id: c.id,
-            text: c.text,
-          })),
-          correctOptionId: q.correctOptionId || "",
-          adaptiveFeedback: {
-            correctTitle: "Giải thích từ vựng",
-            correctExplanation: q.explanation || "Đang chờ nộp bài để nhận giải thích chi tiết từ AI.",
-            wrongExplanation: "Hãy ôn lại từ vựng này trong Sổ tay SRS.",
-            nativeProTip: "Học từ vựng trong ngữ cảnh câu giúp nhớ lâu hơn.",
-            usageExampleJp: exampleJp,
-            usageExampleVi: exampleVi,
-          },
-          itemFlashcard: {
-            word: cleanWord || "Từ vựng",
-            reading: q.reading || "",
-            romaji: "",
-            meaning: "",
-            partOfSpeech: "Cụm từ / Điểm ngữ pháp trọng tâm",
-            jlptLevel: "N3",
-            tags: ["Hội thoại", "Video trích dẫn"],
-            exampleSentenceJp: exampleJp,
-            exampleSentenceVi: exampleVi,
-            videoTitle: "Ngữ cảnh trắc nghiệm SRS",
-            timestamp: "00:00",
-          },
-          sm2State: {
-            repetitions: 1,
-            easeFactor: 2.5,
-            intervalDays: 1,
-            retentionScore: 50,
-          },
-        };
-      });
-
-      // Khôi phục các đáp án đã chọn trước đó
       const restoredAnswers: Record<number, string> = {};
-      items.forEach((q: any, idx: number) => {
-        if (q.selectedOptionId) {
-          restoredAnswers[idx] = q.selectedOptionId;
+      items.forEach((q, idx) => {
+        const savedAns = q.selectedAnswer;
+        if (savedAns) {
+          restoredAnswers[idx] = savedAns;
+          const qKey = q.itemId || restoredQuestions[idx]?.id;
+          if (qKey) {
+            lastSavedAnswerRef.current[`${activeId}:${qKey}`] = savedAns.trim();
+          }
         }
       });
 
       // Tìm câu đầu tiên chưa trả lời để đưa học viên vào đúng vị trí đó
-      const firstUnansweredIndex = items.findIndex((q: any) => !q.selectedOptionId);
+      const firstUnansweredIndex = items.findIndex((q) => !q.selectedAnswer);
       const targetIndex = firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0;
 
-      const activeId = res.attemptId || idToResume;
+      activeAttemptIdRef.current = activeId;
+      clearPendingQuizLaunch();
+      sanitizeSrsQuizUrl(activeId);
       setAttemptId(activeId);
       setStuckAttemptId(activeId);
       setQuestions(restoredQuestions);
@@ -576,6 +918,7 @@ function SrsQuizContent() {
 
       // Khôi phục đồng hồ đếm ngược 60 phút theo startedAt từ Backend
       expireTimeMsRef.current = expireTimeMs;
+      hasAutoExpiredRef.current = false;
       setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
       setIsExpired(false);
 
@@ -595,15 +938,24 @@ function SrsQuizContent() {
     }
   }, []);
 
-  // 1. Khởi tạo đề thi Quiz từ Backend qua API 2 (POST /api/srs/quiz-attempts)
+  // 1. Khởi tạo đề thi Quiz từ Backend qua SRS 2.0 (POST /api/srs/quizzes)
   const initQuizAttempt = useCallback(
     async (forceNew: boolean = false) => {
       if (!forceNew && isInitializingRef.current) return;
       isInitializingRef.current = true;
+      isSubmittingRef.current = false;
       setIsLoadingQuiz(true);
       setQuizLoadError(null);
       setAttemptId(null);
+      setQuizId(null);
       setStuckAttemptId(null);
+      clearPendingDetailTimers();
+      detailIdMapRef.current = {};
+      lastSavedAnswerRef.current = {};
+      if (aiEvalPollTimerRef.current) {
+        clearTimeout(aiEvalPollTimerRef.current);
+        aiEvalPollTimerRef.current = null;
+      }
       setCurrentIndex(0);
       setSelectedOptionId(null);
       setAnswers({});
@@ -618,15 +970,23 @@ function SrsQuizContent() {
       questionActiveStartRef.current = Date.now();
 
       try {
+        const pendingLaunch =
+          pendingQuizConfigRef.current || readPendingQuizLaunch();
+        if (pendingLaunch) {
+          pendingQuizConfigRef.current = pendingLaunch;
+        }
+        const effectiveMode = pendingLaunch?.mode || modeParam;
+        setActiveMode(effectiveMode);
+
         // Kiểm tra nếu bài thi vừa bị hủy gần đây hoặc người dùng bấm Back từ trang SRS về lại URL cũ
         if (typeof window !== "undefined" && !forceNew) {
-          const lastCancelledWords = sessionStorage.getItem("srs_quiz_cancelled_words");
           const cancelledAt = Number(sessionStorage.getItem("srs_quiz_cancelled_at") || 0);
           const isRecentlyCancelled = Date.now() - cancelledAt < 3600000;
           const isStarted = sessionStorage.getItem("srs_quiz_session_started");
 
-          if (isRecentlyCancelled && !isStarted && (wordsParam || attemptIdParam)) {
+          if (isRecentlyCancelled && !isStarted && (wordsParam || attemptIdParam || pendingLaunch)) {
             console.info("Người dùng back về URL bài thi đã hủy mà không bấm Làm bài mới. Đang quay về /srs...");
+            clearPendingQuizLaunch();
             router.replace("/srs");
             return;
           }
@@ -651,7 +1011,9 @@ function SrsQuizContent() {
         }
 
       let cardIds: string[] = [];
-      if (wordsParam && wordsParam.trim()) {
+      if (pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0) {
+        cardIds = pendingLaunch.itemIds;
+      } else if (wordsParam && wordsParam.trim()) {
         cardIds = wordsParam
           .split(",")
           .map((s) => s.trim())
@@ -678,15 +1040,18 @@ function SrsQuizContent() {
         return;
       }
 
-      let attempt: QuizAttemptDto;
+      let attempt: QuizAttemptDetailDto;
+      const effectiveQuizMode =
+        pendingQuizConfigRef.current?.mode || modeParam;
+      const preferredQuizMode =
+        effectiveQuizMode === "practice" ? "Cramming" : "SrsReview";
 
       // Trường hợp 1: Không có cardIds cụ thể -> Backend tự động bốc toàn bộ thẻ đến hạn hôm nay (itemIds: null)
       if (cardIds.length === 0) {
         try {
-          attempt = await srsApi.createQuizAttempt({
+          attempt = await srsApi.createQuiz({
             itemIds: null,
-            attemptMode: "SrsReview",
-            questionFormat: "MC",
+            mode: preferredQuizMode,
           });
         } catch (autoErr: any) {
           const autoDetail = autoErr?.response?.data?.detail || autoErr?.response?.data?.message || "";
@@ -733,31 +1098,28 @@ function SrsQuizContent() {
         }
 
         try {
-          attempt = await srsApi.createQuizAttempt({
+          attempt = await srsApi.createQuiz({
             itemIds: uniqueCardIds,
-            cardIds: uniqueCardIds,
-            attemptMode: "SrsReview",
-            questionFormat: "MC",
+            mode: preferredQuizMode,
           });
         } catch (firstErr: any) {
           const firstErrorDetail =
             firstErr?.response?.data?.detail || firstErr?.response?.data?.message || "";
 
           // Nếu Backend báo lỗi thẻ không "eligible" cho SrsReview (do các thẻ chưa đến hạn ôn hôm nay),
-          // tự động fallback sang chế độ CustomPractice để học viên vẫn tạo được đề và luyện tập bình thường
+          // tự động fallback sang chế độ Cramming để học viên vẫn tạo được đề và luyện tập bình thường
           if (
+            preferredQuizMode === "SrsReview" &&
             firstErr?.response?.status === 400 &&
             (firstErrorDetail.toLowerCase().includes("eligible") || firstErrorDetail.toLowerCase().includes("due"))
           ) {
             console.warn(
-              "Thẻ chưa đến hạn SM-2, tự động fallback sang chế độ Practice...",
+              "Thẻ chưa đến hạn SM-2, tự động fallback sang chế độ Cramming...",
               firstErrorDetail
             );
-            attempt = await srsApi.createQuizAttempt({
+            attempt = await srsApi.createQuiz({
               itemIds: uniqueCardIds,
-              cardIds: uniqueCardIds,
-              attemptMode: "CustomPractice",
-              questionFormat: "MC",
+              mode: "Cramming",
             });
           } else {
             throw firstErr;
@@ -765,27 +1127,16 @@ function SrsQuizContent() {
         }
       }
 
-      let userItemsMap: Map<string, SrsItemDto> | undefined = undefined;
-      try {
-        const userItems = await srsApi.getItems({ pageSize: 50 });
-        if (Array.isArray(userItems)) {
-          userItemsMap = new Map();
-          userItems.forEach((it) => {
-            if (it.id) userItemsMap!.set(it.id, it);
-            if (it.expression) userItemsMap!.set(it.expression, it);
-          });
-        }
-      } catch (loadItemsErr) {
-        console.warn("Không thể tải srsApi.getItems() cho Quiz:", loadItemsErr);
-      }
+      const userItemsMap = await loadUserItemsMapForQuiz();
 
       const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt, userItemsMap);
 
+      const newAttemptId = attempt.id;
       // Phòng vệ: Nếu Backend tạo ra bài thi rỗng (0 câu hỏi), tự động hủy ngay lập tức để không bị khóa 409
       if (mappedQuestions.length === 0) {
-        console.warn("Backend tạo bài thi với 0 câu hỏi, tự động hủy ngay để giải phóng khóa:", attempt.attemptId);
+        console.warn("Backend tạo bài thi với 0 câu hỏi, tự động hủy ngay để giải phóng khóa:", newAttemptId);
         try {
-          await srsApi.cancelQuizAttempt(attempt.attemptId);
+          await srsApi.deleteAttempt(newAttemptId);
         } catch (cancelZeroErr) {
           console.error("Lỗi khi hủy bài thi 0 câu hỏi:", cancelZeroErr);
         }
@@ -806,18 +1157,26 @@ function SrsQuizContent() {
         return;
       }
 
-      setAttemptId(attempt.attemptId);
+      activeAttemptIdRef.current = newAttemptId;
+      clearPendingQuizLaunch();
+      sanitizeSrsQuizUrl(newAttemptId);
+      setAttemptId(newAttemptId);
       if (typeof window !== "undefined") {
-        localStorage.setItem("srs_active_attempt_id", attempt.attemptId);
-        sessionStorage.setItem("srs_active_attempt_id", attempt.attemptId);
+        localStorage.setItem("srs_active_attempt_id", newAttemptId);
+        sessionStorage.setItem("srs_active_attempt_id", newAttemptId);
         localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(attempt));
       }
       setQuestions(mappedQuestions);
 
-      // Khởi tạo hạn chót 60 phút theo startedAt từ Backend
-      const startTimeMs = attempt.startedAt ? new Date(attempt.startedAt).getTime() : Date.now();
-      const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+      // Khởi tạo hạn chót theo expiresAt hoặc createdAt + 60 phút từ Backend
+      const startTimeMs = attempt.createdAt
+        ? new Date(attempt.createdAt).getTime()
+        : Date.now();
+      const expireTimeMs = attempt.expiresAt
+        ? new Date(attempt.expiresAt).getTime()
+        : startTimeMs + 60 * 60 * 1000;
       expireTimeMsRef.current = expireTimeMs;
+      hasAutoExpiredRef.current = false;
       const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
       setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
       setIsExpired(initialRemaining <= 0);
@@ -854,12 +1213,16 @@ function SrsQuizContent() {
       if (is409Conflict) {
         if (!foundStuckId) {
           try {
-            const activeRes = await fetch("/api/srs/active-quiz");
-            const activeData = await activeRes.json();
-            if (activeData?.hasActive && activeData?.attemptId) {
-              foundStuckId = activeData.attemptId;
+            const activeList = await srsApi.getAttempts({
+              status: "InProgress",
+              pageNumber: 1,
+              pageSize: 1,
+            });
+            const activeAttempt = activeList?.items?.[0];
+            if (activeAttempt?.id) {
+              foundStuckId = activeAttempt.id;
               if (typeof window !== "undefined") {
-                localStorage.setItem("srs_active_attempt_id", activeData.attemptId);
+                localStorage.setItem("srs_active_attempt_id", activeAttempt.id);
               }
             }
           } catch {}
@@ -874,13 +1237,27 @@ function SrsQuizContent() {
             setIsLoadingQuiz(false);
             return;
           } else {
-            // Nếu không thể khôi phục (do đã quá hạn hoặc kết thúc), giải phóng khóa trên server
+            // Nếu không thể khôi phục (do đã quá hạn hoặc kết thúc), chốt Expired nếu quá hạn hoặc giải phóng khóa
             try {
-              await fetch("/api/srs/active-quiz", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ attemptId: foundStuckId }),
-              });
+              const stuckInfo = await srsApi.getAttemptById(foundStuckId).catch(() => null);
+              if (stuckInfo?.status === "InProgress") {
+                const stuckStart = stuckInfo.createdAt
+                  ? new Date(stuckInfo.createdAt).getTime()
+                  : Date.now();
+                const stuckExpire = stuckInfo.expiresAt
+                  ? new Date(stuckInfo.expiresAt).getTime()
+                  : stuckStart + 60 * 60 * 1000;
+                if (!Number.isNaN(stuckExpire) && stuckExpire <= Date.now()) {
+                  const waitMs = Math.max(0, stuckExpire + 2000 - Date.now());
+                  if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+                  await srsApi.expireAttempt(foundStuckId);
+                } else {
+                  await srsApi.deleteAttempt(foundStuckId);
+                }
+              }
+              if (typeof window !== "undefined") {
+                localStorage.removeItem(`srs_attempt_details_${foundStuckId}`);
+              }
             } catch {}
           }
         }
@@ -890,18 +1267,22 @@ function SrsQuizContent() {
 
       const parsed = parseQuizApiError(err);
       setQuizLoadError(parsed);
+      if (typeof window !== "undefined" && wordsParam) {
+        sanitizeSrsQuizUrl(attemptIdParam);
+      }
     } finally {
       isInitializingRef.current = false;
       setIsLoadingQuiz(false);
     }
-  }, [wordsParam, modeParam]);
+  }, [wordsParam, modeParam, attemptIdParam]);
 
   const initKey = `${wordsParam || ""}_${modeParam || ""}_${attemptIdParam || ""}`;
   useEffect(() => {
+    if (attemptIdParam && activeAttemptIdRef.current === attemptIdParam) return;
     if (hasInitiatedRef.current === initKey) return;
     hasInitiatedRef.current = initKey;
     initQuizAttempt();
-  }, [initQuizAttempt, initKey]);
+  }, [initQuizAttempt, initKey, attemptIdParam]);
 
   // Hiệu ứng đếm ngược đồng hồ 60 phút theo thời gian thực (tránh lệch khi chuyển tab/sleep)
   useEffect(() => {
@@ -909,13 +1290,22 @@ function SrsQuizContent() {
 
     const updateTimer = () => {
       if (!expireTimeMsRef.current) return;
-      const remaining = Math.max(0, Math.floor((expireTimeMsRef.current - Date.now()) / 1000));
+      const remainingMs = expireTimeMsRef.current - Date.now();
+      const remaining = Math.max(0, Math.floor(remainingMs / 1000));
       setTimeRemaining(remaining);
       if (remaining <= 0) {
         setIsExpired(true);
         setShowConfirmSubmitModal(false);
         if (typeof window !== "undefined") {
           localStorage.removeItem("srs_active_attempt_id");
+        }
+        if (
+          remainingMs <= -2000 &&
+          !hasAutoExpiredRef.current &&
+          !isSubmittingRef.current
+        ) {
+          hasAutoExpiredRef.current = true;
+          srsApi.expireAttempt(attemptId).catch(() => {});
         }
       }
     };
@@ -963,7 +1353,7 @@ function SrsQuizContent() {
   const isAllAnswered = questions.length > 0 && answeredCount === questions.length;
   const isLastQuestion = currentIndex === questions.length - 1;
 
-  // 2. Chọn đáp án (Trắc nghiệm hoặc Gõ chữ Writing)
+  // 2. Chọn đáp án (Trắc nghiệm hoặc Gõ chữ Writing) & tự động lưu nháp lên Backend (debounce 350ms)
   const handleSelectOption = (optionId: string) => {
     if (!currentQuestion || isSubmitting || isExpired) return;
     recordCurrentQuestionElapsed(currentIndex);
@@ -980,6 +1370,17 @@ function SrsQuizContent() {
       setSelectedOptionId(optionId);
       nextAnswers = { ...answers, [currentIndex]: optionId };
       setAnswers(nextAnswers);
+
+      if (attemptId && currentQuestion.id) {
+        const qId = currentQuestion.id;
+        const elapsedForQ = questionElapsedTimesRef.current[currentIndex] || 1000;
+        if (detailDebounceTimersRef.current[qId]) {
+          clearTimeout(detailDebounceTimersRef.current[qId]);
+        }
+        detailDebounceTimersRef.current[qId] = setTimeout(() => {
+          enqueueSaveQuestionDetail(attemptId, qId, optionId, elapsedForQ);
+        }, 350);
+      }
     }
     if (typeof window !== "undefined") {
       try {
@@ -989,7 +1390,7 @@ function SrsQuizContent() {
     setSubmitError(null);
   };
 
-  // 3. Chuyển câu tự do
+  // 3. Chuyển câu tự do (đẩy ngay đáp án đang chọn lên Backend nếu có)
   const handleNavigateToQuestion = (targetIndex: number) => {
     if (
       targetIndex < 0 ||
@@ -1003,8 +1404,22 @@ function SrsQuizContent() {
     // Tích lũy thời gian suy nghĩ của câu hiện tại trước khi chuyển
     recordCurrentQuestionElapsed(currentIndex);
 
-    if (selectedOptionId && selectedOptionId.trim() !== "") {
-      setAnswers((prev) => ({ ...prev, [currentIndex]: selectedOptionId }));
+    const activeAns = selectedOptionId?.trim() ? selectedOptionId : answers[currentIndex];
+    if (activeAns && activeAns.trim() !== "") {
+      setAnswers((prev) => ({ ...prev, [currentIndex]: activeAns }));
+      if (attemptId && currentQuestion?.id) {
+        const qId = currentQuestion.id;
+        if (detailDebounceTimersRef.current[qId]) {
+          clearTimeout(detailDebounceTimersRef.current[qId]);
+          delete detailDebounceTimersRef.current[qId];
+        }
+        enqueueSaveQuestionDetail(
+          attemptId,
+          qId,
+          activeAns,
+          questionElapsedTimesRef.current[currentIndex] || 1000
+        );
+      }
     }
 
     setCurrentIndex(targetIndex);
@@ -1013,13 +1428,96 @@ function SrsQuizContent() {
     questionActiveStartRef.current = Date.now();
   };
 
-  // 4. Nộp bài thi qua API 3 (POST /api/srs/quiz-attempts/{id}/submit)
+  const applySubmittedResult = useCallback(
+    (
+      result: QuizAttemptResultDto,
+      finalAnswers: Record<number, string>,
+      timedOut: boolean = false
+    ) => {
+      if (result.quizId) setQuizId(result.quizId);
+      lastSubmittedAnswersRef.current = finalAnswers;
+
+      const knownDueIds = collectKnownDueWordIds(searchParams.get("dueWords"));
+      const mapped = mapResultToQuizSessionData(
+        result,
+        questions,
+        finalAnswers,
+        questionElapsedTimesRef.current,
+        quizCardIds,
+        knownDueIds
+      );
+      setSessionResult({
+        ...mapped.sessionResult,
+        aiEvalTimedOut: timedOut && mapped.sessionResult.isEvaluated === false,
+      });
+      return mapped;
+    },
+    [questions, quizCardIds, searchParams]
+  );
+
+  const startAiEvaluationPolling = useCallback(
+    (targetAttemptId: string, finalAnswers: Record<number, string>) => {
+      if (aiEvalPollTimerRef.current) {
+        clearTimeout(aiEvalPollTimerRef.current);
+        aiEvalPollTimerRef.current = null;
+      }
+
+      let pollCount = 0;
+      const MAX_POLLS = 12; // ~30s
+
+      const pollEvaluation = async () => {
+        pollCount += 1;
+        try {
+          const refreshed = await srsApi.getAttemptResult(targetAttemptId);
+          const timedOut = pollCount >= MAX_POLLS && refreshed.isEvaluated === false;
+          applySubmittedResult(refreshed, finalAnswers, timedOut);
+          if (refreshed.isEvaluated || pollCount >= MAX_POLLS) {
+            aiEvalPollTimerRef.current = null;
+            return;
+          }
+        } catch {
+          if (pollCount >= MAX_POLLS) {
+            aiEvalPollTimerRef.current = null;
+            setSessionResult((prev) =>
+              prev ? { ...prev, aiEvalTimedOut: true } : prev
+            );
+            return;
+          }
+        }
+        aiEvalPollTimerRef.current = setTimeout(pollEvaluation, 2500);
+      };
+
+      aiEvalPollTimerRef.current = setTimeout(pollEvaluation, 2500);
+    },
+    [applySubmittedResult]
+  );
+
+  const handleManualRefreshEvaluation = useCallback(async () => {
+    if (!attemptId || isRefreshingAi) return;
+    setIsRefreshingAi(true);
+    try {
+      const refreshed = await srsApi.getAttemptResult(attemptId);
+      applySubmittedResult(
+        refreshed,
+        lastSubmittedAnswersRef.current,
+        refreshed.isEvaluated === false
+      );
+    } catch {
+      // Giữ trạng thái hiện tại để học viên có thể bấm kiểm tra lại
+    } finally {
+      setIsRefreshingAi(false);
+    }
+  }, [attemptId, isRefreshingAi, applySubmittedResult]);
+
+  // 4. Nộp bài thi qua SRS 2.0: đồng bộ details còn thiếu -> PATCH /api/srs/attempts/{id}/submit -> GET /result
   const handleSubmitQuiz = async (overrideAnswers?: Record<number, string>) => {
     if (!attemptId || isSubmitting || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
 
     if (isExpired) {
+      isSubmittingRef.current = false;
       if (typeof window !== "undefined") {
+        localStorage.removeItem(`srs_attempt_details_${attemptId}`);
         localStorage.removeItem("srs_active_attempt_id");
       }
       setSubmitError(
@@ -1040,17 +1538,15 @@ function SrsQuizContent() {
       ...(overrideAnswers || {}),
     };
 
-    // KIỂM TRA CHẶT CHẼ: Tuyệt đối không cho nộp bài nếu còn câu chưa làm
-    // và TUYỆT ĐỐI không tự động gán đáp án "A"
-    const unansweredIndex = questions.findIndex(
-      (_, idx) => !finalAnswers[idx] || finalAnswers[idx].trim() === ""
+    // Chỉ yêu cầu làm tối thiểu 1 câu (cho phép nộp sớm, vd 3/10 câu -> chỉ chấm 3 câu đó)
+    const hasAnyAnswer = questions.some(
+      (_, idx) => Boolean(finalAnswers[idx] && finalAnswers[idx].trim() !== "")
     );
-    if (unansweredIndex !== -1) {
+    if (!hasAnyAnswer) {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
-      handleNavigateToQuestion(unansweredIndex);
       setSubmitError(
-        `Bạn chưa trả lời Câu ${unansweredIndex + 1}. Vui lòng chọn hoặc nhập đáp án trước khi nộp bài!`
+        "Bạn chưa trả lời câu hỏi nào. Vui lòng chọn hoặc nhập ít nhất 1 đáp án trước khi nộp bài!"
       );
       return;
     }
@@ -1059,146 +1555,35 @@ function SrsQuizContent() {
     setSubmitError(null);
 
     try {
-      const submissionAnswers = questions.map((q, idx) => {
+      // Flush mọi timer debounce & chỉ đồng bộ những câu thực sự đã trả lời lên Backend trước khi PATCH /submit
+      clearPendingDetailTimers();
+      questions.forEach((q, idx) => {
+        const cleanAns = finalAnswers[idx] ? finalAnswers[idx].trim() : "";
+        if (!cleanAns) return;
         const recordedTime = questionElapsedTimesRef.current[idx] || 0;
-        // Đo elapsedMs thực tế từng câu: chặn biên an toàn từ 800ms tới 600,000ms (10 phút)
         const safeElapsedMs = Math.min(600000, Math.max(800, Math.round(recordedTime)));
-        const qId = q.id;
-        const cleanAns = finalAnswers[idx].trim();
-
-        return {
-          questionId: qId,
-          itemId: qId,
-          selectedOptionId: cleanAns, // Sử dụng chính xác đáp án học viên chọn hoặc nhập
-          textAnswer: cleanAns,
-          elapsedMs: safeElapsedMs,
-        };
+        enqueueSaveQuestionDetail(attemptId, q.id, cleanAns, safeElapsedMs);
       });
+      await detailSaveQueueRef.current;
 
-      const payload: SubmitQuizAttemptRequest = {
-        answers: submissionAnswers,
-      };
-
-      const result = await srsApi.submitQuizAttempt(attemptId, payload);
-
-      // Chuyển đổi dữ liệu kết quả từ Backend sang QuizSessionResult cho component QuizSummary
-      // Đồng thời tính toán điểm chất lượng SM-2 (Quality 1..5) theo elapsedMs chuẩn
-      const cardQualities: Record<string, number> = {};
-      const actualCardIds = quizCardIds.length > 0 ? quizCardIds : questions.map((q) => q.id);
-
-      // Backend trả về mảng kết quả là `answers` (hoặc `results` tùy phiên bản DTO)
-      const rawResults: any[] = (result as any).answers || (result as any).results || [];
-
-      const updatedQuestions = (rawResults.length > 0 ? rawResults : questions).map((r, idx) => {
-        const rId = r.questionId || r.itemId || (r as any).id;
-        const q =
-          questions.find((item) => item.id === rId) || questions[idx];
-        const userAns = (r.selectedOptionId || finalAnswers[idx] || "").trim().toLowerCase();
-        const targetCorrectId = (r.correctOptionId || q.correctOptionId || "").trim().toLowerCase();
-        const correctOpt = q.options?.find(
-          (o) => o.id.trim().toLowerCase() === targetCorrectId
-        );
-        const targetCorrectText = (correctOpt?.text || "").trim().toLowerCase();
-
-        let isCorrect: boolean;
-        if (q.options && q.options.length > 0) {
-          // Trắc nghiệm: Bắt buộc userAns phải khớp ID hoặc Text của phương án đúng
-          isCorrect =
-            userAns === targetCorrectId ||
-            (targetCorrectText !== "" && userAns === targetCorrectText);
-        } else {
-          // Câu hỏi nhập liệu (Writing): Ưu tiên kết quả Backend, fallback so sánh chuỗi
-          isCorrect = r.isCorrect ?? (userAns === targetCorrectId);
-        }
-        const elapsedMsForQ = submissionAnswers[idx]?.elapsedMs || 8000;
-        const quality = mapQuizAnswerToQuality({
-          isCorrect,
-          elapsedMs: elapsedMsForQ,
-        });
-        const cardIdForQ = actualCardIds[idx] || q.id;
-        cardQualities[cardIdForQ] = quality;
-
-        const sm2Preview = calculateSm2({
-          lastRepetitions: q.sm2State.repetitions,
-          lastFactor: q.sm2State.easeFactor,
-          lastInterval: q.sm2State.intervalDays,
-          lastLapses: 0,
-          quality,
-        });
-
-        const newRetention = sm2Preview.retentionScore;
-
-        return {
-          question: {
-            ...q,
-            correctOptionId: r.correctOptionId || q.correctOptionId,
-            adaptiveFeedback: {
-              correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
-              correctExplanation:
-                r.feedback ||
-                r.explanation ||
-                (isCorrect
-                  ? "Bạn đã ghi nhớ rất tốt!"
-                  : `Đáp án chính xác là ${r.correctOptionId || q.correctOptionId}.`),
-              wrongExplanation: isCorrect
-                ? ""
-                : `Bạn đã chọn đáp án ${r.selectedOptionId || finalAnswers[idx]}, nhưng đáp án chính xác là ${r.correctOptionId || q.correctOptionId}.`,
-              nativeProTip: isCorrect
-                ? "Tuyệt vời! Bạn đã nắm vững cách dùng của từ này trong ngữ cảnh."
-                : "Hãy ôn lại ví dụ câu thoại và luyện nghe phát âm để khắc sâu trí nhớ nhé!",
-              usageExampleJp: q.adaptiveFeedback?.usageExampleJp || (q.kanjiWord ? `「${q.kanjiWord}」` : ""),
-              usageExampleVi: q.adaptiveFeedback?.usageExampleVi || (q.reading ? `Cách đọc: ${q.reading}` : ""),
-            },
-          },
-          userSelectedId: r.selectedOptionId || finalAnswers[idx],
-          isCorrect,
-          previousRetention: q.sm2State.retentionScore || 50,
-          newRetention,
-          newIntervalDays: sm2Preview.intervalDays,
-        };
-      });
-
-      const totalQ = (result as any).totalItems || (result as any).totalQuestions || questions.length;
-      const correctA = updatedQuestions.filter((u) => u.isCorrect).length;
-      const accRate = Math.round((correctA / (totalQ || 1)) * 100);
-
-      // Tính toán số lượng từ CẦN ÔN thực sự có trong đề thi này
-      let knownDueIds: string[] = [];
-      const dueWordsParam = searchParams.get("dueWords")?.split(",").filter(Boolean);
-      if (dueWordsParam && dueWordsParam.length > 0) {
-        knownDueIds.push(...dueWordsParam);
-      }
-      if (typeof window !== "undefined") {
-        try {
-          const rawSessionDue = sessionStorage.getItem("srs_current_quiz_due_ids");
-          if (rawSessionDue) {
-            const parsed = JSON.parse(rawSessionDue);
-            if (Array.isArray(parsed)) knownDueIds.push(...parsed);
-          }
-          const todayStr = new Date().toISOString().slice(0, 10);
-          const rawBase = localStorage.getItem(`srs_daily_baseline_${todayStr}`);
-          if (rawBase) {
-            const parsed = JSON.parse(rawBase);
-            if (Array.isArray(parsed?.dueCardIds)) knownDueIds.push(...parsed.dueCardIds);
-          }
-        } catch {}
-      }
-      knownDueIds = Array.from(new Set(knownDueIds));
-
-      const dueCardIdsInQuiz = actualCardIds.filter((cId) =>
-        knownDueIds.some((did) => did === cId)
-      );
+      const result = await srsApi.submitAttempt(attemptId);
+      const mapped = applySubmittedResult(result, finalAnswers);
+      const {
+        sessionResult: computedResult,
+        cardQualities,
+        actualCardIds,
+        dueCardIdsInQuiz,
+        totalQ,
+        correctA,
+        accRate,
+      } = mapped;
+      const updatedQuestions = computedResult.updatedQuestions;
       const dueCountInQuiz = dueCardIdsInQuiz.length;
 
-      setSessionResult({
-        totalQuestions: totalQ,
-        dueReviewedCount: dueCountInQuiz,
-        correctCount: correctA,
-        accuracyRate: accRate,
-        xpEarned: correctA * 25 + 20,
-        solidifiedCount: updatedQuestions.filter((u) => u.isCorrect).length,
-        updatedQuestions,
-      });
+      // Nếu Backend đang chấm AI bất đồng bộ (isEvaluated === false), tự động refresh feedback mỗi 2.5s (tối đa 30s)
+      if (result.isEvaluated === false) {
+        startAiEvaluationPolling(attemptId, finalAnswers);
+      }
 
       if (typeof window !== "undefined") {
         // Thu thập chính xác ID các thẻ đã ôn và kết quả đúng/sai từng từ
@@ -1207,9 +1592,9 @@ function SrsQuizContent() {
         const historyEvents: SrsWordHistoryEvent[] = [];
         const nowIso = new Date().toISOString();
 
-        questions.forEach((q, idx) => {
+        updatedQuestions.forEach((uq, idx) => {
+          const q = uq.question;
           const cId = actualCardIds[idx] || q.id;
-          const uq = updatedQuestions[idx];
           const isRight = Boolean(uq?.isCorrect);
           if (isRight) {
             correctCardIds.push(cId);
@@ -1316,6 +1701,7 @@ function SrsQuizContent() {
 
       // Xóa triệt để toàn bộ phiên làm bài khỏi localStorage và sessionStorage khi đã nộp bài thành công
       if (typeof window !== "undefined") {
+        localStorage.removeItem(`srs_attempt_details_${attemptId}`);
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
         localStorage.removeItem("srs_active_quiz_snapshot");
@@ -1325,15 +1711,6 @@ function SrsQuizContent() {
         window.history.replaceState({}, "", url.toString());
       }
 
-      // Đảm bảo không còn phiên zombie nào InProgress trên database
-      try {
-        await fetch("/api/srs/active-quiz", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ attemptId }),
-        });
-      } catch {}
-
       setIsCompleted(true);
     } catch (err: any) {
       isSubmittingRef.current = false;
@@ -1342,7 +1719,7 @@ function SrsQuizContent() {
       const backendCode = err?.response?.data?.errorCode || err?.response?.data?.code;
       const errDetail = String(err?.response?.data?.detail || err?.response?.data?.message || "");
 
-      // Nếu bài thi báo lỗi "The quiz attempt is not currently in progress" (do bài thi này thực chất đã được nộp thành công trước đó)
+      // Nếu bài thi báo lỗi "not currently in progress" (do đã được nộp trước đó) -> gọi GET /result
       const isNotInProgress =
         backendCode === "QUIZ_ATTEMPT.NOT_IN_PROGRESS" ||
         backendCode === "QuizAttempt.NotInProgress" ||
@@ -1350,9 +1727,10 @@ function SrsQuizContent() {
 
       if (isNotInProgress) {
         try {
-          const finishedResult: any = await srsApi.getQuizResult(attemptId);
+          const finishedResult = await srsApi.getAttemptResult(attemptId);
           if (finishedResult && (finishedResult.status === "Completed" || finishedResult.score !== undefined)) {
             if (typeof window !== "undefined") {
+              localStorage.removeItem(`srs_attempt_details_${attemptId}`);
               localStorage.removeItem("srs_active_attempt_id");
               sessionStorage.removeItem("srs_active_attempt_id");
               localStorage.removeItem("srs_active_quiz_snapshot");
@@ -1362,47 +1740,10 @@ function SrsQuizContent() {
               window.history.replaceState({}, "", url.toString());
             }
 
-            const rawResults: any[] = finishedResult.answers || finishedResult.results || finishedResult.answerResults || [];
-            const totalQ = finishedResult.totalItems || questions.length;
-            const correctA = finishedResult.correctItems ?? rawResults.filter((u) => u.isCorrect).length;
-            const accRate = Math.round((correctA / (totalQ || 1)) * 100);
-
-            const updatedQuestions = (rawResults.length > 0 ? rawResults : questions).map((r, idx) => {
-              const rId = r.questionId || r.itemId || (r as any).id;
-              const q = questions.find((item) => item.id === rId) || questions[idx];
-              const isCorrect = r.isCorrect ?? (finalAnswers[idx] === q.correctOptionId);
-              return {
-                question: {
-                  ...q,
-                  correctOptionId: r.correctOptionId || q.correctOptionId,
-                  adaptiveFeedback: {
-                    correctTitle: isCorrect ? "Chính xác!" : "Cần củng cố",
-                    correctExplanation: r.feedback || r.explanation || (isCorrect ? "Bạn đã ghi nhớ rất tốt!" : `Đáp án đúng là ${r.correctOptionId || q.correctOptionId}.`),
-                    wrongExplanation: isCorrect ? "" : `Đáp án chính xác là ${r.correctOptionId || q.correctOptionId}.`,
-                    nativeProTip: isCorrect
-                      ? "Tuyệt vời! Bạn đã nắm vững cách dùng của từ này trong ngữ cảnh."
-                      : "Hãy ôn lại ví dụ câu thoại và luyện nghe phát âm để khắc sâu trí nhớ nhé!",
-                    usageExampleJp: q.adaptiveFeedback?.usageExampleJp || (q.kanjiWord ? `「${q.kanjiWord}」` : ""),
-                    usageExampleVi: q.adaptiveFeedback?.usageExampleVi || (q.reading ? `Cách đọc: ${q.reading}` : ""),
-                  },
-                },
-                userSelectedId: r.selectedOptionId || finalAnswers[idx],
-                isCorrect,
-                previousRetention: q.sm2State.retentionScore || 50,
-                newRetention: isCorrect ? 80 : 30,
-                newIntervalDays: isCorrect ? 6 : 1,
-              };
-            });
-
-            setSessionResult({
-              totalQuestions: totalQ,
-              dueReviewedCount: totalQ,
-              correctCount: correctA,
-              accuracyRate: accRate,
-              xpEarned: correctA * 25 + 20,
-              solidifiedCount: correctA,
-              updatedQuestions,
-            });
+            applySubmittedResult(finishedResult, finalAnswers);
+            if (finishedResult.isEvaluated === false) {
+              startAiEvaluationPolling(attemptId, finalAnswers);
+            }
             setIsCompleted(true);
             setSubmitError(null);
             return;
@@ -1434,8 +1775,7 @@ function SrsQuizContent() {
     }
   };
 
-  // 5. Yêu cầu nộp bài: kiểm tra nếu còn sót câu thì chuyển tới câu đó và nhắc nhở (không có nút Thử lại)
-  // Nếu đã chọn đầy đủ 100% câu hỏi ➔ Mở popup xác nhận nộp bài
+  // 5. Yêu cầu nộp bài: chỉ cần trả lời ít nhất 1 câu là mở được popup xác nhận nộp & chấm các câu đã làm
   const handleRequestSubmit = (overrideAnswers?: Record<number, string>) => {
     if (isSubmitting) return;
 
@@ -1446,23 +1786,20 @@ function SrsQuizContent() {
       ...(overrideAnswers || {}),
     };
 
-    // Kiểm tra câu chưa trả lời
-    const unansweredIndex = questions.findIndex(
-      (_, idx) => !finalAnswers[idx] || finalAnswers[idx].trim() === ""
+    const hasAnyAnswer = questions.some(
+      (_, idx) => Boolean(finalAnswers[idx] && finalAnswers[idx].trim() !== "")
     );
-    if (unansweredIndex !== -1) {
-      handleNavigateToQuestion(unansweredIndex);
+    if (!hasAnyAnswer) {
       setSubmitError(
-        `Bạn chưa trả lời Câu ${unansweredIndex + 1}. Vui lòng chọn hoặc nhập đáp án trước khi nộp bài!`
+        "Bạn chưa trả lời câu hỏi nào. Vui lòng chọn hoặc nhập ít nhất 1 đáp án trước khi nộp bài!"
       );
       return;
     }
 
-    // Đã hoàn tất mọi câu hỏi ➔ Mở popup xác nhận
     setShowConfirmSubmitModal(true);
   };
 
-  // 6. Nút Câu tiếp theo / Hoàn thành
+  // 6. Nút Câu tiếp theo / Hoàn thành (lưu tức thì đáp án câu hiện tại trước khi chuyển)
   const handleConfirmAndNext = () => {
     if (!currentQuestion || isSubmitting) return;
 
@@ -1472,8 +1809,22 @@ function SrsQuizContent() {
       return;
     }
 
+    recordCurrentQuestionElapsed(currentIndex);
     const updatedAnswers = { ...answers, [currentIndex]: currentAnswer };
     setAnswers(updatedAnswers);
+
+    if (attemptId && currentQuestion.id) {
+      if (detailDebounceTimersRef.current[currentQuestion.id]) {
+        clearTimeout(detailDebounceTimersRef.current[currentQuestion.id]);
+        delete detailDebounceTimersRef.current[currentQuestion.id];
+      }
+      enqueueSaveQuestionDetail(
+        attemptId,
+        currentQuestion.id,
+        currentAnswer,
+        questionElapsedTimesRef.current[currentIndex] || 1000
+      );
+    }
 
     // Nếu ở câu cuối cùng ➔ Kiểm tra và mở popup xác nhận nộp bài
     if (isLastQuestion) {
@@ -1483,7 +1834,6 @@ function SrsQuizContent() {
 
     // Chuyển sang câu tiếp theo
     if (currentIndex + 1 < questions.length) {
-      recordCurrentQuestionElapsed(currentIndex);
       const nextIndex = currentIndex + 1;
       setCurrentIndex(nextIndex);
       setSelectedOptionId(updatedAnswers[nextIndex] || null);
@@ -1534,10 +1884,10 @@ function SrsQuizContent() {
     showCancelModal,
   ]);
 
-  // 8. Làm lại bài thi qua API chuẩn (POST /api/srs/quiz-attempts/{id}/retry)
-  const handleRestart = async (retryMode: "All" | "MistakesOnly" = "All") => {
-    if (!attemptId) {
-      initQuizAttempt();
+  // 8. Làm lại bài thi qua API chuẩn SRS 2.0 (POST /api/srs/quizzes/{quizId}/retry)
+  const handleRestart = async () => {
+    if (!attemptId && !quizId) {
+      initQuizAttempt(true);
       return;
     }
 
@@ -1545,14 +1895,45 @@ function SrsQuizContent() {
     setQuizLoadError(null);
     setSubmitError(null);
     setShowConfirmSubmitModal(false);
+    isSubmittingRef.current = false;
+    clearPendingDetailTimers();
+    detailIdMapRef.current = {};
+    lastSavedAnswerRef.current = {};
+    if (aiEvalPollTimerRef.current) {
+      clearTimeout(aiEvalPollTimerRef.current);
+      aiEvalPollTimerRef.current = null;
+    }
 
     try {
-      const newAttempt = await srsApi.retryQuizAttempt(attemptId, { retryMode });
-      setAttemptId(newAttempt.attemptId);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("srs_active_attempt_id", newAttempt.attemptId);
+      let targetQuizId = quizId;
+      if (!targetQuizId && attemptId) {
+        try {
+          const prevRes = await srsApi.getAttemptResult(attemptId);
+          targetQuizId = prevRes?.quizId || null;
+        } catch {}
       }
-      const mapped = mapQuizAttemptDtoToQuestions(newAttempt);
+      if (!targetQuizId) {
+        throw new Error("Không tìm thấy quizId để làm lại bài thi.");
+      }
+
+      const newAttempt = await srsApi.retryQuiz(targetQuizId);
+      const retryAttemptId = newAttempt.id;
+
+      activeAttemptIdRef.current = retryAttemptId;
+      clearPendingQuizLaunch();
+      sanitizeSrsQuizUrl(retryAttemptId);
+      setAttemptId(retryAttemptId);
+      if (typeof window !== "undefined") {
+        if (attemptId) {
+          localStorage.removeItem(`srs_attempt_details_${attemptId}`);
+        }
+        localStorage.removeItem("srs_active_quiz_answers");
+        localStorage.setItem("srs_active_attempt_id", retryAttemptId);
+        sessionStorage.setItem("srs_active_attempt_id", retryAttemptId);
+        localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(newAttempt));
+      }
+      const userItemsMap = await loadUserItemsMapForQuiz();
+      const mapped = mapQuizAttemptDtoToQuestions(newAttempt, userItemsMap);
       setQuestions(mapped);
       setCurrentIndex(0);
       setSelectedOptionId(null);
@@ -1560,9 +1941,13 @@ function SrsQuizContent() {
       setIsCompleted(false);
       setSessionResult(null);
 
-      // Đặt lại hạn chót 60 phút cho bài thi làm lại
-      const startTimeMs = newAttempt.startedAt ? new Date(newAttempt.startedAt).getTime() : Date.now();
-      const expireTimeMs = startTimeMs + 60 * 60 * 1000;
+      // Đặt lại hạn chót theo expiresAt hoặc createdAt + 60 phút
+      const startTimeMs = newAttempt.createdAt
+        ? new Date(newAttempt.createdAt).getTime()
+        : Date.now();
+      const expireTimeMs = newAttempt.expiresAt
+        ? new Date(newAttempt.expiresAt).getTime()
+        : startTimeMs + 60 * 60 * 1000;
       expireTimeMsRef.current = expireTimeMs;
       const initialRemaining = Math.max(0, Math.floor((expireTimeMs - Date.now()) / 1000));
       setTimeRemaining(initialRemaining > 0 ? initialRemaining : 3600);
@@ -1572,25 +1957,13 @@ function SrsQuizContent() {
       questionActiveStartRef.current = Date.now();
     } catch (err: any) {
       console.error("Lỗi khi retry bài Quiz:", err);
-      const errCode = err?.response?.data?.errorCode || err?.response?.data?.code;
-      if (
-        errCode === "QUIZ_ATTEMPT.NO_MISTAKES" ||
-        errCode === "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY" ||
-        (typeof err?.response?.data?.message === "string" &&
-          err.response.data.message.toLowerCase().includes("no mistakes"))
-      ) {
-        toast.success("Chúc mừng! Bạn đã trả lời đúng 100%, không có câu sai nào để thi lại!");
-        setIsLoadingQuiz(false);
-        return;
-      }
-      // Fallback nếu không retry được thì tạo bài thi mới
-      initQuizAttempt();
+      initQuizAttempt(true);
     } finally {
       setIsLoadingQuiz(false);
     }
   };
 
-  // 9. Xác nhận hủy bài thi đang làm dở dang (POST /api/srs/quiz-attempts/{id}/cancel - Part 2.2)
+  // 9. Xác nhận hủy / tiếp tục bài thi đang làm dở dang (SRS 2.0: DELETE /api/srs/attempts/{attemptId})
   const handleDismissCancelModal = useCallback(() => {
     setShowCancelModal(false);
     // Nếu tiếp tục làm bài, khôi phục lại dummy state để bắt nút Back tiếp theo
@@ -1608,22 +1981,32 @@ function SrsQuizContent() {
     }
 
     setIsCancelling(true);
+    clearPendingDetailTimers();
     try {
-      // 1. Gọi trực tiếp API hủy bài thi chính thức (POST /api/srs/quiz-attempts/{id}/cancel)
-      await srsApi.cancelQuizAttempt(attemptId);
+      const expireMs = expireTimeMsRef.current;
+      const expiredNow =
+        isExpired || (expireMs !== null && Date.now() >= expireMs);
+      if (expiredNow) {
+        const waitMs =
+          expireMs !== null ? Math.max(0, expireMs + 2000 - Date.now()) : 0;
+        if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+        await srsApi.expireAttempt(attemptId);
+      } else {
+        await srsApi.deleteAttempt(attemptId);
+      }
     } catch (err: any) {
-      console.warn("Backend cancelQuizAttempt warning:", err);
-      try {
-        await fetch("/api/srs/active-quiz", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ attemptId }),
-        });
-      } catch {}
+      console.warn("Backend deleteAttempt warning:", err);
     } finally {
       if (typeof window !== "undefined") {
+        localStorage.removeItem(`srs_attempt_details_${attemptId}`);
         sessionStorage.setItem("srs_quiz_cancelled_at", String(Date.now()));
-        sessionStorage.setItem("srs_quiz_cancelled_words", wordsParam || "");
+        sessionStorage.setItem(
+          "srs_quiz_cancelled_words",
+          (pendingQuizConfigRef.current?.itemIds || []).join(",") || wordsParam || ""
+        );
+        clearPendingQuizLaunch();
+        pendingQuizConfigRef.current = null;
+        activeAttemptIdRef.current = null;
         sessionStorage.removeItem("srs_quiz_session_started");
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
@@ -1664,10 +2047,11 @@ function SrsQuizContent() {
     }
   };
 
-  // 10. Giải phóng bài thi bị kẹt dở dang 409 (Part 2.3)
+  // 10. Giải phóng bài thi bị kẹt dở dang 409 (SRS 2.0: DELETE /api/srs/attempts/{attemptId})
   const handleCancelStuckAttempt = async () => {
     setIsCancellingStuck(true);
     const toastId = toast.loading("Đang giải phóng bài thi dở dang...");
+    clearPendingDetailTimers();
     try {
       const idToCancel =
         stuckAttemptId ||
@@ -1677,21 +2061,27 @@ function SrsQuizContent() {
           : null);
 
       if (idToCancel) {
-        try {
-          await srsApi.cancelQuizAttempt(idToCancel);
-        } catch (apiErr) {
-          console.warn("Backend cancel API trả về lỗi:", apiErr);
+        const remote = await srsApi.getAttemptById(idToCancel).catch(() => null);
+        const remoteExpire = remote?.expiresAt
+          ? new Date(remote.expiresAt).getTime()
+          : Infinity;
+        if (
+          remote?.status === "InProgress" &&
+          !Number.isNaN(remoteExpire) &&
+          remoteExpire <= Date.now()
+        ) {
+          const waitMs = Math.max(0, remoteExpire + 2000 - Date.now());
+          if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+          await srsApi.expireAttempt(idToCancel);
+        } else if (!remote || remote.status === "InProgress") {
+          await srsApi.deleteAttempt(idToCancel);
         }
       }
 
-      // Luôn gọi API route nội bộ để đảm bảo giải phóng triệt để khóa trên DB
-      await fetch("/api/srs/active-quiz", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ attemptId: idToCancel }),
-      });
-
       if (typeof window !== "undefined") {
+        if (idToCancel) {
+          localStorage.removeItem(`srs_attempt_details_${idToCancel}`);
+        }
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
         localStorage.removeItem("srs_active_quiz_snapshot");
@@ -1717,8 +2107,13 @@ function SrsQuizContent() {
     setIsExpired(false);
     setQuizLoadError(null);
     const toastId = toast.loading("Đang khởi tạo đề thi mới...");
+    clearPendingDetailTimers();
     try {
+      const targetId = stuckAttemptId || activeAttemptIdRef.current;
       if (typeof window !== "undefined") {
+        if (targetId) {
+          localStorage.removeItem(`srs_attempt_details_${targetId}`);
+        }
         localStorage.removeItem("srs_active_attempt_id");
         sessionStorage.removeItem("srs_active_attempt_id");
         localStorage.removeItem("srs_active_quiz_snapshot");
@@ -1728,19 +2123,31 @@ function SrsQuizContent() {
         window.history.replaceState({}, "", url.toString());
       }
 
-      if (stuckAttemptId) {
+      if (targetId) {
         try {
-          await srsApi.cancelQuizAttempt(stuckAttemptId);
+          const expireMs = expireTimeMsRef.current;
+          const isLocallyExpired =
+            isExpired || (expireMs !== null && Date.now() >= expireMs);
+          if (isLocallyExpired) {
+            const waitMs =
+              expireMs !== null ? Math.max(0, expireMs + 2000 - Date.now()) : 0;
+            if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+            await srsApi.expireAttempt(targetId);
+          } else {
+            const remote = await srsApi.getAttemptById(targetId).catch(() => null);
+            const remoteExpire = remote?.expiresAt
+              ? new Date(remote.expiresAt).getTime()
+              : Infinity;
+            if (remote?.status === "InProgress" && !Number.isNaN(remoteExpire) && remoteExpire <= Date.now()) {
+              const waitMs = Math.max(0, remoteExpire + 2000 - Date.now());
+              if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+              await srsApi.expireAttempt(targetId);
+            } else if (!remote || remote.status === "InProgress") {
+              await srsApi.deleteAttempt(targetId);
+            }
+          }
         } catch {}
       }
-
-      try {
-        await fetch("/api/srs/active-quiz", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ attemptId: stuckAttemptId || null }),
-        });
-      } catch {}
 
       toast.success("Đang bốc câu hỏi mới...", { id: toastId });
       await initQuizAttempt(true);
@@ -1748,7 +2155,7 @@ function SrsQuizContent() {
       console.error("Lỗi khi tạo bài thi mới:", err);
       toast.error("Không thể tạo bài thi mới. Vui lòng thử lại!", { id: toastId });
     }
-  }, [initQuizAttempt, stuckAttemptId]);
+  }, [clearPendingDetailTimers, initQuizAttempt, isExpired, stuckAttemptId]);
 
   const progressPercent =
     questions.length > 0
@@ -2062,8 +2469,7 @@ function SrsQuizContent() {
           totalQuestions={questions.length}
           title={titleParam || undefined}
           statusKey={statusParam || undefined}
-          wordsParam={wordsParam || undefined}
-          mode={modeParam}
+          mode={activeMode}
           feedback={feedbackParam}
           remainingSeconds={timeRemaining}
           onRequestCancel={!isExpired ? () => setShowCancelModal(true) : undefined}
@@ -2262,8 +2668,8 @@ function SrsQuizContent() {
                   )}
                 </button>
 
-                {/* Nút nộp bài sớm nếu đã trả lời xong toàn bộ câu hỏi */}
-                {isAllAnswered && !isLastQuestion && (
+                {/* Nút nộp bài ngay khi đã làm ít nhất 1 câu (hỗ trợ nộp sớm không bắt buộc làm hết) */}
+                {answeredCount > 0 && !(isLastQuestion && Boolean(currentAnswer)) && (
                   <button
                     type="button"
                     onClick={() => handleRequestSubmit()}
@@ -2271,7 +2677,11 @@ function SrsQuizContent() {
                     className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-[#5B8267]/40 text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/5 hover:bg-[#5B8267]/10 font-bold text-xs transition-colors cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Đã trả lời đủ các câu • Nộp bài ngay</span>
+                    <span>
+                      {isAllAnswered
+                        ? `Đã trả lời đủ ${questions.length}/${questions.length} câu • Nộp bài ngay`
+                        : `Nộp bài ngay (${answeredCount}/${questions.length} câu đã làm)`}
+                    </span>
                   </button>
                 )}
 
@@ -2339,7 +2749,12 @@ function SrsQuizContent() {
       ) : (
         /* 3. Quiz Summary with Score, Ranking & AI Feedback */
         sessionResult && (
-          <QuizSummary result={sessionResult} onRestart={() => handleRestart("All")} onRetryMistakes={() => handleRestart("MistakesOnly")} />
+          <QuizSummary
+            result={sessionResult}
+            onRestart={handleRestart}
+            onRefreshEvaluation={handleManualRefreshEvaluation}
+            isRefreshingAi={isRefreshingAi}
+          />
         )
       )}
 
@@ -2371,14 +2786,29 @@ function SrsQuizContent() {
 
             <div className="space-y-1.5">
               <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                Hoàn tất bài kiểm tra!
+                {answeredCount < questions.length
+                  ? "Xác nhận nộp bài sớm?"
+                  : "Hoàn tất bài kiểm tra!"}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                Tuyệt vời! Bạn đã trả lời đủ{" "}
-                <strong className="text-[#5B8267] font-bold">
-                  {questions.length}/{questions.length}
-                </strong>{" "}
-                câu hỏi. Bạn có muốn nộp bài để xem ngay kết quả không?
+                {answeredCount < questions.length ? (
+                  <>
+                    Bạn đã làm{" "}
+                    <strong className="text-[#5B8267] font-bold">
+                      {answeredCount}/{questions.length}
+                    </strong>{" "}
+                    câu hỏi. Hệ thống sẽ chỉ chấm điểm và tính kết quả trên{" "}
+                    <strong>{answeredCount} câu đã làm</strong>. Bạn có muốn nộp luôn không?
+                  </>
+                ) : (
+                  <>
+                    Tuyệt vời! Bạn đã trả lời đủ{" "}
+                    <strong className="text-[#5B8267] font-bold">
+                      {questions.length}/{questions.length}
+                    </strong>{" "}
+                    câu hỏi. Bạn có muốn nộp bài để xem ngay kết quả không?
+                  </>
+                )}
               </p>
             </div>
 
@@ -2476,20 +2906,12 @@ function SrsQuizContent() {
               <p>• Giải phóng phiên bài thi (60 phút) để bạn có thể tạo bài thi mới bất cứ lúc nào.</p>
             </div>
 
-            <div className="flex items-center justify-center gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={isCancelling}
-                onClick={() => handleDismissCancelModal()}
-                className="w-1/2 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer disabled:opacity-50"
-              >
-                Tiếp tục làm bài
-              </button>
+            <div className="flex items-center justify-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={handleConfirmCancelAttempt}
                 disabled={isCancelling}
-                className="w-1/2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isCancelling ? (
                   <>
@@ -2497,8 +2919,16 @@ function SrsQuizContent() {
                     <span>Đang hủy...</span>
                   </>
                 ) : (
-                  <span>Hủy bài & Thoát</span>
+                  <span>Hủy bài thi</span>
                 )}
+              </button>
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => handleDismissCancelModal()}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer disabled:opacity-50"
+              >
+                Tiếp tục làm bài
               </button>
             </div>
           </div>
