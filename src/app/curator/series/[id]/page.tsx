@@ -395,39 +395,21 @@ export default function CuratorSeriesDetailPage() {
     );
   }, [videos, searchVideoQuery]);
 
-  // Episodes carousel scrolling logic
-  const episodesCarouselRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
+  // Phân trang video (tối đa 8 video / trang)
+  const VIDEOS_PER_PAGE = 8;
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const checkCarouselScroll = useCallback(() => {
-    const el = episodesCarouselRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 10);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 10);
-  }, []);
-
-  const handleScrollEpisodes = (direction: "left" | "right") => {
-    const el = episodesCarouselRef.current;
-    if (!el) return;
-    const scrollAmount = Math.max(el.clientWidth * 0.75, 340);
-    el.scrollBy({
-      left: direction === "left" ? -scrollAmount : scrollAmount,
-      behavior: "smooth",
-    });
-  };
-
+  // Khi thay đổi từ khóa tìm kiếm -> quay về trang 1
   useEffect(() => {
-    const el = episodesCarouselRef.current;
-    if (!el) return;
-    checkCarouselScroll();
-    el.addEventListener("scroll", checkCarouselScroll, { passive: true });
-    window.addEventListener("resize", checkCarouselScroll);
-    return () => {
-      el.removeEventListener("scroll", checkCarouselScroll);
-      window.removeEventListener("resize", checkCarouselScroll);
-    };
-  }, [checkCarouselScroll, filteredVideos]);
+    setCurrentPage(1);
+  }, [searchVideoQuery]);
+
+  const totalPages = Math.ceil(filteredVideos.length / VIDEOS_PER_PAGE) || 1;
+  const validCurrentPage = Math.min(Math.max(currentPage, 1), totalPages);
+  const startIndex = (validCurrentPage - 1) * VIDEOS_PER_PAGE;
+  const paginatedVideos = useMemo(() => {
+    return filteredVideos.slice(startIndex, startIndex + VIDEOS_PER_PAGE);
+  }, [filteredVideos, startIndex]);
 
   if (isLoading) {
     return (
@@ -514,27 +496,31 @@ export default function CuratorSeriesDetailPage() {
         </div>
       )}
 
-      {/* ── 1. Breadcrumbs & Top Back Button ── */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2">
+      {/* ── 1. Breadcrumbs ── */}
+      <div className="flex items-center justify-between gap-4 flex-wrap pb-2 border-b border-slate-200 dark:border-slate-800">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-1"
+        >
+          <Link
+            href="/curator"
+            className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Curator</span>
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
             href="/curator/series"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>Danh sách Series</span>
+            Chuỗi bài học
           </Link>
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block" />
-          <div className="text-xs text-slate-400 hidden sm:flex items-center gap-1.5">
-            <span>Curator</span>
-            <ChevronRight className="w-3 h-3" />
-            <span>Chuỗi bài học</span>
-            <ChevronRight className="w-3 h-3" />
-            <span className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[200px]">
-              {series.name}
-            </span>
-          </div>
-        </div>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px] sm:max-w-none shrink-0">
+            {series.name}
+          </span>
+        </nav>
 
         <div className="flex items-center gap-2">
           <button
@@ -598,23 +584,8 @@ export default function CuratorSeriesDetailPage() {
         <div className="relative z-10 p-6 sm:p-8 md:p-10 max-w-3xl space-y-3">
           {/* Badges */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className={cn(
-                "px-2.5 py-0.5 rounded-full text-xs font-bold backdrop-blur-md shadow-xs",
-                series.isActive
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                  : "bg-slate-800/80 text-slate-300 border border-slate-700/80"
-              )}
-            >
-              {series.isActive ? "● Đang hoạt động" : "Tạm ẩn"}
-            </span>
-
             <span className="px-2.5 py-0.5 rounded-full text-xs font-medium text-slate-300 bg-black/40 backdrop-blur-md border border-white/10">
               {videos.length} video
-            </span>
-
-            <span className="font-mono text-xs text-slate-400 bg-black/40 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/10">
-              slug: {series.slug}
             </span>
           </div>
 
@@ -639,17 +610,12 @@ export default function CuratorSeriesDetailPage() {
 
       {/* ── 3. Danh sách Video trong chuỗi bài học (Netflix Episodes Carousel) ── */}
       <div className="space-y-5 pt-4">
-        {/* Header: "Episodes" title with Season pill + Search and Add button */}
+        {/* Header: Danh sách video bài học + Search and Add button */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Episodes
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Danh sách video bài học
             </h2>
-
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 text-xs font-semibold text-slate-700 dark:text-zinc-200 shadow-xs cursor-default">
-              <span>Season 1</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-400" />
-            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -700,37 +666,11 @@ export default function CuratorSeriesDetailPage() {
             )}
           </div>
         ) : (
-          <div className="relative group/carousel -mx-2 sm:-mx-4 px-2 sm:px-4">
-            {/* Left chevron navigation arrow */}
-            {canScrollLeft && (
-              <button
-                type="button"
-                onClick={() => handleScrollEpisodes("left")}
-                className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 sm:w-10 h-16 sm:h-20 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center rounded-r-xl backdrop-blur-md border border-white/10 shadow-2xl transition-all cursor-pointer hover:scale-105"
-                title="Tập trước"
-              >
-                <ChevronLeft className="w-5 h-5 text-white" />
-              </button>
-            )}
-
-            {/* Right chevron navigation arrow */}
-            {canScrollRight && (
-              <button
-                type="button"
-                onClick={() => handleScrollEpisodes("right")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 sm:w-10 h-16 sm:h-20 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center rounded-l-xl backdrop-blur-md border border-white/10 shadow-2xl transition-all cursor-pointer hover:scale-105"
-                title="Tập kế tiếp"
-              >
-                <ChevronRight className="w-5 h-5 text-white" />
-              </button>
-            )}
-
-            {/* Carousel track */}
-            <div
-              ref={episodesCarouselRef}
-              className="flex gap-4 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 no-scrollbar snap-x snap-mandatory"
-            >
-              {filteredVideos.map((video, idx) => {
+          <div className="space-y-6">
+            {/* Grid hiển thị tối đa 8 video bài học */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+              {paginatedVideos.map((video, idx) => {
+                const globalIdx = startIndex + idx;
                 const thumbnailAsset = video.mediaAssets?.find((m) =>
                   m.mediaType?.toLowerCase().includes("thumbnail")
                 )?.storageKey;
@@ -747,8 +687,8 @@ export default function CuratorSeriesDetailPage() {
                   <div
                     key={video.id}
                     onClick={() => router.push(`/curator/videos/${video.id}`)}
-                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all cursor-pointer group"
-                    title={`Bấm để vào chi tiết kiểm định tập ${idx + 1}`}
+                    className="w-full rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all cursor-pointer group"
+                    title={`Bấm để vào chi tiết kiểm định tập ${globalIdx + 1}`}
                   >
                     <div className="space-y-3">
                       {/* Video Thumbnail with duration badge */}
@@ -771,7 +711,7 @@ export default function CuratorSeriesDetailPage() {
                       {/* Episode Title & Description */}
                       <div className="space-y-1">
                         <h4 className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
-                          {idx + 1}. {video.title}
+                          {globalIdx + 1}. {video.title}
                         </h4>
                         <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-3 leading-relaxed">
                           {video.description || "Chưa có mô tả cho tập phim này."}
@@ -782,7 +722,7 @@ export default function CuratorSeriesDetailPage() {
                     {/* Curator Footer actions: Icon thùng rác gỡ khỏi series */}
                     <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/90 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-slate-400 dark:text-zinc-500">
-                        Tập {idx + 1}
+                        Tập {globalIdx + 1}
                       </span>
 
                       <button
@@ -807,6 +747,63 @@ export default function CuratorSeriesDetailPage() {
                 );
               })}
             </div>
+
+            {/* Phân trang khi có nhiều hơn 1 trang */}
+            {totalPages > 1 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-zinc-800/80 text-xs text-slate-500 dark:text-zinc-400">
+                <div>
+                  Hiển thị{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {startIndex + 1} - {Math.min(startIndex + VIDEOS_PER_PAGE, filteredVideos.length)}
+                  </strong>{" "}
+                  /{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {filteredVideos.length}
+                  </strong>{" "}
+                  video bài học
+                </div>
+
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={validCurrentPage <= 1}
+                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-[#18181b] hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1 transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Trang trước</span>
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                      <button
+                        key={page}
+                        type="button"
+                        onClick={() => setCurrentPage(page)}
+                        className={cn(
+                          "w-8 h-8 rounded-lg font-bold text-xs transition-colors cursor-pointer",
+                          page === validCurrentPage
+                            ? "bg-[#5B8267] text-white shadow-xs"
+                            : "bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-800"
+                        )}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={validCurrentPage >= totalPages}
+                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-[#18181b] hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1 transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <span className="hidden sm:inline">Trang sau</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

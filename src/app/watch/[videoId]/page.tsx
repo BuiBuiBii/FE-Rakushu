@@ -4,13 +4,13 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
   Home,
   ChevronRight,
   Film,
   Tag,
   Layers,
   CheckCircle2,
+  User,
 } from "lucide-react";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer, formatTime } from "@/components/watch/video-player";
@@ -618,8 +618,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] dark:bg-[#0b131b] text-[#0f172a] dark:text-slate-100 select-none">
         <div className="w-full max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1840px] mx-auto flex flex-col h-full min-h-0">
           {/* Top Row Skeleton (Breadcrumb) */}
-          <div className="flex items-center gap-2.5 mb-2.5 py-1 flex-shrink-0 animate-pulse">
-            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800" />
+          <div className="flex items-center gap-2.5 mb-2.5 pb-2 border-b border-slate-200 dark:border-slate-800 flex-shrink-0 animate-pulse">
             <div className="h-4 w-72 sm:w-96 bg-slate-200 dark:bg-slate-800 rounded-lg" />
           </div>
 
@@ -678,54 +677,59 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             : "max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1840px]"
         )}
       >
-        {/* 1. Top Row: Breadcrumb Navigation */}
-        <div className="flex items-center justify-between gap-3 mb-2.5 py-1 flex-shrink-0 z-10">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
+        {/* 1. Top Row: Breadcrumb Navigation (Thiết kế đồng bộ chuẩn Curator) */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-2 mb-2.5 border-b border-slate-200 dark:border-slate-800 flex-shrink-0 z-10">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-1"
+          >
             <Link
               href="/video_library"
-              className="flex items-center justify-center w-8 h-8 rounded-full bg-white dark:bg-[#151f28] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors shrink-0 border border-slate-200/80 dark:border-slate-800 shadow-2xs"
-              title="Quay lại Kho video"
+              className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <Home className="w-3.5 h-3.5 shrink-0" />
+              <span>Kho video</span>
             </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
 
-            <nav
-              aria-label="Breadcrumb"
-              className="flex items-center gap-1.5 sm:gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-0.5"
+            <Link
+              href="/video_library"
+              className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
             >
-              <Link
-                href="/video_library"
-                className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
-              >
-                <Home className="w-3.5 h-3.5 shrink-0" />
-                <span>Kho video</span>
-              </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              {isCurated ? "Video Tuyển chọn" : "Video của tôi"}
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
 
-              {seriesName ? (
-                <>
-                  <Link
-                    href="/my-series"
-                    className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
-                  >
-                    {seriesName}
-                  </Link>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                </>
-              ) : realVideo?.contentCategory?.name ? (
-                <>
-                  <span className="text-slate-600 dark:text-slate-300 shrink-0 font-medium">
-                    {realVideo.contentCategory.name}
-                  </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                </>
-              ) : null}
+            {seriesName && (
+              <>
+                <Link
+                  href="/video_library"
+                  className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+                  title={`Chuỗi bài học: ${seriesName}`}
+                >
+                  {seriesName}
+                </Link>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </>
+            )}
 
-              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px] sm:max-w-md shrink-0">
-                {video.title}
+            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px] sm:max-w-md shrink-0">
+              {video.title}
+            </span>
+
+            {/* Badge trạng thái chuẩn Curator dạng capsule đặt ngay trên cùng hàng breadcrumb */}
+            {isCurated ? (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-1 shrink-0 ml-1.5">
+                <CheckCircle2 className="w-3 h-3 text-[#5B8267]" />
+                <span>Tuyển chọn</span>
               </span>
-            </nav>
-          </div>
+            ) : (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center gap-1 shrink-0 ml-1.5">
+                <User className="w-3 h-3" />
+                <span>Video của tôi</span>
+              </span>
+            )}
+          </nav>
         </div>
 
         {/* 2. Split Layout: Video Player & Subtitles vs Contextual Learning Panel */}
