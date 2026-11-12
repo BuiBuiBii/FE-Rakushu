@@ -48,6 +48,7 @@ export default function ProfilePage() {
   // Trạng thái nạp dữ liệu thật & lưu thay đổi
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [selectedAvatarFile, setSelectedAvatarFile] = useState<File | null>(null);
 
   // Trạng thái chỉnh sửa trực tiếp trên trang (mặc định: tĩnh hoàn toàn)
   const [isEditing, setIsEditing] = useState(false);
@@ -164,6 +165,7 @@ export default function ProfilePage() {
 
   // Bắt đầu chỉnh sửa trực tiếp tại trang
   const handleStartEdit = () => {
+    setSelectedAvatarFile(null);
     setDraftProfile({ ...profile });
     setDraftPassword("");
     setDraftConfirmPassword("");
@@ -173,6 +175,7 @@ export default function ProfilePage() {
 
   // Hủy bỏ thay đổi và quay lại trạng thái tĩnh
   const handleCancelEdit = () => {
+    setSelectedAvatarFile(null);
     setDraftProfile({ ...profile });
     setDraftPassword("");
     setDraftConfirmPassword("");
@@ -189,13 +192,35 @@ export default function ProfilePage() {
 
     setIsSaving(true);
     try {
-      const storedAvatarKey =
-        typeof window !== "undefined" ? localStorage.getItem("rakushu_avatar_key") : null;
+      let avatarToSave = draftProfile.avatar;
 
-      // Cập nhật thông tin hồ sơ lên Backend qua API PUT /api/profile (Bước 4)
+      // BƯỚC 1: Nếu người dùng đã chọn file ảnh mới -> Chỉ lúc này mới chạy presign-url & upload S3!
+      if (selectedAvatarFile) {
+        triggerToast("⏳ Đang xin URL tạm thời và tải ảnh lên Amazon S3...");
+        try {
+          const { key } = await storageApi.uploadFile(selectedAvatarFile);
+          avatarToSave = key;
+          if (typeof window !== "undefined") {
+            localStorage.setItem("rakushu_avatar_key", key);
+          }
+        } catch (uploadErr) {
+          console.error("Lỗi khi upload ảnh qua presigned-url:", uploadErr);
+          triggerToast("⚠️ Không thể tải ảnh lên máy chủ lưu trữ (S3). Vui lòng thử lại!");
+          setIsSaving(false);
+          return;
+        }
+      } else {
+        // Nếu chọn ảnh mẫu (như Doraemon), xóa key S3 cũ để tránh ghi đè
+        if (typeof window !== "undefined" && !draftProfile.avatar.startsWith("http") && !draftProfile.avatar.includes("amazonaws.com")) {
+          localStorage.removeItem("rakushu_avatar_key");
+        }
+      }
+
+      // BƯỚC 2: Cập nhật thông tin hồ sơ lên Backend qua API PUT /api/profile
+      triggerToast("⏳ Đang cập nhật thông tin hồ sơ...");
       const payload: Partial<CreateProfileRequest> = {
         levelCode: draftProfile.currentLevel,
-        avatarKey: storedAvatarKey || draftProfile.avatar,
+        avatarKey: avatarToSave,
         interests: (draftProfile.interests || []).map((code, index) => ({
           categoryCode: code,
           priority: index + 1,
@@ -206,25 +231,36 @@ export default function ProfilePage() {
 
       await profileApi.updateProfile(payload);
 
-      // Đồng bộ ảnh đại diện thực tế từ server
+      // BƯỚC 3: Đồng bộ ảnh đại diện thực tế từ server
+      let currentActiveAvatar = draftProfile.avatar;
       try {
         const freshProfile = await profileApi.getProfile<LearnerProfileResponse>();
-        if (freshProfile?.profile?.avatar) {
-          setProfile({ ...draftProfile, avatar: freshProfile.profile.avatar });
-          setDraftProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
-          if (typeof window !== "undefined") {
-            localStorage.setItem("rakushu_custom_avatar", freshProfile.profile.avatar);
-          }
-        } else {
-          setProfile({ ...draftProfile });
+        if (freshProfile?.profile?.avatar && selectedAvatarFile) {
+          currentActiveAvatar = freshProfile.profile.avatar;
         }
-      } catch {
-        setProfile({ ...draftProfile });
-      }
+      } catch {}
 
+      setProfile((prev) => ({ ...prev, ...draftProfile, avatar: currentActiveAvatar }));
+      setDraftProfile((prev) => ({ ...prev, avatar: currentActiveAvatar }));
+
+      setSelectedAvatarFile(null);
       setIsEditing(false);
+
       if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("rakushu_profile_updated"));
+        localStorage.setItem("rakushu_custom_avatar", currentActiveAvatar);
+        try {
+          const cached = localStorage.getItem("rakushu_user_profile");
+          const parsed = cached ? JSON.parse(cached) : {};
+          parsed.avatarUrl = currentActiveAvatar;
+          parsed.name = draftProfile.name || parsed.name;
+          localStorage.setItem("rakushu_user_profile", JSON.stringify(parsed));
+        } catch {}
+
+        window.dispatchEvent(
+          new CustomEvent("rakushu_profile_updated", {
+            detail: { avatarUrl: currentActiveAvatar, name: draftProfile.name },
+          })
+        );
       }
       triggerToast("🎉 Hồ sơ học viên và ảnh đại diện đã được cập nhật thành công!");
     } catch (err: unknown) {
@@ -236,9 +272,11 @@ export default function ProfilePage() {
     }
   };
 
-  // Xử lý khi người dùng chọn file ảnh từ máy tính (qua ProfileHeader) - Quy trình 4 bước Presigned URL
-  const handleAvatarFileSelect = async (file: File) => {
-    // Bước 1: Trích xuất thông tin từ file người dùng chọn trên trình duyệt (file.name, file.type)
+  // Xử lý khi người dùng chọn file ảnh từ máy tính (qua ProfileHeader)
+  // CHỈ lưu file vào state và hiển thị preview cục bộ,
+  // TUYỆT ĐỐI CHƯA gọi presign-url hay upload S3 tại đây!
+  // Chỉ khi người dùng bấm "Lưu thay đổi", hệ thống mới chạy presign-url để upload!
+  const handleAvatarFileSelect = (file: File) => {
     if (!file.type.startsWith("image/")) {
       triggerToast("Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, JPEG, WebP)!");
       return;
@@ -248,69 +286,14 @@ export default function ProfilePage() {
       return;
     }
 
+    setSelectedAvatarFile(file);
     const previewUrl = URL.createObjectURL(file);
     setDraftProfile((prev) => ({
       ...prev,
       avatar: previewUrl,
     }));
-    setProfile((prev) => ({
-      ...prev,
-      avatar: previewUrl,
-    }));
 
-    triggerToast("⏳ Bước 2 & 3: Đang xin URL tạm thời và đẩy ảnh trực tiếp lên Amazon S3...");
-
-    try {
-      // Bước 2: Gọi POST /api/presigned-url để lấy presignUrl và key
-      // Bước 3: Đẩy trực tiếp file gốc lên S3 bằng PUT với duy nhất Content-Type (không Authorization)
-      const { key } = await storageApi.uploadFile(file);
-
-      triggerToast("⏳ Bước 4: Đang cập nhật hồ sơ lưu Key đại diện...");
-
-      // Bước 4: Gọi API PUT /api/profile lưu avatarKey vào hệ thống Rakushu
-      const payload: Partial<CreateProfileRequest> = {
-        levelCode: draftProfile.currentLevel || profile.currentLevel,
-        avatarKey: key,
-        interests: (draftProfile.interests || profile.interests || []).map((code, index) => ({
-          categoryCode: code,
-          priority: index + 1,
-        })),
-        dailyLearningMinutes: draftProfile.dailyLearningMinutes || profile.dailyLearningMinutes || 20,
-        sessionDurationMinutes: draftProfile.sessionDurationMinutes || profile.sessionDurationMinutes || 10,
-      };
-
-      await profileApi.updateProfile(payload);
-
-      // Lấy dữ liệu hồ sơ mới nhất từ máy chủ để lấy URL avatar chính thức và bền vững từ S3/backend
-      try {
-        const freshProfile = await profileApi.getProfile<LearnerProfileResponse>();
-        if (freshProfile?.profile?.avatar) {
-          setProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
-          setDraftProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
-          if (typeof window !== "undefined") {
-            localStorage.setItem("rakushu_custom_avatar", freshProfile.profile.avatar);
-          }
-        }
-      } catch {
-        // Fallback giữ nguyên preview tạm nếu getProfile có độ trễ
-      }
-
-      if (typeof window !== "undefined") {
-        // Đảm bảo không lưu blob: URL vào localStorage tránh lỗi ERR_FILE_NOT_FOUND khi reload
-        const currentStored = localStorage.getItem("rakushu_custom_avatar");
-        if (currentStored && currentStored.startsWith("blob:")) {
-          localStorage.removeItem("rakushu_custom_avatar");
-        }
-        localStorage.setItem("rakushu_avatar_key", key);
-        window.dispatchEvent(new Event("rakushu_profile_updated"));
-      }
-
-      triggerToast("🎉 Đã hoàn tất 4 bước: Tải ảnh lên S3 và cập nhật ảnh đại diện thành công!");
-    } catch (err: unknown) {
-      console.error("Lỗi cập nhật ảnh đại diện qua Presigned URL:", err);
-      const errorMsg = getApiErrorMessage(err, "Không thể cập nhật ảnh đại diện. Vui lòng thử lại!");
-      triggerToast(`⚠️ ${errorMsg}`);
-    }
+    triggerToast("Đã chọn ảnh đại diện. Nhấn 'Lưu thay đổi' để hoàn tất cập nhật!");
   };
 
   // Xử lý lưu từ Modal Chỉnh sửa hồ sơ (EditProfileModal)
@@ -346,29 +329,33 @@ export default function ProfilePage() {
       await profileApi.updateProfile(payload);
 
       // Đồng bộ ảnh đại diện thực tế từ server
+      let currentActiveAvatar = updated.avatar || profile.avatar;
       try {
         const freshProfile = await profileApi.getProfile<LearnerProfileResponse>();
-        if (freshProfile?.profile?.avatar) {
-          setProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
-          setDraftProfile((prev) => ({ ...prev, avatar: freshProfile.profile!.avatar! }));
-          if (typeof window !== "undefined") {
-            localStorage.setItem("rakushu_custom_avatar", freshProfile.profile.avatar);
-          }
-        } else if (
-          updated.avatar &&
-          !updated.avatar.startsWith("blob:") &&
-          !updated.avatar.startsWith("data:")
-        ) {
-          if (typeof window !== "undefined") {
-            localStorage.setItem("rakushu_custom_avatar", updated.avatar);
-          }
+        if (freshProfile?.profile?.avatar && updated.avatarFile) {
+          currentActiveAvatar = freshProfile.profile.avatar;
+          setProfile((prev) => ({ ...prev, avatar: currentActiveAvatar }));
+          setDraftProfile((prev) => ({ ...prev, avatar: currentActiveAvatar }));
         }
       } catch {
         // ignore
       }
 
       if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("rakushu_profile_updated"));
+        localStorage.setItem("rakushu_custom_avatar", currentActiveAvatar);
+        try {
+          const cached = localStorage.getItem("rakushu_user_profile");
+          const parsed = cached ? JSON.parse(cached) : {};
+          parsed.avatarUrl = currentActiveAvatar;
+          parsed.name = updated.name || parsed.name;
+          localStorage.setItem("rakushu_user_profile", JSON.stringify(parsed));
+        } catch {}
+
+        window.dispatchEvent(
+          new CustomEvent("rakushu_profile_updated", {
+            detail: { avatarUrl: currentActiveAvatar, name: updated.name },
+          })
+        );
       }
 
       triggerToast("🎉 Đã lưu thông tin hồ sơ và ảnh đại diện thành công!");
@@ -448,35 +435,14 @@ export default function ProfilePage() {
 
   return (
     <div className="w-full space-y-7 pb-12">
-      {/* 1. Profile Header Banner: hiển thị tĩnh ban đầu, sửa trực tiếp khi ấn Chỉnh sửa */}
-      <ProfileHeader
-        isLoading={isLoading}
-        profile={profile}
-        activeSubscription={activeSubscription}
-        isEditing={isEditing}
-        draftName={draftProfile.name}
-        draftBio={draftProfile.bio}
-        draftAvatar={draftProfile.avatar}
-        selectedInterests={isEditing ? draftProfile.interests : profile.interests}
-        onDraftNameChange={handleDraftNameChange}
-        onDraftBioChange={handleDraftBioChange}
-        onAvatarChange={handleCycleAvatar}
-        onAvatarFileSelect={handleAvatarFileSelect}
-        onStartEdit={handleStartEdit}
-        onSaveEdit={handleSaveEdit}
-        onCancelEdit={handleCancelEdit}
-        onOpenEditModal={() => setIsEditModalOpen(true)}
-        onSelectSubscriptionTab={() => setActiveTab("subscription")}
-      />
-
-      {/* 2. Profile Navigation Tabs: Profile | Subscription | Privacy */}
+      {/* 1. Profile Navigation Tabs: Profile | Subscription | Privacy */}
       <ProfileNavTabs
         isLoading={isLoading}
         activeTab={activeTab}
         onTabChange={setActiveTab}
       />
 
-      {/* 3. Tab Contents */}
+      {/* 2. Tab Contents */}
       {activeTab === "profile" && (
         <div className="space-y-6">
           {/* Mục 1: Trình độ hiện tại JLPT (N5 → N1) */}
@@ -525,16 +491,40 @@ export default function ProfilePage() {
       )}
 
       {activeTab === "privacy" && (
-        <ProfilePrivacyTab
-          profile={profile}
-          isEditing={isEditing}
-          currentPassword={currentPassword}
-          draftPassword={draftPassword}
-          draftConfirmPassword={draftConfirmPassword}
-          onDraftPasswordChange={setDraftPassword}
-          onDraftConfirmPasswordChange={setDraftConfirmPassword}
-          onToast={triggerToast}
-        />
+        <div className="space-y-6">
+          {/* Profile Header Banner: Chỉ hiển thị ở tab Privacy */}
+          <ProfileHeader
+            isLoading={isLoading}
+            isSaving={isSaving}
+            profile={profile}
+            activeSubscription={activeSubscription}
+            isEditing={isEditing}
+            draftName={draftProfile.name}
+            draftBio={draftProfile.bio}
+            draftAvatar={draftProfile.avatar}
+            selectedInterests={isEditing ? draftProfile.interests : profile.interests}
+            onDraftNameChange={handleDraftNameChange}
+            onDraftBioChange={handleDraftBioChange}
+            onAvatarChange={handleCycleAvatar}
+            onAvatarFileSelect={handleAvatarFileSelect}
+            onStartEdit={handleStartEdit}
+            onSaveEdit={handleSaveEdit}
+            onCancelEdit={handleCancelEdit}
+            onOpenEditModal={() => setIsEditModalOpen(true)}
+            onSelectSubscriptionTab={() => setActiveTab("subscription")}
+          />
+
+          <ProfilePrivacyTab
+            profile={profile}
+            isEditing={isEditing}
+            currentPassword={currentPassword}
+            draftPassword={draftPassword}
+            draftConfirmPassword={draftConfirmPassword}
+            onDraftPasswordChange={setDraftPassword}
+            onDraftConfirmPasswordChange={setDraftConfirmPassword}
+            onToast={triggerToast}
+          />
+        </div>
       )}
 
       {/* Transient Toast Notification */}
