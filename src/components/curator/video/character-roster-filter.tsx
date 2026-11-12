@@ -130,6 +130,19 @@ export function CharacterRosterFilter({
             )}
           </button>
 
+          {/* Nút mở Modal Quản lý & Phân vai nhân vật (Transcript Speakers) */}
+          {onOpenCharManagementModal && (
+            <button
+              type="button"
+              onClick={onOpenCharManagementModal}
+              className="ml-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+              title="Quản lý giọng nói AWS &amp; gán nhân vật luyện nói"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Phân vai</span>
+            </button>
+          )}
+
           {isCharFilterDropdownOpen && (
             <>
               <div

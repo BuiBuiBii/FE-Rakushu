@@ -289,7 +289,9 @@ export interface CuratorBunsetsu {
  * Đại diện cho một nhân vật người nói trong video (phục vụ chia vai luyện nói - Imitation / Collaborative Shadowing)
  */
 export interface CharacterSpeaker {
-  id: string; // vd: "char-1"
+  id: string; // vd: "char-1" hoặc transcriptSpeakerId
+  label?: string | null; // Nhãn giọng nói gốc (vd: "spk_0", "spk_1", "An", "Hoàn")
+  speakerId?: string | null; // ID người nói hệ thống (Speaker.id)
   name: string; // vd: "Uzumaki Naruto"
   japaneseName?: string; // vd: "うずまきナルト"
   avatarUrl?: string;

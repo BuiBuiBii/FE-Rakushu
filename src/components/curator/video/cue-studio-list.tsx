@@ -329,20 +329,47 @@ export function CueStudioList({
             const cueSequenceNum = (cue as any).originalSegment?.sequence || absoluteIndex + 1;
             const isActive = cue.id === activeCueId;
             const isEditing = cue.id === editingCueId;
-            const currentSpeaker = characters.find((ch) => ch.id === cue.speakerId);
-            const speakerName = currentSpeaker?.name || (cue as any).originalSegment?.transcriptSpeaker?.name;
+            const rawSpeakerLabel = (cue as any).originalSegment?.transcriptSpeaker?.speakerLabel;
+            const rawSpeakerId = (cue as any).originalSegment?.transcriptSpeaker?.id;
+            const rawSpeakerSpkId = (cue as any).originalSegment?.speakerId || (cue as any).originalSegment?.transcriptSpeaker?.speakerId;
+            const currentSpeaker =
+              characters.find((ch) => ch.id === cue.speakerId) ||
+              characters.find((ch) => (ch as any).label && (ch as any).label === cue.speakerId) ||
+              characters.find((ch) => (ch as any).speakerId && (ch as any).speakerId === cue.speakerId) ||
+              characters.find((ch) => rawSpeakerLabel && (ch.id === rawSpeakerLabel || (ch as any).label === rawSpeakerLabel)) ||
+              characters.find((ch) => rawSpeakerId && (ch.id === rawSpeakerId || (ch as any).label === rawSpeakerId)) ||
+              characters.find((ch) => rawSpeakerSpkId && ((ch as any).speakerId === rawSpeakerSpkId || ch.id === rawSpeakerSpkId)) ||
+              characters.find((ch) => cue.speakerId && ch.name && ch.name.toLowerCase() === cue.speakerId.toLowerCase());
+
+            const isAssignedValid = Boolean(
+              currentSpeaker &&
+              currentSpeaker.name &&
+              currentSpeaker.name !== "Chưa gán vai" &&
+              !currentSpeaker.name.toLowerCase().startsWith("spk_")
+            );
+
+            const rawSegSpeakerName = (cue as any).originalSegment?.transcriptSpeaker?.name;
+            const hasRawSegValidName = Boolean(
+              rawSegSpeakerName &&
+              rawSegSpeakerName !== "Chưa gán vai" &&
+              !rawSegSpeakerName.toLowerCase().startsWith("spk_")
+            );
+
+            const speakerName = isAssignedValid
+              ? currentSpeaker!.name
+              : hasRawSegValidName
+                ? rawSegSpeakerName
+                : "Chưa gán vai";
+
             const speakerColor =
-              currentSpeaker?.badgeColor ||
-              (currentSpeaker as any)?.themeColor ||
+              (isAssignedValid && (currentSpeaker?.badgeColor || (currentSpeaker as any)?.themeColor)) ||
               (cue as any).originalSegment?.transcriptSpeaker?.themeColor ||
               "#5B8267";
 
             const isUnassigned =
               !speakerName ||
               speakerName === "Chưa gán vai" ||
-              speakerName.toLowerCase().startsWith("người nói") ||
-              speakerName.toLowerCase().startsWith("spk_") ||
-              speakerName === "Nhân vật";
+              speakerName.toLowerCase().startsWith("spk_");
 
             const activeSpeakerColor = !isUnassigned && speakerColor ? speakerColor : null;
 
@@ -377,9 +404,9 @@ export function CueStudioList({
                 style={
                   activeSpeakerColor
                     ? {
-                        borderLeftColor: activeSpeakerColor,
-                        borderLeftWidth: "4px",
-                      }
+                      borderLeftColor: activeSpeakerColor,
+                      borderLeftWidth: "4px",
+                    }
                     : undefined
                 }
               >
@@ -407,15 +434,10 @@ export function CueStudioList({
 
                     {/* Speaker Badge (Static, không dropdown) */}
                     {(() => {
-                      const isUnassigned =
-                        !currentSpeaker ||
-                        !currentSpeaker.name ||
-                        currentSpeaker.name === "Chưa gán vai" ||
-                        currentSpeaker.name.toLowerCase().startsWith("người nói") ||
-                        currentSpeaker.name.toLowerCase().startsWith("spk_") ||
-                        currentSpeaker.name === "Nhân vật";
+                      const displaySpeakerName = isAssignedValid ? currentSpeaker?.name : hasRawSegValidName ? rawSegSpeakerName : null;
+                      const displayAvatarUrl = currentSpeaker?.avatarUrl || (cue as any).originalSegment?.transcriptSpeaker?.avatarUrl || (cue as any).originalSegment?.transcriptSpeaker?.avatarKey;
 
-                      if (isUnassigned) {
+                      if (!displaySpeakerName || isUnassigned) {
                         return (
                           <span
                             className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 max-w-[160px] truncate select-none shadow-2xs"
@@ -437,12 +459,12 @@ export function CueStudioList({
                             borderColor: `${speakerColor}40`,
                             color: speakerColor,
                           }}
-                          title={`Nhân vật: ${currentSpeaker.name}`}
+                          title={`Nhân vật: ${displaySpeakerName}`}
                         >
-                          {currentSpeaker.avatarUrl ? (
+                          {displayAvatarUrl ? (
                             <img
-                              src={currentSpeaker.avatarUrl}
-                              alt={currentSpeaker.name}
+                              src={displayAvatarUrl}
+                              alt={displaySpeakerName}
                               className="w-3.5 h-3.5 rounded-full object-cover shrink-0 border border-white/40 shadow-2xs"
                             />
                           ) : (
@@ -450,10 +472,10 @@ export function CueStudioList({
                               className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0 shadow-2xs"
                               style={{ backgroundColor: speakerColor }}
                             >
-                              {currentSpeaker.name.charAt(0).toUpperCase()}
+                              {displaySpeakerName.charAt(0).toUpperCase()}
                             </span>
                           )}
-                          <span className="truncate">{currentSpeaker.name}</span>
+                          <span className="truncate">{displaySpeakerName}</span>
                         </span>
                       );
                     })()}
@@ -499,9 +521,8 @@ export function CueStudioList({
                       value={editedMeaning}
                       disabled={isProcessingState}
                       onChange={(e) => onChangeEditedMeaning(e.target.value)}
-                      className={`w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] ${
-                        isProcessingState ? "opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800" : ""
-                      }`}
+                      className={`w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] ${isProcessingState ? "opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800" : ""
+                        }`}
                       placeholder={isProcessingState ? "Bản dịch tiếng Việt (Khóa khi Processing - Skip validation)..." : "Bản dịch tiếng Việt..."}
                       title={isProcessingState ? "Không thể chỉnh sửa phụ đề khi video đang ở trạng thái Processing" : undefined}
                     />
@@ -525,9 +546,8 @@ export function CueStudioList({
                 ) : (
                   <div className="space-y-2 my-2.5">
                     <div
-                      className={`font-japanese text-base font-bold furigana-line block w-full break-words select-text transition-colors ${
-                        !activeSpeakerColor ? "text-slate-900 dark:text-white" : ""
-                      }`}
+                      className={`font-japanese text-base font-bold furigana-line block w-full break-words select-text transition-colors ${!activeSpeakerColor ? "text-slate-900 dark:text-white" : ""
+                        }`}
                       style={{
                         lineHeight: 2.2,
                         color: activeSpeakerColor || undefined,

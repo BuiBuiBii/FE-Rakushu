@@ -302,8 +302,22 @@ export function CueWorkflowStepper({
       const name = (ch.name || "").trim().toLowerCase();
       return name !== "chưa gán vai" && name !== "chưa gán" && name !== "unassigned";
     });
-    if (cue.speakerId && valid.some((c) => c.id === cue.speakerId)) {
-      return cue.speakerId;
+    const cueSpkId =
+      cue.speakerId ||
+      cue.originalSegment?.transcriptSpeaker?.id ||
+      cue.originalSegment?.transcriptSpeaker?.speakerLabel;
+    const found = valid.find(
+      (c) =>
+        c.id === cueSpkId ||
+        (c as any).speakerId === cueSpkId ||
+        (c as any).label === cueSpkId ||
+        c.name === (cue as any).originalSegment?.transcriptSpeaker?.name
+    );
+    if (found) {
+      return found.id;
+    }
+    if (cueSpkId && valid.some((c) => c.id === cueSpkId)) {
+      return cueSpkId;
     }
     return valid[0]?.id;
   });
@@ -311,7 +325,13 @@ export function CueWorkflowStepper({
   const [isQuickAddingChar, setIsQuickAddingChar] = useState<boolean>(false);
 
   const selectedSpeaker = useMemo(
-    () => characters.find((c) => c.id === speakerId),
+    () =>
+      characters.find(
+        (c) =>
+          c.id === speakerId ||
+          (c as any).speakerId === speakerId ||
+          (c as any).label === speakerId
+      ),
     [characters, speakerId]
   );
   const speakerName = selectedSpeaker?.name || cue.originalSegment?.transcriptSpeaker?.name;
@@ -323,9 +343,7 @@ export function CueWorkflowStepper({
   const isSpeakerAssigned =
     speakerName &&
     speakerName !== "Chưa gán vai" &&
-    !speakerName.toLowerCase().startsWith("người nói") &&
-    !speakerName.toLowerCase().startsWith("spk_") &&
-    speakerName !== "Nhân vật";
+    !speakerName.toLowerCase().startsWith("spk_");
 
   const activeSpeakerColor = isSpeakerAssigned && speakerColor ? speakerColor : null;
 
@@ -427,9 +445,13 @@ export function CueWorkflowStepper({
     setBunsetsuList(cue.bunsetsuList);
     setTranscriptItems(cue.transcriptItems || []);
     setVietnameseMeaning(cue.vietnameseMeaning);
+    const cueSpkId =
+      cue.speakerId ||
+      cue.originalSegment?.transcriptSpeaker?.id ||
+      cue.originalSegment?.transcriptSpeaker?.speakerLabel;
     const initialSpeaker =
-      cue.speakerId && validCharacters.some((c) => c.id === cue.speakerId)
-        ? cue.speakerId
+      cueSpkId && validCharacters.some((c) => c.id === cueSpkId)
+        ? cueSpkId
         : validCharacters[0]?.id;
     setSpeakerId(initialSpeaker);
 
@@ -1381,6 +1403,25 @@ export function CueWorkflowStepper({
       pinnedOovToken: cue.pinnedOovToken,
       isDriftFlagged: startTime >= endTime,
       learningUnits: isProcessing ? cue.learningUnits : learningUnits,
+      originalSegment: cue.originalSegment
+        ? {
+            ...cue.originalSegment,
+            transcriptSpeaker: selectedSpeaker
+              ? {
+                  speakerLabel:
+                    (selectedSpeaker as any).label ||
+                    cue.originalSegment.transcriptSpeaker?.speakerLabel ||
+                    "spk_0",
+                  id: selectedSpeaker.id,
+                  name: selectedSpeaker.name,
+                  japaneseName: selectedSpeaker.japaneseName || null,
+                  themeColor: (selectedSpeaker as any).badgeColor || (selectedSpeaker as any).themeColor || null,
+                  avatarKey: selectedSpeaker.avatarUrl || null,
+                  description: cue.originalSegment.transcriptSpeaker?.description || null,
+                }
+              : cue.originalSegment.transcriptSpeaker,
+          }
+        : undefined,
     };
 
     onSaveCue(updatedCue);

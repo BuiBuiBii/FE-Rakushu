@@ -20,7 +20,7 @@ import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-un
 import { Toaster } from "react-hot-toast";
 import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
-import { videoApi, speakerApi } from "@/api";
+import { videoApi, speakerApi, transcriptSpeakerApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
 import {
   fetchLearnerTranscript,
@@ -221,14 +221,16 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     let isMounted = true;
     if (!params.videoId) return;
 
-    // Fetch transcript & video speakers concurrently so speakers are enriched with avatars
+    // Fetch transcript, video speakers, system speakers & transcript speakers concurrently so speakers are fully enriched
     Promise.allSettled([
       fetchLearnerTranscript(params.videoId),
       speakerApi.getVideoSpeakers(params.videoId).catch(() => []),
       speakerApi.getSpeakers({ pageSize: 100 }).catch(() => ({ items: [] })),
-    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes]) => {
+      transcriptSpeakerApi.getTranscriptSpeakers(params.videoId).catch(() => []),
+    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes, transcriptSpeakersRes]) => {
       if (!isMounted) return;
 
+      const speakerNameMap = new Map<string, string>();
       const speakerAvatarMap = new Map<string, string>();
       const speakerColorMap = new Map<string, string>();
 
@@ -239,6 +241,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           if (spk.name && spk.avatarUrl) speakerAvatarMap.set(spk.name, spk.avatarUrl);
           if (spk.id && spk.themeColor) speakerColorMap.set(spk.id, spk.themeColor);
           if (spk.name && spk.themeColor) speakerColorMap.set(spk.name, spk.themeColor);
+          if (spk.id && spk.name) speakerNameMap.set(spk.id, spk.name);
         });
       }
 
@@ -257,38 +260,114 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           if (spk.name && spk.themeColor && !speakerColorMap.has(spk.name)) {
             speakerColorMap.set(spk.name, spk.themeColor);
           }
+          if (spk.id && spk.name && !speakerNameMap.has(spk.id)) {
+            speakerNameMap.set(spk.id, spk.name);
+          }
         });
+      }
+
+      // 3. Map from transcript speakers of this video (Curator assignments)
+      if (transcriptSpeakersRes.status === "fulfilled" && Array.isArray(transcriptSpeakersRes.value)) {
+        transcriptSpeakersRes.value.forEach((ts) => {
+          const spk = ts.speaker;
+          const assignedName = spk?.name || ts.label;
+          if (assignedName && assignedName !== "Chưa gán vai" && !assignedName.toLowerCase().startsWith("spk_")) {
+            if (ts.id) speakerNameMap.set(ts.id, assignedName);
+            if (ts.label) speakerNameMap.set(ts.label, assignedName);
+            if (ts.speakerId) speakerNameMap.set(ts.speakerId, assignedName);
+
+            const avatar = spk?.avatarUrl || (spk as any)?.avatar;
+            if (avatar) {
+              if (ts.id) speakerAvatarMap.set(ts.id, avatar);
+              if (ts.label) speakerAvatarMap.set(ts.label, avatar);
+              if (assignedName) speakerAvatarMap.set(assignedName, avatar);
+            }
+
+            const color = spk?.themeColor;
+            if (color) {
+              if (ts.id) speakerColorMap.set(ts.id, color);
+              if (ts.label) speakerColorMap.set(ts.label, color);
+              if (assignedName) speakerColorMap.set(assignedName, color);
+            }
+          }
+        });
+      }
+
+      // 4. Fallback từ localStorage curator nếu vừa được gán vai
+      if (typeof window !== "undefined") {
+        try {
+          const localCuesRaw = localStorage.getItem(`curator_cues_${params.videoId}`);
+          if (localCuesRaw) {
+            const localCues = JSON.parse(localCuesRaw);
+            if (Array.isArray(localCues)) {
+              localCues.forEach((c: any) => {
+                const ts = c.originalSegment?.transcriptSpeaker;
+                if (ts && ts.name && ts.name !== "Chưa gán vai" && !ts.name.toLowerCase().startsWith("spk_")) {
+                  if (ts.id) speakerNameMap.set(ts.id, ts.name);
+                  if (ts.speakerLabel) speakerNameMap.set(ts.speakerLabel, ts.name);
+                  if (c.speakerId) speakerNameMap.set(c.speakerId, ts.name);
+
+                  const avatar = ts.avatarKey || ts.avatarUrl;
+                  if (avatar) {
+                    if (ts.id) speakerAvatarMap.set(ts.id, avatar);
+                    if (ts.speakerLabel) speakerAvatarMap.set(ts.speakerLabel, avatar);
+                    speakerAvatarMap.set(ts.name, avatar);
+                  }
+
+                  const color = ts.themeColor || ts.badgeColor;
+                  if (color) {
+                    if (ts.id) speakerColorMap.set(ts.id, color);
+                    if (ts.speakerLabel) speakerColorMap.set(ts.speakerLabel, color);
+                    speakerColorMap.set(ts.name, color);
+                  }
+                }
+              });
+            }
+          }
+        } catch (_) {}
       }
 
       if (transcriptRes.status === "fulfilled" && transcriptRes.value?.items && transcriptRes.value.items.length > 0) {
         const mapped = mapLearnerTranscriptToSubtitleItems(transcriptRes.value.items);
 
-        // Bổ sung avatarUrl & themeColor nếu transcript chưa có sẵn
+        // Bổ sung name, avatarUrl & themeColor nếu transcript chưa có sẵn hoặc bị thiếu
         const enriched = mapped.map((sub) => {
           if (!sub.speaker) return sub;
+
+          const currentName = sub.speaker.name;
+          const isCurrentUnassigned =
+            !currentName ||
+            currentName === "Chưa gán vai" ||
+            currentName.toLowerCase().startsWith("spk_");
+
+          const matchedName =
+            (!isCurrentUnassigned ? currentName : undefined) ||
+            (sub.speaker.id ? speakerNameMap.get(sub.speaker.id) : undefined) ||
+            (sub.speaker.speakerLabel ? speakerNameMap.get(sub.speaker.speakerLabel) : undefined);
+
+          const finalName = matchedName || currentName;
+
           const matchedAvatar =
             sub.speaker.avatarUrl ||
             (sub.speaker.id ? speakerAvatarMap.get(sub.speaker.id) : undefined) ||
-            (sub.speaker.name ? speakerAvatarMap.get(sub.speaker.name) : undefined);
+            (sub.speaker.speakerLabel ? speakerAvatarMap.get(sub.speaker.speakerLabel) : undefined) ||
+            (finalName ? speakerAvatarMap.get(finalName) : undefined);
+
           const matchedColor =
             sub.speaker.themeColor ||
             (sub.speaker.id ? speakerColorMap.get(sub.speaker.id) : undefined) ||
-            (sub.speaker.name ? speakerColorMap.get(sub.speaker.name) : undefined);
+            (sub.speaker.speakerLabel ? speakerColorMap.get(sub.speaker.speakerLabel) : undefined) ||
+            (finalName ? speakerColorMap.get(finalName) : undefined);
 
-          if (
-            (matchedAvatar && matchedAvatar !== sub.speaker.avatarUrl) ||
-            (matchedColor && matchedColor !== sub.speaker.themeColor)
-          ) {
-            return {
-              ...sub,
-              speaker: {
-                ...sub.speaker,
-                avatarUrl: matchedAvatar || sub.speaker.avatarUrl,
-                themeColor: matchedColor || sub.speaker.themeColor,
-              },
-            };
-          }
-          return sub;
+          return {
+            ...sub,
+            speaker: {
+              ...sub.speaker,
+              name: finalName,
+              avatarUrl: matchedAvatar || sub.speaker.avatarUrl,
+              themeColor: matchedColor || sub.speaker.themeColor,
+            },
+          };
         });
 
         setTranscriptSubtitles(enriched);
