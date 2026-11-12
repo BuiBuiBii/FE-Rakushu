@@ -8,6 +8,7 @@ import {
   ListVideo,
   Tv,
   BrainCircuit,
+  History,
   AlertCircle,
   FolderKanban,
 } from "lucide-react";
@@ -56,6 +57,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     },
   },
   {
+    id: "srs-history",
+    label: "Lịch sử làm bài",
+    subtitle: "Quiz & Flashcard",
+    href: "/srs/history",
+    icon: History,
+  },
+  {
     id: "practice_video",
     label: "Luyện xem Video",
     subtitle: "Phụ đề tương tác",
@@ -88,7 +96,10 @@ export function SidebarNav({ isCollapsed }: SidebarNavProps) {
             );
           }
           if (item.href === "/srs") {
-            return pathname === "/srs" || pathname.startsWith("/srs/");
+            return (
+              (pathname === "/srs" || pathname.startsWith("/srs/")) &&
+              !pathname.startsWith("/srs/history")
+            );
           }
           return pathname === item.href || pathname.startsWith(item.href + "/");
         })();

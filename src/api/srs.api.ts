@@ -1,33 +1,38 @@
 let _inFlightCreateQuiz: Promise<QuizAttemptDto> | null = null;
-const _inFlightSubmitQuiz = new Map<string, Promise<SubmitQuizAttemptResponse>>();
+const _inFlightSubmitQuiz = new Map<string, Promise<QuizAttemptResultDto>>();
 
 import { axiosClient } from "./axios-client";
 import {
   SrsDashboardMetricsDto,
+  SavedItemScheduleDto,
   SrsItemDto,
-  SrsItemStatus,
-  SrsCardDto,
-  CreateQuizAttemptRequest,
+  CreateQuizRequest,
+  GetQuizAttemptsParams,
+  QuizAttemptPaginatedList,
+  QuizAttemptDetailDto,
+  QuizQuestionDto,
   QuizAttemptDto,
-  SubmitQuizAttemptRequest,
-  SubmitQuizAttemptResponse,
-  RetryQuizAttemptRequest,
-  SaveSrsItemRequest,
-  GetSrsItemsParams,
-  CancelQuizAttemptResponse,
-  SrsItemStatusFilter,
+  CreateAttemptDetailRequest,
+  UpdateAttemptDetailRequest,
+  QuizAttemptResultDto,
+  QuizAnswerResultDto,
+  CreateSavedItemRequest,
+  GetSavedItemsParams,
+  ToggleSavedItemActiveRequest,
   CreateFlashcardSessionRequest,
+  GetFlashcardSessionsParams,
+  FlashcardSessionPaginatedList,
   FlashcardSessionDto,
+  FlashcardRatingType,
+  CreateFlashcardSessionItemRequest,
+  UpdateFlashcardSessionItemRequest,
   SubmitFlashcardSessionRequest,
   SubmitFlashcardSessionResponse,
-  CancelFlashcardSessionResponse,
+  FlashcardSessionResultDto,
   BankQuestionDto,
-  CreateBankQuestionRequest,
-  UpdateBankQuestionRequest,
+  CreateBankQuestionPayload,
+  UpdateBankQuestionPayload,
   GetBankQuestionsParams,
-  UpdateBankQuestionStatusRequest,
-  EnrollNoteRequest,
-  EnrollNoteResponse,
 } from "@/types/srs-api";
 import { resolveVideoIdFromLesson } from "@/services/video-thumbnail-service";
 
@@ -86,7 +91,9 @@ function normalizeFlashcardSession(raw: any): FlashcardSessionDto {
       return {
         ...c,
         id: c.id || c.savedItemId,
-        savedItemId: c.savedItemId || c.itemId || c.id || "",
+        itemId: c.itemId ?? null,
+        savedItemId: c.savedItemId || c.id || "",
+        reviewedAt: c.reviewedAt ?? null,
         expression: c.expression || c.word || "",
         reading: c.reading || c.furigana || "",
         meaning: c.meaning || "",
@@ -179,7 +186,7 @@ function normalizeSrsItem(raw: any): SrsItemDto {
       expression: "",
       reading: "",
       meaning: "",
-      status: "Learning",
+      isActive: true,
       dueAt: new Date().toISOString(),
       videoContexts: [],
     };
@@ -241,19 +248,156 @@ function normalizeSrsItem(raw: any): SrsItemDto {
     };
   });
 
+  const resolvedIsActive =
+    typeof raw.isActive === "boolean" ? raw.isActive : true;
+
   return {
     ...raw,
-    id: raw.id || raw.itemId || "",
+    id: raw.id || raw.savedItemId || "",
     meaningId: raw.meaningId || raw.knowledgeMeaningId,
-    knowledgeMeaningId: raw.knowledgeMeaningId || raw.meaningId,
-    expression: raw.expression || raw.word || "",
-    reading: raw.reading || raw.furigana || "",
+    expression: raw.expression || "",
+    reading: raw.reading || "",
     meaning: raw.meaning || "",
-    status: raw.status || "Learning",
-    dueAt: raw.dueAt || new Date().toISOString(),
-    lastReviewedAt: raw.lastReviewedAt || raw.lastReviewAt || null,
+    isActive: resolvedIsActive,
+    isRevoked: Boolean(raw.isRevoked),
+    dueAt: raw.dueAt ?? "",
     savedAt: raw.savedAt || raw.createdAt || raw.dueAt || new Date().toISOString(),
     videoContexts: normalizedVideoContexts,
+  };
+}
+
+/**
+ * Chuẩn hóa một câu hỏi từ Swagger QuizQuestionDto (SRS 2.0)
+ */
+function normalizeQuizQuestion(q: any, idx: number): QuizQuestionDto {
+  return {
+    itemId: q?.itemId ?? q?.id ?? "",
+    sequence: q?.sequence ?? idx + 1,
+    questionType: q?.questionType ?? null,
+    question: q?.question ?? "",
+    choices: Array.isArray(q?.choices) ? q.choices : [],
+    selectedAnswer: q?.selectedAnswer ?? null,
+    timeSpentMs: typeof q?.timeSpentMs === "number" ? q.timeSpentMs : 0,
+    correctAnswer: q?.correctAnswer ?? null,
+    isCorrect: typeof q?.isCorrect === "boolean" ? q.isCorrect : null,
+    quality: typeof q?.quality === "number" ? q.quality : null,
+    feedback: q?.feedback ?? null,
+    explanation: q?.explanation ?? null,
+    mediaType: q?.mediaType ?? "NONE",
+    mediaUrl: q?.mediaUrl ?? null,
+    mediaMetadata: q?.mediaMetadata ?? null,
+  };
+}
+
+/**
+ * Chuẩn hóa phản hồi lượt thi Quiz (QuizAttemptDetailDto)
+ */
+function normalizeQuizAttempt(raw: any): QuizAttemptDto {
+  const rawQuestions = Array.isArray(raw?.questions) ? raw.questions : [];
+  return {
+    id: raw?.id ?? "",
+    status: raw?.status || "InProgress",
+    mode: raw?.mode ?? "SrsReview",
+    score: raw?.score ?? null,
+    totalItems: raw?.totalItems ?? rawQuestions.length,
+    answeredItems: raw?.answeredItems ?? 0,
+    correctItems: raw?.correctItems ?? null,
+    createdAt: raw?.createdAt ?? new Date().toISOString(),
+    expiresAt: raw?.expiresAt ?? new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    completedAt: raw?.completedAt ?? null,
+    isEvaluated: Boolean(raw?.isEvaluated),
+    questions: rawQuestions.map((q: any, idx: number) =>
+      normalizeQuizQuestion(q, idx)
+    ),
+  };
+}
+
+/**
+ * Trích xuất UUID từ response 201 Created (string UUID trực tiếp, object, hoặc header Location)
+ */
+function extractUuidFromCreatedResponse(response: any): string | null {
+  const rawData = response?.data;
+  if (typeof rawData === "string" && rawData.trim().length > 0) {
+    return rawData.replace(/^"|"$/g, "").trim();
+  }
+  if (rawData && typeof rawData === "object") {
+    const candidate = rawData.attemptId || rawData.detailId || rawData.id || null;
+    if (typeof candidate === "string" && candidate.trim().length > 0) {
+      return candidate.trim();
+    }
+  }
+  const locationHeader =
+    response?.headers?.location || response?.headers?.Location || "";
+  const locMatch = String(locationHeader).match(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+  );
+  return locMatch ? locMatch[0] : null;
+}
+
+/**
+ * Chuẩn hóa kết quả chấm điểm từ Swagger QuizAttemptResultDto (SRS 2.0)
+ */
+function normalizeQuizAttemptResult(raw: any): QuizAttemptResultDto {
+  const rawList: any[] = Array.isArray(raw?.answers) ? raw.answers : [];
+
+  const normalizedAnswers: QuizAnswerResultDto[] = rawList.map(
+    (item: any, idx: number) => ({
+      itemId: item?.itemId ?? "",
+      sequence: item?.sequence ?? idx + 1,
+      question: item?.question ?? "",
+      choices: Array.isArray(item?.choices) ? item.choices : [],
+      selectedAnswer: item?.selectedAnswer ?? null,
+      correctAnswer: item?.correctAnswer ?? null,
+      isCorrect: Boolean(item?.isCorrect),
+      timeSpentMs: typeof item?.timeSpentMs === "number" ? item.timeSpentMs : 0,
+      quality: typeof item?.quality === "number" ? item.quality : 0,
+      feedback: item?.feedback ?? null,
+      explanation: item?.explanation ?? null,
+      questionType: item?.questionType ?? null,
+      mediaType: item?.mediaType ?? "NONE",
+      mediaUrl: item?.mediaUrl ?? null,
+      mediaMetadata: item?.mediaMetadata ?? null,
+    })
+  );
+
+  return {
+    id: raw?.id ?? "",
+    quizId: raw?.quizId ?? "",
+    mode: raw?.mode ?? "SrsReview",
+    status: raw?.status ?? "Completed",
+    score: typeof raw?.score === "number" ? raw.score : 0,
+    totalItems: raw?.totalItems ?? normalizedAnswers.length,
+    answeredItems: raw?.answeredItems ?? normalizedAnswers.length,
+    correctItems: raw?.correctItems ?? 0,
+    createdAt: raw?.createdAt ?? new Date().toISOString(),
+    completedAt: raw?.completedAt ?? new Date().toISOString(),
+    isEvaluated: typeof raw?.isEvaluated === "boolean" ? raw.isEvaluated : true,
+    answers: normalizedAnswers,
+  };
+}
+
+/**
+ * Chuẩn hóa câu hỏi Ngân hàng (BankQuestionSummaryDto / BankQuestionDetailDto) sang BankQuestionDto
+ */
+function normalizeBankQuestion(raw: any): BankQuestionDto {
+  return {
+    id: raw?.id ?? "",
+    meaningId: raw?.meaningId ?? "",
+    expression: raw?.expression ?? null,
+    meaning: raw?.meaning ?? null,
+    questionTypeId: raw?.questionTypeId ?? "",
+    questionTypeCode: raw?.questionTypeCode ?? null,
+    question: raw?.question ?? null,
+    answers: Array.isArray(raw?.answers) ? raw.answers : [],
+    correctAnswer: raw?.correctAnswer ?? null,
+    explanation: raw?.explanation ?? null,
+    difficulty: raw?.difficulty != null ? String(raw.difficulty) : null,
+    isActive: typeof raw?.isActive === "boolean" ? raw.isActive : true,
+    createdAt: raw?.createdAt ?? "",
+    updatedAt: raw?.updatedAt ?? raw?.createdAt ?? "",
+    mediaType: raw?.mediaType ?? "NONE",
+    mediaUrl: raw?.mediaUrl ?? null,
+    mediaMetadata: raw?.mediaMetadata ?? null,
   };
 }
 
@@ -264,71 +408,84 @@ function normalizeSrsItem(raw: any): SrsItemDto {
  */
 export const srsApi = {
   // =====================================================================
-  // 0. DASHBOARD THỐNG KÊ & PHÂN TÍCH SRS (/api/srs/dashboard/metrics)
+  // 0. DASHBOARD THỐNG KÊ & PHÂN TÍCH SRS (/api/srs/schedules/metrics)
   // =====================================================================
 
   /**
-   * Lấy số liệu thống kê tổng hợp phục vụ render Dashboard / 4 thẻ Header SRS
-   * Endpoint: GET /api/srs/dashboard/metrics
+   * 0.1 (SRS 2.0) Lấy số liệu thống kê tổng hợp phục vụ render Dashboard / 4 thẻ Header SRS
+   * Endpoint: GET /api/srs/schedules/metrics
    */
-  getDashboardMetrics: async (): Promise<SrsDashboardMetricsDto> => {
+  getScheduleMetrics: async (): Promise<SrsDashboardMetricsDto> => {
     const response = await axiosClient.get<SrsDashboardMetricsDto>(
-      "/api/srs/dashboard/metrics"
+      "/api/srs/schedules/metrics"
     );
     return response.data;
   },
 
+  /**
+   * 0.2 (SRS 2.0) Lấy chi tiết lịch trình SM-2 và nhật ký ôn tập (Audit Log) của 1 từ vựng
+   * Endpoint: GET /api/srs/schedules/{savedItemId}
+   */
+  getSavedItemSchedule: async (
+    savedItemId: string
+  ): Promise<SavedItemScheduleDto | null> => {
+    if (!savedItemId) return null;
+    try {
+      const response = await axiosClient.get<SavedItemScheduleDto>(
+        `/api/srs/schedules/${savedItemId}`
+      );
+      return response.data;
+    } catch (err: any) {
+      if (err?.response?.status === 404 || err?.response?.status === 400) {
+        return null;
+      }
+      throw err;
+    }
+  },
+
   // =====================================================================
-  // 1. QUẢN LÝ SỔ TAY TỪ VỰNG SRS (ITEM MANAGEMENT: /api/srs/items)
+  // 1. QUẢN LÝ SỔ TAY TỪ VỰNG SRS (SAVED ITEMS: /api/srs/saved-items)
   // =====================================================================
 
   /**
-   * 1.0 Lưu một từ vựng vào Sổ tay cá nhân theo nghĩa (đã decouple khỏi video)
-   * Endpoint: POST /api/srs/items
+   * 1.0 (SRS 2.0) Lưu một từ vựng vào Sổ tay cá nhân theo nghĩa (đã decouple khỏi video)
+   * Endpoint: POST /api/srs/saved-items
    * @param payload { meaningId: UUID } hoặc chuỗi meaningId
+   * @returns savedItemId (UUID) trả về từ 201 Created
    */
-  saveItem: async (payload: SaveSrsItemRequest | string): Promise<SrsItemDto> => {
+  saveSavedItem: async (
+    payload: CreateSavedItemRequest | string
+  ): Promise<string> => {
     const meaningId = typeof payload === "string" ? payload : payload.meaningId;
-    const response = await axiosClient.post<SrsItemDto>("/api/srs/items", {
+    const response = await axiosClient.post<
+      string | { id?: string; savedItemId?: string }
+    >("/api/srs/saved-items", {
       meaningId,
     });
-    return normalizeSrsItem(response.data);
+    const data = response.data;
+    if (typeof data === "string") {
+      return data;
+    }
+    return data?.id || data?.savedItemId || "";
   },
 
   /**
-   * 1.1 Lấy danh sách từ vựng SRS theo bộ lọc trạng thái & phân trang
-   * Endpoint: GET /api/srs/items
-   * Query params: status (Learning, Review, Due_today, Overdue, Suspended, Ignored), dueOnly (true/false), page, pageSize
+   * 1.1 (SRS 2.0) Lấy danh sách nhẹ các từ vựng đã lưu kèm ngày đến hạn (không gồm videoContexts)
+   * Endpoint: GET /api/srs/saved-items
+   * Query params: isActive (boolean), dueOnly (boolean), page (int), pageSize (int)
    */
-  getItems: async (
-    statusOrParams?: SrsItemStatusFilter | SrsItemStatus | string | GetSrsItemsParams
+  getSavedItems: async (
+    params?: GetSavedItemsParams
   ): Promise<SrsItemDto[]> => {
     try {
-      let queryParams: Record<string, any> | undefined = undefined;
+      const queryParams: Record<string, any> = {};
+      if (params?.isActive !== undefined) queryParams.isActive = params.isActive;
+      if (params?.dueOnly !== undefined) queryParams.dueOnly = params.dueOnly;
+      if (params?.page !== undefined) queryParams.page = params.page;
+      if (params?.pageSize !== undefined) queryParams.pageSize = params.pageSize;
 
-      if (typeof statusOrParams === "string") {
-        // Khi truyền "All", không gửi param status để lấy trọn bộ danh sách hoặc gửi theo yêu cầu
-        if (statusOrParams && statusOrParams !== "All") {
-          queryParams = { status: statusOrParams };
-        }
-      } else if (statusOrParams && typeof statusOrParams === "object") {
-        queryParams = {};
-        if (statusOrParams.status && statusOrParams.status !== "All") {
-          queryParams.status = statusOrParams.status;
-        }
-        if (statusOrParams.dueOnly !== undefined) {
-          queryParams.dueOnly = statusOrParams.dueOnly;
-        }
-        if (statusOrParams.page !== undefined) {
-          queryParams.page = statusOrParams.page;
-        }
-        if (statusOrParams.pageSize !== undefined) {
-          queryParams.pageSize = statusOrParams.pageSize;
-        }
-      }
-
-      const response = await axiosClient.get<any>("/api/srs/items", {
-        params: queryParams,
+      const response = await axiosClient.get<any>("/api/srs/saved-items", {
+        params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
       });
 
       const data = response.data;
@@ -342,7 +499,6 @@ export const srsApi = {
 
       return rawList.map(normalizeSrsItem);
     } catch (err: any) {
-      // Nếu 404 (chưa có từ vựng nào trong kho), trả về mảng rỗng []
       if (err?.response?.status === 404) {
         return [];
       }
@@ -351,92 +507,116 @@ export const srsApi = {
   },
 
   /**
-   * 1.2 Tạm hoãn học từ vựng (Suspend / Lưu trữ thẻ)
-   * Endpoint: PATCH /api/srs/items/{id}/suspend
-   * @param id Mã định danh của thẻ từ vựng (SrsItemId)
+   * 1.2 (SRS 2.0) Bật/tắt trạng thái kích hoạt ôn tập của từ vựng (thay thế suspend/resume)
+   * Endpoint: PUT /api/srs/saved-items/{id}
+   * @param id Mã định danh SavedItem (UUID)
+   * @param payload boolean hoặc { isActive: boolean }
+   * @returns 204 No Content
    */
-  suspendItem: async (id: string): Promise<SrsItemDto> => {
-    const response = await axiosClient.patch<SrsItemDto>(
-      `/api/srs/items/${id}/suspend`
-    );
-    return normalizeSrsItem(response.data);
+  toggleSavedItemActive: async (
+    id: string,
+    payload: boolean | ToggleSavedItemActiveRequest
+  ): Promise<void> => {
+    const isActive = typeof payload === "boolean" ? payload : payload.isActive;
+    await axiosClient.put(`/api/srs/saved-items/${id}`, { isActive });
   },
 
   /**
-   * 1.3 Khôi phục học lại từ vựng đang tạm dừng (Resume)
-   * Endpoint: PATCH /api/srs/items/{id}/resume
-   * @param id Mã định danh của thẻ từ vựng (SrsItemId)
+   * 1.4 (SRS 2.0) Xóa vĩnh viễn từ vựng khỏi sổ tay (cascade-delete lịch SM-2 & lịch sử)
+   * Endpoint: DELETE /api/srs/saved-items/{id}
+   * @param id Mã định danh SavedItem (UUID)
+   * @returns 204 No Content
    */
-  resumeItem: async (id: string): Promise<SrsItemDto> => {
-    const response = await axiosClient.patch<SrsItemDto>(
-      `/api/srs/items/${id}/resume`
-    );
-    return normalizeSrsItem(response.data);
+  deleteSavedItem: async (id: string): Promise<void> => {
+    await axiosClient.delete(`/api/srs/saved-items/${id}`);
   },
 
   /**
-   * 1.4 Xóa từ vựng khỏi sổ tay (Delete)
-   * Endpoint: DELETE /api/srs/items/{id}
-   * @param id Mã định danh của thẻ từ vựng (SrsItemId)
+   * 1.5 (SRS 2.0) Lấy chi tiết một thẻ từ vựng kèm đa ngữ cảnh video & AWS S3 Presigned URLs
+   * Endpoint: GET /api/srs/saved-items/{id}
    */
-  deleteItem: async (id: string): Promise<void> => {
-    await axiosClient.delete(`/api/srs/items/${id}`);
-  },
-
-  /**
-   * 1.5 Lấy thông tin chi tiết một thẻ từ vựng SRS theo ID
-   * Endpoint: GET /api/srs/items/{id}
-   */
-  getItemById: async (id: string): Promise<SrsItemDto | null> => {
+  getSavedItemById: async (id: string): Promise<SrsItemDto | null> => {
+    if (!id) return null;
     try {
-      const response = await axiosClient.get<any>(`/api/srs/items/${id}`);
+      const response = await axiosClient.get<any>(`/api/srs/saved-items/${id}`);
       return normalizeSrsItem(response.data);
     } catch (err: any) {
-      if (err?.response?.status === 404 || err?.response?.status === 405) {
-        // Fallback: Tìm trong toàn bộ danh sách items
-        const allItems = await srsApi.getItems();
-        return (
-          allItems.find(
-            (item) => item.id === id || (item as any).savedItemId === id
-          ) || null
-        );
+      if (err?.response?.status === 404 || err?.response?.status === 400) {
+        return null;
       }
       throw err;
     }
   },
 
   // =====================================================================
-  // 2. VÒNG ĐỜI BÀI KIỂM TRA & ÔN TẬP (/api/srs/quiz-attempts)
+  // 2. VÒNG ĐỜI BÀI KIỂM TRA & ÔN TẬP (SRS 2.0: /api/srs/quizzes & /api/srs/attempts)
   // =====================================================================
 
   /**
-   * 2.1 Khởi tạo bài thi Quiz mới (Create Quiz Attempt)
-   * Endpoint: POST /api/srs/quiz-attempts
-   * @param payload { itemIds: string[] | null, questionFormat?: "MC" }
+   * 2.1 (SRS 2.0) Khởi tạo bài Quiz mới & tải ngay bộ câu hỏi chi tiết
+   * Endpoints: POST /api/srs/quizzes -> GET /api/srs/attempts/{attemptId}
    */
-  createQuizAttempt: async (
-    payload: CreateQuizAttemptRequest
-  ): Promise<QuizAttemptDto> => {
-    // Chống duplicate song song do React StrictMode hoặc người dùng kích hoạt đồng thời
+  createQuiz: async (payload: CreateQuizRequest): Promise<QuizAttemptDto> => {
     if (_inFlightCreateQuiz) {
       return _inFlightCreateQuiz;
     }
 
-    const idList = payload.cardIds !== undefined ? payload.cardIds : payload.itemIds ?? null;
-    const normalizedPayload = {
-      cardIds: idList,
-      itemIds: idList,
-      questionFormat: payload.questionFormat || "MC",
-      ...(payload.attemptMode ? { attemptMode: payload.attemptMode } : {}),
+    const requestBody: CreateQuizRequest = {
+      itemIds: payload.itemIds ?? null,
+      ...(payload.mode ? { mode: payload.mode } : {}),
     };
 
     _inFlightCreateQuiz = (async () => {
       try {
-        const response = await axiosClient.post<QuizAttemptDto>(
-          "/api/srs/quiz-attempts",
-          normalizedPayload
+        const response = await axiosClient.post<any>(
+          "/api/srs/quizzes",
+          requestBody
         );
-        return response.data;
+        const rawData = response?.data;
+
+        // 1. Trường hợp 201 Created trả về UUID string trực tiếp hoặc object
+        let newAttemptId: string | null = null;
+        if (typeof rawData === "string" && rawData.trim().length > 0) {
+          newAttemptId = rawData.replace(/^"|"$/g, "").trim();
+        } else if (rawData && typeof rawData === "object") {
+          newAttemptId = rawData.attemptId || rawData.id || null;
+        }
+
+        // 2. Fallback đọc UUID từ header Location nếu body rỗng
+        if (!newAttemptId) {
+          const locationHeader =
+            response?.headers?.location || response?.headers?.Location || "";
+          const locMatch = String(locationHeader).match(
+            /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+          );
+          if (locMatch) newAttemptId = locMatch[0];
+        }
+
+        // 3. Fallback cuối: truy vấn phiên InProgress vừa tạo trên Backend
+        if (!newAttemptId) {
+          const activeList = await srsApi.getAttempts({
+            status: "InProgress",
+            pageNumber: 1,
+            pageSize: 1,
+          });
+          newAttemptId = activeList?.items?.[0]?.id || null;
+        }
+
+        if (!newAttemptId) {
+          throw new Error(
+            "Tạo bài Quiz thành công nhưng không lấy được attemptId từ Server."
+          );
+        }
+
+        if (
+          rawData &&
+          typeof rawData === "object" &&
+          Array.isArray(rawData.questions)
+        ) {
+          return normalizeQuizAttempt(rawData);
+        }
+
+        return await srsApi.getAttemptById(newAttemptId);
       } finally {
         setTimeout(() => {
           _inFlightCreateQuiz = null;
@@ -448,42 +628,96 @@ export const srsApi = {
   },
 
   /**
-   * 2.2 Nộp bài thi, chấm điểm & cập nhật thuật toán SM-2 (Submit Quiz Attempt)
-   * Endpoint: POST /api/srs/quiz-attempts/{attemptId}/submit
-   * Hỗ trợ cả trắc nghiệm (selectedOptionId: "A"|"B"|"C"|"D") và câu hỏi gõ chữ (textAnswer)
+   * 2.2 (SRS 2.0) Lấy danh sách lượt làm Quiz có phân trang & lọc theo trạng thái
+   * Endpoint: GET /api/srs/attempts
    */
-  submitQuizAttempt: async (
+  getAttempts: async (
+    params?: GetQuizAttemptsParams
+  ): Promise<QuizAttemptPaginatedList> => {
+    const query: Record<string, any> = {};
+    if (params?.status !== undefined && params.status !== "") {
+      query.status = params.status;
+    }
+    if (params?.pageNumber !== undefined) {
+      query.pageNumber = params.pageNumber;
+    }
+    if (params?.pageSize !== undefined) {
+      query.pageSize = params.pageSize;
+    }
+
+    const response = await axiosClient.get<QuizAttemptPaginatedList>(
+      "/api/srs/attempts",
+      { params: query }
+    );
+    return response.data;
+  },
+
+  /**
+   * 2.3 (SRS 2.0) Lấy chi tiết lượt thi (dùng khi mới tạo xong, đang làm dở InProgress, hoặc xem lại)
+   * Endpoint: GET /api/srs/attempts/{attemptId}
+   */
+  getAttemptById: async (attemptId: string): Promise<QuizAttemptDto> => {
+    const response = await axiosClient.get<QuizAttemptDetailDto>(
+      `/api/srs/attempts/${attemptId}`
+    );
+    return normalizeQuizAttempt(response.data);
+  },
+
+  /**
+   * 2.4 (SRS 2.0) Lưu đáp án cho 1 câu hỏi trong lượt thi đang làm (Create Attempt Detail)
+   * Endpoint: POST /api/srs/attempts/{attemptId}/details
+   * @returns raw detailId (UUID) để phục vụ cập nhật đáp án nếu học viên đổi lựa chọn
+   */
+  createAttemptDetail: async (
     attemptId: string,
-    payload: SubmitQuizAttemptRequest
-  ): Promise<SubmitQuizAttemptResponse> => {
+    payload: CreateAttemptDetailRequest
+  ): Promise<string> => {
+    const requestBody: CreateAttemptDetailRequest = {
+      quizItemId: payload.quizItemId,
+      selectedAnswer: payload.selectedAnswer ?? null,
+      timeSpentMs: Math.max(0, Math.round(payload.timeSpentMs || 0)),
+    };
+    const response = await axiosClient.post<any>(
+      `/api/srs/attempts/${attemptId}/details`,
+      requestBody
+    );
+    return extractUuidFromCreatedResponse(response) || "";
+  },
+
+  /**
+   * 2.5 (SRS 2.0) Cập nhật lại đáp án đã lưu trước khi nộp bài (Update Attempt Detail)
+   * Endpoint: PUT /api/srs/attempts/{attemptId}/details/{detailId}
+   */
+  updateAttemptDetail: async (
+    attemptId: string,
+    detailId: string,
+    payload: UpdateAttemptDetailRequest
+  ): Promise<void> => {
+    const requestBody: UpdateAttemptDetailRequest = {
+      selectedAnswer: payload.selectedAnswer ?? null,
+      timeSpentMs: Math.max(0, Math.round(payload.timeSpentMs || 0)),
+    };
+    await axiosClient.put(
+      `/api/srs/attempts/${attemptId}/details/${detailId}`,
+      requestBody
+    );
+  },
+
+  /**
+   * 2.6 (SRS 2.0) Nộp bài thi, chốt điểm, cập nhật SM-2 & kích hoạt chấm AI bất đồng bộ
+   * Endpoints: PATCH /api/srs/attempts/{attemptId}/submit -> GET /api/srs/attempts/{attemptId}/result
+   */
+  submitAttempt: async (
+    attemptId: string
+  ): Promise<QuizAttemptResultDto> => {
     if (_inFlightSubmitQuiz.has(attemptId)) {
       return _inFlightSubmitQuiz.get(attemptId)!;
     }
 
-    const normalizedAnswers = payload.answers.map((ans) => ({
-      ...ans,
-      questionId: ans.questionId || ans.itemId,
-      itemId: ans.itemId || ans.questionId,
-      selectedOptionId: ans.selectedOptionId ?? ans.textAnswer ?? "",
-      ...(ans.textAnswer !== undefined ? { textAnswer: ans.textAnswer } : {}),
-    }));
-
     const promise = (async () => {
       try {
-        const response = await axiosClient.post<any>(
-          `/api/srs/quiz-attempts/${attemptId}/submit`,
-          { answers: normalizedAnswers }
-        );
-        const data = response.data;
-        const ansList = data.answers || data.results || [];
-        return {
-          ...data,
-          totalQuestions: data.totalQuestions ?? data.totalItems ?? ansList.length,
-          correctAnswers: data.correctAnswers ?? data.correctItems ?? 0,
-          completedAt: data.completedAt ?? new Date().toISOString(),
-          results: ansList,
-          answers: ansList,
-        };
+        await axiosClient.patch(`/api/srs/attempts/${attemptId}/submit`);
+        return await srsApi.getAttemptResult(attemptId);
       } finally {
         setTimeout(() => {
           _inFlightSubmitQuiz.delete(attemptId);
@@ -496,55 +730,86 @@ export const srsApi = {
   },
 
   /**
-   * 2.3 Xem kết quả chi tiết bài thi đã hoàn thành (Get Quiz Attempt Result)
-   * Endpoint: GET /api/srs/quiz-attempts/{attemptId}/result
+   * 2.7 (SRS 2.0) Lấy kết quả tổng kết & phản hồi AI của bài thi đã nộp
+   * Endpoint: GET /api/srs/attempts/{attemptId}/result
    */
-  getQuizResult: async (
+  getAttemptResult: async (
     attemptId: string
-  ): Promise<SubmitQuizAttemptResponse> => {
-    const response = await axiosClient.get<any>(
-      `/api/srs/quiz-attempts/${attemptId}/result`
+  ): Promise<QuizAttemptResultDto> => {
+    const response = await axiosClient.get<QuizAttemptResultDto>(
+      `/api/srs/attempts/${attemptId}/result`
     );
-    const data = response.data;
-    const ansList = data.answers || data.results || [];
-    return {
-      ...data,
-      totalQuestions: data.totalQuestions ?? data.totalItems ?? ansList.length,
-      correctAnswers: data.correctAnswers ?? data.correctItems ?? 0,
-      completedAt: data.completedAt ?? new Date().toISOString(),
-      results: ansList,
-      answers: ansList,
-    };
+    return normalizeQuizAttemptResult(response.data);
   },
 
   /**
-   * 2.4 Luyện tập lại bài thi (Retry Quiz Attempt)
-   * Endpoint: POST /api/srs/quiz-attempts/{attemptId}/retry
-   * @param payload { retryMode: "All" | "MistakesOnly" }
+   * 2.8 (SRS 2.0) Tạo lượt thi mới từ đề Quiz gốc (Retry Quiz)
+   * Endpoints: POST /api/srs/quizzes/{quizId}/retry -> GET /api/srs/attempts/{newAttemptId}
    */
-  retryQuizAttempt: async (
-    attemptId: string,
-    payload?: RetryQuizAttemptRequest
-  ): Promise<QuizAttemptDto> => {
-    const response = await axiosClient.post<QuizAttemptDto>(
-      `/api/srs/quiz-attempts/${attemptId}/retry`,
-      payload ? { retryMode: payload.retryMode || "All" } : { retryMode: "All" }
+  retryQuiz: async (quizId: string): Promise<QuizAttemptDto> => {
+    const response = await axiosClient.post<any>(
+      `/api/srs/quizzes/${quizId}/retry`
     );
-    return response.data;
+    let newAttemptId = extractUuidFromCreatedResponse(response);
+
+    if (!newAttemptId) {
+      const activeList = await srsApi.getAttempts({
+        status: "InProgress",
+        pageNumber: 1,
+        pageSize: 1,
+      });
+      newAttemptId = activeList?.items?.[0]?.id || null;
+    }
+
+    if (!newAttemptId) {
+      throw new Error("Tạo lượt làm lại thành công nhưng không nhận được attemptId.");
+    }
+
+    return await srsApi.getAttemptById(newAttemptId);
   },
 
   /**
-   * 2.5 Hủy bài thi đang làm dở dang (Cancel Quiz Attempt)
-   * Endpoint: POST /api/srs/quiz-attempts/{attemptId}/cancel
-   * Đánh dấu Abandoned, giải phóng khóa InProgress và không trừ điểm SM-2
+   * 2.9 (SRS 2.0) Hủy mềm lượt thi đang InProgress (Soft Cancel -> Canceled)
+   * Endpoint: DELETE /api/srs/attempts/{attemptId}
    */
-  cancelQuizAttempt: async (
-    attemptId: string
-  ): Promise<CancelQuizAttemptResponse> => {
-    const response = await axiosClient.post<CancelQuizAttemptResponse>(
-      `/api/srs/quiz-attempts/${attemptId}/cancel`
-    );
-    return response.data;
+  deleteAttempt: async (attemptId: string): Promise<void> => {
+    await axiosClient.delete(`/api/srs/attempts/${attemptId}`);
+  },
+
+  /**
+   * 2.9b (SRS 2.0) Chốt trạng thái hết hạn (Expired) cho lượt thi quá hạn expiresAt
+   * Gọi PATCH /api/srs/attempts/{attemptId}/submit: Backend cập nhật Expired (400 QUIZ_ATTEMPT.EXPIRED).
+   */
+  expireAttempt: async (attemptId: string): Promise<void> => {
+    if (!attemptId) return;
+    try {
+      await axiosClient.patch(`/api/srs/attempts/${attemptId}/submit`);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const errCode =
+        err?.response?.data?.errorCode || err?.response?.data?.code || "";
+      if (
+        status === 400 ||
+        status === 404 ||
+        status === 409 ||
+        errCode === "QUIZ_ATTEMPT.EXPIRED" ||
+        errCode === "QUIZ_ATTEMPT.ALREADY_COMPLETED"
+      ) {
+        return;
+      }
+      throw err;
+    } finally {
+      if (typeof window !== "undefined") {
+        try {
+          if (localStorage.getItem("srs_active_attempt_id") === attemptId) {
+            localStorage.removeItem("srs_active_attempt_id");
+          }
+          if (sessionStorage.getItem("srs_active_attempt_id") === attemptId) {
+            sessionStorage.removeItem("srs_active_attempt_id");
+          }
+        } catch {}
+      }
+    }
   },
 
   // =====================================================================
@@ -552,7 +817,7 @@ export const srsApi = {
   // =====================================================================
 
   /**
-   * 3.1 Khởi tạo phiên học thẻ ghi nhớ Flashcard kèm Video Context
+   * 3.1 (SRS 2.0) Khởi tạo phiên học thẻ ghi nhớ Flashcard từ danh sách itemIds
    * Endpoint: POST /api/srs/flashcard-sessions
    * @param payload { itemIds: UUID[] }
    */
@@ -563,12 +828,88 @@ export const srsApi = {
       "/api/srs/flashcard-sessions",
       { itemIds: payload.itemIds }
     );
-    return normalizeFlashcardSession(response.data);
+    const data = response.data;
+    const hasCardsPayload =
+      data &&
+      typeof data === "object" &&
+      ((Array.isArray(data.cards) && data.cards.length > 0) ||
+        (Array.isArray(data.items) && data.items.length > 0));
+
+    if (hasCardsPayload) {
+      return normalizeFlashcardSession(data);
+    }
+
+    // Swagger 201 Created có thể trả về UUID string, object { sessionId }, header Location hoặc body rỗng
+    const uuidRegex =
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+    let createdSessionId = "";
+
+    if (typeof data === "string") {
+      createdSessionId = data.trim().match(uuidRegex)?.[0] || data.trim();
+    } else if (data && typeof data === "object") {
+      createdSessionId = data.sessionId || data.id || "";
+    }
+
+    if (!createdSessionId) {
+      const locationHeader =
+        response.headers?.location || response.headers?.Location || "";
+      if (typeof locationHeader === "string" && locationHeader) {
+        createdSessionId = locationHeader.match(uuidRegex)?.[0] || "";
+      }
+    }
+
+    if (!createdSessionId) {
+      const activeList = await srsApi.getFlashcardSessions({
+        status: "InProgress",
+        pageNumber: 1,
+        pageSize: 1,
+      });
+      createdSessionId = activeList.items?.[0]?.id || "";
+    }
+
+    if (createdSessionId) {
+      return srsApi.getFlashcardSession(createdSessionId);
+    }
+
+    return normalizeFlashcardSession(data);
   },
 
   /**
-   * 3.2 Xem chi tiết / Tiếp tục phiên học thẻ Flashcard khi chưa hết hạn (1 giờ)
-   * Endpoint: GET /api/srs/flashcard-sessions/{id}
+   * 3.1b (SRS 2.0) Lấy danh sách lịch sử các phiên học Flashcard (có phân trang & lọc status)
+   * Endpoint: GET /api/srs/flashcard-sessions
+   * Query params: status (InProgress, Completed, Expired, Canceled), pageNumber, pageSize
+   */
+  getFlashcardSessions: async (
+    params?: GetFlashcardSessionsParams
+  ): Promise<FlashcardSessionPaginatedList> => {
+    const queryParams: Record<string, any> = {};
+    if (params?.status) queryParams.status = params.status;
+    if (params?.pageNumber !== undefined) queryParams.pageNumber = params.pageNumber;
+    if (params?.pageSize !== undefined) queryParams.pageSize = params.pageSize;
+
+    const response = await axiosClient.get<any>("/api/srs/flashcard-sessions", {
+      params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+    });
+    const data = response.data || {};
+    const items = Array.isArray(data)
+      ? data
+      : Array.isArray(data.items)
+      ? data.items
+      : [];
+
+    return {
+      items,
+      pageNumber: data.pageNumber ?? params?.pageNumber ?? 1,
+      totalPages: data.totalPages ?? 1,
+      totalCount: data.totalCount ?? items.length,
+      hasPreviousPage: Boolean(data.hasPreviousPage),
+      hasNextPage: Boolean(data.hasNextPage),
+    };
+  },
+
+  /**
+   * 3.2 (SRS 2.0) Xem chi tiết / Tiếp tục phiên học thẻ Flashcard khi chưa hết hạn (1 giờ)
+   * Endpoint: GET /api/srs/flashcard-sessions/{sessionId}
    * @param sessionId Mã phiên học Flashcard
    */
   getFlashcardSession: async (
@@ -581,19 +922,57 @@ export const srsApi = {
   },
 
   /**
-   * 3.3 Nộp kết quả tự đánh giá phiên học thẻ Flashcard (Forgot = Q1, Hard = Q3, Easy = Q5)
-   * Endpoint: POST /api/srs/flashcard-sessions/{id}/submit
-   * @param sessionId Mã phiên học Flashcard
-   * @param payload { ratings: [{ savedItemId: UUID, rating: "Forgot" | "Hard" | "Easy" }] }
+   * 3.2b (SRS 2.0) Chấm điểm On-Demand 1 thẻ trong phiên học Flashcard (lần đầu tạo item)
+   * Endpoint: POST /api/srs/flashcard-sessions/{sessionId}/items
+   * @returns itemId (UUID) của bản ghi flashcard_session_items vừa tạo (201 Created)
+   */
+  createFlashcardSessionItem: async (
+    sessionId: string,
+    payload: CreateFlashcardSessionItemRequest
+  ): Promise<string> => {
+    const response = await axiosClient.post<
+      string | { itemId?: string; id?: string }
+    >(`/api/srs/flashcard-sessions/${sessionId}/items`, {
+      savedItemId: payload.savedItemId,
+      rating: payload.rating,
+    });
+    const data = response.data;
+    if (typeof data === "string") {
+      return data.trim();
+    }
+    if (data && typeof data === "object") {
+      return data.itemId || data.id || "";
+    }
+    return "";
+  },
+
+  /**
+   * 3.2c (SRS 2.0) Cập nhật lại rating ('Forgot' | 'Hard' | 'Easy') cho thẻ đã đánh giá trước khi nộp
+   * Endpoint: PUT /api/srs/flashcard-sessions/{sessionId}/items/{itemId}
+   * @returns 204 No Content
+   */
+  updateFlashcardSessionItem: async (
+    sessionId: string,
+    itemId: string,
+    payload: UpdateFlashcardSessionItemRequest | FlashcardRatingType
+  ): Promise<void> => {
+    const rating = typeof payload === "string" ? payload : payload.rating;
+    await axiosClient.put(
+      `/api/srs/flashcard-sessions/${sessionId}/items/${itemId}`,
+      { rating }
+    );
+  },
+
+  /**
+   * 3.3 (SRS 2.0) Nộp kết quả hoàn thành phiên học thẻ Flashcard (bắt buộc dùng PATCH, không cần body)
+   * Endpoint: PATCH /api/srs/flashcard-sessions/{sessionId}/submit -> 204 No Content
+   * Tự động gọi kèm GET /result để trả về thống kê & khoảng cách SM-2 mới cho UI.
    */
   submitFlashcardSession: async (
     sessionId: string,
-    payload: SubmitFlashcardSessionRequest
+    _payload?: SubmitFlashcardSessionRequest
   ): Promise<SubmitFlashcardSessionResponse> => {
-    const response = await axiosClient.post<SubmitFlashcardSessionResponse>(
-      `/api/srs/flashcard-sessions/${sessionId}/submit`,
-      payload
-    );
+    await axiosClient.patch(`/api/srs/flashcard-sessions/${sessionId}/submit`);
     if (typeof window !== "undefined") {
       try {
         if (localStorage.getItem("srs_active_flashcard_session_id") === sessionId) {
@@ -601,20 +980,42 @@ export const srsApi = {
         }
       } catch {}
     }
-    return response.data;
+
+    const result = await srsApi.getFlashcardSessionResult(sessionId).catch(() => null);
+    if (result) {
+      return {
+        ...result,
+        status: result.status || "Completed",
+        totalReviewed: result.totalItems,
+      };
+    }
+
+    return {
+      sessionId,
+      status: "Completed",
+      completedAt: new Date().toISOString(),
+    };
   },
 
   /**
-   * 3.4 Hủy phiên học thẻ Flashcard dở dang (không phạt điểm SM-2, giải phóng khóa 1 giờ)
-   * Endpoint: POST /api/srs/flashcard-sessions/{id}/cancel
-   * @param sessionId Mã phiên học Flashcard
+   * 3.3b (SRS 2.0) Lấy kết quả tổng kết & khoảng cách SM-2 mới sau khi hoàn thành phiên Flashcard
+   * Endpoint: GET /api/srs/flashcard-sessions/{sessionId}/result
    */
-  cancelFlashcardSession: async (
+  getFlashcardSessionResult: async (
     sessionId: string
-  ): Promise<CancelFlashcardSessionResponse> => {
-    const response = await axiosClient.post<CancelFlashcardSessionResponse>(
-      `/api/srs/flashcard-sessions/${sessionId}/cancel`
+  ): Promise<FlashcardSessionResultDto> => {
+    const response = await axiosClient.get<FlashcardSessionResultDto>(
+      `/api/srs/flashcard-sessions/${sessionId}/result`
     );
+    return response.data;
+  },
+
+  /**
+   * 3.4 (SRS 2.0) Hủy phiên học thẻ Flashcard dở dang (chuyển trạng thái Canceled, giải phóng khóa)
+   * Endpoint: DELETE /api/srs/flashcard-sessions/{sessionId} -> 204 No Content
+   */
+  deleteFlashcardSession: async (sessionId: string): Promise<void> => {
+    await axiosClient.delete(`/api/srs/flashcard-sessions/${sessionId}`);
     if (typeof window !== "undefined") {
       try {
         if (localStorage.getItem("srs_active_flashcard_session_id") === sessionId) {
@@ -622,152 +1023,145 @@ export const srsApi = {
         }
       } catch {}
     }
-    return response.data;
-  },
-
-  // =====================================================================
-  // 4. QUẢN LÝ NGÂN HÀNG ĐỀ THI (/api/srs/bank-questions - Curator & Admin)
-  // =====================================================================
-
-  /**
-   * 4.1 Tạo mới câu hỏi trong ngân hàng đề thi
-   * Endpoint: POST /api/srs/bank-questions
-   */
-  createBankQuestion: async (
-    payload: CreateBankQuestionRequest
-  ): Promise<BankQuestionDto> => {
-    const response = await axiosClient.post<BankQuestionDto>(
-      "/api/srs/bank-questions",
-      payload
-    );
-    return response.data;
   },
 
   /**
-   * 4.2 Lấy danh sách câu hỏi ngân hàng theo bộ lọc
-   * Endpoint: GET /api/srs/bank-questions
+   * 3.4b (SRS 2.0) Chốt trạng thái hết hạn (Expired) cho phiên Flashcard đã quá expiresAt
+   * Gọi PATCH /api/srs/flashcard-sessions/{sessionId}/submit: Backend cập nhật Expired (400 FLASHCARD_SESSION.EXPIRED).
    */
-  getBankQuestions: async (
+  expireFlashcardSession: async (sessionId: string): Promise<void> => {
+    if (!sessionId) return;
+    try {
+      await axiosClient.patch(`/api/srs/flashcard-sessions/${sessionId}/submit`);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const errCode =
+        err?.response?.data?.errorCode || err?.response?.data?.code || "";
+      if (
+        status === 400 ||
+        status === 404 ||
+        status === 409 ||
+        errCode === "FLASHCARD_SESSION.EXPIRED" ||
+        errCode === "FLASHCARD_SESSION.ALREADY_COMPLETED"
+      ) {
+        return;
+      }
+      throw err;
+    } finally {
+      if (typeof window !== "undefined") {
+        try {
+          if (localStorage.getItem("srs_active_flashcard_session_id") === sessionId) {
+            localStorage.removeItem("srs_active_flashcard_session_id");
+          }
+        } catch {}
+      }
+    }
+  },
+
+  // =====================================================================
+  // 4. QUẢN LÝ NGÂN HÀNG CÂU HỎI GIÁM TUYỂN (SRS 2.0: /api/srs/questions)
+  // =====================================================================
+
+  /**
+   * 4.1 (SRS 2.0) Lấy danh sách câu hỏi ngân hàng có lọc & phân trang
+   * Endpoint: GET /api/srs/questions
+   */
+  getQuestions: async (
     params?: GetBankQuestionsParams
   ): Promise<BankQuestionDto[]> => {
-    const response = await axiosClient.get<any>("/api/srs/bank-questions", {
-      params,
+    const query: Record<string, any> = {};
+    if (params?.meaningId) query.meaningId = params.meaningId;
+    if (params?.questionTypeId) query.questionTypeId = params.questionTypeId;
+    if (params?.difficulty !== undefined && params.difficulty !== "") {
+      query.difficulty = String(params.difficulty);
+    }
+    if (params?.isActive !== undefined) query.isActive = params.isActive;
+    if (params?.page !== undefined) query.page = params.page;
+    if (params?.pageSize !== undefined) query.pageSize = params.pageSize;
+
+    const response = await axiosClient.get<any>("/api/srs/questions", {
+      params: query,
     });
     const data = response.data;
-    if (Array.isArray(data)) return data;
-    if (data && Array.isArray(data.items)) return data.items;
-    return [];
+    const rawList: any[] = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.items)
+      ? data.items
+      : [];
+    return rawList.map(normalizeBankQuestion);
   },
 
   /**
-   * 4.3 Xem chi tiết một câu hỏi trong ngân hàng đề thi
-   * Endpoint: GET /api/srs/bank-questions/{id}
+   * 4.2 (SRS 2.0) Tạo mới câu hỏi trong ngân hàng (LinguisticCurator)
+   * Endpoint: POST /api/srs/questions -> 201 Created trả về raw UUID (questionId)
    */
-  getBankQuestionById: async (id: string): Promise<BankQuestionDto> => {
-    const response = await axiosClient.get<BankQuestionDto>(
-      `/api/srs/bank-questions/${id}`
-    );
-    return response.data;
+  createQuestion: async (
+    payload: CreateBankQuestionPayload
+  ): Promise<string> => {
+    const body: CreateBankQuestionPayload = {
+      knowledgeMeaningId: payload.knowledgeMeaningId,
+      questionTypeId: payload.questionTypeId,
+      question: payload.question ?? null,
+      answers: payload.answers ?? null,
+      correctAnswer: payload.correctAnswer ?? null,
+      ...(payload.explanation !== undefined ? { explanation: payload.explanation } : {}),
+      ...(payload.difficulty !== undefined ? { difficulty: payload.difficulty } : {}),
+      ...(payload.isActive !== undefined ? { isActive: payload.isActive } : {}),
+      ...(payload.mediaType !== undefined ? { mediaType: payload.mediaType } : {}),
+      ...(payload.mediaUrl !== undefined ? { mediaUrl: payload.mediaUrl } : {}),
+      ...(payload.mediaMetadata !== undefined
+        ? { mediaMetadata: payload.mediaMetadata }
+        : {}),
+    };
+
+    const response = await axiosClient.post<any>("/api/srs/questions", body);
+    return extractUuidFromCreatedResponse(response) || "";
   },
 
   /**
-   * 4.4 Cập nhật nội dung câu hỏi, đáp án, giải thích
-   * Endpoint: PUT /api/srs/bank-questions/{id}
+   * 4.3 (SRS 2.0) Xem chi tiết một câu hỏi trong ngân hàng
+   * Endpoint: GET /api/srs/questions/{id}
    */
-  updateBankQuestion: async (
+  getQuestionById: async (id: string): Promise<BankQuestionDto> => {
+    const response = await axiosClient.get<any>(`/api/srs/questions/${id}`);
+    return normalizeBankQuestion(response.data);
+  },
+
+  /**
+   * 4.4 (SRS 2.0) Cập nhật nội dung, đáp án, giải thích, độ khó & media của câu hỏi
+   * Endpoint: PUT /api/srs/questions/{id} -> 204 No Content
+   */
+  updateQuestion: async (
     id: string,
-    payload: UpdateBankQuestionRequest
-  ): Promise<BankQuestionDto> => {
-    const response = await axiosClient.put<BankQuestionDto>(
-      `/api/srs/bank-questions/${id}`,
-      payload
-    );
-    return response.data;
+    payload: UpdateBankQuestionPayload
+  ): Promise<void> => {
+    const body: UpdateBankQuestionPayload = {
+      ...(payload.question !== undefined ? { question: payload.question } : {}),
+      ...(payload.answers !== undefined ? { answers: payload.answers } : {}),
+      ...(payload.correctAnswer !== undefined
+        ? { correctAnswer: payload.correctAnswer }
+        : {}),
+      ...(payload.explanation !== undefined
+        ? { explanation: payload.explanation }
+        : {}),
+      ...(payload.difficulty !== undefined
+        ? { difficulty: payload.difficulty }
+        : {}),
+      ...(payload.mediaType !== undefined ? { mediaType: payload.mediaType } : {}),
+      ...(payload.mediaUrl !== undefined ? { mediaUrl: payload.mediaUrl } : {}),
+      ...(payload.mediaMetadata !== undefined
+        ? { mediaMetadata: payload.mediaMetadata }
+        : {}),
+    };
+
+    await axiosClient.put(`/api/srs/questions/${id}`, body);
   },
 
   /**
-   * 4.5 Bật/tắt trạng thái kích hoạt của câu hỏi ngân hàng
-   * Endpoint: PATCH /api/srs/bank-questions/{id}/status
+   * 4.5 (SRS 2.0) Xóa câu hỏi (xóa cứng nếu chưa dùng trong Quiz; ẩn mềm isActive=false nếu đã có lịch sử Quiz)
+   * Endpoint: DELETE /api/srs/questions/{id} -> 204 No Content
    */
-  updateBankQuestionStatus: async (
-    id: string,
-    payload: UpdateBankQuestionStatusRequest
-  ): Promise<BankQuestionDto> => {
-    const response = await axiosClient.patch<BankQuestionDto>(
-      `/api/srs/bank-questions/${id}/status`,
-      payload
-    );
-    return response.data;
-  },
-
-  // =====================================================================
-  // 5. CÁC API TƯƠNG THÍCH NGƯỢC (BACKWARD COMPATIBILITY)
-  // =====================================================================
-
-  /**
-   * Lấy toàn bộ thẻ SRS đang hoạt động (Active) của người dùng hiện tại
-   */
-  getActiveCards: async (): Promise<SrsCardDto[]> => {
-    try {
-      const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/active");
-      return response.data;
-    } catch {
-      const items = await srsApi.getItems("Active");
-      return items.map((item) => ({
-        cardId: item.id,
-        noteId: item.id,
-        learningUnitId: item.learningUnitId || "",
-        expression: item.expression,
-        reading: item.reading,
-        meaning: item.meaning,
-        dueAt: item.dueAt,
-        repetitions: item.repetitions ?? 0,
-        intervalDays: item.intervalDays ?? 1,
-      }));
-    }
-  },
-
-  /**
-   * Lấy các thẻ SRS đã đến hạn ôn tập (Due)
-   */
-  getDueCards: async (): Promise<SrsCardDto[]> => {
-    try {
-      const response = await axiosClient.get<SrsCardDto[]>("/api/srs/cards/due");
-      return response.data;
-    } catch {
-      const items = await srsApi.getItems({ dueOnly: true });
-      return items.map((item) => ({
-        cardId: item.id,
-        noteId: item.id,
-        learningUnitId: item.learningUnitId || "",
-        expression: item.expression,
-        reading: item.reading,
-        meaning: item.meaning,
-        dueAt: item.dueAt,
-        repetitions: item.repetitions ?? 0,
-        intervalDays: item.intervalDays ?? 1,
-      }));
-    }
-  },
-
-  /**
-   * [Tương thích ngược]: Lấy danh sách thẻ SRS
-   */
-  getCards: async (): Promise<SrsCardDto[]> => {
-    return srsApi.getActiveCards();
-  },
-
-  /**
-   * Đăng ký một từ vựng / bài học vào hệ thống SRS
-   * Endpoint: POST /api/srs/notes
-   */
-  enrollNote: async (
-    payload: EnrollNoteRequest
-  ): Promise<EnrollNoteResponse> => {
-    const response = await axiosClient.post<EnrollNoteResponse>(
-      "/api/srs/notes",
-      payload
-    );
-    return response.data;
+  deleteQuestion: async (id: string): Promise<void> => {
+    await axiosClient.delete(`/api/srs/questions/${id}`);
   },
 };

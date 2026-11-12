@@ -103,6 +103,9 @@ export interface SrsQuizQuestion {
     nativeProTip: string;
     usageExampleJp: string;
     usageExampleVi: string;
+    aiFeedback?: string | null;
+    baseExplanation?: string | null;
+    isPendingAiEvaluation?: boolean;
     pastMistakeHistory?: QuizPastMistakeHistory;
   };
   itemFlashcard?: QuizItemFlashcard;
@@ -115,7 +118,11 @@ export interface SrsQuizQuestion {
 
 export interface QuizSessionResult {
   totalQuestions: number;
+  answeredQuestions?: number;
+  totalAttemptQuestions?: number;
   dueReviewedCount?: number;
+  isEvaluated?: boolean;
+  aiEvalTimedOut?: boolean;
   correctCount: number;
   accuracyRate: number; // e.g. 80%
   xpEarned: number;

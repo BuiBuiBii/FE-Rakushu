@@ -641,21 +641,9 @@ export default function QuizDemoPage() {
     }
   };
 
-  const handleRestart = (mode: "All" | "MistakesOnly") => {
+  const handleRestart = () => {
     setIsDropdownOpen(false);
-    if (mode === "MistakesOnly") {
-      const filtered = sessionResult.updatedQuestions.filter((q) => !q.isCorrect);
-      toast.success(`Đang mô phỏng chế độ luyện lại ${filtered.length} câu sai...`);
-      setSessionResult((prev) => ({
-        ...prev,
-        totalQuestions: filtered.length,
-        correctCount: 0,
-        accuracyRate: 0,
-        updatedQuestions: filtered,
-      }));
-    } else {
-      handleLoadPreset(activePreset);
-    }
+    handleLoadPreset(activePreset);
   };
 
   // Live Card Actions
@@ -829,7 +817,7 @@ export default function QuizDemoPage() {
           <div className="space-y-0.5 pt-0.5">
             <button
               type="button"
-              onClick={() => handleRestart("All")}
+              onClick={() => handleRestart()}
               className="w-full text-left px-2.5 py-1.5 rounded-xl font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5 text-[#5B8267]" />
@@ -864,8 +852,7 @@ export default function QuizDemoPage() {
         /* CHẾ ĐỘ 1: XEM TỔNG KẾT BÀI QUIZ (Giao diện 4 thẻ chuẩn hóa, Dropdown Demo đặt gần chữ Khá tốt) */
         <QuizSummary
           result={sessionResult}
-          onRestart={() => handleRestart("All")}
-          onRetryMistakes={() => handleRestart("MistakesOnly")}
+          onRestart={handleRestart}
           headerExtra={renderDemoDropdown()}
         />
       ) : (

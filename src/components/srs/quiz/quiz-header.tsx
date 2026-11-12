@@ -75,7 +75,7 @@ export function QuizHeader({
             </span>
             {mode === "practice" && (
               <span className="text-[10px] font-normal opacity-85 border-l border-current/30 pl-1.5 ml-0.5">
-                {feedback === "instant" ? "Hiện đáp án ngay" : "Xem đáp án khi xong"}
+                Xem đáp án khi nộp bài
               </span>
             )}
           </span>
@@ -136,11 +136,7 @@ export function QuizHeader({
         </Link>
 
         <Link
-          href={
-            wordsParam
-              ? `/srs/flashcards?words=${wordsParam}${statusKey ? `&status=${statusKey}` : ""}${title ? `&title=${encodeURIComponent(title)}` : ""}`
-              : "/srs/flashcards"
-          }
+          href="/srs/flashcards"
           onClick={(e) => {
             if (onRequestCancel) {
               e.preventDefault();

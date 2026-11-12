@@ -180,7 +180,7 @@ export function QuizQuestionCard({
               <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-japanese">
                 {displayKeyword}
               </span>
-              {question.reading && !displayKeyword.includes(question.reading) && (
+              {isAnswered && question.reading && !displayKeyword.includes(question.reading) && (
                 <span className="text-xs text-slate-500 font-normal font-japanese">
                   ({question.reading})
                 </span>
@@ -208,7 +208,7 @@ export function QuizQuestionCard({
           <QuizMediaViewer
             type={question.questionType}
             audioUrl={question.audioUrl}
-            audioText={targetWord || question.kanjiWord || question.reading || question.originContext?.savedText}
+            audioText={targetWord || question.kanjiWord || question.originContext?.savedText}
             imageUrl={question.imageUrl}
             imageCaption={question.originContext?.videoTitle || targetWord || question.kanjiWord}
             videoUrl={question.videoUrl || question.originContext?.videoSrc}
@@ -240,7 +240,7 @@ export function QuizQuestionCard({
                     「{targetWord}」
                   </h2>
                 </div>
-                {question.reading && !targetWord.includes(question.reading) && (
+                {isAnswered && question.reading && !targetWord.includes(question.reading) && (
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
                     [{question.reading}]
                   </p>
@@ -390,7 +390,7 @@ export function QuizQuestionCard({
           question: question.question,
           correctAnswer:
             question.options?.find((o) => o.id === question.correctOptionId)?.text ||
-            question.reading ||
+            (isAnswered ? question.reading : undefined) ||
             question.kanjiWord ||
             undefined,
         }}

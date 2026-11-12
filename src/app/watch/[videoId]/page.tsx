@@ -8,6 +8,7 @@ import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
+import { Toaster } from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { videoApi, speakerApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
@@ -34,6 +35,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [savedItemsSyncKey, setSavedItemsSyncKey] = useState<number>(0);
   const [viewingLearningUnit, setViewingLearningUnit] = useState<{
     segmentId: string;
     learningUnitId: string;
@@ -506,6 +508,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             onViewLearningUnitDetail={(segmentId, learningUnitId) => {
               setViewingLearningUnit({ segmentId, learningUnitId });
             }}
+            savedItemsSyncKey={savedItemsSyncKey}
           />
         </div>
       </div>
@@ -528,6 +531,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           videoId={params.videoId}
           segmentId={viewingLearningUnit.segmentId}
           learningUnitId={viewingLearningUnit.learningUnitId}
+          onSavedStateChange={() => setSavedItemsSyncKey((prev) => prev + 1)}
           timestampStr={(() => {
             const matchedSub = transcriptSubtitles.find((s) => s.id === viewingLearningUnit.segmentId);
             const timeSec = matchedSub?.timeInSeconds ?? currentTime;
@@ -538,6 +542,8 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           })()}
         />
       )}
+
+      <Toaster position="top-center" />
     </div>
   );
 }

@@ -4,12 +4,8 @@
  */
 
 /**
- * Trạng thái học tập của thẻ từ vựng trong hệ thống SRS (chuẩn mới)
- */
-export type SrsItemStatus = "Active" | "Suspended" | "Learning" | "Review" | "Ignored";
-
-/**
- * Thống kê tổng hợp phục vụ hiển thị Dashboard / Header SRS: GET /api/srs/dashboard/metrics
+ * Thống kê tổng hợp phục vụ hiển thị Dashboard / Header SRS: GET /api/srs/schedules/metrics
+ * Backend Swagger: SrsDashboardMetricsDto
  */
 export interface SrsDashboardMetricsDto {
   /** Tổng số thẻ đến hạn cần ôn (dueTodayCount + overdueCount) */
@@ -18,7 +14,7 @@ export interface SrsDashboardMetricsDto {
   dueTodayCount: number;
   /** Số thẻ quá hạn từ các ngày trước chưa hoàn thành */
   overdueCount: number;
-  /** Tổng số từ vựng đang hoạt động trong chu trình học (không tính Suspended/Ignored) */
+  /** Tổng số từ vựng đang hoạt động trong chu trình học (không tính isActive = false) */
   totalActiveWords: number;
   /** Tỷ lệ nhớ thực tế 30 ngày qua (%) */
   trueRetentionRate: number;
@@ -34,40 +30,104 @@ export interface SrsDashboardMetricsDto {
   masteredWordsCount: number;
 }
 
-/**
- * Bộ lọc trạng thái từ vựng khi gọi GET /api/srs/items?status={status}
- */
-export type SrsItemStatusFilter =
-  | "All"
-  | "Due_today"
-  | "Overdue"
-  | "Learning"
-  | "Review"
-  | "Suspended"
-  | "Ignored"
-  | SrsItemStatus;
+/** Alias chuẩn SRS 2.0 cho GET /api/srs/schedules/metrics */
+export type SrsScheduleMetricsDto = SrsDashboardMetricsDto;
 
 /**
- * Gói dữ liệu gửi lên khi lưu một từ vựng vào Sổ tay cá nhân: POST /api/srs/items
+ * Nhật ký từng lượt ôn tập SM-2 (Audit Log) trong SavedItemScheduleDto
+ * Backend Swagger: ScheduleDetailHistoryDto
+ */
+export interface ScheduleDetailHistoryDto {
+  reviewNumber: number;
+  reviewedAt: string;
+  quality: number;
+  intervalDays: number;
+  easinessFactor: number;
+  repetitions: number;
+  lapses: number;
+  quizAttemptId?: string | null;
+  flashcardSessionId?: string | null;
+}
+
+/**
+ * Thông số lịch trình SM-2 hiện tại & lịch sử ôn tập của 1 từ vựng
+ * Trả về từ GET /api/srs/schedules/{savedItemId} (Backend Swagger: SavedItemScheduleDto)
+ */
+export interface SavedItemScheduleDto {
+  savedItemId: string;
+  dueAt?: string | null;
+  currentIntervalDays: number;
+  currentEasinessFactor: number;
+  currentRepetitions: number;
+  currentLapses: number;
+  reviewHistory?: ScheduleDetailHistoryDto[] | null;
+}
+
+/**
+ * Gói dữ liệu gửi lên khi lưu một từ vựng vào Sổ tay cá nhân: POST /api/srs/saved-items
  * Đã tách (decouple) khỏi video: chỉ cần truyền { meaningId: UUID }.
+ * Backend Swagger: SaveSrsItemRequestDto -> 201 Created trả về UUID (string).
  */
 export interface SaveSrsItemRequest {
   /** ID của nghĩa từ vựng (MeaningId - GUID/UUID) */
   meaningId: string;
 }
 
+/** Alias chuẩn SRS 2.0 cho SaveSrsItemRequestDto */
+export type CreateSavedItemRequest = SaveSrsItemRequest;
+
 /**
- * Tham số truy vấn khi lấy danh sách từ vựng: GET /api/srs/items
+ * Tham số truy vấn chuẩn SRS 2.0 khi lấy danh sách từ vựng: GET /api/srs/saved-items
  */
-export interface GetSrsItemsParams {
-  /** Lọc theo trạng thái: Learning, Review, Due_today, Overdue, Suspended, Ignored, All */
-  status?: SrsItemStatusFilter | SrsItemStatus | string;
+export interface GetSavedItemsParams {
+  /** Lọc theo trạng thái kích hoạt ôn tập (true = đang học, false = tạm ngưng) */
+  isActive?: boolean;
   /** Chỉ lấy các từ đã đến hạn ôn tập (true/false) */
   dueOnly?: boolean;
   /** Trang hiện tại (phân trang) */
   page?: number;
   /** Số lượng bản ghi trên mỗi trang */
   pageSize?: number;
+}
+
+/**
+ * DTO bản ghi tóm tắt từ vựng trả về từ GET /api/srs/saved-items (Backend Swagger: SavedItemSummaryDto)
+ * Danh sách nhẹ (không chứa videoContexts); muốn lấy ngữ cảnh video chi tiết gọi GET /api/srs/saved-items/{id}.
+ */
+export interface SavedItemSummaryDto {
+  id: string;
+  meaningId: string;
+  expression?: string | null;
+  reading?: string | null;
+  meaning?: string | null;
+  isActive: boolean;
+  dueAt?: string | null;
+  savedAt: string;
+  isRevoked: boolean;
+}
+
+/**
+ * DTO chi tiết từ vựng kèm đa ngữ cảnh video thực tế (AWS S3 Presigned URLs)
+ * Trả về từ GET /api/srs/saved-items/{id} (Backend Swagger: SavedItemDetailDto)
+ */
+export interface SavedItemDetailDto {
+  id: string;
+  meaningId: string;
+  expression?: string | null;
+  reading?: string | null;
+  meaning?: string | null;
+  isActive: boolean;
+  savedAt: string;
+  videoContexts?: SrsVideoContextDto[] | null;
+  isRevoked: boolean;
+}
+
+/**
+ * Gói dữ liệu bật/tắt trạng thái học tập từ vựng: PUT /api/srs/saved-items/{id}
+ * Backend Swagger: ToggleSavedItemActiveRequestDto -> 204 No Content
+ */
+export interface ToggleSavedItemActiveRequest {
+  isActive: boolean;
 }
 
 /**
@@ -216,13 +276,16 @@ export interface SrsItemDto {
   /** Mô tả phụ hoặc từ loại (ví dụ: Động từ nhóm 2) */
   description?: string;
 
-  /** Trạng thái học hiện tại: Active, Suspended, Learning, Review, Ignored, Due_today, Overdue */
-  status: SrsItemStatus | string;
+  /** Trạng thái kích hoạt ôn tập trên SRS 2.0 (true = đang học, false = tạm ngưng) */
+  isActive?: boolean;
+
+  /** Cờ đánh dấu từ vựng đã bị thu hồi từ kho tri thức (SRS 2.0) */
+  isRevoked?: boolean;
 
   /** Thời điểm đến hạn ôn tập (chuẩn ISO 8601) */
   dueAt: string;
 
-  /** Khoảng cách ngày ôn tập theo thuật toán SM-2 */
+  /** Khoảng cách ngày ôn tập theo thuật toán SM-2 (từ schedule detail) */
   intervalDays?: number;
 
   /** Hệ số dễ dàng Easiness Factor (SM-2 EF, mặc định 2.5) */
@@ -234,34 +297,11 @@ export interface SrsItemDto {
   /** Số lần bị quên / trả lời sai (Lapses) */
   lapses?: number;
 
-  /** Thời điểm ôn tập gần nhất */
-  lastReviewAt?: string | null;
-  lastReviewedAt?: string | null;
-
-  /** Thời điểm lưu từ vào sổ tay (chuẩn mới: "savedAt": "2026-10-16T02:30:00Z") */
+  /** Thời điểm lưu từ vào sổ tay */
   savedAt?: string;
 
-  /** Thời điểm tạo thẻ */
-  createdAt?: string;
-
-  /** Thời điểm cập nhật thẻ */
-  updatedAt?: string;
-
-  /** Danh sách đa ngữ cảnh video thực tế nơi từ vựng xuất hiện (chuẩn mới GET /api/srs/items) */
+  /** Danh sách đa ngữ cảnh video thực tế nơi từ vựng xuất hiện (chỉ có trên GET /api/srs/saved-items/{id}) */
   videoContexts?: SrsVideoContextDto[];
-
-  /** Ngữ cảnh video đơn lẻ (tương thích ngược nếu backend trả cấu trúc cũ) */
-  video?: FlashcardVideoContextDto | null;
-  videoUrl?: string;
-  videoTitle?: string;
-  startTime?: number | string;
-  endTime?: number | string;
-  originalText?: string;
-  translatedText?: string;
-  startTokenIndex?: number;
-  endTokenIndex?: number;
-  characterSpeaker?: string;
-  speakerName?: string;
 }
 
 /**
@@ -288,11 +328,8 @@ export const SrsErrorCode = {
   // 2. Bài thi Quiz (QUIZ_ATTEMPT)
   QUIZ_ATTEMPT_ACTIVE_ATTEMPT_EXISTS: "QUIZ_ATTEMPT.ACTIVE_ATTEMPT_EXISTS",
   QUIZ_ATTEMPT_EXPIRED: "QUIZ_ATTEMPT.EXPIRED",
-  QUIZ_ATTEMPT_NO_MISTAKES: "QUIZ_ATTEMPT.NO_MISTAKES",
   QUIZ_ATTEMPT_NOT_FOUND: "QUIZ_ATTEMPT.NOT_FOUND",
-  QUIZ_ATTEMPT_NOT_COMPLETED: "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED",
-  QUIZ_ATTEMPT_NO_MISTAKES_TO_RETRY: "QUIZ_ATTEMPT.NO_MISTAKES_TO_RETRY",
-  QUIZ_ATTEMPT_INVALID_RETRY_MODE: "QUIZ_ATTEMPT.INVALID_RETRY_MODE",
+  QUIZ_ATTEMPT_ATTEMPT_NOT_COMPLETED: "QUIZ_ATTEMPT.ATTEMPT_NOT_COMPLETED",
   QUIZ_ATTEMPT_ALREADY_SUBMITTED: "QUIZ_ATTEMPT.ALREADY_SUBMITTED",
   QUIZ_ATTEMPT_ALREADY_CANCELLED: "QUIZ_ATTEMPT.ALREADY_CANCELLED",
   QUIZ_ATTEMPT_EMPTY_ITEMS: "QUIZ_ATTEMPT.EMPTY_ITEMS",
@@ -320,102 +357,80 @@ export const SrsErrorCode = {
 
 export type SrsErrorCodeType = (typeof SrsErrorCode)[keyof typeof SrsErrorCode];
 
-/**
- * DTO đại diện cho 1 thẻ từ vựng SRS.
- * Trả về từ:
- * - GET /api/srs/cards/due   (Các thẻ đến hạn ôn hôm nay)
- * - GET /api/srs/cards/active (Tất cả thẻ active)
- */
-export interface SrsCardDto {
-  /**
-   * ID duy nhất của thẻ (GUID/UUID).
-   * Dùng để truyền vào danh sách cardIds khi tạo Quiz.
-   * Ví dụ: "76000000-0000-0000-0000-000000000003"
-   */
-  cardId: string;
-
-  /**
-   * ID của SRS note liên kết với thẻ này.
-   * Ví dụ: "75000000-0000-0000-0000-000000000003"
-   */
-  noteId: string;
-
-  /**
-   * ID của learning unit (bài học / từ vựng gốc từ video).
-   * Ví dụ: "74000000-0000-0000-0000-000000000003"
-   */
-  learningUnitId: string;
-
-  /**
-   * Từ hoặc cụm từ tiếng Nhật (Kanji / Kana).
-   * Ví dụ: "学校"
-   */
-  expression: string;
-
-  /**
-   * Cách đọc Furigana / Hiragana của từ.
-   * Ví dụ: "がっこう"
-   */
-  reading: string;
-
-  /**
-   * Ý nghĩa tiếng Việt của từ.
-   * Ví dụ: "trường học"
-   */
-  meaning: string;
-
-  /**
-   * Thời điểm đến hạn ôn tập theo chuẩn ISO 8601.
-   * Ví dụ: "2026-10-20T09:05:17.816014+00:00"
-   */
-  dueAt: string;
-
-  /**
-   * Số lần học viên đã ôn tập thành công từ này (thuật toán SM-2).
-   * Ví dụ: 1, 2, 3...
-   */
-  repetitions: number;
-
-  /**
-   * Khoảng cách ngày ôn tập hiện tại theo thuật toán SM-2.
-   * Ví dụ: 1 (ôn lại sau 1 ngày), 6 (sau 6 ngày)...
-   */
-  intervalDays: number;
-}
-
 // =====================================================================
-// CÁC KIỂU DỮ LIỆU CHO API SỐ 2: TẠO BÀI QUIZ (POST /api/srs/quiz-attempts)
+// CÁC KIỂU DỮ LIỆU CHO QUIZ & ATTEMPT (SRS 2.0)
+// Endpoints: POST /api/srs/quizzes, GET /api/srs/attempts, GET /api/srs/attempts/{attemptId}
 // =====================================================================
 
 /**
- * Gói dữ liệu gửi lên khi tạo bài Quiz: POST /api/srs/quiz-attempts
+ * (SRS 2.0) Gói dữ liệu gửi lên khi tạo bài Quiz: POST /api/srs/quizzes
+ * Backend để additionalProperties: false -> CHỈ gửi itemIds và mode.
  */
-export interface CreateQuizAttemptRequest {
+export interface CreateQuizRequest {
   /**
-   * Mảng ID thẻ từ vựng muốn đưa vào bài Quiz (lấy từ id của SrsItemDto).
-   * Nếu truyền null hoặc không gửi, Backend sẽ tự động gom toàn bộ từ đến hạn (chế độ SrsReview).
+   * Mảng ID từ vựng (SavedItemId) muốn đưa vào bài Quiz.
+   * Nếu truyền null hoặc không gửi, Backend sẽ tự động gom toàn bộ từ đến hạn.
    */
   itemIds?: string[] | null;
 
   /**
-   * [Tương thích ngược] Mảng chứa cardIds cũ
-   */
-  cardIds?: string[];
-
-  /**
    * Chế độ làm bài:
    * - "SrsReview": Ôn tập có tính điểm và cập nhật thuật toán SM-2 (cho các thẻ đến hạn)
-   * - "Practice": Luyện tập tự do (cho thẻ chưa đến hạn hoặc làm bài lại)
-   * Mặc định là "SrsReview"
+   * - "Cramming": Luyện tập tự do không ảnh hưởng SM-2
    */
-  attemptMode?: "SrsReview" | "Practice" | string;
+  mode?: "SrsReview" | "Cramming" | string | null;
+}
 
-  /**
-   * Định dạng câu hỏi:
-   * - "MC": Multiple Choice (Trắc nghiệm 4 lựa chọn)
-   * Mặc định là "MC"
-   */
-  questionFormat?: "MC" | string;
+/**
+ * (SRS 2.0) Tham số truy vấn danh sách lượt làm Quiz: GET /api/srs/attempts
+ */
+export interface GetQuizAttemptsParams {
+  status?: SrsSessionStatus | string;
+  pageNumber?: number;
+  pageSize?: number;
+}
+
+/**
+ * (SRS 2.0) Bản tóm tắt một lượt làm Quiz trong danh sách phân trang
+ */
+export interface QuizAttemptSummaryDto {
+  id: string;
+  mode?: string | null;
+  status?: SrsSessionStatus | string | null;
+  score?: number | null;
+  totalItems: number;
+  answeredItems: number;
+  correctItems?: number | null;
+  createdAt: string;
+  expiresAt: string;
+  completedAt?: string | null;
+  isEvaluated: boolean;
+}
+
+/**
+ * (SRS 2.0) Phản hồi phân trang từ GET /api/srs/attempts
+ */
+export interface QuizAttemptPaginatedList {
+  items: QuizAttemptSummaryDto[];
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+/**
+ * (SRS 2.0) Siêu dữ liệu ngữ cảnh video/media gắn với câu hỏi đa phương thức
+ */
+export interface QuestionMediaMetadataDto {
+  startTime?: number | null;
+  endTime?: number | null;
+  segmentId?: string | null;
+  targetWord?: string | null;
+  reading?: string | null;
+  fullSentence?: string | null;
+  clozeSentence?: string | null;
+  vietnameseSub?: string | null;
 }
 
 /**
@@ -447,271 +462,150 @@ export type SrsQuestionTypeCode =
   | string;
 
 /**
- * Một câu hỏi trắc nghiệm hoặc gõ chữ do AI (Backend) sinh ra
+ * Một câu hỏi trắc nghiệm, điền từ hoặc đa phương thức trong bài Quiz (SRS 2.0)
  */
 export interface QuizQuestionDto {
-  /**
-   * ID duy nhất của câu hỏi (UUID).
-   * BẮT BUỘC lưu lại để gửi kèm đáp án khi nộp bài ở API Submit!
-   * Ví dụ: "e2f1c45b-a587-4099-9b68-4a2ee5bebf3e"
-   */
-  /** ID của câu hỏi theo chuẩn Swagger mới (POST /api/srs/quiz-attempts/{id}/submit) */
-  questionId?: string;
-  /** [Tương thích ngược] ID của câu hỏi */
+  /** ID của từ vựng SavedItem gắn với câu hỏi (khóa định danh trong Attempt Detail) */
   itemId: string;
 
-  /**
-   * Thứ tự câu hỏi trong đề thi (1, 2, 3...)
-   */
-  position: number;
+  /** (SRS 2.0) Thứ tự câu hỏi trong đề thi (1, 2, 3...) */
+  sequence: number;
 
   /**
-   * Loại câu hỏi do Ngân hàng đề hoặc AI LLM Fallback tạo ra:
-   * - Trắc nghiệm: "WORD_TO_MEANING", "MEANING_TO_WORD", "FURIGANA_READING"
-   * - Gõ chữ: "TYPE_READING", "TYPE_MEANING"
+   * Loại câu hỏi do Ngân hàng đề hoặc AI LLM Fallback tạo ra
    */
-  questionType: SrsQuestionTypeCode;
+  questionType?: SrsQuestionTypeCode | null;
+
+  /** (SRS 2.0) Nội dung câu hỏi hiển thị cho học viên đọc */
+  question?: string | null;
 
   /**
-   * Nội dung câu hỏi hiển thị cho học viên đọc
-   * Ví dụ: "学校 có nghĩa là gì trong tiếng Việt?"
-   */
-  prompt: string;
-
-  /**
-   * Cách đọc Hiragana/Furigana của từ nếu có (có thể là null)
-   * Ví dụ: "がっこう"
-   */
-  reading?: string | null;
-
-  /**
-   * Danh sách các lựa chọn để học viên bấm (thường gồm 4 lựa chọn A, B, C, D)
-   * Nếu câu hỏi dạng gõ chữ (Writing/Typing), mảng này có thể rỗng []
+   * Danh sách các lựa chọn để học viên bấm (luôn được chuẩn hóa thành mảng, rỗng nếu là câu gõ chữ)
    */
   choices: QuizChoiceDto[];
 
-  /**
-   * Thời điểm ôn tập tiếp theo sau khi cập nhật SM-2 (ISO 8601)
-   */
-  nextReviewAt?: string;
+  /** (SRS 2.0) Đáp án học viên đã lưu gần nhất cho câu hỏi này */
+  selectedAnswer?: string | null;
+
+  /** (SRS 2.0) Thời gian học viên đã dành cho câu hỏi này (ms) */
+  timeSpentMs?: number;
+
+  /** (SRS 2.0) Đáp án đúng & chấm điểm (ẩn khi status === "InProgress") */
+  correctAnswer?: string | null;
+  isCorrect?: boolean | null;
+  quality?: number | null;
+  feedback?: string | null;
+  explanation?: string | null;
+
+  /** (SRS 2.0) Thông tin đa phương thức (Audio / Image / Video clip) */
+  mediaType?: "NONE" | "AUDIO" | "IMAGE" | "VIDEO" | string | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: QuestionMediaMetadataDto | null;
 }
 
 /**
- * Dữ liệu Backend trả về khi tạo bài Quiz thành công: POST /api/srs/quiz-attempts
+ * (SRS 2.0) Chi tiết lượt thi trả về từ GET /api/srs/attempts/{attemptId}
  */
-export interface QuizAttemptDto {
-  /**
-   * ID của lượt thi này (UUID).
-   * CỰC KỲ QUAN TRỌNG: Dùng làm đường dẫn nộp bài /api/srs/quiz-attempts/{attemptId}/submit
-   * Ví dụ: "f17312da-78a1-4705-9037-98ccba70dfb8"
-   */
-  attemptId: string;
-
-  /**
-   * Trạng thái bài thi lúc vừa tạo (thường là "InProgress" - Đang làm)
-   */
-  status: "InProgress" | "Completed" | "Abandoned" | string;
-
-  /**
-   * Chế độ làm bài đã chọn ("SrsReview" hoặc "Practice")
-   */
-  attemptMode: "SrsReview" | "Practice" | string;
-
-  /**
-   * Thời điểm bắt đầu tạo bài thi (ISO 8601)
-   * Ví dụ: "2026-10-20T09:50:14.8996308+00:00"
-   */
-  startedAt: string;
-
-  /**
-   * Danh sách toàn bộ các câu hỏi trắc nghiệm của lượt thi này
-   */
+export interface QuizAttemptDetailDto {
+  id: string;
+  mode?: string | null;
+  status?: SrsSessionStatus | string | null;
+  score?: number | null;
+  totalItems: number;
+  answeredItems: number;
+  correctItems?: number | null;
+  createdAt: string;
+  expiresAt: string;
+  completedAt?: string | null;
+  isEvaluated: boolean;
   questions: QuizQuestionDto[];
 }
 
+export type QuizAttemptDto = QuizAttemptDetailDto;
+
 // =====================================================================
-// CÁC KIỂU DỮ LIỆU CHO API SỐ 3: NỘP BÀI CHẤM ĐIỂM
-// Endpoint: POST /api/srs/quiz-attempts/{attemptId}/submit
-// Và GET /api/srs/quiz-attempts/{attemptId}/result
+// CÁC KIỂU DỮ LIỆU CHO LÀM BÀI, CHẤM ĐIỂM, KẾT QUẢ & RETRY QUIZ (SRS 2.0)
+// Endpoints:
+// - POST  /api/srs/attempts/{attemptId}/details
+// - PUT   /api/srs/attempts/{attemptId}/details/{detailId}
+// - PATCH /api/srs/attempts/{attemptId}/submit
+// - GET   /api/srs/attempts/{attemptId}/result
+// - POST  /api/srs/quizzes/{quizId}/retry
+// - DELETE /api/srs/attempts/{attemptId}
 // =====================================================================
 
 /**
- * Câu trả lời của học viên cho MỘT câu hỏi trắc nghiệm hoặc câu hỏi gõ chữ
+ * (SRS 2.0) Payload lưu câu trả lời lần đầu cho một câu hỏi:
+ * POST /api/srs/attempts/{attemptId}/details
+ * Backend để additionalProperties: false -> CHỈ gửi quizItemId, selectedAnswer, timeSpentMs.
  */
-export interface QuizAnswerSubmissionDto {
-  /** ID của câu hỏi theo chuẩn Swagger mới (POST /api/srs/quiz-attempts/{id}/submit) */
-  questionId?: string;
-  /** [Tương thích ngược] ID của câu hỏi */
+export interface CreateAttemptDetailRequest {
+  quizItemId: string;
+  selectedAnswer?: string | null;
+  timeSpentMs: number;
+}
+
+/**
+ * (SRS 2.0) Payload cập nhật lại đáp án đã lưu:
+ * PUT /api/srs/attempts/{attemptId}/details/{detailId}
+ * Backend để additionalProperties: false -> CHỈ gửi selectedAnswer, timeSpentMs.
+ */
+export interface UpdateAttemptDetailRequest {
+  selectedAnswer?: string | null;
+  timeSpentMs: number;
+}
+
+/**
+ * (SRS 2.0) Kết quả từng câu trả lời trong GET /api/srs/attempts/{attemptId}/result
+ */
+export interface QuizAnswerResultDto {
   itemId: string;
-
-  /**
-   * ID của đáp án học viên chọn (ví dụ: "A", "B", "C", "D" hoặc nội dung chữ gõ vào)
-   */
-  selectedOptionId: string;
-
-  /**
-   * Nội dung câu trả lời gõ chữ (nếu là câu hỏi Writing / Typing)
-   */
-  textAnswer?: string | null;
-
-  /**
-   * Thời gian làm câu hỏi này tính bằng mili-giây (tùy chọn, không được âm)
-   * Ví dụ: 3200 (tương đương 3.2 giây)
-   */
-  elapsedMs?: number | null;
-}
-
-/**
- * Gói hàng gửi lên khi nộp bài: POST /api/srs/quiz-attempts/{attemptId}/submit
- */
-export interface SubmitQuizAttemptRequest {
-  /**
-   * Mảng chứa câu trả lời cho TẤT CẢ các câu hỏi của bài thi (không được gửi thiếu câu nào)
-   */
-  answers: QuizAnswerSubmissionDto[];
-}
-
-/**
- * Phản hồi khi hủy bài thi: POST /api/srs/quiz-attempts/{id}/cancel
- */
-export interface CancelQuizAttemptResponse {
-  attemptId: string;
-  status: "Abandoned" | string;
-  message?: string;
-}
-
-/**
- * Gói tham số khi làm lại bài thi (POST /api/srs/quiz-attempts/{attemptId}/retry)
- */
-export interface RetryQuizAttemptRequest {
-  /**
-   * Chế độ làm lại:
-   * - "All": Làm lại toàn bộ câu hỏi (mặc định)
-   * - "MistakesOnly": Chỉ làm lại các câu học viên đã trả lời sai
-   */
-  retryMode?: "All" | "MistakesOnly";
-}
-
-export interface QuizQuestionResultDto {
-  /** ID của câu hỏi theo chuẩn Swagger mới (POST /api/srs/quiz-attempts/{id}/submit) */
-  questionId?: string;
-  /** [Tương thích ngược] ID của câu hỏi */
-  itemId: string;
-
-  /**
-   * Thứ tự câu (1, 2, 3...)
-   */
-  position: number;
-
-  /**
-   * Loại câu hỏi
-   */
-  questionType: string;
-
-  /**
-   * Đề bài hiển thị
-   */
-  prompt: string;
-
-  /**
-   * Cách đọc Hiragana
-   */
-  reading?: string | null;
-
-  /**
-   * Đáp án mà học viên đã chọn (ví dụ: "D" hoặc chuỗi gõ vào)
-   */
-  selectedOptionId: string;
-
-  /**
-   * Đáp án gõ chữ (nếu có)
-   */
-  textAnswer?: string | null;
-
-  /**
-   * Đáp án đúng thực sự do Backend chấm (ví dụ: "D")
-   * ĐẾN BƯỚC NÀY BACKEND MỚI CÔNG BỐ ĐÁP ÁN ĐÚNG!
-   */
-  correctOptionId: string;
-
-  /**
-   * Trạng thái trả lời đúng hay sai (true = Đúng, false = Sai)
-   */
+  sequence: number;
+  question?: string | null;
+  choices?: QuizChoiceDto[] | null;
+  selectedAnswer?: string | null;
+  correctAnswer?: string | null;
   isCorrect: boolean;
-
-  /**
-   * Điểm chất lượng ghi nhớ SM-2 do Backend tính (1 - 5)
-   */
-  quality?: number;
-
-  /**
-   * Lời giải thích, nhận xét chi tiết của AI cho câu hỏi này
-   * Ví dụ: "Bạn đã chọn đúng nghĩa của từ 学校."
-   */
-  feedback: string;
-
-  /**
-   * Giải thích mở rộng của câu hỏi (nếu Backend trả thêm trường explanation)
-   */
+  timeSpentMs: number;
+  quality: number;
+  feedback?: string | null;
   explanation?: string | null;
-
-  /**
-   * 4 Lựa chọn A, B, C, D để hiển thị lại xem câu nào đúng câu nào sai
-   */
-  choices: QuizChoiceDto[];
+  questionType?: SrsQuestionTypeCode | null;
+  mediaType?: "NONE" | "AUDIO" | "IMAGE" | "VIDEO" | string | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: QuestionMediaMetadataDto | null;
 }
 
 /**
- * Toàn bộ kết quả bài thi trả về sau khi Nộp bài thành công (HTTP 200)
- * Dùng cho cả:
- * - POST /api/srs/quiz-attempts/{attemptId}/submit
- * - GET  /api/srs/quiz-attempts/{attemptId}/result
+ * (SRS 2.0) Kết quả tổng hợp lượt thi từ GET /api/srs/attempts/{attemptId}/result
  */
-export interface SubmitQuizAttemptResponse {
-  /**
-   * Mã của bài thi vừa hoàn thành
-   */
-  attemptId: string;
-
-  /**
-   * Trạng thái bài thi (thường là "Completed" - Đã hoàn thành)
-   */
-  status: "Completed" | string;
-
-  /**
-   * Điểm số tổng kết (ví dụ: 100, 80, 50...)
-   */
+export interface QuizAttemptResultDto {
+  id: string;
+  quizId: string;
+  mode?: string | null;
+  status?: SrsSessionStatus | string | null;
   score: number;
-
-  /**
-   * Tổng số câu hỏi trong đề thi (ví dụ: 3 câu)
-   */
-  totalQuestions: number;
-  totalItems?: number;
-
-  /**
-   * Số câu học viên trả lời đúng (ví dụ: 3)
-   */
-  correctAnswers: number;
-  correctItems?: number;
-  answeredItems?: number;
-
-  /**
-   * Thời điểm bắt đầu và nộp bài hoàn thành (ISO 8601)
-   */
-  startedAt?: string;
-  completedAt: string;
-
-  /**
-   * Danh sách kết quả chi tiết từng câu kèm đáp án đúng và feedback của AI
-   */
-  results: QuizQuestionResultDto[];
-  answers?: QuizQuestionResultDto[];
+  totalItems: number;
+  answeredItems: number;
+  correctItems: number;
+  createdAt: string;
+  completedAt?: string | null;
+  isEvaluated: boolean;
+  answers?: QuizAnswerResultDto[] | null;
 }
 
 // =====================================================================
 // CÁC KIỂU DỮ LIỆU CHO PHIÊN HỌC THẺ GHI NHỚ FLASHCARD (/api/srs/flashcard-sessions)
 // =====================================================================
+
+/**
+ * Trạng thái chuẩn hóa của Phiên học Flashcard & Quiz Attempt trong SRS 2.0:
+ * - InProgress (0): Đang diễn ra
+ * - Completed (1): Đã hoàn thành nộp bài
+ * - Expired (2): Hết hạn (60 phút)
+ * - Canceled (3): Người học chủ động hủy (thay thế hoàn toàn trạng thái Abandoned cũ)
+ */
+export type SrsSessionStatus = "InProgress" | "Completed" | "Expired" | "Canceled";
 
 /**
  * Mức tự đánh giá của học viên trên thẻ Flashcard:
@@ -730,11 +624,49 @@ export interface CreateFlashcardSessionRequest {
 }
 
 /**
+ * Tham số truy vấn danh sách phiên học Flashcard: GET /api/srs/flashcard-sessions
+ */
+export interface GetFlashcardSessionsParams {
+  status?: SrsSessionStatus | string;
+  pageNumber?: number;
+  pageSize?: number;
+}
+
+/**
+ * DTO tóm tắt 1 phiên học Flashcard trong danh sách phân trang
+ * Backend Swagger: FlashcardSessionSummaryDto
+ */
+export interface FlashcardSessionSummaryDto {
+  id: string;
+  status?: SrsSessionStatus | string | null;
+  totalItems: number;
+  completedItems: number;
+  createdAt: string;
+  expiresAt: string;
+  completedAt?: string | null;
+}
+
+/**
+ * Danh sách phân trang phiên học Flashcard: GET /api/srs/flashcard-sessions
+ * Backend Swagger: FlashcardSessionSummaryDtoPaginatedList
+ */
+export interface FlashcardSessionPaginatedList {
+  items: FlashcardSessionSummaryDto[];
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+/**
  * DTO thông tin 1 thẻ trong phiên học Flashcard kèm Video Context & Phụ đề song ngữ
  */
 export interface FlashcardSessionCardDto {
   /** ID của thẻ trong phiên */
   id?: string;
+  /** ID bản ghi đánh giá flashcard_session_item (chỉ có sau khi học viên đã chấm điểm thẻ này - SRS 2.0) */
+  itemId?: string | null;
   /** ID của thẻ từ vựng đã lưu trong sổ tay (SavedItemId - UUID) */
   savedItemId: string;
   /** ID nghĩa từ vựng (MeaningId) */
@@ -748,7 +680,7 @@ export interface FlashcardSessionCardDto {
   /** Mô tả phụ / từ loại */
   description?: string;
   /** Trạng thái SRS hiện tại */
-  status?: SrsItemStatus | string;
+  status?: string;
   /** Số lần ôn tập thành công liên tiếp */
   repetitions?: number;
   /** Chu kỳ ngày ôn tập hiện tại */
@@ -782,25 +714,31 @@ export interface FlashcardSessionCardDto {
 
   /** Kết quả tự đánh giá của học viên trong phiên (nếu đã đánh giá) */
   rating?: FlashcardRatingType | null;
+  /** Thời điểm học viên đánh giá thẻ này (ISO 8601 - SRS 2.0) */
+  reviewedAt?: string | null;
 }
 
 /**
- * DTO Phiên học Thẻ ghi nhớ Flashcard:
- * Trả về từ POST /api/srs/flashcard-sessions và GET /api/srs/flashcard-sessions/{id}
+ * DTO Phiên học Thẻ ghi nhớ Flashcard (Backend Swagger: FlashcardSessionDetailDto)
+ * Trả về từ GET /api/srs/flashcard-sessions/{sessionId}
  */
 export interface FlashcardSessionDto {
   /** ID của phiên học (UUID) */
   id?: string;
   /** ID của phiên học (bí danh chuẩn) */
   sessionId: string;
-  /** Trạng thái phiên học: InProgress, Completed, Abandoned */
-  status: "InProgress" | "Completed" | "Abandoned" | string;
+  /** Trạng thái phiên học chuẩn SRS 2.0: InProgress, Completed, Expired, Canceled */
+  status: SrsSessionStatus | string;
+  /** Thời điểm tạo phiên (ISO 8601) */
+  createdAt?: string;
   /** Thời điểm bắt đầu phiên (ISO 8601) */
   startedAt: string;
-  /** Thời điểm hết hạn phiên (startedAt + 1 giờ) */
+  /** Thời điểm hết hạn phiên (createdAt + 1 giờ) */
   expiresAt?: string;
   /** Thời điểm hoàn thành phiên */
   completedAt?: string | null;
+  /** Tổng số thẻ trong phiên */
+  totalItems?: number;
   /** Danh sách thẻ từ vựng kèm ngữ cảnh video trong phiên */
   cards: FlashcardSessionCardDto[];
   /** Bí danh tương thích nếu Backend trả về trường items thay vì cards */
@@ -818,99 +756,165 @@ export interface FlashcardRatingItemDto {
 }
 
 /**
- * Gói dữ liệu nộp kết quả tự đánh giá phiên Flashcard:
- * POST /api/srs/flashcard-sessions/{id}/submit
+ * Gói dữ liệu chấm điểm lần đầu 1 thẻ Flashcard (On-Demand Rating):
+ * POST /api/srs/flashcard-sessions/{sessionId}/items
+ * Backend Swagger: CreateFlashcardSessionItemRequestDto -> 201 Created trả về itemId (UUID)
  */
-export interface SubmitFlashcardSessionRequest {
-  ratings: FlashcardRatingItemDto[];
+export type CreateFlashcardSessionItemRequest = FlashcardRatingItemDto;
+
+/**
+ * Gói dữ liệu sửa lại mức đánh giá của 1 thẻ Flashcard trước khi nộp bài:
+ * PUT /api/srs/flashcard-sessions/{sessionId}/items/{itemId}
+ * Backend Swagger: UpdateFlashcardSessionItemRequestDto -> 204 No Content
+ */
+export interface UpdateFlashcardSessionItemRequest {
+  /** Mức độ nhớ mới: "Forgot" | "Hard" | "Easy" */
+  rating: FlashcardRatingType;
 }
 
 /**
- * Phản hồi sau khi nộp kết quả phiên Flashcard thành công
+ * [Tương thích ngược] Gói dữ liệu nộp kết quả (trên SRS 2.0, PATCH /submit không cần body vì đã chấm On-Demand qua /items)
  */
+export interface SubmitFlashcardSessionRequest {
+  ratings?: FlashcardRatingItemDto[];
+}
+
 /**
  * Kết quả chi tiết của từng từ vựng sau khi submit phiên Flashcard
+ * Backend Swagger: FlashcardItemResultDto
  */
 export interface FlashcardItemResultDto {
   savedItemId: string;
-  expression: string;
-  rating: string;
+  expression?: string | null;
+  reading?: string | null;
+  meaning?: string | null;
+  rating?: string | null;
   quality: number;
   intervalDays: number;
   repetitions: number;
   nextDueAt: string;
-  newStatus: string;
+  newStatus?: string;
 }
 
 /**
- * Phản hồi chi tiết sau khi nộp kết quả phiên Flashcard thành công
- * Khớp hoàn toàn với Backend FlashcardSessionResultDto
+ * Phản hồi chi tiết từ GET /api/srs/flashcard-sessions/{sessionId}/result
+ * Backend Swagger: FlashcardSessionResultDto
  */
 export interface FlashcardSessionResultDto {
   sessionId: string;
-  status: string;
-  completedAt: string;
+  status?: SrsSessionStatus | string | null;
+  completedAt?: string | null;
   totalItems: number;
   forgotCount: number;
   hardCount: number;
   easyCount: number;
-  results: FlashcardItemResultDto[];
+  results?: FlashcardItemResultDto[] | null;
 }
 
 export interface SubmitFlashcardSessionResponse {
   sessionId: string;
-  status: "Completed" | string;
-  completedAt?: string;
+  status: SrsSessionStatus | string;
+  completedAt?: string | null;
   totalReviewed?: number;
   totalItems?: number;
   forgotCount?: number;
   hardCount?: number;
   easyCount?: number;
-  results?: FlashcardItemResultDto[];
+  results?: FlashcardItemResultDto[] | null;
   updatedItems?: SrsItemDto[];
   message?: string;
 }
 
+// =====================================================================
+// CÁC KIỂU DỮ LIỆU CHO NGÂN HÀNG CÂU HỎI GIÁM TUYỂN (SRS 2.0: /api/srs/questions)
+// =====================================================================
+
+export type BankQuestionMediaType = "NONE" | "AUDIO" | "IMAGE" | "VIDEO" | string;
+
 /**
- * Phản hồi khi hủy phiên học Flashcard dở dang:
- * POST /api/srs/flashcard-sessions/{id}/cancel
+ * (SRS 2.0) Phương án lựa chọn trong ngân hàng câu hỏi (2-6 lựa chọn, ID không trùng)
  */
-export interface CancelFlashcardSessionResponse {
-  sessionId: string;
-  status: "Abandoned" | string;
-  message?: string;
+export interface QuestionAnswerDto {
+  id?: string | null;
+  text?: string | null;
 }
 
-// =====================================================================
-// CÁC KIỂU DỮ LIỆU CHO NGÂN HÀNG ĐỀ THI (/api/srs/bank-questions)
-// =====================================================================
-
-export interface BankQuestionDto {
+/**
+ * (SRS 2.0) Bản tóm tắt câu hỏi trả về từ GET /api/srs/questions
+ */
+export interface BankQuestionSummaryDto {
   id: string;
-  knowledgeMeaningId: string;
+  meaningId: string;
+  expression?: string | null;
+  meaning?: string | null;
   questionTypeId: string;
-  prompt: string;
-  choices: QuizChoiceDto[];
-  correctChoiceId: string;
-  explanation?: string;
-  difficulty?: string | number;
+  questionTypeCode?: string | null;
+  question?: string | null;
+  difficulty?: string | null;
   isActive: boolean;
-  createdAt?: string;
-  updatedAt?: string;
+  createdAt: string;
+  mediaType?: BankQuestionMediaType | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: QuestionMediaMetadataDto | null;
 }
 
-export interface CreateBankQuestionRequest {
+/**
+ * (SRS 2.0) Chi tiết câu hỏi trả về từ GET /api/srs/questions/{id}
+ */
+export interface BankQuestionDetailDto {
+  id: string;
+  meaningId: string;
+  expression?: string | null;
+  meaning?: string | null;
+  questionTypeId: string;
+  questionTypeCode?: string | null;
+  question?: string | null;
+  answers?: QuestionAnswerDto[] | null;
+  correctAnswer?: string | null;
+  explanation?: string | null;
+  difficulty?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  mediaType?: BankQuestionMediaType | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: QuestionMediaMetadataDto | null;
+}
+
+export type BankQuestionDto = BankQuestionDetailDto;
+
+/**
+ * (SRS 2.0) Payload tạo câu hỏi mới: POST /api/srs/questions
+ * Backend đặt additionalProperties: false -> CHỈ gửi đúng các trường này.
+ */
+export interface CreateBankQuestionPayload {
   knowledgeMeaningId: string;
   questionTypeId: string;
-  prompt: string;
-  choices: QuizChoiceDto[];
-  correctChoiceId: string;
-  explanation?: string;
-  difficulty?: string | number;
+  question?: string | null;
+  answers?: QuestionAnswerDto[] | null;
+  correctAnswer?: string | null;
+  explanation?: string | null;
+  difficulty?: string | null;
   isActive?: boolean;
+  mediaType?: BankQuestionMediaType | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: QuestionMediaMetadataDto | Record<string, unknown> | null;
 }
 
-export type UpdateBankQuestionRequest = Partial<CreateBankQuestionRequest>;
+/**
+ * (SRS 2.0) Payload cập nhật câu hỏi: PUT /api/srs/questions/{id}
+ * Backend đặt additionalProperties: false -> KHÔNG gửi knowledgeMeaningId, questionTypeId, isActive.
+ */
+export interface UpdateBankQuestionPayload {
+  question?: string | null;
+  answers?: QuestionAnswerDto[] | null;
+  correctAnswer?: string | null;
+  explanation?: string | null;
+  difficulty?: string | null;
+  mediaType?: BankQuestionMediaType | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: QuestionMediaMetadataDto | Record<string, unknown> | null;
+}
 
 export interface GetBankQuestionsParams {
   meaningId?: string;
@@ -919,55 +923,4 @@ export interface GetBankQuestionsParams {
   isActive?: boolean;
   page?: number;
   pageSize?: number;
-}
-
-export interface UpdateBankQuestionStatusRequest {
-  isActive: boolean;
-}
-
-// =====================================================================
-// CÁC KIỂU DỮ LIỆU TƯƠNG THÍCH NGƯỢC: ĐĂNG KÝ TỪ VỰNG VÀO SRS (POST /api/srs/notes)
-// =====================================================================
-
-/**
- * Gói hàng gửi lên khi đăng ký từ vựng vào SRS: POST /api/srs/notes
- */
-export interface EnrollNoteRequest {
-  /**
-   * Mã ID của bài học / từ vựng trích xuất từ video (GUID/UUID)
-   * Ví dụ: "74000000-0000-0000-0000-000000000003"
-   */
-  learningUnitId: string;
-}
-
-/**
- * Dữ liệu Backend trả về khi đăng ký từ vựng thành công: POST /api/srs/notes
- */
-export interface EnrollNoteResponse {
-  /**
-   * Mã Note trong hệ thống SRS (GUID/UUID)
-   */
-  noteId: string;
-
-  /**
-   * Mã Thẻ học tương ứng được tạo ra để ôn tập (GUID/UUID)
-   */
-  cardId: string;
-
-  /**
-   * Trạng thái của Note (Ví dụ: "Active")
-   */
-  status: string;
-
-  /**
-   * Thời điểm đến hạn ôn tập đầu tiên theo chuẩn ISO 8601
-   */
-  dueAt: string;
-
-  /**
-   * Cờ báo xem từ vựng này trước đó đã từng được lưu vào SRS chưa
-   * true: Đã có sẵn trước đó
-   * false: Vừa được lưu mới tinh
-   */
-  alreadyEnrolled: boolean;
 }

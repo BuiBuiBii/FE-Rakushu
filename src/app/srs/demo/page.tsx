@@ -5,11 +5,9 @@ import Link from "next/link";
 import axios from "axios";
 import { srsApi } from "@/api/srs.api";
 import {
-  SrsCardDto,
   SrsItemDto,
   QuizAttemptDto,
-  SubmitQuizAttemptResponse,
-  SrsItemStatusFilter,
+  QuizAttemptResultDto,
 } from "@/types/srs-api";
 import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -35,16 +33,14 @@ import {
   Award,
   Flame,
   AlertTriangle,
-  Archive,
   Ban,
   RotateCcw,
 } from "lucide-react";
 
-type EndpointMode = SrsItemStatusFilter;
-
 export default function SrsApiInteractivePlaygroundPage() {
-  const [mode, setMode] = useState<EndpointMode>("Due_today");
-  const [cards, setCards] = useState<(SrsCardDto | SrsItemDto)[]>([]);
+  const [filterIsActive, setFilterIsActive] = useState<boolean>(true);
+  const [filterDueOnly, setFilterDueOnly] = useState<boolean>(false);
+  const [cards, setCards] = useState<SrsItemDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusCode, setStatusCode] = useState<number | null>(null);
@@ -52,18 +48,18 @@ export default function SrsApiInteractivePlaygroundPage() {
   const [rawResponse, setRawResponse] = useState<any>(null);
   const [hasToken, setHasToken] = useState<boolean>(true);
 
-  // States cho API Số 2: Tạo Quiz (createQuizAttempt)
+  // States cho API Bước 2: Tạo Quiz (POST /api/srs/quizzes -> GET /api/srs/attempts/{id})
   const [quizAttempt, setQuizAttempt] = useState<QuizAttemptDto | null>(null);
   const [isCreatingQuiz, setIsCreatingQuiz] = useState<boolean>(false);
   const [quizErrorMessage, setQuizErrorMessage] = useState<string | null>(null);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
 
-  // States cho API Số 3: Nộp bài chấm điểm (submitQuizAttempt)
-  const [quizResult, setQuizResult] = useState<SubmitQuizAttemptResponse | null>(null);
+  // States cho API Bước 4: Nộp bài chấm điểm (PATCH /submit -> GET /result)
+  const [quizResult, setQuizResult] = useState<QuizAttemptResultDto | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(null);
 
-  // States cho Hủy bài thi (Cancel Quiz Attempt)
+  // States cho Hủy bài thi (DELETE /api/srs/attempts/{attemptId})
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
   const [stuckAttemptId, setStuckAttemptId] = useState<string | null>(null);
   const [manualCancelId, setManualCancelId] = useState<string>("");
@@ -74,8 +70,8 @@ export default function SrsApiInteractivePlaygroundPage() {
     setHasToken(Boolean(token));
   }, []);
 
-  // 2. Gọi API Số 1: Lấy danh sách thẻ theo status
-  const executeApiCall = useCallback(async (selectedMode: EndpointMode) => {
+  // 2. Gọi API Số 1: GET /api/srs/saved-items?isActive=&dueOnly=
+  const executeApiCall = useCallback(async (isActiveVal: boolean, dueOnlyVal: boolean) => {
     setIsLoading(true);
     setErrorMessage(null);
     setStatusCode(null);
@@ -86,7 +82,10 @@ export default function SrsApiInteractivePlaygroundPage() {
     const startTime = performance.now();
 
     try {
-      const data = await srsApi.getItems(selectedMode);
+      const data = await srsApi.getSavedItems({
+        isActive: isActiveVal,
+        dueOnly: dueOnlyVal,
+      });
 
       const endTime = performance.now();
       setResponseTimeMs(Math.round(endTime - startTime));
@@ -108,10 +107,10 @@ export default function SrsApiInteractivePlaygroundPage() {
   }, []);
 
   useEffect(() => {
-    executeApiCall(mode);
-  }, [mode, executeApiCall]);
+    executeApiCall(filterIsActive, filterDueOnly);
+  }, [filterIsActive, filterDueOnly, executeApiCall]);
 
-  // 3. Gọi API Số 2: Tạo đề thi Quiz trắc nghiệm (POST /api/srs/quiz-attempts)
+  // 3. Gọi API Số 2: Tạo đề thi Quiz trắc nghiệm (POST /api/srs/quizzes -> GET /api/srs/attempts/{attemptId})
   type QuizScenario = "normal" | "practice" | "test_error_400" | "test_error_404" | "test_error_401";
 
   const handleCreateQuiz = async (scenario: QuizScenario = "normal") => {
@@ -122,34 +121,24 @@ export default function SrsApiInteractivePlaygroundPage() {
     const startTime = performance.now();
 
     try {
-      let targetCardIds: string[] = cards.map((c) => ("id" in c && c.id ? c.id : (c as SrsCardDto).cardId));
-      let targetMode: string = mode === "Due_today" ? "SrsReview" : "Practice";
+      let targetCardIds: string[] = cards.map((c) => c.id);
+      let targetMode: string = filterDueOnly ? "SrsReview" : "Cramming";
 
       // Kịch bản test:
       if (scenario === "practice") {
-        targetMode = "Practice";
+        targetMode = "Cramming";
       } else if (scenario === "test_error_400") {
-        // Cố tình gửi mảng rỗng để test lỗi 400 Bad Request
         targetCardIds = [];
       } else if (scenario === "test_error_404") {
-        // Cố tình gửi ID ma không tồn tại để test lỗi 404 Not Found
         targetCardIds = ["00000000-0000-0000-0000-000000000000"];
       }
-
-      // Đóng gói chiếc túi payload:
-      const payload = {
-        cardIds: targetCardIds,
-        attemptMode: targetMode,
-        questionFormat: "MC",
-      };
 
       let attempt: QuizAttemptDto;
 
       if (scenario === "test_error_401") {
-        // Cố tình gửi token giả mạo để ép Backend trả lỗi 401 Unauthorized
         const res = await axios.post<QuizAttemptDto>(
-          `${API_BASE_URL}/api/srs/quiz-attempts`,
-          payload,
+          `${API_BASE_URL}/api/srs/quizzes`,
+          { itemIds: targetCardIds, mode: targetMode },
           {
             headers: {
               Authorization: "Bearer invalid_expired_token_for_testing_401",
@@ -158,13 +147,16 @@ export default function SrsApiInteractivePlaygroundPage() {
         );
         attempt = res.data;
       } else {
-        // Gửi túi payload bình thường qua srsApi:
-        attempt = await srsApi.createQuizAttempt(payload as any);
+        attempt = await srsApi.createQuiz({
+          itemIds: targetCardIds,
+          mode: targetMode,
+        });
       }
 
-      if (attempt?.attemptId) {
+      const activeId = attempt?.id || "";
+      if (activeId) {
         try {
-          localStorage.setItem("srs_active_attempt_id", attempt.attemptId);
+          localStorage.setItem("srs_active_attempt_id", activeId);
         } catch {}
       }
 
@@ -223,7 +215,7 @@ export default function SrsApiInteractivePlaygroundPage() {
     }));
   };
 
-  // 4. Gọi API Số 3: Nộp bài chấm điểm (POST /api/srs/quiz-attempts/{attemptId}/submit)
+  // 4. Gọi API Số 3: Lưu details từng câu + Nộp bài chấm điểm (PATCH /api/srs/attempts/{attemptId}/submit -> GET /result)
   type SubmitScenario = "normal" | "test_error_empty_answers" | "test_error_fake_id";
 
   const handleSubmitQuiz = async (scenario: SubmitScenario = "normal") => {
@@ -234,32 +226,28 @@ export default function SrsApiInteractivePlaygroundPage() {
     const startTime = performance.now();
 
     try {
-      let targetAttemptId = quizAttempt.attemptId;
-      let targetAnswers: any[] = [];
+      let targetAttemptId = quizAttempt.id;
 
       if (scenario === "test_error_fake_id") {
         targetAttemptId = "00000000-0000-0000-0000-000000000000";
+      } else if (scenario === "normal") {
+        for (let idx = 0; idx < quizAttempt.questions.length; idx += 1) {
+          const q = quizAttempt.questions[idx];
+          const qId = q.itemId || `q-${idx}`;
+          const chosen = selectedAnswers[qId] || q.choices[0]?.id || "A";
+          try {
+            await srsApi.createAttemptDetail(targetAttemptId, {
+              quizItemId: qId,
+              selectedAnswer: chosen,
+              timeSpentMs: 2800,
+            });
+          } catch (detailErr: any) {
+            if (detailErr?.response?.status !== 409) throw detailErr;
+          }
+        }
       }
 
-      if (scenario === "test_error_empty_answers") {
-        // Cố tình gửi rỗng để test lỗi 400
-        targetAnswers = [];
-      } else {
-        // Gom toàn bộ câu trả lời của học viên (hỗ trợ cả questionId chuẩn Swagger và itemId cũ)
-        targetAnswers = quizAttempt.questions.map((q, idx) => {
-          const qId = q.questionId || q.itemId || (q as any).id || `q-${idx}`;
-          return {
-            questionId: qId,
-            itemId: qId,
-            selectedOptionId: selectedAnswers[qId] || q.choices[0]?.id || "A",
-            elapsedMs: 2800,
-          };
-        });
-      }
-
-      const res = await srsApi.submitQuizAttempt(targetAttemptId, {
-        answers: targetAnswers,
-      });
+      const res = await srsApi.submitAttempt(targetAttemptId);
 
       const endTime = performance.now();
       setResponseTimeMs(Math.round(endTime - startTime));
@@ -275,7 +263,7 @@ export default function SrsApiInteractivePlaygroundPage() {
 
       if (status === 400) {
         setSubmitErrorMessage(
-          "Lỗi 400 (Dữ liệu không hợp lệ): Thiếu câu trả lời hoặc gửi trùng lặp câu hỏi."
+          "Lỗi 400 (Dữ liệu không hợp lệ): Chưa có đáp án được lưu hoặc phiên thi đã hết hạn."
         );
       } else if (status === 401) {
         setSubmitErrorMessage(
@@ -283,7 +271,7 @@ export default function SrsApiInteractivePlaygroundPage() {
         );
       } else if (status === 404) {
         setSubmitErrorMessage(
-          "Lỗi 404 (Không tìm thấy): Bài thi không tồn tại, hoặc bài thi này đã được nộp trước đó rồi!"
+          "Lỗi 404 (Không tìm thấy): Bài thi không tồn tại hoặc đã được nộp trước đó!"
         );
       } else {
         setSubmitErrorMessage(
@@ -295,7 +283,7 @@ export default function SrsApiInteractivePlaygroundPage() {
     }
   };
 
-  // 5. Gọi API Số 4: Lấy lại kết quả một lượt thi (GET /api/srs/quiz-attempts/{attemptId}/result)
+  // 5. Gọi API Số 4: Lấy lại kết quả một lượt thi (GET /api/srs/attempts/{attemptId}/result)
   const handleGetQuizResult = async () => {
     if (!quizAttempt) return;
 
@@ -304,7 +292,7 @@ export default function SrsApiInteractivePlaygroundPage() {
     const startTime = performance.now();
 
     try {
-      const res = await srsApi.getQuizResult(quizAttempt.attemptId);
+      const res = await srsApi.getAttemptResult(quizAttempt.id);
       const endTime = performance.now();
       setResponseTimeMs(Math.round(endTime - startTime));
       setStatusCode(200);
@@ -324,22 +312,24 @@ export default function SrsApiInteractivePlaygroundPage() {
     }
   };
 
-  // 6. Gọi API Số 5: Làm lại bài thi từ snapshot cũ (POST /api/srs/quiz-attempts/{attemptId}/retry)
+  // 6. Gọi API Số 5: Làm lại toàn bộ bài thi (POST /api/srs/quizzes/{quizId}/retry)
   const [isRetrying, setIsRetrying] = useState<boolean>(false);
 
   const handleRetryQuiz = async (fakeId = false) => {
-    if (!quizAttempt) return;
+    const targetQuizId = fakeId
+      ? "00000000-0000-0000-0000-000000000000"
+      : quizResult?.quizId;
+    if (!targetQuizId) {
+      toast.error("Cần có quizId từ kết quả bài thi để gọi POST /api/srs/quizzes/{quizId}/retry.");
+      return;
+    }
 
     setIsRetrying(true);
     setSubmitErrorMessage(null);
     const startTime = performance.now();
 
     try {
-      const targetAttemptId = fakeId
-        ? "00000000-0000-0000-0000-000000000000"
-        : quizAttempt.attemptId;
-
-      const newAttempt = await srsApi.retryQuizAttempt(targetAttemptId);
+      const newAttempt = await srsApi.retryQuiz(targetQuizId);
       const endTime = performance.now();
       setResponseTimeMs(Math.round(endTime - startTime));
       setStatusCode(200);
@@ -358,7 +348,7 @@ export default function SrsApiInteractivePlaygroundPage() {
 
       if (status === 404) {
         setSubmitErrorMessage(
-          "Lỗi 404 (Không tìm thấy): Bài thi gốc không tồn tại hoặc chưa hoàn thành để có thể retry."
+          "Lỗi 404 (Không tìm thấy): Đề Quiz không tồn tại để làm lại."
         );
       } else if (status === 401) {
         setSubmitErrorMessage(
@@ -374,21 +364,22 @@ export default function SrsApiInteractivePlaygroundPage() {
     }
   };
 
-  // 6. Gọi API Hủy bài thi (POST /api/srs/quiz-attempts/{id}/cancel)
+  // 6. Gọi API Hủy bài thi (DELETE /api/srs/attempts/{attemptId})
   const handleCancelQuiz = async () => {
-    if (!quizAttempt?.attemptId) return;
+    const idToDelete = quizAttempt?.id;
+    if (!idToDelete) return;
     setIsCancelling(true);
-    const toastId = toast.loading("Đang gọi POST /api/srs/quiz-attempts/{id}/cancel...");
+    const toastId = toast.loading("Đang gọi DELETE /api/srs/attempts/{attemptId}...");
     try {
-      const res = await srsApi.cancelQuizAttempt(quizAttempt.attemptId);
+      await srsApi.deleteAttempt(idToDelete);
       toast.success(
-        `Đã hủy bài thi thành công! Mã: ${res.attemptId.slice(0, 8)}... (Trạng thái: ${res.status})`,
+        `Đã hủy bài thi thành công! Mã: ${idToDelete.slice(0, 8)}... (Trạng thái: Canceled)`,
         { id: toastId }
       );
       setQuizAttempt(null);
       setSelectedAnswers({});
-      setStatusCode(200);
-      setRawResponse(res);
+      setStatusCode(204);
+      setRawResponse({ attemptId: idToDelete, status: "Canceled" });
     } catch (err: any) {
       toast.error(getApiErrorMessage(err, "Không thể hủy bài thi."), { id: toastId });
     } finally {
@@ -405,16 +396,16 @@ export default function SrsApiInteractivePlaygroundPage() {
     }
 
     setIsCancelling(true);
-    const toastId = toast.loading(`Đang gọi POST /api/srs/quiz-attempts/${idToCancel.slice(0, 8)}.../cancel`);
+    const toastId = toast.loading(`Đang gọi DELETE /api/srs/attempts/${idToCancel.slice(0, 8)}...`);
     try {
-      const res = await srsApi.cancelQuizAttempt(idToCancel);
+      await srsApi.deleteAttempt(idToCancel);
       toast.success(
-        `Đã hủy bài thi cũ thành công! Khóa InProgress đã được giải phóng (Status: ${res.status}). Giờ bạn có thể bấm Tạo Quiz mới!`,
+        `Đã hủy bài thi cũ thành công! Khóa InProgress đã được giải phóng (Status: Canceled). Giờ bạn có thể bấm Tạo Quiz mới!`,
         { id: toastId, duration: 5000 }
       );
       setStuckAttemptId(null);
       setQuizErrorMessage(null);
-      setStatusCode(200);
+      setStatusCode(204);
       try {
         localStorage.removeItem("srs_active_attempt_id");
       } catch {}
@@ -453,7 +444,7 @@ export default function SrsApiInteractivePlaygroundPage() {
                 Bàn Kiểm thử API SRS: Lấy Thẻ ➔ Tạo Đề Thi Quiz
               </div>
               <h1 className="text-2xl font-bold text-stone-900">
-                Thử nghiệm API Bước 2: Tạo Quiz (<code>POST /api/srs/quiz-attempts</code>)
+                Thử nghiệm API Bước 2: Tạo Quiz (<code>POST /api/srs/quizzes</code>)
               </h1>
               <p className="text-sm text-stone-500 mt-1">
                 Xem trực tiếp chiếc túi <code>payload</code> gửi đi và bộ đề thi trắc nghiệm AI sinh trả về.
@@ -468,35 +459,61 @@ export default function SrsApiInteractivePlaygroundPage() {
             </Link>
           </div>
 
-          {/* Controls: 6 Trạng thái bộ lọc từ vựng SRS theo Swagger mới */}
+          {/* Controls: Bộ lọc boolean chuẩn SRS 2.0 (isActive & dueOnly) */}
           <div className="mt-6 pt-4 border-t border-stone-100 space-y-3">
             <div className="text-xs font-bold text-stone-700 flex items-center justify-between">
-              <span>GET /api/srs/items?status=&#123;status&#125; (Lọc theo 6 trạng thái)</span>
-              <span className="text-[11px] text-stone-500 font-normal">Đang chọn: <strong>{mode}</strong></span>
+              <span>GET /api/srs/saved-items?isActive={String(filterIsActive)}&amp;dueOnly={String(filterDueOnly)}</span>
+              <span className="text-[11px] text-stone-500 font-normal">
+                isActive: <strong>{String(filterIsActive)}</strong> • dueOnly: <strong>{String(filterDueOnly)}</strong>
+              </span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-stone-100 rounded-xl">
-                {[
-                  { id: "All" as EndpointMode, label: "Tất cả (All)", icon: Layers },
-                  { id: "Due_today" as EndpointMode, label: "Hôm nay (Due_today)", icon: Flame },
-                  { id: "Overdue" as EndpointMode, label: "Quá hạn (Overdue)", icon: AlertTriangle },
-                  { id: "Learning" as EndpointMode, label: "Đang học (Learning)", icon: Clock },
-                  { id: "Review" as EndpointMode, label: "Ôn tập (Review)", icon: CheckCircle2 },
-                  { id: "Suspended" as EndpointMode, label: "Lưu trữ (Suspended)", icon: Archive },
-                ].map((tab) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 p-1 bg-stone-100 rounded-xl">
                   <button
-                    key={tab.id}
-                    onClick={() => setMode(tab.id)}
+                    type="button"
+                    onClick={() => setFilterDueOnly(false)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      mode === tab.id
-                        ? "bg-white text-[#5B8267] shadow-sm scale-102"
-                        : "text-stone-600 hover:text-stone-900"
+                      !filterDueOnly ? "bg-white text-[#5B8267] shadow-sm" : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
-                    <tab.icon className="w-3.5 h-3.5" />
-                    <span>{tab.label}</span>
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>dueOnly=false</span>
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setFilterDueOnly(true)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      filterDueOnly ? "bg-white text-amber-600 shadow-sm" : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    <Flame className="w-3.5 h-3.5" />
+                    <span>dueOnly=true</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1 p-1 bg-stone-100 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setFilterIsActive(true)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      filterIsActive ? "bg-white text-[#5B8267] shadow-sm" : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>isActive=true</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterIsActive(false)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      !filterIsActive ? "bg-white text-stone-800 shadow-sm" : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>isActive=false</span>
+                  </button>
+                </div>
               </div>
 
             <div className="flex items-center gap-3">
@@ -512,7 +529,7 @@ export default function SrsApiInteractivePlaygroundPage() {
               </div>
 
               <button
-                onClick={() => executeApiCall(mode)}
+                onClick={() => executeApiCall(filterIsActive, filterDueOnly)}
                 disabled={isLoading || isCreatingQuiz}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-[#5B8267] hover:bg-[#4A6B54] text-white rounded-lg text-xs font-semibold transition disabled:opacity-50"
               >
@@ -530,14 +547,20 @@ export default function SrsApiInteractivePlaygroundPage() {
             <span className="text-stone-400 block font-medium">HTTP Status</span>
             <span
               className={`text-base font-bold mt-0.5 inline-block ${
-                statusCode === 200
+                statusCode === 200 || statusCode === 201 || statusCode === 204
                   ? "text-emerald-600"
                   : statusCode === null
                   ? "text-stone-400"
                   : "text-red-600"
               }`}
             >
-              {statusCode ? `${statusCode} ${statusCode === 200 ? "OK" : "Error"}` : "Chưa gọi"}
+              {statusCode
+                ? `${statusCode} ${
+                    statusCode === 200 || statusCode === 201 || statusCode === 204
+                      ? "OK"
+                      : "Error"
+                  }`
+                : "Chưa gọi"}
             </span>
           </div>
 
@@ -594,15 +617,15 @@ export default function SrsApiInteractivePlaygroundPage() {
                 <span>1. Tạo Quiz chuẩn ({cards.length} thẻ)</span>
               </button>
 
-              {/* Nút 2: Test Practice Mode */}
+              {/* Nút 2: Test Cramming Mode */}
               <button
                 onClick={() => handleCreateQuiz("practice")}
                 disabled={isCreatingQuiz || cards.length === 0}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
-                title="Tạo Quiz với attemptMode = Practice"
+                title="Tạo Quiz với mode = Cramming"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>2. Test Practice Mode</span>
+                <span>2. Test Cramming Mode</span>
               </button>
 
               {/* Nút 3: Test Lỗi 400 Bad Request */}
@@ -752,18 +775,15 @@ export default function SrsApiInteractivePlaygroundPage() {
           {/* Tóm tắt danh sách các thẻ chuẩn bị nạp vào Quiz */}
           {cards.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {cards.slice(0, 8).map((card) => {
-                const cardKey = "id" in card && card.id ? card.id : (card as SrsCardDto).cardId;
-                return (
-                  <div
-                    key={cardKey}
-                    className="p-2.5 rounded-lg border border-stone-100 bg-stone-50/70 text-xs"
-                  >
-                    <div className="font-bold text-stone-900 truncate">{card.expression}</div>
-                    <div className="text-[11px] text-stone-500 truncate">{card.meaning}</div>
-                  </div>
-                );
-              })}
+              {cards.slice(0, 8).map((card) => (
+                <div
+                  key={card.id}
+                  className="p-2.5 rounded-lg border border-stone-100 bg-stone-50/70 text-xs"
+                >
+                  <div className="font-bold text-stone-900 truncate">{card.expression}</div>
+                  <div className="text-[11px] text-stone-500 truncate">{card.meaning}</div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -781,21 +801,21 @@ export default function SrsApiInteractivePlaygroundPage() {
                   Đề thi gồm {quizAttempt.questions.length} câu trắc nghiệm
                 </h3>
                 <p className="text-xs text-stone-500 font-mono mt-0.5">
-                  Mã bài thi (attemptId): {quizAttempt.attemptId}
+                  Mã bài thi (id): {quizAttempt.id}
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
                 <span className="px-3 py-1 rounded-lg text-xs font-bold bg-stone-100 text-stone-700">
-                  Chế độ: {quizAttempt.attemptMode}
+                  Chế độ: {quizAttempt.mode || "SrsReview"}
                 </span>
 
-                {/* Nút Gọi POST /api/srs/quiz-attempts/{id}/cancel */}
+                {/* Nút Gọi DELETE /api/srs/attempts/{id} */}
                 <button
                   onClick={handleCancelQuiz}
                   disabled={isCancelling}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer shadow-xs"
-                  title="Thoát bài thi giữa chừng, gọi POST /api/srs/quiz-attempts/{id}/cancel để giải phóng khóa InProgress"
+                  title="Thoát bài thi giữa chừng, gọi DELETE /api/srs/attempts/{id} để giải phóng khóa InProgress"
                 >
                   {isCancelling ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -817,7 +837,7 @@ export default function SrsApiInteractivePlaygroundPage() {
             ) : (
               <div className="space-y-6">
                 {quizAttempt.questions.map((q, idx) => {
-                  const qId = q.questionId || q.itemId || (q as any).id || `q-${idx}`;
+                  const qId = q.itemId || `q-${idx}`;
                   return (
                     <div
                       key={qId}
@@ -825,22 +845,17 @@ export default function SrsApiInteractivePlaygroundPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-xs font-bold text-[#5B8267] uppercase tracking-wider">
-                          Câu {q.position || idx + 1} ({q.questionType})
+                          Câu {q.sequence || idx + 1} ({q.questionType})
                         </span>
                         <span className="text-[10px] font-mono text-stone-400">
                           ID: {qId.slice(0, 8)}...
                         </span>
                       </div>
 
-                      {/* Đề bài Prompt */}
+                      {/* Đề bài Question */}
                       <h4 className="text-base font-bold text-stone-900 leading-relaxed">
-                        {q.prompt}
+                        {q.question}
                       </h4>
-                      {q.reading && (
-                        <p className="text-xs text-stone-500 font-medium">
-                          Cách đọc: 「{q.reading}」
-                        </p>
-                      )}
 
                       {/* 4 Lựa chọn A, B, C, D */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
@@ -884,7 +899,7 @@ export default function SrsApiInteractivePlaygroundPage() {
                 <div>
                   <h4 className="text-sm font-bold text-stone-900 flex items-center gap-2">
                     <Award className="w-4 h-4 text-[#5B8267]" />
-                    <span>Nộp bài thi & Chấm điểm (POST /api/srs/quiz-attempts/{`{id}`}/submit)</span>
+                    <span>Nộp bài thi & Chấm điểm (PATCH /api/srs/attempts/{`{id}`}/submit)</span>
                   </h4>
                   <p className="text-xs text-stone-500 mt-0.5">
                     Đã chọn {Object.keys(selectedAnswers).length}/{quizAttempt.questions.length} câu trả lời.
@@ -904,18 +919,18 @@ export default function SrsApiInteractivePlaygroundPage() {
                     ) : (
                       <Award className="w-3.5 h-3.5" />
                     )}
-                    <span>1. Nộp bài chấm điểm (POST /submit)</span>
+                    <span>1. Nộp bài chấm điểm (PATCH /submit)</span>
                   </button>
 
-                  {/* Nút 2: Test Lỗi 400 (answers rỗng) */}
+                  {/* Nút 2: Test Lỗi 400 */}
                   <button
                     onClick={() => handleSubmitQuiz("test_error_empty_answers")}
                     disabled={isSubmitting}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg shadow-sm transition disabled:opacity-50"
-                    title="Gửi mảng answers rỗng [] để ép Backend trả 400"
+                    title="Gọi PATCH /submit khi chưa lưu đáp án nào"
                   >
                     <AlertCircle className="w-3.5 h-3.5" />
-                    <span>2. Test Lỗi 400 (answers rỗng)</span>
+                    <span>2. Test Submit khi chưa lưu details</span>
                   </button>
 
                   {/* Nút 3: Test Lỗi 404 (attemptId ma) */}
@@ -978,14 +993,16 @@ export default function SrsApiInteractivePlaygroundPage() {
                     <div className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-sm text-center">
                       <span className="text-stone-400 block font-medium">Đúng</span>
                       <span className="text-emerald-700 font-bold text-sm">
-                        {quizResult.correctAnswers} / {quizResult.totalQuestions} câu
+                        {quizResult.correctItems ?? 0} / {quizResult.totalItems ?? 0} câu
                       </span>
                     </div>
 
                     <div className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-sm text-center">
                       <span className="text-stone-400 block font-medium">Thời gian nộp</span>
                       <span className="text-stone-700 font-bold text-sm">
-                        {new Date(quizResult.completedAt).toLocaleTimeString("vi-VN")}
+                        {quizResult.completedAt
+                          ? new Date(quizResult.completedAt).toLocaleTimeString("vi-VN")
+                          : "--"}
                       </span>
                     </div>
                   </div>
@@ -997,8 +1014,8 @@ export default function SrsApiInteractivePlaygroundPage() {
                     Chi tiết từng câu và phản hồi của AI:
                   </h4>
 
-                  {quizResult.results.map((res, idx) => {
-                    const resId = res.questionId || res.itemId || (res as any).id || `res-${idx}`;
+                  {(quizResult.answers || []).map((res, idx) => {
+                    const resId = res.itemId || `res-${idx}`;
                     return (
                       <div
                         key={resId}
@@ -1010,7 +1027,7 @@ export default function SrsApiInteractivePlaygroundPage() {
                       >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-stone-800">
-                          Câu {res.position || idx + 1}: {res.prompt}
+                          Câu {res.sequence || idx + 1}: {res.question}
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
@@ -1042,7 +1059,7 @@ export default function SrsApiInteractivePlaygroundPage() {
                                 : "bg-rose-200/60 text-rose-900"
                             }`}
                           >
-                            Đáp án {res.selectedOptionId}
+                            Đáp án {res.selectedAnswer}
                           </span>
                         </div>
 
@@ -1050,7 +1067,7 @@ export default function SrsApiInteractivePlaygroundPage() {
                           <div className="flex items-center gap-1.5">
                             <span className="text-stone-400 font-medium">Đáp án đúng:</span>
                             <span className="font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px]">
-                              Đáp án {res.correctOptionId}
+                              Đáp án {res.correctAnswer}
                             </span>
                           </div>
                         )}
@@ -1061,7 +1078,7 @@ export default function SrsApiInteractivePlaygroundPage() {
                         <span className="font-bold text-[#5B8267] block mb-0.5">
                           💡 Giải thích từ AI:
                         </span>
-                        {res.feedback || "Không có lời giải thích bổ sung."}
+                        {res.feedback || res.explanation || "Không có lời giải thích bổ sung."}
                       </div>
                     </div>
                   );
@@ -1069,16 +1086,16 @@ export default function SrsApiInteractivePlaygroundPage() {
                 </div>
 
                 {/* ======================================================== */}
-                {/* KHU VỰC THỬ NGHIỆM API SỐ 4: RETRY BÀI THI (LÀM LẠI) */}
+                {/* KHU VỰC THỬ NGHIỆM API SỐ 4: RETRY BÀI THI (POST /quizzes/{quizId}/retry) */}
                 {/* ======================================================== */}
                 <div className="pt-4 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h5 className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
                       <RefreshCw className="w-3.5 h-3.5 text-[#5B8267]" />
-                      <span>API Số 4: Làm lại bài thi này (POST /retry)</span>
+                      <span>API Số 4: Làm lại toàn bộ Quiz (POST /api/srs/quizzes/&#123;quizId&#125;/retry)</span>
                     </h5>
                     <p className="text-[11px] text-stone-500 mt-0.5">
-                      Tạo một lượt thi mới (Practice mode) giữ nguyên bộ câu hỏi và bộ thẻ gốc mà không tính lại SM-2.
+                      Tạo một lượt thi mới giữ nguyên bộ đề gốc từ quizId (không nhận retryMode).
                     </p>
                   </div>
 
@@ -1146,19 +1163,7 @@ export default function SrsApiInteractivePlaygroundPage() {
               <Clock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <div>
                 <div className="text-xs font-bold text-rose-900">400 QUIZ_ATTEMPT.EXPIRED</div>
-                <div className="text-[11px] text-rose-700">Hết hạn làm bài 60 phút (Abandoned)</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => testSimulateError("QUIZ_ATTEMPT.NO_MISTAKES")}
-              className="flex items-start gap-2.5 p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/60 text-left transition cursor-pointer"
-            >
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div>
-                <div className="text-xs font-bold text-emerald-900">400 NO_MISTAKES</div>
-                <div className="text-[11px] text-emerald-700">Đúng 100%, không có câu sai để thi lại</div>
+                <div className="text-[11px] text-rose-700">Hết hạn làm bài 60 phút (Expired)</div>
               </div>
             </button>
 
@@ -1249,7 +1254,7 @@ export default function SrsApiInteractivePlaygroundPage() {
             <button
               type="button"
               onClick={() => {
-                toast.success("Đã hủy bài thi thành công! (Trạng thái: Abandoned, giải phóng khóa InProgress)", {
+                toast.success("Đã hủy bài thi thành công! (Trạng thái: Canceled, giải phóng khóa InProgress)", {
                   duration: 4000,
                   icon: "🚫",
                 });

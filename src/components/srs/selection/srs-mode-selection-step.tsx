@@ -14,6 +14,10 @@ import {
   Layers,
 } from "lucide-react";
 import { SavedSrsWord } from "@/types/srs";
+import {
+  savePendingFlashcardLaunch,
+  savePendingQuizLaunch,
+} from "@/lib/srs-launch";
 
 interface SrsModeSelectionStepProps {
   selectedWords: SavedSrsWord[];
@@ -25,14 +29,19 @@ export const SrsModeSelectionStep: React.FC<SrsModeSelectionStepProps> = ({
   onBackToWordSelection,
 }) => {
   const router = useRouter();
-  const wordIdsParam = selectedWords.map((w) => w.id).join(",");
+  const wordIds = selectedWords.map((w) => w.id);
+  const dueWordIds = selectedWords
+    .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
+    .map((w) => w.id);
 
   const handleStartFlashcards = () => {
-    router.push(`/srs/flashcards?words=${wordIdsParam}`);
+    savePendingFlashcardLaunch({ itemIds: wordIds, dueWordIds });
+    router.push("/srs/flashcards");
   };
 
   const handleStartQuiz = () => {
-    router.push(`/srs/quiz?words=${wordIdsParam}`);
+    savePendingQuizLaunch({ itemIds: wordIds, dueWordIds, mode: "exam" });
+    router.push("/srs/quiz");
   };
 
   return (

@@ -10,6 +10,7 @@ import {
   History,
   Volume2,
   Sparkles,
+  Loader2,
 } from "lucide-react";
 import { SrsQuizQuestion } from "@/types/srs";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,32 @@ export function AdaptiveFeedbackPanel({
   className,
 }: AdaptiveFeedbackPanelProps) {
   const { adaptiveFeedback } = question;
+  const aiFeedbackText = adaptiveFeedback.aiFeedback?.trim() || "";
+  const baseExplanationText = adaptiveFeedback.baseExplanation?.trim() || "";
+  const hasAiFeedback = aiFeedbackText.length > 0;
+  const isPendingAi = Boolean(adaptiveFeedback.isPendingAiEvaluation) && !hasAiFeedback;
+  const nativeProTipText = adaptiveFeedback.nativeProTip?.trim() || "";
+  const showSeparateExplanation =
+    hasAiFeedback && baseExplanationText.length > 0 && baseExplanationText !== aiFeedbackText;
+  const showNativeProTip =
+    nativeProTipText.length > 0 && nativeProTipText !== baseExplanationText;
+
+  const hasOptions = Array.isArray(question.options) && question.options.length > 0;
+  const selectedAnswerDisplay = userSelectedOptionId
+    ? hasOptions
+      ? question.options.find((o) => o.id === userSelectedOptionId)?.text || userSelectedOptionId
+      : userSelectedOptionId
+    : "—";
+  const correctAnswerDisplay = hasOptions
+    ? question.options.find((o) => o.id === question.correctOptionId)?.text ||
+      question.correctOptionId ||
+      "—"
+    : question.correctOptionId || question.reading || question.kanjiWord || "—";
+
+  const primaryExplanationText = hasAiFeedback
+    ? aiFeedbackText
+    : baseExplanationText ||
+      (isCorrect ? adaptiveFeedback.correctExplanation : adaptiveFeedback.wrongExplanation);
 
   // Lọc sạch nội dung ví dụ thực tế:
   // Nếu usageExampleJp vô tình chứa câu hỏi tiếng Việt (e.g. "Hãy nhập cách đọc...", "Từ tiếng Nhật..."),
@@ -122,7 +149,7 @@ export function AdaptiveFeedbackPanel({
                   : "text-amber-900 dark:text-amber-300"
               }`}
             >
-              {isCorrect ? "Đáp án Chính Xác! (+25 XP)" : "Chưa Chính Xác — Cần củng cố"}
+              {isCorrect ? "Đáp án Chính Xác!" : "Chưa Chính Xác — Cần củng cố"}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Phân tích chi tiết và phản hồi thích ứng từ AI.
@@ -144,26 +171,36 @@ export function AdaptiveFeedbackPanel({
           {/* Choice Comparison (If in Review Mode) */}
           {userSelectedOptionId && (
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-medium">Đáp án bạn đã chọn:</span>
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="text-slate-500 font-medium shrink-0">Đáp án bạn đã chọn:</span>
                 <span
-                  className={`font-bold ${
+                  className={`font-bold text-right ${
                     isCorrect
                       ? "text-emerald-600 dark:text-emerald-400"
                       : "text-rose-600 dark:text-rose-400"
                   }`}
                 >
-                  {question.options.find((o) => o.id === userSelectedOptionId)?.text || "—"}
+                  {selectedAnswerDisplay}
                 </span>
               </div>
               {!isCorrect && (
-                <div className="flex items-center justify-between text-xs pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                  <span className="text-slate-500 font-medium">Đáp án chính xác:</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                    {question.options.find((o) => o.id === question.correctOptionId)?.text || "—"}
+                <div className="flex items-center justify-between gap-3 text-xs pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                  <span className="text-slate-500 font-medium shrink-0">Đáp án chính xác:</span>
+                  <span className="font-bold text-right text-emerald-600 dark:text-emerald-400">
+                    {correctAnswerDisplay}
                   </span>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Banner trạng thái khi AI đang chấm phản hồi cá nhân hóa bất đồng bộ */}
+          {isPendingAi && (
+            <div className="rounded-2xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2.5 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-200">
+              <Loader2 className="w-4 h-4 animate-spin text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                AI đang phân tích nhận xét cá nhân hóa cho câu trả lời này. Kết quả và giải thích gốc đã sẵn sàng bên dưới.
+              </span>
             </div>
           )}
 
@@ -171,7 +208,11 @@ export function AdaptiveFeedbackPanel({
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 space-y-2.5 shadow-2xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                {isCorrect ? "Phân tích vì sao đúng" : "Phân tích vì sao sai"}
+                {hasAiFeedback
+                  ? "Phản hồi từ AI"
+                  : isCorrect
+                  ? "Phân tích vì sao đúng"
+                  : "Phân tích & Giải thích"}
               </span>
               <span
                 className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
@@ -180,7 +221,7 @@ export function AdaptiveFeedbackPanel({
                     : "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
                 }`}
               >
-                {isCorrect ? "✓ Ghi nhớ vững vàng" : "⚠️ Cần chú ý bẫy ngữ pháp"}
+                {isCorrect ? "✓ Ghi nhớ vững vàng" : "Cần ôn tập lại"}
               </span>
             </div>
 
@@ -194,48 +235,76 @@ export function AdaptiveFeedbackPanel({
               {isCorrect ? adaptiveFeedback.correctTitle : "Cần củng cố thêm!"}
             </h3>
 
-            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
-              {isCorrect
-                ? adaptiveFeedback.correctExplanation
-                : adaptiveFeedback.wrongExplanation}
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal whitespace-pre-line">
+              {primaryExplanationText}
             </p>
           </div>
 
-          {/* 1.2 Native Speaker Pro Tip (Mẹo người bản xứ) */}
-          <div className="rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-emerald-400">
-              <Lightbulb className="w-4 h-4" />
-              <span>Mẹo từ người bản xứ (Native Pro-tip)</span>
-            </div>
-
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              {adaptiveFeedback.nativeProTip}
-            </p>
-
-            {/* Real Example */}
-            {displayExampleJp && (
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs flex items-center justify-between gap-2">
-                <div className="space-y-0.5">
-                  <div className="font-bold text-slate-800 dark:text-slate-200">
-                    {displayExampleJp}
+          {/* 1.2 Giải thích đáp án & Ngữ cảnh sử dụng / Native Pro Tip */}
+          {(showSeparateExplanation || showNativeProTip || displayExampleJp) && (
+            <div className="rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 p-4 space-y-2.5">
+              {showSeparateExplanation && (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-emerald-400">
+                    <Lightbulb className="w-4 h-4" />
+                    <span>Giải thích chi tiết đáp án</span>
                   </div>
-                  {displayExampleVi && (
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {displayExampleVi}
-                    </div>
-                  )}
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                    {baseExplanationText}
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => handlePlayAudio(displayExampleJp, e)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-                  title="Nghe phát âm ví dụ tiếng Nhật"
+              )}
+
+              {showNativeProTip && (
+                <div
+                  className={
+                    showSeparateExplanation
+                      ? "pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1"
+                      : "space-y-1"
+                  }
                 >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </div>
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#5B8267] dark:text-emerald-400">
+                    <Lightbulb className="w-4 h-4" />
+                    <span>Mẹo từ người bản xứ (Native Pro-tip)</span>
+                  </div>
+
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {nativeProTipText}
+                  </p>
+                </div>
+              )}
+
+              {/* Real Example */}
+              {displayExampleJp && (
+                <div
+                  className={
+                    showSeparateExplanation || showNativeProTip
+                      ? "pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs flex items-center justify-between gap-2"
+                      : "text-xs flex items-center justify-between gap-2"
+                  }
+                >
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-slate-800 dark:text-slate-200">
+                      {displayExampleJp}
+                    </div>
+                    {displayExampleVi && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {displayExampleVi}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => handlePlayAudio(displayExampleJp, e)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+                    title="Nghe phát âm ví dụ tiếng Nhật"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 1.3 LỊCH SỬ SAI TRONG QUÁ KHỨ (Ký ức AI - Nằm dưới cùng) */}
           {mistakeHistory && (
