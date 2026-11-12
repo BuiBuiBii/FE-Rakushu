@@ -45,6 +45,7 @@ export interface SubtitleCue {
   asrConfidence: number; // 0-100%
   isDriftFlagged?: boolean; // offset drift > 300ms
   speakerId?: string; // Khóa ngoại nhân vật người nói (CharacterSpeaker.id)
+  speakerName?: string; // Tên hiển thị người nói (CharacterSpeaker.name)
   isLearningUnit?: boolean; // Đạt chuẩn & Đã duyệt làm Đơn vị Học tập Flashcard
   isOovPinned?: boolean; // Đã được ghim từ OOV vào hàng đợi
   pinnedOovToken?: string; // Mặt chữ từ vựng OOV đã ghim
