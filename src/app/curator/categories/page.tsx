@@ -88,17 +88,6 @@ const KpiCard: React.FC<{
 
 const CategoriesSkeleton: React.FC = () => (
   <div className="space-y-6 animate-pulse">
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-24 bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2"
-        >
-          <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-1/2" />
-          <div className="h-7 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
-        </div>
-      ))}
-    </div>
     <div className="h-14 bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800" />
     <div className="h-80 bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800" />
   </div>
@@ -1594,38 +1583,13 @@ function CategoriesContent() {
       </nav>
 
       {/* ── Master Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-            Quản lý Thể loại Nội dung
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
-              Content Taxonomy
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Định danh danh mục video học tiếng Nhật và quản lý các chính sách xử lý AI gắn liền với từng thể loại
-          </p>
-        </div>
-
-        {/* Actions: Refresh and Primary CTA */}
-        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-          <button
-            onClick={() => fetchCategories(true)}
-            disabled={isRefreshing || loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151f28] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-sm transition-colors min-h-[44px] disabled:opacity-60"
-            title="Làm mới danh sách từ GET /api/content-categories"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
-            <span className="hidden sm:inline">{isRefreshing ? "Đang tải..." : "Làm mới"}</span>
-          </button>
-          <Link
-            href="/curator/categories/new"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors min-h-[44px]"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm thể loại mới</span>
-          </Link>
-        </div>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+          Quản lý Thể loại Nội dung
+          <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-medium bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30">
+            Content Taxonomy
+          </span>
+        </h1>
       </div>
 
       {/* ── Server Notification / Fallback Banner ── */}
@@ -1648,32 +1612,7 @@ function CategoriesContent() {
         <CategoriesSkeleton />
       ) : (
         <>
-          {/* ── Master KPI Cards (Category & Video metrics only) ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard
-              title="Tổng thể loại nội dung"
-              value={`${kpiData.totalCategories} Danh mục`}
-              subtitle="Anime, News, Vlog, Business..."
-            />
-            <KpiCard
-              title="Thể loại đang hoạt động"
-              value={`${kpiData.activeCount} Hoạt động`}
-              subtitle="Đang mở cho học viên & kiểm duyệt video"
-              accent={kpiData.activeCount > 0}
-            />
-            <KpiCard
-              title="Thể loại bản nháp"
-              value={`${kpiData.draftCount} Bản nháp`}
-              subtitle="Chưa kích hoạt phát hành"
-            />
-            <KpiCard
-              title="Tổng video đã phân loại"
-              value={`${kpiData.totalVideos} Videos`}
-              subtitle="Đã nạp trong hệ sinh thái"
-            />
-          </div>
-
-          {/* ── Filter Bar ── */}
+          {/* ── Filter Bar & Actions (Nút Thêm thể loại mới nằm cùng hàng với search) ── */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#151f28] p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <div className="flex items-center gap-2.5 flex-1 flex-wrap">
               <div className="relative flex-1 min-w-[220px] max-w-md">
@@ -1690,7 +1629,7 @@ function CategoriesContent() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267]"
+                className="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
               >
                 <option value="all">Tất cả trạng thái</option>
                 <option value="active">Đang hoạt động (Active)</option>
@@ -1701,7 +1640,7 @@ function CategoriesContent() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Đặt lại</span>
@@ -1709,8 +1648,18 @@ function CategoriesContent() {
               )}
             </div>
 
-            <div className="text-xs text-slate-400 font-medium">
-              Hiển thị <strong className="text-slate-700 dark:text-slate-200">{filteredCategories.length}</strong> / {categories.length} thể loại
+            <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
+              <div className="text-xs text-slate-400 font-medium">
+                Hiển thị <strong className="text-slate-700 dark:text-slate-200">{filteredCategories.length}</strong> / {categories.length} thể loại
+              </div>
+
+              <Link
+                href="/curator/categories/new"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Thêm thể loại mới</span>
+              </Link>
             </div>
           </div>
 
