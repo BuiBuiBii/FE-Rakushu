@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   Layers,
   ListVideo,
-  Tv,
   BrainCircuit,
   History,
   AlertCircle,
@@ -46,6 +45,13 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     icon: FolderKanban,
   },
   {
+    id: "history",
+    label: "Lịch sử đã xem",
+    subtitle: "Từ vựng đã chạm",
+    href: "/history",
+    icon: History,
+  },
+  {
     id: "srs-hub",
     label: "Ôn tập",
     subtitle: "Trung tâm Ôn tập",
@@ -62,13 +68,6 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     subtitle: "Quiz & Flashcard",
     href: "/srs/history",
     icon: History,
-  },
-  {
-    id: "practice_video",
-    label: "Luyện xem Video",
-    subtitle: "Phụ đề tương tác",
-    href: "/watch/demo",
-    icon: Tv,
   },
   {
     id: "issues",

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -28,6 +29,7 @@ import {
   Image as ImageIcon,
   Upload,
   Loader2,
+  Home,
 } from "lucide-react";
 import { seriesApi, storageApi } from "@/api";
 import {
@@ -38,10 +40,12 @@ import {
   validateCreateSeries,
   validateUpdateSeries,
   toSeriesSlug,
+  JAPANESE_CHARACTERS_REGEX,
 } from "@/types/series";
 import { cn } from "@/lib/utils";
 
 export default function MySeriesPage() {
+  const [isMounted, setIsMounted] = useState<boolean>(false);
   const [seriesList, setSeriesList] = useState<SeriesResponse[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -74,18 +78,35 @@ export default function MySeriesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<SeriesFormErrors>({});
 
-  // Delete modal state (DELETE /api/series/{id})
+  // Delete modal state
   const [seriesToDelete, setSeriesToDelete] = useState<SeriesResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Toast State
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  const showToast = (text: string, type: "success" | "error" = "success") => {
+    setToastMessage({ text, type });
     setTimeout(() => setToastMessage(null), 3500);
   };
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  // Khóa cuộn trang nền khi mở modal
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isModalOpen || seriesToDelete) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isModalOpen, seriesToDelete]);
 
   // 1. Tải danh sách series của tôi
   const fetchMySeries = useCallback(async (isRefresh = false) => {
@@ -115,18 +136,60 @@ export default function MySeriesPage() {
     fetchMySeries();
   }, [fetchMySeries]);
 
-  // Tự động gợi ý slug khi gõ name (nếu người dùng chưa chỉnh sửa slug thủ công)
+  // Tự động gợi ý slug khi gõ tên
   const handleNameChange = (val: string) => {
     setFormName(val);
-    if (fieldErrors.name) {
+    if (!val.trim()) {
+      setFieldErrors((prev) => ({ ...prev, name: "Không thể thiếu tên chuỗi bài học." }));
+    } else {
       setFieldErrors((prev) => ({ ...prev, name: undefined }));
     }
-    if (!isSlugManual) {
+    if (!isSlugManual && !editingSeries) {
       const autoSlug = toSeriesSlug(val);
       setFormSlug(autoSlug);
-      if (fieldErrors.slug) {
+      if (!autoSlug.trim()) {
+        setFieldErrors((prev) => ({ ...prev, slug: "Không thể thiếu đường dẫn định danh." }));
+      } else {
         setFieldErrors((prev) => ({ ...prev, slug: undefined }));
       }
+    }
+  };
+
+  // Xử lý thay đổi tên tiếng Nhật kèm kiểm tra chỉ cho phép văn bản tiếng Nhật
+  const handleJapaneseNameChange = (val: string) => {
+    setFormJapaneseName(val);
+    if (!val.trim()) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        japaneseName: "Không thể thiếu tên tiếng Nhật.",
+      }));
+    } else if (!JAPANESE_CHARACTERS_REGEX.test(val.trim())) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        japaneseName: "Tên tiếng Nhật chỉ chấp nhận ký tự tiếng Nhật (Kanji, Hiragana, Katakana).",
+      }));
+    } else {
+      setFieldErrors((prev) => ({ ...prev, japaneseName: undefined }));
+    }
+  };
+
+  // Xử lý thay đổi đường dẫn định danh
+  const handleSlugChange = (val: string) => {
+    setIsSlugManual(true);
+    setFormSlug(val);
+    const trimmed = val.trim();
+    if (!trimmed) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        slug: "Không thể thiếu đường dẫn định danh.",
+      }));
+    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmed)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        slug: "Đường dẫn định danh chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).",
+      }));
+    } else {
+      setFieldErrors((prev) => ({ ...prev, slug: undefined }));
     }
   };
 
@@ -166,25 +229,35 @@ export default function MySeriesPage() {
     setIsModalOpen(true);
   };
 
-  // Xử lý khi người dùng chọn ảnh bìa:
-  // CHỈ lưu file vào state và hiển thị preview cục bộ,
-  // TUYỆT ĐỐI CHƯA gọi presign-url hay upload S3 tại đây!
-  // Chỉ khi người dùng bấm "Tạo Series" / "Lưu thay đổi", hệ thống mới chạy presign-url để upload!
+  // Xử lý chọn ảnh bìa (chỉ preview local, upload khi submit)
   const handleThumbnailFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      alert("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP).");
+      setFieldErrors((prev) => ({
+        ...prev,
+        thumbnailKey: "Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP).",
+      }));
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        thumbnailKey: "Kích thước ảnh bìa không được vượt quá 5MB.",
+      }));
       return;
     }
 
     setSelectedThumbnailFile(file);
     const localUrl = URL.createObjectURL(file);
     setThumbnailPreviewUrl(localUrl);
-    if (fieldErrors.thumbnailKey) {
-      setFieldErrors((prev) => ({ ...prev, thumbnailKey: undefined }));
-    }
+    setFieldErrors((prev) => {
+      const copy = { ...prev };
+      delete copy.thumbnailKey;
+      return copy;
+    });
   };
 
   // Lưu tạo mới hoặc cập nhật series
@@ -194,13 +267,22 @@ export default function MySeriesPage() {
     setFieldErrors({});
 
     const effectiveSlug = (formSlug.trim() || toSeriesSlug(formName)).toLowerCase();
+    const effectiveThumbnail =
+      formThumbnailKey.trim() || (selectedThumbnailFile ? "has-image-file" : "") || thumbnailPreviewUrl;
 
-    // 1. Client-side Validation theo đúng schema Swagger & nghiệp vụ
+    if (!effectiveThumbnail) {
+      const errMsg = "Không thể thiếu ảnh bìa chuỗi bài học.";
+      setFieldErrors((prev) => ({ ...prev, thumbnailKey: errMsg }));
+      setFormError(errMsg);
+      return;
+    }
+
+    // Client-side validation
     if (editingSeries) {
       const validation = validateUpdateSeries({
         name: formName.trim(),
-        japaneseName: formJapaneseName.trim() || undefined,
-        thumbnailKey: formThumbnailKey.trim() || undefined,
+        japaneseName: formJapaneseName.trim(),
+        thumbnailKey: effectiveThumbnail || undefined,
         description: formDescription.trim() || undefined,
         displayOrder: formDisplayOrder,
         isActive: formIsActive,
@@ -216,8 +298,8 @@ export default function MySeriesPage() {
       const validation = validateCreateSeries({
         name: formName.trim(),
         slug: effectiveSlug,
-        japaneseName: formJapaneseName.trim() || undefined,
-        thumbnailKey: formThumbnailKey.trim() || undefined,
+        japaneseName: formJapaneseName.trim(),
+        thumbnailKey: effectiveThumbnail || undefined,
         description: formDescription.trim() || undefined,
         displayOrder: formDisplayOrder,
         isActive: formIsActive,
@@ -236,7 +318,7 @@ export default function MySeriesPage() {
     try {
       let activeThumbnailKey = formThumbnailKey.trim();
 
-      // BƯỚC 1: Nếu người dùng đã chọn tệp ảnh mới -> Chỉ lúc này mới chạy presign-url & upload lên S3!
+      // Upload file lên bộ nhớ nếu có chọn file mới
       if (selectedThumbnailFile) {
         setIsUploadingThumbnail(true);
         try {
@@ -246,8 +328,8 @@ export default function MySeriesPage() {
             setFormThumbnailKey(uploadRes.key);
           }
         } catch (uploadErr) {
-          console.error("Lỗi khi xin presign-url hoặc upload ảnh bìa:", uploadErr);
-          setFormError("Không thể tải ảnh bìa lên máy chủ lưu trữ (S3). Vui lòng thử lại!");
+          console.error("Lỗi khi tải ảnh bìa:", uploadErr);
+          setFormError("Không thể tải ảnh bìa lên máy chủ lưu trữ. Vui lòng thử lại!");
           setIsSubmitting(false);
           setIsUploadingThumbnail(false);
           return;
@@ -256,8 +338,13 @@ export default function MySeriesPage() {
         }
       }
 
+      if (!activeThumbnailKey && !thumbnailPreviewUrl) {
+        setFormError("Không thể thiếu ảnh bìa chuỗi bài học.");
+        setIsSubmitting(false);
+        return;
+      }
+
       if (editingSeries) {
-        // Cập nhật series (PUT /api/series/{id}) - Đúng schema Swagger (không có slug, sourceType không đổi)
         const updatePayload: UpdateSeriesRequest = {
           name: formName.trim(),
           japaneseName: formJapaneseName.trim() || undefined,
@@ -286,9 +373,8 @@ export default function MySeriesPage() {
               : s
           )
         );
-        showToast("Cập nhật series thành công!");
+        showToast("Cập nhật chuỗi bài học thành công!");
       } else {
-        // Tạo mới series (POST /api/series) - Đúng schema Swagger Learner & Curator
         const createPayload: CreateSeriesRequest = {
           slug: effectiveSlug,
           name: formName.trim(),
@@ -302,7 +388,6 @@ export default function MySeriesPage() {
         let created = await seriesApi.create(createPayload);
         const resolvedCreated = (created as any)?.data || created || {};
 
-        // Đảm bảo series mới tạo luôn ở trạng thái "Đang hoạt động" (isActive = true)
         if (formIsActive && !resolvedCreated.isActive && (resolvedCreated.id || created?.id)) {
           const targetId = resolvedCreated.id || created.id;
           try {
@@ -326,7 +411,6 @@ export default function MySeriesPage() {
           created = resolvedCreated;
         }
 
-        // Tạo đối tượng hiển thị ngay lập tức với đầy đủ thông tin: tên, ảnh, slug, mô tả...
         const completeNewSeries: SeriesResponse = {
           ...(created || {}),
           id: created?.id || `series-${Date.now()}`,
@@ -341,15 +425,13 @@ export default function MySeriesPage() {
           createdAt: created?.createdAt || new Date().toISOString(),
         };
 
-        // Đưa ngay vào danh sách để hiển thị ngay và luôn cho người dùng
         setSeriesList((prev) => [completeNewSeries, ...prev.filter((s) => s.id !== completeNewSeries.id)]);
-        showToast("Đã tạo series mới thành công và đang hoạt động!");
+        showToast("Đã tạo chuỗi bài học mới thành công!");
       }
 
       setIsModalOpen(false);
       setSelectedThumbnailFile(null);
 
-      // Đồng bộ toàn bộ dữ liệu mới nhất từ máy chủ
       try {
         await fetchMySeries(true);
       } catch (syncErr) {
@@ -357,7 +439,6 @@ export default function MySeriesPage() {
       }
     } catch (err: any) {
       console.error("Lỗi khi lưu series:", err);
-      // Xử lý ModelState validation errors từ backend nếu có
       const backendErrors = err.response?.data?.errors;
       if (backendErrors && typeof backendErrors === "object") {
         const mappedErrors: SeriesFormErrors = {};
@@ -377,7 +458,7 @@ export default function MySeriesPage() {
       setFormError(
         err.response?.data?.message ||
         err.response?.data?.title ||
-        "Không thể lưu series. Vui lòng kiểm tra lại thông tin."
+        "Không thể lưu chuỗi bài học. Vui lòng kiểm tra lại thông tin."
       );
     } finally {
       setIsSubmitting(false);
@@ -406,29 +487,37 @@ export default function MySeriesPage() {
     try {
       await seriesApi.delete(seriesToDelete.id);
       setSeriesList((prev) => prev.filter((s) => s.id !== seriesToDelete.id));
-      showToast(`Đã xóa thành công chuỗi bài học "${seriesToDelete.name}"!`);
       setSeriesToDelete(null);
+      showToast(`Đã xóa thành công chuỗi bài học "${seriesToDelete.name}"!`);
     } catch (err: any) {
       console.error("Lỗi khi xóa series:", err);
-      // Ràng buộc nghiệp vụ Swagger: Only empty series (with no videos) can be deleted.
+      setSeriesToDelete(null);
+
       const status = err.response?.status;
-      const serverMsg =
-        err.response?.data?.message ||
-        err.response?.data?.title ||
-        err.response?.data?.detail;
+      const rawData = err.response?.data;
+      const rawMsg =
+        typeof rawData === "string"
+          ? rawData
+          : rawData?.message || rawData?.detail || rawData?.title || "";
+      const lowerMsg = String(rawMsg || "").toLowerCase();
 
       if (
-        status === 400 ||
         status === 409 ||
-        (serverMsg && serverMsg.toLowerCase().includes("video"))
+        status === 400 ||
+        lowerMsg.includes("conflict") ||
+        lowerMsg.includes("video") ||
+        lowerMsg.includes("contain") ||
+        lowerMsg.includes("constraint") ||
+        lowerMsg.includes("foreign") ||
+        lowerMsg.includes("reference")
       ) {
-        setDeleteError(
-          serverMsg ||
-          "Không thể xóa: Chuỗi bài học này đang chứa video. Hệ thống chỉ cho phép xóa những chuỗi bài rỗng!"
-        );
+        showToast("Không thể xóa do có video bên trong", "error");
       } else {
-        setDeleteError(
-          serverMsg || "Không thể xóa chuỗi bài học. Vui lòng thử lại sau."
+        showToast(
+          rawMsg && !lowerMsg.includes("internal")
+            ? rawMsg
+            : "Không thể xóa chuỗi bài học. Vui lòng thử lại sau.",
+          "error"
         );
       }
     } finally {
@@ -461,36 +550,35 @@ export default function MySeriesPage() {
   const inactiveCount = seriesList.filter((s) => !s.isActive).length;
 
   return (
-    <div className="space-y-6 pb-20 pt-2 animate-in fade-in duration-300">
-      {/* Toast Alert */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
-      {/* 1. Header Navigation & Actions */}
+    <div className="space-y-6 pb-20 pt-0 animate-in fade-in duration-200">
+      {/* ── 1. Breadcrumbs & Header Navigation ── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <Link
-            href="/video_library"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#5B8267] transition-colors group"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Quay lại Thư viện video</span>
-          </Link>
+          {/* Breadcrumbs */}
+          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
+            <Link
+              href="/video_library"
+              className="hover:text-[#5B8267] dark:hover:text-[#88be96] flex items-center gap-1 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Kho video</span>
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+            <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
+              Series bài học của tôi
+            </span>
+          </div>
 
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               Series bài học của tôi
             </h1>
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#5B8267]/10 text-[#5B8267] border border-[#5B8267]/20">
+            <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#88be96] border border-[#5B8267]/25">
               Learner Series
             </span>
           </div>
 
-          <p className="text-xs sm:text-sm text-slate-500 max-w-2xl">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
             Tập hợp các video học tiếng Nhật theo chủ đề (Anime, JLPT, Kaiwa, Podcast) thành một chuỗi bài liền mạch để theo dõi tiến độ dễ dàng.
           </p>
         </div>
@@ -502,7 +590,7 @@ export default function MySeriesPage() {
             onClick={() => fetchMySeries(true)}
             disabled={isLoading || isRefreshing}
             title="Làm mới danh sách series"
-            className="h-11 w-11 rounded-full border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
+            className="h-11 w-11 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
           >
             <RotateCw
               className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`}
@@ -522,37 +610,37 @@ export default function MySeriesPage() {
 
       {/* 2. Thống kê nhanh */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center shrink-0">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center shrink-0">
             <FolderKanban className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Tổng số chuỗi bài</div>
-            <div className="text-xl font-extrabold text-slate-900 mt-0.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tổng số chuỗi bài</div>
+            <div className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
               {isLoading ? "..." : seriesList.length}
             </div>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Đang hoạt động</div>
-            <div className="text-xl font-extrabold text-emerald-700 mt-0.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Đang hoạt động</div>
+            <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">
               {isLoading ? "..." : activeCount}
             </div>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center shrink-0">
             <Clock className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Tạm ẩn / Bản nháp</div>
-            <div className="text-xl font-extrabold text-slate-700 mt-0.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tạm ẩn / Bản nháp</div>
+            <div className="text-xl font-extrabold text-slate-700 dark:text-slate-300 mt-0.5">
               {isLoading ? "..." : inactiveCount}
             </div>
           </div>
@@ -560,17 +648,17 @@ export default function MySeriesPage() {
       </div>
 
       {/* 3. Search & Tabs Filter */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
         {/* Filter Tabs */}
-        <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
+        <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-[#0e161e] p-1 rounded-xl">
           <button
             type="button"
             onClick={() => setActiveTab("all")}
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
               activeTab === "all"
-                ? "bg-white text-slate-900 shadow-2xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white dark:bg-[#1c2936] text-slate-900 dark:text-white shadow-2xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >
             Tất cả ({seriesList.length})
@@ -581,8 +669,8 @@ export default function MySeriesPage() {
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
               activeTab === "active"
-                ? "bg-white text-emerald-700 shadow-2xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white dark:bg-[#1c2936] text-emerald-700 dark:text-emerald-400 shadow-2xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >
             Đang hoạt động ({activeCount})
@@ -593,8 +681,8 @@ export default function MySeriesPage() {
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
               activeTab === "inactive"
-                ? "bg-white text-slate-700 shadow-2xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white dark:bg-[#1c2936] text-slate-700 dark:text-slate-200 shadow-2xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             )}
           >
             Tạm ẩn ({inactiveCount})
@@ -609,13 +697,13 @@ export default function MySeriesPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm theo tên series, tiếng Nhật, slug..."
-            className="w-full bg-slate-50 border border-slate-200/80 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/20 focus:bg-white transition-all"
+            className="w-full bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:bg-white dark:focus:bg-[#111b24] transition-all"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -629,38 +717,38 @@ export default function MySeriesPage() {
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div
               key={i}
-              className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse p-4 space-y-3"
+              className="h-64 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 animate-pulse p-4 space-y-3"
             >
-              <div className="h-32 bg-slate-100 rounded-xl w-full" />
-              <div className="h-4 bg-slate-100 rounded w-3/4" />
-              <div className="h-3 bg-slate-100 rounded w-1/2" />
-              <div className="h-3 bg-slate-100 rounded w-full" />
+              <div className="h-32 bg-slate-100 dark:bg-slate-800 rounded-xl w-full" />
+              <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-3/4" />
+              <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-1/2" />
+              <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-full" />
             </div>
           ))}
         </div>
       ) : error ? (
-        <div className="p-8 rounded-2xl bg-white border border-rose-200 text-center space-y-3">
+        <div className="p-8 rounded-2xl bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-900/50 text-center space-y-3">
           <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
-          <h3 className="text-base font-bold text-slate-900">Không thể tải dữ liệu series</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">{error}</p>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">Không thể tải dữ liệu series</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">{error}</p>
           <button
             type="button"
             onClick={() => fetchMySeries(true)}
-            className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-600 cursor-pointer"
           >
             Thử lại ngay
           </button>
         </div>
       ) : filteredSeries.length === 0 ? (
-        <div className="p-12 rounded-3xl bg-white border border-dashed border-slate-200 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center mx-auto">
+        <div className="p-12 rounded-3xl bg-white dark:bg-[#151f28] border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center mx-auto">
             <FolderKanban className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-bold text-slate-900">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
               {searchQuery ? "Không tìm thấy series phù hợp" : "Bạn chưa tạo series nào"}
             </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
               {searchQuery
                 ? "Hãy thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc."
                 : "Tạo series để liên kết các bài học cùng giáo trình hoặc chủ đề, giúp bạn theo dõi việc học tiếng Nhật có hệ thống hơn."}
@@ -692,7 +780,7 @@ export default function MySeriesPage() {
             return (
               <div
                 key={series.id}
-                className="group rounded-2xl bg-white border border-slate-200/90 hover:border-[#5B8267]/40 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col"
+                className="group rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 hover:border-[#5B8267]/40 dark:hover:border-[#5B8267]/60 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col"
               >
                 {/* Thumbnail / Header của Series Card */}
                 <Link
@@ -763,24 +851,24 @@ export default function MySeriesPage() {
                 <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                   <div className="space-y-1.5">
                     {series.japaneseName && (
-                      <span className="text-[11px] font-semibold text-[#5B8267] block line-clamp-1">
+                      <span className="text-[11px] font-semibold text-[#5B8267] dark:text-[#88be96] block line-clamp-1">
                         {series.japaneseName}
                       </span>
                     )}
                     <Link href={`/my-series/${series.id}`} className="block group/title">
-                      <h3 className="text-sm font-bold text-slate-900 group-hover/title:text-[#5B8267] transition-colors line-clamp-2 cursor-pointer">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover/title:text-[#5B8267] dark:group-hover/title:text-[#88be96] transition-colors line-clamp-2 cursor-pointer">
                         {series.name}
                       </h3>
                     </Link>
-                    <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
                       {series.description || "Chưa có mô tả chi tiết cho series này."}
                     </p>
                   </div>
 
-                  <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                  <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 font-mono">
                       <span>Slug:</span>
-                      <span className="text-slate-600 truncate max-w-[180px]">
+                      <span className="text-slate-600 dark:text-slate-300 truncate max-w-[180px]">
                         {series.slug}
                       </span>
                     </div>
@@ -798,7 +886,7 @@ export default function MySeriesPage() {
 
                       <Link
                         href={`/upload?seriesId=${series.id}`}
-                        className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-[#5B8267] hover:border-[#5B8267]/40 hover:bg-[#5B8267]/5 transition-colors cursor-pointer"
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#88be96] hover:border-[#5B8267]/40 hover:bg-[#5B8267]/5 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
                         title="Tải video mới vào chuỗi bài này"
                       >
                         <Plus className="w-4 h-4" />
@@ -807,7 +895,7 @@ export default function MySeriesPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(series)}
-                        className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         title="Chỉnh sửa series"
                       >
                         <Edit3 className="w-4 h-4" />
@@ -816,7 +904,7 @@ export default function MySeriesPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenDeleteModal(series)}
-                        className="p-2 rounded-xl border border-rose-200 text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                        className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                         title="Xóa chuỗi bài học này"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -830,427 +918,433 @@ export default function MySeriesPage() {
         </div>
       )}
 
-      {/* 5. Modal Tạo mới / Chỉnh sửa Series */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      {/* ── 5. Modal Tạo mới / Chỉnh sửa Series ── */}
+      {isMounted && isModalOpen && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => {
+              if (!isSubmitting) setIsModalOpen(false);
+            }}
+          />
+
+          <div className="relative w-full max-w-2xl bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden z-10 animate-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/40 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center shrink-0">
                   <FolderKanban className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    {editingSeries ? "Chỉnh sửa chuỗi bài học" : "Tạo chuỗi bài học mới"}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    {editingSeries ? "Chỉnh sửa Chuỗi bài học" : "Tạo Chuỗi bài học mới"}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {editingSeries
-                      ? "Cập nhật thông tin chi tiết của chuỗi bài học"
-                      : "Tập hợp các video thành một chuỗi bài liền mạch"}
+                      ? "Cập nhật thông tin tiêu đề, ảnh bìa và thứ tự hiển thị"
+                      : "Điền thông tin định danh để tạo mới chuỗi bài học theo giáo trình"}
                   </p>
                 </div>
               </div>
+
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 cursor-pointer"
+                disabled={isSubmitting}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Form */}
-            <form onSubmit={handleSubmitForm} className="p-6 space-y-4 overflow-y-auto flex-1">
+            {/* Modal Form Content */}
+            <form onSubmit={handleSubmitForm} className="flex-1 overflow-y-auto p-6 space-y-5">
               {formError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
                   <span>{formError}</span>
                 </div>
               )}
 
-              {/* Tên chuỗi bài */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                  <span>Tên chuỗi bài (Việt hoặc Anh) *</span>
-                  <span className="text-[10px] text-rose-500 font-normal">Bắt buộc</span>
-                </label>
-                <input
-                  type="text"
-                  value={formName}
-                  onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="Ví dụ: Luyện nghe N3 qua Anime"
-                  className={cn(
-                    "w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:bg-white transition-all",
-                    fieldErrors.name
-                      ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20 bg-rose-50/30"
-                      : "border-slate-200 focus:ring-[#5B8267]/20"
-                  )}
-                />
-                {fieldErrors.name && (
-                  <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1 mt-1">
-                    <span>⚠</span>
-                    <span>{fieldErrors.name}</span>
-                  </p>
-                )}
-              </div>
-
-              {/* Tên tiếng Nhật */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">
-                  Tên tiếng Nhật (Japanese Name)
-                </label>
-                <input
-                  type="text"
-                  value={formJapaneseName}
-                  onChange={(e) => {
-                    setFormJapaneseName(e.target.value);
-                    if (fieldErrors.japaneseName) {
-                      setFieldErrors((prev) => ({ ...prev, japaneseName: undefined }));
-                    }
-                  }}
-                  placeholder="Ví dụ: アニメで学ぶ日本語N3"
-                  className={cn(
-                    "w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:bg-white transition-all",
-                    fieldErrors.japaneseName
-                      ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20 bg-rose-50/30"
-                      : "border-slate-200 focus:ring-[#5B8267]/20"
-                  )}
-                />
-                {fieldErrors.japaneseName && (
-                  <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1 mt-1">
-                    <span>⚠</span>
-                    <span>{fieldErrors.japaneseName}</span>
-                  </p>
-                )}
-              </div>
-
-              {/* Slug thân thiện */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                  <span>Đường dẫn định danh (Slug) *</span>
-                  <span className="text-[10px] text-slate-400">
-                    {editingSeries
-                      ? "Cố định (không thay đổi khi cập nhật)"
-                      : "Tự động sinh hoặc tùy chỉnh"}
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  value={formSlug}
-                  disabled={Boolean(editingSeries)}
-                  onChange={(e) => {
-                    if (editingSeries) return;
-                    setIsSlugManual(true);
-                    setFormSlug(e.target.value);
-                    if (fieldErrors.slug) {
-                      setFieldErrors((prev) => ({ ...prev, slug: undefined }));
-                    }
-                  }}
-                  placeholder="anime-hoc-tieng-nhat-n3"
-                  className={cn(
-                    "w-full rounded-xl px-3.5 py-2.5 text-xs font-mono transition-all",
-                    editingSeries
-                      ? "bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed select-none"
-                      : "bg-slate-50 border text-slate-900 focus:outline-none focus:ring-2 focus:bg-white",
-                    fieldErrors.slug && !editingSeries
-                      ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20 bg-rose-50/30"
-                      : "border-slate-200 focus:ring-[#5B8267]/20"
-                  )}
-                />
-                {fieldErrors.slug && !editingSeries && (
-                  <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1 mt-1">
-                    <span>⚠</span>
-                    <span>{fieldErrors.slug}</span>
-                  </p>
-                )}
-              </div>
-
-              {/* Mô tả */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">
-                  Mô tả chuỗi bài học
-                </label>
-                <textarea
-                  rows={3}
-                  value={formDescription}
-                  onChange={(e) => {
-                    setFormDescription(e.target.value);
-                    if (fieldErrors.description) {
-                      setFieldErrors((prev) => ({ ...prev, description: undefined }));
-                    }
-                  }}
-                  placeholder="Mô tả nội dung, mục tiêu kiến thức hoặc cấp độ JLPT phù hợp..."
-                  className={cn(
-                    "w-full bg-slate-50 border rounded-xl p-3 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:bg-white resize-none transition-all",
-                    fieldErrors.description
-                      ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20 bg-rose-50/30"
-                      : "border-slate-200 focus:ring-[#5B8267]/20"
-                  )}
-                />
-                {fieldErrors.description && (
-                  <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1 mt-1">
-                    <span>⚠</span>
-                    <span>{fieldErrors.description}</span>
-                  </p>
-                )}
-              </div>
-
-              {/* Tải ảnh bìa (Thumbnail File Upload) & Thứ tự hiển thị */}
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700">
-                      Ảnh bìa chuỗi bài học
-                    </label>
-                    <span className="text-[10px] text-slate-400">Định dạng JPG, PNG, WebP</span>
-                  </div>
-
+              {/* Tên chuỗi bài học & Tên tiếng Nhật */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Tên chuỗi bài học *
+                  </label>
                   <input
-                    ref={thumbnailInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleThumbnailFileChange}
+                    type="text"
+                    required
+                    value={formName}
+                    onChange={(e) => handleNameChange(e.target.value)}
+                    placeholder="VD: Luyện nghe N2 qua Anime..."
+                    className={cn(
+                      "w-full h-11 px-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
+                      fieldErrors.name
+                        ? "border-red-500 dark:border-red-500"
+                        : "border-slate-200 dark:border-slate-700"
+                    )}
                   />
-
-                  {thumbnailPreviewUrl || formThumbnailKey ? (
-                    <div className="relative aspect-[21/9] sm:aspect-video w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 group/thumb">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={thumbnailPreviewUrl || formThumbnailKey}
-                        alt="Ảnh bìa series"
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-slate-950/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          disabled={isUploadingThumbnail}
-                          onClick={() => thumbnailInputRef.current?.click()}
-                          className="px-3.5 py-1.5 rounded-xl bg-white text-slate-900 text-xs font-bold hover:bg-slate-100 transition-colors shadow-md inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          {isUploadingThumbnail ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Upload className="w-3.5 h-3.5" />
-                          )}
-                          <span>Đổi ảnh khác</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isUploadingThumbnail || isSubmitting}
-                          onClick={() => {
-                            setSelectedThumbnailFile(null);
-                            setFormThumbnailKey("");
-                            setThumbnailPreviewUrl("");
-                            if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
-                          }}
-                          className="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition-colors shadow-md inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Xóa</span>
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      onClick={() => !isUploadingThumbnail && thumbnailInputRef.current?.click()}
-                      className="w-full aspect-[21/9] rounded-2xl border-2 border-dashed border-slate-200 hover:border-[#5B8267] bg-slate-50 hover:bg-[#5B8267]/5 transition-all flex flex-col items-center justify-center gap-2 cursor-pointer p-4 text-center group/drop"
-                    >
-                      {isUploadingThumbnail ? (
-                        <>
-                          <Loader2 className="w-6 h-6 animate-spin text-[#5B8267]" />
-                          <span className="text-xs font-bold text-[#5B8267]">Đang tải ảnh lên máy chủ...</span>
-                        </>
-                      ) : (
-                        <>
-                          <div className="w-10 h-10 rounded-2xl bg-white group-hover/drop:bg-[#5B8267]/10 text-slate-500 group-hover/drop:text-[#5B8267] flex items-center justify-center shadow-xs transition-colors">
-                            <ImageIcon className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold text-slate-800 group-hover/drop:text-[#5B8267] transition-colors">
-                              Nhấn để tải tệp ảnh bìa từ máy tính
-                            </p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">Khuyến nghị tỉ lệ 16:9 (JPG, PNG, WebP)</p>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-
-                  {fieldErrors.thumbnailKey && (
-                    <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1 mt-1">
-                      <span>⚠</span>
-                      <span>{fieldErrors.thumbnailKey}</span>
-                    </p>
+                  {fieldErrors.name && (
+                    <span className="text-[11px] text-red-500 mt-1 block">
+                      {fieldErrors.name}
+                    </span>
                   )}
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">
-                    Thứ tự sắp xếp (Display Order)
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Tên tiếng Nhật *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formJapaneseName}
+                    onChange={(e) => handleJapaneseNameChange(e.target.value)}
+                    placeholder="VD: アニメで学ぶ日本語..."
+                    className={cn(
+                      "w-full h-11 px-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
+                      fieldErrors.japaneseName
+                        ? "border-red-500 dark:border-red-500"
+                        : "border-slate-200 dark:border-slate-700"
+                    )}
+                  />
+                  {fieldErrors.japaneseName && (
+                    <span className="text-[11px] text-red-500 mt-1 block">
+                      {fieldErrors.japaneseName}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Slug định danh & Thứ tự sắp xếp */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Đường dẫn định danh *
+                    </label>
+                    {editingSeries && (
+                      <span className="text-[10px] text-slate-400">
+                        Không thể sửa khi cập nhật
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    disabled={Boolean(editingSeries)}
+                    value={formSlug}
+                    onChange={(e) => handleSlugChange(e.target.value)}
+                    placeholder="luyen-nghe-n2-anime"
+                    className={cn(
+                      "w-full h-11 px-3.5 rounded-xl border font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
+                      editingSeries
+                        ? "bg-slate-100 dark:bg-slate-800/60 cursor-not-allowed opacity-80"
+                        : "bg-slate-50/70 dark:bg-slate-900/60",
+                      fieldErrors.slug
+                        ? "border-red-500 dark:border-red-500"
+                        : "border-slate-200 dark:border-slate-700"
+                    )}
+                  />
+                  {fieldErrors.slug && (
+                    <span className="text-[11px] text-red-500 mt-1 block">
+                      {fieldErrors.slug}
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Thứ tự hiển thị
                   </label>
                   <input
                     type="number"
                     min={0}
                     value={formDisplayOrder}
-                    onChange={(e) => {
-                      setFormDisplayOrder(parseInt(e.target.value, 10) || 0);
-                      if (fieldErrors.displayOrder) {
-                        setFieldErrors((prev) => ({ ...prev, displayOrder: undefined }));
-                      }
-                    }}
+                    onChange={(e) => setFormDisplayOrder(Number(e.target.value) || 0)}
+                    placeholder="0"
                     className={cn(
-                      "w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:bg-white transition-all",
+                      "w-full h-11 px-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-900/60 font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
                       fieldErrors.displayOrder
-                        ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20 bg-rose-50/30"
-                        : "border-slate-200 focus:ring-[#5B8267]/20"
+                        ? "border-red-500 dark:border-red-500"
+                        : "border-slate-200 dark:border-slate-700"
                     )}
                   />
                   {fieldErrors.displayOrder && (
-                    <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1 mt-1">
-                      <span>⚠</span>
-                      <span>{fieldErrors.displayOrder}</span>
-                    </p>
+                    <span className="text-[11px] text-red-500 mt-1 block">
+                      {fieldErrors.displayOrder}
+                    </span>
                   )}
                 </div>
               </div>
 
-              {/* Trạng thái hoạt động */}
-              <div className="pt-2">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={formIsActive}
-                    onChange={(e) => setFormIsActive(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#5B8267] focus:ring-[#5B8267] border-slate-300 cursor-pointer"
-                  />
-                  <span className="text-xs font-bold text-slate-800">
-                    Kích hoạt chuỗi bài (Hiển thị cho các video thành viên)
-                  </span>
+              {/* Ảnh bìa chuỗi bài (Thumbnail Upload / URL) */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Ảnh bìa chuỗi bài học *
                 </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+                  {/* Preview box */}
+                  <div
+                    className={cn(
+                      "aspect-video w-full rounded-xl bg-slate-900 border overflow-hidden flex items-center justify-center shrink-0 relative group",
+                      fieldErrors.thumbnailKey
+                        ? "border-red-500 dark:border-red-500"
+                        : "border-slate-200 dark:border-slate-700"
+                    )}
+                  >
+                    {thumbnailPreviewUrl || formThumbnailKey ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={thumbnailPreviewUrl || formThumbnailKey}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLElement).style.display = "none";
+                        }}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-slate-500 p-3 text-center">
+                        <ImageIcon className="w-8 h-8 mb-1 text-slate-600" />
+                        <span className="text-[10px]">Chưa có ảnh</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Upload Controls */}
+                  <div className="sm:col-span-2 space-y-2">
+                    <input
+                      ref={thumbnailInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleThumbnailFileChange}
+                      className="hidden"
+                    />
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => thumbnailInputRef.current?.click()}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-[#5B8267]" />
+                        <span>Tải tệp ảnh từ máy tính</span>
+                      </button>
+
+                      {(thumbnailPreviewUrl || formThumbnailKey) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedThumbnailFile(null);
+                            setThumbnailPreviewUrl("");
+                            setFormThumbnailKey("");
+                            if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
+                            setFieldErrors((prev) => ({
+                              ...prev,
+                              thumbnailKey: "Không thể thiếu ảnh bìa chuỗi bài học.",
+                            }));
+                          }}
+                          className="px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                        >
+                          Xóa ảnh
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-slate-400">
+                      Định dạng hỗ trợ: PNG, JPG, WebP. Tỷ lệ tối ưu 16:9.
+                    </p>
+
+                    {fieldErrors.thumbnailKey && (
+                      <span className="text-[11px] text-red-500 font-medium block">
+                        {fieldErrors.thumbnailKey}
+                      </span>
+                    )}
+
+                    {selectedThumbnailFile && (
+                      <p className="text-[11px] text-[#5B8267] dark:text-[#88be96] font-medium truncate">
+                        Tệp đã chọn: {selectedThumbnailFile.name}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
 
-              {/* Modal Footer Actions */}
-              <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-slate-100">
+              {/* Mô tả chuỗi bài học */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Mô tả chuỗi bài học
+                </label>
+                <textarea
+                  rows={3}
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  placeholder="Mô tả mục tiêu, cấp độ và nội dung bài học trong series này..."
+                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267] resize-none"
+                />
+              </div>
+
+              {/* Trạng thái hoạt động (Active Toggle) */}
+              <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                    Kích hoạt chuỗi bài học
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                    Khi bật, học viên có thể tìm thấy và xem chuỗi bài học này trên cổng học viên.
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setFormIsActive((prev) => !prev)}
+                  className={cn(
+                    "relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer",
+                    formIsActive ? "bg-[#5B8267]" : "bg-slate-300 dark:bg-slate-700"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
+                      formIsActive ? "translate-x-6" : "translate-x-1"
+                    )}
+                  />
+                </button>
+              </div>
+
+              {/* Footer buttons */}
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer transition-colors"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  Hủy
+                  Hủy bỏ
                 </button>
+
                 <button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-bold shadow-md shadow-[#5B8267]/20 inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  disabled={isSubmitting || isUploadingThumbnail}
+                  className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold shadow-md shadow-[#5B8267]/20 inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60"
                 >
-                  {isSubmitting ? (
+                  {isSubmitting || isUploadingThumbnail ? (
                     <>
-                      <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu...</span>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{isUploadingThumbnail ? "Đang tải ảnh lên..." : "Đang lưu..."}</span>
                     </>
                   ) : (
-                    <span>{editingSeries ? "Lưu thay đổi" : "Tạo Series"}</span>
+                    <span>{editingSeries ? "Lưu thay đổi" : "Tạo Series mới"}</span>
                   )}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* 6. Modal Xác nhận Xóa Series (DELETE /api/series/{id}) */}
-      {seriesToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="p-6 pb-0 flex items-start gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
-                <AlertTriangle className="w-6 h-6" />
+      {/* ── 6. Modal Xác nhận Xóa Series ── */}
+      {isMounted && seriesToDelete && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] w-screen h-screen flex items-center justify-center p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={handleCloseDeleteModal}
+          />
+
+          <div className="relative w-full max-w-md bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 z-10 space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
+              <Trash2 className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Xác nhận xóa chuỗi bài học?
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Bạn có chắc chắn muốn xóa chuỗi bài học{" "}
+                <strong className="text-slate-900 dark:text-white font-semibold">
+                  &ldquo;{seriesToDelete.name}&rdquo;
+                </strong>{" "}
+                (Mã: <span className="font-mono">{seriesToDelete.slug}</span>)?
+              </p>
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
+                <span>
+                  <strong>Quy tắc hệ thống:</strong> Chỉ những chuỗi bài rỗng (chưa chứa video nào) mới có thể xóa.
+                </span>
               </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-base font-bold text-slate-900">
-                  Xác nhận xóa chuỗi bài học
-                </h3>
-                <p className="text-[11px] font-mono text-slate-400 mt-0.5 truncate">
-                  DELETE /api/series/{seriesToDelete.id}
-                </p>
+            </div>
+
+            {deleteError && (
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center gap-2 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="font-semibold">{deleteError}</span>
               </div>
+            )}
+
+            <div className="pt-2 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={handleCloseDeleteModal}
                 disabled={isDeleting}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-full hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 space-y-4">
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
-                <div className="text-xs font-bold text-slate-900 line-clamp-1">
-                  {seriesToDelete.name}
-                </div>
-                {seriesToDelete.japaneseName && (
-                  <div className="text-xs text-slate-500 line-clamp-1">
-                    {seriesToDelete.japaneseName}
-                  </div>
-                )}
-                <div className="text-[11px] font-mono text-slate-400">
-                  slug: {seriesToDelete.slug}
-                </div>
-              </div>
-
-              {/* Business Rule Warning Note */}
-              <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-800 text-xs flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div className="leading-relaxed">
-                  <span className="font-bold">Quy định từ hệ thống:</span> Chỉ chuỗi bài học <span className="font-semibold text-amber-900 underline underline-offset-2">rỗng (chưa chứa video nào)</span> mới có thể xóa thành công.
-                </div>
-              </div>
-
-              {/* Error feedback if deletion failed */}
-              {deleteError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2 animate-in fade-in">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <div className="leading-relaxed">{deleteError}</div>
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={handleCloseDeleteModal}
-                disabled={isDeleting}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200/60 cursor-pointer transition-colors disabled:opacity-50"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50 transition-colors"
               >
                 Hủy bỏ
               </button>
+
               <button
                 type="button"
                 onClick={handleConfirmDelete}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 inline-flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-md shadow-red-600/20"
               >
                 {isDeleting ? (
                   <>
-                    <RotateCw className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     <span>Đang xóa...</span>
                   </>
                 ) : (
-                  <>
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Xác nhận xóa</span>
-                  </>
+                  <span>Xác nhận xóa</span>
                 )}
               </button>
             </div>
           </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── Thông báo Toast ở góc dưới cùng bên phải ── */}
+      {toastMessage && (
+        <div
+          role="alert"
+          className={cn(
+            "fixed bottom-6 right-6 z-[99999] px-4 py-3.5 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200 flex items-center gap-2.5 max-w-md",
+            toastMessage.type === "error"
+              ? "bg-slate-900 text-white border-red-500/60 shadow-red-950/40"
+              : "bg-slate-900 text-white border-slate-700 shadow-slate-950/50"
+          )}
+        >
+          {toastMessage.type === "error" ? (
+            <div className="w-5 h-5 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+          ) : (
+            <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] animate-ping shrink-0" />
+          )}
+
+          <span className="leading-snug text-slate-100">{toastMessage.text}</span>
+
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            className="ml-auto text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            title="Đóng"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

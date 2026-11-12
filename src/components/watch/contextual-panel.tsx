@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Sparkles,
   Volume2,
@@ -34,6 +34,7 @@ interface LearnerCharacterSpeaker {
 interface ContextualPanelProps {
   subtitles: SubtitleItem[];
   activeSubtitleId: string;
+  currentTime?: number;
   onSeekSubtitle: (timeInSeconds: number, subtitleId: string) => void;
   selectedToken?: WordToken | null;
   activeTab?: WatchTabType;
@@ -50,6 +51,7 @@ interface ContextualPanelProps {
 export function ContextualPanel({
   subtitles,
   activeSubtitleId,
+  currentTime,
   onSeekSubtitle,
   selectedToken,
   activeTab: externalActiveTab,
@@ -202,6 +204,35 @@ export function ContextualPanel({
       handleTabChange("notes");
     }
   }, [selectedToken]);
+
+  // Ref danh sách phụ đề & Tự động cuộn xuống câu thoại tương ứng với timestamp đang phát
+  const transcriptListRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!activeSubtitleId || activeTab !== "transcript") return;
+    const container = transcriptListRef.current;
+    if (!container) return;
+
+    const activeEl = container.querySelector<HTMLElement>(
+      `[data-subtitle-id="${activeSubtitleId}"]`
+    );
+    if (!activeEl) return;
+
+    // Tính toán khoảng cách để cuộn mượt mà đưa câu thoại đang nói vào giữa khung nhìn (tránh giật toàn trang)
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = activeEl.getBoundingClientRect();
+    const offset = activeRect.top - containerRect.top;
+    const targetScrollTop =
+      container.scrollTop +
+      offset -
+      container.clientHeight / 2 +
+      activeEl.clientHeight / 2;
+
+    container.scrollTo({
+      top: Math.max(0, targetScrollTop),
+      behavior: "smooth",
+    });
+  }, [activeSubtitleId, activeTab]);
 
   const activeSub = subtitles.find((s) => s.id === activeSubtitleId) || subtitles[0];
 
@@ -385,8 +416,8 @@ export function ContextualPanel({
   return (
     <aside
       className={cn(
-        "w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white dark:bg-[#111923] rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-sm z-10 transition-opacity duration-300 h-full min-h-0",
-        className
+        "w-full flex-shrink-0 flex flex-col bg-white dark:bg-[#111923] rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-sm z-10 transition-all duration-300 h-full min-h-0",
+        className || "lg:col-span-4"
       )}
       data-purpose="contextual-learning"
     >
@@ -910,7 +941,7 @@ export function ContextualPanel({
             )}
 
             {/* Subtitle List Area */}
-            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
+            <div ref={transcriptListRef} className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
               {filteredSubtitles.length === 0 ? (
                 <div className="py-12 px-4 text-center flex flex-col items-center justify-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
@@ -943,6 +974,13 @@ export function ContextualPanel({
                   const isActive = sub.id === activeSubtitleId;
                   const isReplaying = replayingSubtitleId === sub.id;
 
+                  // Câu thoại chưa đến lượt so với timestamp hiện tại video đang chạy
+                  const isUpcoming =
+                    !isActive &&
+                    (currentTime !== undefined
+                      ? sub.timeInSeconds > currentTime + 0.1
+                      : false);
+
                   const isSpeakerUnassigned =
                     !sub.speaker?.name ||
                     sub.speaker.name === "Chưa gán vai" ||
@@ -959,23 +997,28 @@ export function ContextualPanel({
                   return (
                     <div
                       key={sub.id}
+                      data-subtitle-id={sub.id}
                       onClick={() => onSeekSubtitle(sub.timeInSeconds, sub.id)}
                       className={cn(
                         "cursor-pointer rounded-xl p-2.5 sm:p-3 transition-all duration-200 border",
                         isActive
                           ? "bg-[#5B8267]/10 dark:bg-[#5B8267]/20 border-l-4 shadow-xs"
+                          : isUpcoming
+                          ? "bg-slate-50/50 dark:bg-slate-900/30 border-slate-200/50 dark:border-slate-800/40 opacity-50 hover:opacity-85 shadow-none"
                           : "bg-white dark:bg-[#16202c] hover:bg-slate-50 dark:hover:bg-slate-800/80 border-slate-200/80 dark:border-slate-800 shadow-2xs"
                       )}
                       style={
-                        activeSpeakerColor
+                        isActive
                           ? {
-                              borderLeftColor: activeSpeakerColor,
+                              borderLeftColor: activeSpeakerColor || "#5B8267",
                               borderLeftWidth: "4px",
                             }
-                          : isActive
+                          : isUpcoming
+                          ? undefined
+                          : activeSpeakerColor
                           ? {
-                              borderLeftColor: "#5B8267",
-                              borderLeftWidth: "4px",
+                              borderLeftColor: activeSpeakerColor,
+                              borderLeftWidth: "3px",
                             }
                           : undefined
                       }
@@ -987,7 +1030,11 @@ export function ContextualPanel({
                           <span
                             className={cn(
                               "text-xs font-mono font-medium flex items-center gap-1.5",
-                              isActive ? "text-[#5B8267] font-bold" : "text-slate-400"
+                              isActive
+                                ? "text-[#5B8267] font-bold"
+                                : isUpcoming
+                                ? "text-slate-300 dark:text-slate-600"
+                                : "text-slate-400"
                             )}
                           >
                             {isActive && (
@@ -1022,6 +1069,7 @@ export function ContextualPanel({
                                 }}
                                 className={cn(
                                   "inline-flex items-center gap-1.5 text-[10.5px] px-2 py-0.5 rounded-md font-semibold border transition-all cursor-pointer hover:opacity-85 shadow-2xs max-w-[160px] truncate select-none",
+                                  isUpcoming && "opacity-60",
                                   isUnassigned
                                     ? "bg-slate-100/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-400"
                                     : ""
@@ -1073,6 +1121,8 @@ export function ContextualPanel({
                               "p-1 rounded text-[10px] font-bold transition-all active:scale-95",
                               isReplaying
                                 ? "bg-[#E8A33D] text-white shadow-xs animate-pulse"
+                                : isUpcoming
+                                ? "text-slate-300 dark:text-slate-600 hover:text-[#E8A33D] border border-slate-200 dark:border-slate-800"
                                 : "text-[#E8A33D] hover:bg-[#E8A33D]/10 border border-[#E8A33D]/30"
                             )}
                             title="Phát lại câu này 1 lần (Shadowing repeat)"
@@ -1086,16 +1136,17 @@ export function ContextualPanel({
                       <p
                         className={cn(
                           "font-japanese text-sm leading-snug transition-colors",
-                          !activeSpeakerColor &&
-                            (isActive
-                              ? "text-slate-950 dark:text-white font-bold"
-                              : "text-slate-800 dark:text-slate-200 font-medium")
+                          isActive
+                            ? "font-bold text-slate-950 dark:text-white"
+                            : isUpcoming
+                            ? "text-slate-400 dark:text-slate-500 font-normal"
+                            : "text-slate-800 dark:text-slate-200 font-medium"
                         )}
                         style={
-                          activeSpeakerColor
+                          isActive && activeSpeakerColor
                             ? {
                                 color: activeSpeakerColor,
-                                fontWeight: isActive ? 700 : 600,
+                                fontWeight: 700,
                               }
                             : undefined
                         }
@@ -1103,11 +1154,15 @@ export function ContextualPanel({
                         {sub.japanese}
                       </p>
 
-                      {/* Vietnamese Translation với màu 🔵 Xanh trời (#2E90D9) khi đang phát */}
+                      {/* Vietnamese Translation với màu 🔵 Xanh trời (#2E90D9) khi đang phát và màu xám nhạt khi chưa đến */}
                       <p
                         className={cn(
-                          "text-xs mt-0.5 leading-normal",
-                          isActive ? "text-[#2E90D9] font-medium" : "text-slate-500 dark:text-slate-400"
+                          "text-xs mt-0.5 leading-normal transition-colors",
+                          isActive
+                            ? "text-[#2E90D9] font-medium"
+                            : isUpcoming
+                            ? "text-slate-400/80 dark:text-slate-600 font-normal"
+                            : "text-slate-500 dark:text-slate-400"
                         )}
                       >
                         {sub.vietnamese}
@@ -1115,7 +1170,12 @@ export function ContextualPanel({
 
                       {/* Clickable Learning Units under each subtitle */}
                       {sub.learningUnits && sub.learningUnits.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                        <div
+                          className={cn(
+                            "flex flex-wrap gap-1 mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800 transition-opacity",
+                            isUpcoming ? "opacity-45" : "opacity-100"
+                          )}
+                        >
                           {sub.learningUnits.map((lu) => (
                             <button
                               key={lu.id}

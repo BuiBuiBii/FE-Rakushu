@@ -52,6 +52,7 @@ interface VideoPlayerProps {
   showTranslation?: boolean;
   onToggleTranslation?: () => void;
   onReportVideo?: () => void;
+  children?: React.ReactNode;
 }
 
 export function VideoPlayer({
@@ -70,6 +71,7 @@ export function VideoPlayer({
   videoRef: externalVideoRef,
   showTranslation = true,
   onToggleTranslation,
+  children,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -464,6 +466,9 @@ export function VideoPlayer({
           </div>
         </div>
       )}
+
+      {/* 5. Custom Overlay Slots (e.g. End-screen Recommendation Overlay) */}
+      {children}
     </div>
   );
 }

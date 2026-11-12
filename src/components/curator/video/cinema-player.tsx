@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   Play,
   Pause,
@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
+  AlertTriangle,
 } from "lucide-react";
 import { StudioVideo, SubtitleCue, formatSecondsToTimestamp } from "./types";
 
@@ -61,6 +62,12 @@ export function CinemaPlayer({
   onVolumeChange,
   onChangePlaybackRate,
 }: CinemaPlayerProps) {
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [video.src]);
+
   return (
     <div className="relative rounded-2xl overflow-hidden bg-black border border-neutral-800 shadow-2xl group flex items-center justify-center aspect-video">
       {/* HTML5 Video Element (z-0) */}
@@ -70,10 +77,9 @@ export function CinemaPlayer({
         poster={video.thumbnailUrl}
         onTimeUpdate={onTimeUpdate}
         onLoadedMetadata={onLoadedMetadata}
-        onError={() => {
-          if (videoRef.current && !videoRef.current.src.includes("oceans.mp4")) {
-            videoRef.current.src = "https://vjs.zencdn.net/v/oceans.mp4";
-          }
+        onError={(e) => {
+          console.warn("[CinemaPlayer] Lỗi khi tải tệp video nguồn:", video.src, e);
+          setHasError(true);
         }}
         onPlay={onPlay}
         onPause={onPause}
@@ -81,6 +87,21 @@ export function CinemaPlayer({
         className="w-full h-full object-contain bg-black cursor-pointer z-0"
         onClick={onTogglePlay}
       />
+
+      {/* Thông báo lỗi khi video nguồn không thể phát trực tiếp */}
+      {hasError && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/85 backdrop-blur-xs p-6 text-center text-white pointer-events-none select-none">
+          <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-3">
+            <AlertTriangle className="w-6 h-6 text-amber-400" />
+          </div>
+          <h4 className="text-sm font-bold text-slate-100 mb-1">
+            Không thể tải video nguồn
+          </h4>
+          <p className="text-xs text-slate-400 max-w-md">
+            Đường dẫn video nguồn đang được xử lý hoặc định dạng liên kết không hỗ trợ phát trực tiếp trong trình duyệt.
+          </p>
+        </div>
+      )}
 
       {/* Custom Cinema Controls Bar (z-20) */}
       <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-3 pt-6 flex flex-col gap-2">

@@ -33,6 +33,7 @@ import {
   CreateSpeakerRequestDto,
   UpdateSpeakerRequestDto,
 } from "@/types/speaker";
+import { cn } from "@/lib/utils";
 
 // ─── Color Presets cho Người nói / Nhân vật ──────────────────────────────────
 const THEME_COLOR_PRESETS = [
@@ -47,6 +48,9 @@ const THEME_COLOR_PRESETS = [
   { name: "Sumiiro (Slate)", hex: "#475569" },
   { name: "Yoru (Navy)", hex: "#1E293B" },
 ];
+
+// Regex kiểm tra chỉ chứa ký tự tiếng Nhật (Hiragana, Katakana, Kanji, ký tự kéo dài ー, dấu phân cách ・, 、 và khoảng trắng)
+const JAPANESE_CHARACTERS_REGEX = /^[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF\u3400-\u4DBF\u3000-\u303F\u30FC\s]+$/;
 
 // Helper lấy chữ cái đầu làm avatar fallback
 function getInitials(name?: string | null): string {
@@ -163,11 +167,14 @@ export default function CuratorSpeakersPage() {
     };
   }, [isUpsertModalOpen, deleteTarget]);
 
-  // Toast
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  // Toast Notification
+  const [toast, setToast] = useState<{
+    message: string;
+    type: "success" | "error" | "warning";
+  } | null>(null);
+  const showToast = (msg: string, type: "success" | "error" | "warning" = "success") => {
+    setToast({ message: msg, type });
+    setTimeout(() => setToast(null), 4000);
   };
 
   // Debounce search
@@ -311,12 +318,62 @@ export default function CuratorSpeakersPage() {
     }
   };
 
+  // Xử lý thay đổi tên tiếng Nhật kèm kiểm tra chỉ cho phép văn bản tiếng Nhật
+  const handleJapaneseNameChange = (val: string) => {
+    setFormJapaneseName(val);
+    if (!val.trim()) {
+      setFormErrors((prev) => ({
+        ...prev,
+        japaneseName: "Không thể thiếu tên tiếng Nhật.",
+      }));
+    } else if (!JAPANESE_CHARACTERS_REGEX.test(val.trim())) {
+      setFormErrors((prev) => ({
+        ...prev,
+        japaneseName: "Tên tiếng Nhật chỉ chấp nhận ký tự tiếng Nhật (Kanji, Hiragana, Katakana).",
+      }));
+    } else {
+      setFormErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.japaneseName;
+        return copy;
+      });
+    }
+  };
+
+  // Xử lý thay đổi mã định danh
+  const handleCodeChange = (val: string) => {
+    setFormCode(val);
+    if (!val.trim()) {
+      setFormErrors((prev) => ({
+        ...prev,
+        code: "Không thể thiếu mã định danh.",
+      }));
+    } else {
+      setFormErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.code;
+        return copy;
+      });
+    }
+  };
+
   // Validate form
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
     if (!formName.trim()) {
       errors.name = "Tên người nói / nhân vật không được để trống.";
     }
+
+    if (!formJapaneseName.trim()) {
+      errors.japaneseName = "Không thể thiếu tên tiếng Nhật.";
+    } else if (!JAPANESE_CHARACTERS_REGEX.test(formJapaneseName.trim())) {
+      errors.japaneseName = "Tên tiếng Nhật chỉ chấp nhận ký tự tiếng Nhật (Kanji, Hiragana, Katakana).";
+    }
+
+    if (!formCode.trim()) {
+      errors.code = "Không thể thiếu mã định danh.";
+    }
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -356,7 +413,7 @@ export default function CuratorSpeakersPage() {
         };
 
         await speakerApi.updateSpeaker(editingSpeaker.id, updatePayload);
-        showToast(`✓ Đã cập nhật thành công thông tin người nói "${formName.trim()}".`);
+        showToast(`Đã cập nhật thành công thông tin người nói "${formName.trim()}".`, "success");
       } else {
         // POST /api/speakers
         const createPayload: CreateSpeakerRequestDto = {
@@ -369,17 +426,24 @@ export default function CuratorSpeakersPage() {
         };
 
         await speakerApi.createSpeaker(createPayload);
-        showToast(`🎉 Đã tạo mới thành công người nói "${formName.trim()}".`);
+        showToast(`Đã tạo mới thành công người nói "${formName.trim()}".`, "success");
       }
 
       setIsUpsertModalOpen(false);
       fetchSpeakers(pageNumber, true);
     } catch (err: any) {
       console.warn("Lỗi khi lưu thông tin người nói:", err);
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        "Có lỗi xảy ra khi lưu người nói. Vui lòng kiểm tra lại.";
+      let msg = "Có lỗi xảy ra khi lưu người nói. Vui lòng kiểm tra lại.";
+      if (err?.response?.data?.message) {
+        msg = err.response.data.message;
+      } else if (err?.response?.data?.errors) {
+        const errorList = Object.values(err.response.data.errors).flat();
+        if (errorList.length > 0) msg = String(errorList[0]);
+      } else if (err?.response?.status === 400) {
+        msg = "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại tên tiếng Nhật và mã định danh.";
+      } else if (err?.message && !err.message.includes("status code")) {
+        msg = err.message;
+      }
       setFormErrors((prev) => ({ ...prev, submit: msg }));
     } finally {
       setIsSubmitting(false);
@@ -394,16 +458,28 @@ export default function CuratorSpeakersPage() {
     setIsDeleting(true);
     try {
       await speakerApi.deleteSpeaker(deleteTarget.id);
-      showToast(`✓ Đã xóa người nói "${deleteTarget.name || deleteTarget.code}".`);
+      showToast(`Đã xóa người nói "${deleteTarget.name || deleteTarget.code}".`, "success");
       setDeleteTarget(null);
       fetchSpeakers(pageNumber, true);
     } catch (err: any) {
       console.warn("Lỗi khi xóa người nói:", err);
-      alert(
-        err?.response?.data?.message ||
+      setDeleteTarget(null);
+
+      const status = err?.response?.status || err?.status;
+      const isConflict =
+        status === 409 ||
+        String(err?.message || "").includes("409") ||
+        String(err?.response?.data?.message || "").includes("409");
+
+      if (isConflict) {
+        showToast("Nhân vật này đang ở trong transcript nên không thể xóa", "error");
+      } else {
+        const errorMsg =
+          err?.response?.data?.message ||
           err?.message ||
-          "Không thể xóa người nói này do đang được liên kết trong các câu phụ đề."
-      );
+          "Không thể xóa người nói này do đang được liên kết trong các câu phụ đề.";
+        showToast(errorMsg, "error");
+      }
     } finally {
       setIsDeleting(false);
     }
@@ -571,7 +647,7 @@ export default function CuratorSpeakersPage() {
                   <th className="py-3 px-4 w-12">#</th>
                   <th className="py-3 px-4">Người nói &amp; Nhân vật</th>
                   <th className="py-3 px-4">Tên tiếng Nhật</th>
-                  <th className="py-3 px-4">Mã định danh (Code)</th>
+                  <th className="py-3 px-4">Mã định danh</th>
                   <th className="py-3 px-4">Màu nhận diện</th>
                   <th className="py-3 px-4">Mô tả</th>
                   <th className="py-3 px-4 text-right">Thao tác</th>
@@ -785,36 +861,56 @@ export default function CuratorSpeakersPage() {
                 {/* Tên tiếng Nhật */}
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Tên tiếng Nhật (Japanese Name)
+                    Tên tiếng Nhật *
                   </label>
                   <input
                     type="text"
                     value={formJapaneseName}
-                    onChange={(e) => setFormJapaneseName(e.target.value)}
+                    onChange={(e) => handleJapaneseNameChange(e.target.value)}
                     placeholder="Ví dụ: うずまきナルト"
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white font-japanese focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]/20"
+                    className={cn(
+                      "w-full px-3 py-2 text-xs rounded-xl border bg-white dark:bg-[#101720] text-slate-900 dark:text-white font-japanese focus:outline-none transition-all",
+                      formErrors.japaneseName
+                        ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500/20"
+                        : "border-slate-300 dark:border-slate-700 focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]/20"
+                    )}
                   />
+                  {formErrors.japaneseName && (
+                    <p className="text-[11px] text-red-500 font-medium mt-1">
+                      {formErrors.japaneseName}
+                    </p>
+                  )}
                 </div>
 
-                {/* Mã định danh Code */}
+                {/* Mã định danh */}
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Mã định danh (Code)
+                    Mã định danh *
                   </label>
                   <input
                     type="text"
                     value={formCode}
-                    onChange={(e) => setFormCode(e.target.value)}
+                    onChange={(e) => handleCodeChange(e.target.value)}
                     placeholder="Ví dụ: spk_0, naruto..."
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#101720] text-slate-900 dark:text-white font-mono focus:outline-none focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]/20"
+                    className={cn(
+                      "w-full px-3 py-2 text-xs rounded-xl border bg-white dark:bg-[#101720] text-slate-900 dark:text-white font-mono focus:outline-none transition-all",
+                      formErrors.code
+                        ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500/20"
+                        : "border-slate-300 dark:border-slate-700 focus:border-[#5B8267] focus:ring-1 focus:ring-[#5B8267]/20"
+                    )}
                   />
+                  {formErrors.code && (
+                    <p className="text-[11px] text-red-500 font-medium mt-1">
+                      {formErrors.code}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Màu nhận diện Theme Color */}
+              {/* Màu đại diện */}
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Màu đại diện (Theme Color)
+                  Màu đại diện
                 </label>
                 <div className="flex items-center gap-3 mb-2">
                   <input
@@ -857,10 +953,10 @@ export default function CuratorSpeakersPage() {
                 </div>
               </div>
 
-              {/* Ảnh đại diện (Tải bằng tệp từ máy tính) */}
+              {/* Ảnh đại diện */}
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  Ảnh đại diện (Avatar)
+                  Ảnh đại diện
                 </label>
 
                 <input
@@ -1037,11 +1133,41 @@ export default function CuratorSpeakersPage() {
         document.body
       )}
 
-      {/* ── Toast Notification ── */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2.5">
-          <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-ping" />
-          <span>{toastMessage}</span>
+      {/* ── Toast Notification ở góc dưới cùng bên phải ── */}
+      {toast && (
+        <div
+          role="alert"
+          className={cn(
+            "fixed bottom-6 right-6 z-[99999] px-4 py-3.5 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200 flex items-center gap-2.5 max-w-md",
+            toast.type === "error"
+              ? "bg-slate-900 text-white border-red-500/60 shadow-red-950/40"
+              : toast.type === "warning"
+              ? "bg-slate-900 text-white border-amber-500/60 shadow-amber-950/40"
+              : "bg-slate-900 text-white border-slate-700 shadow-slate-950/50"
+          )}
+        >
+          {toast.type === "error" ? (
+            <div className="w-5 h-5 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+          ) : toast.type === "warning" ? (
+            <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+          ) : (
+            <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] animate-ping shrink-0" />
+          )}
+
+          <span className="leading-snug text-slate-100">{toast.message}</span>
+
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="ml-auto text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            title="Đóng"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

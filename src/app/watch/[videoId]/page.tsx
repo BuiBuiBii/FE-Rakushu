@@ -2,13 +2,23 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import {
+  ArrowLeft,
+  Home,
+  ChevronRight,
+  Film,
+  Tag,
+  Layers,
+  CheckCircle2,
+} from "lucide-react";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer, formatTime } from "@/components/watch/video-player";
 import { SubtitleDisplay } from "@/components/watch/subtitle-display";
 import { ContextualPanel } from "@/components/watch/contextual-panel";
 import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-unit-modal";
 import { Toaster } from "react-hot-toast";
+import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
 import { videoApi, speakerApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
@@ -16,6 +26,7 @@ import {
   fetchLearnerTranscript,
   mapLearnerTranscriptToSubtitleItems,
 } from "@/services/learner-transcript-service";
+import { watchHistoryService } from "@/services/watch-history-service";
 
 interface WatchPageProps {
   params: {
@@ -41,7 +52,32 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     learningUnitId: string;
   } | null>(null);
 
+  // Danh sách các video trong cùng chuỗi bài học (Series)
+  const [seriesVideos, setSeriesVideos] = useState<LearnerVideoItem[]>([]);
+  // Danh sách các video có cùng thể loại nội dung (Content Category)
+  const [categoryVideos, setCategoryVideos] = useState<LearnerVideoItem[]>([]);
+  const [isRecommendationDismissed, setIsRecommendationDismissed] = useState<boolean>(false);
+
+  const searchParams = useSearchParams();
+  const initialTimeParam = searchParams?.get("t");
+  const hasAppliedInitialTime = useRef<boolean>(false);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const recommendationContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Jump to initial timestamp if provided via ?t=... (from History page)
+  useEffect(() => {
+    if (initialTimeParam && !hasAppliedInitialTime.current) {
+      const parsedTime = parseFloat(initialTimeParam);
+      if (!isNaN(parsedTime) && parsedTime > 0) {
+        hasAppliedInitialTime.current = true;
+        setCurrentTime(parsedTime);
+        if (videoRef.current) {
+          videoRef.current.currentTime = parsedTime;
+        }
+      }
+    }
+  }, [initialTimeParam]);
 
   // Fetch real video from backend API if available
   useEffect(() => {
@@ -62,6 +98,123 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       isMounted = false;
     };
   }, [params.videoId]);
+
+  // Tải danh sách video cùng chuỗi bài học (Series) nếu video hiện tại thuộc series
+  useEffect(() => {
+    let isMounted = true;
+    const seriesId = realVideo?.series?.id;
+    if (!seriesId || realVideo?.series?.isActive === false) {
+      setSeriesVideos([]);
+      return;
+    }
+
+    videoApi
+      .getCuratedVideos({ seriesId, pageSize: 50 })
+      .then((res) => {
+        if (!isMounted) return;
+        const items = Array.isArray(res?.items) ? res.items : [];
+        const approved = items.filter((it) => {
+          const statusStr = String(it.status ?? "").toLowerCase().trim();
+          return (
+            statusStr === "6" ||
+            ["ready", "approved", "completed", "published"].includes(statusStr) ||
+            (String(it.sourceType ?? "").toLowerCase() === "curated" &&
+              !["draft", "rejected", "pending"].includes(statusStr))
+          );
+        });
+        setSeriesVideos(approved);
+      })
+      .catch(() => {
+        videoApi
+          .getAllVideos({ seriesId, pageSize: 50 })
+          .then((res) => {
+            if (!isMounted) return;
+            const items = Array.isArray(res?.items) ? res.items : [];
+            const approved = items.filter((it) => {
+              const statusStr = String(it.status ?? "").toLowerCase().trim();
+              return (
+                statusStr === "6" ||
+                ["ready", "approved", "completed", "published"].includes(statusStr)
+              );
+            });
+            setSeriesVideos(approved);
+          })
+          .catch(() => {
+            if (isMounted) setSeriesVideos([]);
+          });
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [realVideo?.series?.id, realVideo?.series?.isActive]);
+
+  // Reset trạng thái đóng gợi ý khi đổi video
+  useEffect(() => {
+    setIsRecommendationDismissed(false);
+  }, [params.videoId]);
+
+  // Tải danh sách video đề xuất đa dạng các thể loại (Tối đa 4 video)
+  useEffect(() => {
+    let isMounted = true;
+
+    videoApi
+      .getCuratedVideos({ pageSize: 50 })
+      .then((res) => {
+        if (!isMounted) return;
+        const items = Array.isArray(res?.items) ? res.items : [];
+        const currentSeriesId = realVideo?.series?.id;
+
+        const approved = items.filter((it) => {
+          if (it.id === params.videoId) return false;
+          // Không lặp lại các video cùng chuỗi bài học (đã có tab riêng Trong chuỗi)
+          if (currentSeriesId && it.series?.id === currentSeriesId) return false;
+
+          const statusStr = String(it.status ?? "").toLowerCase().trim();
+          return (
+            statusStr === "6" ||
+            ["ready", "approved", "completed", "published"].includes(statusStr) ||
+            (String(it.sourceType ?? "").toLowerCase() === "curated" &&
+              !["draft", "rejected", "pending"].includes(statusStr))
+          );
+        });
+
+        // Ưu tiên chọn các video thuộc các thể loại khác nhau để đa dạng hóa gợi ý
+        const diverseList: LearnerVideoItem[] = [];
+        const seenCategories = new Set<string>();
+
+        // Lượt 1: Mỗi thể loại lấy 1 video đại diện
+        for (const item of approved) {
+          const catKey = item.contentCategory?.id || item.contentCategory?.name || "other";
+          if (!seenCategories.has(catKey)) {
+            seenCategories.add(catKey);
+            diverseList.push(item);
+            if (diverseList.length >= 4) break;
+          }
+        }
+
+        // Lượt 2: Nếu chưa đủ 4 video thì bổ sung thêm các video khác
+        if (diverseList.length < 4) {
+          const diverseIds = new Set(diverseList.map((v) => v.id));
+          for (const item of approved) {
+            if (!diverseIds.has(item.id)) {
+              diverseList.push(item);
+              if (diverseList.length >= 4) break;
+            }
+          }
+        }
+
+        // Chỉ hiển thị tối đa 4 video
+        setCategoryVideos(diverseList.slice(0, 4));
+      })
+      .catch(() => {
+        if (isMounted) setCategoryVideos([]);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [realVideo?.contentCategory?.id, realVideo?.series?.id, params.videoId]);
 
   // Fetch Learner Transcript endpoint: GET /api/videos/{videoId}/transcript/learning
   useEffect(() => {
@@ -233,6 +386,29 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     return 0;
   }, [realVideo, video.duration]);
 
+  // Thời lượng hiệu lực thực tế để tính tỷ lệ tiến độ xem video
+  const effectiveDuration = duration > 0 ? duration : totalDurationSeconds;
+
+  // Kiểm tra điều kiện đạt từ 90% thời lượng video trở lên
+  const isAtNinetyPercent = useMemo(() => {
+    if (effectiveDuration <= 5 || currentTime <= 0) return false;
+    return currentTime / effectiveDuration >= 0.9;
+  }, [currentTime, effectiveDuration]);
+
+  // Tự động cho phép gợi ý xuất hiện lại nếu người dùng tua lùi lại trước 75%
+  useEffect(() => {
+    if (effectiveDuration > 10 && currentTime / effectiveDuration < 0.75) {
+      setIsRecommendationDismissed(false);
+    }
+  }, [currentTime, effectiveDuration]);
+
+  // Tự động cuộn nhẹ xuống khu vực gợi ý bài học khi vừa đạt 90%
+  useEffect(() => {
+    if (isAtNinetyPercent && !isRecommendationDismissed && recommendationContainerRef.current) {
+      recommendationContainerRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [isAtNinetyPercent, isRecommendationDismissed]);
+
   // Danh sách phụ đề đang kích hoạt: Chỉ sử dụng dữ liệu transcript học tập thực tế từ API
   const activeSubtitles = useMemo(() => {
     return transcriptSubtitles;
@@ -263,11 +439,108 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     );
   }, [activeSubtitles, activeSubtitleId]);
 
-  // Auto-sync subtitle with playback time
+  // ── Thông tin siêu dữ liệu video (chuẩn Curator để hiển thị Info Card và Breadcrumb) ──
+  const isCurated = useMemo(() => {
+    return (
+      realVideo?.sourceType?.toLowerCase() === "curated" ||
+      !realVideo?.learner?.fullName ||
+      /curator|biên tập|tuyển chọn|admin/i.test(realVideo?.learner?.fullName || "")
+    );
+  }, [realVideo]);
+
+  const categoryName = realVideo?.contentCategory?.name || "Chưa phân loại";
+  const seriesName = realVideo?.series?.name || realVideo?.series?.japaneseName;
+  const seriesId = realVideo?.series?.id || realVideo?.series?.slug;
+
+  // ── Tracking dải thời gian xem thực tế: "Xem đến đâu - Chạm từ vựng đến đó" ──
+  const playbackSegmentStartRef = useRef<number | null>(null);
+  const lastPlaybackTimeRef = useRef<number | null>(null);
+
+  const flushPlaybackSegment = useCallback(() => {
+    if (
+      playbackSegmentStartRef.current !== null &&
+      lastPlaybackTimeRef.current !== null &&
+      lastPlaybackTimeRef.current > playbackSegmentStartRef.current &&
+      realVideo
+    ) {
+      const start = playbackSegmentStartRef.current;
+      const end = lastPlaybackTimeRef.current;
+
+      const unitsList = activeSubtitles.flatMap((sub) =>
+        (sub.tokens || [])
+          .filter((tok) => tok.meaningId || tok.jlpt || tok.meaning)
+          .map((tok) => ({
+            id: tok.id || `${tok.kanji}-${sub.timeInSeconds}`,
+            expression: tok.kanji,
+            reading: tok.furigana,
+            meaningVi: tok.meaning || sub.vietnamese,
+            jlptLevel: tok.jlpt || "N3",
+            pos: tok.partOfSpeech,
+            startTime: sub.timeInSeconds,
+            endTime: sub.timeInSeconds + (sub.durationInSeconds || 4),
+            cueText: sub.japanese,
+          }))
+      );
+
+      watchHistoryService.recordPlayback({
+        videoId: params.videoId,
+        videoTitle: realVideo.title,
+        japaneseTitle: realVideo.series?.japaneseName,
+        thumbnail:
+          video.thumbnail ||
+          "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop",
+        duration: duration || totalDurationSeconds || 600,
+        seriesTitle: realVideo.series?.name,
+        categoryName: realVideo.contentCategory?.name,
+        start,
+        end,
+        allUnits: unitsList,
+      });
+
+      playbackSegmentStartRef.current = end;
+    }
+  }, [realVideo, video.thumbnail, activeSubtitles, params.videoId, duration, totalDurationSeconds]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      flushPlaybackSegment();
+      playbackSegmentStartRef.current = null;
+      lastPlaybackTimeRef.current = null;
+    }
+  }, [isPlaying, flushPlaybackSegment]);
+
+  useEffect(() => {
+    return () => {
+      flushPlaybackSegment();
+    };
+  }, [flushPlaybackSegment]);
+
+  // Auto-sync subtitle with playback time & Record continuous playback intervals
   const handleTimeUpdate = useCallback((currSec: number, durSec: number) => {
     setCurrentTime(currSec);
     if (durSec && durSec > 0) {
       setDuration(durSec);
+    }
+
+    // Ghi nhận khoảng thời gian phát liên tục thực tế (không tính tua nhảy cóc)
+    if (isPlaying) {
+      if (playbackSegmentStartRef.current === null) {
+        playbackSegmentStartRef.current = currSec;
+        lastPlaybackTimeRef.current = currSec;
+      } else if (lastPlaybackTimeRef.current !== null) {
+        const diff = currSec - lastPlaybackTimeRef.current;
+        if (diff >= 0 && diff < 2.5) {
+          lastPlaybackTimeRef.current = currSec;
+          if (currSec - playbackSegmentStartRef.current >= 5.0) {
+            flushPlaybackSegment();
+          }
+        } else {
+          // Người dùng tua nhảy cóc (Seek Jump) -> Chốt dải cũ, mở dải mới tại currSec
+          flushPlaybackSegment();
+          playbackSegmentStartRef.current = currSec;
+          lastPlaybackTimeRef.current = currSec;
+        }
+      }
     }
 
     // Automatically highlight active subtitle as playback proceeds
@@ -279,7 +552,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     if (matching && matching.id !== activeSubtitleId) {
       setActiveSubtitleId(matching.id);
     }
-  }, [activeSubtitles, activeSubtitleId]);
+  }, [activeSubtitles, activeSubtitleId, isPlaying, flushPlaybackSegment]);
 
   const handleSeekSubtitle = (timeInSeconds: number, subtitleId: string) => {
     setActiveSubtitleId(subtitleId);
@@ -346,34 +619,31 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
   if (isLoading) {
     return (
       <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] dark:bg-[#0b131b] text-[#0f172a] dark:text-slate-100 select-none">
-        <div className="w-full max-w-7xl xl:max-w-[1560px] mx-auto flex flex-col h-full min-h-0">
-          {/* Top Row Skeleton */}
-          <div className="flex items-center gap-3 mb-2 py-1 flex-shrink-0 animate-pulse">
-            <div className="w-8 h-8 rounded-full bg-slate-200" />
-            <div className="h-4 w-72 sm:w-96 bg-slate-200 rounded" />
+        <div className="w-full max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1840px] mx-auto flex flex-col h-full min-h-0">
+          {/* Top Row Skeleton (Breadcrumb) */}
+          <div className="flex items-center gap-2.5 mb-2.5 py-1 flex-shrink-0 animate-pulse">
+            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-72 sm:w-96 bg-slate-200 dark:bg-slate-800 rounded-lg" />
           </div>
 
-          {/* 12-Column Split Layout Skeleton (7:5 Ratio like Curator) */}
+          {/* 12-Column Split Layout Skeleton (8:4 Ratio) */}
           <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-h-0 relative items-start h-full">
-            {/* Left Column Skeleton (7 cols) */}
-            <div className="lg:col-span-7 flex flex-col min-w-0 h-full overflow-hidden animate-pulse">
+            {/* Left Column Skeleton (8 cols) */}
+            <div className="lg:col-span-8 flex flex-col min-w-0 h-full overflow-hidden animate-pulse">
+              {/* Info Card Skeleton */}
+              <div className="w-full h-12 rounded-2xl bg-slate-200 dark:bg-slate-800 mb-2.5 shrink-0" />
               {/* 16:9 Video Box Skeleton */}
-              <div className="w-full aspect-video rounded-2xl bg-slate-200 shadow-sm relative overflow-hidden" />
+              <div className="w-full aspect-video rounded-2xl bg-slate-200 dark:bg-slate-800 shadow-sm relative overflow-hidden shrink-0" />
 
               {/* Subtitle Card Skeleton */}
               <div className="flex-1 flex flex-col items-center mt-3 gap-2.5 w-full max-w-4xl mx-auto px-2">
                 <div className="w-80 sm:w-96 h-14 rounded-2xl bg-slate-200" />
                 <div className="w-64 h-4 rounded bg-slate-200 mt-1" />
               </div>
-
-              {/* Hint Bar Skeleton */}
-              <div className="hidden md:flex items-center justify-center gap-3 py-1">
-                <div className="w-48 h-3.5 rounded bg-slate-200" />
-              </div>
             </div>
 
-            {/* Right Column Skeleton (5 cols) */}
-            <aside className="w-full lg:col-span-5 flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm h-full animate-pulse">
+            {/* Right Column Skeleton (4 cols) */}
+            <aside className="w-full lg:col-span-4 flex-shrink-0 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm h-full animate-pulse">
               {/* Tab Header Skeleton */}
               <div className="flex border-b border-gray-200 bg-gray-50 h-10">
                 <div className="flex-1 border-r border-gray-200/60 bg-gray-100" />
@@ -403,100 +673,187 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
 
   return (
     <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] dark:bg-[#0b131b] text-[#0f172a] dark:text-slate-100 select-none">
-      <div className="w-full max-w-7xl xl:max-w-[1560px] mx-auto flex flex-col h-full min-h-0">
-        {/* 1. Top Row: Back Navigation, Video Title */}
-        <div className="flex items-center justify-between gap-3 mb-2 py-1 flex-shrink-0 z-10">
-          <div className="flex items-center gap-3 min-w-0">
+      <div
+        className={cn(
+          "w-full mx-auto flex flex-col h-full min-h-0 transition-all duration-300",
+          isCinematic
+            ? "max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-2 sm:px-4"
+            : "max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1840px]"
+        )}
+      >
+        {/* 1. Top Row: Breadcrumb Navigation */}
+        <div className="flex items-center justify-between gap-3 mb-2.5 py-1 flex-shrink-0 z-10">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
             <Link
               href="/video_library"
-              className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-200 dark:hover:bg-slate-800 text-gray-700 dark:text-slate-300 transition-colors flex-shrink-0"
+              className="flex items-center justify-center w-8 h-8 rounded-full bg-white dark:bg-[#151f28] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors shrink-0 border border-slate-200/80 dark:border-slate-800 shadow-2xs"
               title="Quay lại Kho video"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <h1 className="text-sm font-semibold text-gray-900 dark:text-white truncate leading-tight">
-              {video.title}
-            </h1>
+
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center gap-1.5 sm:gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-0.5"
+            >
+              <Link
+                href="/video_library"
+                className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+              >
+                <Home className="w-3.5 h-3.5 shrink-0" />
+                <span>Kho video</span>
+              </Link>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+
+              {seriesName ? (
+                <>
+                  <Link
+                    href="/my-series"
+                    className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+                  >
+                    {seriesName}
+                  </Link>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                </>
+              ) : realVideo?.contentCategory?.name ? (
+                <>
+                  <span className="text-slate-600 dark:text-slate-300 shrink-0 font-medium">
+                    {realVideo.contentCategory.name}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                </>
+              ) : null}
+
+              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px] sm:max-w-md shrink-0">
+                {video.title}
+              </span>
+            </nav>
           </div>
         </div>
 
-        {/* 2. Split Layout (7:5 Grid Ratio like Curator side): Player & Subtitles (7 Cols) vs Contextual Learning Panel (5 Cols) */}
+        {/* 2. Split Layout: Video Player & Subtitles vs Contextual Learning Panel */}
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 min-h-0 relative items-start h-full">
-          {/* Left Section: Video Player + Below-Player Furigana Subtitles */}
+          {/* Left Section: Video Player + Below-Player Furigana Subtitles + Recommendations */}
           <div
             className={cn(
-              "lg:col-span-7 flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-visible",
-              isCinematic ? "z-50" : "z-10"
+              "flex flex-col min-w-0 transition-all duration-300 relative h-full overflow-y-auto pr-1 pb-6 scrollbar-thin",
+              isCinematic
+                ? "lg:col-span-12 w-full max-w-4xl xl:max-w-5xl mx-auto z-50 items-center"
+                : "lg:col-span-8 z-10"
             )}
           >
+            {/* 1. Video Information Card (Hiển thị tựa đề video, thể loại, series) */}
+            {!isCinematic && (
+              <div className="rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 shadow-xs p-3 sm:p-3.5 mb-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2.5 flex-wrap text-xs sm:text-sm">
+                  <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 dark:text-white min-w-0">
+                      <Film className="w-4 h-4 text-[#5B8267] shrink-0" />
+                      <span className="truncate max-w-[240px] sm:max-w-md">{video.title}</span>
+                    </span>
+
+                    <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+
+                    <span className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1">
+                      <Tag className="w-3 h-3 text-[#5B8267]" />
+                      {categoryName}
+                    </span>
+
+                    <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+
+                    {seriesName ? (
+                      <Link
+                        href="/my-series"
+                        className="px-2 py-0.5 rounded-md font-semibold text-xs bg-slate-100 dark:bg-slate-800 text-[#5B8267] dark:text-[#7ba989] hover:bg-[#5B8267]/10 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 transition-colors"
+                        title="Xem chuỗi bài học này"
+                      >
+                        <Layers className="w-3 h-3 text-[#5B8267] shrink-0" />
+                        <span className="hover:underline">{seriesName}</span>
+                      </Link>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1 italic">
+                        <Layers className="w-3 h-3 text-slate-400" />
+                        Không thuộc chuỗi (Video độc lập)
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Badge Tuyển chọn (Chỉ hiển thị khi là video Curator Tuyển Chọn) */}
+                  {isCurated && (
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-1 shrink-0">
+                      <CheckCircle2 className="w-3 h-3 text-[#5B8267]" />
+                      <span>Nội dung Tuyển chọn (Curated)</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* 16:9 Video Container with Real Playback */}
-            <VideoPlayer
-              videoUrl={resolvedVideoUrl}
-              thumbnail={video.thumbnail}
-              currentTimeStr={formatTime(currentTime)}
-              durationStr={formatTime(duration || totalDurationSeconds)}
-              currentTime={currentTime}
-              duration={duration || totalDurationSeconds}
-              isPlaying={isPlaying}
-              onTogglePlay={handleTogglePlay}
-              onTimeUpdate={handleTimeUpdate}
-              onSeek={(seconds) => {
-                setCurrentTime(seconds);
-                if (videoRef.current) {
-                  videoRef.current.currentTime = seconds;
-                }
-              }}
-              isCinematic={isCinematic}
-              onToggleCinematic={() => setIsCinematic((prev) => !prev)}
-              videoRef={videoRef}
-              showTranslation={showTranslation}
-              onToggleTranslation={() => setShowTranslation((prev) => !prev)}
-            />
+            <div className="w-full">
+              <VideoPlayer
+                videoUrl={resolvedVideoUrl}
+                thumbnail={video.thumbnail}
+                currentTimeStr={formatTime(currentTime)}
+                durationStr={formatTime(duration || totalDurationSeconds)}
+                currentTime={currentTime}
+                duration={duration || totalDurationSeconds}
+                isPlaying={isPlaying}
+                onTogglePlay={handleTogglePlay}
+                onTimeUpdate={handleTimeUpdate}
+                onSeek={(seconds) => {
+                  setCurrentTime(seconds);
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = seconds;
+                  }
+                }}
+                isCinematic={isCinematic}
+                onToggleCinematic={() => setIsCinematic((prev) => !prev)}
+                videoRef={videoRef}
+                showTranslation={showTranslation}
+                onToggleTranslation={() => setShowTranslation((prev) => !prev)}
+              />
+            </div>
 
-            {/* Interactive Furigana Subtitle Area Below Player */}
-            <SubtitleDisplay
-              currentSubtitle={currentSubtitle}
-              isCinematic={isCinematic}
-              selectedTokenId={selectedToken?.id}
-              showTranslation={showTranslation}
-              onSelectToken={(token) => {
-                setSelectedToken(token);
-                setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
-              }}
-              onViewLearningUnitDetail={(segmentId, learningUnitId) => {
-                setViewingLearningUnit({ segmentId, learningUnitId });
-              }}
-            />
+            {/* Interactive Furigana Subtitle Area Below Player (Căn giữa trực quan) */}
+            <div className="w-full flex justify-center">
+              <SubtitleDisplay
+                currentSubtitle={currentSubtitle}
+                isCinematic={isCinematic}
+                selectedTokenId={selectedToken?.id}
+                showTranslation={showTranslation}
+                onSelectToken={(token) => {
+                  setSelectedToken(token);
+                  setActiveTab("notes"); // Tự động chuyển thẳng sang tab GIẢI THÍCH & GHI CHÚ
+                }}
+                onViewLearningUnitDetail={(segmentId, learningUnitId) => {
+                  setViewingLearningUnit({ segmentId, learningUnitId });
+                }}
+              />
+            </div>
 
-            {/* Keyboard Shortcuts Hint Bar for Shadowing Practice */}
-            <div
-              className={cn(
-                "hidden md:flex items-center justify-center gap-3 py-1 text-[11px] font-medium transition-colors select-none",
-                isCinematic ? "text-slate-400" : "text-slate-400"
-              )}
-            >
-              <span>Phím tắt:</span>
-              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-                Space
-              </span>
-              <span>Phát/Dừng</span>
-              <span>•</span>
-              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-                L
-              </span>
-              <span>Lights Out</span>
-              <span>•</span>
-              <span className="px-1.5 py-0.5 bg-slate-200/60 dark:bg-slate-800 rounded text-[10px] font-mono text-slate-700 dark:text-slate-300">
-                ← / →
-              </span>
-              <span>Chuyển câu</span>
+            {/* Đề xuất video cùng chuỗi bài học & cùng thể loại khi xem đến 90% */}
+            <div ref={recommendationContainerRef} className="w-full">
+              <BelowSubtitleRecommendations
+                seriesName={realVideo?.series?.name || realVideo?.series?.japaneseName}
+                seriesId={realVideo?.series?.id || realVideo?.series?.slug}
+                categoryName={realVideo?.contentCategory?.name}
+                currentVideoId={params.videoId}
+                seriesVideos={seriesVideos}
+                categoryVideos={categoryVideos}
+                isVisible={isAtNinetyPercent}
+                isDismissed={isRecommendationDismissed}
+                onDismiss={() => setIsRecommendationDismissed(true)}
+                onReopen={() => setIsRecommendationDismissed(false)}
+              />
             </div>
           </div>
 
-          {/* Right Section: Contextual Learning Panel (Behind dark overlay in cinematic mode) */}
+          {/* Right Section: Contextual Learning Panel (Ẩn khi bật chế độ rạp chiếu phim Cinematic) */}
           <ContextualPanel
             subtitles={activeSubtitles}
             activeSubtitleId={activeSubtitleId}
+            currentTime={currentTime}
             onSeekSubtitle={handleSeekSubtitle}
             selectedToken={selectedToken}
             activeTab={activeTab}
@@ -509,6 +866,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
               setViewingLearningUnit({ segmentId, learningUnitId });
             }}
             savedItemsSyncKey={savedItemsSyncKey}
+            className={cn(isCinematic ? "hidden" : "lg:col-span-4")}
           />
         </div>
       </div>

@@ -45,6 +45,7 @@ import {
   validateCreateSeries,
   validateUpdateSeries,
   toSeriesSlug,
+  JAPANESE_CHARACTERS_REGEX,
 } from "@/types/series";
 import { cn } from "@/lib/utils";
 
@@ -155,15 +156,57 @@ export default function CuratorSeriesPage() {
   // Tự động gợi ý slug khi gõ tên
   const handleNameChange = (val: string) => {
     setFormName(val);
-    if (fieldErrors.name) {
+    if (!val.trim()) {
+      setFieldErrors((prev) => ({ ...prev, name: "Không thể thiếu tên chuỗi bài học." }));
+    } else {
       setFieldErrors((prev) => ({ ...prev, name: undefined }));
     }
     if (!isSlugManual && !editingSeries) {
       const autoSlug = toSeriesSlug(val);
       setFormSlug(autoSlug);
-      if (fieldErrors.slug) {
+      if (!autoSlug.trim()) {
+        setFieldErrors((prev) => ({ ...prev, slug: "Không thể thiếu đường dẫn định danh." }));
+      } else {
         setFieldErrors((prev) => ({ ...prev, slug: undefined }));
       }
+    }
+  };
+
+  // Xử lý thay đổi tên tiếng Nhật kèm kiểm tra chỉ cho phép văn bản tiếng Nhật
+  const handleJapaneseNameChange = (val: string) => {
+    setFormJapaneseName(val);
+    if (!val.trim()) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        japaneseName: "Không thể thiếu tên tiếng Nhật.",
+      }));
+    } else if (!JAPANESE_CHARACTERS_REGEX.test(val.trim())) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        japaneseName: "Tên tiếng Nhật chỉ chấp nhận ký tự tiếng Nhật (Kanji, Hiragana, Katakana).",
+      }));
+    } else {
+      setFieldErrors((prev) => ({ ...prev, japaneseName: undefined }));
+    }
+  };
+
+  // Xử lý thay đổi đường dẫn định danh
+  const handleSlugChange = (val: string) => {
+    setIsSlugManual(true);
+    setFormSlug(val);
+    const trimmed = val.trim();
+    if (!trimmed) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        slug: "Không thể thiếu đường dẫn định danh.",
+      }));
+    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmed)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        slug: "Đường dẫn định danh chỉ được chứa chữ thường không dấu (a-z), chữ số (0-9) và dấu gạch nối (-).",
+      }));
+    } else {
+      setFieldErrors((prev) => ({ ...prev, slug: undefined }));
     }
   };
 
@@ -203,22 +246,35 @@ export default function CuratorSeriesPage() {
     setIsModalOpen(true);
   };
 
-  // Xử lý chọn ảnh bìa (chỉ preview local, upload S3 khi submit)
+  // Xử lý chọn ảnh bìa (chỉ preview local, upload khi submit)
   const handleThumbnailFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      alert("Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP).");
+      setFieldErrors((prev) => ({
+        ...prev,
+        thumbnailKey: "Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP).",
+      }));
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        thumbnailKey: "Kích thước ảnh bìa không được vượt quá 5MB.",
+      }));
       return;
     }
 
     setSelectedThumbnailFile(file);
     const localUrl = URL.createObjectURL(file);
     setThumbnailPreviewUrl(localUrl);
-    if (fieldErrors.thumbnailKey) {
-      setFieldErrors((prev) => ({ ...prev, thumbnailKey: undefined }));
-    }
+    setFieldErrors((prev) => {
+      const copy = { ...prev };
+      delete copy.thumbnailKey;
+      return copy;
+    });
   };
 
   // Lưu tạo mới hoặc cập nhật series
@@ -228,13 +284,22 @@ export default function CuratorSeriesPage() {
     setFieldErrors({});
 
     const effectiveSlug = (formSlug.trim() || toSeriesSlug(formName)).toLowerCase();
+    const effectiveThumbnail =
+      formThumbnailKey.trim() || (selectedThumbnailFile ? "has-image-file" : "") || thumbnailPreviewUrl;
+
+    if (!effectiveThumbnail) {
+      const errMsg = "Không thể thiếu ảnh bìa chuỗi bài học.";
+      setFieldErrors((prev) => ({ ...prev, thumbnailKey: errMsg }));
+      setFormError(errMsg);
+      return;
+    }
 
     // Client-side validation
     if (editingSeries) {
       const validation = validateUpdateSeries({
         name: formName.trim(),
-        japaneseName: formJapaneseName.trim() || undefined,
-        thumbnailKey: formThumbnailKey.trim() || undefined,
+        japaneseName: formJapaneseName.trim(),
+        thumbnailKey: effectiveThumbnail || undefined,
         description: formDescription.trim() || undefined,
         displayOrder: formDisplayOrder,
         isActive: formIsActive,
@@ -250,8 +315,8 @@ export default function CuratorSeriesPage() {
       const validation = validateCreateSeries({
         name: formName.trim(),
         slug: effectiveSlug,
-        japaneseName: formJapaneseName.trim() || undefined,
-        thumbnailKey: formThumbnailKey.trim() || undefined,
+        japaneseName: formJapaneseName.trim(),
+        thumbnailKey: effectiveThumbnail || undefined,
         description: formDescription.trim() || undefined,
         displayOrder: formDisplayOrder,
         isActive: formIsActive,
@@ -270,7 +335,7 @@ export default function CuratorSeriesPage() {
     try {
       let activeThumbnailKey = formThumbnailKey.trim();
 
-      // Upload file lên S3 nếu có chọn file mới
+      // Upload file lên bộ nhớ nếu có chọn file mới
       if (selectedThumbnailFile) {
         setIsUploadingThumbnail(true);
         try {
@@ -280,14 +345,20 @@ export default function CuratorSeriesPage() {
             setFormThumbnailKey(uploadRes.key);
           }
         } catch (uploadErr) {
-          console.error("Lỗi khi tải ảnh bìa lên S3:", uploadErr);
-          setFormError("Không thể tải ảnh bìa lên máy chủ lưu trữ (S3). Vui lòng thử lại!");
+          console.error("Lỗi khi tải ảnh bìa:", uploadErr);
+          setFormError("Không thể tải ảnh bìa lên máy chủ lưu trữ. Vui lòng thử lại!");
           setIsSubmitting(false);
           setIsUploadingThumbnail(false);
           return;
         } finally {
           setIsUploadingThumbnail(false);
         }
+      }
+
+      if (!activeThumbnailKey && !thumbnailPreviewUrl) {
+        setFormError("Không thể thiếu ảnh bìa chuỗi bài học.");
+        setIsSubmitting(false);
+        return;
       }
 
       if (editingSeries) {
@@ -471,28 +542,39 @@ export default function CuratorSeriesPage() {
     try {
       await seriesApi.delete(seriesToDelete.id);
       setSeriesList((prev) => prev.filter((s) => s.id !== seriesToDelete.id));
-      showToast(`Đã xóa thành công chuỗi bài học "${seriesToDelete.name}"!`);
       setSeriesToDelete(null);
+      showToast(`Đã xóa thành công chuỗi bài học "${seriesToDelete.name}"!`);
     } catch (err: any) {
       console.error("Lỗi khi xóa series:", err);
-      const status = err.response?.status;
-      const serverMsg =
-        err.response?.data?.message ||
-        err.response?.data?.title ||
-        err.response?.data?.detail;
+      // Đóng modal xác nhận để hiển thị thông báo góc dưới bên phải
+      setSeriesToDelete(null);
 
+      const status = err.response?.status;
+      const rawData = err.response?.data;
+      const rawMsg =
+        typeof rawData === "string"
+          ? rawData
+          : rawData?.message || rawData?.detail || rawData?.title || "";
+      const lowerMsg = String(rawMsg || "").toLowerCase();
+
+      // Kiểm tra nếu lỗi do chuỗi bài học có chứa video bên trong (409 Conflict, 400 hoặc thông báo liên quan)
       if (
-        status === 400 ||
         status === 409 ||
-        (serverMsg && serverMsg.toLowerCase().includes("video"))
+        status === 400 ||
+        lowerMsg.includes("conflict") ||
+        lowerMsg.includes("video") ||
+        lowerMsg.includes("contain") ||
+        lowerMsg.includes("constraint") ||
+        lowerMsg.includes("foreign") ||
+        lowerMsg.includes("reference")
       ) {
-        setDeleteError(
-          serverMsg ||
-          "Không thể xóa: Chuỗi bài học này đang chứa video. Hệ thống chỉ cho phép xóa những chuỗi bài rỗng!"
-        );
+        showToast("Không thể xóa do có video bên trong", "error");
       } else {
-        setDeleteError(
-          serverMsg || "Không thể xóa chuỗi bài học. Vui lòng thử lại sau."
+        showToast(
+          rawMsg && !lowerMsg.includes("internal")
+            ? rawMsg
+            : "Không thể xóa chuỗi bài học. Vui lòng thử lại sau.",
+          "error"
         );
       }
     } finally {
@@ -545,32 +627,6 @@ export default function CuratorSeriesPage() {
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
-      {/* Toast Alert */}
-      {toastMessage && (
-        <div
-          className={cn(
-            "fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200",
-            toastMessage.type === "success"
-              ? "bg-slate-900 dark:bg-[#151f28] text-white border-emerald-500/40"
-              : "bg-red-950 text-white border-red-500/40"
-          )}
-        >
-          {toastMessage.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-          )}
-          <span>{toastMessage.text}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="p-1 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white"
-          >
-            <X className="w-3 h-3" />
-          </button>
-        </div>
-      )}
-
       {/* ── 1. Breadcrumbs & Header ── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="space-y-1">
@@ -585,13 +641,13 @@ export default function CuratorSeriesPage() {
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
-              Chuỗi bài học (Series)
+              Chuỗi bài học
             </span>
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Quản lý Chuỗi bài học (Series)
+              Quản lý Chuỗi bài học
             </h1>
             <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#88be96] border border-[#5B8267]/25 inline-flex items-center gap-1">
               <ShieldCheck className="w-3 h-3" />
@@ -655,7 +711,7 @@ export default function CuratorSeriesPage() {
         <div className="rounded-2xl bg-white dark:bg-[#151f28] p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3 transition-all hover:border-emerald-400">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              Đang hoạt động (Active)
+              Đang hoạt động
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
@@ -778,7 +834,7 @@ export default function CuratorSeriesPage() {
                 "p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer",
                 viewMode === "grid" && "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#88be96] shadow-2xs"
               )}
-              title="Xem dạng Lưới (Grid)"
+              title="Xem dạng Lưới"
             >
               <LayoutGrid className="w-3.5 h-3.5" />
             </button>
@@ -789,7 +845,7 @@ export default function CuratorSeriesPage() {
                 "p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer",
                 viewMode === "table" && "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#88be96] shadow-2xs"
               )}
-              title="Xem dạng Bảng (Table)"
+              title="Xem dạng Bảng"
             >
               <TableIcon className="w-3.5 h-3.5" />
             </button>
@@ -1257,12 +1313,13 @@ export default function CuratorSeriesPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Tên tiếng Nhật (Japanese Name)
+                    Tên tiếng Nhật *
                   </label>
                   <input
                     type="text"
+                    required
                     value={formJapaneseName}
-                    onChange={(e) => setFormJapaneseName(e.target.value)}
+                    onChange={(e) => handleJapaneseNameChange(e.target.value)}
                     placeholder="VD: アニメで学ぶ日本語..."
                     className={cn(
                       "w-full h-11 px-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-900/60 font-japanese text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
@@ -1284,11 +1341,11 @@ export default function CuratorSeriesPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Đường dẫn định danh (Slug) *
+                      Đường dẫn định danh *
                     </label>
                     {editingSeries && (
                       <span className="text-[10px] text-slate-400">
-                        (Không thể sửa khi cập nhật)
+                        Không thể sửa khi cập nhật
                       </span>
                     )}
                   </div>
@@ -1297,13 +1354,7 @@ export default function CuratorSeriesPage() {
                     required
                     disabled={Boolean(editingSeries)}
                     value={formSlug}
-                    onChange={(e) => {
-                      setIsSlugManual(true);
-                      setFormSlug(e.target.value);
-                      if (fieldErrors.slug) {
-                        setFieldErrors((prev) => ({ ...prev, slug: undefined }));
-                      }
-                    }}
+                    onChange={(e) => handleSlugChange(e.target.value)}
                     placeholder="luyen-nghe-n2-anime"
                     className={cn(
                       "w-full h-11 px-3.5 rounded-xl border font-mono text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B8267]/40 focus:border-[#5B8267]",
@@ -1324,7 +1375,7 @@ export default function CuratorSeriesPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Thứ tự hiển thị (Display Order)
+                    Thứ tự hiển thị
                   </label>
                   <input
                     type="number"
@@ -1350,12 +1401,19 @@ export default function CuratorSeriesPage() {
               {/* Ảnh bìa chuỗi bài (Thumbnail Upload / URL) */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Ảnh bìa chuỗi bài học (Thumbnail)
+                  Ảnh bìa chuỗi bài học *
                 </label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
                   {/* Preview box */}
-                  <div className="aspect-video w-full rounded-xl bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center shrink-0 relative group">
+                  <div
+                    className={cn(
+                      "aspect-video w-full rounded-xl bg-slate-900 border overflow-hidden flex items-center justify-center shrink-0 relative group",
+                      fieldErrors.thumbnailKey
+                        ? "border-red-500 dark:border-red-500"
+                        : "border-slate-200 dark:border-slate-700"
+                    )}
+                  >
                     {thumbnailPreviewUrl || formThumbnailKey ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -1401,6 +1459,11 @@ export default function CuratorSeriesPage() {
                             setSelectedThumbnailFile(null);
                             setThumbnailPreviewUrl("");
                             setFormThumbnailKey("");
+                            if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
+                            setFieldErrors((prev) => ({
+                              ...prev,
+                              thumbnailKey: "Không thể thiếu ảnh bìa chuỗi bài học.",
+                            }));
                           }}
                           className="px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                         >
@@ -1410,20 +1473,20 @@ export default function CuratorSeriesPage() {
                     </div>
 
                     <p className="text-[11px] text-slate-400">
-                      Định dạng hỗ trợ: PNG, JPG, WebP. Tỷ lệ tối ưu 16:9. Ảnh sẽ được tự động tải lên lưu trữ S3 khi lưu.
+                      Định dạng hỗ trợ: PNG, JPG, WebP. Tỷ lệ tối ưu 16:9.
                     </p>
 
-                    {/* Or URL direct input */}
-                    <input
-                      type="text"
-                      value={formThumbnailKey}
-                      onChange={(e) => {
-                        setFormThumbnailKey(e.target.value);
-                        setThumbnailPreviewUrl(e.target.value);
-                      }}
-                      placeholder="Hoặc dán URL ảnh trực tiếp..."
-                      className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#5B8267]"
-                    />
+                    {fieldErrors.thumbnailKey && (
+                      <span className="text-[11px] text-red-500 font-medium block">
+                        {fieldErrors.thumbnailKey}
+                      </span>
+                    )}
+
+                    {selectedThumbnailFile && (
+                      <p className="text-[11px] text-[#5B8267] dark:text-[#88be96] font-medium truncate">
+                        Tệp đã chọn: {selectedThumbnailFile.name}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1489,7 +1552,7 @@ export default function CuratorSeriesPage() {
                   {isSubmitting || isUploadingThumbnail ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>{isUploadingThumbnail ? "Đang tải ảnh lên S3..." : "Đang lưu..."}</span>
+                      <span>{isUploadingThumbnail ? "Đang tải ảnh lên..." : "Đang lưu..."}</span>
                     </>
                   ) : (
                     <span>{editingSeries ? "Lưu thay đổi" : "Tạo Series mới"}</span>
@@ -1535,8 +1598,9 @@ export default function CuratorSeriesPage() {
             </div>
 
             {deleteError && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs">
-                {deleteError}
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center gap-2 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="font-semibold">{deleteError}</span>
               </div>
             )}
 
@@ -1569,6 +1633,38 @@ export default function CuratorSeriesPage() {
           </div>
         </div>,
         document.body
+      )}
+
+      {/* ── Thông báo Toast ở góc dưới cùng bên phải ── */}
+      {toastMessage && (
+        <div
+          role="alert"
+          className={cn(
+            "fixed bottom-6 right-6 z-[99999] px-4 py-3.5 rounded-2xl text-xs font-semibold shadow-2xl border animate-in fade-in slide-in-from-bottom-3 duration-200 flex items-center gap-2.5 max-w-md",
+            toastMessage.type === "error"
+              ? "bg-slate-900 text-white border-red-500/60 shadow-red-950/40"
+              : "bg-slate-900 text-white border-slate-700 shadow-slate-950/50"
+          )}
+        >
+          {toastMessage.type === "error" ? (
+            <div className="w-5 h-5 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+          ) : (
+            <span className="w-2.5 h-2.5 rounded-full bg-[#5B8267] animate-ping shrink-0" />
+          )}
+
+          <span className="leading-snug text-slate-100">{toastMessage.text}</span>
+
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            className="ml-auto text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            title="Đóng"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
     </div>
   );

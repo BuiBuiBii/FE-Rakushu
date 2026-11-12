@@ -7,12 +7,21 @@ export interface VideoItem {
   tag: string; // Tên danh mục (content_categories.name)
   tagTheme: TagTheme;
   thumbnail: string;
+  seriesId?: string; // ID của series
+  seriesSlug?: string; // Slug của series
   seriesName?: string; // Tên series nếu thuộc series (series.name)
+  isCurator?: boolean; // Video do Curator tuyển chọn / đăng
   sourceType?: string; // Nguồn video (videos.source_type: youtube, upload, ...)
   description?: string; // Mô tả video (videos.description)
   videoCount?: number; // Deprecated: giữ lại để tương thích ngược nếu cần
+  episodeCount?: number; // Số lượng bài học / video trong series
+  isSeriesGroup?: boolean; // Thẻ đại diện gộp cho cả chuỗi series của Curator
+  episodeTitles?: string[]; // Tiêu đề các tập để hỗ trợ tìm kiếm
+  watchVideoId?: string; // ID của video đầu tiên trong chuỗi
   listeners?: string; // Deprecated: không có trong database schema
   categoryId?: string;
+  knownWordsCount?: number; // Số từ đã gặp
+  newWordsCount?: number; // Số từ mới
 }
 
 export interface VideoSection {
@@ -21,6 +30,9 @@ export interface VideoSection {
   iconType: "beginner" | "grammar" | "media" | "playlist";
   accentColor: "green" | "blue" | "amber" | "neutral";
   viewAllHref?: string;
+  viewAllText?: string;
+  seriesName?: string;
+  seriesHref?: string;
   videos: VideoItem[];
 }
 
@@ -61,7 +73,7 @@ export interface SavedVocabularyItem {
   timestamp: string;
 }
 
-export type DiscoveryTab = "library" | "explore" | "shorts";
+export type DiscoveryTab = "curated" | "my_videos" | "all" | "library" | "explore" | "shorts";
 
 export interface HeroSubtitleToken {
   surface: string;

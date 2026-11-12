@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, useMemo, useCallback, Suspense } fr
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2, Loader2, ShieldCheck } from "lucide-react";
+import { Check, AlertTriangle, ArrowLeft, Users, Edit3, ArrowRight, Trash2, Loader2 } from "lucide-react";
 
 import { updateStoredOovCandidate } from "@/services/curator-mock-data";
 import { SegmentKuromojiEditorModal } from "@/components/curator/segment-kuromoji-editor-modal";
@@ -1374,10 +1374,13 @@ function CuratorStudioWorkspaceContent() {
     showToast("🎉 Video đã được phê duyệt thành công sang Sẵn sàng!");
   };
 
-  // Tính năng Xóa mềm (Archived) dành cho video đã được duyệt (Ready)
+  // Tính năng Xóa mềm (Archived) chỉ dành riêng cho video Tuyển chọn (Curated) đã được duyệt (Ready)
   const [isArchiving, setIsArchiving] = useState(false);
   const handleToggleArchiveVideo = async () => {
-    if (!video || video.status !== "approved") return;
+    const isLearner =
+      video?.videoType === "Learner" ||
+      Boolean(video?.uploaderName && !/curator|biên tập|tuyển chọn|admin/i.test(video.uploaderName));
+    if (!video || video.status !== "approved" || isLearner) return;
     const confirmMsg = `Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${video.title}」? Sau khi xóa mềm, video sẽ không còn hiển thị cho học viên.`;
     if (!window.confirm(confirmMsg)) return;
 
@@ -1398,6 +1401,10 @@ function CuratorStudioWorkspaceContent() {
 
   // Handler mở popup xác nhận hoàn tất kiểm định
   const handleOpenMarkReviewedModal = () => {
+    if (video?.status === "draft" || video?.status === "pending") {
+      showToast("⚠️ Video đang ở trạng thái Bản nháp hoặc Chờ kiểm định. Cần tạo văn bản trước khi kiểm định!");
+      return;
+    }
     setIsConfirmReviewedModalOpen(true);
   };
 
@@ -1418,7 +1425,7 @@ function CuratorStudioWorkspaceContent() {
       setStepEditingCue(null);
       setActiveStudioTab("list");
       setIsConfirmReviewedModalOpen(false);
-      showToast("✓ Đã xác nhận kiểm định toàn bộ thông tin video và phụ đề thành công! Toàn bộ câu thoại đã được khóa chỉnh sửa.");
+      showToast("✓ Đã kiểm duyệt nội dung hội thoại thành công! Toàn bộ câu thoại đã được khóa chỉnh sửa.");
     } catch (err: any) {
       console.error("Lỗi khi gọi PATCH /api/videos/{videoId}/transcript/is-reviewed:", err);
       const errMsg = err?.response?.data?.message || err?.message || "Không thể xác nhận kiểm định.";
@@ -2210,6 +2217,17 @@ function CuratorStudioWorkspaceContent() {
     );
   }
 
+  const isLearnerVideo =
+    video?.videoType === "Learner" ||
+    Boolean(
+      video?.uploaderName &&
+        !/curator|biên tập|tuyển chọn|admin/i.test(video.uploaderName)
+    ) ||
+    Boolean(
+      video?.uploaderRole &&
+        /learner|học viên/i.test(video.uploaderRole)
+    );
+
   return (
     <div className="w-full space-y-3.5 text-slate-800 dark:text-slate-100">
       {/* ── Toast Feedback ── */}
@@ -2231,7 +2249,7 @@ function CuratorStudioWorkspaceContent() {
         onExportJson={handleExportJson}
         onSaveWorkspace={handleSaveWorkspace}
         onPublishApprove={handlePublishApprove}
-        onToggleArchiveVideo={handleToggleArchiveVideo}
+        onToggleArchiveVideo={isLearnerVideo ? undefined : handleToggleArchiveVideo}
         isArchiving={isArchiving}
         onMarkTranscriptReviewed={handleOpenMarkReviewedModal}
         isMarkingReviewed={isMarkingReviewed}
@@ -2283,14 +2301,6 @@ function CuratorStudioWorkspaceContent() {
             onVolumeChange={handleVolumeChange}
             onChangePlaybackRate={changePlaybackRate}
           />
-
-          {/* Dòng trạng thái hệ thống đang xử lý ngay dưới Video Player */}
-          {video?.status === "processing" && (
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
-              <span>Hệ thống đang xử lý</span>
-            </div>
-          )}
 
           {/* 3. Interactive Subtitle Display (Learner style, replaces waveform) */}
           <CuratorSubtitleDisplay
@@ -2395,6 +2405,14 @@ function CuratorStudioWorkspaceContent() {
                 totalCuesCount={cues.length}
                 onSelectSpeakerFilter={(filterId) => setSelectedSpeakerFilter(filterId)}
                 onOpenCharManagementModal={() => handleOpenCharManagementModal()}
+                videoStatus={video?.status}
+                isTranscriptReviewed={video?.isTranscriptReviewed}
+                onMarkTranscriptReviewed={handleOpenMarkReviewedModal}
+                isMarkingReviewed={isMarkingReviewed}
+                onPublishApprove={handlePublishApprove}
+                onToggleArchiveVideo={isLearnerVideo ? undefined : handleToggleArchiveVideo}
+                isArchiving={isArchiving}
+                isLearnerVideo={isLearnerVideo}
               />
 
               {/* 2. Subtitle Cue Studio List Component */}
@@ -2734,24 +2752,19 @@ function CuratorStudioWorkspaceContent() {
             className="relative z-10 w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-900/50 shadow-inner">
-                <ShieldCheck className="w-6 h-6 stroke-[2.2]" />
-              </div>
-              <div className="space-y-1.5 flex-1 min-w-0">
-                <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">
-                  Xác nhận hoàn tất kiểm định
-                </h3>
-                <div className="p-3 rounded-2xl bg-teal-50/80 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-900/40">
-                  <p className="text-xs font-bold text-teal-900 dark:text-teal-200 leading-relaxed">
-                    &ldquo;Bạn ấn nút này đồng nghĩa với việc tất cả thông tin ở đây đã đúng hết&rdquo;
-                  </p>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
-                  Hệ thống sẽ cập nhật trạng thái kiểm định cho toàn bộ phân đoạn (segments), từ vựng, ngữ pháp và bản dịch của bài học{" "}
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">&ldquo;{video?.title || "Video này"}&rdquo;</span>.
+            <div className="space-y-2">
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">
+                Xác nhận kiểm duyệt nội dung hội thoại
+              </h3>
+              <div className="p-3 rounded-2xl bg-teal-50/80 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-900/40">
+                <p className="text-xs font-bold text-teal-900 dark:text-teal-200 leading-relaxed">
+                  &ldquo;Bạn ấn nút này đồng nghĩa với việc tất cả thông tin ở đây đã đúng hết&rdquo;
                 </p>
               </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
+                Hệ thống sẽ cập nhật trạng thái kiểm duyệt cho toàn bộ phân đoạn (segments), từ vựng, ngữ pháp và bản dịch của bài học{" "}
+                <span className="font-semibold text-slate-800 dark:text-slate-200">&ldquo;{video?.title || "Video này"}&rdquo;</span>.
+              </p>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -2775,10 +2788,7 @@ function CuratorStudioWorkspaceContent() {
                     <span>Đang ghi nhận...</span>
                   </>
                 ) : (
-                  <>
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Xác nhận đã kiểm định</span>
-                  </>
+                  <span>Xác nhận kiểm duyệt</span>
                 )}
               </button>
             </div>

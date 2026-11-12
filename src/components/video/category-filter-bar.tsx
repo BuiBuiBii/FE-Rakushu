@@ -9,8 +9,6 @@ import {
   Sparkles,
   Newspaper,
   Lightbulb,
-  Bookmark,
-  Video,
 } from "lucide-react";
 import { CategoryFilter, DiscoveryTab } from "@/types/discovery";
 import { cn } from "@/lib/utils";
@@ -29,7 +27,7 @@ export function CategoryFilterBar({
   categories,
   activeCategoryId,
   onSelectCategory,
-  activeTab = "library",
+  activeTab = "curated",
   onTabChange,
   isLoading,
 }: CategoryFilterBarProps) {
@@ -51,17 +49,16 @@ export function CategoryFilterBar({
           </div>
         </div>
 
-        {/* 3 tabs Skeleton (Bên phải cùng) */}
+        {/* 2 tabs Skeleton (Bên phải cùng) */}
         <div className="shrink-0">
-          <div className="h-9 w-60 sm:w-64 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60" />
+          <div className="h-9 w-44 sm:w-48 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60" />
         </div>
       </div>
     );
   }
-  const tabs: { id: DiscoveryTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: "library", label: "Thư viện", icon: Bookmark },
-    { id: "explore", label: "Khám phá", icon: Compass },
-    { id: "shorts", label: "Shorts", icon: Video },
+  const tabs: { id: DiscoveryTab; label: string }[] = [
+    { id: "curated", label: "Video curated" },
+    { id: "my_videos", label: "Video của tôi" },
   ];
 
   const getIcon = (type: CategoryFilter["iconType"]) => {
@@ -114,25 +111,23 @@ export function CategoryFilterBar({
         </div>
       </div>
 
-      {/* 3 tabs: Thư viện, Khám phá, Shorts đưa lên hàng trên (Bên phải cùng) */}
+      {/* 3 tabs: Video curated, Video của tôi, Tất cả (Bên phải cùng) */}
       {onTabChange && (
         <div className="shrink-0">
           <div className="inline-flex items-center gap-1.5 p-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-inner">
             {tabs.map((tab) => {
-              const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   onClick={() => onTabChange(tab.id)}
                   className={cn(
-                    "inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer",
+                    "inline-flex items-center px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer",
                     isActive
                       ? "bg-[#0f172a] dark:bg-[#5B8267] text-white shadow-sm"
                       : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
                   )}
                 >
-                  <Icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
                 </button>
               );

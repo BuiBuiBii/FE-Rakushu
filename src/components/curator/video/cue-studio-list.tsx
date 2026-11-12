@@ -20,7 +20,6 @@ import {
   Network,
   Sparkles,
   CheckCircle2,
-  ShieldCheck,
 } from "lucide-react";
 import {
   SubtitleCue,
@@ -221,36 +220,18 @@ export function CueStudioList({
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 shrink-0">
             Danh sách phân đoạn phụ đề
           </h3>
-
-          {/* Learning Unit Filter / Counter */}
-          <button
-            type="button"
-            onClick={onToggleFilterLearningUnits}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border shrink-0 ${filterOnlyLearningUnits
-              ? "bg-[#5B8267] text-white border-[#5B8267] shadow-xs"
-              : "bg-[#5B8267]/10 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/30 hover:bg-[#5B8267]/20"
-              }`}
-            title="Bấm để lọc xem riêng các câu đã thẩm định làm Flashcard"
-          >
-            <Bookmark className="w-3 h-3" />
-            <span>
-              Đã duyệt: {approvedLearningUnitsCount}/{cues.length} Learning Units
-            </span>
-          </button>
         </div>
 
-        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ/đang tạo văn bản */}
+        {/* Nút thêm câu mới - Cho phép khi chưa xuất bản/lưu trữ/kể cả đang tạo văn bản */}
         <button
           type="button"
           onClick={onAddNewCue}
-          disabled={isReadOnly || isReviewed || isProcessingState}
+          disabled={isReadOnly || isReviewed}
           className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center bg-[#5B8267] text-white hover:bg-[#4a6b54] shadow-xs transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           title={
             isReadOnly || isReviewed
               ? "Video đã xuất bản hoặc lưu trữ, không thể thêm câu mới"
-              : isProcessingState
-                ? "Hệ thống đang tự động tạo phân đoạn, tạm thời không thể thêm câu thủ công"
-                : "Thêm câu phân đoạn phụ đề mới"
+              : "Thêm câu phân đoạn phụ đề mới"
           }
           aria-label="Thêm câu mới"
         >
@@ -308,8 +289,8 @@ export function CueStudioList({
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">
                   {videoStatus === "draft"
-                    ? "Video này đang ở trạng thái Bản nháp. Hãy bấm nút 'Tạo văn bản' để kích hoạt AI nhận diện giọng nói và bóc tách câu thoại."
-                    : "Video này đang chờ kiểm định và chưa được tạo văn bản. Hãy bấm nút 'Tạo văn bản' để kích hoạt AI bóc tách câu thoại."}
+                    ? "Video này đang ở trạng thái Bản nháp. Hãy bấm nút 'Tạo nội dung hội thoại' để kích hoạt AI nhận diện giọng nói và bóc tách câu thoại."
+                    : "Video này đang chờ kiểm định và chưa được tạo văn bản. Hãy bấm nút 'Tạo nội dung hội thoại' để kích hoạt AI bóc tách câu thoại."}
                 </p>
                 {onStartGenerateTranscript && (
                   <div className="mt-3.5">
@@ -319,7 +300,7 @@ export function CueStudioList({
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>Tạo văn bản ngay</span>
+                      <span>Tạo nội dung hội thoại</span>
                     </button>
                   </div>
                 )}
@@ -479,34 +460,6 @@ export function CueStudioList({
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {/* Learning Unit (Flashcard) Toggle */}
-                    <button
-                      type="button"
-                      disabled={isReadOnly || isProcessingState}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isReadOnly || isProcessingState) return;
-                        onToggleLearningUnit(cue);
-                      }}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition-all ${isReadOnly || isProcessingState ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
-                        } ${cue.isLearningUnit
-                          ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#7ba989] border-[#5B8267]/40 shadow-xs hover:bg-[#5B8267]/25"
-                          : "bg-slate-100/70 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-400"
-                        }`}
-                      title={
-                        isProcessingState
-                          ? "Video đang ở trạng thái Processing, tạm khóa thẩm định Learning Unit (Bỏ qua kiểm tra hợp lệ)"
-                          : isReadOnly
-                            ? "Hệ thống đang tự động trích xuất học liệu, không thể thẩm định thủ công lúc này"
-                            : cue.isLearningUnit
-                              ? "Đạt chuẩn ngữ pháp – Học viên có thể lưu vào Flashcard. Bấm để bỏ duyệt."
-                              : "Chưa duyệt làm Learning Unit. Bấm để thẩm định và phê duyệt cho Flashcard."
-                      }
-                    >
-                      <Bookmark className={`w-3 h-3 ${cue.isLearningUnit ? "fill-[#5B8267]" : ""}`} />
-                      <span>{cue.isLearningUnit ? "Đã duyệt Learning Unit" : "Duyệt Learning Unit"}</span>
-                    </button>
-
                     {cue.isDriftFlagged && (
                       <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
                         <AlertTriangle className="w-3 h-3" />
@@ -697,6 +650,21 @@ export function CueStudioList({
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Sửa câu</span>
+                      </button>
+                    )}
+
+                    {/* Thêm phân đoạn ngay sau câu này */}
+                    {onInsertAfter && !isReadOnly && !isReviewed && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInsertAfter(cue.id, cueSequenceNum);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#5B8267] hover:bg-[#5B8267]/10 transition-colors cursor-pointer min-h-[36px]"
+                        title="Chèn thêm phân đoạn mới sau câu này"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
                       </button>
                     )}
 
