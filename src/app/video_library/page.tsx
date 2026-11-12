@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState, useEffect } from "react";
 import { HeaderSearch } from "@/components/video/header-search";
-import { NavTabs } from "@/components/video/nav-tabs";
 import { StreakBanner } from "@/components/video/streak-banner";
 import { SrsReviewCard } from "@/components/video/srs-review-card";
 import { CategoryFilterBar } from "@/components/video/category-filter-bar";
@@ -117,6 +116,22 @@ export default function VideoDiscoveryPage() {
         !item.learner?.id ||
         Boolean(item.series?.id));
 
+    const videoAsset = item.mediaAssets?.find(
+      (a: any) =>
+        a.mediaType?.toLowerCase() === "video" ||
+        a.contentType?.toLowerCase().startsWith("video/")
+    );
+    let videoUrl = item.sourceUrl || "";
+    if (!videoUrl && videoAsset?.storageKey) {
+      const raw = videoAsset.storageKey;
+      if (raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("blob:")) {
+        videoUrl = raw;
+      } else {
+        const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+        videoUrl = `${baseUrl}/${raw.replace(/^\/+/, "")}`;
+      }
+    }
+
     return {
       id: item.id,
       title: item.title || "Video chưa đặt tiêu đề",
@@ -124,6 +139,7 @@ export default function VideoDiscoveryPage() {
       tag: item.contentCategory?.name || (isMyVideo ? "Video của tôi" : "Video Tuyển Chọn"),
       tagTheme: isMyVideo ? "blue" : "green",
       thumbnail,
+      videoUrl,
       seriesId: item.series?.id,
       seriesSlug: item.series?.slug,
       seriesName: item.series?.name,
@@ -492,36 +508,84 @@ export default function VideoDiscoveryPage() {
 
   // Toàn bộ video sẵn sàng cho hiển thị nổi bật và đề xuất
   const allAvailableVideos = useMemo(() => {
-    return [...learnerVideos, ...curatedVideos];
-  }, [learnerVideos, curatedVideos]);
+    return [...curatedVideos, ...learnerVideos];
+  }, [curatedVideos, learnerVideos]);
 
-  // Video nổi bật (Hero Video) lấy từ video đầu tiên có sẵn
+  // Helper tạo HeroVideoData từ VideoItem
+  const buildHeroData = (video: VideoItem, isCurator: boolean): HeroVideoData => {
+    const videoWatchId = video.watchVideoId || video.id;
+    const titleSnippet = (video.title || "日本語").slice(0, 4);
+
+    return {
+      id: videoWatchId,
+      title: video.title,
+      japaneseTitle: video.seriesName || (isCurator ? "Curator Tuyển Chọn" : "Video của tôi"),
+      description:
+        video.description ||
+        (isCurator
+          ? "Video chất lượng cao được tuyển chọn và kiểm duyệt bởi đội ngũ Curator Rakushu với phụ đề chuẩn Furigana và phân tích ngữ pháp."
+          : "Video học tập cá nhân do bạn tải lên, đã được hệ thống AI xử lý phụ đề Furigana và đơn vị học tập tương tác."),
+      tag: video.tag,
+      duration: video.duration || "05:00",
+      thumbnail: video.thumbnail,
+      subtitles: [
+        { surface: titleSnippet, reading: "にほんご", isHighlighted: true },
+        { surface: " を ", isHighlighted: false },
+        { surface: "楽しく", reading: "たのしく", isHighlighted: false },
+        { surface: "学ぼう", reading: "まなぼう", isHighlighted: true },
+      ],
+      subtitleTranslation: isCurator
+        ? "Cùng học tiếng Nhật hiệu quả qua video tương tác và phụ đề song ngữ."
+        : "Học tập tương tác với phụ đề song ngữ và phân tích từ vựng AI.",
+      currentTimestamp: "00:00",
+      videoUrl: video.videoUrl || "",
+      seriesId: video.seriesId,
+      seriesSlug: video.seriesSlug,
+      isCurator,
+    };
+  };
+
+  // Video nổi bật (Hero Video) cập nhật ngay lập tức theo Tab:
+  // - Khi ấn tab "curated" (Hiện video của curator) -> Hero section đổi sang video của Curator
+  // - Khi ấn tab "my_videos" (Video của tôi) -> Hero section đổi sang video của Learner
   const dynamicHeroVideo: HeroVideoData = useMemo(() => {
-    if (allAvailableVideos.length > 0) {
-      const first = allAvailableVideos[0];
-      const videoWatchId = first.watchVideoId || first.id;
+    // 1. Khi đang chọn Tab "Video của tôi" (Learner)
+    if (activeTab === "my_videos") {
+      if (learnerVideos.length > 0) {
+        return buildHeroData(learnerVideos[0], false);
+      }
       return {
-        id: videoWatchId,
-        title: first.title,
-        japaneseTitle: first.seriesName || first.title,
+        id: "",
+        title: "Video học tập của tôi",
+        japaneseTitle: "マイビデオ • Video cá nhân",
         description:
-          first.description ||
-          "Video chất lượng cao được tuyển chọn và kiểm duyệt bởi đội ngũ Curator Rakushu với phụ đề chuẩn Furigana và phân tích ngữ pháp.",
-        tag: first.tag,
-        duration: first.duration || "05:00",
-        thumbnail: first.thumbnail,
+          "Bạn chưa có video cá nhân nào trong kho. Hãy nhập video từ YouTube hoặc tải lên video của riêng bạn để AI phân tích phụ đề Furigana và tạo bài học tương tác!",
+        tag: "Video của tôi",
+        duration: "00:00",
+        thumbnail:
+          "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=1200&auto=format&fit=crop",
         subtitles: [
-          { surface: first.title.slice(0, 4) || "日本語", reading: "にほんご", isHighlighted: true },
-          { surface: " を ", isHighlighted: false },
-          { surface: "楽しく", reading: "たのしく", isHighlighted: false },
-          { surface: "学ぼう", reading: "まなぼう", isHighlighted: true },
+          { surface: "自分", reading: "じぶん", isHighlighted: true },
+          { surface: "の", isHighlighted: false },
+          { surface: "動画", reading: "どうが", isHighlighted: true },
+          { surface: "で学ぼう", isHighlighted: false },
         ],
-        subtitleTranslation: "Cùng học tiếng Nhật hiệu quả qua video tương tác và phụ đề song ngữ.",
+        subtitleTranslation: "Chuyển mọi video ưa thích thành bài học tiếng Nhật sống động.",
         currentTimestamp: "00:00",
       };
     }
+
+    // 2. Mặc định hoặc khi chọn Tab "curated" (Hiện video của Curator)
+    if (curatedVideos.length > 0) {
+      return buildHeroData(curatedVideos[0], true);
+    }
+
+    if (allAvailableVideos.length > 0) {
+      return buildHeroData(allAvailableVideos[0], allAvailableVideos[0].isCurator !== false);
+    }
+
     return undefined as unknown as HeroVideoData;
-  }, [allAvailableVideos]);
+  }, [activeTab, curatedVideos, learnerVideos, allAvailableVideos]);
 
   // Video đề xuất bên dưới (hiển thị số từ đã gặp và số từ mới theo use case)
   const dynamicRecommendedVideos: VideoItem[] = useMemo(() => {
@@ -535,6 +599,8 @@ export default function VideoDiscoveryPage() {
         tagTheme: "green",
         knownWordsCount: 24,
         newWordsCount: 6,
+        isCurator: true,
+        description: "Khám phá phong tục đời sống và các món ăn đường phố Tokyo qua góc nhìn sinh động của người bản xứ. Bài học cung cấp các mẫu câu giao tiếp tự nhiên và từ vựng thông dụng.",
       },
       {
         id: "52000000-0000-0000-0000-000000000003",
@@ -545,6 +611,8 @@ export default function VideoDiscoveryPage() {
         tagTheme: "blue",
         knownWordsCount: 10,
         newWordsCount: 30,
+        isCurator: true,
+        description: "Bản tin tài chính chuyên sâu phân tích diễn biến kinh tế và chính sách tiền tệ của Ngân hàng Trung ương Nhật Bản (BOJ), phù hợp nâng cao vốn từ trình độ N2 - N1.",
       },
       {
         id: "52000000-0000-0000-0000-000000000005",
@@ -555,6 +623,8 @@ export default function VideoDiscoveryPage() {
         tagTheme: "amber",
         knownWordsCount: 24,
         newWordsCount: 1,
+        isCurator: true,
+        description: "Tập phim hoạt hình ngắn dễ thương xoay quanh sinh hoạt gia đình cuối tuần. Ngữ điệu rõ ràng, phát âm chuẩn, rất thích hợp cho người mới bắt đầu luyện nghe và phản xạ sơ cấp.",
       },
     ];
   }, []);
@@ -563,11 +633,19 @@ export default function VideoDiscoveryPage() {
   const filteredSections = useMemo(() => {
     const allSections: VideoSectionType[] = [];
 
-    // 1. Từng Series tuyển chọn riêng biệt (chỉ hiển thị tiêu đề "Video Tuyển Chọn" ở series đầu tiên, các series mới tạo ở dưới sẽ không lặp lại)
+    // Đảm bảo chỉ hiển thị DUY NHẤT 1 lần tiêu đề "Video Tuyển Chọn" ở đầu toàn bộ phần Curator
+    let hasShownCuratorTitle = false;
+
+    // 1. Từng Series tuyển chọn riêng biệt của Curator
     curatedSeriesGroups.forEach((group, index) => {
+      const showTitle = !hasShownCuratorTitle;
+      if (showTitle) {
+        hasShownCuratorTitle = true;
+      }
+
       allSections.push({
         id: `curator-series-${group.seriesId || index}`,
-        title: index === 0 ? "Video Tuyển Chọn" : "",
+        title: showTitle ? "Video Tuyển Chọn" : "",
         iconType: "media",
         accentColor: "green",
         seriesHref: `/series/${group.seriesId || group.seriesSlug}`,
@@ -576,11 +654,16 @@ export default function VideoDiscoveryPage() {
       });
     });
 
-    // 2. Video Tuyển Chọn Đơn Lẻ (nếu có video không thuộc series nào)
+    // 2. Video của Curator đứng độc lập (không thuộc series nào): KHÔNG lặp lại tiêu đề "Video Tuyển Chọn" nếu đã hiện ở trên
     if (standaloneCuratedVideos.length > 0) {
+      const showTitle = !hasShownCuratorTitle;
+      if (showTitle) {
+        hasShownCuratorTitle = true;
+      }
+
       allSections.push({
         id: "curator-standalone",
-        title: "Video Tuyển Chọn",
+        title: showTitle ? "Video Tuyển Chọn" : "",
         iconType: "media",
         accentColor: "green",
         videos: standaloneCuratedVideos,
@@ -663,7 +746,7 @@ export default function VideoDiscoveryPage() {
         recommendedVideos={dynamicRecommendedVideos}
       />
 
-      {/* 5. Category Filter Chips (Bên trái) & 3 Sub-tabs Thư viện/Khám phá/Shorts (Bên phải, nằm ở trên) */}
+      {/* 5. Toàn bộ Thanh điều khiển trên cùng 1 hàng: Tab thể loại (trái) + Tab Video Curator/Video của tôi + Thanh tìm kiếm + Nút Import video */}
       <CategoryFilterBar
         isLoading={isLoading}
         categories={dynamicCategoryFilters}
@@ -671,11 +754,6 @@ export default function VideoDiscoveryPage() {
         onSelectCategory={setActiveCategory}
         activeTab={activeTab}
         onTabChange={setActiveTab}
-      />
-
-      {/* 6. Thanh search kéo dài (Bên trái dưới góc tab thể loại) & Nút Import Video (Bên phải ở dưới) */}
-      <NavTabs
-        isLoading={isLoading}
         searchQuery={searchQuery}
         onSearch={setSearchQuery}
         onImportClick={() => router.push("/upload")}

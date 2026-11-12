@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { VideoItem } from "@/types/discovery";
 import { TagBadge } from "@/components/ui/badge";
+import { CuratorVideoDetailModal } from "@/components/video/curator-video-detail-modal";
 import { cn } from "@/lib/utils";
 
 interface VideoCardProps {
@@ -28,96 +29,120 @@ export function VideoCardSkeleton() {
 }
 
 export function VideoCard({ video, isLoading }: VideoCardProps) {
+  const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
+
   if (isLoading || !video) {
     return <VideoCardSkeleton />;
   }
 
-  // Nếu là thẻ nhóm đại diện cả series -> dẫn tới trang series; nếu là từng video lẻ -> dẫn tới trang xem video
+  // Phân loại nguồn video:
+  // - Video do Curator đăng: học viên click vào sẽ mở modal xem thông tin chi tiết trước rồi mới vào coi trực tiếp
+  // - Thẻ nhóm đại diện cả series: click vào để xem toàn bộ chuỗi bài học
+  // - Video cá nhân do learner tải lên: click vào để xem trực tiếp
+  const isCuratorVideo = Boolean(video.isCurator);
   const isCuratorSeries = Boolean(video.isCurator && (video.seriesId || video.seriesSlug));
-  const hasSeries = Boolean(video.seriesId || video.seriesSlug);
   const isSeriesGroup = Boolean(video.isSeriesGroup);
   const targetHref = isSeriesGroup
     ? `/series/${video.seriesId || video.seriesSlug}`
     : `/watch/${video.id}`;
 
+  const handleClick = (e: React.MouseEvent) => {
+    if (isCuratorVideo && !isSeriesGroup) {
+      e.preventDefault();
+      setIsDetailOpen(true);
+    }
+  };
+
   return (
-    <Link
-      href={targetHref}
-      className="group flex flex-col h-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200"
-    >
-      {/* 16:9 Thumbnail with Duration / Episode Count Overlay */}
-      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">
-        <img
-          src={video.thumbnail}
-          alt={video.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          loading="lazy"
-        />
+    <>
+      <Link
+        href={targetHref}
+        onClick={handleClick}
+        className="group flex flex-col h-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 cursor-pointer"
+      >
+        {/* 16:9 Thumbnail with Duration / Episode Count Overlay */}
+        <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">
+          <img
+            src={video.thumbnail}
+            alt={video.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            loading="lazy"
+          />
 
-        {/* Vocabulary stats badge on top-right of thumbnail */}
-        {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
-          <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
-            <span className="px-2 py-0.5 rounded-md bg-emerald-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
-              {video.knownWordsCount} từ đã gặp
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
-              {video.newWordsCount} từ mới
-            </span>
-          </div>
-        )}
-
-        {/* Badge on bottom-right (Episode count for series group or video duration) */}
-        {isSeriesGroup && video.episodeCount ? (
-          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-white text-[11px] font-mono font-medium flex items-center gap-1">
-            <span>{video.episodeCount} video</span>
-          </div>
-        ) : video.duration ? (
-          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-white text-[11px] font-mono font-medium">
-            {video.duration}
-          </div>
-        ) : null}
-      </div>
-
-      {/* Card Info */}
-      <div className="pt-2.5 px-0.5 pb-1 flex flex-col gap-1.5 flex-1 justify-between">
-        <div className="space-y-1">
-          <h3
-            className="text-sm font-bold text-[#2d3436] dark:text-slate-100 truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors"
-            title={video.title}
-          >
-            {video.title}
-          </h3>
-
-          {/* Subtitle: Chỉ hiển thị khi là chuỗi series hoặc có tên series */}
-          {isSeriesGroup ? (
-            <p className="text-xs text-[#5B8267] dark:text-[#7ba989] font-medium truncate flex items-center gap-1">
-              <span>Chuỗi bài học • {video.episodeCount || 1} video</span>
-            </p>
-          ) : video.seriesName ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate flex items-center gap-1">
-              <span className="text-slate-400 dark:text-slate-500 font-normal">Series:</span>
-              <span
-                className={cn(
-                  "font-semibold truncate",
-                  isCuratorSeries
-                    ? "text-[#5B8267] dark:text-[#7ba989]"
-                    : "text-slate-700 dark:text-slate-200"
-                )}
-              >
-                {video.seriesName}
+          {/* Vocabulary stats badge on top-right of thumbnail */}
+          {video.knownWordsCount !== undefined && video.newWordsCount !== undefined && (
+            <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
+                {video.knownWordsCount} từ đã gặp
               </span>
-            </p>
+              <span className="px-2 py-0.5 rounded-md bg-sky-600/95 text-white text-[10.5px] font-extrabold tracking-tight shadow-md backdrop-blur-xs">
+                {video.newWordsCount} từ mới
+              </span>
+            </div>
+          )}
+
+          {/* Badge on bottom-right (Episode count for series group or video duration) */}
+          {isSeriesGroup && video.episodeCount ? (
+            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-white text-[11px] font-mono font-medium flex items-center gap-1">
+              <span>{video.episodeCount} video</span>
+            </div>
+          ) : video.duration ? (
+            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-white text-[11px] font-mono font-medium">
+              {video.duration}
+            </div>
           ) : null}
         </div>
 
-        {/* Category tag */}
-        <div className="pt-1 flex items-center justify-between gap-1 mt-auto">
-          <TagBadge theme={video.tagTheme}>
-            {video.tag}
-          </TagBadge>
+        {/* Card Info */}
+        <div className="pt-2.5 px-0.5 pb-1 flex flex-col gap-1.5 flex-1 justify-between">
+          <div className="space-y-1">
+            <h3
+              className="text-sm font-bold text-[#2d3436] dark:text-slate-100 truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors"
+              title={video.title}
+            >
+              {video.title}
+            </h3>
+
+            {/* Subtitle: Chỉ hiển thị khi là chuỗi series hoặc có tên series */}
+            {isSeriesGroup ? (
+              <p className="text-xs text-[#5B8267] dark:text-[#7ba989] font-medium truncate flex items-center gap-1">
+                <span>Chuỗi bài học • {video.episodeCount || 1} video</span>
+              </p>
+            ) : video.seriesName ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate flex items-center gap-1">
+                <span className="text-slate-400 dark:text-slate-500 font-normal">Series:</span>
+                <span
+                  className={cn(
+                    "font-semibold truncate",
+                    isCuratorSeries
+                      ? "text-[#5B8267] dark:text-[#7ba989]"
+                      : "text-slate-700 dark:text-slate-200"
+                  )}
+                >
+                  {video.seriesName}
+                </span>
+              </p>
+            ) : null}
+          </div>
+
+          {/* Category tag */}
+          <div className="pt-1 flex items-center justify-between gap-1 mt-auto">
+            <TagBadge theme={video.tagTheme}>
+              {video.tag}
+            </TagBadge>
+          </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+
+      {/* Modal xem thông tin chi tiết video Curator trước khi vào coi trực tiếp */}
+      {isCuratorVideo && (
+        <CuratorVideoDetailModal
+          video={video}
+          isOpen={isDetailOpen}
+          onClose={() => setIsDetailOpen(false)}
+        />
+      )}
+    </>
   );
 }
 

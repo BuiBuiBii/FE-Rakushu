@@ -7,6 +7,7 @@ export interface VideoItem {
   tag: string; // Tên danh mục (content_categories.name)
   tagTheme: TagTheme;
   thumbnail: string;
+  videoUrl?: string; // URL video phát nền
   seriesId?: string; // ID của series
   seriesSlug?: string; // Slug của series
   seriesName?: string; // Tên series nếu thuộc series (series.name)
@@ -89,7 +90,11 @@ export interface HeroVideoData {
   tag: string;
   duration: string;
   thumbnail: string;
+  videoUrl?: string; // URL video phát nền
   subtitles: HeroSubtitleToken[];
   subtitleTranslation: string;
   currentTimestamp: string;
+  seriesId?: string;
+  seriesSlug?: string;
+  isCurator?: boolean;
 }

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Play,
@@ -114,7 +114,9 @@ function SeriesDetailSkeleton() {
 export default function LearnerSeriesDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const rawId = (params?.id as string) || "";
+  const selectedEpisodeId = searchParams?.get("episode") || searchParams?.get("videoId") || "";
 
   const [series, setSeries] = useState<SeriesResponse | null>(null);
   const [allVideos, setAllVideos] = useState<LearnerVideoItem[]>([]);
@@ -302,8 +304,14 @@ export default function LearnerSeriesDetailPage() {
     return "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=1200&auto=format&fit=crop";
   }, [series, approvedVideos]);
 
-  // Video đầu tiên để bắt đầu học ngay
+  // Video đầu tiên để bắt đầu học ngay, hoặc video đang được chọn qua URL (?episode=...)
   const firstVideo = approvedVideos[0] || null;
+  const activeSelectedVideo = useMemo(() => {
+    if (selectedEpisodeId) {
+      return approvedVideos.find((v) => v.id === selectedEpisodeId) || null;
+    }
+    return null;
+  }, [approvedVideos, selectedEpisodeId]);
 
   if (isLoading) {
     return <SeriesDetailSkeleton />;
@@ -457,8 +465,26 @@ export default function LearnerSeriesDetailPage() {
           </p>
 
           {/* Call-to-Action Start Learning Button */}
-          <div className="pt-2 flex items-center gap-3">
-            {firstVideo ? (
+          <div className="pt-2 flex items-center gap-3 flex-wrap">
+            {activeSelectedVideo ? (
+              <>
+                <Link
+                  href={`/watch/${activeSelectedVideo.id}`}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#5B8267] hover:bg-[#496a53] text-white text-sm font-bold shadow-lg shadow-[#5B8267]/30 hover:scale-102 active:scale-98 transition-all cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                  <span>Vào xem trực tiếp bài học ({activeSelectedVideo.title})</span>
+                </Link>
+                {firstVideo && firstVideo.id !== activeSelectedVideo.id && (
+                  <Link
+                    href={`/watch/${firstVideo.id}`}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-black/40 hover:bg-black/60 text-white text-xs font-semibold backdrop-blur-md border border-white/10 transition-all cursor-pointer"
+                  >
+                    <span>Bắt đầu từ Tập 1</span>
+                  </Link>
+                )}
+              </>
+            ) : firstVideo ? (
               <Link
                 href={`/watch/${firstVideo.id}`}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#5B8267] hover:bg-[#496a53] text-white text-sm font-bold shadow-lg shadow-[#5B8267]/30 hover:scale-102 active:scale-98 transition-all cursor-pointer"
@@ -599,10 +625,17 @@ export default function LearnerSeriesDetailPage() {
                 const durText = formatDuration(video.duration);
                 const episodeNum = idx + 1;
 
+                const isSelected = Boolean(selectedEpisodeId && video.id === selectedEpisodeId);
+
                 return (
                   <div
                     key={video.id}
-                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all group"
+                    className={cn(
+                      "w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start rounded-2xl border p-3 sm:p-3.5 flex flex-col justify-between space-y-3 transition-all group",
+                      isSelected
+                        ? "border-[#5B8267] ring-2 ring-[#5B8267]/70 shadow-xl bg-emerald-50/20 dark:bg-emerald-950/30"
+                        : "border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl"
+                    )}
                   >
                     <div className="space-y-3">
                       {/* Video Thumbnail with duration badge & Play button */}
@@ -625,8 +658,13 @@ export default function LearnerSeriesDetailPage() {
                         </div>
 
                         {/* Episode number badge */}
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 text-white text-[10.5px] font-bold backdrop-blur-xs shadow-xs">
-                          Bài #{episodeNum}
+                        <span className={cn(
+                          "absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10.5px] font-bold backdrop-blur-xs shadow-xs",
+                          isSelected
+                            ? "bg-emerald-600 text-white ring-1 ring-white/30"
+                            : "bg-[#5B8267]/90 text-white"
+                        )}>
+                          Bài #{episodeNum} {isSelected && "• Đang chọn"}
                         </span>
 
                         {/* Duration badge */}
@@ -681,10 +719,17 @@ export default function LearnerSeriesDetailPage() {
               const durText = formatDuration(video.duration);
               const episodeNum = idx + 1;
 
+              const isSelected = Boolean(selectedEpisodeId && video.id === selectedEpisodeId);
+
               return (
                 <div
                   key={video.id}
-                  className="rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all group"
+                  className={cn(
+                    "rounded-2xl border p-3 sm:p-3.5 flex flex-col justify-between space-y-3 transition-all group",
+                    isSelected
+                      ? "border-[#5B8267] ring-2 ring-[#5B8267]/70 shadow-xl bg-emerald-50/20 dark:bg-emerald-950/30"
+                      : "border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl"
+                  )}
                 >
                   <div className="space-y-3">
                     <Link
@@ -704,8 +749,13 @@ export default function LearnerSeriesDetailPage() {
                         </div>
                       </div>
 
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 text-white text-[10.5px] font-bold backdrop-blur-xs shadow-xs">
-                        Bài #{episodeNum}
+                      <span className={cn(
+                        "absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10.5px] font-bold backdrop-blur-xs shadow-xs",
+                        isSelected
+                          ? "bg-emerald-600 text-white ring-1 ring-white/30"
+                          : "bg-[#5B8267]/90 text-white"
+                      )}>
+                        Bài #{episodeNum} {isSelected && "• Đang chọn"}
                       </span>
 
                       <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-white font-medium text-[11px] backdrop-blur-xs font-mono shadow-sm">
