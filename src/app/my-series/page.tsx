@@ -30,6 +30,11 @@ import {
   Upload,
   Loader2,
   Home,
+  LayoutGrid,
+  Table as TableIcon,
+  ToggleLeft,
+  ToggleRight,
+  ShieldCheck,
 } from "lucide-react";
 import { seriesApi, storageApi } from "@/api";
 import {
@@ -51,9 +56,12 @@ export default function MySeriesPage() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Search & Filter
+  // Search & Filter & View
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"all" | "active" | "inactive">("all");
+  const [sortBy, setSortBy] = useState<"order_asc" | "order_desc" | "name_asc" | "newest">("order_asc");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -525,9 +533,43 @@ export default function MySeriesPage() {
     }
   };
 
-  // Lọc series theo tìm kiếm & trạng thái
+  // Nhanh chóng chuyển trạng thái Hoạt động / Tạm ẩn
+  const handleQuickToggleActive = async (series: SeriesResponse, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (togglingId) return;
+    setTogglingId(series.id);
+    const newStatus = !series.isActive;
+
+    try {
+      await seriesApi.update(series.id, {
+        name: series.name,
+        japaneseName: series.japaneseName,
+        thumbnailKey: series.thumbnailKey,
+        description: series.description,
+        displayOrder: series.displayOrder,
+        isActive: newStatus,
+      });
+
+      setSeriesList((prev) =>
+        prev.map((s) => (s.id === series.id ? { ...s, isActive: newStatus } : s))
+      );
+      showToast(
+        `Đã ${newStatus ? "kích hoạt" : "tạm ẩn"} chuỗi bài học "${series.name}"!`
+      );
+    } catch (err: any) {
+      console.error("Lỗi khi chuyển trạng thái series:", err);
+      showToast(
+        err.response?.data?.message || "Không thể cập nhật trạng thái series.",
+        "error"
+      );
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  // Lọc và sắp xếp danh sách series
   const filteredSeries = useMemo(() => {
-    return seriesList.filter((item) => {
+    const list = seriesList.filter((item) => {
       // Filter status
       if (activeTab === "active" && !item.isActive) return false;
       if (activeTab === "inactive" && item.isActive) return false;
@@ -544,15 +586,34 @@ export default function MySeriesPage() {
 
       return true;
     });
-  }, [seriesList, activeTab, searchQuery]);
+
+    // Sort
+    return list.sort((a, b) => {
+      if (sortBy === "order_asc") {
+        return (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
+      }
+      if (sortBy === "order_desc") {
+        return (b.displayOrder ?? 0) - (a.displayOrder ?? 0);
+      }
+      if (sortBy === "name_asc") {
+        return (a.name || "").localeCompare(b.name || "");
+      }
+      if (sortBy === "newest") {
+        return (
+          new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        );
+      }
+      return 0;
+    });
+  }, [seriesList, activeTab, searchQuery, sortBy]);
 
   const activeCount = seriesList.filter((s) => s.isActive).length;
   const inactiveCount = seriesList.filter((s) => !s.isActive).length;
 
   return (
     <div className="space-y-6 pb-20 pt-0 animate-in fade-in duration-200">
-      {/* ── 1. Breadcrumbs & Header Navigation ── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      {/* ── 1. Breadcrumbs & Header ── */}
+      <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           {/* Breadcrumbs */}
           <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
@@ -560,144 +621,38 @@ export default function MySeriesPage() {
               href="/video_library"
               className="hover:text-[#5B8267] dark:hover:text-[#88be96] flex items-center gap-1 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <Home className="w-3.5 h-3.5" />
               <span>Kho video</span>
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             <span className="font-semibold text-[#5B8267] dark:text-[#88be96]">
-              Series bài học của tôi
+              Chuỗi bài học
             </span>
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Series bài học của tôi
+              Quản lý Chuỗi bài học
             </h1>
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#88be96] border border-[#5B8267]/25">
-              Learner Series
+            <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#5B8267]/15 text-[#3d654a] dark:text-[#88be96] border border-[#5B8267]/25 inline-flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3" />
+              <span>Learner Series</span>
             </span>
           </div>
-
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
-            Tập hợp các video học tiếng Nhật theo chủ đề (Anime, JLPT, Kaiwa, Podcast) thành một chuỗi bài liền mạch để theo dõi tiến độ dễ dàng.
-          </p>
-        </div>
-
-        {/* Right CTA: Refresh and Create Series button */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => fetchMySeries(true)}
-            disabled={isLoading || isRefreshing}
-            title="Làm mới danh sách series"
-            className="h-11 w-11 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
-          >
-            <RotateCw
-              className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`}
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#5B8267]/25 inline-flex items-center gap-2 active:scale-98 transition-all shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Tạo Series mới</span>
-          </button>
         </div>
       </div>
 
-      {/* 2. Thống kê nhanh */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center shrink-0">
-            <FolderKanban className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tổng số chuỗi bài</div>
-            <div className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-              {isLoading ? "..." : seriesList.length}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Đang hoạt động</div>
-            <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">
-              {isLoading ? "..." : activeCount}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tạm ẩn / Bản nháp</div>
-            <div className="text-xl font-extrabold text-slate-700 dark:text-slate-300 mt-0.5">
-              {isLoading ? "..." : inactiveCount}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Search & Tabs Filter */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-[#0e161e] p-1 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setActiveTab("all")}
-            className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-              activeTab === "all"
-                ? "bg-white dark:bg-[#1c2936] text-slate-900 dark:text-white shadow-2xs"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            )}
-          >
-            Tất cả ({seriesList.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("active")}
-            className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-              activeTab === "active"
-                ? "bg-white dark:bg-[#1c2936] text-emerald-700 dark:text-emerald-400 shadow-2xs"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            )}
-          >
-            Đang hoạt động ({activeCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("inactive")}
-            className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
-              activeTab === "inactive"
-                ? "bg-white dark:bg-[#1c2936] text-slate-700 dark:text-slate-200 shadow-2xs"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            )}
-          >
-            Tạm ẩn ({inactiveCount})
-          </button>
-        </div>
-
-        {/* Search Input */}
+      {/* ── 2. Search & Tabs Filter & View Mode & Create Series ── */}
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        {/* Left: Search input */}
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tên series, tiếng Nhật, slug..."
-            className="w-full bg-slate-50 dark:bg-[#0e161e] border border-slate-200/80 dark:border-slate-800 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:bg-white dark:focus:bg-[#111b24] transition-all"
+            placeholder="Tìm theo tên series, tiếng Nhật, slug, mô tả..."
+            className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#5B8267] transition-colors"
           />
           {searchQuery && (
             <button
@@ -709,63 +664,168 @@ export default function MySeriesPage() {
             </button>
           )}
         </div>
+
+        {/* Right: Tabs & Sort & View toggle */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Status Tabs */}
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#0e161e] p-1 rounded-xl border border-slate-200/60 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setActiveTab("all")}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                activeTab === "all"
+                  ? "bg-white dark:bg-[#151f28] text-slate-900 dark:text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              )}
+            >
+              Tất cả ({seriesList.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("active")}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                activeTab === "active"
+                  ? "bg-white dark:bg-[#151f28] text-emerald-600 dark:text-emerald-400 shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              )}
+            >
+              Hoạt động ({activeCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("inactive")}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                activeTab === "inactive"
+                  ? "bg-white dark:bg-[#151f28] text-amber-600 dark:text-amber-400 shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              )}
+            >
+              Tạm ẩn ({inactiveCount})
+            </button>
+          </div>
+
+          {/* Sort Selector */}
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+            className="h-9 px-3 bg-slate-50 dark:bg-[#0e161e] border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:border-[#5B8267] cursor-pointer"
+          >
+            <option value="order_asc">Thứ tự (#0 ➔ #N)</option>
+            <option value="order_desc">Thứ tự ngược lại</option>
+            <option value="name_asc">Tên (A-Z)</option>
+            <option value="newest">Mới tạo gần đây</option>
+          </select>
+
+          {/* View Mode Toggle */}
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#0e161e] p-1 rounded-xl border border-slate-200/60 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={cn(
+                "p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer",
+                viewMode === "grid" && "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#88be96] shadow-2xs"
+              )}
+              title="Xem dạng Lưới"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={cn(
+                "p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer",
+                viewMode === "table" && "bg-white dark:bg-[#151f28] text-[#5B8267] dark:text-[#88be96] shadow-2xs"
+              )}
+              title="Xem dạng Bảng"
+            >
+              <TableIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* + Tạo Series mới Button (đặt cùng hàng toolbar với các tab lọc) */}
+          <button
+            type="button"
+            onClick={handleOpenCreateModal}
+            className="h-9 px-3.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold shadow-xs inline-flex items-center gap-1.5 active:scale-98 transition-all shrink-0 cursor-pointer ml-1"
+          >
+            <Plus className="w-3.5 h-3.5 stroke-[3]" />
+            <span>Tạo Series mới</span>
+          </button>
+        </div>
       </div>
 
-      {/* 4. Nội dung danh sách Series */}
+      {/* ── 4. Main Content: Grid / Table / Loading / Empty ── */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 animate-pulse">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div
               key={i}
-              className="h-64 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 animate-pulse p-4 space-y-3"
+              className="h-72 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 p-4 space-y-3"
             >
-              <div className="h-32 bg-slate-100 dark:bg-slate-800 rounded-xl w-full" />
-              <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-3/4" />
-              <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-1/2" />
-              <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-full" />
+              <div className="h-36 bg-slate-200 dark:bg-slate-700/60 rounded-xl w-full" />
+              <div className="h-4 bg-slate-200 dark:bg-slate-700/60 rounded w-3/4" />
+              <div className="h-3 bg-slate-200 dark:bg-slate-700/60 rounded w-1/2" />
+              <div className="h-3 bg-slate-200 dark:bg-slate-700/60 rounded w-full" />
             </div>
           ))}
         </div>
       ) : error ? (
-        <div className="p-8 rounded-2xl bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-900/50 text-center space-y-3">
+        <div className="p-8 rounded-2xl bg-white dark:bg-[#151f28] border border-rose-200 dark:border-rose-900/60 text-center space-y-3">
           <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">Không thể tải dữ liệu series</h3>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            Không thể tải dữ liệu chuỗi bài học
+          </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">{error}</p>
           <button
             type="button"
             onClick={() => fetchMySeries(true)}
-            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-600 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
           >
             Thử lại ngay
           </button>
         </div>
       ) : filteredSeries.length === 0 ? (
         <div className="p-12 rounded-3xl bg-white dark:bg-[#151f28] border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center mx-auto">
+          <div className="w-16 h-16 rounded-2xl bg-[#5B8267]/15 text-[#5B8267] dark:text-[#88be96] flex items-center justify-center mx-auto">
             <FolderKanban className="w-8 h-8" />
           </div>
           <div className="space-y-1">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-              {searchQuery ? "Không tìm thấy series phù hợp" : "Bạn chưa tạo series nào"}
+              {searchQuery ? "Không tìm thấy chuỗi bài học phù hợp" : "Bạn chưa tạo chuỗi bài học nào"}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
               {searchQuery
-                ? "Hãy thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc."
-                : "Tạo series để liên kết các bài học cùng giáo trình hoặc chủ đề, giúp bạn theo dõi việc học tiếng Nhật có hệ thống hơn."}
+                ? `Không có kết quả nào khớp với "${searchQuery}". Hãy thử từ khóa khác hoặc xóa bộ lọc.`
+                : "Tạo các series bài học để xâu chuỗi các video bài học có cùng nội dung hoặc giáo trình thành lộ trình hoàn chỉnh."}
             </p>
           </div>
-          {!searchQuery && (
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setActiveTab("all");
+              }}
+              className="text-xs font-bold text-[#5B8267] hover:underline"
+            >
+              Xóa tìm kiếm để xem tất cả
+            </button>
+          ) : (
             <button
               type="button"
               onClick={handleOpenCreateModal}
-              className="px-5 py-2.5 rounded-full bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer shadow-md shadow-[#5B8267]/20"
+              className="px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#496a53] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer shadow-md shadow-[#5B8267]/20"
             >
               <Plus className="w-4 h-4" />
               <span>Tạo Series đầu tiên của bạn</span>
             </button>
           )}
         </div>
-      ) : (
+      ) : viewMode === "grid" ? (
+        /* ── Grid View ── */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredSeries.map((series) => {
             const thumbSrc =
@@ -777,17 +837,16 @@ export default function MySeriesPage() {
                 ? series.thumbnailKey
                 : "";
 
+            const isToggling = togglingId === series.id;
+
             return (
-              <div
+              <Link
                 key={series.id}
-                className="group rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800 hover:border-[#5B8267]/40 dark:hover:border-[#5B8267]/60 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col"
+                href={`/my-series/${series.id}`}
+                className="group rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200/90 dark:border-slate-800/80 hover:border-[#5B8267]/50 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col justify-between cursor-pointer"
               >
-                {/* Thumbnail / Header của Series Card */}
-                <Link
-                  href={`/my-series/${series.id}`}
-                  className="relative aspect-video w-full bg-slate-900 overflow-hidden flex items-center justify-center group/thumb cursor-pointer"
-                  title="Nhấn để xem danh sách video trong chuỗi bài này"
-                >
+                {/* Thumbnail / Header */}
+                <div className="relative aspect-video w-full bg-slate-900 overflow-hidden flex items-center justify-center group/thumb">
                   {thumbSrc ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -809,112 +868,227 @@ export default function MySeriesPage() {
                       thumbSrc ? "hidden" : "flex"
                     )}
                   >
-                    <Film className="w-10 h-10 text-[#5B8267] mb-2" />
+                    <FolderKanban className="w-10 h-10 text-[#5B8267] mb-2" />
                     <span className="text-xs font-bold text-white/90 line-clamp-1">
                       {series.japaneseName || series.name || "Chuỗi bài học"}
                     </span>
                     <span className="text-[10px] text-white/50 font-mono mt-0.5">
-                      {series.slug || "series"}
+                      #{series.slug || "series"}
                     </span>
                   </div>
 
-                  {/* Hover Overlay Hint */}
-                  <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity duration-200 flex items-center justify-center backdrop-blur-[2px]">
-                    <div className="px-3 py-1.5 rounded-full bg-white/90 text-slate-900 text-xs font-bold flex items-center gap-1.5 shadow-lg">
+                  {/* Badges on top (Order only, badge hoạt động đã ẩn) */}
+                  {series.displayOrder !== undefined && (
+                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-mono font-bold backdrop-blur-xs">
+                        #{series.displayOrder}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Hover overlay to view videos */}
+                  <div
+                    className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity duration-200 flex items-center justify-center backdrop-blur-[2px]"
+                  >
+                    <div className="px-3.5 py-1.5 rounded-xl bg-white dark:bg-[#151f28] text-slate-900 dark:text-white text-xs font-bold flex items-center gap-1.5 shadow-lg">
                       <Film className="w-3.5 h-3.5 text-[#5B8267]" />
-                      <span>Xem video</span>
+                      <span>Xem danh sách video</span>
                       <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                     </div>
                   </div>
-
-                  {/* Badge trạng thái */}
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
-                    <span
-                      className={cn(
-                        "px-2 py-0.5 rounded-full text-[10px] font-bold shadow-xs",
-                        series.isActive
-                          ? "bg-emerald-500 text-white"
-                          : "bg-slate-700 text-slate-300"
-                      )}
-                    >
-                      {series.isActive ? "Đang hoạt động" : "Tạm ẩn"}
-                    </span>
-                    {series.displayOrder !== undefined && (
-                      <span className="px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-mono font-bold backdrop-blur-xs">
-                        #{series.displayOrder}
-                      </span>
-                    )}
-                  </div>
-                </Link>
+                </div>
 
                 {/* Body Series Card */}
-                <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                  <div className="space-y-1.5">
+                <div className="p-4 flex-1 flex flex-col justify-between space-y-2">
+                  <div className="space-y-1">
                     {series.japaneseName && (
-                      <span className="text-[11px] font-semibold text-[#5B8267] dark:text-[#88be96] block line-clamp-1">
+                      <span className="font-japanese text-xs font-semibold text-[#5B8267] dark:text-[#88be96] block line-clamp-1">
                         {series.japaneseName}
                       </span>
                     )}
-                    <Link href={`/my-series/${series.id}`} className="block group/title">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover/title:text-[#5B8267] dark:group-hover/title:text-[#88be96] transition-colors line-clamp-2 cursor-pointer">
-                        {series.name}
-                      </h3>
-                    </Link>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#5B8267] dark:group-hover:text-[#88be96] transition-colors line-clamp-2">
+                      {series.name}
+                    </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                      {series.description || "Chưa có mô tả chi tiết cho series này."}
+                      {series.description || "Chưa có mô tả chi tiết cho chuỗi bài này."}
                     </p>
                   </div>
-
-                  <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 font-mono">
-                      <span>Slug:</span>
-                      <span className="text-slate-600 dark:text-slate-300 truncate max-w-[180px]">
-                        {series.slug}
-                      </span>
-                    </div>
-
-                    {/* Actions bar */}
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <Link
-                        href={`/my-series/${series.id}`}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d6f57] text-white text-xs font-bold transition-all shadow-xs shadow-[#5B8267]/20 cursor-pointer"
-                        title="Vào xem danh sách video của chuỗi bài này"
-                      >
-                        <Film className="w-3.5 h-3.5" />
-                        <span>Xem video</span>
-                      </Link>
-
-                      <Link
-                        href={`/upload?seriesId=${series.id}`}
-                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#5B8267] dark:hover:text-[#88be96] hover:border-[#5B8267]/40 hover:bg-[#5B8267]/5 dark:hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
-                        title="Tải video mới vào chuỗi bài này"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditModal(series)}
-                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                        title="Chỉnh sửa series"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDeleteModal(series)}
-                        className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                        title="Xóa chuỗi bài học này"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
                 </div>
-              </div>
+              </Link>
             );
           })}
+        </div>
+      ) : (
+        /* ── Table View ── */
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#151f28] overflow-hidden shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">
+                <tr>
+                  <th className="py-3 px-4 w-12 text-center">Thứ tự</th>
+                  <th className="py-3 px-4 w-20">Ảnh bìa</th>
+                  <th className="py-3 px-4">Tên chuỗi bài / Tiếng Nhật</th>
+                  <th className="py-3 px-4">Slug định danh</th>
+                  <th className="py-3 px-4">Trạng thái</th>
+                  <th className="py-3 px-4">Ngày tạo</th>
+                  <th className="py-3 px-4 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
+                {filteredSeries.map((series) => {
+                  const thumbSrc =
+                    series.thumbnailKey &&
+                    (series.thumbnailKey.startsWith("http://") ||
+                      series.thumbnailKey.startsWith("https://") ||
+                      series.thumbnailKey.startsWith("blob:") ||
+                      series.thumbnailKey.startsWith("data:"))
+                      ? series.thumbnailKey
+                      : "";
+
+                  const isToggling = togglingId === series.id;
+
+                  return (
+                    <tr
+                      key={series.id}
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-900/30 transition-colors"
+                    >
+                      {/* Display order */}
+                      <td className="py-3.5 px-4 text-center font-mono font-bold text-slate-500">
+                        #{series.displayOrder ?? 0}
+                      </td>
+
+                      {/* Thumbnail */}
+                      <td className="py-3.5 px-4">
+                        <div className="w-16 h-10 rounded-lg bg-slate-900 overflow-hidden shrink-0 flex items-center justify-center">
+                          {thumbSrc ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumbSrc}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Film className="w-4 h-4 text-[#5B8267]" />
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Names */}
+                      <td className="py-3.5 px-4 max-w-xs">
+                        <Link
+                          href={`/my-series/${series.id}`}
+                          className="font-bold text-slate-900 dark:text-white hover:text-[#5B8267] dark:hover:text-[#88be96] block truncate"
+                        >
+                          {series.name}
+                        </Link>
+                        {series.japaneseName && (
+                          <span className="font-japanese text-[11px] text-[#5B8267] dark:text-[#88be96] block truncate">
+                            {series.japaneseName}
+                          </span>
+                        )}
+                        {series.description && (
+                          <span className="text-[11px] text-slate-400 line-clamp-1">
+                            {series.description}
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Slug */}
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 max-w-[140px] truncate">
+                        {series.slug}
+                      </td>
+
+                      {/* Status */}
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold",
+                            series.isActive
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                              : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                          )}
+                        >
+                          {series.isActive ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              <span>Hoạt động</span>
+                            </>
+                          ) : (
+                            <>
+                              <Clock className="w-3 h-3" />
+                              <span>Tạm ẩn</span>
+                            </>
+                          )}
+                        </span>
+                      </td>
+
+                      {/* Created date */}
+                      <td className="py-3.5 px-4 text-slate-400 text-[11px]">
+                        {series.createdAt
+                          ? new Date(series.createdAt).toLocaleDateString("vi-VN")
+                          : "—"}
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Link
+                            href={`/my-series/${series.id}`}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-[#5B8267] hover:border-[#5B8267] text-slate-500 hover:text-white dark:hover:text-white transition-colors cursor-pointer"
+                            title="Xem video trong chuỗi"
+                          >
+                            <Film className="w-3.5 h-3.5" />
+                          </Link>
+
+                          <Link
+                            href={`/upload?seriesId=${series.id}`}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors cursor-pointer"
+                            title="Tải video mới vào chuỗi bài này"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </Link>
+
+                          <button
+                            type="button"
+                            onClick={(e) => handleQuickToggleActive(series, e)}
+                            disabled={isToggling}
+                            title={series.isActive ? "Bấm để tạm ẩn" : "Bấm để kích hoạt"}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {isToggling ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : series.isActive ? (
+                              <ToggleRight className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <ToggleLeft className="w-3.5 h-3.5 text-slate-400" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditModal(series)}
+                            title="Chỉnh sửa"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDeleteModal(series)}
+                            title="Xóa chuỗi bài"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:border-red-200 text-slate-400 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

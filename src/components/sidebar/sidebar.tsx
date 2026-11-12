@@ -27,8 +27,20 @@ export function Sidebar() {
   } | null>(() => {
     if (typeof window !== "undefined") {
       try {
+        const customAvatar = localStorage.getItem("rakushu_custom_avatar");
         const cached = localStorage.getItem("rakushu_user_profile");
-        if (cached) return JSON.parse(cached);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (customAvatar) parsed.avatarUrl = customAvatar;
+          return parsed;
+        }
+        if (customAvatar) {
+          return {
+            name: "Learner One",
+            level: "N5",
+            avatarUrl: customAvatar,
+          };
+        }
       } catch {}
     }
     return null;
@@ -36,31 +48,75 @@ export function Sidebar() {
 
   useEffect(() => {
     let isMounted = true;
-    profileApi
-      .getProfile<LearnerProfileResponse>()
-      .then((res) => {
-        if (!isMounted || !res) return;
-        const data = {
-          name: res.fullName || "Learner One",
-          level: (res.profile?.level?.code as string) || "N5",
-          email: res.email || "",
-          avatarUrl: (res.profile?.avatar as string) || "",
-        };
-        setUserProfile(data);
-        try {
-          localStorage.setItem("rakushu_user_profile", JSON.stringify(data));
-        } catch {}
-      })
-      .catch(() => {
-        if (!userProfile) {
-          setUserProfile({
-            name: "Learner One",
-            level: "N5",
-          });
+
+    const fetchProfile = () => {
+      profileApi
+        .getProfile<LearnerProfileResponse>()
+        .then((res) => {
+          if (!isMounted || !res) return;
+          const customAvatar =
+            typeof window !== "undefined" ? localStorage.getItem("rakushu_custom_avatar") : null;
+          const data = {
+            name: res.fullName || "Learner One",
+            level: (res.profile?.level?.code as string) || "N5",
+            email: res.email || "",
+            avatarUrl: customAvatar || (res.profile?.avatar as string) || "",
+          };
+          setUserProfile(data);
+          try {
+            localStorage.setItem("rakushu_user_profile", JSON.stringify(data));
+          } catch {}
+        })
+        .catch(() => {
+          if (!userProfile) {
+            setUserProfile({
+              name: "Learner One",
+              level: "N5",
+            });
+          }
+        });
+    };
+
+    fetchProfile();
+
+    // Lắng nghe sự kiện cập nhật profile từ trang Profile hoặc các component khác
+    const handleProfileUpdated = (e?: Event) => {
+      const customEvent = e as CustomEvent<{ avatarUrl?: string; name?: string }>;
+      if (customEvent?.detail?.avatarUrl) {
+        setUserProfile((prev) => ({
+          name: customEvent.detail.name || prev?.name || "Learner One",
+          level: prev?.level || "N5",
+          email: prev?.email,
+          avatarUrl: customEvent.detail.avatarUrl,
+        }));
+        return;
+      }
+
+      if (typeof window !== "undefined") {
+        const customAvatar = localStorage.getItem("rakushu_custom_avatar");
+        if (customAvatar) {
+          setUserProfile((prev) => ({
+            name: prev?.name || "Learner One",
+            level: prev?.level || "N5",
+            avatarUrl: customAvatar,
+          }));
         }
-      });
+      }
+
+      fetchProfile();
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("rakushu_profile_updated", handleProfileUpdated);
+      window.addEventListener("storage", handleProfileUpdated);
+    }
+
     return () => {
       isMounted = false;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("rakushu_profile_updated", handleProfileUpdated);
+        window.removeEventListener("storage", handleProfileUpdated);
+      }
     };
   }, []);
 

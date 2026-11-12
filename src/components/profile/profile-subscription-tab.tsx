@@ -197,10 +197,52 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     }
   };
 
+  // Xác định trạng thái thực tế của gói đăng ký dựa trên trạng thái gói & thời hạn endAt
+  const getSubscriptionDisplayStatus = (
+    subStatus?: string,
+    paymentStatus?: string,
+    endAt?: string
+  ): "active" | "completed" | "expired" | "canceled" | "pending" => {
+    const sStatus = (subStatus || "").toLowerCase();
+    const pStatus = (paymentStatus || "").toLowerCase();
+
+    // 1. Nếu gói đã bị hủy (Cancelled / Canceled)
+    if (
+      sStatus === "canceled" ||
+      sStatus === "cancelled" ||
+      pStatus.includes("cancel") ||
+      pStatus.includes("fail") ||
+      pStatus.includes("error")
+    ) {
+      return "canceled";
+    }
+
+    // 2. Kiểm tra thời hạn kết thúc chu kỳ nếu có
+    const now = Date.now();
+    const isPastEnd = endAt ? new Date(endAt).getTime() < now : false;
+
+    // 3. Nếu gói đã hết hạn
+    if (sStatus === "expired" || isPastEnd) {
+      return "expired";
+    }
+
+    // 4. Nếu gói đang hoạt động
+    if (sStatus === "active") {
+      return "active";
+    }
+
+    // 5. Nếu gói hoàn thành
+    if (sStatus === "completed" || sStatus === "complete") {
+      return "completed";
+    }
+
+    return (subStatus as any) || "pending";
+  };
+
   // Render badge trạng thái gói thuê bao
-  const renderStatusBadge = (status?: string) => {
-    const s = (status || "").toLowerCase();
-    if (s === "active") {
+  const renderStatusBadge = (status?: string, paymentStatus?: string, endAt?: string) => {
+    const effective = getSubscriptionDisplayStatus(status, paymentStatus, endAt);
+    if (effective === "active") {
       return (
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800">
           <span className="w-1.5 h-1.5 rounded-full bg-[#5B8267] shrink-0" />
@@ -208,23 +250,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         </span>
       );
     }
-    if (s === "canceled" || s === "cancelled") {
-      return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-900/40">
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-          <span>Đã hủy</span>
-        </span>
-      );
-    }
-    if (s === "expired") {
-      return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-neutral-700">
-          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
-          <span>Hết hạn</span>
-        </span>
-      );
-    }
-    if (s === "completed") {
+    if (effective === "completed") {
       return (
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200/60 dark:border-blue-900/40">
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
@@ -232,8 +258,24 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         </span>
       );
     }
+    if (effective === "expired") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+          <span>Hết hạn</span>
+        </span>
+      );
+    }
+    if (effective === "canceled") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-900/40">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+          <span>Đã hủy</span>
+        </span>
+      );
+    }
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-neutral-700">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
         <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
         <span>{status || "Chưa rõ"}</span>
       </span>
@@ -243,7 +285,12 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
   // Render badge trạng thái thanh toán
   const renderPaymentStatusBadge = (status?: string) => {
     const s = (status || "").toLowerCase();
-    if (s === "completed" || s === "success" || s === "paid") {
+    if (
+      s.includes("complet") ||
+      s.includes("success") ||
+      s === "paid" ||
+      s === "active"
+    ) {
       return (
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -251,7 +298,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         </span>
       );
     }
-    if (s === "pending" || s === "processing") {
+    if (s === "pending" || s === "processing" || s === "inprocess") {
       return (
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
           <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -274,15 +321,28 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
     );
   };
 
+  // Thống kê số lượng gói theo trạng thái hiển thị
+  const subStats = useMemo(() => {
+    let active = 0;
+    let canceled = 0;
+    let expired = 0;
+    subscriptions.forEach((sub) => {
+      const effective = getSubscriptionDisplayStatus(sub.status, sub.payment?.status, sub.endAt);
+      if (effective === "active") active++;
+      else if (effective === "canceled") canceled++;
+      else expired++;
+    });
+    return { active, canceled, expired };
+  }, [subscriptions]);
+
   // Lọc danh sách gói theo subFilter
   const filteredSubscriptions = useMemo(() => {
     return subscriptions.filter((sub) => {
       if (subFilter === "all") return true;
-      const s = (sub.status || "").toLowerCase();
-      if (subFilter === "active") return s === "active";
-      if (subFilter === "canceled") return s === "canceled" || s === "cancelled";
-      if (subFilter === "expired") return s === "expired";
-      if (subFilter === "completed") return s === "completed";
+      const effective = getSubscriptionDisplayStatus(sub.status, sub.payment?.status, sub.endAt);
+      if (subFilter === "active") return effective === "active";
+      if (subFilter === "canceled") return effective === "canceled";
+      if (subFilter === "expired") return effective === "expired" || effective === "completed";
       return true;
     });
   }, [subscriptions, subFilter]);
@@ -541,7 +601,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
       {/* 1. Header Title & Nút Đăng ký gói mới */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-neutral-100 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-black text-[#2D3436] dark:text-white tracking-tight">
             AI &amp; Gói đăng ký
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
@@ -563,7 +623,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             )}
             <Link
               href="/subscription"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 bg-white dark:bg-neutral-800 text-xs font-semibold text-[#2D3436] dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-all shadow-2xs group"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 bg-white dark:bg-slate-800 text-xs font-semibold text-[#2D3436] dark:text-slate-200 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-all shadow-2xs group"
             >
               <span>Đăng ký gói mới</span>
               <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#5B8267] group-hover:translate-x-0.5 transition-transform" />
@@ -575,28 +635,28 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
       {isLoading ? (
         /* Loading Skeleton */
         <div className="space-y-6 animate-pulse">
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs">
             <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
               <div className="space-y-2">
-                <div className="h-3.5 w-20 bg-slate-200 dark:bg-neutral-800 rounded" />
-                <div className="h-7 w-36 bg-slate-200 dark:bg-neutral-800 rounded-lg" />
+                <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-800 rounded" />
+                <div className="h-7 w-36 bg-slate-200 dark:bg-slate-800 rounded-lg" />
               </div>
               <div className="space-y-2 md:text-center">
-                <div className="h-3.5 w-24 bg-slate-200 dark:bg-neutral-800 rounded md:mx-auto" />
-                <div className="h-7 w-28 bg-slate-200 dark:bg-neutral-800 rounded-lg md:mx-auto" />
+                <div className="h-3.5 w-24 bg-slate-200 dark:bg-slate-800 rounded md:mx-auto" />
+                <div className="h-7 w-28 bg-slate-200 dark:bg-slate-800 rounded-lg md:mx-auto" />
               </div>
               <div className="space-y-2 md:text-right">
-                <div className="h-3.5 w-24 bg-slate-200 dark:bg-neutral-800 rounded md:ml-auto" />
-                <div className="h-7 w-28 bg-slate-200 dark:bg-neutral-800 rounded-lg md:ml-auto" />
+                <div className="h-3.5 w-24 bg-slate-200 dark:bg-slate-800 rounded md:ml-auto" />
+                <div className="h-7 w-28 bg-slate-200 dark:bg-slate-800 rounded-lg md:ml-auto" />
               </div>
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs space-y-4">
-            <div className="h-5 w-32 bg-slate-200 dark:bg-neutral-800 rounded" />
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-4">
+            <div className="h-5 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
             <div className="space-y-3">
               {[1, 2, 3].map((k) => (
-                <div key={k} className="h-10 w-full bg-slate-100 dark:bg-neutral-800/60 rounded-xl" />
+                <div key={k} className="h-10 w-full bg-slate-100 dark:bg-slate-800/60 rounded-xl" />
               ))}
             </div>
           </div>
@@ -606,7 +666,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
           {activeSubscription ? (
             <>
               {/* 2. CARD 1: Gói hiện tại - Gộp chung 1 dòng: Gói (trái) - Giá (giữa) - Hạn sử dụng (phải) */}
-              <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs">
                 <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6">
                   {/* Cột 1 (Trái): Tên gói + Trạng thái */}
                   <div>
@@ -627,7 +687,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                       "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full border",
                       activeSubscription.status === "Active"
                         ? "bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800"
-                        : "bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-neutral-700"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
                     )}
                   >
                     <span
@@ -673,7 +733,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
           </div>
 
           {/* 3. CARD 2: Hạn mức AI & Tính năng */}
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-white">
@@ -722,7 +782,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                           "px-3.5 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5",
                           isSelected
                             ? "bg-[#5B8267] text-white shadow-xs font-semibold"
-                            : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-neutral-700 font-medium"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-medium"
                         )}
                       >
                         <span
@@ -744,7 +804,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                                 ? "bg-white/20 text-white"
                                 : group.isToday
                                   ? "bg-emerald-100 text-[#5B8267] dark:bg-emerald-950/80 dark:text-emerald-300"
-                                  : "bg-slate-200 text-slate-600 dark:bg-neutral-700 dark:text-slate-300"
+                                  : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
                             )}
                           >
                             {group.relativeLabel}
@@ -764,7 +824,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                           "px-3.5 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 font-medium",
                           selectedOlderGroup
                             ? "bg-[#5B8267] text-white shadow-xs font-semibold"
-                            : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-neutral-700"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                         )}
                       >
                         <Calendar
@@ -793,8 +853,8 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                             className="fixed inset-0 z-40"
                             onClick={() => setIsOlderDaysDropdownOpen(false)}
                           />
-                          <div className="absolute left-0 mt-1.5 w-60 max-h-64 overflow-y-auto bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-xl shadow-xl z-50 p-1.5 space-y-1">
-                            <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-neutral-500 border-b border-slate-100 dark:border-neutral-800 flex items-center justify-between">
+                          <div className="absolute left-0 mt-1.5 w-60 max-h-64 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 p-1.5 space-y-1">
+                            <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                               <span>Lịch sử các ngày trước</span>
                               <span>{olderDays.length} ngày</span>
                             </div>
@@ -813,7 +873,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                                       "w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors flex items-center justify-between cursor-pointer",
                                       isSelected
                                         ? "bg-[#5B8267]/10 text-[#5B8267] dark:bg-[#5B8267]/25 dark:text-emerald-300 font-semibold"
-                                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-neutral-800"
+                                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                                     )}
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
@@ -822,7 +882,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                                           "w-1.5 h-1.5 rounded-full shrink-0",
                                           isSelected
                                             ? "bg-[#5B8267]"
-                                            : "bg-slate-300 dark:bg-neutral-600"
+                                            : "bg-slate-300 dark:bg-slate-600"
                                         )}
                                       />
                                       <span className="truncate">
@@ -847,15 +907,15 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
             {/* 2. Hiển thị bảng hạn mức theo ngày */}
             {dayGroups.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-neutral-800 rounded-xl">
+              <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
                 Chưa ghi nhận hạn mức sử dụng nào cho gói này.
               </div>
             ) : selectedDayKey === "all" ? (
               /* Hiển thị tất cả các ngày, mỗi ngày là một khối riêng */
-              <div className="space-y-6 divide-y divide-slate-100 dark:divide-neutral-800">
+              <div className="space-y-6 divide-y divide-slate-100 dark:divide-slate-800">
                 {dayGroups.map((group, gIdx) => (
                   <div key={group.dateKey} className={cn("space-y-3", gIdx > 0 && "pt-6")}>
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-neutral-800/60 border border-slate-100 dark:border-neutral-800 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs">
                       <div className="flex items-center gap-2">
                         <Calendar className="w-4 h-4 text-[#5B8267]" />
                         <span className="font-bold text-[#2D3436] dark:text-white">
@@ -867,7 +927,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                             <span>Hôm nay (Đang áp dụng)</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-neutral-700 text-slate-600 dark:text-slate-300">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                             <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                             <span>Đã kết thúc chu kỳ ngày</span>
                           </span>
@@ -885,14 +945,14 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
                     <div className="overflow-x-auto">
                       <div className="min-w-[620px]">
-                        <div className="grid grid-cols-12 gap-4 pb-3 border-b border-slate-100 dark:border-neutral-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                        <div className="grid grid-cols-12 gap-4 pb-3 border-b border-slate-100 dark:border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                           <div className="col-span-5 sm:col-span-4">Tính năng</div>
                           <div className="col-span-3 text-right">Đã dùng / Hạn mức</div>
                           <div className="col-span-2 sm:col-span-3">Mức sử dụng</div>
                           <div className="col-span-2 text-right">Còn lại</div>
                         </div>
 
-                        <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                           {group.items.map((item, idx) => {
                             const featName = item.feature?.name || item.feature?.code || "Tính năng";
                             const color = getFeatureColor(featName, idx);
@@ -909,7 +969,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                               >
                                 <div className="col-span-5 sm:col-span-4 flex items-center gap-2.5">
                                   {renderFeatureIcon(featName, color)}
-                                  <span className="font-bold text-[#2D3436] dark:text-neutral-100">
+                                  <span className="font-bold text-[#2D3436] dark:text-slate-100">
                                     {featName}
                                   </span>
                                 </div>
@@ -920,7 +980,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                                   / {maxVal > 0 ? maxVal : "Không giới hạn"}
                                 </div>
                                 <div className="col-span-2 sm:col-span-3 flex items-center">
-                                  <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
+                                  <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                                     <div
                                       className="h-full rounded-full transition-all duration-700"
                                       style={{
@@ -945,7 +1005,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             ) : currentDayGroup ? (
               /* Hiển thị một ngày được chọn cụ thể (Mặc định là Hôm nay) */
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/90 dark:bg-neutral-800/60 border border-slate-100 dark:border-neutral-800 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <Calendar className="w-4 h-4 text-[#5B8267]" />
                     <span className="font-bold text-[#2D3436] dark:text-white text-sm">
@@ -957,7 +1017,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                         <span>Hôm nay (Đang áp dụng)</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-neutral-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-neutral-600">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
                         <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                         <span>Đã kết thúc chu kỳ ngày</span>
                       </span>
@@ -975,14 +1035,14 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
                 <div className="overflow-x-auto">
                   <div className="min-w-[620px]">
-                    <div className="grid grid-cols-12 gap-4 pb-3 border-b border-slate-100 dark:border-neutral-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                    <div className="grid grid-cols-12 gap-4 pb-3 border-b border-slate-100 dark:border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                       <div className="col-span-5 sm:col-span-4">Tính năng</div>
                       <div className="col-span-3 text-right">Đã dùng / Hạn mức</div>
                       <div className="col-span-2 sm:col-span-3">Mức sử dụng</div>
                       <div className="col-span-2 text-right">Còn lại</div>
                     </div>
 
-                    <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {currentDayGroup.items.map((item, idx) => {
                         const featName = item.feature?.name || item.feature?.code || "Tính năng";
                         const color = getFeatureColor(featName, idx);
@@ -999,7 +1059,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                           >
                             <div className="col-span-5 sm:col-span-4 flex items-center gap-2.5">
                               {renderFeatureIcon(featName, color)}
-                              <span className="font-bold text-[#2D3436] dark:text-neutral-100">
+                              <span className="font-bold text-[#2D3436] dark:text-slate-100">
                                 {featName}
                               </span>
                             </div>
@@ -1012,7 +1072,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                             </div>
 
                             <div className="col-span-2 sm:col-span-3 flex items-center">
-                              <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-neutral-800 overflow-hidden">
+                              <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                                 <div
                                   className="h-full rounded-full transition-all duration-700"
                                   style={{
@@ -1036,7 +1096,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             ) : null}
 
             {/* Footer info note */}
-            <div className="pt-4 border-t border-slate-100 dark:border-neutral-800 text-xs text-slate-400 leading-relaxed space-y-0.5">
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-400 leading-relaxed space-y-0.5">
               <p>Hạn mức tính năng được đồng bộ tự động theo thời gian thực.</p>
               <p>Khi hết hạn mức, bạn vẫn có thể xem video và tra cứu từ điển bình thường.</p>
             </div>
@@ -1044,7 +1104,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             </>
           ) : (
             /* Thông báo khi không có gói nào đang active (đã hủy) */
-            <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-white">
                   Hiện tại bạn không có gói học tập nào đang hoạt động
@@ -1064,16 +1124,16 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
           )}
 
           {/* 4. CARD 3: DANH SÁCH CÁC GÓI ĐÃ MUA & THÔNG TIN PAYMENT */}
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs space-y-5">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs space-y-5">
             {/* Card 3 Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-neutral-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <div className="flex items-center gap-2">
                   <Package className="w-5 h-5 text-[#5B8267]" />
                   <h3 className="text-base sm:text-lg font-bold text-[#2D3436] dark:text-white">
                     Các gói đăng ký đã mua
                   </h3>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                     {subscriptions.length} gói
                   </span>
                 </div>
@@ -1090,15 +1150,15 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                   { id: "all", label: `Tất cả (${subscriptions.length})` },
                   {
                     id: "active",
-                    label: `Đang hoạt động (${subscriptions.filter((s) => s.status?.toLowerCase() === "active").length})`,
+                    label: `Đang hoạt động (${subStats.active})`,
                   },
                   {
                     id: "canceled",
-                    label: `Đã hủy (${subscriptions.filter((s) => s.status?.toLowerCase() === "canceled" || s.status?.toLowerCase() === "cancelled").length})`,
+                    label: `Đã hủy (${subStats.canceled})`,
                   },
                   {
                     id: "expired",
-                    label: `Hết hạn (${subscriptions.filter((s) => s.status?.toLowerCase() === "expired").length})`,
+                    label: `Hết hạn (${subStats.expired})`,
                   },
                 ].map((tab) => (
                   <button
@@ -1109,7 +1169,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                       "px-3 py-1.5 rounded-xl font-medium whitespace-nowrap transition-all cursor-pointer",
                       subFilter === tab.id
                         ? "bg-[#5B8267] text-white shadow-xs font-semibold"
-                        : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-neutral-700"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
                     )}
                   >
                     {tab.label}
@@ -1121,7 +1181,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
             {/* Danh sách các gói đăng ký */}
             <div className="space-y-3.5">
               {filteredSubscriptions.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-neutral-800 rounded-xl">
+                <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
                   Không tìm thấy gói đăng ký nào phù hợp với bộ lọc đã chọn.
                 </div>
               ) : (
@@ -1135,7 +1195,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                     <Link
                       key={sub.id || index}
                       href={detailUrl}
-                      className="group block rounded-2xl border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-[#1A201D] hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-md transition-all overflow-hidden cursor-pointer"
+                      className="group block rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-800/60 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-md transition-all overflow-hidden cursor-pointer"
                     >
                       <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                         {/* Cột 1: Thông tin gói & trạng thái */}
@@ -1149,7 +1209,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                                 </span>
                               )}
                             </h4>
-                            {renderStatusBadge(sub.status)}
+                            {renderStatusBadge(sub.status, sub.payment?.status, sub.endAt)}
                           </div>
 
                           <div className="text-xs text-slate-400 dark:text-slate-500 flex flex-wrap items-center gap-2">
@@ -1172,7 +1232,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
 
                         {/* Cột 2: Tóm tắt thanh toán nhanh */}
                         <div className="flex items-center gap-4 text-xs">
-                          <div className="bg-slate-50 dark:bg-neutral-800/60 px-3.5 py-2 rounded-xl border border-slate-100 dark:border-neutral-800 space-y-0.5 min-w-[130px]">
+                          <div className="bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2 rounded-xl border border-slate-100 dark:border-slate-700/60 space-y-0.5 min-w-[130px]">
                             <span className="text-[11px] text-slate-400 block">
                               Số tiền thanh toán
                             </span>
@@ -1190,7 +1250,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                         </div>
 
                         {/* Cột 3: Mũi tên điều hướng trực tiếp */}
-                        <div className="hidden sm:flex items-center self-center shrink-0 pl-2 text-slate-300 dark:text-neutral-600 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                        <div className="hidden sm:flex items-center self-center shrink-0 pl-2 text-slate-300 dark:text-slate-600 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
                           <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                         </div>
                       </div>
@@ -1203,7 +1263,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
         </>
       ) : (
         /* Empty State: Chưa có gói đăng ký */
-        <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-8 text-center space-y-4 shadow-xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-8 text-center space-y-4 shadow-xs">
           <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 mx-auto flex items-center justify-center border border-emerald-200/60 dark:border-emerald-800">
             <Sparkles className="w-7 h-7" />
           </div>
@@ -1234,8 +1294,8 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
       {/* 7. MODAL: XÁC NHẬN HỦY GÓI (PATCH /api/subscriptions/{id}/status) */}
       {showCancelModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1E2421] border border-slate-200 dark:border-neutral-800 p-6 sm:p-7 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-neutral-800 pb-3">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
                 <h3 className="text-base font-bold text-[#2D3436] dark:text-white">
@@ -1246,7 +1306,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                 type="button"
                 onClick={() => setShowCancelModal(false)}
                 disabled={isCancelling}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1266,7 +1326,7 @@ export const ProfileSubscriptionTab: React.FC<ProfileSubscriptionTabProps> = ({
                 type="button"
                 onClick={() => setShowCancelModal(false)}
                 disabled={isCancelling}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Giữ lại gói
               </button>

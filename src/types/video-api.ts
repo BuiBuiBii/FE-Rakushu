@@ -50,6 +50,7 @@ export interface LearnerVideoItem {
   title: string;
   description: string;
   duration?: string;
+  thumbnail?: string;
   contentCategory?: VideoContentCategory | null;
   series?: VideoSeries | null;
   sortOrder?: number;
