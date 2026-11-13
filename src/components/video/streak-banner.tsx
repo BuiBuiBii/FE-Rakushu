@@ -427,7 +427,6 @@ export function StreakBanner({ data, isLoading }: StreakBannerProps) {
             <div className="h-6.5 w-24 sm:w-28 bg-slate-100 dark:bg-slate-800/60 rounded-xl" />
             <div className="h-6.5 w-8 bg-slate-100 dark:bg-slate-800/60 rounded-xl" />
           </div>
-          <div className="h-4 w-28 bg-slate-100 dark:bg-slate-800/60 rounded hidden sm:block ml-auto" />
         </div>
       ) : dayGroups.length > 0 ? (
         <div className="flex items-center justify-between gap-2 text-xs relative w-full">
@@ -569,15 +568,6 @@ export function StreakBanner({ data, isLoading }: StreakBannerProps) {
               </div>
             )}
           </div>
-
-          {currentDayGroup && (
-            <div className="flex items-center gap-1 text-[11px] text-slate-400 shrink-0 font-medium ml-auto whitespace-nowrap">
-              <span>Đã dùng trong ngày:</span>
-              <strong className="text-slate-700 dark:text-slate-200 font-bold">
-                {currentDayGroup.totalUsed} lượt
-              </strong>
-            </div>
-          )}
         </div>
       ) : null}
 
