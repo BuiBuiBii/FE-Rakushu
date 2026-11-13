@@ -1,0 +1,79 @@
+import { axiosClient } from "./axios-client";
+import {
+  AttemptListDto,
+  AttemptViewDto,
+  GetShadowingAttemptParams,
+  CreateAttemptDetailRequestDto,
+} from "@/types/shadowing-attempt";
+
+
+export const shadowingAttemptApi = {
+  /**
+   * GET /api/shadowing-sessions/{sessionId}/attempts
+   * Learner (member, own attempts), Curator (all)
+   * Lists attempts of a session with session progress and material role summary.
+   */
+  getShadowingAttempts: async (
+    sessionId: string
+  ): Promise<AttemptListDto> => {
+    const response = await axiosClient.get<AttemptListDto>(
+      `/api/shadowing-sessions/${sessionId}/attempts`
+    );
+    return response.data;
+  },
+
+  /**
+   * GET /api/shadowing-sessions/{sessionId}/attempts/{attemptId}
+   * Learner (owner), Curator
+   * Gets an attempt with paged details (filter isSkipped) and the role lines missing because the attempt was cancelled.
+   */
+  getShadowingAttempt: async (
+    sessionId: string,
+    attemptId: string,
+    params?: GetShadowingAttemptParams
+  ): Promise<AttemptViewDto> => {
+    const response = await axiosClient.get<AttemptViewDto>(
+      `/api/shadowing-sessions/${sessionId}/attempts/${attemptId}`,
+      { params }
+    );
+    return response.data;
+  },
+
+  /**
+   * POST /api/shadowing-sessions/{sessionId}/attempts/{attemptId}/details
+   * Learner (member)
+   * Creates the detail of a role line, or skips it when isSkipped = true.
+   * Returns: newly created detailId (uuid string)
+   */
+  createShadowingAttemptDetail: async (
+    sessionId: string,
+    attemptId: string,
+    data: CreateAttemptDetailRequestDto
+  ): Promise<string> => {
+    const response = await axiosClient.post<string>(
+      `/api/shadowing-sessions/${sessionId}/attempts/${attemptId}/details`,
+      data
+    );
+    return response.data;
+  },
+
+  /**
+   * PATCH /api/shadowing-sessions/{sessionId}/attempts/{attemptId}/cancel
+   * Learner (member)
+   * Cancels an attempt. The owner can cancel their own attempt;
+   * the session host can cancel a member's attempt only when skipped details reach at least half of that member's role lines.
+   */
+  cancelShadowingAttempt: async (
+    sessionId: string,
+    attemptId: string
+  ): Promise<void> => {
+    const response = await axiosClient.patch(
+      `/api/shadowing-sessions/${sessionId}/attempts/${attemptId}/cancel`
+    );
+    return response.data;
+  },
+};
+
+
+
+

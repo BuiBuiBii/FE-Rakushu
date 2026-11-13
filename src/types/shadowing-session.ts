@@ -51,18 +51,18 @@ export interface SessionMemberDto {
 export interface ShadowingSessionDto {
   id: string;
   title?: string | null;
-  visibility?: ShadowingSessionVisibility;
-  status?: ShadowingSessionStatus;
-  scheduledStartAt?: string;
+  visibility: ShadowingSessionVisibility;
+  status: ShadowingSessionStatus;
+  scheduledStartAt: string;
   startedAt?: string | null;
   endedAt?: string | null;
-  host?: SessionUserDto | null;
-  material?: SessionMaterialDto | null;
+  host: SessionUserDto;
+  material: SessionMaterialDto;
   members?: SessionMemberDto[] | null;
-  maxMemberNumbers?: number;
-  currentMemberNumbers?: number;
-  [key: string]: any;
+  maxMemberNumbers: number;
+  currentMemberNumbers: number;
 }
+
 
 export interface ShadowingSessionDtoPaginatedList {
   items?: ShadowingSessionDto[] | null;
@@ -92,17 +92,44 @@ export interface GetShadowingSessionMaterialParams {
 export type ShadowingAttemptStatus = "Pending" | "Completed" | "Skipped" | "AttemptCancelled" | string;
 
 export interface AttemptDetailDto {
+  id: string;
+  attemptId: string;
+  roleLineId: string;
   audioKey?: string | null;
   audioUrl?: string | null;
-  score?: number | null;
-  [key: string]: any;
+  durationMs?: number | null;
+  isSkipped: boolean;
+  submittedAt?: string | null;
 }
 
-export interface SessionOverviewDto {
-  totalLines?: number;
-  completedLines?: number;
-  [key: string]: any;
+
+export interface SessionProgressSummaryDto {
+  totalLines: number;
+  doneLines: number;
+  progress: number;
 }
+
+
+export interface MaterialRoleSummaryDto {
+  roleId: string;
+  speakerId: string;
+  sortOrder: number;
+  totalLines: number;
+}
+
+
+export interface MaterialSummaryDto {
+  materialId: string;
+  roleCount: number;
+  roles?: MaterialRoleSummaryDto[] | null;
+}
+
+
+export interface SessionOverviewDto {
+  progress?: SessionProgressSummaryDto | null;
+  material?: MaterialSummaryDto | null;
+}
+
 
 export interface SessionProgressLineDto {
   roleLineId: string;
