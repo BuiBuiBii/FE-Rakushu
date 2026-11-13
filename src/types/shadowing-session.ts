@@ -2,31 +2,51 @@ export type ShadowingSessionVisibility = "Public" | "Private" | string;
 export type ShadowingSessionStatus = "Scheduled" | "InProgress" | "Completed" | "Cancelled" | string;
 
 export interface SessionUserDto {
-  id?: string;
-  name?: string | null;
+  id: string;
   fullName?: string | null;
   email?: string | null;
-  avatarUrl?: string | null;
-  [key: string]: any;
 }
+
+
+export type ShadowingMaterialStatus = "Processing" | "Ready" | "Failed" | string;
+
+export interface SessionVideoDto {
+  id: string;
+  title?: string | null;
+  slug?: string | null;
+  description?: string | null;
+  duration: string;
+}
+
 
 export interface SessionMaterialDto {
-  id?: string;
+  id: string;
   name?: string | null;
-  videoId?: string;
-  videoTitle?: string | null;
-  [key: string]: any;
+  status: ShadowingMaterialStatus;
+  version: number;
+  video?: SessionVideoDto | null;
 }
 
-export interface SessionMemberDto {
-  id?: string;
-  userId?: string;
-  user?: SessionUserDto | null;
-  roleId?: string;
-  roleName?: string | null;
-  joinedAt?: string;
-  [key: string]: any;
+
+export type SessionMemberJoinType = "Host" | "Invitation" | "PublicJoin" | string;
+
+export interface SessionRoleDto {
+  id: string;
+  speakerName?: string | null;
+  avatarKey?: string | null;
+  avatarUrl?: string | null;
 }
+
+
+export interface SessionMemberDto {
+  id: string;
+  user: SessionUserDto;
+  joinType: SessionMemberJoinType;
+  shadowingRoleId?: string | null;
+  joinedAt: string;
+  role?: SessionRoleDto | null;
+}
+
 
 export interface ShadowingSessionDto {
   id: string;

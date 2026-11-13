@@ -24,5 +24,7 @@ export * from "./transcript-speaker.api";
 export * from "./shadowing.api";
 export * from "./shadowing-session.api";
 export * from "./shadowing-invitation.api";
+export * from "./shadowing-member.api";
+
 
 
