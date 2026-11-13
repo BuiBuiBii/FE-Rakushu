@@ -471,23 +471,8 @@ export async function POST(req: NextRequest) {
       };
       items.push(itemObj);
 
-      // Trích xuất từ vựng quan trọng làm Learning Unit
-      if (
-        !isPunctuation &&
-        (kToken.pos === "名詞" || kToken.pos === "動詞" || kToken.pos === "形容詞") &&
-        surface.length >= 1 &&
-        kToken.pos_detail_1 !== "非自立"
-      ) {
-        suggestedLearningUnits.push({
-          id: `lu-${Date.now()}-${idx}`,
-          tokenSurface: surface,
-          reading,
-          meaningVi: `(Nghĩa của từ: ${surface})`,
-          jlptLevel: "N5",
-          pos: pos.name,
-          isApproved: true,
-        });
-      }
+      // Không tự động tạo mock learning unit giả lập trong tokenize API
+      // Learning Unit chỉ được tạo thông qua API tri thức chính thức từ hệ thống
     });
 
     // Gom cụm Bunsetsu đơn giản dựa trên trợ từ / dấu câu

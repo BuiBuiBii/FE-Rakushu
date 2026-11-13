@@ -294,18 +294,8 @@ function fallbackClientSideTokenize(
       posCode,
     });
 
-    if (isKanji && word.length >= 1) {
-      suggestedLearningUnits.push({
-        id: `fallback-lu-${idx}`,
-        tokenSurface: word,
-        reading: word,
-        meaningVi: `(Từ vựng: ${word})`,
-        jlptLevel: "N5",
-        pos: "Danh từ",
-        isApproved: true,
-      });
-    }
-
+    // Không tự động tạo mock learning unit giả lập khi tokenize phía client
+    // Learning Unit chỉ được tạo thông qua API tri thức chính thức từ hệ thống
     charIdx += word.length;
   });
 
