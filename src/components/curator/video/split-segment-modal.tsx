@@ -657,12 +657,6 @@ export function SplitSegmentModal({
     setErrorMessage(null);
   };
 
-  // Gán nhanh toàn bộ câu vào phân đoạn đang kích hoạt
-  const handleAssignAllToActive = () => {
-    setAssignedSegmentOfToken(new Array(tokenBreakpoints.length).fill(activeSegmentIndex));
-    setErrorMessage(null);
-  };
-
   // Tự động phân bổ đều theo số phân đoạn hiện tại (Tiện ích cho curator)
   const handleAutoSuggest = () => {
     const totalTokens = tokenBreakpoints.length;
@@ -977,15 +971,6 @@ export function SplitSegmentModal({
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
-                  onClick={handleAssignAllToActive}
-                  title="Gán tất cả các từ trong câu vào phân đoạn đang chọn"
-                  className="px-2 py-1 rounded-lg text-[10.5px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors flex items-center gap-1"
-                >
-                  <CheckCircle2 className="w-3 h-3 text-[#5B8267]" />
-                  <span>Gán hết vào {segments[activeSegmentIndex]?.name}</span>
-                </button>
-                <button
-                  type="button"
                   onClick={handleAutoSuggest}
                   title="Tự động phân bổ đều từ vào các phân đoạn hiện có"
                   className="px-2 py-1 rounded-lg text-[10.5px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors flex items-center gap-1"
@@ -1064,18 +1049,6 @@ export function SplitSegmentModal({
                   (Đang chọn: <strong className="text-slate-700 dark:text-white">{segments[activeSegmentIndex]?.name}</strong> • Ấn hoặc kéo chuột qua các từ để gán)
                 </span>
               </label>
-
-              {unassignedCount === 0 ? (
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                  <CheckCircle2 className="w-3 h-3" />
-                  Đã gán hết {tokenBreakpoints.length} từ
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/30">
-                  <AlertTriangle className="w-3 h-3" />
-                  Còn {unassignedCount} từ chưa gán
-                </span>
-              )}
             </div>
 
             {/* Tokenized Flow */}
