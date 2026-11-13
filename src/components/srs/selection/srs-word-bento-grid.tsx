@@ -12,6 +12,7 @@ import {
   Clock,
   CheckCircle2,
   Play,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   TrendingUp,
@@ -42,7 +43,8 @@ interface SrsWordBentoGridProps {
   onToggleCycleSort: () => void;
 }
 
-const CARDS_PER_PAGE = 8; // Lưới 4 cột x 2 hàng = 8 thẻ nhỏ gọn, vừa khít khung màn hình không phải cuộn
+const DEFAULT_CARDS_PER_PAGE = 8; // Mặc định 4 cột x 2 hàng = 8 thẻ nhỏ gọn, vừa khít khung màn hình
+const PAGE_SIZE_OPTIONS = [8, 16, 32, 50] as const;
 
 function formatHistoryDate(dateStr?: string): string {
   if (!dateStr) return "Gần đây";
@@ -320,8 +322,9 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   onToggleCycleSort,
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_CARDS_PER_PAGE);
 
-  const totalPages = Math.max(1, Math.ceil(words.length / CARDS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(words.length / pageSize));
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -329,10 +332,15 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
     }
   }, [words.length, totalPages, currentPage]);
 
+  const handlePageSizeChange = (nextSize: number) => {
+    setPageSize(nextSize);
+    setCurrentPage(1);
+  };
+
   const pagedWords = useMemo(() => {
-    const start = (currentPage - 1) * CARDS_PER_PAGE;
-    return words.slice(start, start + CARDS_PER_PAGE);
-  }, [words, currentPage]);
+    const start = (currentPage - 1) * pageSize;
+    return words.slice(start, start + pageSize);
+  }, [words, currentPage, pageSize]);
 
   return (
     <div className="space-y-4">
@@ -358,7 +366,32 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center justify-end shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          <div className="inline-flex items-center gap-1.5">
+            <label
+              htmlFor="srs-words-page-size"
+              className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap"
+            >
+              Hiển thị
+            </label>
+            <div className="relative">
+              <select
+                id="srs-words-page-size"
+                aria-label="Số từ vựng hiển thị mỗi trang"
+                value={pageSize}
+                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                className="appearance-none cursor-pointer pl-2.5 pr-6 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B8267] focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 transition-colors shadow-2xs"
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3 h-3 text-slate-400 pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={onToggleCycleSort}
@@ -375,13 +408,13 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
         </div>
       </div>
 
-      {/* LƯỚI THẺ BENTO 4 CỘT TINH GỌN (CỐ ĐỊNH CHIỀU CAO 150PX - MỞ TRANG DETAIL KHI BẤM CHI TIẾT) */}
+      {/* LƯỚI THẺ BENTO 4 CỘT TINH GỌN (MẶC ĐỊNH 8 THẺ / TRANG - MỞ TRANG DETAIL KHI BẤM CHI TIẾT) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
         {pagedWords.map((word, idx) => (
           <BentoWordCard
             key={word.id}
             word={word}
-            index={(currentPage - 1) * CARDS_PER_PAGE + idx}
+            index={(currentPage - 1) * pageSize + idx}
             isSelected={selectedWordIds.includes(word.id)}
             onToggleSelect={onToggleSelect}
             onOpenDetail={onOpenDetail || (() => {})}
@@ -392,43 +425,45 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
         ))}
       </div>
 
-      {/* THANH PHÂN TRANG (CỐ ĐỊNH 8 THẺ / TRANG CHO 100+ TỪ) */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2 px-1 text-xs text-slate-500 dark:text-slate-400">
+      {/* THANH PHÂN TRANG (MẶC ĐỊNH 8 THẺ / TRANG, CÓ THỂ CHỌN HIỂN THỊ NHIỀU HƠN) */}
+      {words.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 px-1 text-xs text-slate-500 dark:text-slate-400">
           <span>
             Đang hiển thị{" "}
             <strong className="text-slate-800 dark:text-slate-200">
-              {(currentPage - 1) * CARDS_PER_PAGE + 1} –{" "}
-              {Math.min(currentPage * CARDS_PER_PAGE, words.length)}
+              {(currentPage - 1) * pageSize + 1} –{" "}
+              {Math.min(currentPage * pageSize, words.length)}
             </strong>{" "}
             / {words.length} từ vựng
           </span>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>Trang trước</span>
-            </button>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Trang trước</span>
+              </button>
 
-            <span className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-800 dark:text-slate-200">
-              {currentPage} / {totalPages}
-            </span>
+              <span className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono font-bold text-slate-800 dark:text-slate-200">
+                {currentPage} / {totalPages}
+              </span>
 
-            <button
-              type="button"
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
-            >
-              <span>Trang sau</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
+              <button
+                type="button"
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition-colors cursor-pointer"
+              >
+                <span>Trang sau</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -348,9 +348,14 @@ function mapSessionCardDtoToImmersionCard(
 function SrsFlashcardsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const sessionIdParam = searchParams.get("sessionId");
   const wordsParam = searchParams.get("words");
   const statusParam = searchParams.get("status");
   const titleParam = searchParams.get("title");
+  const sessionIdParamRef = useRef<string | null>(sessionIdParam);
+  if (sessionIdParam) {
+    sessionIdParamRef.current = sessionIdParam;
+  }
 
   // Fallback deck khi chưa có phiên hoặc chạy ở chế độ xem trước
   const fallbackDeck = useMemo(() => {
@@ -409,16 +414,20 @@ function SrsFlashcardsContent() {
     cardElapsedTimesRef.current = {};
     cardActiveStartRef.current = Date.now();
 
-    const pendingLaunch = readPendingFlashcardLaunch();
-    const rawIds =
-      pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0
-        ? pendingLaunch.itemIds
-        : wordsParam
-        ? wordsParam
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [];
+    const requestedSessionId = sessionIdParamRef.current;
+    sessionIdParamRef.current = null;
+
+    const pendingLaunch = requestedSessionId ? null : readPendingFlashcardLaunch();
+    const rawIds = requestedSessionId
+      ? []
+      : pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0
+      ? pendingLaunch.itemIds
+      : wordsParam
+      ? wordsParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
     const isGuid = (val: string) =>
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         val
@@ -525,11 +534,12 @@ function SrsFlashcardsContent() {
       if (!activeFlashcardSessionInitPromise) {
         activeFlashcardSessionInitPromise = (async (): Promise<FlashcardSessionDto | null> => {
           let savedActiveId =
-            typeof window !== "undefined"
+            requestedSessionId ||
+            (typeof window !== "undefined"
               ? localStorage.getItem("srs_active_flashcard_session_id")
-              : null;
+              : null);
 
-          // 0. Nếu chưa có sessionId trong localStorage, truy vấn API chuẩn SRS 2.0: GET /api/srs/flashcard-sessions?status=InProgress
+          // 0. Nếu chưa có sessionId từ URL hoặc localStorage, truy vấn API chuẩn SRS 2.0: GET /api/srs/flashcard-sessions?status=InProgress
           if (!savedActiveId) {
             try {
               const activeList = await srsApi.getFlashcardSessions({
@@ -547,7 +557,7 @@ function SrsFlashcardsContent() {
             } catch {}
           }
 
-          // 1. Nếu đang có sessionId lưu trong localStorage -> kiểm tra trạng thái thật trên Backend trước
+          // 1. Nếu đang có sessionId -> kiểm tra trạng thái thật trên Backend trước
           if (savedActiveId) {
             try {
               const existingSession = await srsApi.getFlashcardSession(
@@ -567,9 +577,9 @@ function SrsFlashcardsContent() {
                 !isSessionPastDue;
 
               if (isStillInProgress) {
-                // Nếu người học không chỉ định bộ từ mới (?words=...) -> tiếp tục phiên đang dở ngay lập tức (tránh lỗi 409)
+                // Nếu mở theo ?sessionId= hoặc không chỉ định bộ từ mới (?words=...) -> tiếp tục phiên đang dở ngay lập tức
                 if (
-                  validGuidIds.length === 0 &&
+                  (requestedSessionId || validGuidIds.length === 0) &&
                   Array.isArray(existingSession.cards) &&
                   existingSession.cards.length > 0
                 ) {
@@ -584,6 +594,10 @@ function SrsFlashcardsContent() {
                   : 0;
                 if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
                 await srsApi.expireFlashcardSession(savedActiveId).catch(() => {});
+              } else if (requestedSessionId) {
+                setSessionLoadNotice(
+                  "Phiên Flashcard bạn chọn đã kết thúc hoặc không còn hiệu lực."
+                );
               }
               if (typeof window !== "undefined") {
                 localStorage.removeItem("srs_active_flashcard_session_id");
@@ -1032,6 +1046,7 @@ function SrsFlashcardsContent() {
             prevIntervalDays: prevInt,
             newIntervalDays: nextInt,
             isPositive: q >= 3,
+            sessionId: sessionId || undefined,
           });
         });
 
@@ -1118,7 +1133,7 @@ function SrsFlashcardsContent() {
         console.error("Lỗi khi lưu tiến độ ôn thẻ Flashcard:", err);
       }
     },
-    []
+    [sessionId]
   );
 
   // Ghi nhận / Cập nhật đánh giá On-Demand lên Backend theo chuỗi tuần tự từng thẻ

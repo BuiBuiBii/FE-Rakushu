@@ -272,6 +272,7 @@ function normalizeSrsItem(raw: any): SrsItemDto {
 function normalizeQuizQuestion(q: any, idx: number): QuizQuestionDto {
   return {
     itemId: q?.itemId ?? q?.id ?? "",
+    savedItemId: q?.savedItemId ?? null,
     sequence: q?.sequence ?? idx + 1,
     questionType: q?.questionType ?? null,
     question: q?.question ?? "",
@@ -343,6 +344,7 @@ function normalizeQuizAttemptResult(raw: any): QuizAttemptResultDto {
   const normalizedAnswers: QuizAnswerResultDto[] = rawList.map(
     (item: any, idx: number) => ({
       itemId: item?.itemId ?? "",
+      savedItemId: item?.savedItemId ?? null,
       sequence: item?.sequence ?? idx + 1,
       question: item?.question ?? "",
       choices: Array.isArray(item?.choices) ? item.choices : [],

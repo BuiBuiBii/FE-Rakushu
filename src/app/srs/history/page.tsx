@@ -1,51 +1,92 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Activity,
   AlertCircle,
-  ArrowLeft,
+  AlertTriangle,
+  Award,
+  BarChart3,
+  Calendar,
+  CalendarClock,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Eye,
   Layers,
   Loader2,
-  Play,
+  LogIn,
   RotateCcw,
   Sparkles,
+  TrendingUp,
   Trophy,
   X,
   XCircle,
 } from "lucide-react";
 import { srsApi } from "@/api/srs.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import type {
   FlashcardSessionDto,
   FlashcardSessionPaginatedList,
   FlashcardSessionResultDto,
   FlashcardSessionSummaryDto,
+  QuestionMediaMetadataDto,
+  QuizAnswerResultDto,
   QuizAttemptDto,
   QuizAttemptPaginatedList,
   QuizAttemptResultDto,
   QuizAttemptSummaryDto,
   QuizChoiceDto,
+  SrsDashboardMetricsDto,
+  SrsItemDto,
   SrsSessionStatus,
 } from "@/types/srs-api";
 
 type HistoryTab = "quiz" | "flashcard";
-type StatusFilter = "ALL" | SrsSessionStatus;
+type StatusFilter = "ALL" | "Completed" | "Expired" | "Canceled";
 
-const PAGE_SIZE = 10;
+const DEFAULT_PAGE_SIZE = 8;
+const PAGE_SIZE_OPTIONS = [8, 16, 32, 50] as const;
 
 const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
   { id: "ALL", label: "Tất cả" },
   { id: "Completed", label: "Hoàn thành" },
-  { id: "InProgress", label: "Đang làm" },
   { id: "Expired", label: "Hết hạn" },
   { id: "Canceled", label: "Đã hủy" },
 ];
+
+function parseTabParam(
+  tabParam: string | null,
+  sessionIdParam: string | null
+): HistoryTab {
+  if (tabParam === "flashcard") return "flashcard";
+  if (tabParam === "quiz") return "quiz";
+  return sessionIdParam ? "flashcard" : "quiz";
+}
+
+function parseStatusParam(statusParam: string | null): StatusFilter {
+  if (!statusParam) return "ALL";
+  const matched = STATUS_FILTERS.find((f) => f.id === statusParam);
+  return matched ? matched.id : "ALL";
+}
+
+function parsePageParam(pageParam: string | null): number {
+  if (!pageParam) return 1;
+  const parsed = Number.parseInt(pageParam, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+}
+
+function parsePageSizeParam(pageSizeParam: string | null): number {
+  if (!pageSizeParam) return DEFAULT_PAGE_SIZE;
+  const parsed = Number.parseInt(pageSizeParam, 10);
+  return (PAGE_SIZE_OPTIONS as readonly number[]).includes(parsed)
+    ? parsed
+    : DEFAULT_PAGE_SIZE;
+}
 
 function formatDateTime(iso?: string | null): string {
   if (!iso) return "--";
@@ -67,35 +108,45 @@ function getStatusBadge(status?: SrsSessionStatus | string | null) {
         label: "Hoàn thành",
         className:
           "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70",
-        icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+        cardClassName:
+          "border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/15 dark:bg-emerald-950/10 hover:border-emerald-400 dark:hover:border-emerald-700",
+        icon: <CheckCircle2 className="w-3 h-3" />,
       };
     case "InProgress":
       return {
         label: "Đang làm",
         className:
           "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/70",
-        icon: <Clock className="w-3.5 h-3.5" />,
+        cardClassName:
+          "border-amber-300/80 dark:border-amber-800/70 bg-amber-50/20 dark:bg-amber-950/10 hover:border-amber-400 dark:hover:border-amber-700",
+        icon: <Clock className="w-3 h-3" />,
       };
     case "Expired":
       return {
         label: "Hết hạn",
         className:
           "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
-        icon: <AlertCircle className="w-3.5 h-3.5" />,
+        cardClassName:
+          "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700",
+        icon: <AlertCircle className="w-3 h-3" />,
       };
     case "Canceled":
       return {
         label: "Đã hủy",
         className:
           "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/70",
-        icon: <XCircle className="w-3.5 h-3.5" />,
+        cardClassName:
+          "border-rose-200/90 dark:border-rose-900/60 bg-rose-50/15 dark:bg-rose-950/10 hover:border-rose-300 dark:hover:border-rose-800",
+        icon: <XCircle className="w-3 h-3" />,
       };
     default:
       return {
         label: status || "Không rõ",
         className:
           "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
-        icon: <Clock className="w-3.5 h-3.5" />,
+        cardClassName:
+          "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700",
+        icon: <Clock className="w-3 h-3" />,
       };
   }
 }
@@ -105,11 +156,298 @@ function resolveChoiceLabel(
   choices?: QuizChoiceDto[] | null
 ): string {
   if (!value) return "(Chưa trả lời)";
+  if (value === "SKIP") return "Đã bỏ qua (SKIP)";
   if (choices && choices.length > 0) {
     const matched = choices.find((c) => c.id === value);
     if (matched?.text) return matched.text;
   }
   return value;
+}
+
+function getQuizModeBadge(mode?: string | null) {
+  const isPracticeOnly = mode === "PracticeAll" || mode === "Cramming";
+  if (isPracticeOnly) {
+    return {
+      isPracticeOnly: true,
+      label:
+        mode === "PracticeAll"
+          ? "Luyện tập (PracticeAll · Không tính SM-2)"
+          : "Ôn tự do (Cramming · Không tính SM-2)",
+      shortLabel:
+        mode === "PracticeAll"
+          ? "Luyện tập · Không tính SM-2"
+          : "Ôn tự do · Không tính SM-2",
+      className:
+        "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/70",
+    };
+  }
+  return {
+    isPracticeOnly: false,
+    label: "Ôn chuẩn SM-2 (SrsReview)",
+    shortLabel: "Ôn chuẩn SM-2",
+    className:
+      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70",
+  };
+}
+
+function formatTimeSpentSeconds(ms?: number | null): string | null {
+  if (typeof ms !== "number" || Number.isNaN(ms) || ms < 0) return null;
+  if (ms < 1000) return "< 1s";
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+interface MergedQuizReviewItem {
+  key: string;
+  sequence: number;
+  itemId: string;
+  savedItemId?: string | null;
+  question?: string | null;
+  questionType?: string | null;
+  choices?: QuizChoiceDto[] | null;
+  selectedAnswer?: string | null;
+  correctAnswer?: string | null;
+  isCorrect: boolean;
+  timeSpentMs?: number | null;
+  quality?: number | null;
+  feedback?: string | null;
+  explanation?: string | null;
+  mediaType?: string | null;
+  mediaUrl?: string | null;
+  mediaMetadata?: QuestionMediaMetadataDto | null;
+  isUnanswered: boolean;
+}
+
+function buildMergedQuizItems(
+  quizDetail: QuizAttemptResultDto,
+  quizSessionDetail: QuizAttemptDto | null
+): MergedQuizReviewItem[] {
+  const answers = quizDetail.answers ?? [];
+  const questions = quizSessionDetail?.questions ?? [];
+
+  if (questions.length === 0) {
+    return [...answers]
+      .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))
+      .map((ans, idx) => ({
+        key: `${ans.itemId}-${ans.sequence || idx}`,
+        sequence: ans.sequence || idx + 1,
+        itemId: ans.itemId,
+        savedItemId: ans.savedItemId ?? null,
+        question: ans.question,
+        questionType: ans.questionType,
+        choices: ans.choices,
+        selectedAnswer: ans.selectedAnswer,
+        correctAnswer: ans.correctAnswer,
+        isCorrect: ans.isCorrect,
+        timeSpentMs: ans.timeSpentMs,
+        quality: ans.quality,
+        feedback: ans.feedback,
+        explanation: ans.explanation,
+        mediaType: ans.mediaType,
+        mediaUrl: ans.mediaUrl,
+        mediaMetadata: ans.mediaMetadata,
+        isUnanswered:
+          ans.selectedAnswer === null || ans.selectedAnswer === undefined,
+      }));
+  }
+
+  const answerBySequence = new Map<number, QuizAnswerResultDto>();
+  const answerByItemId = new Map<string, QuizAnswerResultDto>();
+  for (const ans of answers) {
+    if (ans.sequence != null) answerBySequence.set(ans.sequence, ans);
+    if (ans.itemId) answerByItemId.set(ans.itemId, ans);
+  }
+
+  const usedAnswers = new Set<QuizAnswerResultDto>();
+  const merged: MergedQuizReviewItem[] = [...questions]
+    .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))
+    .map((q, idx) => {
+      const matched =
+        (q.sequence != null ? answerBySequence.get(q.sequence) : undefined) ??
+        answerByItemId.get(q.itemId);
+      if (matched) usedAnswers.add(matched);
+
+      const selectedAnswer = matched
+        ? matched.selectedAnswer
+        : q.selectedAnswer ?? null;
+      const isUnanswered =
+        !matched && (selectedAnswer === null || selectedAnswer === undefined);
+
+      return {
+        key: `${q.itemId}-${q.sequence || idx}`,
+        sequence: matched?.sequence ?? q.sequence ?? idx + 1,
+        itemId: matched?.itemId ?? q.itemId,
+        savedItemId: matched?.savedItemId ?? q.savedItemId ?? null,
+        question: matched?.question ?? q.question,
+        questionType: matched?.questionType ?? q.questionType,
+        choices: matched?.choices ?? q.choices,
+        selectedAnswer,
+        correctAnswer: matched?.correctAnswer ?? q.correctAnswer,
+        isCorrect: matched?.isCorrect ?? Boolean(q.isCorrect),
+        timeSpentMs: matched?.timeSpentMs ?? q.timeSpentMs,
+        quality: matched?.quality ?? q.quality,
+        feedback: matched?.feedback ?? q.feedback,
+        explanation: matched?.explanation ?? q.explanation,
+        mediaType: matched?.mediaType ?? q.mediaType,
+        mediaUrl: matched?.mediaUrl ?? q.mediaUrl,
+        mediaMetadata: matched?.mediaMetadata ?? q.mediaMetadata,
+        isUnanswered,
+      };
+    });
+
+  for (const ans of answers) {
+    if (!usedAnswers.has(ans)) {
+      merged.push({
+        key: `extra-${ans.itemId}-${ans.sequence}`,
+        sequence: ans.sequence,
+        itemId: ans.itemId,
+        savedItemId: ans.savedItemId ?? null,
+        question: ans.question,
+        questionType: ans.questionType,
+        choices: ans.choices,
+        selectedAnswer: ans.selectedAnswer,
+        correctAnswer: ans.correctAnswer,
+        isCorrect: ans.isCorrect,
+        timeSpentMs: ans.timeSpentMs,
+        quality: ans.quality,
+        feedback: ans.feedback,
+        explanation: ans.explanation,
+        mediaType: ans.mediaType,
+        mediaUrl: ans.mediaUrl,
+        mediaMetadata: ans.mediaMetadata,
+        isUnanswered:
+          ans.selectedAnswer === null || ans.selectedAnswer === undefined,
+      });
+    }
+  }
+
+  return merged.sort((a, b) => a.sequence - b.sequence);
+}
+
+/**
+ * Phân giải đường dẫn biến thiên (/srs/detail/[id]) cho từng câu hỏi Quiz
+ * Ưu tiên:
+ * 1. savedItemId thật từ Backend (khác quiz itemId)
+ * 2. Đối chiếu targetWord / ngoặc vuông 「...」 với danh sách SavedItems trong sổ tay
+ * 3. Fallback sang expression của từ (trang detail hỗ trợ tìm fallback theo expression)
+ */
+function resolveWordDetailHref(
+  item: {
+    itemId?: string | null;
+    savedItemId?: string | null;
+    question?: string | null;
+    explanation?: string | null;
+    feedback?: string | null;
+    mediaMetadata?: QuestionMediaMetadataDto | null;
+  },
+  savedItems: SrsItemDto[]
+): string | null {
+  // 1. Nếu Backend đã trả savedItemId chuẩn
+  if (item.savedItemId && item.savedItemId !== item.itemId) {
+    return `/srs/detail/${encodeURIComponent(item.savedItemId)}`;
+  }
+
+  // 2. Trích xuất từ vựng mục tiêu từ mediaMetadata hoặc trong câu hỏi / giải thích 「...」
+  const targetWord = item.mediaMetadata?.targetWord?.trim();
+  const promptText = item.question || "";
+  const bracketMatch = promptText.match(/「([^」]+)」/);
+  const feedbackMatch = (item.feedback || item.explanation || "").match(/「([^」]+)」/);
+  const cleanWord = targetWord || bracketMatch?.[1] || feedbackMatch?.[1] || "";
+
+  // 3. Khớp chính xác với danh sách thẻ từ vựng đã lưu trong sổ tay
+  if (savedItems.length > 0) {
+    if (cleanWord) {
+      const found = savedItems.find(
+        (s) => s.expression === cleanWord || s.reading === cleanWord
+      );
+      if (found?.id) {
+        return `/srs/detail/${encodeURIComponent(found.id)}`;
+      }
+    }
+
+    if (item.mediaMetadata?.reading) {
+      const foundByReading = savedItems.find(
+        (s) => s.reading === item.mediaMetadata?.reading
+      );
+      if (foundByReading?.id) {
+        return `/srs/detail/${encodeURIComponent(foundByReading.id)}`;
+      }
+    }
+
+    for (const s of savedItems) {
+      if (s.expression && s.expression.length >= 2 && promptText.includes(s.expression)) {
+        return `/srs/detail/${encodeURIComponent(s.id)}`;
+      }
+    }
+  }
+
+  // 4. Fallback: Nếu không khớp được ID từ danh sách, điều hướng bằng cleanWord
+  // (Trang /srs/detail/[id] có cơ chế tự tìm kiếm fallback theo expression từ vựng)
+  if (cleanWord) {
+    return `/srs/detail/${encodeURIComponent(cleanWord)}`;
+  }
+
+  // 5. Tuyệt đối không fallback sang item.itemId trừ khi nó thực sự là một savedItem id
+  if (item.itemId && savedItems.some((s) => s.id === item.itemId)) {
+    return `/srs/detail/${encodeURIComponent(item.itemId)}`;
+  }
+
+  return null;
+}
+
+function renderQuestionMedia(
+  mediaType?: string | null,
+  mediaUrl?: string | null,
+  onPlay?: (element: HTMLMediaElement) => void
+) {
+  if (!mediaUrl) return null;
+  const upperType = (mediaType || "").toUpperCase();
+  const lowerUrl = mediaUrl.toLowerCase();
+
+  if (
+    upperType === "AUDIO" ||
+    /\.(mp3|wav|ogg|m4a|aac)(\?|$)/i.test(lowerUrl)
+  ) {
+    return (
+      <audio
+        controls
+        preload="none"
+        src={mediaUrl}
+        className="w-full max-w-md h-9"
+        onPlay={(e) => onPlay?.(e.currentTarget)}
+      />
+    );
+  }
+
+  if (
+    upperType === "VIDEO" ||
+    /\.(mp4|webm|mov)(\?|$)/i.test(lowerUrl)
+  ) {
+    return (
+      <video
+        controls
+        preload="metadata"
+        src={mediaUrl}
+        className="max-h-52 w-full rounded-xl bg-black border border-slate-200 dark:border-slate-700"
+        onPlay={(e) => onPlay?.(e.currentTarget)}
+      />
+    );
+  }
+
+  if (
+    upperType === "IMAGE" ||
+    /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(lowerUrl)
+  ) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={mediaUrl}
+        alt="Minh họa câu hỏi"
+        className="max-h-48 rounded-xl border border-slate-200 dark:border-slate-700 object-contain bg-white"
+      />
+    );
+  }
+
+  return null;
 }
 
 function getRatingBadge(rating?: string | null) {
@@ -141,23 +479,241 @@ function getRatingBadge(rating?: string | null) {
   }
 }
 
-export default function SrsHistoryPage() {
-  const router = useRouter();
+type HistoryErrorKind = "unauthorized" | "not_found" | "not_completed" | "generic";
 
-  const [activeTab, setActiveTab] = useState<HistoryTab>("quiz");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
-  const [pageNumber, setPageNumber] = useState(1);
+interface HistoryUiError {
+  kind: HistoryErrorKind;
+  statusCode?: number;
+  errorCode?: string;
+  title: string;
+  message: string;
+}
+
+function classifyHistoryError(
+  err: unknown,
+  fallbackMessage: string
+): HistoryUiError {
+  const errObj = err as {
+    response?: {
+      status?: number;
+      data?: {
+        errorCode?: string;
+        code?: string;
+        title?: string;
+        detail?: string;
+        message?: string;
+      };
+    };
+  };
+  const statusCode = errObj?.response?.status;
+  const data = errObj?.response?.data;
+  const errorCode = data?.errorCode || data?.code;
+  const rawSignal = [
+    errorCode,
+    data?.title,
+    data?.detail,
+    data?.message,
+    err instanceof Error ? err.message : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const message = getApiErrorMessage(err, fallbackMessage);
+
+  if (
+    statusCode === 401 ||
+    /\b401\b|auth\.(unauthorized|token_expired)/i.test(rawSignal)
+  ) {
+    return {
+      kind: "unauthorized",
+      statusCode: 401,
+      errorCode: errorCode || "401 Unauthorized",
+      title: "Phiên đăng nhập đã hết hạn (401)",
+      message:
+        message === fallbackMessage
+          ? "Vui lòng đăng nhập lại bằng tài khoản Learner để tiếp tục xem lịch sử ôn tập SRS."
+          : message,
+    };
+  }
+
+  if (
+    /not[\s_.-]*completed|attempt_not_completed|session_not_in_progress/i.test(
+      rawSignal
+    )
+  ) {
+    return {
+      kind: "not_completed",
+      statusCode,
+      errorCode: errorCode || "NotCompleted",
+      title: "Phiên ôn tập chưa hoàn thành (NotCompleted)",
+      message,
+    };
+  }
+
+  if (statusCode === 404 || /\b404\b|not_found/i.test(rawSignal)) {
+    return {
+      kind: "not_found",
+      statusCode: 404,
+      errorCode: errorCode || "404 Not Found",
+      title: "Không tìm thấy dữ liệu (404)",
+      message,
+    };
+  }
+
+  return {
+    kind: "generic",
+    statusCode,
+    errorCode,
+    title: "Không thể tải dữ liệu",
+    message,
+  };
+}
+
+function HistoryErrorBox({
+  error,
+  onRetry,
+  onClose,
+  compact = false,
+}: {
+  error: HistoryUiError;
+  onRetry?: () => void;
+  onClose?: () => void;
+  compact?: boolean;
+}) {
+  const isWarning = error.kind === "not_completed";
+  const badgeText =
+    error.kind === "unauthorized"
+      ? "401 • Unauthorized"
+      : error.kind === "not_completed"
+      ? error.errorCode || "NotCompleted"
+      : error.kind === "not_found"
+      ? "404 • Not Found"
+      : error.statusCode
+      ? `HTTP ${error.statusCode}`
+      : "Lỗi kết nối";
+
+  const wrapperCls = isWarning
+    ? "border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30"
+    : "border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900";
+  const iconCls = isWarning
+    ? "bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400"
+    : "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400";
+  const badgeCls = isWarning
+    ? "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+    : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800";
+
+  return (
+    <div
+      className={`border text-center ${
+        compact ? "rounded-2xl p-5 space-y-3" : "rounded-3xl p-8 space-y-4"
+      } ${wrapperCls}`}
+    >
+      <div
+        className={`rounded-2xl flex items-center justify-center mx-auto ${
+          compact ? "w-10 h-10" : "w-12 h-12"
+        } ${iconCls}`}
+      >
+        {isWarning ? (
+          <AlertTriangle className={compact ? "w-5 h-5" : "w-6 h-6"} />
+        ) : (
+          <AlertCircle className={compact ? "w-5 h-5" : "w-6 h-6"} />
+        )}
+      </div>
+      <div className="space-y-1.5">
+        <span
+          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}`}
+        >
+          {badgeText}
+        </span>
+        <h3
+          className={`font-black text-slate-900 dark:text-slate-100 ${
+            compact ? "text-sm" : "text-base"
+          }`}
+        >
+          {error.title}
+        </h3>
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+          {error.message}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {error.kind === "unauthorized" ? (
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4c6f57] text-white text-xs font-bold transition-colors"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            Đăng nhập lại
+          </Link>
+        ) : onRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4c6f57] text-white text-xs font-bold transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Thử lại
+          </button>
+        ) : null}
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors"
+          >
+            Đóng
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function SrsHistoryPageContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const urlTabParam = searchParams.get("tab");
+  const urlStatusParam = searchParams.get("status");
+  const urlPageParam = searchParams.get("page");
+  const urlPageSizeParam = searchParams.get("pageSize");
+  const urlAttemptId = searchParams.get("attemptId")?.trim() || null;
+  const urlSessionId = searchParams.get("sessionId")?.trim() || null;
+
+  const activeTab = parseTabParam(urlTabParam, urlSessionId);
+  const statusFilter = parseStatusParam(urlStatusParam);
+  const pageNumber = parsePageParam(urlPageParam);
+  const pageSize = parsePageSizeParam(urlPageSizeParam);
 
   const [quizData, setQuizData] = useState<QuizAttemptPaginatedList | null>(null);
   const [flashcardData, setFlashcardData] =
     useState<FlashcardSessionPaginatedList | null>(null);
+  const [metrics, setMetrics] = useState<SrsDashboardMetricsDto | null>(null);
+  const [isMetricsLoading, setIsMetricsLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<HistoryUiError | null>(null);
+  const [userSavedItems, setUserSavedItems] = useState<SrsItemDto[]>([]);
+
+  useEffect(() => {
+    let isSubscribed = true;
+    srsApi
+      .getSavedItems({ pageSize: 100 })
+      .then((items) => {
+        if (isSubscribed && Array.isArray(items)) {
+          setUserSavedItems(items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isSubscribed = false;
+    };
+  }, []);
 
   // Modal chi tiết kết quả
   const [detailKind, setDetailKind] = useState<HistoryTab | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<HistoryUiError | null>(null);
   const [quizDetail, setQuizDetail] = useState<QuizAttemptResultDto | null>(null);
   const [quizSessionDetail, setQuizSessionDetail] =
     useState<QuizAttemptDto | null>(null);
@@ -173,6 +729,56 @@ export default function SrsHistoryPage() {
   const [quizEvalTimedOut, setQuizEvalTimedOut] = useState(false);
   const [isRefreshingQuizEval, setIsRefreshingQuizEval] = useState(false);
 
+  const lastHandledDeepLinkRef = useRef<string | null>(null);
+  const modalContainerRef = useRef<HTMLDivElement | null>(null);
+  const detailRequestSeqRef = useRef(0);
+  const quizItemsRef = useRef<QuizAttemptSummaryDto[]>([]);
+  const flashcardItemsRef = useRef<FlashcardSessionSummaryDto[]>([]);
+  quizItemsRef.current = quizData?.items ?? [];
+  flashcardItemsRef.current = flashcardData?.items ?? [];
+
+  const syncUrlParams = useCallback(
+    (overrides: {
+      tab?: HistoryTab;
+      status?: StatusFilter;
+      page?: number;
+      pageSize?: number;
+      attemptId?: string | null;
+      sessionId?: string | null;
+    }) => {
+      const nextTab = overrides.tab ?? activeTab;
+      const nextStatus = overrides.status ?? statusFilter;
+      const nextPage = overrides.page ?? pageNumber;
+      const nextPageSize = overrides.pageSize ?? pageSize;
+      const nextAttemptId =
+        overrides.attemptId !== undefined ? overrides.attemptId : urlAttemptId;
+      const nextSessionId =
+        overrides.sessionId !== undefined ? overrides.sessionId : urlSessionId;
+
+      const params = new URLSearchParams();
+      params.set("tab", nextTab);
+      if (nextStatus !== "ALL") params.set("status", nextStatus);
+      if (nextPage > 1) params.set("page", String(nextPage));
+      if (nextPageSize !== DEFAULT_PAGE_SIZE) {
+        params.set("pageSize", String(nextPageSize));
+      }
+      if (nextAttemptId) params.set("attemptId", nextAttemptId);
+      if (nextSessionId) params.set("sessionId", nextSessionId);
+
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [
+      activeTab,
+      statusFilter,
+      pageNumber,
+      pageSize,
+      urlAttemptId,
+      urlSessionId,
+      pathname,
+      router,
+    ]
+  );
+
   const fetchHistory = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -183,46 +789,97 @@ export default function SrsHistoryPage() {
         const res = await srsApi.getAttempts({
           status: statusParam,
           pageNumber,
-          pageSize: PAGE_SIZE,
+          pageSize,
         });
         setQuizData(res);
       } else {
         const res = await srsApi.getFlashcardSessions({
           status: statusParam,
           pageNumber,
-          pageSize: PAGE_SIZE,
+          pageSize,
         });
         setFlashcardData(res);
       }
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Không thể tải lịch sử ôn tập SRS. Vui lòng thử lại.";
-      setErrorMessage(msg);
+      setErrorMessage(
+        classifyHistoryError(
+          err,
+          "Không thể tải lịch sử ôn tập SRS. Vui lòng thử lại."
+        )
+      );
     } finally {
       setIsLoading(false);
     }
-  }, [activeTab, statusFilter, pageNumber]);
+  }, [activeTab, statusFilter, pageNumber, pageSize]);
 
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
 
+  const fetchMetrics = useCallback(async () => {
+    setIsMetricsLoading(true);
+    try {
+      const res = await srsApi.getScheduleMetrics();
+      setMetrics(res);
+    } catch {
+      // Không chặn trang lịch sử nếu API metrics tạm lỗi
+    } finally {
+      setIsMetricsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchMetrics();
+  }, [fetchMetrics]);
+
   const handleTabChange = (tab: HistoryTab) => {
     if (tab === activeTab) return;
-    setActiveTab(tab);
-    setPageNumber(1);
+    lastHandledDeepLinkRef.current = null;
+    syncUrlParams({ tab, page: 1, attemptId: null, sessionId: null });
   };
 
   const handleStatusChange = (status: StatusFilter) => {
     if (status === statusFilter) return;
-    setStatusFilter(status);
-    setPageNumber(1);
+    syncUrlParams({ status, page: 1 });
   };
 
-  const closeDetailModal = () => {
+  const handlePageSizeChange = (nextSize: number) => {
+    if (nextSize === pageSize) return;
+    syncUrlParams({ pageSize: nextSize, page: 1 });
+  };
+
+  const pauseAllModalMedia = useCallback(() => {
+    if (modalContainerRef.current) {
+      const medias =
+        modalContainerRef.current.querySelectorAll<HTMLMediaElement>(
+          "audio, video"
+        );
+      medias.forEach((media) => {
+        if (!media.paused) {
+          media.pause();
+        }
+      });
+    }
+  }, []);
+
+  const handleMediaPlay = useCallback((target: HTMLMediaElement) => {
+    if (!modalContainerRef.current) return;
+    const medias =
+      modalContainerRef.current.querySelectorAll<HTMLMediaElement>(
+        "audio, video"
+      );
+    medias.forEach((media) => {
+      if (media !== target && !media.paused) {
+        media.pause();
+      }
+    });
+  }, []);
+
+  const clearModalState = useCallback(() => {
+    pauseAllModalMedia();
+    detailRequestSeqRef.current += 1;
     setDetailKind(null);
+    setDetailLoading(false);
     setDetailError(null);
     setQuizDetail(null);
     setQuizSessionDetail(null);
@@ -232,52 +889,143 @@ export default function SrsHistoryPage() {
     setFlashcardSummaryFallback(null);
     setQuizEvalTimedOut(false);
     setIsRefreshingQuizEval(false);
+  }, [pauseAllModalMedia]);
+
+  const closeDetailModal = useCallback(() => {
+    pauseAllModalMedia();
+    clearModalState();
+    lastHandledDeepLinkRef.current = null;
+    if (urlAttemptId || urlSessionId) {
+      syncUrlParams({ attemptId: null, sessionId: null });
+    }
+  }, [clearModalState, pauseAllModalMedia, syncUrlParams, urlAttemptId, urlSessionId]);
+
+  // Đóng modal bằng phím Escape & dừng toàn bộ âm thanh/video đang phát
+  useEffect(() => {
+    if (!detailKind) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeDetailModal();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [detailKind, closeDetailModal]);
+
+  // Khi modal đóng hoặc chuyển trang, đảm bảo dừng toàn bộ media
+  useEffect(() => {
+    if (!detailKind) {
+      pauseAllModalMedia();
+    }
+  }, [detailKind, pauseAllModalMedia]);
+
+  useEffect(() => {
+    return () => {
+      pauseAllModalMedia();
+    };
+  }, [pauseAllModalMedia]);
+
+  const loadQuizDetailModal = useCallback(
+    async (
+      attemptId: string,
+      summaryItem?: QuizAttemptSummaryDto | null
+    ) => {
+      const reqId = ++detailRequestSeqRef.current;
+      setDetailKind("quiz");
+      setDetailLoading(true);
+      setDetailError(null);
+      setQuizDetail(null);
+      setQuizSessionDetail(null);
+      setQuizSummaryFallback(summaryItem ?? null);
+      setFlashcardDetail(null);
+      setFlashcardSessionDetail(null);
+      setFlashcardSummaryFallback(null);
+      setQuizEvalTimedOut(false);
+
+      const shouldSkipResultEndpoint =
+        summaryItem?.status === "Canceled" ||
+        summaryItem?.status === "InProgress";
+
+      try {
+        if (!shouldSkipResultEndpoint) {
+          try {
+            const res = await srsApi.getAttemptResult(attemptId);
+            if (detailRequestSeqRef.current !== reqId) return;
+            setQuizDetail(res);
+
+            // Bài nộp dở (ví dụ 6/10 câu): gọi kèm GET /api/srs/attempts/{attemptId} để hiển thị đủ toàn bộ câu chưa trả lời
+            if ((res.answers?.length ?? 0) < (res.totalItems ?? 0)) {
+              const fullSession = await srsApi
+                .getAttemptById(attemptId)
+                .catch(() => null);
+              if (fullSession && detailRequestSeqRef.current === reqId) {
+                setQuizSessionDetail(fullSession);
+              }
+            }
+            return;
+          } catch (resultErr) {
+            if (detailRequestSeqRef.current !== reqId) return;
+            // Nếu chưa nộp/không có result (Canceled/InProgress hoặc Expired chưa nộp), fallback sang GET /api/srs/attempts/{attemptId}
+            try {
+              const sessionRes = await srsApi.getAttemptById(attemptId);
+              if (detailRequestSeqRef.current !== reqId) return;
+              setQuizSessionDetail(sessionRes);
+              return;
+            } catch (sessionErr) {
+              const classified = classifyHistoryError(
+                sessionErr,
+                "Không thể tải chi tiết kết quả Quiz."
+              );
+              const fallbackClassified = classifyHistoryError(
+                resultErr,
+                "Không thể tải chi tiết kết quả Quiz."
+              );
+              const preferredError =
+                classified.kind !== "generic" ? classified : fallbackClassified;
+              if (!summaryItem || preferredError.kind === "unauthorized") {
+                setDetailError(preferredError);
+              }
+              return;
+            }
+          }
+        } else {
+          try {
+            const sessionRes = await srsApi.getAttemptById(attemptId);
+            if (detailRequestSeqRef.current !== reqId) return;
+            setQuizSessionDetail(sessionRes);
+          } catch (err) {
+            if (detailRequestSeqRef.current !== reqId) return;
+            const classified = classifyHistoryError(
+              err,
+              "Không thể tải chi tiết lượt Quiz."
+            );
+            if (!summaryItem || classified.kind === "unauthorized") {
+              setDetailError(classified);
+            }
+          }
+        }
+      } finally {
+        if (detailRequestSeqRef.current === reqId) {
+          setDetailLoading(false);
+        }
+      }
+    },
+    []
+  );
+
+  const openQuizResultModal = (attemptId: string) => {
+    const matched = quizItemsRef.current.find((it) => it.id === attemptId) ?? null;
+    lastHandledDeepLinkRef.current = `attempt:${attemptId}`;
+    syncUrlParams({ tab: "quiz", attemptId, sessionId: null });
+    void loadQuizDetailModal(attemptId, matched);
   };
 
-  const openQuizResultModal = async (attemptId: string) => {
-    setDetailKind("quiz");
-    setDetailLoading(true);
-    setDetailError(null);
-    setQuizDetail(null);
-    setQuizSessionDetail(null);
-    setQuizSummaryFallback(null);
-    setFlashcardDetail(null);
-    setFlashcardSessionDetail(null);
-    setFlashcardSummaryFallback(null);
-    setQuizEvalTimedOut(false);
-    try {
-      const res = await srsApi.getAttemptResult(attemptId);
-      setQuizDetail(res);
-    } catch (err) {
-      setDetailError(
-        err instanceof Error
-          ? err.message
-          : "Không thể tải chi tiết kết quả Quiz."
-      );
-    } finally {
-      setDetailLoading(false);
-    }
-  };
-
-  const openQuizSessionDetailModal = async (item: QuizAttemptSummaryDto) => {
-    setDetailKind("quiz");
-    setDetailLoading(true);
-    setDetailError(null);
-    setQuizDetail(null);
-    setQuizSessionDetail(null);
-    setQuizSummaryFallback(item);
-    setFlashcardDetail(null);
-    setFlashcardSessionDetail(null);
-    setFlashcardSummaryFallback(null);
-    setQuizEvalTimedOut(false);
-    try {
-      const res = await srsApi.getAttemptById(item.id);
-      setQuizSessionDetail(res);
-    } catch {
-      // Phiên đã hủy có thể không còn chi tiết câu hỏi từ API; giữ bản tóm tắt để hiển thị
-    } finally {
-      setDetailLoading(false);
-    }
+  const openQuizSessionDetailModal = (item: QuizAttemptSummaryDto) => {
+    lastHandledDeepLinkRef.current = `attempt:${item.id}`;
+    syncUrlParams({ tab: "quiz", attemptId: item.id, sessionId: null });
+    void loadQuizDetailModal(item.id, item);
   };
 
   // Tự động poll khi mở chi tiết Quiz mà Backend vẫn đang chấm AI (isEvaluated === false)
@@ -338,64 +1086,129 @@ export default function SrsHistoryPage() {
     }
   };
 
-  const openFlashcardResultModal = async (sessionId: string) => {
-    setDetailKind("flashcard");
-    setDetailLoading(true);
-    setDetailError(null);
-    setQuizDetail(null);
-    setQuizSessionDetail(null);
-    setQuizSummaryFallback(null);
-    setFlashcardDetail(null);
-    setFlashcardSessionDetail(null);
-    setFlashcardSummaryFallback(null);
-    try {
-      const res = await srsApi.getFlashcardSessionResult(sessionId);
-      setFlashcardDetail(res);
-    } catch (err) {
-      setDetailError(
-        err instanceof Error
-          ? err.message
-          : "Không thể tải chi tiết phiên Flashcard."
-      );
-    } finally {
-      setDetailLoading(false);
-    }
+  const loadFlashcardDetailModal = useCallback(
+    async (
+      sessionId: string,
+      summaryItem?: FlashcardSessionSummaryDto | null
+    ) => {
+      const reqId = ++detailRequestSeqRef.current;
+      setDetailKind("flashcard");
+      setDetailLoading(true);
+      setDetailError(null);
+      setQuizDetail(null);
+      setQuizSessionDetail(null);
+      setQuizSummaryFallback(null);
+      setFlashcardDetail(null);
+      setFlashcardSessionDetail(null);
+      setFlashcardSummaryFallback(summaryItem ?? null);
+
+      try {
+        if (summaryItem) {
+          if (summaryItem.status === "Completed") {
+            const res = await srsApi.getFlashcardSessionResult(sessionId);
+            if (detailRequestSeqRef.current !== reqId) return;
+            setFlashcardDetail(res);
+          } else {
+            // Kiểu A: Expired / Canceled / InProgress không gọi /result để tránh lỗi NotCompleted
+            try {
+              const res = await srsApi.getFlashcardSession(sessionId);
+              if (detailRequestSeqRef.current !== reqId) return;
+              setFlashcardSessionDetail(res);
+            } catch {
+              // Phiên đã hủy có thể không còn danh sách thẻ từ API; giữ summary fallback
+            }
+          }
+          return;
+        }
+
+        // Deep link (?sessionId=...): kiểm tra status bằng GET .../flashcard-sessions/{id} trước, chỉ gọi /result khi Completed
+        const sessionRes = await srsApi.getFlashcardSession(sessionId);
+        if (detailRequestSeqRef.current !== reqId) return;
+
+        if (sessionRes.status === "Completed") {
+          const resultRes = await srsApi.getFlashcardSessionResult(sessionId);
+          if (detailRequestSeqRef.current !== reqId) return;
+          setFlashcardDetail(resultRes);
+        } else {
+          setFlashcardSessionDetail(sessionRes);
+        }
+      } catch (err) {
+        if (detailRequestSeqRef.current !== reqId) return;
+        setDetailError(
+          classifyHistoryError(err, "Không thể tải chi tiết phiên Flashcard.")
+        );
+      } finally {
+        if (detailRequestSeqRef.current === reqId) {
+          setDetailLoading(false);
+        }
+      }
+    },
+    []
+  );
+
+  const openFlashcardResultModal = (sessionId: string) => {
+    const matched =
+      flashcardItemsRef.current.find((it) => it.id === sessionId) ?? null;
+    lastHandledDeepLinkRef.current = `session:${sessionId}`;
+    syncUrlParams({ tab: "flashcard", sessionId, attemptId: null });
+    void loadFlashcardDetailModal(sessionId, matched);
   };
 
-  const openFlashcardSessionDetailModal = async (
-    item: FlashcardSessionSummaryDto
-  ) => {
-    setDetailKind("flashcard");
-    setDetailLoading(true);
-    setDetailError(null);
-    setQuizDetail(null);
-    setQuizSessionDetail(null);
-    setQuizSummaryFallback(null);
-    setFlashcardDetail(null);
-    setFlashcardSessionDetail(null);
-    setFlashcardSummaryFallback(item);
-    try {
-      const res = await srsApi.getFlashcardSession(item.id);
-      setFlashcardSessionDetail(res);
-    } catch {
-      // Phiên đã hủy có thể không còn danh sách thẻ từ API; fallback sang tóm tắt phiên
-    } finally {
-      setDetailLoading(false);
-    }
+  const openFlashcardSessionDetailModal = (item: FlashcardSessionSummaryDto) => {
+    lastHandledDeepLinkRef.current = `session:${item.id}`;
+    syncUrlParams({ tab: "flashcard", sessionId: item.id, attemptId: null });
+    void loadFlashcardDetailModal(item.id, item);
   };
+
+  // Tự động mở Modal chi tiết khi truy cập qua deep-link URL (?attemptId=... hoặc ?sessionId=...)
+  useEffect(() => {
+    const targetKey = urlAttemptId
+      ? `attempt:${urlAttemptId}`
+      : urlSessionId
+      ? `session:${urlSessionId}`
+      : null;
+
+    if (!targetKey) {
+      if (lastHandledDeepLinkRef.current) {
+        lastHandledDeepLinkRef.current = null;
+        clearModalState();
+      }
+      return;
+    }
+
+    if (lastHandledDeepLinkRef.current === targetKey) {
+      return;
+    }
+    lastHandledDeepLinkRef.current = targetKey;
+
+    if (urlAttemptId) {
+      const matched =
+        quizItemsRef.current.find((it) => it.id === urlAttemptId) ?? null;
+      void loadQuizDetailModal(urlAttemptId, matched);
+    } else if (urlSessionId) {
+      const matched =
+        flashcardItemsRef.current.find((it) => it.id === urlSessionId) ?? null;
+      void loadFlashcardDetailModal(urlSessionId, matched);
+    }
+  }, [
+    urlAttemptId,
+    urlSessionId,
+    clearModalState,
+    loadQuizDetailModal,
+    loadFlashcardDetailModal,
+  ]);
 
   const handleRetryQuizFromHistory = async (quizId: string) => {
     if (!quizId || isRetryingQuiz) return;
     setIsRetryingQuiz(true);
     try {
       const attempt = await srsApi.retryQuiz(quizId);
-      closeDetailModal();
+      clearModalState();
+      lastHandledDeepLinkRef.current = null;
       router.push(`/srs/quiz?attemptId=${attempt.id}`);
     } catch (err) {
       setDetailError(
-        err instanceof Error
-          ? err.message
-          : "Không thể tạo lượt làm lại bài Quiz."
+        classifyHistoryError(err, "Không thể tạo lượt làm lại bài Quiz.")
       );
     } finally {
       setIsRetryingQuiz(false);
@@ -403,239 +1216,524 @@ export default function SrsHistoryPage() {
   };
 
   const activePagination = activeTab === "quiz" ? quizData : flashcardData;
-  const quizItems: QuizAttemptSummaryDto[] = quizData?.items ?? [];
-  const flashcardItems: FlashcardSessionSummaryDto[] =
+  const rawQuizItems: QuizAttemptSummaryDto[] = quizData?.items ?? [];
+  const rawFlashcardItems: FlashcardSessionSummaryDto[] =
     flashcardData?.items ?? [];
+  const quizItems = rawQuizItems.filter((item) => item.status !== "InProgress");
+  const flashcardItems = rawFlashcardItems.filter(
+    (item) => item.status !== "InProgress"
+  );
+  const visibleItemsCount =
+    activeTab === "quiz" ? quizItems.length : flashcardItems.length;
+  const hiddenInProgressCount = Math.max(
+    0,
+    (activeTab === "quiz" ? rawQuizItems.length : rawFlashcardItems.length) -
+      visibleItemsCount
+  );
+  const displayTotalCount = activePagination
+    ? Math.max(0, activePagination.totalCount - hiddenInProgressCount)
+    : 0;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1.5">
-            <Link
-              href="/srs"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8267] hover:text-[#4a6b54] dark:text-emerald-400 transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Quay lại Sổ tay SRS
-            </Link>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-slate-50">
-              Lịch sử ôn tập SRS
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Theo dõi các lượt làm Quiz và phiên ôn thẻ Flashcard đã lưu trên hệ
-              thống.
-            </p>
-          </div>
-
-          {activePagination && !isLoading && (
-            <div className="self-start sm:self-center px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-xs font-bold text-slate-600 dark:text-slate-300">
-              Tổng cộng:{" "}
-              <span className="text-[#5B8267] dark:text-emerald-400 font-black">
-                {activePagination.totalCount}
-              </span>{" "}
-              {activeTab === "quiz" ? "lượt Quiz" : "phiên Flashcard"}
-            </div>
-          )}
-        </div>
-
-        {/* Bộ điều khiển Tab & Bộ lọc Trạng thái */}
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            {/* Tabs */}
-            <div className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70">
-              <button
-                type="button"
-                onClick={() => handleTabChange("quiz")}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === "quiz"
-                    ? "bg-[#5B8267] text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-                Lịch sử Quiz
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTabChange("flashcard")}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === "flashcard"
-                    ? "bg-[#5B8267] text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                Lịch sử Flashcard
-              </button>
+    <div className="space-y-5 pb-10 pt-1 w-full">
+      {/* Khu vực trên cùng đồng bộ layout trang /srs: Trái (Tiêu đề + Bộ lọc) | Phải (Khối gộp 4 chỉ số ở góc) */}
+      <div className="flex flex-col lg:flex-row items-stretch justify-between gap-4">
+        {/* Cột Trái: Header + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị */}
+        <div className="flex-1 min-w-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4">
+          {/* Header gọn */}
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">
+                  Lịch sử ôn tập SRS
+                </h1>
+                  {activePagination && !isLoading && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      Tổng:{" "}
+                      <span className="text-[#5B8267] dark:text-emerald-400 font-black">
+                        {displayTotalCount}
+                      </span>{" "}
+                      {activeTab === "quiz" ? "lượt Quiz" : "phiên Flashcard"}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  Theo dõi nhanh các lượt làm Quiz và phiên ôn thẻ Flashcard đã lưu trên hệ thống.
+                </p>
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={fetchHistory}
-              disabled={isLoading}
-              className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
-            >
-              <RotateCcw
-                className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`}
-              />
-              Làm mới
-            </button>
+            {/* Thanh điều khiển Tab + Bộ lọc + Hiển thị */}
+            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                {/* Tabs */}
+                <div className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 self-start">
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("quiz")}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      activeTab === "quiz"
+                        ? "bg-[#5B8267] text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Lịch sử Quiz
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange("flashcard")}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      activeTab === "flashcard"
+                        ? "bg-[#5B8267] text-white shadow-xs"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    Lịch sử Flashcard
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  {/* Chọn số lượng hiển thị mỗi trang (mặc định 8, có thể xem nhiều hơn) */}
+                  <div className="inline-flex items-center gap-2">
+                    <label
+                      htmlFor="srs-history-page-size"
+                      className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                    >
+                      Hiển thị
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="srs-history-page-size"
+                        aria-label="Số phiên hiển thị mỗi trang"
+                        value={pageSize}
+                        onChange={(e) =>
+                          handlePageSizeChange(Number(e.target.value))
+                        }
+                        disabled={isLoading}
+                        className="appearance-none cursor-pointer pl-3 pr-7 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] disabled:opacity-50 transition-colors"
+                      >
+                        {PAGE_SIZE_OPTIONS.map((size) => (
+                          <option key={size} value={size}>
+                            {size}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void fetchHistory();
+                      void fetchMetrics();
+                    }}
+                    disabled={isLoading}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                  >
+                    <RotateCcw
+                      className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`}
+                    />
+                    Làm mới
+                  </button>
+                </div>
+              </div>
+
+              {/* Status Filter Pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {STATUS_FILTERS.map((f) => {
+                  const active = statusFilter === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => handleStatusChange(f.id)}
+                      className={`px-3 py-1 rounded-full text-xs font-bold border transition-all ${
+                        active
+                          ? "bg-[#5B8267]/12 text-[#476852] border-[#5B8267]/40 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
+                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700 dark:hover:text-slate-200"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          {/* Status Filter Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            {STATUS_FILTERS.map((f) => {
-              const active = statusFilter === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => handleStatusChange(f.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
-                    active
-                      ? "bg-[#5B8267]/12 text-[#476852] border-[#5B8267]/40 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
-                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700 dark:hover:text-slate-200"
+          {/* Cột Phải (Góc trên): Khối Gộp 4 Chỉ Số Thống Kê 30 ngày giống trang /srs */}
+          {isMetricsLoading && !metrics ? (
+            <div className="w-full lg:w-[400px] xl:w-[440px] shrink-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between px-1">
+                <div className="h-4 w-36 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                <div className="h-4 w-16 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[1, 2, 3, 4].map((idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 animate-pulse space-y-2"
+                  >
+                    <div className="h-3 w-20 rounded bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-6 w-14 rounded bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-2.5 w-24 rounded bg-slate-100 dark:bg-slate-800" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : metrics ? (
+            <div className="w-full lg:w-[400px] xl:w-[440px] shrink-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2.5 overflow-hidden">
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <BarChart3 className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-100 truncate">
+                    Tổng quan chỉ số (30d)
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 shrink-0">
+                  Tổng: {metrics.totalActiveWords} từ
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {/* Ô 1: Cần ôn hôm nay & Quá hạn */}
+                {(() => {
+                  const totalDue =
+                    metrics.totalDueCount ??
+                    metrics.dueTodayCount + metrics.overdueCount;
+                  const hasOverdue = metrics.overdueCount > 0;
+                  return (
+                    <div
+                      className={`rounded-2xl border p-3 flex flex-col justify-between gap-1.5 ${
+                        hasOverdue
+                          ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60"
+                          : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`text-[11px] font-bold uppercase tracking-wide truncate ${
+                            hasOverdue
+                              ? "text-rose-800 dark:text-rose-300"
+                              : "text-amber-800 dark:text-amber-300"
+                          }`}
+                        >
+                          Lịch đến hạn
+                        </span>
+                        <CalendarClock
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            hasOverdue
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-amber-600 dark:text-amber-400"
+                          }`}
+                        />
+                      </div>
+
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <span
+                          className={`text-2xl font-black font-mono leading-none ${
+                            hasOverdue
+                              ? "text-rose-900 dark:text-rose-200"
+                              : "text-amber-900 dark:text-amber-200"
+                          }`}
+                        >
+                          {metrics.dueTodayCount}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          hôm nay
+                        </span>
+                        {hasOverdue && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500 text-white">
+                            +{metrics.overdueCount} trễ
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                        Tổng cần ôn: {totalDue} từ
+                      </p>
+                    </div>
+                  );
+                })()}
+
+                {/* Ô 2: Ghi nhớ thực tế 30 ngày */}
+                <div className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
+                      Ghi nhớ (30d)
+                    </span>
+                    <TrendingUp className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
+                  </div>
+
+                  <div>
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className="text-2xl font-black font-mono leading-none text-slate-900 dark:text-white">
+                        {Math.round(metrics.trueRetentionRate)}%
+                      </span>
+                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        {metrics.trueRetentionRate >= 80
+                          ? "Tốt"
+                          : metrics.trueRetentionRate >= 50
+                          ? "Khá"
+                          : "Cần ôn"}
+                      </span>
+                    </div>
+                    <div className="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1.5">
+                      <div
+                        className="h-full bg-[#5B8267] rounded-full transition-all duration-500"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(0, metrics.trueRetentionRate)
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                    Đạt {metrics.successfulReviewsLast30Days}/
+                    {metrics.totalReviewsLast30Days} lượt ôn
+                  </p>
+                </div>
+
+                {/* Ô 3: Từ hay quên (Leech) */}
+                <div
+                  className={`rounded-2xl border p-3 flex flex-col justify-between gap-1.5 ${
+                    metrics.leechCount > 0
+                      ? "bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60"
+                      : "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800"
                   }`}
                 >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`text-[11px] font-bold uppercase tracking-wide truncate ${
+                        metrics.leechCount > 0
+                          ? "text-rose-700 dark:text-rose-300"
+                          : "text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      Từ hay quên
+                    </span>
+                    <AlertTriangle
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        metrics.leechCount > 0
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-slate-400"
+                      }`}
+                    />
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span
+                      className={`text-2xl font-black font-mono leading-none ${
+                        metrics.leechCount > 0
+                          ? "text-rose-900 dark:text-rose-200"
+                          : "text-slate-900 dark:text-white"
+                      }`}
+                    >
+                      {metrics.leechCount}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      từ
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        metrics.leechCount > 0
+                          ? "bg-rose-500 text-white"
+                          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                      }`}
+                    >
+                      {metrics.leechCount > 0 ? "Cần chú ý" : "Ổn định"}
+                    </span>
+                  </div>
+
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                    {metrics.leechCount > 0
+                      ? "Lặp lỗi nhiều hoặc EF thấp"
+                      : "Không có từ bị kẹt"}
+                  </p>
+                </div>
+
+                {/* Ô 4: Thuần thục */}
+                <div className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
+                      Thuần thục
+                    </span>
+                    <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span className="text-2xl font-black font-mono leading-none text-emerald-600 dark:text-emerald-400">
+                      {Math.round(metrics.masteryRate)}%
+                    </span>
+                    <span className="text-[10.5px] text-slate-400 font-mono">
+                      ({metrics.masteredWordsCount}/{metrics.totalActiveWords})
+                    </span>
+                  </div>
+
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                    Chu kỳ ≥ 21 ngày
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        {/* Nội dung danh sách */}
+        {/* Nội dung danh sách dạng lưới Bento 4 cột nhỏ gọn giống thẻ từ vựng ở /srs */}
         {isLoading ? (
-          <div className="space-y-3">
-            {[1, 2, 3, 4].map((idx) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+            {Array.from({ length: Math.min(pageSize, 8) }).map((_, idx) => (
               <div
                 key={idx}
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 animate-pulse flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5 min-h-[164px] animate-pulse flex flex-col justify-between gap-3"
               >
-                <div className="space-y-2.5 flex-1">
-                  <div className="flex items-center gap-2">
-                    <div className="h-5 w-24 rounded-full bg-slate-200 dark:bg-slate-800" />
-                    <div className="h-5 w-28 rounded-full bg-slate-200 dark:bg-slate-800" />
-                  </div>
-                  <div className="h-4 w-56 rounded bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-3 w-40 rounded bg-slate-100 dark:bg-slate-800/70" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-4 w-20 rounded-full bg-slate-200 dark:bg-slate-800" />
+                  <div className="h-5 w-10 rounded bg-slate-200 dark:bg-slate-800" />
                 </div>
-                <div className="h-9 w-28 rounded-xl bg-slate-200 dark:bg-slate-800 shrink-0" />
+                <div className="space-y-2">
+                  <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+                  <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-3 w-2/3 rounded bg-slate-100 dark:bg-slate-800/70" />
+                </div>
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <div className="h-4 w-16 rounded-md bg-slate-200 dark:bg-slate-800" />
+                  <div className="h-6 w-20 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                </div>
               </div>
             ))}
           </div>
         ) : errorMessage ? (
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 p-8 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
-              <AlertCircle className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-base font-black text-slate-900 dark:text-slate-100">
-                Không tải được dữ liệu lịch sử
-              </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                {errorMessage}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={fetchHistory}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4c6f57] text-white text-xs font-bold transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Thử lại
-            </button>
-          </div>
+          <HistoryErrorBox error={errorMessage} onRetry={fetchHistory} />
         ) : activeTab === "quiz" ? (
           quizItems.length === 0 ? (
             <EmptyHistoryState tab="quiz" statusFilter={statusFilter} />
           ) : (
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
               {quizItems.map((item) => {
                 const badge = getStatusBadge(item.status);
+                const modeBadge = getQuizModeBadge(item.mode);
                 const isCompleted = item.status === "Completed";
-                const isInProgress = item.status === "InProgress";
-                const isCramming = item.mode === "Cramming";
+                const isExpired = item.status === "Expired";
+                const progressPct =
+                  item.totalItems > 0
+                    ? Math.round((item.answeredItems / item.totalItems) * 100)
+                    : 0;
+                const canOpenDetail =
+                  isCompleted || isExpired || item.status === "Canceled";
+
+                const handleCardClick = () => {
+                  if (isCompleted || isExpired) {
+                    openQuizResultModal(item.id);
+                  } else if (item.status === "Canceled") {
+                    openQuizSessionDetailModal(item);
+                  }
+                };
 
                 return (
                   <div
                     key={item.id}
-                    className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs hover:border-[#5B8267]/40 transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+                    onClick={canOpenDetail ? handleCardClick : undefined}
+                    className={`rounded-2xl border p-3.5 shadow-2xs transition-all flex flex-col justify-between gap-2.5 min-h-[164px] ${
+                      badge.cardClassName
+                    } ${canOpenDetail ? "cursor-pointer hover:shadow-md" : ""}`}
                   >
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
+                    {/* Hàng trên: Chế độ + Điểm số */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1 min-w-0">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.className}`}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border truncate ${modeBadge.className}`}
                         >
-                          {badge.icon}
-                          {badge.label}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
-                          {isCramming ? "Ôn tự do (Cramming)" : "Ôn chuẩn SM-2"}
+                          {modeBadge.shortLabel}
                         </span>
                         {isCompleted && !item.isEvaluated && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                            AI đang chấm...
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
+                            <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                            AI chấm
                           </span>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                        {item.score != null && (
-                          <span className="text-lg font-black text-[#5B8267] dark:text-emerald-400">
-                            {Math.round(item.score)}%
-                          </span>
-                        )}
-                        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                          {item.correctItems ?? 0} câu đúng ·{" "}
-                          {item.answeredItems}/{item.totalItems} đã trả lời
+                      {item.score != null ? (
+                        <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
+                          {Math.round(item.score)}%
                         </span>
+                      ) : (
+                        <span className="text-xs font-black font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                          {item.answeredItems}/{item.totalItems}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Phần giữa: Thống kê ngắn + Thanh tiến độ + Thời gian */}
+                    <div className="space-y-1.5 min-w-0">
+                      <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {item.correctItems ?? 0} câu đúng ·{" "}
+                        {item.answeredItems}/{item.totalItems} câu
+                      </p>
+
+                      <div className="w-full h-1 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            isCompleted ? "bg-[#5B8267]" : "bg-slate-400"
+                          }`}
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(
+                                0,
+                                item.score != null ? item.score : progressPct
+                              )
+                            )}%`,
+                          }}
+                        />
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                        <span>Tạo lúc: {formatDateTime(item.createdAt)}</span>
-                        {item.completedAt ? (
-                          <span>
-                            Nộp lúc: {formatDateTime(item.completedAt)}
-                          </span>
-                        ) : (
-                          <span>Hết hạn: {formatDateTime(item.expiresAt)}</span>
-                        )}
+                      <div className="space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="truncate">
+                          Tạo: {formatDateTime(item.createdAt)}
+                        </p>
+                        <p className="truncate">
+                          {item.completedAt
+                            ? `Nộp: ${formatDateTime(item.completedAt)}`
+                            : `Hết hạn: ${formatDateTime(item.expiresAt)}`}
+                        </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {isCompleted && (
+                    {/* Hàng đáy: Status badge trái + Nút thao tác phải */}
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0">
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap ${badge.className}`}
+                      >
+                        {badge.icon}
+                        <span>{badge.label}</span>
+                      </span>
+
+                      {canOpenDetail && (
                         <button
                           type="button"
-                          onClick={() => openQuizResultModal(item.id)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white transition-colors cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCardClick();
+                          }}
+                          className={
+                            isCompleted
+                              ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white transition-colors cursor-pointer shrink-0"
+                              : "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-emerald-400 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+                          }
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                          Xem chi tiết
+                          <Eye className="w-3 h-3" />
+                          <span>Chi tiết</span>
                         </button>
-                      )}
-                      {(item.status === "Expired" || item.status === "Canceled") && (
-                        <button
-                          type="button"
-                          onClick={() => openQuizSessionDetailModal(item)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-emerald-400 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          Xem chi tiết
-                        </button>
-                      )}
-                      {isInProgress && (
-                        <Link
-                          href={`/srs/quiz?attemptId=${item.id}`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors"
-                        >
-                          <Play className="w-3.5 h-3.5" />
-                          Tiếp tục làm
-                        </Link>
                       )}
                     </div>
                   </div>
@@ -646,75 +1744,102 @@ export default function SrsHistoryPage() {
         ) : flashcardItems.length === 0 ? (
           <EmptyHistoryState tab="flashcard" statusFilter={statusFilter} />
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
             {flashcardItems.map((item) => {
               const badge = getStatusBadge(item.status);
               const isCompleted = item.status === "Completed";
-              const isInProgress = item.status === "InProgress";
+              const canOpenDetail =
+                isCompleted ||
+                item.status === "Expired" ||
+                item.status === "Canceled";
+              const progressPct =
+                item.totalItems > 0
+                  ? Math.round((item.completedItems / item.totalItems) * 100)
+                  : 0;
+
+              const handleCardClick = () => {
+                if (isCompleted) {
+                  openFlashcardResultModal(item.id);
+                } else if (
+                  item.status === "Expired" ||
+                  item.status === "Canceled"
+                ) {
+                  openFlashcardSessionDetailModal(item);
+                }
+              };
 
               return (
                 <div
                   key={item.id}
-                  className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs hover:border-[#5B8267]/40 transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+                  onClick={canOpenDetail ? handleCardClick : undefined}
+                  className={`rounded-2xl border p-3.5 shadow-2xs transition-all flex flex-col justify-between gap-2.5 min-h-[164px] ${
+                    badge.cardClassName
+                  } ${canOpenDetail ? "cursor-pointer hover:shadow-md" : ""}`}
                 >
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.className}`}
-                      >
-                        {badge.icon}
-                        {badge.label}
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
-                        Flashcard SM-2
-                      </span>
-                    </div>
+                  {/* Hàng trên: Nhãn Flashcard + Tỷ lệ hoàn thành */}
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 truncate">
+                      Flashcard SM-2
+                    </span>
+                    <span className="text-base font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
+                      {progressPct}%
+                    </span>
+                  </div>
 
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  {/* Phần giữa: Số thẻ đã ôn + Thanh tiến độ + Thời gian */}
+                  <div className="space-y-1.5 min-w-0">
+                    <p className="text-xs sm:text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
                       Đã ôn {item.completedItems}/{item.totalItems} thẻ từ vựng
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                      <span>Bắt đầu: {formatDateTime(item.createdAt)}</span>
-                      {item.completedAt ? (
-                        <span>
-                          Hoàn thành: {formatDateTime(item.completedAt)}
-                        </span>
-                      ) : (
-                        <span>Hết hạn: {formatDateTime(item.expiresAt)}</span>
-                      )}
+                    <div className="w-full h-1 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          isCompleted ? "bg-[#5B8267]" : "bg-slate-400"
+                        }`}
+                        style={{
+                          width: `${Math.min(100, Math.max(0, progressPct))}%`,
+                        }}
+                      />
+                    </div>
+
+                    <div className="space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="truncate">
+                        Bắt đầu: {formatDateTime(item.createdAt)}
+                      </p>
+                      <p className="truncate">
+                        {item.completedAt
+                          ? `Xong: ${formatDateTime(item.completedAt)}`
+                          : `Hết hạn: ${formatDateTime(item.expiresAt)}`}
+                      </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isCompleted && (
+                  {/* Hàng đáy: Status badge trái + Nút thao tác phải */}
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0">
+                    <span
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap ${badge.className}`}
+                    >
+                      {badge.icon}
+                      <span>{badge.label}</span>
+                    </span>
+
+                    {canOpenDetail && (
                       <button
                         type="button"
-                        onClick={() => openFlashcardResultModal(item.id)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white transition-colors cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCardClick();
+                        }}
+                        className={
+                          isCompleted
+                            ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white transition-colors cursor-pointer shrink-0"
+                            : "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-emerald-400 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+                        }
                       >
-                        <Eye className="w-3.5 h-3.5" />
-                        Xem chi tiết
+                        <Eye className="w-3 h-3" />
+                        <span>Chi tiết</span>
                       </button>
-                    )}
-                    {(item.status === "Expired" || item.status === "Canceled") && (
-                      <button
-                        type="button"
-                        onClick={() => openFlashcardSessionDetailModal(item)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B8267]/50 hover:text-[#5B8267] dark:hover:text-emerald-400 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        Xem chi tiết
-                      </button>
-                    )}
-                    {isInProgress && (
-                      <Link
-                        href="/srs/flashcards"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors"
-                      >
-                        <Play className="w-3.5 h-3.5" />
-                        Tiếp tục ôn
-                      </Link>
                     )}
                   </div>
                 </div>
@@ -727,35 +1852,39 @@ export default function SrsHistoryPage() {
         {!isLoading &&
           !errorMessage &&
           activePagination &&
-          activePagination.totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2">
+          (displayTotalCount > 0 || activePagination.totalPages > 1) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Trang {activePagination.pageNumber} /{" "}
-                {activePagination.totalPages}
+                {activePagination.totalPages > 1
+                  ? `Trang ${activePagination.pageNumber} / ${activePagination.totalPages} • Tổng ${displayTotalCount} phiên`
+                  : `Hiển thị ${visibleItemsCount} / ${displayTotalCount} phiên`}
               </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={!activePagination.hasPreviousPage}
-                  onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  Trước
-                </button>
-                <button
-                  type="button"
-                  disabled={!activePagination.hasNextPage}
-                  onClick={() => setPageNumber((p) => p + 1)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                >
-                  Sau
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              {activePagination.totalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!activePagination.hasPreviousPage}
+                    onClick={() =>
+                      syncUrlParams({ page: Math.max(1, pageNumber - 1) })
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    Trước
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!activePagination.hasNextPage}
+                    onClick={() => syncUrlParams({ page: pageNumber + 1 })}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    Sau
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
-      </div>
 
       {/* Modal chi tiết kết quả Quiz / Flashcard */}
       {detailKind && (
@@ -764,6 +1893,16 @@ export default function SrsHistoryPage() {
           onClick={closeDetailModal}
         >
           <div
+            ref={modalContainerRef}
+            onPlayCapture={(e) => {
+              const target = e.target as HTMLMediaElement;
+              if (
+                target &&
+                (target.tagName === "AUDIO" || target.tagName === "VIDEO")
+              ) {
+                handleMediaPlay(target);
+              }
+            }}
             className="w-full max-w-3xl max-h-[88vh] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
@@ -780,11 +1919,13 @@ export default function SrsHistoryPage() {
                 <div>
                   <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100">
                     {detailKind === "quiz"
-                      ? quizSessionDetail || quizSummaryFallback
+                      ? !quizDetail && (quizSessionDetail || quizSummaryFallback)
                         ? (quizSessionDetail?.status || quizSummaryFallback?.status) === "Canceled"
                           ? "Chi tiết lượt Quiz đã hủy"
                           : "Chi tiết lượt Quiz hết hạn"
-                        : "Chi tiết kết quả Quiz"
+                        : quizDetail?.status === "Expired"
+                          ? "Chi tiết kết quả Quiz (Hết hạn)"
+                          : "Chi tiết kết quả Quiz"
                       : flashcardSessionDetail || flashcardSummaryFallback
                         ? (flashcardSessionDetail?.status || flashcardSummaryFallback?.status) === "Canceled"
                           ? "Chi tiết phiên Flashcard đã hủy"
@@ -793,7 +1934,9 @@ export default function SrsHistoryPage() {
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {detailKind === "quiz" && quizDetail
-                      ? `Nộp lúc ${formatDateTime(quizDetail.completedAt)}`
+                      ? quizDetail.completedAt
+                        ? `Nộp lúc ${formatDateTime(quizDetail.completedAt)}`
+                        : `Tạo lúc ${formatDateTime(quizDetail.createdAt)}`
                       : detailKind === "quiz" && (quizSessionDetail || quizSummaryFallback)
                         ? `Tạo lúc ${formatDateTime(quizSessionDetail?.createdAt || quizSummaryFallback?.createdAt)} · Hết hạn ${formatDateTime(quizSessionDetail?.expiresAt || quizSummaryFallback?.expiresAt)}`
                         : detailKind === "flashcard" && flashcardDetail
@@ -824,238 +1967,479 @@ export default function SrsHistoryPage() {
                   </span>
                 </div>
               ) : detailError ? (
-                <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-5 text-center space-y-2">
-                  <p className="text-sm font-bold text-rose-700 dark:text-rose-300">
-                    {detailError}
-                  </p>
-                </div>
+                <HistoryErrorBox
+                  compact
+                  error={detailError}
+                  onRetry={
+                    detailError.kind === "generic" &&
+                    ((detailKind === "quiz" && urlAttemptId) ||
+                      (detailKind === "flashcard" && urlSessionId))
+                      ? () => {
+                          if (detailKind === "quiz" && urlAttemptId) {
+                            void loadQuizDetailModal(urlAttemptId);
+                          } else if (
+                            detailKind === "flashcard" &&
+                            urlSessionId
+                          ) {
+                            void loadFlashcardDetailModal(urlSessionId);
+                          }
+                        }
+                      : undefined
+                  }
+                  onClose={closeDetailModal}
+                />
               ) : detailKind === "quiz" && quizDetail ? (
-                <>
-                  {/* Tổng quan Quiz */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                        Điểm số
-                      </p>
-                      <p className="text-xl font-black text-[#5B8267] dark:text-emerald-400">
-                        {Math.round(quizDetail.score)}%
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                        Số câu đúng
-                      </p>
-                      <p className="text-xl font-black text-slate-900 dark:text-slate-100">
-                        {quizDetail.correctItems}/{quizDetail.totalItems}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                        Đã trả lời
-                      </p>
-                      <p className="text-xl font-black text-slate-900 dark:text-slate-100">
-                        {quizDetail.answeredItems}/{quizDetail.totalItems}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                        Chấm điểm AI
-                      </p>
-                      <p className="text-xs font-black mt-1">
-                        {quizDetail.isEvaluated ? (
-                          <span className="text-emerald-600 dark:text-emerald-400">
-                            Đã hoàn tất
-                          </span>
-                        ) : quizEvalTimedOut ? (
-                          <button
-                            type="button"
-                            disabled={isRefreshingQuizEval}
-                            onClick={handleManualRefreshQuizEval}
-                            className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 hover:underline cursor-pointer disabled:opacity-50"
+                (() => {
+                  const statusBadge = getStatusBadge(
+                    quizDetail.status || "Completed"
+                  );
+                  const modeBadge = getQuizModeBadge(quizDetail.mode);
+                  const mergedQuestions = buildMergedQuizItems(
+                    quizDetail,
+                    quizSessionDetail
+                  );
+
+                  return (
+                    <>
+                      {/* Banner chế độ & trạng thái bài Quiz */}
+                      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-[#FAF9F6] dark:bg-slate-800/60 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusBadge.className}`}
                           >
-                            {isRefreshingQuizEval ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <RotateCcw className="w-3.5 h-3.5" />
-                            )}
-                            Kiểm tra lại
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            Đang chấm
+                            {statusBadge.icon}
+                            {statusBadge.label}
                           </span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Danh sách từng câu trả lời */}
-                  <div className="space-y-3">
-                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Chi tiết từng câu ({quizDetail.answers?.length ?? 0})
-                    </h3>
-                    {(quizDetail.answers ?? []).map((ans, idx) => (
-                      <div
-                        key={ans.itemId || idx}
-                        className={`rounded-2xl border p-4 space-y-2 ${
-                          ans.isCorrect
-                            ? "border-emerald-200/90 bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-950/15"
-                            : "border-rose-200/90 bg-rose-50/40 dark:border-rose-900/50 dark:bg-rose-950/15"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[11px] font-black text-slate-500">
-                                Câu {ans.sequence || idx + 1}
-                              </span>
-                              {ans.questionType && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
-                                  {ans.questionType}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                              {ans.question || "(Không có nội dung câu hỏi)"}
-                            </p>
-                          </div>
-                          {ans.isCorrect ? (
-                            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                          ) : (
-                            <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
-                          )}
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${modeBadge.className}`}
+                          >
+                            {modeBadge.label}
+                          </span>
                         </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
-                          <div className="rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-3 py-2">
-                            <span className="text-slate-500 block text-[11px]">
-                              Câu trả lời của bạn:
-                            </span>
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
-                              {resolveChoiceLabel(
-                                ans.selectedAnswer,
-                                ans.choices
-                              )}
-                            </span>
-                          </div>
-                          <div className="rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-3 py-2">
-                            <span className="text-slate-500 block text-[11px]">
-                              Đáp án chuẩn:
-                            </span>
-                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                              {resolveChoiceLabel(
-                                ans.correctAnswer,
-                                ans.choices
-                              )}
-                            </span>
-                          </div>
-                        </div>
-
-                        {ans.mediaMetadata?.reading && (
-                          <p className="text-xs text-slate-600 dark:text-slate-300">
-                            <span className="font-bold">Cách đọc:</span>{" "}
-                            {ans.mediaMetadata.reading}
-                          </p>
-                        )}
-                        {ans.feedback && (
-                          <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 rounded-xl px-3 py-2">
-                            <span className="font-bold">Nhận xét AI:</span>{" "}
-                            {ans.feedback}
-                          </p>
-                        )}
-                        {ans.explanation && (
-                          <p className="text-xs text-slate-600 dark:text-slate-300">
-                            <span className="font-bold">Giải thích:</span>{" "}
-                            {ans.explanation}
-                          </p>
+                        {modeBadge.isPracticeOnly && (
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            Chỉ lưu lịch sử bài làm, không đổi lịch SM-2
+                          </span>
                         )}
                       </div>
-                    ))}
-                  </div>
-                </>
-              ) : detailKind === "flashcard" && flashcardDetail ? (
-                <>
-                  {/* Tổng quan Flashcard */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
-                      <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                        Tổng số thẻ
-                      </p>
-                      <p className="text-xl font-black text-slate-900 dark:text-slate-100">
-                        {flashcardDetail.totalItems}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 p-3">
-                      <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                        Nhớ dễ (Easy)
-                      </p>
-                      <p className="text-xl font-black text-emerald-700 dark:text-emerald-300">
-                        {flashcardDetail.easyCount}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-3">
-                      <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                        Hơi khó (Hard)
-                      </p>
-                      <p className="text-xl font-black text-amber-700 dark:text-amber-300">
-                        {flashcardDetail.hardCount}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 p-3">
-                      <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                        Quên (Forgot)
-                      </p>
-                      <p className="text-xl font-black text-rose-700 dark:text-rose-300">
-                        {flashcardDetail.forgotCount}
-                      </p>
-                    </div>
-                  </div>
 
-                  {/* Danh sách từng từ */}
-                  <div className="space-y-2.5">
-                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Kết quả từng thẻ ({flashcardDetail.results?.length ?? 0})
-                    </h3>
-                    {(flashcardDetail.results ?? []).map((card) => {
-                      const ratingBadge = getRatingBadge(card.rating);
-                      return (
-                        <div
-                          key={card.savedItemId}
-                          className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                        >
-                          <div className="space-y-0.5">
-                            <div className="flex items-baseline gap-2">
-                              <span className="text-base font-black text-slate-900 dark:text-slate-100">
-                                {card.expression || "--"}
+                      {/* Tổng quan Quiz */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
+                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            Điểm số
+                          </p>
+                          <p className="text-xl font-black text-[#5B8267] dark:text-emerald-400">
+                            {Math.round(quizDetail.score)}%
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
+                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            Số câu đúng
+                          </p>
+                          <p className="text-xl font-black text-slate-900 dark:text-slate-100">
+                            {quizDetail.correctItems}/{quizDetail.totalItems}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
+                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            Đã trả lời
+                          </p>
+                          <p className="text-xl font-black text-slate-900 dark:text-slate-100">
+                            {quizDetail.answeredItems}/{quizDetail.totalItems}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
+                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            Chấm điểm AI
+                          </p>
+                          <p className="text-xs font-black mt-1">
+                            {quizDetail.isEvaluated ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                Đã hoàn tất
                               </span>
-                              {card.reading && (
-                                <span className="text-xs text-slate-500 dark:text-slate-400">
-                                  ({card.reading})
-                                </span>
+                            ) : quizEvalTimedOut ? (
+                              <button
+                                type="button"
+                                disabled={isRefreshingQuizEval}
+                                onClick={handleManualRefreshQuizEval}
+                                className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 hover:underline cursor-pointer disabled:opacity-50"
+                              >
+                                {isRefreshingQuizEval ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                )}
+                                Kiểm tra lại
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                Đang chấm
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Danh sách từng câu */}
+                      <div className="space-y-3">
+                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Chi tiết từng câu ({mergedQuestions.length})
+                        </h3>
+                        {mergedQuestions.map((ans, idx) => {
+                          const isSkipped = ans.selectedAnswer === "SKIP";
+                          const spentLabel = formatTimeSpentSeconds(
+                            ans.timeSpentMs
+                          );
+                          const hasChoices =
+                            Array.isArray(ans.choices) && ans.choices.length > 0;
+                          const mediaNode = renderQuestionMedia(
+                            ans.mediaType,
+                            ans.mediaUrl,
+                            handleMediaPlay
+                          );
+
+                          const cardBorderClass = ans.isUnanswered
+                            ? "border-slate-200/90 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40"
+                            : ans.isCorrect
+                            ? "border-emerald-200/90 bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-950/15"
+                            : isSkipped
+                            ? "border-amber-200/90 bg-amber-50/35 dark:border-amber-900/50 dark:bg-amber-950/15"
+                            : "border-rose-200/90 bg-rose-50/40 dark:border-rose-900/50 dark:bg-rose-950/15";
+
+                          return (
+                            <div
+                              key={ans.key || idx}
+                              className={`rounded-2xl border p-4 space-y-3 ${cardBorderClass}`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="space-y-1.5 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-[11px] font-black text-slate-500 dark:text-slate-400">
+                                      Câu {ans.sequence || idx + 1}
+                                    </span>
+                                    {ans.questionType && (
+                                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+                                        {ans.questionType}
+                                      </span>
+                                    )}
+                                    {spentLabel && (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/70 dark:border-slate-700">
+                                        <Clock className="w-3 h-3" />
+                                        {spentLabel}
+                                      </span>
+                                    )}
+                                    {!ans.isUnanswered &&
+                                      typeof ans.quality === "number" && (
+                                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+                                          Quality: {ans.quality}/5
+                                        </span>
+                                      )}
+                                    {(() => {
+                                      const detailHref = resolveWordDetailHref(ans, userSavedItems);
+                                      if (!detailHref) return null;
+                                      return (
+                                        <Link
+                                          href={detailHref}
+                                          onClick={pauseAllModalMedia}
+                                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-emerald-400 dark:hover:text-white border border-[#5B8267]/30 transition-all cursor-pointer shadow-2xs"
+                                          title="Xem biểu đồ và lịch sử biến thiên của từ vựng này"
+                                        >
+                                          <Activity className="w-3 h-3" />
+                                          <span>Biến thiên từ</span>
+                                        </Link>
+                                      );
+                                    })()}
+                                  </div>
+                                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                    {ans.question || "(Không có nội dung câu hỏi)"}
+                                  </p>
+                                </div>
+
+                                {ans.isUnanswered ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300 shrink-0">
+                                    Chưa trả lời
+                                  </span>
+                                ) : isSkipped ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 shrink-0">
+                                    Đã bỏ qua
+                                  </span>
+                                ) : ans.isCorrect ? (
+                                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                                ) : (
+                                  <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                                )}
+                              </div>
+
+                              {mediaNode && <div className="pt-0.5">{mediaNode}</div>}
+
+                              {hasChoices ? (
+                                <div className="space-y-1.5">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                    {(ans.choices ?? []).map((choice) => {
+                                      const isCorrectOption =
+                                        Boolean(ans.correctAnswer) &&
+                                        (choice.id === ans.correctAnswer ||
+                                          choice.text === ans.correctAnswer);
+                                      const isUserChoice =
+                                        Boolean(ans.selectedAnswer) &&
+                                        !isSkipped &&
+                                        (choice.id === ans.selectedAnswer ||
+                                          choice.text === ans.selectedAnswer);
+
+                                      let choiceStyle =
+                                        "bg-white/80 dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300";
+                                      if (isCorrectOption) {
+                                        choiceStyle =
+                                          "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold";
+                                      } else if (isUserChoice && !ans.isCorrect) {
+                                        choiceStyle =
+                                          "bg-rose-50 dark:bg-rose-950/40 border-rose-400 dark:border-rose-700 text-rose-800 dark:text-rose-200 font-bold";
+                                      }
+
+                                      return (
+                                        <div
+                                          key={choice.id}
+                                          className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${choiceStyle}`}
+                                        >
+                                          <span className="truncate">
+                                            {choice.text}
+                                          </span>
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                            {isUserChoice && (
+                                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-900/10 dark:bg-white/10">
+                                                Bạn chọn
+                                              </span>
+                                            )}
+                                            {isCorrectOption && (
+                                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                  {isSkipped && (
+                                    <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                                      Bạn đã bỏ qua câu này (SKIP).
+                                    </p>
+                                  )}
+                                  {ans.isUnanswered && (
+                                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                      Chưa trả lời câu hỏi này trước khi nộp bài.
+                                    </p>
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+                                  <div className="rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-3 py-2">
+                                    <span className="text-slate-500 block text-[11px]">
+                                      Câu trả lời của bạn:
+                                    </span>
+                                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                                      {resolveChoiceLabel(
+                                        ans.selectedAnswer,
+                                        ans.choices
+                                      )}
+                                    </span>
+                                  </div>
+                                  {!ans.isUnanswered && (
+                                    <div className="rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-3 py-2">
+                                      <span className="text-slate-500 block text-[11px]">
+                                        Đáp án chuẩn:
+                                      </span>
+                                      <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                                        {resolveChoiceLabel(
+                                          ans.correctAnswer,
+                                          ans.choices
+                                        )}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {ans.mediaMetadata?.reading && (
+                                <p className="text-xs text-slate-600 dark:text-slate-300">
+                                  <span className="font-bold">Cách đọc:</span>{" "}
+                                  {ans.mediaMetadata.reading}
+                                </p>
+                              )}
+                              {ans.feedback && (
+                                <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 rounded-xl px-3 py-2">
+                                  <span className="font-bold">Nhận xét AI:</span>{" "}
+                                  {ans.feedback}
+                                </p>
+                              )}
+                              {ans.explanation && (
+                                <p className="text-xs text-slate-600 dark:text-slate-300">
+                                  <span className="font-bold">Giải thích:</span>{" "}
+                                  {ans.explanation}
+                                </p>
                               )}
                             </div>
-                            <p className="text-xs text-slate-600 dark:text-slate-300">
-                              {card.meaning || "--"}
-                            </p>
-                          </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()
+              ) : detailKind === "flashcard" && flashcardDetail ? (
+                (() => {
+                  const totalRated = Math.max(
+                    1,
+                    flashcardDetail.easyCount +
+                      flashcardDetail.hardCount +
+                      flashcardDetail.forgotCount
+                  );
+                  const easyPct = Math.round(
+                    (flashcardDetail.easyCount / totalRated) * 100
+                  );
+                  const hardPct = Math.round(
+                    (flashcardDetail.hardCount / totalRated) * 100
+                  );
+                  const forgotPct = Math.max(0, 100 - easyPct - hardPct);
 
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${ratingBadge.className}`}
-                            >
-                              {ratingBadge.label}
-                            </span>
-                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                              Chu kỳ: {card.intervalDays} ngày · Lặp{" "}
-                              {card.repetitions}
-                            </span>
-                          </div>
+                  return (
+                    <>
+                      {/* Tổng quan Flashcard */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3">
+                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            Tổng số thẻ
+                          </p>
+                          <p className="text-xl font-black text-slate-900 dark:text-slate-100">
+                            {flashcardDetail.totalItems}
+                          </p>
                         </div>
-                      );
-                    })}
-                  </div>
-                </>
+                        <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 p-3">
+                          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                            Nhớ dễ (Easy)
+                          </p>
+                          <p className="text-xl font-black text-emerald-700 dark:text-emerald-300">
+                            {flashcardDetail.easyCount}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-3">
+                          <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                            Hơi khó (Hard)
+                          </p>
+                          <p className="text-xl font-black text-amber-700 dark:text-amber-300">
+                            {flashcardDetail.hardCount}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 p-3">
+                          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                            Quên (Forgot)
+                          </p>
+                          <p className="text-xl font-black text-rose-700 dark:text-rose-300">
+                            {flashcardDetail.forgotCount}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Thanh tóm tắt phân bố đánh giá */}
+                      <div className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 p-3 space-y-2">
+                        <div className="w-full h-2.5 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex">
+                          {flashcardDetail.easyCount > 0 && (
+                            <div
+                              className="h-full bg-emerald-500 transition-all"
+                              style={{
+                                width: `${(flashcardDetail.easyCount / totalRated) * 100}%`,
+                              }}
+                              title={`Nhớ dễ: ${flashcardDetail.easyCount}`}
+                            />
+                          )}
+                          {flashcardDetail.hardCount > 0 && (
+                            <div
+                              className="h-full bg-amber-500 transition-all"
+                              style={{
+                                width: `${(flashcardDetail.hardCount / totalRated) * 100}%`,
+                              }}
+                              title={`Hơi khó: ${flashcardDetail.hardCount}`}
+                            />
+                          )}
+                          {flashcardDetail.forgotCount > 0 && (
+                            <div
+                              className="h-full bg-rose-500 transition-all"
+                              style={{
+                                width: `${(flashcardDetail.forgotCount / totalRated) * 100}%`,
+                              }}
+                              title={`Quên: ${flashcardDetail.forgotCount}`}
+                            />
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <span className="text-emerald-700 dark:text-emerald-300">
+                            Dễ: {easyPct}%
+                          </span>
+                          <span className="text-amber-700 dark:text-amber-300">
+                            Khó: {hardPct}%
+                          </span>
+                          <span className="text-rose-700 dark:text-rose-300">
+                            Quên: {forgotPct}%
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Danh sách từng từ */}
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Kết quả từng thẻ ({flashcardDetail.results?.length ?? 0})
+                          </h3>
+                        </div>
+                        {(flashcardDetail.results ?? []).map((card) => {
+                          const ratingBadge = getRatingBadge(card.rating);
+                          return (
+                            <Link
+                              key={card.savedItemId}
+                              href={`/srs/detail/${encodeURIComponent(card.savedItemId)}`}
+                              className="w-full text-left rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 hover:border-[#5B8267]/60 hover:bg-[#5B8267]/4 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors group"
+                            >
+                              <div className="space-y-0.5">
+                                <div className="flex items-baseline gap-2">
+                                  <span className="text-base font-black text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
+                                    {card.expression || "--"}
+                                  </span>
+                                  {card.reading && (
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                      ({card.reading})
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-slate-600 dark:text-slate-300">
+                                  {card.meaning || "--"}
+                                </p>
+                              </div>
+
+                              <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${ratingBadge.className}`}
+                                  >
+                                    {ratingBadge.label}
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                    Chu kỳ: {card.intervalDays} ngày · Lặp{" "}
+                                    {card.repetitions}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                                  <span className="inline-flex items-center gap-1">
+                                    <Calendar className="w-3 h-3" />
+                                    Hẹn ôn: {formatDateTime(card.nextDueAt)}
+                                  </span>
+                                </div>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()
               ) : detailKind === "quiz" && (quizSessionDetail || quizSummaryFallback) ? (
                 (() => {
                   const status =
@@ -1088,10 +2472,12 @@ export default function SrsHistoryPage() {
                             {badge.icon}
                             {badge.label}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            {mode === "Cramming"
-                              ? "Ôn tự do (Cramming)"
-                              : "Ôn chuẩn SM-2"}
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              getQuizModeBadge(mode).className
+                            }`}
+                          >
+                            {getQuizModeBadge(mode).shortLabel}
                           </span>
                         </div>
                         <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -1136,7 +2522,7 @@ export default function SrsHistoryPage() {
                               key={q.itemId || idx}
                               className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-[#FAF9F6] dark:bg-slate-800/50 p-4 space-y-2"
                             >
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-[11px] font-black text-slate-500">
                                   Câu {q.sequence || idx + 1}
                                 </span>
@@ -1145,10 +2531,34 @@ export default function SrsHistoryPage() {
                                     {q.questionType}
                                   </span>
                                 )}
+                                {(() => {
+                                  const detailHref = resolveWordDetailHref(q, userSavedItems);
+                                  if (!detailHref) return null;
+                                  return (
+                                    <Link
+                                      href={detailHref}
+                                      onClick={pauseAllModalMedia}
+                                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-[#5B8267]/10 hover:bg-[#5B8267] text-[#5B8267] hover:text-white dark:text-emerald-400 dark:hover:text-white border border-[#5B8267]/30 transition-all cursor-pointer shadow-2xs"
+                                      title="Xem biểu đồ và lịch sử biến thiên của từ vựng này"
+                                    >
+                                      <Activity className="w-3 h-3" />
+                                      <span>Biến thiên từ</span>
+                                    </Link>
+                                  );
+                                })()}
                               </div>
                               <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
                                 {q.question || "(Không có nội dung câu hỏi)"}
                               </p>
+                              {q.mediaUrl && (
+                                <div className="pt-1">
+                                  {renderQuestionMedia(
+                                    q.mediaType,
+                                    q.mediaUrl,
+                                    handleMediaPlay
+                                  )}
+                                </div>
+                              )}
                               <div className="rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-3 py-2 text-xs">
                                 <span className="text-slate-500 block text-[11px]">
                                   Câu trả lời đã chọn:
@@ -1238,14 +2648,13 @@ export default function SrsHistoryPage() {
                           </h3>
                           {cards.map((card, idx) => {
                             const ratingBadge = getRatingBadge(card.rating);
-                            return (
-                              <div
-                                key={card.savedItemId || card.id || idx}
-                                className="rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                              >
+                            const targetSavedItemId =
+                              card.savedItemId || card.id || "";
+                            const cardBody = (
+                              <>
                                 <div className="space-y-0.5">
                                   <div className="flex items-baseline gap-2">
-                                    <span className="text-base font-black text-slate-900 dark:text-slate-100">
+                                    <span className="text-base font-black text-slate-900 dark:text-slate-100 group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors">
                                       {card.expression || "--"}
                                     </span>
                                     {card.reading && (
@@ -1258,11 +2667,30 @@ export default function SrsHistoryPage() {
                                     {card.meaning || "--"}
                                   </p>
                                 </div>
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border self-start sm:self-center shrink-0 ${ratingBadge.className}`}
-                                >
-                                  {card.rating ? ratingBadge.label : "Chưa đánh giá"}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${ratingBadge.className}`}
+                                  >
+                                    {card.rating ? ratingBadge.label : "Chưa đánh giá"}
+                                  </span>
+                                </div>
+                              </>
+                            );
+
+                            return targetSavedItemId ? (
+                              <Link
+                                key={targetSavedItemId || idx}
+                                href={`/srs/detail/${encodeURIComponent(targetSavedItemId)}`}
+                                className="w-full text-left rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 hover:border-[#5B8267]/60 hover:bg-[#5B8267]/4 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors group"
+                              >
+                                {cardBody}
+                              </Link>
+                            ) : (
+                              <div
+                                key={idx}
+                                className="w-full rounded-2xl bg-[#FAF9F6] dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                              >
+                                {cardBody}
                               </div>
                             );
                           })}
@@ -1343,5 +2771,19 @@ function EmptyHistoryState({
         Đi tới Sổ tay SRS
       </Link>
     </div>
+  );
+}
+
+export default function SrsHistoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-slate-950">
+          <div className="w-8 h-8 rounded-full border-2 border-[#5B8267] border-t-transparent animate-spin" />
+        </div>
+      }
+    >
+      <SrsHistoryPageContent />
+    </Suspense>
   );
 }

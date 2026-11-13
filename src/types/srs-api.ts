@@ -465,8 +465,11 @@ export type SrsQuestionTypeCode =
  * Một câu hỏi trắc nghiệm, điền từ hoặc đa phương thức trong bài Quiz (SRS 2.0)
  */
 export interface QuizQuestionDto {
-  /** ID của từ vựng SavedItem gắn với câu hỏi (khóa định danh trong Attempt Detail) */
+  /** ID của quiz item gắn với câu hỏi (khóa định danh trong Attempt Detail: quizItemId) */
   itemId: string;
+
+  /** (SRS 2.0) ID của từ vựng đã lưu trong sổ tay (SavedItemId - UUID) */
+  savedItemId?: string | null;
 
   /** (SRS 2.0) Thứ tự câu hỏi trong đề thi (1, 2, 3...) */
   sequence: number;
@@ -560,6 +563,7 @@ export interface UpdateAttemptDetailRequest {
  */
 export interface QuizAnswerResultDto {
   itemId: string;
+  savedItemId?: string | null;
   sequence: number;
   question?: string | null;
   choices?: QuizChoiceDto[] | null;
