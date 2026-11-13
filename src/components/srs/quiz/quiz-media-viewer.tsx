@@ -334,9 +334,7 @@ export function QuizMediaViewer({
   // 3. GIAO DIỆN VIDEO CLIP NGỮ CẢNH
   if (isVideo) {
     const effectiveVideoUrl = videoUrl;
-    const effectiveThumb =
-      videoThumbnail ||
-      "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=600&auto=format&fit=crop&q=80";
+    const effectiveThumb = videoThumbnail || undefined;
 
     const handleToggleVideoPlay = () => {
       if (!videoRef.current) return;
@@ -362,18 +360,31 @@ export function QuizMediaViewer({
               ref={videoRef}
               src={effectiveVideoUrl}
               poster={effectiveThumb}
+              preload="metadata"
               loop
               playsInline
               onPlay={() => setIsPlayingVideo(true)}
               onPause={() => setIsPlayingVideo(false)}
               className="w-full h-full object-cover max-h-[150px] sm:max-h-[180px]"
             />
-          ) : (
+          ) : effectiveThumb ? (
             <img
               src={effectiveThumb}
-              alt="Video thumbnail"
+              alt={videoTitle || "Video thumbnail"}
               className="w-full h-full object-cover max-h-[150px] sm:max-h-[180px]"
             />
+          ) : (
+            <div className="w-full h-full min-h-[140px] bg-slate-950 flex flex-col items-center justify-center text-slate-500 gap-1.5 p-4">
+              <Video className="w-8 h-8 text-[#5B8267]/60" />
+              <span className="text-xs font-bold text-slate-300">
+                {videoTitle || "Video ngữ cảnh hội thoại"}
+              </span>
+              {timestamp && (
+                <span className="text-[11px] font-mono text-slate-400">
+                  Thời điểm: {timestamp}
+                </span>
+              )}
+            </div>
           )}
 
           {/* Nút Play / Pause giữa video */}

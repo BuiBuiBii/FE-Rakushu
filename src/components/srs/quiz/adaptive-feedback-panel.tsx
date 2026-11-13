@@ -194,12 +194,12 @@ export function AdaptiveFeedbackPanel({
             </div>
           )}
 
-          {/* Banner trạng thái khi AI đang chấm phản hồi cá nhân hóa bất đồng bộ */}
+          {/* Banner trạng thái khi hệ thống đang phân tích phản hồi cá nhân hóa bất đồng bộ */}
           {isPendingAi && (
             <div className="rounded-2xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2.5 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-200">
               <Loader2 className="w-4 h-4 animate-spin text-amber-600 dark:text-amber-400 shrink-0" />
               <span>
-                AI đang phân tích nhận xét cá nhân hóa cho câu trả lời này. Kết quả và giải thích gốc đã sẵn sàng bên dưới.
+                Hệ thống đang phân tích phản hồi thích ứng cho câu trả lời này. Kết quả và giải thích gốc đã sẵn sàng bên dưới.
               </span>
             </div>
           )}
@@ -209,7 +209,7 @@ export function AdaptiveFeedbackPanel({
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 {hasAiFeedback
-                  ? "Phản hồi từ AI"
+                  ? "Phản hồi thích ứng"
                   : isCorrect
                   ? "Phân tích vì sao đúng"
                   : "Phân tích & Giải thích"}

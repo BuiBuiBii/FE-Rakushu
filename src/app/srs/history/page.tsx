@@ -2379,7 +2379,7 @@ function SrsHistoryPageContent() {
                               )}
                               {ans.feedback && (
                                 <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 rounded-xl px-3 py-2">
-                                  <span className="font-bold">Nhận xét AI:</span>{" "}
+                                  <span className="font-bold">Phản hồi thích ứng:</span>{" "}
                                   {ans.feedback}
                                 </p>
                               )}

@@ -64,17 +64,34 @@ function formatTimeSpan(timeSpan?: string | number | null): string {
 /**
  * Chuyển đổi dữ liệu DTO từ Backend sang cấu trúc hiển thị SrsQuizQuestion của giao diện
  */
-async function loadUserItemsMapForQuiz(): Promise<Map<string, SrsItemDto> | undefined> {
+async function loadUserItemsMapForQuiz(
+  savedItemIds?: string[]
+): Promise<Map<string, SrsItemDto> | undefined> {
   try {
     const userItems = await srsApi.getSavedItems({ isActive: true, pageSize: 50 });
+    const map = new Map<string, SrsItemDto>();
     if (Array.isArray(userItems)) {
-      const map = new Map<string, SrsItemDto>();
       userItems.forEach((it) => {
         if (it.id) map.set(it.id, it);
         if (it.expression) map.set(it.expression, it);
       });
-      return map;
     }
+
+    // Nếu có danh sách savedItemIds cụ thể từ bài thi, tải thêm chi tiết videoContexts từ getSavedItemById
+    if (Array.isArray(savedItemIds) && savedItemIds.length > 0) {
+      const uniqueIds = Array.from(new Set(savedItemIds.filter(Boolean)));
+      const details = await Promise.all(
+        uniqueIds.slice(0, 15).map((id) => srsApi.getSavedItemById(id).catch(() => null))
+      );
+      details.forEach((det) => {
+        if (det?.id) {
+          map.set(det.id, det);
+          if (det.expression) map.set(det.expression, det);
+        }
+      });
+    }
+
+    return map.size > 0 ? map : undefined;
   } catch (loadItemsErr) {
     console.warn("Không thể tải srsApi.getSavedItems() cho Quiz:", loadItemsErr);
   }
@@ -125,17 +142,34 @@ function mapQuizAttemptDtoToQuestions(
       matchedItem?.meaning ||
       (reading ? `Cách đọc: ${reading}` : "");
 
-    const videoTitle = "Ngữ cảnh trắc nghiệm SRS";
+    const videoTitle =
+      (meta as any)?.videoTitle ||
+      matchedItem?.videoContexts?.[0]?.videoTitle ||
+      "Video ngữ cảnh";
     const timestamp =
       typeof meta?.startTime === "number"
         ? formatSecondsMmSs(meta.startTime)
+        : matchedItem?.videoContexts?.[0]?.startTime
+        ? String(matchedItem.videoContexts[0].startTime).slice(0, 5)
         : "00:00";
 
     const normalizedMediaType = String(q.mediaType || "NONE").toUpperCase();
     const resolvedMediaUrl = q.mediaUrl || undefined;
     const imageUrl = normalizedMediaType === "IMAGE" ? resolvedMediaUrl : undefined;
     const audioUrl = normalizedMediaType === "AUDIO" ? resolvedMediaUrl : undefined;
-    const videoUrl = normalizedMediaType === "VIDEO" ? resolvedMediaUrl : undefined;
+    const videoUrl =
+      normalizedMediaType === "VIDEO"
+        ? resolvedMediaUrl
+        : matchedItem?.videoContexts?.[0]?.videoUrl || undefined;
+
+    const resolvedVideoThumbnail =
+      (q as any)?.thumbnailUrl ||
+      (q as any)?.videoThumbnail ||
+      (meta as any)?.thumbnailUrl ||
+      (meta as any)?.videoThumbnail ||
+      matchedItem?.videoContexts?.[0]?.thumbnailUrl ||
+      imageUrl ||
+      undefined;
 
     return {
       id: q.itemId || `q-${idx}`,
@@ -146,11 +180,12 @@ function mapQuizAttemptDtoToQuestions(
       reading,
       originType: "saved_phrase",
       originContext: {
-        videoId: "immersion-video",
+        videoId: matchedItem?.videoContexts?.[0]?.videoId || "immersion-video",
         videoTitle,
         timestamp,
         savedText: exampleJp || promptText,
-        videoThumbnail: imageUrl,
+        videoThumbnail: resolvedVideoThumbnail,
+        videoSrc: videoUrl,
       },
       options: (q.choices || []).map((c) => ({
         id: c.id,
@@ -181,7 +216,7 @@ function mapQuizAttemptDtoToQuestions(
         exampleSentenceVi: exampleVi,
         videoTitle,
         timestamp,
-        videoThumbnail: imageUrl,
+        videoThumbnail: resolvedVideoThumbnail,
       },
       sm2State: {
         repetitions: 1,
@@ -872,7 +907,10 @@ function SrsQuizContent() {
         return false;
       }
 
-      const userItemsMap = await loadUserItemsMapForQuiz();
+      const candidateIds = (res.questions || [])
+        .map((q: any) => q.savedItemId || q.itemId)
+        .filter(Boolean) as string[];
+      const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
       const restoredQuestions = mapQuizAttemptDtoToQuestions(res, userItemsMap);
       const activeId = res.id || idToResume;
 
@@ -1127,7 +1165,10 @@ function SrsQuizContent() {
         }
       }
 
-      const userItemsMap = await loadUserItemsMapForQuiz();
+      const candidateIds = (attempt.questions || [])
+        .map((q: any) => q.savedItemId || q.itemId)
+        .filter(Boolean) as string[];
+      const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
 
       const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt, userItemsMap);
 
@@ -1932,7 +1973,10 @@ function SrsQuizContent() {
         sessionStorage.setItem("srs_active_attempt_id", retryAttemptId);
         localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(newAttempt));
       }
-      const userItemsMap = await loadUserItemsMapForQuiz();
+      const candidateIds = (newAttempt.questions || [])
+        .map((q: any) => q.savedItemId || q.itemId)
+        .filter(Boolean) as string[];
+      const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
       const mapped = mapQuizAttemptDtoToQuestions(newAttempt, userItemsMap);
       setQuestions(mapped);
       setCurrentIndex(0);
