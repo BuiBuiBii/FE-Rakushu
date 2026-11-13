@@ -49,7 +49,10 @@ export function SubtitleDisplay({
           {currentSubtitle.tokens.map((token) => {
             const isSelected = selectedTokenId ? token.id === selectedTokenId : false;
             const matchedUnit = currentSubtitle.learningUnits?.find(
-              (lu) => lu.id === token.id || lu.expression === token.kanji
+              (lu) =>
+                lu.id === token.id ||
+                lu.expression === token.kanji ||
+                (lu.expression && token.kanji && lu.expression.startsWith(token.kanji))
             );
 
             const enrichedToken: WordToken = {
@@ -73,12 +76,32 @@ export function SubtitleDisplay({
               type: token.type || matchedUnit?.type,
             };
 
+            let displayFurigana = enrichedToken.furigana;
+            if (
+              displayFurigana &&
+              enrichedToken.kanji &&
+              displayFurigana.endsWith("する") &&
+              !enrichedToken.kanji.endsWith("する")
+            ) {
+              displayFurigana = displayFurigana.slice(0, -2);
+              if (enrichedToken.kanji.endsWith("に") && !displayFurigana.endsWith("に")) {
+                displayFurigana += "に";
+              }
+            } else if (
+              displayFurigana &&
+              enrichedToken.kanji &&
+              displayFurigana.endsWith("す") &&
+              !enrichedToken.kanji.endsWith("す")
+            ) {
+              displayFurigana = displayFurigana.slice(0, -1);
+            }
+
             const hasMeaning = !!enrichedToken.meaning;
             const hasKanji = /[\u4e00-\u9faf]/.test(enrichedToken.kanji);
             const hasRuby =
               hasKanji &&
-              !!enrichedToken.furigana &&
-              enrichedToken.furigana !== enrichedToken.kanji;
+              !!displayFurigana &&
+              displayFurigana !== enrichedToken.kanji;
 
             if (hasMeaning) {
               return (
@@ -114,7 +137,7 @@ export function SubtitleDisplay({
                               : "text-emerald-300 font-semibold"
                           )}
                         >
-                          {enrichedToken.furigana}
+                          {displayFurigana}
                         </rt>
                       </ruby>
                     ) : (

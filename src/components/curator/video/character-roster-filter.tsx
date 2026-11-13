@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Users, Plus, User, ChevronDown, Check, Loader2, CheckCircle2, Archive } from "lucide-react";
+import { Users, Plus, User, ChevronDown, Check, Loader2, CheckCircle2 } from "lucide-react";
 import { CharacterSpeaker } from "./types";
 
 interface CharacterRosterFilterProps {
@@ -129,19 +129,6 @@ export function CharacterRosterFilter({
               </>
             )}
           </button>
-
-          {/* Nút mở Modal Quản lý & Phân vai nhân vật (Transcript Speakers) */}
-          {onOpenCharManagementModal && (
-            <button
-              type="button"
-              onClick={onOpenCharManagementModal}
-              className="ml-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
-              title="Quản lý giọng nói AWS &amp; gán nhân vật luyện nói"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Phân vai</span>
-            </button>
-          )}
 
           {isCharFilterDropdownOpen && (
             <>
@@ -282,17 +269,16 @@ export function CharacterRosterFilter({
           </button>
         )}
 
-        {/* 3. Nút Xóa mềm (Chỉ hiển thị với video Tuyển chọn - Curated khi đã duyệt, KHÔNG hiển thị cho video của Learner) */}
-        {onToggleArchiveVideo && videoStatus === "approved" && !isLearnerVideo && (
+        {/* 3. Nút Phân vai nhân vật (nằm ở góc phải thay thế cho nút Xóa mềm) */}
+        {onOpenCharManagementModal && (
           <button
             type="button"
-            onClick={onToggleArchiveVideo}
-            disabled={isArchiving}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-rose-400/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-all cursor-pointer"
-            title="Xóa mềm (Chuyển video sang trạng thái Archived = 7)"
+            onClick={onOpenCharManagementModal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5B8267]/10 hover:bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989] border border-[#5B8267]/30 transition-colors shadow-2xs cursor-pointer"
+            title="Quản lý giọng nói AWS & gán nhân vật luyện nói"
           >
-            <Archive className="w-3.5 h-3.5" />
-            <span>Xóa mềm (Lưu trữ)</span>
+            <Users className="w-3.5 h-3.5" />
+            <span>Phân vai</span>
           </button>
         )}
       </div>

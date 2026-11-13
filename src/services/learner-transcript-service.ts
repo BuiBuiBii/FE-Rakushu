@@ -253,52 +253,165 @@ export function parseSegmentTextWithLearningUnits(
   text: string,
   learningUnits: LearnerLearningUnit[] = []
 ): ParsedTextChunk[] {
+  if (!text) return [];
   if (!learningUnits || learningUnits.length === 0) {
     return [{ text, isLearningUnit: false }];
   }
 
-  // Sắp xếp các unit theo thứ tự startIndex tăng dần
-  const sortedUnits = [...learningUnits].sort((a, b) => a.startIndex - b.startIndex);
+  // 1. Xác định vị trí ký tự chính xác (start, end) cho từng Learning Unit trong text
+  interface PositionedUnit {
+    start: number;
+    end: number;
+    unit: LearnerLearningUnit;
+  }
 
-  // Lọc các unit hợp lệ trong phạm vi chuỗi và không bị chồng chéo
-  const validUnits: LearnerLearningUnit[] = [];
-  let lastEnd = 0;
-  for (const unit of sortedUnits) {
+  const takenRanges: { start: number; end: number }[] = [];
+  const positionedUnits: PositionedUnit[] = [];
+
+  const isRangeFree = (s: number, e: number) => {
+    if (s < 0 || e > text.length || s >= e) return false;
+    return !takenRanges.some((r) => Math.max(s, r.start) < Math.min(e, r.end));
+  };
+
+  // Ưu tiên các learning unit có độ dài biểu thức dài hơn để tránh từ ngắn nuốt từ dài
+  const unitsToProcess = [...learningUnits].sort(
+    (a, b) => (b.expression?.length || 0) - (a.expression?.length || 0)
+  );
+
+  for (const unit of unitsToProcess) {
+    const expr = (unit.expression || "").trim();
+    let resolvedRange: { start: number; end: number } | null = null;
+
+    // A. Nếu startIndex và endIndex có sẵn và hợp lệ với độ dài biểu thức (không bị tràn cả câu)
+    const rawStart = unit.startIndex;
+    const rawEnd = unit.endIndex;
+    const rawLen = rawEnd - rawStart;
+
     if (
-      unit.startIndex >= lastEnd &&
-      unit.startIndex < text.length &&
-      unit.endIndex <= text.length &&
-      unit.endIndex > unit.startIndex
+      typeof rawStart === "number" &&
+      typeof rawEnd === "number" &&
+      rawStart >= 0 &&
+      rawEnd > rawStart &&
+      rawEnd <= text.length &&
+      isRangeFree(rawStart, rawEnd)
     ) {
-      validUnits.push(unit);
-      lastEnd = unit.endIndex;
+      const rawSub = text.slice(rawStart, rawEnd);
+      // Chỉ chấp nhận nếu chuỗi cắt khớp với expression/stem và không dài bất thường vượt quá biểu thức
+      const maxAllowedLen = expr ? expr.length + 3 : 20;
+      if (
+        rawLen <= maxAllowedLen &&
+        (!expr ||
+          rawSub === expr ||
+          expr.startsWith(rawSub) ||
+          rawSub.startsWith(expr) ||
+          rawSub.includes(expr))
+      ) {
+        resolvedRange = { start: rawStart, end: rawEnd };
+      }
+    }
+
+    // B. Nếu chưa tìm được qua chỉ số có sẵn, tìm kiếm vị trí biểu thức trực tiếp trong text
+    if (!resolvedRange && expr) {
+      // B1. Tìm kiếm nguyên văn biểu thức
+      let searchFrom = 0;
+      while (searchFrom < text.length) {
+        const idx = text.indexOf(expr, searchFrom);
+        if (idx === -1) break;
+        const end = idx + expr.length;
+        if (isRangeFree(idx, end)) {
+          resolvedRange = { start: idx, end };
+          break;
+        }
+        searchFrom = idx + 1;
+      }
+
+      // B2. Nếu biểu thức ở thể từ điển (kết thúc 'する', 'した', 'して', 'ます', 'る', v.v.), tìm theo stem
+      if (!resolvedRange) {
+        const candidateStems: string[] = [];
+        if (expr.endsWith("する")) candidateStems.push(expr.slice(0, -2));
+        if (expr.endsWith("ます")) candidateStems.push(expr.slice(0, -2));
+        if (expr.endsWith("した")) candidateStems.push(expr.slice(0, -2));
+        if (expr.endsWith("して")) candidateStems.push(expr.slice(0, -2));
+        if (expr.endsWith("る")) candidateStems.push(expr.slice(0, -1));
+        if (expr.endsWith("い")) candidateStems.push(expr.slice(0, -1));
+
+        for (const stem of candidateStems) {
+          if (stem.length >= 2) {
+            let searchFrom = 0;
+            while (searchFrom < text.length) {
+              const idx = text.indexOf(stem, searchFrom);
+              if (idx === -1) break;
+              const end = idx + stem.length;
+              if (isRangeFree(idx, end)) {
+                resolvedRange = { start: idx, end };
+                break;
+              }
+              searchFrom = idx + 1;
+            }
+            if (resolvedRange) break;
+          }
+        }
+      }
+
+      // B3. Tìm kiếm tiền tố dài nhất (tối thiểu 2 ký tự)
+      if (!resolvedRange) {
+        for (let len = expr.length - 1; len >= 2; len--) {
+          const prefix = expr.slice(0, len);
+          let searchFrom = 0;
+          while (searchFrom < text.length) {
+            const idx = text.indexOf(prefix, searchFrom);
+            if (idx === -1) break;
+            const end = idx + prefix.length;
+            if (isRangeFree(idx, end)) {
+              resolvedRange = { start: idx, end };
+              break;
+            }
+            searchFrom = idx + 1;
+          }
+          if (resolvedRange) break;
+        }
+      }
+    }
+
+    if (resolvedRange) {
+      takenRanges.push(resolvedRange);
+      positionedUnits.push({
+        start: resolvedRange.start,
+        end: resolvedRange.end,
+        unit: {
+          ...unit,
+          startIndex: resolvedRange.start,
+          endIndex: resolvedRange.end,
+        },
+      });
     }
   }
 
+  // 2. Sắp xếp lại theo thứ tự xuất hiện trong câu (start tăng dần)
+  positionedUnits.sort((a, b) => a.start - b.start);
+
+  // 3. Cắt chuỗi text thành các chunk
   const chunks: ParsedTextChunk[] = [];
   let currentIndex = 0;
 
-  for (const unit of validUnits) {
-    // Đoạn text bình thường trước learning unit
-    if (unit.startIndex > currentIndex) {
+  for (const posUnit of positionedUnits) {
+    if (posUnit.start > currentIndex) {
       chunks.push({
-        text: text.slice(currentIndex, unit.startIndex),
+        text: text.slice(currentIndex, posUnit.start),
         isLearningUnit: false,
       });
     }
 
-    // Đoạn text là learning unit
-    const unitText = text.slice(unit.startIndex, unit.endIndex);
+    const unitText = text.slice(posUnit.start, posUnit.end);
     chunks.push({
-      text: unitText || unit.expression,
+      text: unitText || posUnit.unit.expression,
       isLearningUnit: true,
-      learningUnit: unit,
+      learningUnit: posUnit.unit,
     });
 
-    currentIndex = unit.endIndex;
+    currentIndex = posUnit.end;
   }
 
-  // Đoạn text còn lại sau cùng
   if (currentIndex < text.length) {
     chunks.push({
       text: text.slice(currentIndex),
