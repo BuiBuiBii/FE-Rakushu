@@ -22,4 +22,5 @@ export * from "./speaker.api";
 export * from "./learning-unit.api";
 export * from "./transcript-speaker.api";
 export * from "./shadowing.api";
+export * from "./shadowing-session.api";
 

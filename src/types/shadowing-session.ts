@@ -1,0 +1,137 @@
+export type ShadowingSessionVisibility = "Public" | "Private" | string;
+export type ShadowingSessionStatus = "Scheduled" | "InProgress" | "Completed" | "Cancelled" | string;
+
+export interface SessionUserDto {
+  id?: string;
+  name?: string | null;
+  fullName?: string | null;
+  email?: string | null;
+  avatarUrl?: string | null;
+  [key: string]: any;
+}
+
+export interface SessionMaterialDto {
+  id?: string;
+  name?: string | null;
+  videoId?: string;
+  videoTitle?: string | null;
+  [key: string]: any;
+}
+
+export interface SessionMemberDto {
+  id?: string;
+  userId?: string;
+  user?: SessionUserDto | null;
+  roleId?: string;
+  roleName?: string | null;
+  joinedAt?: string;
+  [key: string]: any;
+}
+
+export interface ShadowingSessionDto {
+  id: string;
+  title?: string | null;
+  visibility?: ShadowingSessionVisibility;
+  status?: ShadowingSessionStatus;
+  scheduledStartAt?: string;
+  startedAt?: string | null;
+  endedAt?: string | null;
+  host?: SessionUserDto | null;
+  material?: SessionMaterialDto | null;
+  members?: SessionMemberDto[] | null;
+  maxMemberNumbers?: number;
+  currentMemberNumbers?: number;
+  [key: string]: any;
+}
+
+export interface ShadowingSessionDtoPaginatedList {
+  items?: ShadowingSessionDto[] | null;
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+export interface GetAllShadowingSessionsParams {
+  status?: string;
+  visibility?: string;
+  hostId?: string;
+  pageNumber?: number;
+  pageSize?: number;
+}
+
+export type GetMyShadowingSessionsParams = GetAllShadowingSessionsParams;
+
+
+export interface GetShadowingSessionMaterialParams {
+  linePageNumber?: number;
+  linePageSize?: number;
+}
+
+export type ShadowingAttemptStatus = "Pending" | "Completed" | "Skipped" | "AttemptCancelled" | string;
+
+export interface AttemptDetailDto {
+  audioKey?: string | null;
+  audioUrl?: string | null;
+  score?: number | null;
+  [key: string]: any;
+}
+
+export interface SessionOverviewDto {
+  totalLines?: number;
+  completedLines?: number;
+  [key: string]: any;
+}
+
+export interface SessionProgressLineDto {
+  roleLineId: string;
+  sortOrder: number;
+  text?: string | null;
+  startTime: string;
+  endTime: string;
+  roleId: string;
+  memberId?: string | null;
+  attemptId?: string | null;
+  attemptStatus?: ShadowingAttemptStatus;
+  state?: string | null;
+  detail?: AttemptDetailDto | null;
+}
+
+export interface SessionProgressLineDtoPaginatedList {
+  items?: SessionProgressLineDto[] | null;
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+export interface SessionProgressDto {
+  overview?: SessionOverviewDto | null;
+  lines?: SessionProgressLineDtoPaginatedList | null;
+}
+
+export interface GetShadowingSessionProgressParams {
+  pageNumber?: number;
+  pageSize?: number;
+}
+
+export interface CreateShadowingSessionRequestDto {
+  materialId: string;
+  title?: string | null;
+  visibility?: ShadowingSessionVisibility | string | null;
+  scheduledStartAt: string;
+}
+
+export interface ShadowingSessionRequestDto {
+  title?: string | null;
+  visibility?: ShadowingSessionVisibility | string | null;
+  scheduledStartAt: string;
+}
+
+
+export type UpdateShadowingSessionRequestDto = ShadowingSessionRequestDto;
+
+
+
