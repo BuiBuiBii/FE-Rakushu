@@ -160,7 +160,12 @@ export default function PaymentDetailPage() {
 
   const renderStatusBadge = (status?: string) => {
     const s = (status || "").toLowerCase();
-    if (s === "completed" || s === "success" || s === "paid") {
+    if (
+      s.includes("complet") ||
+      s.includes("success") ||
+      s === "paid" ||
+      s === "active"
+    ) {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -168,7 +173,7 @@ export default function PaymentDetailPage() {
         </span>
       );
     }
-    if (s === "pending" || s === "processing") {
+    if (s === "pending" || s === "processing" || s === "inprocess") {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800">
           <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -184,8 +189,39 @@ export default function PaymentDetailPage() {
     );
   };
 
+  const renderTxnStatusBadge = (status?: string) => {
+    const s = (status || "").toLowerCase();
+    if (
+      s.includes("success") ||
+      s.includes("complet") ||
+      s === "paid" ||
+      s === "active"
+    ) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span>Thành công</span>
+        </span>
+      );
+    }
+    if (s === "pending" || s === "processing" || s === "inprocess") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800">
+          <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+          <span>Đang chờ xử lý</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800">
+        <XCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+        <span>Thất bại</span>
+      </span>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#121614] text-[#2D3436] dark:text-neutral-100 font-sans pb-16">
+    <div className="w-full space-y-6 font-sans pb-12 animate-in fade-in duration-200">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-[#2D3436] text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
@@ -194,335 +230,301 @@ export default function PaymentDetailPage() {
         </div>
       )}
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
-        {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between">
-          <Link
-            href="/profile?tab=subscription"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors uppercase tracking-wider group"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Quay lại Quản lý gói học</span>
-          </Link>
+      {/* Navigation Breadcrumb */}
+      <div className="flex items-center justify-between">
+        <Link
+          href="/profile?tab=subscription"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors uppercase tracking-wider group"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+          <span>Quay lại Quản lý gói học</span>
+        </Link>
+      </div>
+
+      {isLoading ? (
+        /* Loading Skeleton */
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-8 shadow-xs space-y-6 animate-pulse">
+          <div className="h-6 w-48 bg-slate-200 dark:bg-slate-800 rounded" />
+          <div className="h-20 w-full bg-slate-100 dark:bg-slate-800/60 rounded-xl" />
+          <div className="space-y-3">
+            <div className="h-4 w-full bg-slate-100 dark:bg-slate-800/40 rounded" />
+            <div className="h-4 w-3/4 bg-slate-100 dark:bg-slate-800/40 rounded" />
+          </div>
         </div>
-
-        {isLoading ? (
-          /* Loading Skeleton */
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-8 shadow-xs space-y-6 animate-pulse">
-            <div className="h-6 w-48 bg-slate-200 dark:bg-neutral-800 rounded" />
-            <div className="h-20 w-full bg-slate-100 dark:bg-neutral-800/60 rounded-xl" />
-            <div className="space-y-3">
-              <div className="h-4 w-full bg-slate-100 dark:bg-neutral-800/40 rounded" />
-              <div className="h-4 w-3/4 bg-slate-100 dark:bg-neutral-800/40 rounded" />
-            </div>
+      ) : error || !payment ? (
+        /* Error State */
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-8 sm:p-10 shadow-xs text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center">
+            <AlertTriangle className="w-7 h-7" />
           </div>
-        ) : error || !payment ? (
-          /* Error State */
-          <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-8 sm:p-10 shadow-xs text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center">
-              <AlertTriangle className="w-7 h-7" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-lg font-bold text-[#2D3436] dark:text-white">
-                Không thể tải chi tiết thanh toán
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                {error || "Đơn thanh toán không tồn tại hoặc bạn không có quyền truy cập."}
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={fetchPaymentDetail}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-semibold hover:bg-[#486b53] transition-colors"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-                <span>Thử lại</span>
-              </button>
-              <Link
-                href="/profile?tab=subscription"
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-neutral-800 transition-colors"
-              >
-                Về trang gói học
-              </Link>
-            </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-[#2D3436] dark:text-white">
+              Không thể tải chi tiết thanh toán
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              {error || "Đơn thanh toán không tồn tại hoặc bạn không có quyền truy cập."}
+            </p>
           </div>
-        ) : (
-          /* Main Payment Detail Content */
-          <div className="space-y-6">
-            {/* 1. Header Banner */}
-            <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-7 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-white tracking-tight">
-                      Chi Tiết Hóa Đơn Thanh Toán
-                    </h1>
-                    {renderStatusBadge(payment.status)}
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500 flex-wrap">
-                    <span className="font-mono">Mã đơn: #{payment.id}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => handleCopy(payment.id, e)}
-                      className="p-1 rounded text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                      title="Sao chép mã đơn"
-                    >
-                      {copiedId === payment.id ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                    <span>•</span>
-                    <span>Tạo lúc: {formatDateTime(payment.createdAt)}</span>
-                  </div>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={fetchPaymentDetail}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-semibold hover:bg-[#486b53] transition-colors"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              <span>Thử lại</span>
+            </button>
+            <Link
+              href="/profile?tab=subscription"
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              Về trang gói học
+            </Link>
+          </div>
+        </div>
+      ) : (
+        /* Main Payment Detail Content */
+        <div className="space-y-6">
+          {/* 1. Header Banner */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h1 className="text-xl sm:text-2xl font-black text-[#2D3436] dark:text-white tracking-tight">
+                    Chi Tiết Hóa Đơn Thanh Toán
+                  </h1>
+                  {renderStatusBadge(payment.status)}
                 </div>
-
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500 flex-wrap">
+                  <span className="font-mono">Mã đơn: #{payment.id}</span>
                   <button
                     type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 hover:bg-slate-50 dark:hover:bg-neutral-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer"
+                    onClick={(e) => handleCopy(payment.id, e)}
+                    className="p-1 rounded text-slate-400 hover:text-[#5B8267] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Sao chép mã đơn"
                   >
-                    <Printer className="w-3.5 h-3.5 text-slate-500" />
-                    <span>In biên lai</span>
+                    {copiedId === payment.id ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
                   </button>
+                  <span>•</span>
+                  <span>Tạo lúc: {formatDateTime(payment.createdAt)}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500" />
+                  <span>In biên lai</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Main Invoice Receipt Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-xs space-y-6">
+            {/* Header của biên lai */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center border border-emerald-200/60 dark:border-emerald-800">
+                  <Receipt className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#2D3436] dark:text-white">
+                    Rakushu Japanese Learning
+                  </h2>
+                  <p className="text-xs text-slate-400 dark:text-slate-500">
+                    Cổng thanh toán dịch vụ học trực tuyến &amp; AI
+                  </p>
+                </div>
+              </div>
+
+              <div className="sm:text-right">
+                <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold block">
+                  Tổng thanh toán
+                </span>
+                <div className="text-2xl sm:text-3xl font-black text-[#5B8267] dark:text-emerald-400 mt-0.5">
+                  {formatMoney(payment.amount, payment.currency)}
                 </div>
               </div>
             </div>
 
-            {/* 2. Main Invoice Receipt Card */}
-            <div className="bg-white dark:bg-[#1E2421] rounded-2xl border border-slate-200/90 dark:border-neutral-800 p-6 sm:p-8 shadow-xs space-y-6">
-              {/* Header của biên lai */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100 dark:border-neutral-800">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center border border-emerald-200/60 dark:border-emerald-800">
-                    <Receipt className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-[#2D3436] dark:text-white">
-                      Rakushu Japanese Learning
-                    </h2>
-                    <p className="text-xs text-slate-400 dark:text-slate-500">
-                      Cổng thanh toán dịch vụ học trực tuyến &amp; AI
-                    </p>
-                  </div>
-                </div>
-
-                <div className="sm:text-right">
-                  <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold block">
-                    Tổng thanh toán
-                  </span>
-                  <div className="text-2xl sm:text-3xl font-black text-[#5B8267] dark:text-emerald-400 mt-0.5">
-                    {formatMoney(payment.amount, payment.currency)}
-                  </div>
-                </div>
-              </div>
-
-              {/* Thông tin người mua & Gói */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-neutral-800/60 border border-slate-100 dark:border-neutral-800 space-y-2">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Thông tin học viên
-                  </span>
-                  <div className="space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Họ và tên:</span>
-                      <strong className="text-slate-800 dark:text-white font-semibold">
-                        {payment.user?.fullName || "Người học viên"}
-                      </strong>
-                    </div>
-                    {payment.user?.email && (
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">Email:</span>
-                        <span className="font-mono text-slate-700 dark:text-slate-300">
-                          {payment.user.email}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-neutral-800/60 border border-slate-100 dark:border-neutral-800 space-y-2">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Thông tin gói đăng ký
-                  </span>
-                  <div className="space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Tên gói:</span>
-                      <span className="font-bold text-[#2D3436] dark:text-white">
-                        {payment.plan?.name || "Gói học viên"}
-                        {payment.plan?.japaneseName && (
-                          <span className="text-slate-400 font-normal ml-1">
-                            ({payment.plan.japaneseName})
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Chu kỳ:</span>
-                      <span className="text-slate-700 dark:text-slate-300 font-medium">
-                        {payment.plan?.billingCycle === "Monthly"
-                          ? "Hàng tháng"
-                          : payment.plan?.billingCycle === "Yearly"
-                            ? "Hàng năm"
-                            : payment.plan?.billingCycle || "Theo chu kỳ"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bảng kê chi phí */}
-              <div className="space-y-3">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                  Bảng chi tiết thanh toán
+            {/* Thông tin người mua & Gói */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Thông tin học viên
                 </span>
-
-                <div className="border border-slate-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-                  <div className="grid grid-cols-12 gap-3 p-3.5 bg-slate-50 dark:bg-neutral-800/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-neutral-800">
-                    <div className="col-span-8">Mục thanh toán</div>
-                    <div className="col-span-4 text-right">Thành tiền</div>
-                  </div>
-
-                  <div className="p-3.5 text-xs divide-y divide-slate-100 dark:divide-neutral-800">
-                    <div className="grid grid-cols-12 gap-3 py-2.5 items-center">
-                      <div className="col-span-8">
-                        <strong className="text-slate-800 dark:text-white font-bold block">
-                          Gói dịch vụ: {payment.plan?.name || "Gói học"}
-                        </strong>
-                        <span className="text-[11px] text-slate-400">
-                          {payment.plan?.description || "Kích hoạt quyền truy cập video và trợ lý AI ngữ cảnh"}
-                        </span>
-                      </div>
-                      <div className="col-span-4 text-right font-bold text-slate-800 dark:text-white">
-                        {formatMoney(payment.plan?.price ?? payment.amount, payment.currency)}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-12 gap-3 pt-3 items-baseline">
-                      <div className="col-span-8 font-bold text-slate-900 dark:text-white text-sm">
-                        Tổng thanh toán thực tế
-                      </div>
-                      <div className="col-span-4 text-right font-black text-lg text-[#5B8267] dark:text-emerald-400">
-                        {formatMoney(payment.amount, payment.currency)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Thông tin kỹ thuật & Giao dịch cổng */}
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-neutral-800/50 border border-slate-100 dark:border-neutral-800 space-y-2.5 text-xs">
-                <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-bold">
-                  <ShieldCheck className="w-4 h-4 text-[#5B8267]" />
-                  <span>Xác thực giao dịch cổng thanh toán</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-slate-500">
-                  <div>
-                    <span>Phương thức thanh toán:</span>{" "}
-                    <strong className="text-slate-800 dark:text-slate-200">
-                      Cổng thanh toán điện tử VNPay
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Họ và tên:</span>
+                    <strong className="text-slate-800 dark:text-white font-semibold">
+                      {payment.user?.fullName || "Người học viên"}
                     </strong>
                   </div>
-                  <div>
-                    <span>Trạng thái giao dịch:</span>{" "}
-                    <strong className="text-slate-800 dark:text-slate-200">
-                      {payment.status}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Thời gian xác nhận:</span>{" "}
-                    <span className="text-slate-700 dark:text-slate-300">
-                      {formatDateTime(payment.updatedAt || payment.createdAt)}
-                    </span>
-                  </div>
-                  {payment.expiredAt && (
-                    <div>
-                      <span>Thời hạn giao dịch:</span>{" "}
-                      <span className="text-slate-700 dark:text-slate-300">
-                        {formatDateTime(payment.expiredAt)}
+                  {payment.user?.email && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Email:</span>
+                      <span className="font-mono text-slate-700 dark:text-slate-300">
+                        {payment.user.email}
                       </span>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* 3. Lịch sử giao dịch VNPay (nếu có transactions) */}
-              {payment.transactions && payment.transactions.length > 0 && (
-                <div className="space-y-3 pt-2">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                    Nhật ký giao dịch ({payment.transactions.length})
-                  </span>
-
-                  <div className="space-y-2">
-                    {payment.transactions.map((txn, idx) => (
-                      <div
-                        key={txn.id || idx}
-                        className="p-3.5 rounded-xl border border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-800 dark:text-white">
-                              {txn.provider || "VNPAY"}
-                            </span>
-                            {txn.txnRef && (
-                              <span className="font-mono text-[11px] text-slate-400">
-                                Ref: #{txn.txnRef}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {formatDateTime(txn.createdAt)}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            {formatMoney(txn.amount, txn.currency)}
-                          </span>
-                          {renderStatusBadge(txn.status)}
-                          {txn.url && txn.status?.toLowerCase() === "pending" && (
-                            <a
-                              href={txn.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#5B8267] text-white font-semibold text-xs hover:bg-[#486b53] transition-colors"
-                            >
-                              <span>Tiếp tục thanh toán</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+              <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Thông tin gói đăng ký
+                </span>
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Tên gói:</span>
+                    <span className="font-bold text-[#2D3436] dark:text-white">
+                      {payment.plan?.name || "Gói học viên"}
+                      {payment.plan?.japaneseName && (
+                        <span className="text-slate-400 font-normal ml-1">
+                          ({payment.plan.japaneseName})
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Chu kỳ:</span>
+                    <span className="text-slate-700 dark:text-slate-300 font-medium">
+                      {payment.plan?.billingCycle === "Monthly"
+                        ? "Hàng tháng"
+                        : payment.plan?.billingCycle === "Yearly"
+                          ? "Hàng năm"
+                          : payment.plan?.billingCycle || "Theo chu kỳ"}
+                    </span>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
 
-            {/* Bottom Actions */}
-            <div className="flex items-center justify-between pt-2">
-              <Link
-                href="/profile?tab=subscription"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-neutral-800 transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Quay lại trang Gói học</span>
-              </Link>
-
-              <Link
-                href="/subscription"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-semibold hover:bg-[#486b53] transition-colors shadow-xs"
-              >
-                <span>Khám phá các gói học</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
+            {/* Thông tin kỹ thuật & Giao dịch cổng */}
+            <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
+              <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-bold">
+                <ShieldCheck className="w-4 h-4 text-[#5B8267]" />
+                <span>Xác thực giao dịch cổng thanh toán</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-slate-500">
+                <div>
+                  <span className="block text-[11px] text-slate-400 mb-0.5">Phương thức thanh toán:</span>
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    Cổng thanh toán điện tử VNPay
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-slate-400 mb-0.5">Trạng thái giao dịch:</span>
+                  <strong className={cn(
+                    "font-semibold",
+                    (payment.status || "").toLowerCase().includes("complet") || (payment.status || "").toLowerCase().includes("success")
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-slate-800 dark:text-slate-200"
+                  )}>
+                    {(payment.status || "").toLowerCase().includes("complet") || (payment.status || "").toLowerCase().includes("success")
+                      ? "Thành công"
+                      : payment.status}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-slate-400 mb-0.5">Thời gian xác nhận:</span>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {formatDateTime(payment.updatedAt || payment.createdAt)}
+                  </span>
+                </div>
+                {payment.expiredAt && (
+                  <div>
+                    <span className="block text-[11px] text-slate-400 mb-0.5">Thời hạn giao dịch:</span>
+                    <span className="text-slate-700 dark:text-slate-300">
+                      {formatDateTime(payment.expiredAt)}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
+
+            {/* 3. Lịch sử giao dịch VNPay (nếu có transactions) */}
+            {payment.transactions && payment.transactions.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+                  Nhật ký giao dịch ({payment.transactions.length})
+                </span>
+
+                <div className="space-y-2">
+                  {payment.transactions.map((txn, idx) => (
+                    <div
+                      key={txn.id || idx}
+                      className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-800 dark:text-white">
+                            {txn.provider || "VNPAY"}
+                          </span>
+                          {txn.txnRef && (
+                            <span className="font-mono text-[11px] text-slate-400">
+                              Ref: #{txn.txnRef}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          {formatDateTime(txn.createdAt)}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {formatMoney(txn.amount, txn.currency)}
+                        </span>
+                        {renderTxnStatusBadge(txn.status)}
+                        {txn.url && txn.status?.toLowerCase() === "pending" && (
+                          <a
+                            href={txn.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#5B8267] text-white font-semibold text-xs hover:bg-[#486b53] transition-colors"
+                          >
+                            <span>Tiếp tục thanh toán</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+
+          {/* Bottom Actions */}
+          <div className="flex items-center justify-between pt-2">
+            <Link
+              href="/profile?tab=subscription"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Quay lại trang Gói học</span>
+            </Link>
+
+            <Link
+              href="/subscription"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B8267] text-white text-xs font-semibold hover:bg-[#486b53] transition-colors shadow-xs"
+            >
+              <span>Khám phá các gói học</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

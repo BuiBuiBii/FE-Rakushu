@@ -996,19 +996,21 @@ export default function CuratorVideosPage() {
                                   <span>Chi tiết</span>
                                   <ArrowRight className="w-3 h-3 shrink-0" />
                                 </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (window.confirm(`Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${req.title}」?`)) {
-                                      handleReviewStatus(req.id, req.title, "Archived");
-                                    }
-                                  }}
-                                  disabled={actionLoadingId === req.id}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-transparent hover:border-rose-400/30 cursor-pointer"
-                                  title="Xóa mềm (Lưu trữ video này)"
-                                >
-                                  <Archive className="w-3.5 h-3.5" />
-                                </button>
+                                {req.isCuratorUpload && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (window.confirm(`Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${req.title}」?`)) {
+                                        handleReviewStatus(req.id, req.title, "Archived");
+                                      }
+                                    }}
+                                    disabled={actionLoadingId === req.id}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors border border-transparent hover:border-rose-400/30 cursor-pointer"
+                                    title="Xóa mềm (Lưu trữ video này)"
+                                  >
+                                    <Archive className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                               </div>
                             ) : req.status === "archived" ? (
                               <button
@@ -1225,19 +1227,21 @@ export default function CuratorVideosPage() {
                             <span>Chi tiết</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (window.confirm(`Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${req.title}」?`)) {
-                                handleReviewStatus(req.id, req.title, "Archived");
-                              }
-                            }}
-                            disabled={actionLoadingId === req.id}
-                            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                            title="Xóa mềm (Lưu trữ video này)"
-                          >
-                            <Archive className="w-3.5 h-3.5" />
-                          </button>
+                          {req.isCuratorUpload && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Bạn có chắc chắn muốn xóa mềm (lưu trữ) video「${req.title}」?`)) {
+                                  handleReviewStatus(req.id, req.title, "Archived");
+                                }
+                              }}
+                              disabled={actionLoadingId === req.id}
+                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                              title="Xóa mềm (Lưu trữ video này)"
+                            >
+                              <Archive className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       ) : req.status === "archived" ? (
                         <button

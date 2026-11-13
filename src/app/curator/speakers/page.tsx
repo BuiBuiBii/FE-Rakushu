@@ -87,17 +87,6 @@ const KpiCard: React.FC<{
 // ─── Skeleton Loading ─────────────────────────────────────────────────────────
 const SpeakersSkeleton: React.FC = () => (
   <div className="space-y-6 animate-pulse">
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-24 bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2"
-        >
-          <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-1/2" />
-          <div className="h-7 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
-        </div>
-      ))}
-    </div>
     <div className="h-14 bg-white dark:bg-[#151f28] rounded-2xl border border-slate-200 dark:border-slate-800" />
     <div className="space-y-3">
       {Array.from({ length: 5 }).map((_, i) => (
@@ -488,82 +477,29 @@ export default function CuratorSpeakersPage() {
   return (
     <div className="space-y-6 pb-16">
       {/* ── Breadcrumb & Top Bar ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <Link
-              href="/curator"
-              className="hover:text-slate-800 dark:hover:text-white transition-colors flex items-center gap-1"
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span>Curator</span>
-            </Link>
-            <ChevronRight className="w-3 h-3 text-slate-400" />
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
-              Người nói &amp; Nhân vật
-            </span>
-          </nav>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Users className="w-6 h-6 text-[#5B8267]" />
-              <span>Quản lý Người nói &amp; Nhân vật</span>
-            </h1>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Định danh, avatar, màu sắc đại diện và quản lý danh sách người nói phục vụ chia vai luyện nói (Imitation &amp; Shadowing).
-          </p>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-          <button
-            type="button"
-            onClick={() => fetchSpeakers(pageNumber, true)}
-            disabled={isLoading || isRefreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors shadow-2xs cursor-pointer"
-            title="Tải lại danh sách"
+      <div className="space-y-1">
+        <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <Link
+            href="/curator"
+            className="hover:text-slate-800 dark:hover:text-white transition-colors flex items-center gap-1"
           >
-            <RotateCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-[#5B8267]" : ""}`} />
-            <span className="hidden sm:inline">Làm mới</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm người nói</span>
-          </button>
+            <Home className="w-3.5 h-3.5" />
+            <span>Curator</span>
+          </Link>
+          <ChevronRight className="w-3 h-3 text-slate-400" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200">
+            Người nói &amp; Nhân vật
+          </span>
+        </nav>
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+            <Users className="w-6 h-6 text-[#5B8267]" />
+            <span>Quản lý Người nói &amp; Nhân vật</span>
+          </h1>
         </div>
       </div>
 
-      {/* ── KPIs Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          title="Tổng số người nói"
-          value={stats.total}
-          subtitle="Đã lưu trong cơ sở dữ liệu hệ thống"
-          accent
-        />
-        <KpiCard
-          title="Trang hiện tại"
-          value={`${stats.currentPage} / ${stats.totalPages}`}
-          subtitle={`Hiển thị tối đa ${pageSize} người nói / trang`}
-        />
-        <KpiCard
-          title="Đã có ảnh đại diện"
-          value={stats.withAvatar}
-          subtitle="Có presigned URL hoặc storage key"
-        />
-        <KpiCard
-          title="Đã định danh màu"
-          value={stats.withColor}
-          subtitle="Giúp phân biệt trực quan khi chia vai"
-        />
-      </div>
-
-      {/* ── Search & Filter Bar ── */}
+      {/* ── Search & Actions Bar ── */}
       <div className="bg-white dark:bg-[#151f28] rounded-2xl p-3 sm:p-4 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -578,17 +514,26 @@ export default function CuratorSpeakersPage() {
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>
+        <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
             Tìm thấy <strong className="text-slate-800 dark:text-white font-mono">{totalCount}</strong> người nói
-          </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleOpenCreateModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm người nói</span>
+          </button>
         </div>
       </div>
 

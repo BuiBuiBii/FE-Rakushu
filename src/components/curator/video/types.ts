@@ -45,6 +45,7 @@ export interface SubtitleCue {
   asrConfidence: number; // 0-100%
   isDriftFlagged?: boolean; // offset drift > 300ms
   speakerId?: string; // Khóa ngoại nhân vật người nói (CharacterSpeaker.id)
+  speakerName?: string; // Tên hiển thị người nói (CharacterSpeaker.name)
   isLearningUnit?: boolean; // Đạt chuẩn & Đã duyệt làm Đơn vị Học tập Flashcard
   isOovPinned?: boolean; // Đã được ghim từ OOV vào hàng đợi
   pinnedOovToken?: string; // Mặt chữ từ vựng OOV đã ghim
@@ -334,13 +335,14 @@ export function buildStudioCharactersFromTranscript(rawItems: any[]): CharacterS
     const key = realId || label;
     const hasAssignedName =
       rawSpeaker?.name &&
-      !rawSpeaker.name.toLowerCase().startsWith("người nói") &&
-      !rawSpeaker.name.toLowerCase().startsWith("spk_") &&
-      rawSpeaker.name !== "Nhân vật";
+      rawSpeaker.name !== "Chưa gán vai" &&
+      !rawSpeaker.name.toLowerCase().startsWith("spk_");
 
     if (!map.has(key)) {
       map.set(key, {
         id: realId || label,
+        label,
+        speakerId: (rawSpeaker as any)?.speakerId || undefined,
         name: hasAssignedName ? rawSpeaker.name : "Chưa gán vai",
         japaneseName: hasAssignedName ? (rawSpeaker?.japaneseName || label) : undefined,
         badgeColor: hasAssignedName ? (rawSpeaker?.themeColor || "#5B8267") : "#94a3b8",
@@ -462,9 +464,9 @@ export function buildStudioCuesFromTranscript(rawItems: any[]): SubtitleCue[] {
     const endTime = timeSpanToSeconds(seg.endTime);
     const furiganaHtml = generateFuriganaHtml(seg.bunsetsus) || seg.text;
     const speakerId =
-      seg.transcriptSpeaker?.id ||
-      rawSeg.speakerId ||
       seg.transcriptSpeaker?.speakerLabel ||
+      rawSeg.speakerId ||
+      seg.transcriptSpeaker?.id ||
       "spk_0";
 
     const sortedB = [...(seg.bunsetsus || [])].sort(

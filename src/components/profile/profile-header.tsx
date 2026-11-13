@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Edit3, Check, X, Upload } from "lucide-react";
+import { Edit3, Check, X, Upload, Loader2 } from "lucide-react";
 import { UserProfile } from "@/types/profile";
 import { SubscriptionItem } from "@/types/subscription-api";
 import { AVATAR_OPTIONS } from "@/services/profile-data";
@@ -20,6 +20,7 @@ interface ProfileHeaderProps {
   profile: UserProfile;
   activeSubscription?: SubscriptionItem | null;
   isEditing?: boolean;
+  isSaving?: boolean;
   draftName?: string;
   draftBio?: string;
   draftAvatar?: string;
@@ -39,11 +40,6 @@ interface ProfileHeaderProps {
 export const ProfileHeaderSkeleton: React.FC = () => {
   return (
     <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-800 p-6 sm:p-8 shadow-sm animate-pulse">
-      {/* Góc trên cùng bên phải: Badge Subscription Skeleton */}
-      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
-        <div className="h-6 w-16 rounded-full bg-slate-200/90 dark:bg-slate-700/90" />
-      </div>
-
       <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
         {/* Cột trái: Avatar + Level badge + Nút chỉnh sửa Skeleton */}
         <div className="flex flex-col items-center gap-2.5 shrink-0 mx-auto md:mx-0">
@@ -83,6 +79,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   profile,
   activeSubscription,
   isEditing = false,
+  isSaving = false,
   isLoading = false,
   draftName = profile?.name,
   draftBio = profile?.bio,
@@ -169,21 +166,23 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   const planBadge =
     activeSubscription?.plan?.code?.toUpperCase() ||
     activeSubscription?.plan?.name?.toUpperCase() ||
-    "PRO";
+    null;
 
   return (
     <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
-      {/* Góc trên cùng bên phải: Badge Subscription */}
-      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
-        <button
-          type="button"
-          onClick={onSelectSubscriptionTab}
-          title="Xem chi tiết gói đăng ký"
-          className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 hover:bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-400 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 hover:border-[#5B8267]/50 text-xs font-bold tracking-wider transition-all duration-200 cursor-pointer active:scale-95 shadow-2xs"
-        >
-          {planBadge}
-        </button>
-      </div>
+      {/* Góc trên cùng bên phải: Badge Subscription (Chỉ hiển thị khi có gói thật) */}
+      {planBadge && (
+        <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
+          <button
+            type="button"
+            onClick={onSelectSubscriptionTab}
+            title="Xem chi tiết gói đăng ký"
+            className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 hover:bg-[#5B8267]/25 text-[#5B8267] dark:text-emerald-400 dark:bg-[#5B8267]/20 border border-[#5B8267]/30 hover:border-[#5B8267]/50 text-xs font-bold tracking-wider transition-all duration-200 cursor-pointer active:scale-95 shadow-2xs"
+          >
+            {planBadge}
+          </button>
+        </div>
+      )}
 
       <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6">
         {/* Cột trái: Avatar + Level badge + Nút chỉnh sửa dưới avatar */}
@@ -370,7 +369,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               <button
                 type="button"
                 onClick={onCancelEdit}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-98 cursor-pointer"
+                disabled={isSaving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-98 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <X className="w-4 h-4" />
                 <span>Hủy</span>
@@ -378,10 +378,20 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               <button
                 type="button"
                 onClick={onSaveEdit}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d7057] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-[#5B8267]/25 hover:shadow-lg transition-all active:scale-98 cursor-pointer"
+                disabled={isSaving}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#5B8267] hover:bg-[#4d7057] text-white font-extrabold text-xs sm:text-sm shadow-md shadow-[#5B8267]/25 hover:shadow-lg transition-all active:scale-98 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <Check className="w-4 h-4 stroke-[3]" />
-                <span>Lưu thay đổi</span>
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Đang lưu...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4 stroke-[3]" />
+                    <span>Lưu thay đổi</span>
+                  </>
+                )}
               </button>
             </div>
           )}

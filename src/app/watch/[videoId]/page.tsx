@@ -4,13 +4,13 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
   Home,
   ChevronRight,
   Film,
   Tag,
   Layers,
   CheckCircle2,
+  User,
 } from "lucide-react";
 import { WordToken, WatchTabType, SubtitleItem } from "@/types/watch";
 import { VideoPlayer, formatTime } from "@/components/watch/video-player";
@@ -20,7 +20,7 @@ import { LearnerLearningUnitModal } from "@/components/watch/learner-learning-un
 import { Toaster } from "react-hot-toast";
 import { BelowSubtitleRecommendations } from "@/components/watch/below-subtitle-recommendations";
 import { cn } from "@/lib/utils";
-import { videoApi, speakerApi } from "@/api";
+import { videoApi, speakerApi, transcriptSpeakerApi } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
 import {
   fetchLearnerTranscript,
@@ -221,14 +221,16 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
     let isMounted = true;
     if (!params.videoId) return;
 
-    // Fetch transcript & video speakers concurrently so speakers are enriched with avatars
+    // Fetch transcript, video speakers, system speakers & transcript speakers concurrently so speakers are fully enriched
     Promise.allSettled([
       fetchLearnerTranscript(params.videoId),
       speakerApi.getVideoSpeakers(params.videoId).catch(() => []),
       speakerApi.getSpeakers({ pageSize: 100 }).catch(() => ({ items: [] })),
-    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes]) => {
+      transcriptSpeakerApi.getTranscriptSpeakers(params.videoId).catch(() => []),
+    ]).then(([transcriptRes, videoSpeakersRes, allSpeakersRes, transcriptSpeakersRes]) => {
       if (!isMounted) return;
 
+      const speakerNameMap = new Map<string, string>();
       const speakerAvatarMap = new Map<string, string>();
       const speakerColorMap = new Map<string, string>();
 
@@ -239,6 +241,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           if (spk.name && spk.avatarUrl) speakerAvatarMap.set(spk.name, spk.avatarUrl);
           if (spk.id && spk.themeColor) speakerColorMap.set(spk.id, spk.themeColor);
           if (spk.name && spk.themeColor) speakerColorMap.set(spk.name, spk.themeColor);
+          if (spk.id && spk.name) speakerNameMap.set(spk.id, spk.name);
         });
       }
 
@@ -257,38 +260,114 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
           if (spk.name && spk.themeColor && !speakerColorMap.has(spk.name)) {
             speakerColorMap.set(spk.name, spk.themeColor);
           }
+          if (spk.id && spk.name && !speakerNameMap.has(spk.id)) {
+            speakerNameMap.set(spk.id, spk.name);
+          }
         });
+      }
+
+      // 3. Map from transcript speakers of this video (Curator assignments)
+      if (transcriptSpeakersRes.status === "fulfilled" && Array.isArray(transcriptSpeakersRes.value)) {
+        transcriptSpeakersRes.value.forEach((ts) => {
+          const spk = ts.speaker;
+          const assignedName = spk?.name || ts.label;
+          if (assignedName && assignedName !== "Chưa gán vai" && !assignedName.toLowerCase().startsWith("spk_")) {
+            if (ts.id) speakerNameMap.set(ts.id, assignedName);
+            if (ts.label) speakerNameMap.set(ts.label, assignedName);
+            if (ts.speakerId) speakerNameMap.set(ts.speakerId, assignedName);
+
+            const avatar = spk?.avatarUrl || (spk as any)?.avatar;
+            if (avatar) {
+              if (ts.id) speakerAvatarMap.set(ts.id, avatar);
+              if (ts.label) speakerAvatarMap.set(ts.label, avatar);
+              if (assignedName) speakerAvatarMap.set(assignedName, avatar);
+            }
+
+            const color = spk?.themeColor;
+            if (color) {
+              if (ts.id) speakerColorMap.set(ts.id, color);
+              if (ts.label) speakerColorMap.set(ts.label, color);
+              if (assignedName) speakerColorMap.set(assignedName, color);
+            }
+          }
+        });
+      }
+
+      // 4. Fallback từ localStorage curator nếu vừa được gán vai
+      if (typeof window !== "undefined") {
+        try {
+          const localCuesRaw = localStorage.getItem(`curator_cues_${params.videoId}`);
+          if (localCuesRaw) {
+            const localCues = JSON.parse(localCuesRaw);
+            if (Array.isArray(localCues)) {
+              localCues.forEach((c: any) => {
+                const ts = c.originalSegment?.transcriptSpeaker;
+                if (ts && ts.name && ts.name !== "Chưa gán vai" && !ts.name.toLowerCase().startsWith("spk_")) {
+                  if (ts.id) speakerNameMap.set(ts.id, ts.name);
+                  if (ts.speakerLabel) speakerNameMap.set(ts.speakerLabel, ts.name);
+                  if (c.speakerId) speakerNameMap.set(c.speakerId, ts.name);
+
+                  const avatar = ts.avatarKey || ts.avatarUrl;
+                  if (avatar) {
+                    if (ts.id) speakerAvatarMap.set(ts.id, avatar);
+                    if (ts.speakerLabel) speakerAvatarMap.set(ts.speakerLabel, avatar);
+                    speakerAvatarMap.set(ts.name, avatar);
+                  }
+
+                  const color = ts.themeColor || ts.badgeColor;
+                  if (color) {
+                    if (ts.id) speakerColorMap.set(ts.id, color);
+                    if (ts.speakerLabel) speakerColorMap.set(ts.speakerLabel, color);
+                    speakerColorMap.set(ts.name, color);
+                  }
+                }
+              });
+            }
+          }
+        } catch (_) {}
       }
 
       if (transcriptRes.status === "fulfilled" && transcriptRes.value?.items && transcriptRes.value.items.length > 0) {
         const mapped = mapLearnerTranscriptToSubtitleItems(transcriptRes.value.items);
 
-        // Bổ sung avatarUrl & themeColor nếu transcript chưa có sẵn
+        // Bổ sung name, avatarUrl & themeColor nếu transcript chưa có sẵn hoặc bị thiếu
         const enriched = mapped.map((sub) => {
           if (!sub.speaker) return sub;
+
+          const currentName = sub.speaker.name;
+          const isCurrentUnassigned =
+            !currentName ||
+            currentName === "Chưa gán vai" ||
+            currentName.toLowerCase().startsWith("spk_");
+
+          const matchedName =
+            (!isCurrentUnassigned ? currentName : undefined) ||
+            (sub.speaker.id ? speakerNameMap.get(sub.speaker.id) : undefined) ||
+            (sub.speaker.speakerLabel ? speakerNameMap.get(sub.speaker.speakerLabel) : undefined);
+
+          const finalName = matchedName || currentName;
+
           const matchedAvatar =
             sub.speaker.avatarUrl ||
             (sub.speaker.id ? speakerAvatarMap.get(sub.speaker.id) : undefined) ||
-            (sub.speaker.name ? speakerAvatarMap.get(sub.speaker.name) : undefined);
+            (sub.speaker.speakerLabel ? speakerAvatarMap.get(sub.speaker.speakerLabel) : undefined) ||
+            (finalName ? speakerAvatarMap.get(finalName) : undefined);
+
           const matchedColor =
             sub.speaker.themeColor ||
             (sub.speaker.id ? speakerColorMap.get(sub.speaker.id) : undefined) ||
-            (sub.speaker.name ? speakerColorMap.get(sub.speaker.name) : undefined);
+            (sub.speaker.speakerLabel ? speakerColorMap.get(sub.speaker.speakerLabel) : undefined) ||
+            (finalName ? speakerColorMap.get(finalName) : undefined);
 
-          if (
-            (matchedAvatar && matchedAvatar !== sub.speaker.avatarUrl) ||
-            (matchedColor && matchedColor !== sub.speaker.themeColor)
-          ) {
-            return {
-              ...sub,
-              speaker: {
-                ...sub.speaker,
-                avatarUrl: matchedAvatar || sub.speaker.avatarUrl,
-                themeColor: matchedColor || sub.speaker.themeColor,
-              },
-            };
-          }
-          return sub;
+          return {
+            ...sub,
+            speaker: {
+              ...sub.speaker,
+              name: finalName,
+              avatarUrl: matchedAvatar || sub.speaker.avatarUrl,
+              themeColor: matchedColor || sub.speaker.themeColor,
+            },
+          };
         });
 
         setTranscriptSubtitles(enriched);
@@ -621,8 +700,7 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
       <div className="relative w-full h-screen overflow-hidden flex flex-col p-3 sm:p-4 bg-[#f8fafc] dark:bg-[#0b131b] text-[#0f172a] dark:text-slate-100 select-none">
         <div className="w-full max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1840px] mx-auto flex flex-col h-full min-h-0">
           {/* Top Row Skeleton (Breadcrumb) */}
-          <div className="flex items-center gap-2.5 mb-2.5 py-1 flex-shrink-0 animate-pulse">
-            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800" />
+          <div className="flex items-center gap-2.5 mb-2.5 pb-2 border-b border-slate-200 dark:border-slate-800 flex-shrink-0 animate-pulse">
             <div className="h-4 w-72 sm:w-96 bg-slate-200 dark:bg-slate-800 rounded-lg" />
           </div>
 
@@ -681,54 +759,59 @@ export default function WatchVideoPage({ params }: WatchPageProps) {
             : "max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1840px]"
         )}
       >
-        {/* 1. Top Row: Breadcrumb Navigation */}
-        <div className="flex items-center justify-between gap-3 mb-2.5 py-1 flex-shrink-0 z-10">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
+        {/* 1. Top Row: Breadcrumb Navigation (Thiết kế đồng bộ chuẩn Curator) */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-2 mb-2.5 border-b border-slate-200 dark:border-slate-800 flex-shrink-0 z-10">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-1"
+          >
             <Link
               href="/video_library"
-              className="flex items-center justify-center w-8 h-8 rounded-full bg-white dark:bg-[#151f28] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors shrink-0 border border-slate-200/80 dark:border-slate-800 shadow-2xs"
-              title="Quay lại Kho video"
+              className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <Home className="w-3.5 h-3.5 shrink-0" />
+              <span>Kho video</span>
             </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
 
-            <nav
-              aria-label="Breadcrumb"
-              className="flex items-center gap-1.5 sm:gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-0.5"
+            <Link
+              href="/video_library"
+              className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
             >
-              <Link
-                href="/video_library"
-                className="flex items-center gap-1 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
-              >
-                <Home className="w-3.5 h-3.5 shrink-0" />
-                <span>Kho video</span>
-              </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              {isCurated ? "Video Tuyển chọn" : "Video của tôi"}
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
 
-              {seriesName ? (
-                <>
-                  <Link
-                    href="/my-series"
-                    className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
-                  >
-                    {seriesName}
-                  </Link>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                </>
-              ) : realVideo?.contentCategory?.name ? (
-                <>
-                  <span className="text-slate-600 dark:text-slate-300 shrink-0 font-medium">
-                    {realVideo.contentCategory.name}
-                  </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                </>
-              ) : null}
+            {seriesName && (
+              <>
+                <Link
+                  href="/video_library"
+                  className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+                  title={`Chuỗi bài học: ${seriesName}`}
+                >
+                  {seriesName}
+                </Link>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </>
+            )}
 
-              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px] sm:max-w-md shrink-0">
-                {video.title}
+            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[200px] sm:max-w-md shrink-0">
+              {video.title}
+            </span>
+
+            {/* Badge trạng thái chuẩn Curator dạng capsule đặt ngay trên cùng hàng breadcrumb */}
+            {isCurated ? (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-1 shrink-0 ml-1.5">
+                <CheckCircle2 className="w-3 h-3 text-[#5B8267]" />
+                <span>Tuyển chọn</span>
               </span>
-            </nav>
-          </div>
+            ) : (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center gap-1 shrink-0 ml-1.5">
+                <User className="w-3 h-3" />
+                <span>Video của tôi</span>
+              </span>
+            )}
+          </nav>
         </div>
 
         {/* 2. Split Layout: Video Player & Subtitles vs Contextual Learning Panel */}

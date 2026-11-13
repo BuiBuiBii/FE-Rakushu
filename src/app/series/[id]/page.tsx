@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Play,
@@ -18,6 +18,7 @@ import {
   RotateCw,
   Film,
   LayoutGrid,
+  Home,
 } from "lucide-react";
 import { seriesApi, videoApi } from "@/api";
 import { SeriesResponse } from "@/types/series";
@@ -52,35 +53,72 @@ function cleanDescription(text?: string): string {
     .trim();
 }
 
-// Helper format thời lượng video sang chuỗi đẹp mm:ss
+// Helper format thời lượng video sang chuỗi đẹp mm:ss hoặc HH:mm:ss
 function formatDuration(duration?: string | number): string {
-  if (!duration) return "05:00";
+  if (!duration) return "00:00";
   const str = String(duration).trim();
-  if (str.includes(":") || str.includes("m") || str.includes("s") || str.includes("phút")) return str;
-  const num = Number(duration);
-  if (!isNaN(num) && num > 0) {
-    const mins = Math.floor(num / 60);
-    const secs = Math.floor(num % 60);
-    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+  // Đã ở dạng chuỗi mốc thời gian "HH:mm:ss" hoặc "mm:ss"
+  if (str.includes(":")) {
+    const parts = str.split(":");
+    if (parts.length === 3) {
+      const h = parseInt(parts[0], 10) || 0;
+      const m = parseInt(parts[1], 10) || 0;
+      const s = parseInt(parts[2], 10) || 0;
+      if (h > 0) {
+        return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    if (parts.length === 2) {
+      const m = parseInt(parts[0], 10) || 0;
+      const s = parseInt(parts[1], 10) || 0;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
   }
-  return "05:00";
+
+  // Nếu ở dạng "3m", "3m 5s", "180s", "1h 20m"
+  if (str.includes("m") || str.includes("s") || str.includes("h") || str.includes("phút")) {
+    const hMatch = str.match(/(\d+)\s*h/i);
+    const mMatch = str.match(/(\d+)\s*(?:m|phút)/i);
+    const sMatch = str.match(/(\d+)\s*(?:s|giây)/i);
+    const h = hMatch ? parseInt(hMatch[1], 10) : 0;
+    const m = mMatch ? parseInt(mMatch[1], 10) : 0;
+    const s = sMatch ? parseInt(sMatch[1], 10) : 0;
+    if (h > 0) {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  // Nếu là số giây nguyên (VD: 185 -> 03:05)
+  const num = Number(str);
+  if (!isNaN(num) && num > 0) {
+    const h = Math.floor(num / 3600);
+    const m = Math.floor((num % 3600) / 60);
+    const s = Math.floor(num % 60);
+    if (h > 0) {
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  return str;
 }
 
-// Skeleton loading cho trang chi tiết Series dạng Cinematic Netflix
+// Skeleton loading cho trang chi tiết Series
 function SeriesDetailSkeleton() {
   return (
     <div className="space-y-6 pb-20 animate-pulse">
       {/* Breadcrumb Skeleton */}
-      <div className="flex items-center justify-between">
+      <div className="pb-2 border-b border-slate-200 dark:border-slate-800">
         <div className="h-5 w-64 bg-slate-200 dark:bg-slate-800 rounded-lg" />
-        <div className="h-8 w-28 bg-slate-200 dark:bg-slate-800 rounded-xl" />
       </div>
 
       {/* Cinematic Banner Skeleton */}
       <div className="w-full rounded-3xl bg-slate-900 border border-slate-800 min-h-[360px] sm:min-h-[420px] p-6 sm:p-10 flex flex-col justify-end space-y-4">
         <div className="flex items-center gap-2">
           <div className="h-6 w-36 bg-slate-800 rounded-full" />
-          <div className="h-6 w-24 bg-slate-800 rounded-full" />
         </div>
         <div className="h-5 w-48 bg-slate-800 rounded" />
         <div className="h-10 w-2/3 bg-slate-800 rounded-xl" />
@@ -91,14 +129,14 @@ function SeriesDetailSkeleton() {
       {/* Episodes List Skeleton */}
       <div className="space-y-4 pt-4">
         <div className="flex items-center justify-between">
-          <div className="h-8 w-40 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+          <div className="h-8 w-48 bg-slate-200 dark:bg-slate-800 rounded-lg" />
           <div className="h-9 w-60 bg-slate-200 dark:bg-slate-800 rounded-xl" />
         </div>
-        <div className="flex gap-4 overflow-hidden">
-          {[1, 2, 3, 4].map((i) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <div
               key={i}
-              className="w-[300px] shrink-0 rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-[#18181b] p-3 space-y-3"
+              className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-[#18181b] p-3 space-y-3"
             >
               <div className="aspect-video w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-4/5 bg-slate-200 dark:bg-slate-800 rounded" />
@@ -114,7 +152,9 @@ function SeriesDetailSkeleton() {
 export default function LearnerSeriesDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const rawId = (params?.id as string) || "";
+  const selectedEpisodeId = searchParams?.get("episode") || searchParams?.get("videoId") || "";
 
   const [series, setSeries] = useState<SeriesResponse | null>(null);
   const [allVideos, setAllVideos] = useState<LearnerVideoItem[]>([]);
@@ -122,12 +162,6 @@ export default function LearnerSeriesDetailPage() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [viewMode, setViewMode] = useState<"carousel" | "grid">("carousel");
-
-  // Carousel scroll ref & state
-  const episodesCarouselRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
 
   // 1. Tải thông tin Series & Danh sách video chỉ đã được duyệt
   const loadSeriesDetail = useCallback(async (isManualRefresh = false) => {
@@ -252,32 +286,20 @@ export default function LearnerSeriesDetailPage() {
     );
   }, [approvedVideos, searchQuery]);
 
-  // Kiểm tra trạng thái cuộn Carousel
-  const checkScrollButtons = useCallback(() => {
-    const el = episodesCarouselRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 20);
-    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 20);
-  }, []);
+  // Phân trang video (tối đa 8 video / trang, đồng bộ chuẩn giao diện với Curator)
+  const VIDEOS_PER_PAGE = 8;
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   useEffect(() => {
-    const el = episodesCarouselRef.current;
-    if (!el) return;
-    checkScrollButtons();
-    el.addEventListener("scroll", checkScrollButtons);
-    window.addEventListener("resize", checkScrollButtons);
-    return () => {
-      el.removeEventListener("scroll", checkScrollButtons);
-      window.removeEventListener("resize", checkScrollButtons);
-    };
-  }, [checkScrollButtons, filteredVideos, viewMode]);
+    setCurrentPage(1);
+  }, [searchQuery]);
 
-  const handleScrollEpisodes = (direction: "left" | "right") => {
-    const el = episodesCarouselRef.current;
-    if (!el) return;
-    const scrollAmount = direction === "left" ? -400 : 400;
-    el.scrollBy({ left: scrollAmount, behavior: "smooth" });
-  };
+  const totalPages = Math.ceil(filteredVideos.length / VIDEOS_PER_PAGE) || 1;
+  const validCurrentPage = Math.min(Math.max(currentPage, 1), totalPages);
+  const startIndex = (validCurrentPage - 1) * VIDEOS_PER_PAGE;
+  const paginatedVideos = useMemo(() => {
+    return filteredVideos.slice(startIndex, startIndex + VIDEOS_PER_PAGE);
+  }, [filteredVideos, startIndex]);
 
   // Thumbnail đại diện của series (Cinematic Hero Banner)
   const bannerImage = useMemo(() => {
@@ -302,8 +324,14 @@ export default function LearnerSeriesDetailPage() {
     return "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=1200&auto=format&fit=crop";
   }, [series, approvedVideos]);
 
-  // Video đầu tiên để bắt đầu học ngay
+  // Video đầu tiên để bắt đầu học ngay, hoặc video đang được chọn qua URL (?episode=...)
   const firstVideo = approvedVideos[0] || null;
+  const activeSelectedVideo = useMemo(() => {
+    if (selectedEpisodeId) {
+      return approvedVideos.find((v) => v.id === selectedEpisodeId) || null;
+    }
+    return null;
+  }, [approvedVideos, selectedEpisodeId]);
 
   if (isLoading) {
     return <SeriesDetailSkeleton />;
@@ -346,57 +374,42 @@ export default function LearnerSeriesDetailPage() {
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
-      {/* ── 1. Breadcrumbs & Top Back Button ── */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2">
+      {/* ── 1. Breadcrumbs ── */}
+      <div className="pb-2 border-b border-slate-200 dark:border-slate-800">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap py-1"
+        >
+          <Link
+            href="/"
+            className="flex items-center gap-1.5 hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
+          >
+            <Home className="w-3.5 h-3.5 shrink-0" />
+            <span>Trang chủ</span>
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
             href="/video_library"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-2xs"
+            className="hover:text-[#5B8267] dark:hover:text-[#7ba989] transition-colors shrink-0 font-medium"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#5B8267]" />
-            <span>Kho video</span>
+            Kho video
           </Link>
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block" />
-          <div className="text-xs text-slate-400 hidden sm:flex items-center gap-1.5">
-            <span>Chuỗi bài học</span>
-            <ChevronRight className="w-3 h-3 text-slate-400" />
-            <span className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[220px]">
-              {series.name}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => loadSeriesDetail(true)}
-            disabled={isRefreshing || isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs"
-            title="Làm mới dữ liệu"
-          >
-            <RotateCw className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin text-[#5B8267]")} />
-            <span className="hidden sm:inline">Làm mới</span>
-          </button>
-
-          <Link
-            href="/video_library"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Về Kho video</span>
-          </Link>
-        </div>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[260px] sm:max-w-none shrink-0">
+            {series.name}
+          </span>
+        </nav>
       </div>
 
       {/* ── 2. Series Hero Banner (Cinematic Netflix-Style) ── */}
       <div className="relative w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-800/80 bg-slate-950 min-h-[340px] sm:min-h-[400px] md:min-h-[460px] flex flex-col justify-end">
-        {/* Background image */}
+        {/* Background image: hiển thị sáng và rõ nét */}
         {bannerImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={bannerImage}
             alt={series.name}
-            className="absolute inset-0 w-full h-full object-cover object-center select-none"
+            className="absolute inset-0 w-full h-full object-cover object-center select-none brightness-105"
           />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-tr from-slate-950 via-slate-900 to-[#1b2b23] flex items-center justify-center">
@@ -404,10 +417,9 @@ export default function LearnerSeriesDetailPage() {
           </div>
         )}
 
-        {/* Ambient Overlay Gradients for optimal readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/50 to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+        {/* Ambient Overlay Gradients for optimal readability - làm mỏng để ảnh sáng rõ */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/20 to-transparent pointer-events-none" />
 
         {/* Top-right order badge */}
         <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
@@ -420,22 +432,12 @@ export default function LearnerSeriesDetailPage() {
 
         {/* Bottom-left Content: Series Name & Metadata & Start Learning CTA */}
         <div className="relative z-10 p-6 sm:p-8 md:p-10 max-w-3xl space-y-3.5">
-          {/* Badges */}
+          {/* Badges: Đã bỏ slug và badge đang hoạt động theo yêu cầu */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold backdrop-blur-md shadow-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Series Curator Tuyển Chọn</span>
+            <span className="px-3 py-1 rounded-full text-xs font-semibold text-slate-200 bg-black/50 backdrop-blur-md border border-white/10 shadow-sm flex items-center gap-1.5">
+              <Film className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{approvedVideos.length} bài học đã phát hành</span>
             </span>
-
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium text-slate-300 bg-black/40 backdrop-blur-md border border-white/10">
-              {approvedVideos.length} bài học đã phát hành
-            </span>
-
-            {series.slug && (
-              <span className="font-mono text-xs text-slate-400 bg-black/40 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/10">
-                slug: {series.slug}
-              </span>
-            )}
           </div>
 
           {/* Japanese Name */}
@@ -457,8 +459,26 @@ export default function LearnerSeriesDetailPage() {
           </p>
 
           {/* Call-to-Action Start Learning Button */}
-          <div className="pt-2 flex items-center gap-3">
-            {firstVideo ? (
+          <div className="pt-2 flex items-center gap-3 flex-wrap">
+            {activeSelectedVideo ? (
+              <>
+                <Link
+                  href={`/watch/${activeSelectedVideo.id}`}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#5B8267] hover:bg-[#496a53] text-white text-sm font-bold shadow-lg shadow-[#5B8267]/30 hover:scale-102 active:scale-98 transition-all cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                  <span>Vào xem trực tiếp bài học ({activeSelectedVideo.title})</span>
+                </Link>
+                {firstVideo && firstVideo.id !== activeSelectedVideo.id && (
+                  <Link
+                    href={`/watch/${firstVideo.id}`}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-black/40 hover:bg-black/60 text-white text-xs font-semibold backdrop-blur-md border border-white/10 transition-all cursor-pointer"
+                  >
+                    <span>Bắt đầu từ Tập 1</span>
+                  </Link>
+                )}
+              </>
+            ) : firstVideo ? (
               <Link
                 href={`/watch/${firstVideo.id}`}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#5B8267] hover:bg-[#496a53] text-white text-sm font-bold shadow-lg shadow-[#5B8267]/30 hover:scale-102 active:scale-98 transition-all cursor-pointer"
@@ -480,55 +500,20 @@ export default function LearnerSeriesDetailPage() {
         </div>
       </div>
 
-      {/* ── 3. Episodes Section: Danh sách video đã được duyệt ── */}
+      {/* ── 3. Danh sách video bài học (Hiển thị 8 video / trang đồng bộ với Curator) ── */}
       <div className="space-y-5 pt-2">
-        {/* Header: "Episodes" title with Season pill + Search & View Toggle */}
+        {/* Header: Tiêu đề + Tìm kiếm */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-              <span>Episodes</span>
-              <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 font-normal">
-                ({approvedVideos.length})
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
+              <span>Danh sách video bài học</span>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700">
+                {filteredVideos.length} video
               </span>
             </h2>
-
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700/80 text-xs font-semibold text-slate-700 dark:text-zinc-200 shadow-xs cursor-default">
-              <span>Season 1</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-400" />
-            </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* View Mode Toggle (Carousel / Grid) */}
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-zinc-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-zinc-700/80">
-              <button
-                type="button"
-                onClick={() => setViewMode("carousel")}
-                className={cn(
-                  "p-1.5 rounded-lg transition-all cursor-pointer",
-                  viewMode === "carousel"
-                    ? "bg-white dark:bg-zinc-700 text-[#5B8267] dark:text-white shadow-2xs"
-                    : "text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                )}
-                title="Dạng hàng ngang (Carousel)"
-              >
-                <Film className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                className={cn(
-                  "p-1.5 rounded-lg transition-all cursor-pointer",
-                  viewMode === "grid"
-                    ? "bg-white dark:bg-zinc-700 text-[#5B8267] dark:text-white shadow-2xs"
-                    : "text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                )}
-                title="Dạng lưới (Grid)"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-            </div>
-
             {/* Search video */}
             <div className="relative w-full sm:w-64">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -543,7 +528,7 @@ export default function LearnerSeriesDetailPage() {
           </div>
         </div>
 
-        {/* Video Cards (Carousel / Grid) */}
+        {/* Video Cards Grid (8 video / trang) */}
         {filteredVideos.length === 0 ? (
           <div className="py-14 text-center bg-white dark:bg-zinc-900/60 rounded-3xl border border-dashed border-slate-200 dark:border-zinc-800 p-6 space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-400 flex items-center justify-center mx-auto">
@@ -556,94 +541,83 @@ export default function LearnerSeriesDetailPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
                 {searchQuery
                   ? "Thử thay đổi từ khóa tìm kiếm để tra cứu bài học khác trong chuỗi."
-                  : "Đội ngũ Curator đang tiến hành kiểm duyệt phụ đề và đơn vị học tập. Các video sẽ tự động xuất hiện khi được duyệt thành công."}
+                  : "Các video bài học sẽ tự động xuất hiện khi hoàn tất quá trình duyệt."}
               </p>
             </div>
           </div>
-        ) : viewMode === "carousel" ? (
-          /* Netflix-Style Carousel Track with Left/Right Nav Arrows */
-          <div className="relative group/carousel -mx-2 sm:-mx-4 px-2 sm:px-4">
-            {canScrollLeft && (
-              <button
-                type="button"
-                onClick={() => handleScrollEpisodes("left")}
-                className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 sm:w-10 h-16 sm:h-20 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center rounded-r-xl backdrop-blur-md border border-white/10 shadow-2xl transition-all cursor-pointer hover:scale-105"
-                title="Tập trước"
-              >
-                <ChevronLeft className="w-5 h-5 text-white" />
-              </button>
-            )}
-
-            {canScrollRight && (
-              <button
-                type="button"
-                onClick={() => handleScrollEpisodes("right")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 sm:w-10 h-16 sm:h-20 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center rounded-l-xl backdrop-blur-md border border-white/10 shadow-2xl transition-all cursor-pointer hover:scale-105"
-                title="Tập kế tiếp"
-              >
-                <ChevronRight className="w-5 h-5 text-white" />
-              </button>
-            )}
-
-            <div
-              ref={episodesCarouselRef}
-              className="flex gap-4 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 no-scrollbar snap-x snap-mandatory"
-            >
-              {filteredVideos.map((video, idx) => {
+        ) : (
+          <div className="space-y-6">
+            {/* Grid hiển thị tối đa 8 video bài học */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+              {paginatedVideos.map((video, idx) => {
+                const globalIdx = startIndex + idx;
                 const thumbAsset = video.mediaAssets?.find(
                   (a) => a.mediaType?.toLowerCase() === "thumbnail" || a.contentType?.toLowerCase().startsWith("image/")
                 );
                 const thumbUrl =
                   thumbAsset?.storageKey ||
+                  (video as any).storageKeyOfThumbnail ||
+                  (video as any).thumbnailUrl ||
+                  (video as any).thumbnailKey ||
                   "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
                 const durText = formatDuration(video.duration);
-                const episodeNum = idx + 1;
+                const episodeNum = globalIdx + 1;
+                const isSelected = Boolean(selectedEpisodeId && video.id === selectedEpisodeId);
 
                 return (
                   <div
                     key={video.id}
-                    className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all group"
+                    onClick={() => router.push(`/watch/${video.id}`)}
+                    className={cn(
+                      "w-full rounded-2xl border p-3 sm:p-3.5 flex flex-col justify-between space-y-3 transition-all cursor-pointer group",
+                      isSelected
+                        ? "border-[#5B8267] ring-2 ring-[#5B8267]/70 shadow-xl bg-emerald-50/20 dark:bg-emerald-950/30"
+                        : "border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl"
+                    )}
                   >
                     <div className="space-y-3">
                       {/* Video Thumbnail with duration badge & Play button */}
-                      <Link
-                        href={`/watch/${video.id}`}
-                        className="relative aspect-video w-full rounded-xl bg-black overflow-hidden flex items-center justify-center block cursor-pointer group/thumb"
-                      >
+                      <div className="relative aspect-video w-full rounded-xl bg-black overflow-hidden flex items-center justify-center">
                         <img
                           src={thumbUrl}
                           alt={video.title}
-                          className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300 select-none"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 select-none"
                           loading="lazy"
                         />
 
                         {/* Hover play button */}
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center">
-                          <div className="w-12 h-12 rounded-full bg-[#5B8267]/90 text-white flex items-center justify-center shadow-lg transform scale-90 group-hover/thumb:scale-100 transition-transform">
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-[#5B8267]/90 text-white flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
                             <Play className="w-5 h-5 ml-0.5 fill-white" />
                           </div>
                         </div>
 
                         {/* Episode number badge */}
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 text-white text-[10.5px] font-bold backdrop-blur-xs shadow-xs">
-                          Bài #{episodeNum}
+                        <span
+                          className={cn(
+                            "absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10.5px] font-bold backdrop-blur-xs shadow-xs",
+                            isSelected
+                              ? "bg-emerald-600 text-white ring-1 ring-white/30"
+                              : "bg-[#5B8267]/90 text-white"
+                          )}
+                        >
+                          Bài #{episodeNum} {isSelected && "• Đang chọn"}
                         </span>
 
                         {/* Duration badge */}
                         <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-white font-medium text-[11px] backdrop-blur-xs font-mono shadow-sm">
                           {durText}
                         </span>
-                      </Link>
+                      </div>
 
                       {/* Episode Title & Description */}
                       <div className="space-y-1">
-                        <Link
-                          href={`/watch/${video.id}`}
-                          className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors block cursor-pointer"
+                        <h4
+                          className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors"
                           title={video.title}
                         >
                           {episodeNum}. {video.title}
-                        </Link>
+                        </h4>
                         <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
                           {cleanDescription(video.description) || "Chưa có mô tả cho tập bài học này."}
                         </p>
@@ -657,6 +631,7 @@ export default function LearnerSeriesDetailPage() {
                       </span>
                       <Link
                         href={`/watch/${video.id}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center gap-1 text-xs font-bold text-[#5B8267] dark:text-[#88be96] hover:translate-x-0.5 transition-transform shrink-0"
                       >
                         <span>Học ngay</span>
@@ -667,81 +642,81 @@ export default function LearnerSeriesDetailPage() {
                 );
               })}
             </div>
-          </div>
-        ) : (
-          /* Grid View */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredVideos.map((video, idx) => {
-              const thumbAsset = video.mediaAssets?.find(
-                (a) => a.mediaType?.toLowerCase() === "thumbnail" || a.contentType?.toLowerCase().startsWith("image/")
-              );
-              const thumbUrl =
-                thumbAsset?.storageKey ||
-                "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=400&auto=format&fit=crop";
-              const durText = formatDuration(video.duration);
-              const episodeNum = idx + 1;
 
-              return (
-                <div
-                  key={video.id}
-                  className="rounded-2xl border border-slate-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#18181b] p-3 sm:p-3.5 flex flex-col justify-between space-y-3 hover:border-[#5B8267]/60 dark:hover:border-[#5B8267]/60 hover:shadow-xl transition-all group"
-                >
-                  <div className="space-y-3">
-                    <Link
-                      href={`/watch/${video.id}`}
-                      className="relative aspect-video w-full rounded-xl bg-black overflow-hidden flex items-center justify-center block cursor-pointer group/thumb"
-                    >
-                      <img
-                        src={thumbUrl}
-                        alt={video.title}
-                        className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300 select-none"
-                        loading="lazy"
-                      />
-
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center">
-                        <div className="w-12 h-12 rounded-full bg-[#5B8267]/90 text-white flex items-center justify-center shadow-lg transform scale-90 group-hover/thumb:scale-100 transition-transform">
-                          <Play className="w-5 h-5 ml-0.5 fill-white" />
-                        </div>
-                      </div>
-
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#5B8267]/90 text-white text-[10.5px] font-bold backdrop-blur-xs shadow-xs">
-                        Bài #{episodeNum}
-                      </span>
-
-                      <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-white font-medium text-[11px] backdrop-blur-xs font-mono shadow-sm">
-                        {durText}
-                      </span>
-                    </Link>
-
-                    <div className="space-y-1">
-                      <Link
-                        href={`/watch/${video.id}`}
-                        className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-[#5B8267] dark:group-hover:text-emerald-400 transition-colors block cursor-pointer"
-                        title={video.title}
-                      >
-                        {episodeNum}. {video.title}
-                      </Link>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
-                        {cleanDescription(video.description) || "Chưa có mô tả cho tập bài học này."}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/90 flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold text-[#5B8267] dark:text-[#88be96] bg-[#5B8267]/10 dark:bg-[#5B8267]/20 px-2 py-0.5 rounded-md truncate max-w-[170px]">
-                      {video.contentCategory?.name || "Curator Tuyển Chọn"}
-                    </span>
-                    <Link
-                      href={`/watch/${video.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#5B8267] dark:text-[#88be96] hover:translate-x-0.5 transition-transform shrink-0"
-                    >
-                      <span>Học ngay</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
+            {/* Phân trang khi có nhiều hơn 1 trang (8 video / trang) */}
+            {totalPages > 1 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-zinc-800/80 text-xs text-slate-500 dark:text-zinc-400">
+                <div>
+                  Hiển thị{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {startIndex + 1} - {Math.min(startIndex + VIDEOS_PER_PAGE, filteredVideos.length)}
+                  </strong>{" "}
+                  /{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {filteredVideos.length}
+                  </strong>{" "}
+                  video bài học
                 </div>
-              );
-            })}
+
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={validCurrentPage <= 1}
+                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-[#18181b] hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1 transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Trang trước</span>
+                  </button>
+
+                  {/* Danh sách số trang */}
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
+                      if (
+                        totalPages > 7 &&
+                        p !== 1 &&
+                        p !== totalPages &&
+                        Math.abs(p - validCurrentPage) > 1
+                      ) {
+                        if (p === 2 || p === totalPages - 1) {
+                          return (
+                            <span key={p} className="px-1 text-slate-400">
+                              ...
+                            </span>
+                          );
+                        }
+                        return null;
+                      }
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setCurrentPage(p)}
+                          className={cn(
+                            "w-8 h-8 rounded-lg font-bold transition-colors cursor-pointer text-xs",
+                            validCurrentPage === p
+                              ? "bg-[#5B8267] text-white shadow-xs"
+                              : "border border-slate-200 dark:border-zinc-700 bg-white dark:bg-[#18181b] hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-slate-200"
+                          )}
+                        >
+                          {p}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={validCurrentPage >= totalPages}
+                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-[#18181b] hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1 transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <span className="hidden sm:inline">Trang sau</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

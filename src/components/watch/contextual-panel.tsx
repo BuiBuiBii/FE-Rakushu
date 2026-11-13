@@ -129,9 +129,7 @@ export function ContextualPanel({
         const isUnassigned =
           !sub.speaker.name ||
           sub.speaker.name === "Chưa gán vai" ||
-          sub.speaker.name.toLowerCase().startsWith("người nói") ||
-          sub.speaker.name.toLowerCase().startsWith("spk_") ||
-          sub.speaker.name === "Nhân vật";
+          sub.speaker.name.toLowerCase().startsWith("spk_");
 
         const id = isUnassigned
           ? "unassigned"
@@ -177,9 +175,7 @@ export function ContextualPanel({
       const isUnassigned =
         !sub.speaker?.name ||
         sub.speaker.name === "Chưa gán vai" ||
-        sub.speaker.name.toLowerCase().startsWith("người nói") ||
-        sub.speaker.name.toLowerCase().startsWith("spk_") ||
-        sub.speaker.name === "Nhân vật";
+        sub.speaker.name.toLowerCase().startsWith("spk_");
 
       if (selectedSpeakerFilter === "unassigned") {
         return isUnassigned;
@@ -984,9 +980,7 @@ export function ContextualPanel({
                   const isSpeakerUnassigned =
                     !sub.speaker?.name ||
                     sub.speaker.name === "Chưa gán vai" ||
-                    sub.speaker.name.toLowerCase().startsWith("người nói") ||
-                    sub.speaker.name.toLowerCase().startsWith("spk_") ||
-                    sub.speaker.name === "Nhân vật";
+                    sub.speaker.name.toLowerCase().startsWith("spk_");
 
                   const activeSpeakerColor =
                     !isSpeakerUnassigned && sub.speaker?.themeColor
@@ -1048,9 +1042,7 @@ export function ContextualPanel({
                             const isUnassigned =
                               !sub.speaker.name ||
                               sub.speaker.name === "Chưa gán vai" ||
-                              sub.speaker.name.toLowerCase().startsWith("người nói") ||
-                              sub.speaker.name.toLowerCase().startsWith("spk_") ||
-                              sub.speaker.name === "Nhân vật";
+                              sub.speaker.name.toLowerCase().startsWith("spk_");
                             const displayName: string =
                               (isUnassigned ? "Chưa gán vai" : sub.speaker.name) || "Chưa gán vai";
                             const badgeColor = isUnassigned ? "#94a3b8" : (sub.speaker.themeColor || "#5B8267");
