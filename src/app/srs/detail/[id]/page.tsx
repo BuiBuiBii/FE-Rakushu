@@ -183,6 +183,39 @@ export default function SrsWordDetailPage() {
           return;
         }
 
+        // 2b. Fallback nâng cao: Nếu URL là quizItemId (do người dùng click từ lượt Quiz), tra ngược từ câu hỏi Quiz gần nhất
+        try {
+          const recentAttempts = await srsApi.getAttempts({ pageSize: 10 }).catch(() => null);
+          if (recentAttempts?.items) {
+            for (const att of recentAttempts.items) {
+              const attResult = await srsApi.getAttemptResult(att.id).catch(() => null);
+              const foundAns = attResult?.answers?.find((a) => a.itemId === wordId);
+              if (foundAns) {
+                const targetWord =
+                  foundAns.mediaMetadata?.targetWord ||
+                  foundAns.question?.match(/「([^」]+)」/)?.[1] ||
+                  foundAns.feedback?.match(/「([^」]+)」/)?.[1] ||
+                  foundAns.explanation?.match(/「([^」]+)」/)?.[1];
+                if (targetWord) {
+                  const matchedByWord = allItems.find(
+                    (it) => it.expression === targetWord || it.reading === targetWord
+                  );
+                  if (matchedByWord) {
+                    const [detailDto, matchedSchedule] = await Promise.all([
+                      srsApi.getSavedItemById(matchedByWord.id).catch(() => null),
+                      srsApi.getSavedItemSchedule(matchedByWord.id).catch(() => null),
+                    ]);
+                    if (!isCancelled) {
+                      applyLoadedItem(detailDto || matchedByWord, matchedSchedule);
+                    }
+                    return;
+                  }
+                }
+              }
+            }
+          }
+        } catch {}
+
         // 3. Fallback: Tìm trong MOCK_SAVED_SRS_WORDS (offline / dev mode)
         const mockMatched = MOCK_SAVED_SRS_WORDS.find(
           (w) => w.id === wordId || w.word === wordId
@@ -1069,6 +1102,27 @@ export default function SrsWordDetailPage() {
                               </b>
                             </span>
                           </div>
+                        </div>
+                      )}
+
+                      {(isQuiz || isFlashcard) && ev.sessionId && (
+                        <div className="mt-2 pl-10 sm:pl-[42px]">
+                          <Link
+                            href={
+                              isQuiz
+                                ? `/srs/history?tab=quiz&attemptId=${encodeURIComponent(
+                                    ev.sessionId
+                                  )}`
+                                : `/srs/history?tab=flashcard&sessionId=${encodeURIComponent(
+                                    ev.sessionId
+                                  )}`
+                            }
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-[#5B8267]/35 text-[#5B8267] dark:text-emerald-400 hover:bg-[#5B8267] hover:text-white transition-colors"
+                          >
+                            {isQuiz ? "Xem bài Quiz" : "Xem phiên Flashcard"}
+                            <ChevronRight className="w-3 h-3" />
+                          </Link>
                         </div>
                       )}
                     </div>
