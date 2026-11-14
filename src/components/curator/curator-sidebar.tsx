@@ -16,6 +16,7 @@ import {
   TrendingUp,
   Users,
   LogOut,
+  HelpCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoIcon } from "@/components/ui/logo";
@@ -101,6 +102,14 @@ export function CuratorSidebar() {
         pathname.startsWith("/curator/knowledge") ||
         pathname.startsWith("/curator/oov-queue") ||
         pathname.startsWith("/curator/dictionary"),
+    },
+    {
+      id: "question-bank",
+      label: "Ngân hàng Câu hỏi SRS",
+      shortLabel: "Câu hỏi",
+      href: "/curator/question-bank",
+      icon: HelpCircle,
+      isActive: pathname.startsWith("/curator/question-bank"),
     },
     {
       id: "learner-levels",

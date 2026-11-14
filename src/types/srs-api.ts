@@ -834,6 +834,7 @@ export interface SubmitFlashcardSessionResponse {
 // =====================================================================
 
 export type BankQuestionMediaType = "NONE" | "AUDIO" | "IMAGE" | "VIDEO" | string;
+export type BankQuestionStatus = "Draft" | "Published";
 
 /**
  * (SRS 2.0) Phương án lựa chọn trong ngân hàng câu hỏi (2-6 lựa chọn, ID không trùng)
@@ -855,6 +856,7 @@ export interface BankQuestionSummaryDto {
   questionTypeCode?: string | null;
   question?: string | null;
   difficulty?: string | null;
+  status?: BankQuestionStatus | string | null;
   isActive: boolean;
   createdAt: string;
   mediaType?: BankQuestionMediaType | null;
@@ -877,6 +879,7 @@ export interface BankQuestionDetailDto {
   correctAnswer?: string | null;
   explanation?: string | null;
   difficulty?: string | null;
+  status?: BankQuestionStatus | string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -924,6 +927,7 @@ export interface GetBankQuestionsParams {
   meaningId?: string;
   questionTypeId?: string;
   difficulty?: string | number;
+  status?: BankQuestionStatus | string;
   isActive?: boolean;
   page?: number;
   pageSize?: number;

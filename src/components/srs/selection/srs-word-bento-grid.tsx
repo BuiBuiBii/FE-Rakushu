@@ -41,6 +41,7 @@ interface SrsWordBentoGridProps {
   onOpenDetail?: (word: SavedSrsWord) => void;
   sortCycleOrder: "asc" | "desc";
   onToggleCycleSort: () => void;
+  isDueOnlyTab?: boolean;
 }
 
 const DEFAULT_CARDS_PER_PAGE = 8; // Mặc định 4 cột x 2 hàng = 8 thẻ nhỏ gọn, vừa khít khung màn hình
@@ -320,6 +321,7 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
   onOpenDetail,
   sortCycleOrder,
   onToggleCycleSort,
+  isDueOnlyTab = false,
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_CARDS_PER_PAGE);
@@ -396,9 +398,17 @@ export const SrsWordBentoGrid: React.FC<SrsWordBentoGridProps> = ({
             type="button"
             onClick={onToggleCycleSort}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B8267] hover:text-[#5B8267] transition-colors cursor-pointer shadow-2xs"
-            title="Đảo chiều sắp xếp theo mức độ khẩn cấp"
+            title={
+              isDueOnlyTab
+                ? "Đảo chiều sắp xếp theo mức độ khẩn cấp"
+                : "Đảo chiều sắp xếp theo thời gian lưu"
+            }
           >
-            <span>Ưu tiên: {sortCycleOrder === "asc" ? "Gấp ➔ Xa" : "Xa ➔ Gấp"}</span>
+            <span>
+              {isDueOnlyTab
+                ? `Ưu tiên: ${sortCycleOrder === "asc" ? "Gấp ➔ Xa" : "Xa ➔ Gấp"}`
+                : `Sắp xếp: ${sortCycleOrder === "asc" ? "Mới nhất ➔ Cũ" : "Cũ ➔ Mới nhất"}`}
+            </span>
             {sortCycleOrder === "asc" ? (
               <ArrowDownWideNarrow className="w-3.5 h-3.5 text-[#5B8267]" />
             ) : (

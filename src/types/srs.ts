@@ -222,6 +222,7 @@ export interface SavedSrsWord {
   videoClips?: VideoContextClip[]; // Collection of video clips
   savedOrigin: "saved_phrase" | "ai_qa";
   savedDate: string; // e.g. "2026-09-20"
+  savedAt?: string; // ISO timestamp chuẩn từ Backend e.g. "2026-11-13T02:53:33.03076Z"
   sm2State: SM2ItemState;
   isDue: boolean; // Calculated from SM-2 retention & nextReviewDate
   dueStatus: SrsDueStatus;

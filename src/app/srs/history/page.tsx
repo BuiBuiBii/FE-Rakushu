@@ -7,10 +7,7 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
-  Award,
-  BarChart3,
   Calendar,
-  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -23,7 +20,6 @@ import {
   LogIn,
   RotateCcw,
   Sparkles,
-  TrendingUp,
   Trophy,
   X,
   XCircle,
@@ -42,7 +38,6 @@ import type {
   QuizAttemptResultDto,
   QuizAttemptSummaryDto,
   QuizChoiceDto,
-  SrsDashboardMetricsDto,
   SrsItemDto,
   SrsSessionStatus,
 } from "@/types/srs-api";
@@ -814,8 +809,6 @@ function SrsHistoryPageContent() {
   const [quizData, setQuizData] = useState<QuizAttemptPaginatedList | null>(null);
   const [flashcardData, setFlashcardData] =
     useState<FlashcardSessionPaginatedList | null>(null);
-  const [metrics, setMetrics] = useState<SrsDashboardMetricsDto | null>(null);
-  const [isMetricsLoading, setIsMetricsLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<HistoryUiError | null>(null);
   const [userSavedItems, setUserSavedItems] = useState<SrsItemDto[]>([]);
@@ -941,22 +934,6 @@ function SrsHistoryPageContent() {
     fetchHistory();
   }, [fetchHistory]);
 
-  const fetchMetrics = useCallback(async () => {
-    setIsMetricsLoading(true);
-    try {
-      const res = await srsApi.getScheduleMetrics();
-      setMetrics(res);
-    } catch {
-      // Không chặn trang lịch sử nếu API metrics tạm lỗi
-    } finally {
-      setIsMetricsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchMetrics();
-  }, [fetchMetrics]);
-
   const handleTabChange = (tab: HistoryTab) => {
     if (tab === activeTab) return;
     lastHandledDeepLinkRef.current = null;
@@ -1069,13 +1046,9 @@ function SrsHistoryPageContent() {
       setFlashcardSummaryFallback(null);
       setQuizEvalTimedOut(false);
 
-      const shouldSkipResultEndpoint =
-        summaryItem?.status === "Canceled" ||
-        summaryItem?.status === "InProgress";
-
       try {
-        if (!shouldSkipResultEndpoint) {
-          try {
+        if (summaryItem) {
+          if (summaryItem.status === "Completed") {
             const res = await srsApi.getAttemptResult(attemptId);
             if (detailRequestSeqRef.current !== reqId) return;
             setQuizDetail(res);
@@ -1089,47 +1062,37 @@ function SrsHistoryPageContent() {
                 setQuizSessionDetail(fullSession);
               }
             }
-            return;
-          } catch (resultErr) {
-            if (detailRequestSeqRef.current !== reqId) return;
-            // Nếu chưa nộp/không có result (Canceled/InProgress hoặc Expired chưa nộp), fallback sang GET /api/srs/attempts/{attemptId}
-            try {
-              const sessionRes = await srsApi.getAttemptById(attemptId);
-              if (detailRequestSeqRef.current !== reqId) return;
-              setQuizSessionDetail(sessionRes);
-              return;
-            } catch (sessionErr) {
-              const classified = classifyHistoryError(
-                sessionErr,
-                "Không thể tải chi tiết kết quả Quiz."
-              );
-              const fallbackClassified = classifyHistoryError(
-                resultErr,
-                "Không thể tải chi tiết kết quả Quiz."
-              );
-              const preferredError =
-                classified.kind !== "generic" ? classified : fallbackClassified;
-              if (!summaryItem || preferredError.kind === "unauthorized") {
-                setDetailError(preferredError);
-              }
-              return;
-            }
-          }
-        } else {
-          try {
+          } else {
+            // Expired / Canceled / InProgress: tuyệt đối không gọi GET /result để tránh lỗi 400 QUIZ_ATTEMPT_NOT_COMPLETED
             const sessionRes = await srsApi.getAttemptById(attemptId);
             if (detailRequestSeqRef.current !== reqId) return;
             setQuizSessionDetail(sessionRes);
-          } catch (err) {
-            if (detailRequestSeqRef.current !== reqId) return;
-            const classified = classifyHistoryError(
-              err,
-              "Không thể tải chi tiết lượt Quiz."
-            );
-            if (!summaryItem || classified.kind === "unauthorized") {
-              setDetailError(classified);
-            }
           }
+          return;
+        }
+
+        // Deep link (?attemptId=...): kiểm tra status bằng GET /api/srs/attempts/{id} trước, chỉ gọi /result khi Completed
+        const sessionRes = await srsApi.getAttemptById(attemptId);
+        if (detailRequestSeqRef.current !== reqId) return;
+
+        if (sessionRes.status === "Completed") {
+          const resultRes = await srsApi.getAttemptResult(attemptId);
+          if (detailRequestSeqRef.current !== reqId) return;
+          setQuizDetail(resultRes);
+          if ((resultRes.answers?.length ?? 0) < (resultRes.totalItems ?? 0)) {
+            setQuizSessionDetail(sessionRes);
+          }
+        } else {
+          setQuizSessionDetail(sessionRes);
+        }
+      } catch (err) {
+        if (detailRequestSeqRef.current !== reqId) return;
+        const classified = classifyHistoryError(
+          err,
+          "Không thể tải chi tiết kết quả Quiz."
+        );
+        if (!summaryItem || classified.kind === "unauthorized") {
+          setDetailError(classified);
         }
       } finally {
         if (detailRequestSeqRef.current === reqId) {
@@ -1361,10 +1324,8 @@ function SrsHistoryPageContent() {
 
   return (
     <div className="space-y-5 pb-10 pt-1 w-full">
-      {/* Khu vực trên cùng đồng bộ layout trang /srs: Trái (Tiêu đề + Bộ lọc) | Phải (Khối gộp 4 chỉ số ở góc) */}
-      <div className="flex flex-col lg:flex-row items-stretch justify-between gap-4">
-        {/* Cột Trái: Header + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị */}
-        <div className="flex-1 min-w-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4">
+      {/* Header + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị + Làm mới */}
+      <div className="w-full rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4">
           {/* Header gọn */}
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
             <div className="space-y-1 min-w-0">
@@ -1460,7 +1421,6 @@ function SrsHistoryPageContent() {
                     type="button"
                     onClick={() => {
                       void fetchHistory();
-                      void fetchMetrics();
                     }}
                     disabled={isLoading}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
@@ -1474,229 +1434,6 @@ function SrsHistoryPageContent() {
               </div>
             </div>
           </div>
-
-          {/* Cột Phải (Góc trên): Khối Gộp 4 Chỉ Số Thống Kê 30 ngày giống trang /srs */}
-          {isMetricsLoading && !metrics ? (
-            <div className="w-full lg:w-[400px] xl:w-[440px] shrink-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2.5">
-              <div className="flex items-center justify-between px-1">
-                <div className="h-4 w-36 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
-                <div className="h-4 w-16 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {[1, 2, 3, 4].map((idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 animate-pulse space-y-2"
-                  >
-                    <div className="h-3 w-20 rounded bg-slate-200 dark:bg-slate-700" />
-                    <div className="h-6 w-14 rounded bg-slate-200 dark:bg-slate-700" />
-                    <div className="h-2.5 w-24 rounded bg-slate-100 dark:bg-slate-800" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : metrics ? (
-            <div className="w-full lg:w-[400px] xl:w-[440px] shrink-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2.5 overflow-hidden">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
-                    <BarChart3 className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-100 truncate">
-                    Tổng quan chỉ số (30d)
-                  </span>
-                </div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 shrink-0">
-                  Tổng: {metrics.totalActiveWords} từ
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* Ô 1: Cần ôn hôm nay & Quá hạn */}
-                {(() => {
-                  const totalDue =
-                    metrics.totalDueCount ??
-                    metrics.dueTodayCount + metrics.overdueCount;
-                  const hasOverdue = metrics.overdueCount > 0;
-                  return (
-                    <div
-                      className={`rounded-2xl border p-3 flex flex-col justify-between gap-1.5 ${
-                        hasOverdue
-                          ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60"
-                          : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span
-                          className={`text-[11px] font-bold uppercase tracking-wide truncate ${
-                            hasOverdue
-                              ? "text-rose-800 dark:text-rose-300"
-                              : "text-amber-800 dark:text-amber-300"
-                          }`}
-                        >
-                          Lịch đến hạn
-                        </span>
-                        <CalendarClock
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            hasOverdue
-                              ? "text-rose-600 dark:text-rose-400"
-                              : "text-amber-600 dark:text-amber-400"
-                          }`}
-                        />
-                      </div>
-
-                      <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span
-                          className={`text-2xl font-black font-mono leading-none ${
-                            hasOverdue
-                              ? "text-rose-900 dark:text-rose-200"
-                              : "text-amber-900 dark:text-amber-200"
-                          }`}
-                        >
-                          {metrics.dueTodayCount}
-                        </span>
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          hôm nay
-                        </span>
-                        {hasOverdue && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500 text-white">
-                            +{metrics.overdueCount} trễ
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                        Tổng cần ôn: {totalDue} từ
-                      </p>
-                    </div>
-                  );
-                })()}
-
-                {/* Ô 2: Ghi nhớ thực tế 30 ngày */}
-                <div className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
-                      Ghi nhớ (30d)
-                    </span>
-                    <TrendingUp className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
-                  </div>
-
-                  <div>
-                    <div className="flex items-baseline gap-1.5 flex-wrap">
-                      <span className="text-2xl font-black font-mono leading-none text-slate-900 dark:text-white">
-                        {Math.round(metrics.trueRetentionRate)}%
-                      </span>
-                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                        {metrics.trueRetentionRate >= 80
-                          ? "Tốt"
-                          : metrics.trueRetentionRate >= 50
-                          ? "Khá"
-                          : "Cần ôn"}
-                      </span>
-                    </div>
-                    <div className="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1.5">
-                      <div
-                        className="h-full bg-[#5B8267] rounded-full transition-all duration-500"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Math.max(0, metrics.trueRetentionRate)
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    Đạt {metrics.successfulReviewsLast30Days}/
-                    {metrics.totalReviewsLast30Days} lượt ôn
-                  </p>
-                </div>
-
-                {/* Ô 3: Từ hay quên (Leech) */}
-                <div
-                  className={`rounded-2xl border p-3 flex flex-col justify-between gap-1.5 ${
-                    metrics.leechCount > 0
-                      ? "bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60"
-                      : "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={`text-[11px] font-bold uppercase tracking-wide truncate ${
-                        metrics.leechCount > 0
-                          ? "text-rose-700 dark:text-rose-300"
-                          : "text-slate-600 dark:text-slate-300"
-                      }`}
-                    >
-                      Từ hay quên
-                    </span>
-                    <AlertTriangle
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        metrics.leechCount > 0
-                          ? "text-rose-600 dark:text-rose-400"
-                          : "text-slate-400"
-                      }`}
-                    />
-                  </div>
-
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span
-                      className={`text-2xl font-black font-mono leading-none ${
-                        metrics.leechCount > 0
-                          ? "text-rose-900 dark:text-rose-200"
-                          : "text-slate-900 dark:text-white"
-                      }`}
-                    >
-                      {metrics.leechCount}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      từ
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        metrics.leechCount > 0
-                          ? "bg-rose-500 text-white"
-                          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                      }`}
-                    >
-                      {metrics.leechCount > 0 ? "Cần chú ý" : "Ổn định"}
-                    </span>
-                  </div>
-
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    {metrics.leechCount > 0
-                      ? "Lặp lỗi nhiều hoặc EF thấp"
-                      : "Không có từ bị kẹt"}
-                  </p>
-                </div>
-
-                {/* Ô 4: Thuần thục */}
-                <div className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
-                      Thuần thục
-                    </span>
-                    <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  </div>
-
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span className="text-2xl font-black font-mono leading-none text-emerald-600 dark:text-emerald-400">
-                      {Math.round(metrics.masteryRate)}%
-                    </span>
-                    <span className="text-[10.5px] text-slate-400 font-mono">
-                      ({metrics.masteredWordsCount}/{metrics.totalActiveWords})
-                    </span>
-                  </div>
-
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    Chu kỳ ≥ 21 ngày
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
 
         {/* Nội dung danh sách dạng lưới Bento 4 cột nhỏ gọn giống thẻ từ vựng ở /srs */}
         {isLoading ? (

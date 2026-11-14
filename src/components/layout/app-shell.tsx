@@ -278,14 +278,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // 6. Trang Upload video (Studio layout): Cần Sidebar + Khung Full màn hình tràn viền nền sáng #f8fafc, không chừa khoảng trắng
-  // 5b. Trang Ôn tập Quiz: Focus Mode — ẩn Sidebar khi làm bài thật (giữ Sidebar ở /srs/quiz/demo)
+  // 5b. Trang Ôn tập Quiz: Focus Mode — ẩn Sidebar khi làm bài để tập trung tối đa
   if (pathname.startsWith("/srs/quiz")) {
-    const isQuizDemo = pathname.startsWith("/srs/quiz/demo");
     return (
       <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-        {isQuizDemo && renderIncompleteProfileBanner()}
         <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
-          {isQuizDemo && <Sidebar />}
           <main className="flex-1 min-w-0 h-full overflow-y-auto px-2 sm:px-3 lg:px-4 py-2 bg-[#f8fafc] dark:bg-slate-950">
             <div className="w-full h-full flex flex-col min-h-0">
               {children}

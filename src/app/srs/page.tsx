@@ -848,7 +848,7 @@ export default function SrsUnifiedHubPage() {
       const [items, metrics] = await Promise.all([
         srsApi.getSavedItems({
           isActive: true,
-          dueOnly: filterDueOnly,
+          pageSize: 100,
         }),
         srsApi.getScheduleMetrics().catch((err) => {
           console.warn("Could not load SRS schedule metrics from server:", err);
@@ -920,11 +920,7 @@ export default function SrsUnifiedHubPage() {
 
       setWords(mappedWords);
 
-      // Tự động chọn sẵn các từ đến hạn ôn tập để người học có thể bắt đầu ngay
-      const initialSelected = mappedWords
-        .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
-        .map((w) => w.id);
-      setSelectedWordIds(initialSelected);
+      // Không tự động chọn sẵn từ vựng nào khi mới mở trang, để người học tự do lựa chọn
     } catch (err: any) {
       console.error("Lỗi khi tải thẻ SRS từ API:", err);
       // Nếu là lỗi 404 (chưa có từ vựng nào trong kho tài khoản), coi như kho từ đang trống (0 từ)
@@ -944,7 +940,7 @@ export default function SrsUnifiedHubPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [filterDueOnly]);
+  }, []);
 
   useEffect(() => {
     fetchSrsCards();
@@ -1151,18 +1147,37 @@ export default function SrsUnifiedHubPage() {
     isCountAnimating
   );
 
-  // Filter words by search query & Urgency Sorting (lọc isActive / dueOnly đã gọi trực tiếp từ Backend)
+  // Filter words by search query & Urgency / Recency Sorting
   const filteredWords = useMemo(() => {
-    const list = searchQuery.trim()
-      ? activeWords.filter((w) => wordMatchesQuery(w, searchQuery))
-      : activeWords;
+    let list = activeWords;
+
+    // Lọc theo tab: "Đến hạn ôn" vs "Tất cả"
+    if (filterDueOnly) {
+      list = list.filter(
+        (w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue"
+      );
+    }
+
+    if (searchQuery.trim()) {
+      list = list.filter((w) => wordMatchesQuery(w, searchQuery));
+    }
 
     return [...list].sort((a, b) => {
+      // Tab "Tất cả": Sắp xếp theo thời điểm lưu từ video (mới nhất -> cũ hơn)
+      if (!filterDueOnly) {
+        const timeA = a.savedAt ? new Date(a.savedAt).getTime() : 0;
+        const timeB = b.savedAt ? new Date(b.savedAt).getTime() : 0;
+        if (timeA !== timeB) {
+          return sortCycleOrder === "asc" ? timeB - timeA : timeA - timeB;
+        }
+      }
+
+      // Tab "Đến hạn ôn" hoặc khi cùng thời điểm: sắp xếp theo mức độ khẩn cấp SM-2
       const scoreA = getReviewUrgencyScore(a);
       const scoreB = getReviewUrgencyScore(b);
       return sortCycleOrder === "asc" ? scoreA - scoreB : scoreB - scoreA;
     });
-  }, [activeWords, searchQuery, sortCycleOrder]);
+  }, [activeWords, searchQuery, sortCycleOrder, filterDueOnly]);
 
   // Toggle single selection
   const handleToggleSelect = useCallback((id: string) => {
@@ -1171,10 +1186,10 @@ export default function SrsUnifiedHubPage() {
     );
   }, []);
 
-  // Quick preset: Chọn toàn bộ các từ đang hiển thị theo bộ lọc / tìm kiếm hiện tại
+  // Quick preset: Chọn thêm toàn bộ các từ đang hiển thị theo bộ lọc / tìm kiếm hiện tại vào danh sách đã chọn
   const handleSelectFiltered = useCallback(() => {
     const filteredIds = filteredWords.map((w) => w.id);
-    setSelectedWordIds(filteredIds);
+    setSelectedWordIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
   }, [filteredWords]);
 
   // Quick preset: Chọn toàn bộ từ vựng trong sổ tay
@@ -2100,7 +2115,7 @@ export default function SrsUnifiedHubPage() {
                     <span>Thử lại</span>
                   </button>
                 </div>
-              ) : words.length === 0 && filterDueOnly ? (
+              ) : dueWords.length === 0 && filterDueOnly ? (
                 <div className="text-center py-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
                   <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
                     <CheckCircle2 className="w-6 h-6 text-[#5B8267]" />
@@ -2177,6 +2192,7 @@ export default function SrsUnifiedHubPage() {
                   onPracticeQuiz={handlePracticeSingleQuiz}
                   sortCycleOrder={sortCycleOrder}
                   onToggleCycleSort={toggleCycleSort}
+                  isDueOnlyTab={filterDueOnly}
                 />
               )}
         </div>
