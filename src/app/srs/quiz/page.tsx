@@ -10,6 +10,7 @@ import {
   QuizAttemptDetailDto,
   QuizAttemptResultDto,
   SrsItemDto,
+  SkippedItemDto,
 } from "@/types/srs-api";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
 import {
@@ -28,7 +29,7 @@ import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
-import toast from "react-hot-toast";
+import toast, { Toaster } from "react-hot-toast";
 import {
   ArrowRight,
   ArrowLeft,
@@ -46,6 +47,7 @@ import {
   X,
   Ban,
   Play,
+  Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -628,6 +630,8 @@ function SrsQuizContent() {
   const [questions, setQuestions] = useState<SrsQuizQuestion[]>([]);
   const [isLoadingQuiz, setIsLoadingQuiz] = useState<boolean>(true);
   const [quizLoadError, setQuizLoadError] = useState<ParsedQuizError | null>(null);
+  const [skippedItems, setSkippedItems] = useState<SkippedItemDto[]>([]);
+  const [showSkippedBanner, setShowSkippedBanner] = useState<boolean>(true);
 
   // Hàng đợi lưu đáp án tức thời theo từng câu hỏi (POST/PUT /api/srs/attempts/{attemptId}/details)
   const detailIdMapRef = useRef<Record<string, string>>({});
@@ -812,6 +816,15 @@ function SrsQuizContent() {
             if (cachedAttempt?.questions?.length > 0 && isMatch) {
               const activeId = cachedId || idToResume;
               const mapped = mapQuizAttemptDtoToQuestions(cachedAttempt);
+
+              // Khôi phục danh sách từ vựng bị bỏ qua (skippedItems) nếu có trong snapshot
+              if (Array.isArray(cachedAttempt?.skippedItems) && cachedAttempt.skippedItems.length > 0) {
+                setSkippedItems(cachedAttempt.skippedItems);
+                setShowSkippedBanner(true);
+              } else {
+                setSkippedItems([]);
+                setShowSkippedBanner(false);
+              }
 
               let cachedAnswers: Record<number, string> = {};
               try {
@@ -1071,7 +1084,12 @@ function SrsQuizContent() {
           }
         }
 
-        if (!forceNew && (!overrideCardIds || overrideCardIds.length === 0)) {
+        const hasPendingItems = Boolean(
+          (overrideCardIds && overrideCardIds.length > 0) ||
+          (pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0)
+        );
+
+        if (!forceNew && !hasPendingItems) {
           // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
           const targetResumeId =
             attemptIdParam ||
@@ -1086,6 +1104,13 @@ function SrsQuizContent() {
               setIsLoadingQuiz(false);
               return;
             }
+          }
+        } else if (attemptIdParam) {
+          // Người dùng bấm trực tiếp vào liên kết tiếp tục làm bài có ?attemptId=...
+          const resumed = await resumeAttemptById(attemptIdParam);
+          if (resumed) {
+            setIsLoadingQuiz(false);
+            return;
           }
         }
 
@@ -1259,17 +1284,22 @@ function SrsQuizContent() {
       }
       setQuestions(mappedQuestions);
 
+      // Cập nhật danh sách từ vựng bị bỏ qua (skippedItems)
+      const currentSkipped = attempt.skippedItems || [];
+      setSkippedItems(currentSkipped);
+      setShowSkippedBanner(currentSkipped.length > 0);
+
       // Thông báo các từ vựng bị bỏ qua (skippedItems) nếu ngân hàng chưa có câu hỏi
-      if (attempt.skippedItems && attempt.skippedItems.length > 0) {
-        const skippedNames = attempt.skippedItems
+      if (currentSkipped.length > 0) {
+        const skippedNames = currentSkipped
           .map((item) => item.expression + (item.reading ? ` (${item.reading})` : ""))
           .join(", ");
-        const skippedCount = attempt.skippedItems.length;
+        const skippedCount = currentSkipped.length;
         toast(
           `Đã tạo bài Quiz. Lưu ý: có ${skippedCount} từ (${skippedNames}) chưa có câu hỏi trong ngân hàng (đang được Curator biên soạn) nên đã được bỏ qua.`,
           {
             icon: "ℹ️",
-            duration: 7000,
+            duration: 8000,
             id: "srs-skipped-items-toast",
           }
         );
@@ -2673,6 +2703,37 @@ function SrsQuizContent() {
         </div>
       )}
 
+      {/* Banner thông báo các từ vựng chưa có câu hỏi trong ngân hàng (đang được Curator biên soạn) */}
+      {!isCompleted && skippedItems.length > 0 && showSkippedBanner && (
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs flex items-start justify-between gap-3 animate-in fade-in duration-200">
+          <div className="flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold text-amber-900 dark:text-amber-200">
+                Lưu ý: Có {skippedItems.length} từ vựng chưa có câu hỏi chính thức trong ngân hàng đề thi
+              </p>
+              <p className="text-amber-800/90 dark:text-amber-300/80 leading-relaxed">
+                Các từ:{" "}
+                <span className="font-semibold font-japanese text-amber-950 dark:text-amber-100">
+                  {skippedItems
+                    .map((item) => item.expression + (item.reading ? ` (${item.reading})` : ""))
+                    .join(", ")}
+                </span>{" "}
+                hiện đang được Giám tuyển (Curator) biên soạn nên hệ thống đã tự động bỏ qua để bạn làm bài với các từ đã sẵn sàng.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSkippedBanner(false)}
+            className="p-1 rounded-lg text-amber-700/60 hover:text-amber-900 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors shrink-0 cursor-pointer"
+            title="Đóng thông báo"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* 2. Main Quiz Taking Experience */}
       {!isCompleted && currentQuestion ? (
         <div className="space-y-4 pb-12 sm:pb-20">
@@ -3058,6 +3119,15 @@ function SrsQuizContent() {
 
       {/* Render modal kiểm tra nếu có */}
       {renderResumePromptModal()}
+
+      {/* Toaster thông báo toàn cục cho màn hình Quiz */}
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          className: "bg-[#151f28] text-white border border-[#5B8267]/30 shadow-lg text-sm rounded-xl font-sans",
+          duration: 6000,
+        }}
+      />
     </div>
   );
 }

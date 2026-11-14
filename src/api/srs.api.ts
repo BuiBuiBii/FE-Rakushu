@@ -582,20 +582,32 @@ export const srsApi = {
         const rawData = response?.data;
 
         // Trích xuất danh sách các từ bị bỏ qua do ngân hàng chưa có câu hỏi
-        const rawSkippedItems: SkippedItemDto[] =
-          rawData && typeof rawData === "object" && Array.isArray(rawData.skippedItems)
-            ? rawData.skippedItems.map((item: any) => ({
-                expression: item?.expression || "",
-                reading: item?.reading || null,
-              }))
-            : [];
+        const listCandidate =
+          rawData?.skippedItems ||
+          rawData?.SkippedItems ||
+          rawData?.data?.skippedItems ||
+          rawData?.data?.SkippedItems;
+
+        const rawSkippedItems: SkippedItemDto[] = Array.isArray(listCandidate)
+          ? listCandidate.map((item: any) => ({
+              expression: item?.expression || item?.Expression || "",
+              reading: item?.reading || item?.Reading || null,
+            }))
+          : [];
 
         // 1. Trường hợp 201 Created trả về UUID string trực tiếp hoặc object
         let newAttemptId: string | null = null;
         if (typeof rawData === "string" && rawData.trim().length > 0) {
           newAttemptId = rawData.replace(/^"|"$/g, "").trim();
         } else if (rawData && typeof rawData === "object") {
-          newAttemptId = rawData.attemptId || rawData.id || null;
+          newAttemptId =
+            rawData.attemptId ||
+            rawData.AttemptId ||
+            rawData.id ||
+            rawData.Id ||
+            rawData.data?.attemptId ||
+            rawData.data?.id ||
+            null;
         }
 
         // 2. Fallback đọc UUID từ header Location nếu body rỗng
