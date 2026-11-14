@@ -117,7 +117,16 @@ function mapQuizAttemptDtoToQuestions(
   const realQuestions: SrsQuizQuestion[] = rawQuestions.map((q, idx) => {
     const promptText = q.question || "";
     const seq = q.sequence ?? idx + 1;
-    const meta = q.mediaMetadata;
+
+    // Hỗ trợ parse JSON string nếu backend serialize mediaMetadata thành chuỗi
+    let meta: any = q.mediaMetadata;
+    if (typeof meta === "string") {
+      try {
+        meta = JSON.parse(meta);
+      } catch {
+        meta = null;
+      }
+    }
 
     // Trích xuất từ khóa ưu tiên từ mediaMetadata.targetWord, rồi mới parse câu hỏi
     const bracketMatch = promptText.match(/「([^」]+)」/);
@@ -137,12 +146,14 @@ function mapQuizAttemptDtoToQuestions(
 
     const kanjiWord = meta?.targetWord || matchedItem?.expression || cleanWord || promptText;
     const reading = meta?.reading || "";
+    const clozeSentence = meta?.clozeSentence || meta?.cloze_sentence || "";
     const exampleJp =
       meta?.fullSentence ||
-      meta?.clozeSentence ||
+      clozeSentence ||
       (cleanWord ? `「${cleanWord}」` : "");
     const exampleVi =
       meta?.vietnameseSub ||
+      meta?.vietnamese_sub ||
       matchedItem?.meaning ||
       (reading ? `Cách đọc: ${reading}` : "");
 
@@ -167,43 +178,65 @@ function mapQuizAttemptDtoToQuestions(
 
     // Xác định chính xác kiểu Media dựa trên thông tin câu hỏi của lượt thi (API GET attempt)
     const isVideoQuestion = normalizedMediaType === "VIDEO" || rawType.includes("VIDEO");
-    const isAudioQuestion = normalizedMediaType === "AUDIO" || rawType.includes("AUDIO") || rawType.includes("LISTEN");
+    const isAudioQuestion =
+      normalizedMediaType === "AUDIO" ||
+      rawType.includes("AUDIO") ||
+      rawType.includes("DICTATION") ||
+      rawType.includes("LISTEN");
     const isImageQuestion = normalizedMediaType === "IMAGE";
 
-    const resolvedMediaUrl = resolveAbsoluteMediaUrl(q.mediaUrl);
+    // Tìm URL media thực tế từ q.mediaUrl hoặc meta.videoUrl/meta.mediaUrl
+    const rawMediaUrl =
+      q.mediaUrl ||
+      meta?.videoUrl ||
+      meta?.mediaUrl ||
+      meta?.videoSrc ||
+      (q as any)?.media_url;
+    const resolvedMediaUrl = resolveAbsoluteMediaUrl(rawMediaUrl);
+
     const imageUrl = isImageQuestion ? resolvedMediaUrl : undefined;
     const audioUrl = isAudioQuestion ? resolvedMediaUrl : undefined;
     const videoUrl = isVideoQuestion ? resolvedMediaUrl : undefined;
 
+    // Helper parse số giây linh hoạt từ number, string float ("7.13") hoặc TimeSpan ("00:07.13")
+    const parseTimeValue = (val: unknown): number | undefined => {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === "number" && !isNaN(val)) return Math.max(0, val);
+      const str = String(val).trim();
+      if (!str) return undefined;
+      if (!str.includes(":")) {
+        const num = parseFloat(str);
+        return isNaN(num) ? undefined : Math.max(0, num);
+      }
+      const parts = str.split(":").map(Number);
+      if (parts.some(isNaN)) return undefined;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return undefined;
+    };
+
     // Chỉ gán mốc thời gian khi câu hỏi thực sự có Media (Video hoặc Audio) từ Backend
-    const rawStartSec =
+    const startTimeSeconds =
       isVideoQuestion || isAudioQuestion
-        ? typeof meta?.startTime === "number"
-          ? meta.startTime
-          : typeof (meta as any)?.start_time === "number"
-          ? (meta as any).start_time
-          : undefined
+        ? parseTimeValue(meta?.startTime ?? meta?.start_time ?? (q as any)?.startTime)
         : undefined;
 
     const rawEndSec =
       isVideoQuestion || isAudioQuestion
-        ? typeof meta?.endTime === "number"
-          ? meta.endTime
-          : typeof (meta as any)?.end_time === "number"
-          ? (meta as any).end_time
-          : undefined
+        ? parseTimeValue(meta?.endTime ?? meta?.end_time ?? (q as any)?.endTime)
         : undefined;
 
-    const startTimeSeconds = rawStartSec;
     const endTimeSeconds =
-      rawEndSec && rawStartSec != null && rawEndSec > rawStartSec
+      rawEndSec && startTimeSeconds != null && rawEndSec > startTimeSeconds
         ? rawEndSec
-        : rawStartSec != null
-        ? rawStartSec + 5
+        : startTimeSeconds != null
+        ? startTimeSeconds + 5
         : undefined;
 
     const videoTitle = isVideoQuestion
-      ? (meta as any)?.videoTitle || (meta as any)?.video_title || "Video ngữ cảnh"
+      ? meta?.videoTitle || meta?.video_title || "Video ngữ cảnh"
+      : isAudioQuestion
+      ? meta?.videoTitle || meta?.video_title || "Audio hội thoại"
       : undefined;
 
     const timestamp =
@@ -212,18 +245,18 @@ function mapQuizAttemptDtoToQuestions(
         : undefined;
 
     const resolvedVideoThumbnail = isVideoQuestion
-      ? (q as any)?.thumbnailUrl || (meta as any)?.thumbnailUrl || imageUrl || undefined
+      ? (q as any)?.thumbnailUrl || meta?.thumbnailUrl || imageUrl || undefined
       : undefined;
 
     // originContext: CHỈ tạo ngữ cảnh video khi câu hỏi thực sự là câu hỏi VIDEO
     const originContext = isVideoQuestion
       ? {
-          videoId: (meta as any)?.videoId || "video-context",
+          videoId: meta?.videoId || "video-context",
           videoTitle: videoTitle || "Video ngữ cảnh",
           timestamp: timestamp || "00:00",
           startTimeSeconds,
           endTimeSeconds,
-          savedText: exampleJp || promptText,
+          savedText: clozeSentence || exampleJp || promptText,
           videoThumbnail: resolvedVideoThumbnail,
           videoSrc: videoUrl,
         }
@@ -3075,8 +3108,8 @@ function SrsQuizContent() {
                 </div>
               ) : (
                 <>
-                  {/* Origin & Dialogue Context (Chỉ hiển thị khi câu hỏi thực sự có video ngữ cảnh liên kết) */}
-                  {currentQuestion.originContext && currentQuestion.videoUrl && (
+                  {/* Origin & Dialogue Context (Chỉ hiển thị khi câu hỏi thực sự tạo từ hỏi đáp AI Q&A) */}
+                  {currentQuestion.originType === "ai_qa" && currentQuestion.originContext && (
                     <QuizOriginCard
                       originType={currentQuestion.originType}
                       context={currentQuestion.originContext}
