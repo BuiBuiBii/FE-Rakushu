@@ -522,6 +522,48 @@ function resolveWordDetailHref(
   return null;
 }
 
+function QuestionVideoPlayer({
+  src,
+  onPlay,
+}: {
+  src: string;
+  onPlay?: (element: HTMLMediaElement) => void;
+}) {
+  const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  return (
+    <div className="relative w-full max-w-xl mx-auto rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 aspect-video shadow-md flex items-center justify-center select-none">
+      <video
+        ref={videoRef}
+        controls
+        preload="auto"
+        playsInline
+        src={src}
+        className="w-full h-full object-contain"
+        onWaiting={() => setIsBuffering(true)}
+        onCanPlay={() => setIsBuffering(false)}
+        onPlaying={() => setIsBuffering(false)}
+        onSeeking={() => setIsBuffering(true)}
+        onSeeked={() => setIsBuffering(false)}
+        onPlay={(e) => {
+          setIsBuffering(false);
+          onPlay?.(e.currentTarget);
+        }}
+      />
+
+      {isBuffering && (
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center gap-2 pointer-events-none z-10 transition-opacity">
+          <Loader2 className="w-8 h-8 text-[#5B8267] animate-spin" />
+          <span className="text-[11px] font-bold text-white tracking-wide bg-black/70 px-3 py-1 rounded-full border border-white/10 shadow-sm">
+            Đang nạp dữ liệu video...
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function renderQuestionMedia(
   mediaType?: string | null,
   mediaUrl?: string | null,
@@ -550,15 +592,7 @@ function renderQuestionMedia(
     upperType === "VIDEO" ||
     /\.(mp4|webm|mov)(\?|$)/i.test(lowerUrl)
   ) {
-    return (
-      <video
-        controls
-        preload="metadata"
-        src={mediaUrl}
-        className="max-h-52 w-full rounded-xl bg-black border border-slate-200 dark:border-slate-700"
-        onPlay={(e) => onPlay?.(e.currentTarget)}
-      />
-    );
+    return <QuestionVideoPlayer src={mediaUrl} onPlay={onPlay} />;
   }
 
   if (

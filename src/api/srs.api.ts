@@ -1,5 +1,13 @@
 let _inFlightCreateQuiz: Promise<QuizAttemptDto> | null = null;
 const _inFlightSubmitQuiz = new Map<string, Promise<QuizAttemptResultDto>>();
+let _cachedBankStats: {
+  data: BankQuestionStatsDto;
+  timestamp: number;
+} | null = null;
+
+export const invalidateBankStatsCache = (): void => {
+  _cachedBankStats = null;
+};
 
 import { axiosClient } from "./axios-client";
 import {
@@ -34,6 +42,7 @@ import {
   CreateBankQuestionPayload,
   UpdateBankQuestionPayload,
   GetBankQuestionsParams,
+  BankQuestionStatsDto,
 } from "@/types/srs-api";
 import { resolveVideoIdFromLesson } from "@/services/video-thumbnail-service";
 
@@ -875,7 +884,10 @@ export const srsApi = {
   ): Promise<FlashcardSessionDto> => {
     const response = await axiosClient.post<any>(
       "/api/srs/flashcard-sessions",
-      { itemIds: payload.itemIds }
+      {
+        itemIds: payload.itemIds,
+        discardActive: Boolean(payload.discardActive),
+      }
     );
     const data = response.data;
     const hasCardsPayload =
@@ -1164,6 +1176,7 @@ export const srsApi = {
     };
 
     const response = await axiosClient.post<any>("/api/srs/questions", body);
+    invalidateBankStatsCache();
     return extractUuidFromCreatedResponse(response) || "";
   },
 
@@ -1201,6 +1214,7 @@ export const srsApi = {
     };
 
     await axiosClient.put(`/api/srs/questions/${id}`, body);
+    invalidateBankStatsCache();
   },
 
   /**
@@ -1209,6 +1223,7 @@ export const srsApi = {
    */
   deleteQuestion: async (id: string): Promise<void> => {
     await axiosClient.delete(`/api/srs/questions/${id}`);
+    invalidateBankStatsCache();
   },
 
   /**
@@ -1218,5 +1233,67 @@ export const srsApi = {
    */
   approveQuestion: async (id: string): Promise<void> => {
     await axiosClient.patch(`/api/srs/questions/${id}/approve`);
+    invalidateBankStatsCache();
+  },
+
+  /**
+   * 4.7 (SRS 2.0) Thống kê toàn bộ Ngân hàng Câu hỏi trong Database (Không giới hạn bởi bảng hiện tại)
+   * Duyệt qua toàn bộ ngân hàng câu hỏi để tính toán số liệu chính xác cấp hệ thống
+   */
+  getBankQuestionStats: async (
+    forceRefresh: boolean = false
+  ): Promise<BankQuestionStatsDto> => {
+    // 1. Kiểm tra cache nếu còn hiệu lực trong 30 giây
+    if (
+      !forceRefresh &&
+      _cachedBankStats &&
+      Date.now() - _cachedBankStats.timestamp < 30_000
+    ) {
+      return _cachedBankStats.data;
+    }
+
+    const pageSize = 100;
+    const allQuestions: BankQuestionDto[] = [];
+
+    // Tải trang đầu tiên
+    const firstPage = await srsApi.getQuestions({ page: 1, pageSize });
+    if (Array.isArray(firstPage)) {
+      allQuestions.push(...firstPage);
+    }
+
+    // Nếu trang đầu đủ pageSize items, tiếp tục tải các trang còn lại
+    if (firstPage && firstPage.length === pageSize) {
+      let currentPage = 2;
+      while (true) {
+        const batch = await srsApi.getQuestions({ page: currentPage, pageSize });
+        if (!batch || batch.length === 0) break;
+        allQuestions.push(...batch);
+        if (batch.length < pageSize || currentPage >= 50) break;
+        currentPage++;
+      }
+    }
+
+    // Loại trừ câu hỏi đã bị xóa mềm (Status == Published nhưng isActive === false)
+    const validQuestions = allQuestions.filter(
+      (q) => !(q.status === "Published" && q.isActive === false)
+    );
+
+    const total = validQuestions.length;
+    const draft = validQuestions.filter((q) => q.status === "Draft").length;
+    const published = validQuestions.filter(
+      (q) => q.status === "Published" && q.isActive !== false
+    ).length;
+    const media = validQuestions.filter(
+      (q) => q.mediaType && q.mediaType.toUpperCase() !== "NONE"
+    ).length;
+
+    const statsResult: BankQuestionStatsDto = { total, draft, published, media };
+
+    _cachedBankStats = {
+      data: statsResult,
+      timestamp: Date.now(),
+    };
+
+    return statsResult;
   },
 };

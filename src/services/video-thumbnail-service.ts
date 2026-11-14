@@ -81,6 +81,33 @@ export async function getVideoThumbnailUrl(videoId?: string | null): Promise<str
 }
 
 /**
+ * Lấy đồng bộ URL thumbnail từ memory cache nếu đã có và chưa hết hạn.
+ */
+export function getCachedVideoThumbnail(videoId?: string | null): string {
+  if (!videoId) return "";
+  const cached = thumbnailMemoryCache.get(videoId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.url;
+  }
+  return "";
+}
+
+/**
+ * 15 Video ID chuẩn của 15 bài học trong cơ sở dữ liệu Rakushu.
+ */
+export const ALL_LESSON_VIDEO_IDS: string[] = Array.from(
+  { length: 15 },
+  (_, i) => `52000000-0000-0000-0000-${String(i + 1).padStart(12, "0")}`
+);
+
+/**
+ * Tải trước và lưu vào memory cache hình thumbnail của toàn bộ 15 bài học Anime/Business.
+ */
+export async function preloadLessonThumbnails(): Promise<Record<string, string>> {
+  return batchGetVideoThumbnails(ALL_LESSON_VIDEO_IDS);
+}
+
+/**
  * Lấy hàng loạt Thumbnail URL cho danh sách videoId.
  */
 export async function batchGetVideoThumbnails(
@@ -486,5 +513,85 @@ export const REAL_BACKEND_WORD_VIDEO_MAP: Record<string, WordVideoReference> = {
     endTimeSeconds: 93.13,
     subtitleJp: "サーバーの負荷を考慮して設計を見直す必要があります。",
     sentenceVi: "Cần phải xem xét lại thiết kế để tính đến tải lượng của máy chủ.",
+  },
+  目的: {
+    word: "目的",
+    videoId: "52000000-0000-0000-0000-000000000002",
+    videoTitle: "第2課 キックオフミーティング プロジェクトの目的と概要",
+    timestamp: "00:01",
+    startTimeSeconds: 1.88,
+    endTimeSeconds: 3.84,
+    subtitleJp: "プロジェクトの目的と概要。",
+    sentenceVi: "Mục tiêu và tổng quan của dự án.",
+  },
+  IT: {
+    word: "IT",
+    videoId: "52000000-0000-0000-0000-000000000006",
+    videoTitle: "第6課 お客様の会社のルール",
+    timestamp: "00:06",
+    startTimeSeconds: 6.27,
+    endTimeSeconds: 10.11,
+    subtitleJp: "こちらの会議室は、IT部門の専用です。",
+    sentenceVi: "Phòng họp này dành riêng cho bộ phận IT.",
+  },
+  お客様: {
+    word: "お客様",
+    videoId: "52000000-0000-0000-0000-000000000006",
+    videoTitle: "第6課 お客様の会社のルール",
+    timestamp: "00:02",
+    startTimeSeconds: 2.56,
+    endTimeSeconds: 4.33,
+    subtitleJp: "お客様の会社のルール。",
+    sentenceVi: "Quy tắc của công ty khách hàng.",
+  },
+  し: {
+    word: "し",
+    videoId: "52000000-0000-0000-0000-000000000003",
+    videoTitle: "第3課 キックオフミーティング スケジュールと進め方",
+    timestamp: "01:47",
+    startTimeSeconds: 107.07,
+    endTimeSeconds: 111.5,
+    subtitleJp: "そこで修正すべき点を確認し、必要であれば修正します。",
+    sentenceVi: "Ở đó chúng tôi sẽ xác nhận các điểm cần chỉnh sửa và sửa nếu cần.",
+  },
+  会議室予約システム: {
+    word: "会議室予約システム",
+    videoId: "52000000-0000-0000-0000-000000000006",
+    videoTitle: "第6課 お客様の会社のルール",
+    timestamp: "00:11",
+    startTimeSeconds: 11.15,
+    endTimeSeconds: 16.91,
+    subtitleJp: "使いたいときは、事前に会議室予約システムから予約してください。",
+    sentenceVi: "Khi muốn sử dụng, xin hãy đặt trước qua hệ thống đặt phòng họp.",
+  },
+  本日: {
+    word: "本日",
+    videoId: "52000000-0000-0000-0000-000000000005",
+    videoTitle: "第5課 オンサイト初日のあいさつ",
+    timestamp: "00:16",
+    startTimeSeconds: 16.15,
+    endTimeSeconds: 19.23,
+    subtitleJp: "本日からこちらで勤務していただきます。",
+    sentenceVi: "Từ hôm nay anh/chị sẽ làm việc tại đây.",
+  },
+  今回: {
+    word: "今回",
+    videoId: "52000000-0000-0000-0000-000000000001",
+    videoTitle: "第1課 初回訪問のあいさつ",
+    timestamp: "00:16",
+    startTimeSeconds: 16.83,
+    endTimeSeconds: 20.5,
+    subtitleJp: "今回のプロジェクト責任者の小牧と申します。",
+    sentenceVi: "Tôi là Komaki, người chịu trách nhiệm dự án lần này.",
+  },
+  挨拶: {
+    word: "挨拶",
+    videoId: "52000000-0000-0000-0000-000000000005",
+    videoTitle: "第5課 オンサイト初日のあいさつ",
+    timestamp: "00:02",
+    startTimeSeconds: 2.33,
+    endTimeSeconds: 4.07,
+    subtitleJp: "オンサイト初日の挨拶。",
+    sentenceVi: "Lời chào ngày đầu làm việc on-site.",
   },
 };

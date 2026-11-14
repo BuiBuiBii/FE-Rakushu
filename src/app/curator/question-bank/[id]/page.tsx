@@ -157,38 +157,18 @@ export default function CuratorQuestionDetailPage() {
     }
   };
 
-  // Handler: Duyệt câu hỏi nháp (PATCH /api/srs/questions/{id}/approve)
-  const handleApprove = async () => {
-    if (!question) return;
-    setIsApproving(true);
-    try {
-      await srsApi.approveQuestion(question.id);
-      toast.success("✓ Đã duyệt câu hỏi thành công! Trạng thái chuyển sang Đã duyệt.");
-      setQuestion((prev) => (prev ? { ...prev, status: "Published", isActive: true } : null));
-    } catch (err: any) {
-      console.error("Lỗi khi duyệt câu hỏi:", err);
-      const msg = err?.response?.data?.detail || "Không thể duyệt câu hỏi. Vui lòng thử lại.";
-      toast.error(msg);
-    } finally {
-      setIsApproving(false);
-    }
-  };
-
-  // Handler: Lưu chỉnh sửa (PUT /api/srs/questions/{id})
-  const handleSave = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!question) return;
-
+  // Helper: Kiểm tra tính hợp lệ và trích xuất payload cập nhật câu hỏi
+  const validateAndBuildPayload = (): UpdateBankQuestionPayload | null => {
     if (!questionText.trim()) {
       toast.error("Vui lòng nhập nội dung câu hỏi!");
-      return;
+      return null;
     }
 
     if (isMultipleChoice) {
       const validChoices = choices.filter((c) => c.text.trim() !== "");
       if (validChoices.length < 2) {
         toast.error("Câu hỏi trắc nghiệm cần tối thiểu 2 phương án lựa chọn có nội dung!");
-        return;
+        return null;
       }
 
       // Kiểm tra trùng lặp nội dung giữa các phương án
@@ -196,50 +176,93 @@ export default function CuratorQuestionDetailPage() {
       const uniqueTexts = new Set(normalizedTexts);
       if (uniqueTexts.size !== normalizedTexts.length) {
         toast.error("Nội dung các phương án lựa chọn không được trùng lặp với nhau! Vui lòng kiểm tra lại đáp án.");
-        return;
+        return null;
       }
 
       if (!correctAnswer.trim()) {
         toast.error("Vui lòng chọn đáp án đúng (click vào nút A, B, C hoặc D)!");
-        return;
+        return null;
       }
 
       // Đảm bảo phương án được chọn làm đáp án đúng đã có nội dung
       const chosenChoice = choices.find((c) => c.id === correctAnswer.trim());
       if (!chosenChoice || !chosenChoice.text.trim()) {
         toast.error(`Phương án ${correctAnswer} đang được chọn làm đáp án đúng nhưng chưa có nội dung. Vui lòng nhập nội dung cho phương án ${correctAnswer}!`);
-        return;
+        return null;
       }
     } else {
       if (!correctAnswer.trim()) {
         toast.error("Vui lòng nhập đáp án đúng cần người học gõ chính xác!");
-        return;
+        return null;
       }
     }
 
+    return {
+      question: questionText.trim(),
+      answers: isMultipleChoice
+        ? choices.filter((c) => c.text.trim() !== "").map((c) => ({ id: c.id, text: c.text.trim() }))
+        : [],
+      correctAnswer: correctAnswer.trim(),
+      explanation: explanation.trim() || null,
+      difficulty: difficulty,
+      mediaType: mediaType,
+      mediaUrl: mediaUrl.trim() || null,
+    };
+  };
+
+  // Handler: Duyệt câu hỏi (Khi đang duyệt: Lưu toàn bộ nội dung mới chỉnh sửa và Duyệt câu hỏi)
+  const handleApprove = async () => {
+    if (!question) return;
+
+    const payload = validateAndBuildPayload();
+    if (!payload) return;
+
+    setIsApproving(true);
+    try {
+      // 1. Lưu lại toàn bộ nội dung mới nhất mà Curator đã sửa trên form (cập nhật từ mới/nội dung mới)
+      await srsApi.updateQuestion(question.id, payload);
+
+      // 2. Phê duyệt câu hỏi để xuất bản (Draft -> Published)
+      await srsApi.approveQuestion(question.id);
+
+      toast.success("✓ Đã lưu thay đổi và duyệt câu hỏi thành công! (Trạng thái: Đã duyệt)");
+      setQuestion((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...payload,
+              status: "Published",
+              isActive: true,
+              updatedAt: new Date().toISOString(),
+            }
+          : null
+      );
+    } catch (err: any) {
+      console.error("Lỗi khi duyệt câu hỏi:", err);
+      const msg = extractApiErrorMessage(err, "Không thể duyệt câu hỏi. Vui lòng thử lại.");
+      toast.error(msg, { duration: 6000 });
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
+  // Handler: Lưu chỉnh sửa (Chỉ áp dụng khi câu hỏi ĐÃ DUYỆT và đang được chỉnh sửa lại)
+  const handleSave = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!question) return;
+
+    const payload = validateAndBuildPayload();
+    if (!payload) return;
+
     startTransition(async () => {
       try {
-        const payload: UpdateBankQuestionPayload = {
-          question: questionText.trim(),
-          answers: isMultipleChoice
-            ? choices.filter((c) => c.text.trim() !== "").map((c) => ({ id: c.id, text: c.text.trim() }))
-            : [],
-          correctAnswer: correctAnswer.trim(),
-          explanation: explanation.trim() || null,
-          difficulty: difficulty,
-          mediaType: mediaType,
-          mediaUrl: mediaUrl.trim() || null,
-        };
-
         await srsApi.updateQuestion(question.id, payload);
-        toast.success("✓ Đã lưu thay đổi thành công! (Trạng thái: Đã duyệt)");
+        toast.success("✓ Đã lưu thay đổi câu hỏi thành công!");
         setQuestion((prev) =>
           prev
             ? {
                 ...prev,
                 ...payload,
-                status: "Published",
-                isActive: true,
                 updatedAt: new Date().toISOString(),
               }
             : null
@@ -355,7 +378,14 @@ export default function CuratorQuestionDetailPage() {
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-8 h-full overflow-y-auto pr-1 pb-10 space-y-5">
           <form
-            onSubmit={handleSave}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (isDraft) {
+                handleApprove();
+              } else {
+                handleSave();
+              }
+            }}
             className="p-5 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-5"
           >
             {/* Header Form */}
@@ -654,7 +684,8 @@ export default function CuratorQuestionDetailPage() {
             </span>
 
             <div className="space-y-1.5 pt-0.5">
-              {isDraft && (
+              {isDraft ? (
+                /* Khi đang ở trạng thái Chờ duyệt: Bỏ nút Lưu, chỉ hiển thị nút Duyệt (Tự động lưu từ/nội dung mới rồi duyệt) */
                 <button
                   type="button"
                   disabled={isApproving || isPending}
@@ -664,7 +695,7 @@ export default function CuratorQuestionDetailPage() {
                   {isApproving ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang duyệt...</span>
+                      <span>Đang lưu & duyệt...</span>
                     </>
                   ) : (
                     <>
@@ -673,26 +704,27 @@ export default function CuratorQuestionDetailPage() {
                     </>
                   )}
                 </button>
+              ) : (
+                /* Khi câu hỏi đã duyệt: Chuyển về nút Lưu thay đổi để lưu các chỉnh sửa */
+                <button
+                  type="button"
+                  disabled={isPending || isApproving}
+                  onClick={() => handleSave()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+                >
+                  {isPending ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang lưu...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Lưu thay đổi</span>
+                    </>
+                  )}
+                </button>
               )}
-
-              <button
-                type="button"
-                disabled={isPending || isApproving}
-                onClick={() => handleSave()}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang lưu...</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Lưu thay đổi</span>
-                  </>
-                )}
-              </button>
 
               <button
                 type="button"

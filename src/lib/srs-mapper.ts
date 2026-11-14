@@ -1,6 +1,10 @@
 import { SavedSrsWord, VideoContextClip } from "@/types/srs";
 import { SrsItemDto, parseTimeSpanToSeconds } from "@/types/srs-api";
 import { estimateRetentionScore } from "@/lib/sm2-engine";
+import {
+  REAL_BACKEND_WORD_VIDEO_MAP,
+  getCachedVideoThumbnail,
+} from "@/services/video-thumbnail-service";
 
 /**
  * Chuyển đổi dữ liệu SrsItemDto (SavedItemSummaryDto / SavedItemDetailDto) sang SavedSrsWord.
@@ -81,7 +85,7 @@ export function mapSrsCardToSavedWord(
   });
 
   // Chỉ ánh xạ videoContexts khi lấy chi tiết từ GET /api/srs/saved-items/{id}
-  const rawContexts =
+  let rawContexts =
     "videoContexts" in card &&
     Array.isArray(card.videoContexts) &&
     card.videoContexts.length > 0
@@ -89,6 +93,30 @@ export function mapSrsCardToSavedWord(
       : "video" in card && card.video
       ? [card.video]
       : [];
+
+  // Fallback sang REAL_BACKEND_WORD_VIDEO_MAP nếu card là Summary chưa có videoContexts
+  const refMap = REAL_BACKEND_WORD_VIDEO_MAP[card.expression];
+  if (rawContexts.length === 0 && refMap) {
+    const clips = refMap.clips || [
+      {
+        videoId: refMap.videoId,
+        videoTitle: refMap.videoTitle,
+        timestamp: refMap.timestamp,
+        startTimeSeconds: refMap.startTimeSeconds,
+        endTimeSeconds: refMap.endTimeSeconds,
+        subtitleJp: refMap.subtitleJp,
+        sentenceVi: refMap.sentenceVi,
+      },
+    ];
+    rawContexts = clips.map((c) => ({
+      videoId: c.videoId,
+      videoTitle: c.videoTitle,
+      startTime: `${Math.floor(c.startTimeSeconds / 60)}:${Math.floor(c.startTimeSeconds % 60)}`,
+      endTime: `${Math.floor(c.endTimeSeconds / 60)}:${Math.floor(c.endTimeSeconds % 60)}`,
+      originalSentence: c.subtitleJp,
+      translatedSentence: c.sentenceVi,
+    }));
+  }
 
   let videoClips: VideoContextClip[] | undefined = undefined;
 
@@ -107,15 +135,19 @@ export function mapSrsCardToSavedWord(
         ctx.originalSentence || ctx.originalText || card.expression;
       const transSentence =
         ctx.translatedSentence || ctx.translatedText || card.meaning;
+      const targetVideoId = ctx.videoId || ctx.id;
 
       return {
         id: `${cardId}-clip-${i + 1}`,
-        videoId: ctx.videoId || ctx.id,
+        videoId: targetVideoId,
         videoTitle: ctx.videoTitle || ctx.title || "Video bài học",
         seriesTitle:
           (ctx.videoTitle || ctx.title || "").split("·")[0]?.trim() ||
           "Kho bài học",
-        videoThumbnail: ctx.thumbnailUrl || "",
+        videoThumbnail:
+          ctx.thumbnailUrl ||
+          getCachedVideoThumbnail(targetVideoId) ||
+          "",
         videoUrl: ctx.videoUrl || "",
         startTimeSeconds: startSec,
         endTimeSeconds: endSec > startSec ? endSec : startSec + 5,
@@ -147,13 +179,16 @@ export function mapSrsCardToSavedWord(
   const videoCount = videoClips?.length || 1;
   const videoTitle = firstClip?.videoTitle || "Video bài học";
   const timestamp = firstClip?.timestamp || "00:00";
-  const videoThumbnail = firstClip?.videoThumbnail || "";
   const videoId =
     firstClip?.videoId ||
     ("videoId" in card && (card as any).videoId
       ? (card as any).videoId
       : undefined) ||
     "default-video";
+  const videoThumbnail =
+    firstClip?.videoThumbnail ||
+    getCachedVideoThumbnail(videoId) ||
+    "";
 
   const tags: string[] = [
     "SRS",

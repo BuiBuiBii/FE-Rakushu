@@ -647,6 +647,8 @@ export type FlashcardRatingType = "Forgot" | "Hard" | "Easy";
 export interface CreateFlashcardSessionRequest {
   /** Danh sách ID thẻ từ vựng trong sổ tay cần ôn tập */
   itemIds: string[];
+  /** (SRS 2.0) Cờ giải phóng/hủy phiên học dở dang cũ để tạo ngay phiên mới */
+  discardActive?: boolean;
 }
 
 /**
@@ -956,3 +958,14 @@ export interface GetBankQuestionsParams {
   page?: number;
   pageSize?: number;
 }
+
+/**
+ * (SRS 2.0) Thống kê tổng quan ngân hàng câu hỏi cấp hệ thống (DB-wide)
+ */
+export interface BankQuestionStatsDto {
+  total: number;
+  draft: number;
+  published: number;
+  media: number;
+}
+

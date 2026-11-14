@@ -11,6 +11,7 @@ export interface PendingQuizLaunch {
 export interface PendingFlashcardLaunch {
   itemIds: string[];
   dueWordIds?: string[];
+  discardActive?: boolean;
   createdAt: number;
 }
 
@@ -85,11 +86,13 @@ export function clearPendingQuizLaunch(): void {
 export function savePendingFlashcardLaunch(config: {
   itemIds: string[];
   dueWordIds?: string[];
+  discardActive?: boolean;
 }): void {
   if (typeof window === "undefined") return;
   const payload: PendingFlashcardLaunch = {
     itemIds: config.itemIds,
     dueWordIds: config.dueWordIds ?? [],
+    discardActive: Boolean(config.discardActive),
     createdAt: Date.now(),
   };
   try {
