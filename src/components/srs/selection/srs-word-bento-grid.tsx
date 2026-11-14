@@ -15,8 +15,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  TrendingUp,
-  TrendingDown,
   BookOpen,
   BrainCircuit,
   History,
@@ -186,38 +184,6 @@ const BentoWordCard: React.FC<BentoWordCardProps> = ({
           >
             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
           </button>
-          <span className="text-[10px] sm:text-[10.5px] font-mono font-bold text-slate-400">
-            #{String(index + 1).padStart(2, "0")}
-          </span>
-        </div>
-
-        {/* Chu kỳ làm bài đưa sang phải cân đối */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] sm:text-[9.5px] font-semibold bg-slate-100/90 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 whitespace-nowrap"
-            title={`Chu kỳ làm bài: ${intervalDays} ngày`}
-          >
-            <Clock className="w-2.5 h-2.5 text-[#5B8267] dark:text-emerald-400" />
-            <span>
-              Chu kỳ: <strong className="font-mono font-bold text-slate-800 dark:text-slate-100">{intervalDays} ngày</strong>
-            </span>
-          </span>
-
-          {/* Độ nhớ % + Biến thiên */}
-          <div className="flex items-center gap-1">
-            <span className="text-[10.5px] sm:text-[11px] font-mono font-black text-slate-800 dark:text-slate-100">
-              {retentionScore}%
-            </span>
-            {variation.latestDelta > 0 ? (
-              <span className="inline-flex items-center px-1 py-0.2 rounded text-[8.5px] sm:text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
-                <TrendingUp className="w-2 h-2 mr-0.5" />+{variation.latestDelta}%
-              </span>
-            ) : variation.latestDelta < 0 ? (
-              <span className="inline-flex items-center px-1 py-0.2 rounded text-[8.5px] sm:text-[9px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400">
-                <TrendingDown className="w-2 h-2 mr-0.5" />{variation.latestDelta}%
-              </span>
-            ) : null}
-          </div>
         </div>
       </div>
 
