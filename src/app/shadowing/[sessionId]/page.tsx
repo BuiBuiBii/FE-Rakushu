@@ -1,0 +1,1094 @@
+"use client";
+
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, Loader2, AlertCircle } from "lucide-react";
+import toast from "react-hot-toast";
+import { HubConnectionBuilder, HubConnection, HubConnectionState } from "@microsoft/signalr";
+
+import {
+  ShadowingSessionDto,
+  ShadowingSessionMemberDto,
+  SessionRoleDto,
+  SessionProgressLineDto,
+  ShadowingSessionOverviewDto,
+} from "@/types/shadowing-session";
+import { ShadowingRoleDto, ShadowingRoleLineDto } from "@/types/shadowing";
+import { VideoDetailDto, TranscriptSegmentLearningDto } from "@/types/video";
+import { AttemptSummaryDto } from "@/types/shadowing-attempt";
+
+import { shadowingSessionApi } from "@/api/shadowing-session.api";
+import { shadowingMemberApi } from "@/api/shadowing-member.api";
+import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
+import { shadowingInvitationApi } from "@/api/shadowing-invitation.api";
+import { videoApi } from "@/api/video.api";
+import { profileApi } from "@/api/profile.api";
+import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
+
+import {
+  parseSeconds,
+  parseJwt,
+  isSameId,
+  normalizeState,
+  buildTimelineItems,
+  getLeadInItems,
+  getItemStepInfo,
+  getLineStepInfo,
+  PlayStepInfo,
+  TimelineItem,
+} from "@/components/shadowing/room/room-utils";
+
+import {
+  RoomHeader,
+  RoomVideoSync,
+  RoomVideoRef,
+  RoomTranscriptSync,
+  RoomTimelineLines,
+  RoomMembersRoster,
+  RoomPracticeConsole,
+  RoomRealtimeFeed,
+  RealtimeFeedEvent,
+} from "@/components/shadowing/room";
+
+export default function ShadowingRoomPage() {
+  const params = useParams();
+  const router = useRouter();
+  const sessionId = params.sessionId as string;
+
+  // Authentication & Identity (initialized synchronously from token if present)
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const token = getAccessToken();
+    if (!token) return null;
+    const decoded = parseJwt(token);
+    return (
+      decoded?.sub ||
+      decoded?.nameid ||
+      decoded?.uid ||
+      decoded?.userId ||
+      decoded?.["http://schemas.xmlsoap.org/ws/2005/08/identity/claims/nameidentifier"] ||
+      null
+    );
+  });
+
+  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const token = getAccessToken();
+    if (!token) return null;
+    const decoded = parseJwt(token);
+    return (
+      decoded?.email ||
+      decoded?.["http://schemas.xmlsoap.org/ws/2005/08/identity/claims/emailaddress"] ||
+      null
+    );
+  });
+
+  // Core Room States
+  const [session, setSession] = useState<ShadowingSessionDto | null>(null);
+  const [members, setMembers] = useState<ShadowingSessionMemberDto[]>([]);
+  const [roles, setRoles] = useState<SessionRoleDto[]>([]);
+  const [roleLines, setRoleLines] = useState<ShadowingRoleLineDto[]>([]);
+  const [video, setVideo] = useState<VideoDetailDto | null>(null);
+  const [segments, setSegments] = useState<TranscriptSegmentLearningDto[]>([]);
+  const [materialRange, setMaterialRange] = useState<{ start: number; end: number } | null>(null);
+
+  // Progress & Attempt States
+  const [progressMap, setProgressMap] = useState<Map<string, SessionProgressLineDto>>(new Map());
+  const [overview, setOverview] = useState<ShadowingSessionOverviewDto | null>(null);
+  const [attempt, setAttempt] = useState<AttemptSummaryDto | null>(null);
+
+  // Realtime & Logs
+  const [hubStatus, setHubStatus] = useState<"connected" | "reconnecting" | "disconnected" | "error">(
+    "disconnected"
+  );
+  const [events, setEvents] = useState<RealtimeFeedEvent[]>([]);
+
+  // UI & Playback Settings
+  const [videoTime, setVideoTime] = useState<number>(0);
+  const [autoSeek, setAutoSeek] = useState<boolean>(true);
+  const [autoPlayLeadIn, setAutoPlayLeadIn] = useState<boolean>(true);
+  const [playbackText, setPlaybackText] = useState<string>("");
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isStarting, setIsStarting] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // References
+  const videoRef = useRef<RoomVideoRef | null>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const playerTokenRef = useRef<number>(0);
+  const hubConnRef = useRef<HubConnection | null>(null);
+  const leadInDoneForLineRef = useRef<string | null>(null);
+  const broadcastRef = useRef<BroadcastChannel | null>(null);
+
+  // Broadcast helper for zero-latency local cross-tab sync
+  const broadcastAction = useCallback((actionType: string) => {
+    try {
+      if (broadcastRef.current) {
+        broadcastRef.current.postMessage({ type: actionType, sessionId, timestamp: Date.now() });
+      }
+    } catch {}
+  }, [sessionId]);
+
+  // 1. Identify User
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!token) {
+      router.push(`/login?redirect=/shadowing/${sessionId}`);
+      return;
+    }
+    const decoded = parseJwt(token);
+    const uid =
+      decoded?.sub ||
+      decoded?.nameid ||
+      decoded?.uid ||
+      decoded?.userId ||
+      decoded?.["http://schemas.xmlsoap.org/ws/2005/08/identity/claims/nameidentifier"];
+    const uemail =
+      decoded?.email ||
+      decoded?.["http://schemas.xmlsoap.org/ws/2005/08/identity/claims/emailaddress"];
+
+    if (uid) setCurrentUserId(uid);
+    if (uemail) setCurrentUserEmail(uemail);
+
+    profileApi
+      .getProfile()
+      .then((res: any) => {
+        if (res?.id) setCurrentUserId(res.id);
+        if (res?.email) setCurrentUserEmail(res.email);
+      })
+      .catch(() => {});
+  }, [sessionId, router]);
+
+  // Stop any active audio/video playing
+  const stopPlayer = useCallback(() => {
+    playerTokenRef.current++;
+    if (activeAudioRef.current) {
+      try {
+        activeAudioRef.current.pause();
+      } catch {}
+      activeAudioRef.current = null;
+    }
+    videoRef.current?.pause();
+    setPlaybackText("");
+  }, []);
+
+  // Play a single step (either audio URL or video segment)
+  const playStep = useCallback(
+    (step: PlayStepInfo, token: number): Promise<void> => {
+      return new Promise<void>((resolve) => {
+        if (token !== playerTokenRef.current) {
+          resolve();
+          return;
+        }
+
+        if (step.url) {
+          const audio = new Audio(step.url);
+          activeAudioRef.current = audio;
+          let finished = false;
+          const done = () => {
+            if (!finished) {
+              finished = true;
+              activeAudioRef.current = null;
+              resolve();
+            }
+          };
+
+          audio.onended = done;
+          audio.onpause = done;
+          audio.onerror = () => {
+            toast.error(`Không thể phát bản thu: ${step.label}`);
+            done();
+          };
+
+          audio.play().catch(() => {
+            done();
+          });
+        } else if (step.start != null && step.end != null && videoRef.current) {
+          videoRef.current.playSegment(step.start, step.end).then(resolve);
+        } else {
+          resolve();
+        }
+      });
+    },
+    []
+  );
+
+  // Play sequential steps (for lead-in or reviewing past lines)
+  const runSequentialSteps = useCallback(
+    async (steps: PlayStepInfo[]) => {
+      stopPlayer();
+      const currentToken = ++playerTokenRef.current;
+
+      for (const step of steps) {
+        if (currentToken !== playerTokenRef.current) return;
+        setPlaybackText(`${step.who}: ${step.label}`);
+        await playStep(step, currentToken);
+      }
+
+      if (currentToken === playerTokenRef.current) {
+        setPlaybackText("");
+      }
+    },
+    [stopPlayer, playStep]
+  );
+
+  // 2. Fetch Progress & Attempt State
+  const loadState = useCallback(async (currentSession: ShadowingSessionDto, currentLines: ShadowingRoleLineDto[]) => {
+    if (!currentSession || currentSession.status === "Cancelled") {
+      return;
+    }
+
+    const token = getAccessToken();
+    const decoded = token ? parseJwt(token) : null;
+    const uid = currentUserId || decoded?.sub || decoded?.uid;
+
+    const thisMember = (currentSession.members || []).find(
+      (m) => isSameId(m.user?.id, uid)
+    );
+    const myMemberId = thisMember?.id;
+    const myRoleId = thisMember?.shadowingRoleId || thisMember?.role?.id;
+
+    if (currentSession.status !== "Scheduled") {
+      try {
+        // 2a. Fetch Attempts
+        const attemptRes = await shadowingAttemptApi.getShadowingAttempts(sessionId);
+        const allAttempts = attemptRes.attempts || [];
+
+        let myAttempts = allAttempts.filter((a) => {
+          return (
+            (myMemberId && isSameId(a.memberId, myMemberId)) ||
+            (uid && isSameId(a.memberId, uid)) ||
+            (myRoleId && isSameId(a.roleId, myRoleId))
+          );
+        });
+
+        if (!myAttempts.length && allAttempts.length > 0) {
+          if (allAttempts.length === 1) {
+            myAttempts = allAttempts;
+          } else if (myRoleId) {
+            const roleMatch = allAttempts.find((a) => isSameId(a.roleId, myRoleId));
+            if (roleMatch) myAttempts = [roleMatch];
+          }
+        }
+
+        const activeAttempt =
+          myAttempts.find((a) => a.status === "InProgress") ||
+          (myAttempts.length ? myAttempts[myAttempts.length - 1] : null);
+
+        if (activeAttempt) {
+          setAttempt(activeAttempt);
+        }
+      } catch (e: any) {
+        console.warn("Lỗi tải thông tin lượt luyện tập:", e);
+      }
+    }
+
+    try {
+      // 2b. Fetch Progress
+      let page = 1;
+      let allProgressLines: SessionProgressLineDto[] = [];
+      let ov: ShadowingSessionOverviewDto | null = null;
+
+      while (page <= 50) {
+        const progRes = await shadowingSessionApi.getShadowingSessionProgress(sessionId, {
+          pageNumber: page,
+          pageSize: 100,
+        });
+
+        ov = progRes.overview || ov;
+        if (progRes.lines?.items) {
+          allProgressLines = allProgressLines.concat(progRes.lines.items);
+        }
+
+        if (!progRes.lines?.hasNextPage) break;
+        page++;
+      }
+
+      setOverview(ov);
+
+      const map = new Map<string, SessionProgressLineDto>();
+      allProgressLines.forEach((l) => {
+        map.set(l.roleLineId, {
+          ...l,
+          state: normalizeState(l.state) as any,
+        });
+      });
+      setProgressMap(map);
+
+      // Re-sort roleLines according to session progress sortOrder
+      setRoleLines((prevLines) => {
+        const sorted = [...prevLines].sort((a, b) => {
+          const sortA = map.get(a.id)?.sortOrder ?? a.sortOrder;
+          const sortB = map.get(b.id)?.sortOrder ?? b.sortOrder;
+          return sortA - sortB;
+        });
+        return sorted;
+      });
+    } catch (e: any) {
+      console.warn("Lỗi tải tiến độ session:", e);
+    }
+  }, [sessionId, currentUserId]);
+
+  // 3. Main Data Fetcher
+  const loadFullRoomData = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setErrorMessage(null);
+
+      // Fetch session
+      const sess = await shadowingSessionApi.getShadowingSessionById(sessionId);
+      sess.status = normalizeState(sess.status) as any;
+
+      // Check auto-join for learners who enter the room
+      const token = getAccessToken();
+      const decoded = token ? parseJwt(token) : null;
+      const uid = currentUserId || decoded?.sub || decoded?.uid;
+
+      const isHostUser = isSameId(sess.host?.id, uid);
+      const isAlreadyMember = (sess.members || []).some(
+        (m) => isSameId(m.user?.id, uid)
+      );
+
+      if (!isAlreadyMember && !isHostUser && sess.status === "Scheduled") {
+        try {
+          await shadowingMemberApi.joinShadowingSession(sessionId);
+          const freshSess = await shadowingSessionApi.getShadowingSessionById(sessionId);
+          sess.members = freshSess.members;
+          broadcastAction("MEMBER_JOINED");
+        } catch (joinErr) {
+          console.warn("Auto-join phòng thất bại:", joinErr);
+        }
+      }
+
+      setSession(sess);
+      setMembers(sess.members || []);
+
+      const videoId = sess.material?.video?.id;
+      if (!videoId) {
+        throw new Error("Không tìm thấy thông tin video của bài tập này");
+      }
+
+      // Fetch Material lines with auto-pagination
+      let matPage = 1;
+      let loadedRoles: SessionRoleDto[] = [];
+      let loadedLines: ShadowingRoleLineDto[] = [];
+      let startSegId: string | null = null;
+      let endSegId: string | null = null;
+
+      while (matPage <= 50) {
+        const matRes = await shadowingSessionApi.getShadowingSessionMaterial(sessionId, {
+          linePageNumber: matPage,
+          linePageSize: 100,
+        });
+
+        if (matRes.roles && !loadedRoles.length) {
+          loadedRoles = (matRes.roles || []).map((r) => ({
+            id: r.id,
+            speakerName: r.speaker?.name || `Vai #${r.sortOrder}`,
+            avatarKey: (r.speaker as any)?.avatarKey || null,
+            avatarUrl: (r.speaker as any)?.avatarUrl || null,
+          }));
+        }
+        if (matRes.roleLines?.items) {
+          loadedLines = loadedLines.concat(matRes.roleLines.items);
+        }
+        startSegId = matRes.startTranscriptSegmentId || startSegId;
+        endSegId = matRes.endTranscriptSegmentId || endSegId;
+
+        if (!matRes.roleLines?.hasNextPage) break;
+        matPage++;
+      }
+
+      loadedLines.sort((a, b) => a.sortOrder - b.sortOrder);
+      setRoles(loadedRoles);
+      setRoleLines(loadedLines);
+
+      // Fetch Video and Transcript Segments
+      const [vidDetail] = await Promise.all([
+        videoApi.getVideoById(videoId).catch(() => null),
+      ]);
+      setVideo(vidDetail);
+
+      // Fetch all transcript segments
+      let segPage = 1;
+      let allSegments: TranscriptSegmentLearningDto[] = [];
+      while (segPage <= 20) {
+        const segRes = await videoApi.getTranscriptLearning(videoId, {
+          pageNumber: segPage,
+          pageSize: 100,
+        });
+        if (segRes.items) {
+          allSegments = allSegments.concat(segRes.items);
+        }
+        if (!segRes.hasNextPage) break;
+        segPage++;
+      }
+
+      allSegments.sort((a, b) => a.sequence - b.sequence);
+
+      // Slice transcript segments to material boundaries
+      const startIdx = allSegments.findIndex((s) => s.id === startSegId);
+      const endIdx = allSegments.findIndex((s) => s.id === endSegId);
+      const boundedSegs =
+        startIdx >= 0 && endIdx >= startIdx
+          ? allSegments.slice(startIdx, endIdx + 1)
+          : allSegments;
+
+      setSegments(boundedSegs);
+
+      if (boundedSegs.length > 0) {
+        setMaterialRange({
+          start: parseSeconds(boundedSegs[0].startTime),
+          end: parseSeconds(boundedSegs[boundedSegs.length - 1].endTime),
+        });
+      }
+
+      // Load progress & attempt
+      await loadState(sess, loadedLines);
+    } catch (err: any) {
+      console.error("Lỗi khi tải phòng luyện tập:", err);
+      setErrorMessage(err.message || "Không thể tải dữ liệu phòng luyện tập");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [sessionId, loadState]);
+
+  // Initial load
+  useEffect(() => {
+    if (sessionId) {
+      loadFullRoomData();
+    }
+  }, [sessionId, loadFullRoomData]);
+
+  const roleLinesRef = useRef<ShadowingRoleLineDto[]>([]);
+  useEffect(() => {
+    roleLinesRef.current = roleLines;
+  }, [roleLines]);
+
+  // Refresh Session state helper
+  const handleRefresh = useCallback(async () => {
+    try {
+      const sess = await shadowingSessionApi.getShadowingSessionById(sessionId);
+      sess.status = normalizeState(sess.status) as any;
+      setSession(sess);
+      setMembers(sess.members || []);
+      await loadState(sess, roleLinesRef.current);
+    } catch (err: any) {
+      console.warn("Lỗi làm mới trạng thái phòng:", err);
+    }
+  }, [sessionId, loadState]);
+
+  const handleRefreshRef = useRef(handleRefresh);
+  useEffect(() => {
+    handleRefreshRef.current = handleRefresh;
+  }, [handleRefresh]);
+
+  // 4. SignalR Realtime Hub & Cross-tab Sync Setup
+  useEffect(() => {
+    if (!sessionId) return;
+    let isSubscribed = true;
+
+    // Cross-tab broadcast channel for instant multi-user / multi-tab synchronization
+    let broadcastChan: BroadcastChannel | null = null;
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        broadcastChan = new BroadcastChannel(`rakushu_shadowing_${sessionId}`);
+        broadcastRef.current = broadcastChan;
+        broadcastChan.onmessage = (msgEvent) => {
+          if (!isSubscribed) return;
+          if (msgEvent.data?.sessionId === sessionId) {
+            handleRefreshRef.current();
+          }
+        };
+      }
+    } catch {}
+
+    // Focus & visibility change sync (seamless resync when returning to tab, zero polling)
+    const handleVisibilityOrFocus = () => {
+      if (!isSubscribed) return;
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        handleRefreshRef.current();
+      }
+    };
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+
+    const token = getAccessToken();
+    if (!token) {
+      return () => {
+        isSubscribed = false;
+        window.removeEventListener("focus", handleVisibilityOrFocus);
+        document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+        if (broadcastChan) broadcastChan.close();
+      };
+    }
+
+    const hubBase = (API_BASE_URL || "http://localhost:5221").replace(/\/+$/, "");
+    const hubUrl = `${hubBase}/hubs/shadowing-sessions`;
+
+    const connection = new HubConnectionBuilder()
+      .withUrl(hubUrl, {
+        accessTokenFactory: () => token,
+      })
+      .withAutomaticReconnect()
+      .build();
+
+    hubConnRef.current = connection;
+
+    const onServerRefresh = () => {
+      if (!isSubscribed) return;
+      handleRefreshRef.current();
+    };
+
+    // Listen to all room lifecycle events
+    connection.on("RoleLineCompleted", (payload: any) => {
+      if (!isSubscribed) return;
+      if (payload.sessionId && payload.sessionId !== sessionId) return;
+
+      const eventItem: RealtimeFeedEvent = {
+        id: `ev_${Date.now()}_${Math.random()}`,
+        sessionId: payload.sessionId,
+        roleLineId: payload.roleLineId,
+        memberId: payload.memberId,
+        isSkipped: !!payload.isSkipped,
+        completedAt: payload.completedAt || new Date().toISOString(),
+      };
+
+      setEvents((prev) => [eventItem, ...prev.slice(0, 49)]);
+
+      // Optimistically update progress in local state
+      setProgressMap((prevMap) => {
+        const next = new Map(prevMap);
+        const existing = next.get(payload.roleLineId);
+        next.set(payload.roleLineId, {
+          ...(existing || ({} as any)),
+          roleLineId: payload.roleLineId,
+          memberId: payload.memberId || existing?.memberId,
+          state: (payload.isSkipped ? "Skipped" : "Completed") as any,
+          sortOrder: existing?.sortOrder ?? 0,
+        });
+        return next;
+      });
+
+      // Reload fresh progress from server
+      setTimeout(() => {
+        if (isSubscribed) {
+          handleRefreshRef.current();
+        }
+      }, 400);
+    });
+
+    connection.on("SessionStarted", onServerRefresh);
+    connection.on("SessionStatusChanged", onServerRefresh);
+    connection.on("SessionUpdated", onServerRefresh);
+    connection.on("MemberJoined", onServerRefresh);
+    connection.on("MemberRoleUpdated", onServerRefresh);
+    connection.on("RoleChosen", onServerRefresh);
+    connection.on("RoleSelected", onServerRefresh);
+    connection.on("MemberLeft", onServerRefresh);
+
+    connection.onreconnecting(() => {
+      if (isSubscribed) setHubStatus("reconnecting");
+    });
+
+    connection.onreconnected(async () => {
+      if (isSubscribed) {
+        setHubStatus("connected");
+        try {
+          await connection.invoke("JoinSession", sessionId);
+        } catch {}
+      }
+    });
+
+    connection.onclose(() => {
+      if (isSubscribed) setHubStatus("disconnected");
+    });
+
+    // Start connection safely
+    connection
+      .start()
+      .then(async () => {
+        if (!isSubscribed) {
+          connection.stop().catch(() => {});
+          return;
+        }
+        setHubStatus("connected");
+        await connection.invoke("JoinSession", sessionId);
+      })
+      .catch((err) => {
+        if (!isSubscribed) return;
+        const msg = String(err?.message || "");
+        if (msg.includes("stopped during negotiation") || msg.includes("before stop() was called")) {
+          return;
+        }
+        console.warn("SignalR Hub kết nối thất bại:", err);
+        setHubStatus("error");
+      });
+
+    return () => {
+      isSubscribed = false;
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      if (broadcastChan) broadcastChan.close();
+      if (hubConnRef.current) {
+        const conn = hubConnRef.current;
+        hubConnRef.current = null;
+        if (conn.state === HubConnectionState.Connected || conn.state === HubConnectionState.Connecting) {
+          conn.stop().catch(() => {});
+        }
+      }
+    };
+  }, [sessionId]);
+
+  // Derived: Current Line & Turns
+  const currentLine = useMemo(() => {
+    if (session?.status !== "InProgress") return null;
+    return roleLines.find((l) => {
+      const state = progressMap.get(l.id)?.state || "Pending";
+      return state === "Pending";
+    }) || null;
+  }, [session?.status, roleLines, progressMap]);
+
+  const currentLineOwner = useMemo(() => {
+    if (!currentLine) return null;
+    const prog = progressMap.get(currentLine.id);
+    const rid = prog?.roleId || currentLine.shadowingRoleId;
+
+    return (
+      members.find((m) => rid && isSameId(m.shadowingRoleId || m.role?.id, rid)) ||
+      members.find(
+        (m) =>
+          prog?.memberId &&
+          (isSameId(m.id, prog.memberId) || isSameId(m.user?.id, prog.memberId))
+      ) ||
+      null
+    );
+  }, [currentLine, progressMap, members]);
+
+  const myMember = useMemo(() => {
+    return members.find(
+      (m) =>
+        isSameId(m.user?.id, currentUserId) ||
+        (currentUserEmail && m.user?.email && m.user.email.toLowerCase() === currentUserEmail.toLowerCase())
+    );
+  }, [members, currentUserId, currentUserEmail]);
+
+  const isMyTurn = useMemo((): boolean => {
+    if (!currentLine || !currentLineOwner) return false;
+    return Boolean(
+      isSameId(currentLineOwner.user?.id, currentUserId) ||
+      (myMember?.id && isSameId(currentLineOwner.id, myMember.id))
+    );
+  }, [currentLine, currentLineOwner, currentUserId, myMember?.id]);
+
+  const isHost = useMemo(() => {
+    return isSameId(session?.host?.id, currentUserId);
+  }, [session?.host?.id, currentUserId]);
+
+  const timelineItems = useMemo(() => {
+    return buildTimelineItems(roleLines, segments);
+  }, [roleLines, segments]);
+
+  // Auto-seek video when current line changes
+  useEffect(() => {
+    if (autoSeek && currentLine && videoRef.current) {
+      const start = parseSeconds(currentLine.startTime);
+      videoRef.current.seekTo(start);
+    }
+  }, [currentLine?.id, autoSeek]);
+
+  // Auto Lead-In playback when my turn begins
+  useEffect(() => {
+    if (
+      autoPlayLeadIn &&
+      isMyTurn &&
+      currentLine &&
+      session?.status === "InProgress" &&
+      attempt?.status === "InProgress" &&
+      leadInDoneForLineRef.current !== currentLine.id
+    ) {
+      leadInDoneForLineRef.current = currentLine.id;
+      const leadItems = getLeadInItems(currentLine, timelineItems, members, currentUserId);
+      if (leadItems.length > 0) {
+        const steps = leadItems.map((item) =>
+          getItemStepInfo(item, members, progressMap)
+        );
+        runSequentialSteps(steps);
+      }
+    }
+  }, [
+    autoPlayLeadIn,
+    isMyTurn,
+    currentLine?.id,
+    session?.status,
+    attempt?.status,
+    timelineItems,
+    members,
+    currentUserId,
+    progressMap,
+    runSequentialSteps,
+  ]);
+
+  // Play line audio
+  const handlePlayLine = useCallback(
+    (line: ShadowingRoleLineDto, source: "default" | "orig") => {
+      const step = getLineStepInfo(line, members, progressMap, source);
+      runSequentialSteps([step]);
+    },
+    [members, progressMap, runSequentialSteps]
+  );
+
+  // Play extra segment audio
+  const handlePlayExtra = useCallback(
+    (item: TimelineItem) => {
+      const step = getItemStepInfo(item, members, progressMap);
+      runSequentialSteps([step]);
+    },
+    [members, progressMap, runSequentialSteps]
+  );
+
+  // Video time update handler
+  const handleTimeUpdate = useCallback((t: number) => {
+    setVideoTime(t);
+  }, []);
+
+  // Jump to specific segment
+  const handleSegmentClick = useCallback((time: number) => {
+    videoRef.current?.seekTo(time);
+  }, []);
+
+  // Room Header Host Handlers
+  const handleStartSession = async () => {
+    try {
+      setIsStarting(true);
+      setSession((prev) => (prev ? { ...prev, status: "InProgress" as any } : prev));
+      await shadowingSessionApi.startShadowingSession(sessionId);
+      broadcastAction("SESSION_STARTED");
+      toast.success("Buổi luyện tập đã chính thức bắt đầu!");
+      await handleRefresh();
+      // Retry state sync after backend database transaction creates attempt rows
+      setTimeout(() => handleRefreshRef.current(), 400);
+      setTimeout(() => handleRefreshRef.current(), 1200);
+    } catch (err: any) {
+      toast.error(err.message || "Không thể bắt đầu buổi luyện tập");
+      await handleRefresh();
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  const handleCancelSession = async () => {
+    if (!window.confirm("Bạn có chắc chắn muốn huỷ buổi luyện tập này không?")) return;
+    try {
+      await shadowingSessionApi.cancelShadowingSession(sessionId);
+      broadcastAction("SESSION_CANCELLED");
+      toast.success("Đã huỷ buổi luyện tập");
+      await handleRefresh();
+    } catch (err: any) {
+      toast.error(err.message || "Không thể huỷ buổi luyện tập");
+    }
+  };
+
+  const handleDeleteSession = async () => {
+    if (!window.confirm("Bạn có chắc chắn muốn xoá phòng này vĩnh viễn không?")) return;
+    try {
+      await shadowingSessionApi.deleteShadowingSession(sessionId);
+      broadcastAction("SESSION_DELETED");
+      toast.success("Đã xoá phòng thành công");
+      router.push("/shadowing");
+    } catch (err: any) {
+      toast.error(err.message || "Không thể xoá phòng");
+    }
+  };
+
+  const handleLeaveSession = async () => {
+    if (!window.confirm("Bạn có muốn rời khỏi phòng này không?")) return;
+    try {
+      await shadowingMemberApi.leaveShadowingSession(sessionId);
+      broadcastAction("MEMBER_LEFT");
+      toast.success("Đã rời phòng");
+      router.push("/shadowing");
+    } catch (err: any) {
+      toast.error(err.message || "Không thể rời phòng");
+    }
+  };
+
+  const handleSelectRole = async (memberId: string, roleId: string) => {
+    try {
+      setMembers((prev) =>
+        prev.map((m) =>
+          isSameId(m.id, memberId)
+            ? {
+                ...m,
+                shadowingRoleId: roleId,
+                role: roles.find((r) => isSameId(r.id, roleId)) as any,
+              }
+            : m
+        )
+      );
+      await shadowingMemberApi.chooseShadowingSessionRole(sessionId, memberId, { roleId });
+      broadcastAction("ROLE_SELECTED");
+      toast.success("Đã cập nhật vai diễn");
+      await handleRefresh();
+    } catch (err: any) {
+      toast.error(err.message || "Không thể cập nhật vai diễn");
+      await handleRefresh();
+    }
+  };
+
+  const handleKickMember = async (memberId: string) => {
+    if (!window.confirm("Xoá thành viên này khỏi buổi luyện tập?")) return;
+    try {
+      setMembers((prev) => prev.filter((m) => !isSameId(m.id, memberId)));
+      await shadowingMemberApi.removeShadowingSessionMember(sessionId, memberId);
+      broadcastAction("MEMBER_KICKED");
+      toast.success("Đã xoá thành viên khỏi phòng");
+      await handleRefresh();
+    } catch (err: any) {
+      toast.error(err.message || "Không thể xoá thành viên");
+      await handleRefresh();
+    }
+  };
+
+  const handleInviteLearners = async (learnerIds: string[]) => {
+    await shadowingInvitationApi.createShadowingSessionInvitations(sessionId, {
+      learnerIds,
+    });
+    broadcastAction("INVITATIONS_SENT");
+  };
+
+  const handleLineCompleted = (roleLineId: string, isSkipped: boolean) => {
+    const eventItem: RealtimeFeedEvent = {
+      id: `local_${Date.now()}`,
+      sessionId,
+      roleLineId,
+      memberId: myMember?.id,
+      isSkipped,
+      completedAt: new Date().toISOString(),
+      isLocal: true,
+    };
+    setEvents((prev) => [eventItem, ...prev]);
+
+    // Optimistically advance progress
+    setProgressMap((prev) => {
+      const next = new Map(prev);
+      const ex = next.get(roleLineId);
+      next.set(roleLineId, {
+        ...(ex || ({} as any)),
+        roleLineId,
+        memberId: myMember?.id,
+        state: isSkipped ? ("Skipped" as any) : ("Completed" as any),
+        sortOrder: ex?.sortOrder ?? 0,
+      });
+      return next;
+    });
+
+    broadcastAction("LINE_COMPLETED");
+    handleRefresh();
+  };
+
+  const handleCancelAttempt = async () => {
+    if (!attempt) return;
+    if (!window.confirm("Huỷ lượt luyện tập cá nhân? Các câu thoại còn lại của bạn sẽ được chuyển sang âm thanh mẫu.")) {
+      return;
+    }
+    try {
+      await shadowingAttemptApi.cancelShadowingAttempt(sessionId, attempt.id);
+      toast.success("Đã huỷ lượt luyện tập cá nhân");
+      setAttempt(null);
+      await handleRefresh();
+    } catch (err: any) {
+      toast.error(err.message || "Không thể huỷ lượt luyện tập");
+    }
+  };
+
+  const handleSimulateEvent = () => {
+    if (!currentLine) return;
+    const eventItem: RealtimeFeedEvent = {
+      id: `sim_${Date.now()}`,
+      sessionId,
+      roleLineId: currentLine.id,
+      memberId: currentLineOwner?.id,
+      isSkipped: false,
+      completedAt: new Date().toISOString(),
+      isLocal: true,
+    };
+    setEvents((prev) => [eventItem, ...prev]);
+
+    setProgressMap((prev) => {
+      const next = new Map(prev);
+      const ex = next.get(currentLine.id);
+      next.set(currentLine.id, {
+        ...(ex || ({} as any)),
+        roleLineId: currentLine.id,
+        memberId: currentLineOwner?.id,
+        state: "Completed" as any,
+        sortOrder: ex?.sortOrder ?? 0,
+      });
+      return next;
+    });
+
+    toast.success("Đã mô phỏng sự kiện hoàn thành thành công");
+  };
+
+  // Render Loading
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+        <Loader2 className="w-10 h-10 text-[#5B8267] animate-spin mb-3" />
+        <p className="text-sm font-medium text-foreground">
+          Đang chuẩn bị phòng luyện tập Shadowing...
+        </p>
+        <p className="text-xs text-muted-foreground mt-1">
+          Đang đồng bộ kịch bản, thành viên và phân vai
+        </p>
+      </div>
+    );
+  }
+
+  // Render Error
+  if (errorMessage || !session) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+        <div className="bg-card border border-border rounded-2xl p-8 max-w-md w-full text-center space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <h2 className="text-lg font-bold text-foreground">Không tìm thấy phòng</h2>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            {errorMessage || "Phòng luyện tập không tồn tại hoặc bạn không có quyền truy cập."}
+          </p>
+          <div className="pt-2">
+            <Link
+              href="/shadowing"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Quay về Sảnh Shadowing</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const currentIndex = currentLine ? roleLines.indexOf(currentLine) + 1 : roleLines.length;
+
+  return (
+    <div className="min-h-full flex flex-col text-foreground">
+      {/* 1. Header */}
+      <RoomHeader
+        session={session}
+        members={members}
+        roles={roles}
+        isHost={isHost}
+        myMember={myMember}
+        hubStatus={hubStatus}
+        onStartSession={handleStartSession}
+        onCancelSession={handleCancelSession}
+        onDeleteSession={handleDeleteSession}
+        onLeaveSession={handleLeaveSession}
+        onRefresh={handleRefresh}
+        onInviteLearners={handleInviteLearners}
+        isStarting={isStarting}
+      />
+
+      {/* 2. Main Two-Column Layout */}
+      <div className="flex-1 w-full p-4 sm:p-6 lg:p-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column (5 cols on large): Media, Transcript, Timeline */}
+          <div className="lg:col-span-6 space-y-5">
+            {/* Video Player */}
+            <RoomVideoSync
+              ref={videoRef}
+              video={video}
+              materialRange={materialRange}
+              autoSeek={autoSeek}
+              onAutoSeekChange={setAutoSeek}
+              onTimeUpdate={handleTimeUpdate}
+            />
+
+            {/* Transcript Sync */}
+            <RoomTranscriptSync
+              segments={segments}
+              roleLines={roleLines}
+              members={members}
+              roles={roles}
+              currentLineId={currentLine?.id}
+              videoTime={videoTime}
+              onSegmentClick={handleSegmentClick}
+            />
+
+            {/* Role Lines & Progress Timeline */}
+            <RoomTimelineLines
+              timelineItems={timelineItems}
+              members={members}
+              roles={roles}
+              progressMap={progressMap}
+              currentLineId={currentLine?.id}
+              onPlayLine={handlePlayLine}
+              onPlayExtra={handlePlayExtra}
+              onSeekTo={handleSegmentClick}
+            />
+          </div>
+
+          {/* Right Column (6 cols on large): Console, Members Roster, Live Logs */}
+          <div className="lg:col-span-6 space-y-5">
+            {/* Practice & Recording Console */}
+            <RoomPracticeConsole
+              sessionId={sessionId}
+              attemptId={attempt?.id}
+              attemptStatus={attempt?.status}
+              sessionStatus={session.status}
+              currentLine={currentLine}
+              currentIndex={currentIndex}
+              totalLines={roleLines.length}
+              currentOwnerMember={currentLineOwner}
+              isMyTurn={isMyTurn}
+              myMember={myMember}
+              timelineItems={timelineItems}
+              members={members}
+              roles={roles}
+              currentUserId={currentUserId}
+              autoPlayLeadIn={autoPlayLeadIn}
+              onAutoPlayLeadInChange={setAutoPlayLeadIn}
+              onPlayLeadIn={runSequentialSteps}
+              onStopPlayback={stopPlayer}
+              onPlayReferenceAudio={(line) => handlePlayLine(line, "orig")}
+              onLineCompleted={handleLineCompleted}
+              onCancelAttempt={handleCancelAttempt}
+              playbackText={playbackText}
+            />
+
+            {/* Members & Roles Roster */}
+            <RoomMembersRoster
+              members={members}
+              roles={roles}
+              roleLines={roleLines}
+              progressMap={progressMap}
+              overview={overview}
+              currentRoleId={currentLine?.shadowingRoleId}
+              currentUserId={currentUserId}
+              isHost={isHost}
+              isScheduled={session.status === "Scheduled"}
+              onSelectRole={handleSelectRole}
+              onKickMember={handleKickMember}
+            />
+
+            {/* Realtime Activity Feed */}
+            <RoomRealtimeFeed
+              events={events}
+              members={members}
+              roleLines={roleLines}
+              currentLine={currentLine}
+              onSimulateEvent={handleSimulateEvent}
+              onClearEvents={() => setEvents([])}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

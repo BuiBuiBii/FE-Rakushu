@@ -309,6 +309,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // 6c. Trang Shadowing: Cần Khung tràn viền p-0 để Header dính sát mép trên không bị lộ nội dung cuộn
+  if (pathname.startsWith("/shadowing")) {
+    return (
+      <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        {renderIncompleteProfileBanner()}
+        <div className="flex flex-1 min-h-0 overflow-hidden bg-[#f8fafc] dark:bg-slate-950">
+          <Sidebar />
+          <main className="flex-1 min-w-0 h-full overflow-y-auto p-0 bg-[#f8fafc] dark:bg-slate-950">
+            {children}
+          </main>
+        </div>
+        <ThemeToggle />
+      </div>
+    );
+  }
+
   // 7. MẶC ĐỊNH cho TẤT CẢ các trang học viên còn lại: Mở rộng tràn toàn màn hình, không bị thừa khoảng trắng 2 bên
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
