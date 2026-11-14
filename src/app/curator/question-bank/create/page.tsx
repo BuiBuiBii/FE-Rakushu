@@ -36,6 +36,7 @@ import {
   extractApiErrorMessage,
 } from "@/types/question-bank";
 import { QuizMediaViewer } from "@/components/srs/quiz/quiz-media-viewer";
+import { SystemVideoSegmentPicker } from "@/components/curator/question-bank/system-video-segment-picker";
 
 export default function CuratorCreateQuestionPage() {
   const router = useRouter();
@@ -59,6 +60,7 @@ export default function CuratorCreateQuestionPage() {
   // Step 4: Media Configuration
   const [mediaType, setMediaType] = useState<string>("NONE");
   const [mediaUrl, setMediaUrl] = useState<string>("");
+  const [mediaMetadata, setMediaMetadata] = useState<any | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -147,6 +149,8 @@ export default function CuratorCreateQuestionPage() {
     } else if (selectedType.code === "TYPE_READING") {
       if (mediaType === "AUDIO" || mediaType === "VIDEO") {
         setMediaType("NONE");
+        setMediaUrl("");
+        setMediaMetadata(null);
       }
       if (!questionText.trim() && selectedUnit) {
         setQuestionText(`Gõ cách đọc Hiragana chính xác cho từ vựng: 「${selectedUnit.expression}」`);
@@ -155,6 +159,8 @@ export default function CuratorCreateQuestionPage() {
       // Các dạng trắc nghiệm chữ thông thường
       if (mediaType === "AUDIO" || mediaType === "VIDEO") {
         setMediaType("NONE");
+        setMediaUrl("");
+        setMediaMetadata(null);
       }
     }
   };
@@ -253,6 +259,7 @@ export default function CuratorCreateQuestionPage() {
           isActive: true,
           mediaType: mediaType,
           mediaUrl: mediaUrl.trim() || undefined,
+          mediaMetadata: mediaMetadata || undefined,
         };
 
         const newId = await srsApi.createQuestion(payload);
@@ -468,36 +475,36 @@ export default function CuratorCreateQuestionPage() {
                 )}
               </div>
 
-              {/* Khi là dạng Audio Dictation: Cố định là Audio */}
-              {isAudioDictation && (
-                <div className="space-y-2">
-                  <label className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                    Đường dẫn Audio (URL file âm thanh thoại tiếng Nhật)
-                  </label>
-                  <input
-                    type="text"
-                    value={mediaUrl}
-                    onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder="https://... đường dẫn file audio .mp3 hoặc key"
-                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
-              )}
-
-              {/* Khi là dạng Video Cloze: Cố định là Video */}
-              {isVideoCloze && (
-                <div className="space-y-2">
-                  <label className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                    Đường dẫn Video hội thoại (URL video .mp4)
-                  </label>
-                  <input
-                    type="text"
-                    value={mediaUrl}
-                    onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder="https://... đường dẫn video clip hội thoại"
-                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
+              {/* Khi là dạng Audio Dictation hoặc Video Cloze: Sử dụng Bộ chọn Video & Phân đoạn hệ thống */}
+              {(isVideoCloze || isAudioDictation) && (
+                <SystemVideoSegmentPicker
+                  mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
+                  initialMediaUrl={mediaUrl}
+                  initialMetadata={mediaMetadata}
+                  targetWord={selectedUnit?.expression}
+                  onSelectSegment={(sel) => {
+                    setMediaUrl(sel.mediaUrl);
+                    setMediaMetadata(sel.mediaMetadata);
+                    // Tự động gợi ý prompt nếu prompt hiện tại đang trống hoặc đang ở dạng mặc định
+                    if (
+                      sel.suggestedPrompt &&
+                      (!questionText.trim() ||
+                        questionText.includes("( ? )") ||
+                        questionText.includes("(?)") ||
+                        questionText.startsWith("Xem đoạn video") ||
+                        questionText.startsWith("Lắng nghe đoạn"))
+                    ) {
+                      setQuestionText(sel.suggestedPrompt);
+                    }
+                    if (isAudioDictation && sel.suggestedAnswer && !correctAnswer.trim()) {
+                      setCorrectAnswer(sel.suggestedAnswer);
+                    }
+                  }}
+                  onClear={() => {
+                    setMediaUrl("");
+                    setMediaMetadata(null);
+                  }}
+                />
               )}
 
               {/* Khi là dạng Hình ảnh (Image): Hỗ trợ cả dán link URL và nút tải ảnh từ máy tính */}
