@@ -9,6 +9,7 @@ import {
   Clock,
   X,
   Sparkles,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ export function SelectedMediaPreview({
   onUseClozeSentence,
 }: SelectedMediaPreviewProps) {
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [progress, setProgress] = useState(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -65,6 +67,7 @@ export function SelectedMediaPreview({
     if (player.currentTime >= effectiveEndTime || player.ended) {
       player.pause();
       setIsPlaying(false);
+      setIsBuffering(false);
       setProgress(100);
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
       resetTimerRef.current = setTimeout(() => {
@@ -83,6 +86,7 @@ export function SelectedMediaPreview({
 
   const handleEnded = () => {
     setIsPlaying(false);
+    setIsBuffering(false);
     setProgress(100);
     if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
     resetTimerRef.current = setTimeout(() => {
@@ -102,6 +106,7 @@ export function SelectedMediaPreview({
     if (isPlaying) {
       player.pause();
       setIsPlaying(false);
+      setIsBuffering(false);
       return;
     }
 
@@ -210,8 +215,11 @@ export function SelectedMediaPreview({
               <video
                 ref={videoRef}
                 src={mediaUrl}
-                preload="metadata"
+                preload="auto"
                 playsInline
+                onWaiting={() => setIsBuffering(true)}
+                onPlaying={() => setIsBuffering(false)}
+                onCanPlay={() => setIsBuffering(false)}
                 onTimeUpdate={handleTimeUpdate}
                 onEnded={handleEnded}
                 className="w-full h-48 object-cover"
@@ -224,7 +232,9 @@ export function SelectedMediaPreview({
                   type="button"
                   className="w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#486751] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
                 >
-                  {isPlaying ? (
+                  {isBuffering ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : isPlaying ? (
                     <Pause className="w-5 h-5" />
                   ) : (
                     <Play className="w-5 h-5 fill-current ml-0.5" />
@@ -238,7 +248,10 @@ export function SelectedMediaPreview({
               <video
                 ref={videoRef}
                 src={mediaUrl}
-                preload="metadata"
+                preload="auto"
+                onWaiting={() => setIsBuffering(true)}
+                onPlaying={() => setIsBuffering(false)}
+                onCanPlay={() => setIsBuffering(false)}
                 onTimeUpdate={handleTimeUpdate}
                 onEnded={handleEnded}
                 className="hidden"
@@ -248,9 +261,11 @@ export function SelectedMediaPreview({
                 type="button"
                 onClick={handleTogglePlay}
                 className="w-10 h-10 rounded-full bg-teal-500 hover:bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-md transition-transform hover:scale-105 cursor-pointer"
-                title={isPlaying ? "Tạm dừng" : "Nghe thử âm thanh thoại"}
+                title={isBuffering ? "Đang tải dữ liệu âm thanh..." : isPlaying ? "Tạm dừng" : "Nghe thử âm thanh thoại"}
               >
-                {isPlaying ? (
+                {isBuffering ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : isPlaying ? (
                   <Pause className="w-5 h-5" />
                 ) : (
                   <Play className="w-5 h-5 fill-current ml-0.5" />

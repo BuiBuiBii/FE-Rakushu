@@ -101,6 +101,7 @@ export function SystemVideoSegmentPicker({
 
   // --- Mini Media Player Preview ---
   const [isPlayingPreview, setIsPlayingPreview] = useState<boolean>(false);
+  const [isBufferingPreview, setIsBufferingPreview] = useState<boolean>(false);
   const [previewProgress, setPreviewProgress] = useState<number>(0);
   const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
   const previewResetTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -438,6 +439,7 @@ export function SystemVideoSegmentPicker({
     if (isPlayingPreview) {
       player.pause();
       setIsPlayingPreview(false);
+      setIsBufferingPreview(false);
       return;
     }
 
@@ -466,6 +468,7 @@ export function SystemVideoSegmentPicker({
     if (player.currentTime >= effectiveEndTime || player.ended) {
       player.pause();
       setIsPlayingPreview(false);
+      setIsBufferingPreview(false);
       setPreviewProgress(100);
       if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
       previewResetTimerRef.current = setTimeout(() => {
@@ -483,6 +486,7 @@ export function SystemVideoSegmentPicker({
 
   const handlePreviewEnded = () => {
     setIsPlayingPreview(false);
+    setIsBufferingPreview(false);
     setPreviewProgress(100);
     if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
     previewResetTimerRef.current = setTimeout(() => {
@@ -648,8 +652,11 @@ export function SystemVideoSegmentPicker({
                   <video
                     ref={videoPlayerRef}
                     src={chosenDisplay.playableUrl}
-                    preload="metadata"
+                    preload="auto"
                     playsInline
+                    onWaiting={() => setIsBufferingPreview(true)}
+                    onPlaying={() => setIsBufferingPreview(false)}
+                    onCanPlay={() => setIsBufferingPreview(false)}
                     onTimeUpdate={handlePreviewTimeUpdate}
                     onEnded={handlePreviewEnded}
                     className="w-full h-44 object-cover"
@@ -662,7 +669,9 @@ export function SystemVideoSegmentPicker({
                       type="button"
                       className="w-10 h-10 rounded-full bg-[#5B8267] hover:bg-[#486751] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105"
                     >
-                      {isPlayingPreview ? (
+                      {isBufferingPreview ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : isPlayingPreview ? (
                         <Pause className="w-4 h-4" />
                       ) : (
                         <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -677,7 +686,10 @@ export function SystemVideoSegmentPicker({
                   <video
                     ref={videoPlayerRef}
                     src={chosenDisplay.playableUrl}
-                    preload="metadata"
+                    preload="auto"
+                    onWaiting={() => setIsBufferingPreview(true)}
+                    onPlaying={() => setIsBufferingPreview(false)}
+                    onCanPlay={() => setIsBufferingPreview(false)}
                     onTimeUpdate={handlePreviewTimeUpdate}
                     onEnded={handlePreviewEnded}
                     className="hidden"
@@ -688,9 +700,11 @@ export function SystemVideoSegmentPicker({
                     type="button"
                     onClick={handleTogglePreview}
                     className="w-9 h-9 rounded-full bg-teal-500 hover:bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-md transition-transform hover:scale-105 cursor-pointer"
-                    title={isPlayingPreview ? "Tạm dừng" : "Nghe thử âm thanh thoại"}
+                    title={isBufferingPreview ? "Đang tải dữ liệu âm thanh..." : isPlayingPreview ? "Tạm dừng" : "Nghe thử âm thanh thoại"}
                   >
-                    {isPlayingPreview ? (
+                    {isBufferingPreview ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : isPlayingPreview ? (
                       <Pause className="w-4 h-4" />
                     ) : (
                       <Play className="w-4 h-4 fill-current ml-0.5" />
