@@ -2888,49 +2888,34 @@ function SrsQuizContent() {
 
               {/* Action Button: Chuyển câu / Nộp bài */}
               <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 shadow-2xs space-y-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleConfirmAndNext}
-                  disabled={isSubmitting || (!currentAnswer && !currentQuestion?.isSkipped)}
-                  className={cn(
-                    "w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white shadow-md transition-all select-none",
-                    (currentAnswer || currentQuestion?.isSkipped) && !isSubmitting
-                      ? "bg-[#5B8267] hover:bg-[#4a6b54] shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
-                      : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
-                  )}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Đang nộp bài & chấm điểm...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        {isLastQuestion
-                          ? "Hoàn thành & Nộp bài"
-                          : "Câu tiếp theo"}
-                      </span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-
-                {/* Nút nộp bài ngay khi đã làm ít nhất 1 câu (hỗ trợ nộp sớm không bắt buộc làm hết) */}
-                {answeredCount > 0 && !(isLastQuestion && (Boolean(currentAnswer) || currentQuestion?.isSkipped)) && (
+                {!isLastQuestion ? (
                   <button
                     type="button"
-                    onClick={() => handleRequestSubmit()}
-                    disabled={isSubmitting}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-[#5B8267]/40 text-[#5B8267] dark:text-emerald-400 bg-[#5B8267]/5 hover:bg-[#5B8267]/10 font-bold text-xs transition-colors cursor-pointer"
+                    onClick={handleConfirmAndNext}
+                    disabled={isSubmitting || (!currentAnswer && !currentQuestion?.isSkipped)}
+                    className={cn(
+                      "w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white shadow-md transition-all select-none",
+                      (currentAnswer || currentQuestion?.isSkipped) && !isSubmitting
+                        ? "bg-[#5B8267] hover:bg-[#4a6b54] shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
+                        : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
+                    )}
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>
-                      {isAllAnswered
-                        ? `Đã trả lời đủ ${realQuestionsCount}/${realQuestionsCount} câu • Nộp bài ngay`
-                        : `Nộp bài ngay (${answeredCount}/${realQuestionsCount} câu đã làm)`}
-                    </span>
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Đang xử lý...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Câu tiếp theo</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
                   </button>
+                ) : (
+                  <div className="w-full text-center py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Đã đến câu cuối cùng. Bấm <strong>Nộp bài</strong> ở thanh trên để hoàn thành.
+                  </div>
                 )}
 
                 <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
@@ -3005,12 +2990,12 @@ function SrsQuizContent() {
                       Từ vựng này chưa có câu hỏi chính thức trong ngân hàng đề thi. Giám tuyển (Curator) đang biên soạn và kiểm duyệt câu hỏi cho từ này.
                     </p>
                     <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 leading-normal">
-                      Hệ thống tự động bảo toàn độ vững bền trí nhớ SM-2. Bạn không cần làm câu này, hãy bấm <strong>Câu tiếp theo</strong> hoặc <strong>Nộp bài</strong> nhé!
+                      Hệ thống tự động bảo toàn độ vững bền trí nhớ SM-2. Bạn không cần làm câu này, hãy bấm <strong>Câu tiếp theo</strong> hoặc nộp bài ở thanh tiêu đề nhé!
                     </p>
                   </div>
 
-                  <div className="pt-2 flex items-center justify-center gap-3">
-                    {currentIndex < questions.length - 1 ? (
+                  {currentIndex < questions.length - 1 && (
+                    <div className="pt-2 flex items-center justify-center gap-3">
                       <button
                         type="button"
                         onClick={handleConfirmAndNext}
@@ -3019,17 +3004,8 @@ function SrsQuizContent() {
                         <span>Sang câu tiếp theo</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleRequestSubmit()}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Nộp bài thi</span>
-                      </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <>
