@@ -8,9 +8,7 @@ import {
   Check,
   Loader2,
   AlertCircle,
-  ChevronDown,
-  Layers,
-  ChevronUp,
+  Eye,
 } from "lucide-react";
 import { knowledgeMeaningApi } from "@/api/knowledge-meaning.api";
 import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
@@ -24,6 +22,7 @@ interface MeaningMediaContextPanelProps {
   mediaType: "VIDEO" | "AUDIO";
   onSelectContext: (ctx: MeaningMediaContextDto) => void;
   onOpenManualFallback?: () => void;
+  onUseClozeSentence?: (cloze: string) => void;
 }
 
 export function MeaningMediaContextPanel({
@@ -33,6 +32,7 @@ export function MeaningMediaContextPanel({
   mediaType,
   onSelectContext,
   onOpenManualFallback,
+  onUseClozeSentence,
 }: MeaningMediaContextPanelProps) {
   const [contexts, setContexts] = useState<MeaningMediaContextDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -78,7 +78,7 @@ export function MeaningMediaContextPanel({
   if (!meaningId) {
     return (
       <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
-        Hãy chọn 1 nghĩa từ vựng ở trên để hệ thống tự động tìm các đoạn video bài học tương ứng.
+        Hãy chọn 1 nghĩa từ vựng ở trên để tìm các đoạn video bài học tương ứng.
       </div>
     );
   }
@@ -90,7 +90,7 @@ export function MeaningMediaContextPanel({
         <div className="flex items-center gap-1.5 min-w-0">
           <Film className="w-4 h-4 text-[#5B8267] shrink-0" />
           <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-            Đoạn video bài học (API mới)
+            Đoạn video ngữ cảnh bài học
           </span>
         </div>
         {contexts.length > 0 && (
@@ -101,14 +101,14 @@ export function MeaningMediaContextPanel({
       </div>
 
       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-        Click chọn 1 đoạn để tự động điền toàn bộ câu hỏi và lời dịch sang cột bên trái:
+        Chọn 1 đoạn trích để gắn media (URL &amp; Metadata) và xem trước ở cột trái:
       </p>
 
       {/* Loading */}
       {loading && (
         <div className="p-6 text-center space-y-2 bg-slate-50 dark:bg-slate-900/40 rounded-xl">
           <Loader2 className="w-5 h-5 animate-spin text-[#5B8267] mx-auto" />
-          <p className="text-xs text-slate-500">Đang tìm các đoạn video có xuất hiện từ này...</p>
+          <p className="text-xs text-slate-500">Đang tìm các đoạn video bài học...</p>
         </div>
       )}
 
@@ -122,7 +122,7 @@ export function MeaningMediaContextPanel({
 
       {/* List of Context Cards */}
       {!loading && contexts.length > 0 && (
-        <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+        <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1">
           {contexts.map((ctx) => {
             const isSelected = selectedSegmentId === ctx.transcriptSegmentId;
             const titleInfo = formatVideoLessonTitle(ctx.videoTitle);
@@ -132,7 +132,7 @@ export function MeaningMediaContextPanel({
                 key={ctx.transcriptSegmentId}
                 onClick={() => onSelectContext(ctx)}
                 className={cn(
-                  "p-3 rounded-xl border transition-all cursor-pointer text-left space-y-1.5 group/ctx",
+                  "p-3 rounded-xl border transition-all cursor-pointer text-left space-y-2 group/ctx",
                   isSelected
                     ? "bg-[#5B8267]/10 border-[#5B8267] ring-1 ring-[#5B8267]/30 shadow-xs"
                     : "bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267]/50 hover:bg-[#5B8267]/5"
@@ -182,6 +182,35 @@ export function MeaningMediaContextPanel({
                     &ldquo;{ctx.translatedSentence}&rdquo;
                   </p>
                 )}
+
+                {/* Actions bottom row */}
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                  {isSelected ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#5B8267]">
+                      <Eye className="w-3 h-3" />
+                      Đang xem ở cột trái
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 group-hover/ctx:text-[#5B8267] transition-colors">
+                      Click để gắn đoạn này ➔
+                    </span>
+                  )}
+
+                  {onUseClozeSentence && ctx.clozeSentence && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUseClozeSentence(ctx.clozeSentence);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold text-[#5B8267] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
+                      title="Dùng câu đục lỗ này làm đề bài câu hỏi bên trái"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>Dùng câu đục lỗ</span>
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -190,17 +219,18 @@ export function MeaningMediaContextPanel({
 
       {/* Empty State */}
       {!loading && contexts.length === 0 && !error && (
-        <div className="p-4 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2">
+        <div className="p-4 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-2.5">
           <p className="text-xs text-slate-500">
-            Từ vựng này chưa xuất hiện trong các đoạn video bài học hiện có.
+            Từ vựng này chưa có đoạn video bài học khớp tự động.
           </p>
           {onOpenManualFallback && (
             <button
               type="button"
               onClick={onOpenManualFallback}
-              className="text-xs font-semibold text-[#5B8267] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#5B8267] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
             >
-              Chọn thủ công từ danh sách 15 bài học...
+              <Film className="w-3.5 h-3.5" />
+              <span>Chọn thủ công từ danh sách bài học...</span>
             </button>
           )}
         </div>

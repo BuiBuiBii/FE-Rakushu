@@ -211,7 +211,7 @@ export default function CuratorQuestionDetailPage() {
     };
   };
 
-  // Handler: Click chọn đoạn video ngữ cảnh từ CỘT BÊN PHẢI -> TỰ ĐỘNG BẮN DỮ LIỆU SANG CỘT TRÁI
+  // Handler: Click chọn đoạn video ngữ cảnh từ CỘT BÊN PHẢI -> GẮN MEDIA VÀO PUT BODY VÀ XEM TRƯỚC Ở CỘT TRÁI
   const handleSelectMediaContext = (ctx: MeaningMediaContextDto) => {
     const formattedTitle = formatVideoLessonTitle(ctx.videoTitle).displayTitle;
     setMediaType(isVideoCloze ? "VIDEO" : "AUDIO");
@@ -235,36 +235,25 @@ export default function CuratorQuestionDetailPage() {
       targetWord: question?.expression || "",
     });
 
-    // Tự động điền prompt gợi ý
-    if (isVideoCloze) {
-      if (
-        !questionText.trim() ||
-        questionText.includes("Xem đoạn video và chọn từ thích hợp")
-      ) {
-        setQuestionText(
-          ctx.clozeSentence ||
-            `Xem đoạn video và chọn từ thích hợp điền vào phụ đề đục lỗ: 「${ctx.clozeSentence || "(?)"}」`
-        );
-      }
-    } else if (isAudioDictation) {
-      if (
-        !questionText.trim() ||
-        questionText.includes("Lắng nghe đoạn audio")
-      ) {
+    // Chỉ gợi ý điền câu hỏi nếu prompt hiện tại đang trống để không ghi đè câu hỏi của Curator
+    if (!questionText.trim()) {
+      if (isVideoCloze && ctx.clozeSentence) {
+        setQuestionText(ctx.clozeSentence);
+      } else if (isAudioDictation) {
         setQuestionText(
           "Lắng nghe đoạn âm thanh thoại của người Nhật và gõ lại chính xác từ vựng hoặc câu thoại:"
         );
       }
-      if (!correctAnswer.trim() && ctx.originalSentence) {
-        setCorrectAnswer(ctx.originalSentence);
-      }
     }
 
-    if (ctx.translatedSentence && !explanation.trim()) {
-      setExplanation(`Dịch nghĩa: ${ctx.translatedSentence}`);
-    }
+    toast.success("✓ Đã gắn media và mở xem trước ở cột trái!");
+  };
 
-    toast.success("✓ Đã chọn đoạn video và tự động điền thông tin vào form!");
+  const handleUseClozeSentence = (cloze: string) => {
+    if (cloze) {
+      setQuestionText(cloze);
+      toast.success("✓ Đã điền câu đục lỗ vào nội dung câu hỏi!");
+    }
   };
 
   const handleClearMedia = () => {
@@ -679,14 +668,15 @@ export default function CuratorQuestionDetailPage() {
                       mediaUrl={mediaUrl}
                       mediaMetadata={mediaMetadata}
                       onClear={handleClearMedia}
+                      onUseClozeSentence={handleUseClozeSentence}
                     />
                   ) : (
-                    <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 flex items-start gap-3">
-                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      <div className="text-xs text-amber-800 dark:text-amber-300">
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#18232e] border border-dashed border-slate-200 dark:border-slate-700/80 flex items-start gap-3">
+                      <Film className="w-4 h-4 text-[#5B8267] shrink-0 mt-0.5" />
+                      <div className="text-xs text-slate-700 dark:text-slate-300">
                         <p className="font-semibold">Chưa có đoạn video/audio liên kết</p>
-                        <p className="mt-0.5 text-amber-700/80 dark:text-amber-400/90 leading-relaxed">
-                          Hãy chọn 1 đoạn trích từ danh sách <strong>«Đoạn trích video bài học»</strong> ở cột bên phải để tự động liên kết phân đoạn media.
+                        <p className="mt-0.5 text-slate-500 dark:text-slate-400 leading-relaxed">
+                          Hãy chọn 1 đoạn trích từ danh sách <strong>«Đoạn video ngữ cảnh bài học»</strong> ở cột bên phải để gắn media và xem trước tại đây.
                         </p>
                       </div>
                     </div>
@@ -801,7 +791,7 @@ export default function CuratorQuestionDetailPage() {
             </div>
           </div>
 
-          {/* 3. Panel Đoạn trích Video Ngữ cảnh bài học (API mới: GET /api/knowledge-meanings/{meaningId}/media-contexts) */}
+          {/* 3. Panel Đoạn trích Video Ngữ cảnh bài học */}
           {(isVideoCloze || isAudioDictation) && (
             <MeaningMediaContextPanel
               meaningId={targetMeaningId}
@@ -814,6 +804,7 @@ export default function CuratorQuestionDetailPage() {
               mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
               onSelectContext={handleSelectMediaContext}
               onOpenManualFallback={() => setShowManualPickerModal(true)}
+              onUseClozeSentence={handleUseClozeSentence}
             />
           )}
         </div>

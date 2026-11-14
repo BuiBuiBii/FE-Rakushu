@@ -8,6 +8,7 @@ import {
   Pause,
   Clock,
   X,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ interface SelectedMediaPreviewProps {
   mediaUrl: string;
   mediaMetadata: any;
   onClear: () => void;
+  onUseClozeSentence?: (cloze: string) => void;
 }
 
 export function SelectedMediaPreview({
@@ -23,6 +25,7 @@ export function SelectedMediaPreview({
   mediaUrl,
   mediaMetadata,
   onClear,
+  onUseClozeSentence,
 }: SelectedMediaPreviewProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -83,7 +86,7 @@ export function SelectedMediaPreview({
     <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border-2 border-[#5B8267]/40 dark:border-[#5B8267]/50 shadow-xs space-y-3">
       {/* Top Header */}
       <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1 min-w-0 flex-1">
+        <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] text-xs font-bold">
               {mediaType === "VIDEO" ? (
@@ -94,7 +97,7 @@ export function SelectedMediaPreview({
               ) : (
                 <>
                   <Headphones className="w-3.5 h-3.5" />
-                  Audio đã liên kết (Ẩn hình)
+                  Audio đã liên kết (Ẩn khung hình)
                 </>
               )}
             </span>
@@ -110,9 +113,22 @@ export function SelectedMediaPreview({
           </div>
 
           {clozeSentence && (
-            <p className="text-xs sm:text-sm font-japanese font-medium text-slate-900 dark:text-slate-100 pt-1 leading-relaxed">
-              {clozeSentence}
-            </p>
+            <div className="space-y-1 pt-0.5">
+              <p className="text-xs sm:text-sm font-japanese font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                {clozeSentence}
+              </p>
+              {onUseClozeSentence && (
+                <button
+                  type="button"
+                  onClick={() => onUseClozeSentence(clozeSentence)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-[#5B8267] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
+                  title="Điền câu đục lỗ này vào ô nội dung câu hỏi"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Dùng làm đề bài câu hỏi</span>
+                </button>
+              )}
+            </div>
           )}
 
           {vietnameseSub && (
@@ -125,24 +141,24 @@ export function SelectedMediaPreview({
         <button
           type="button"
           onClick={onClear}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-          title="Hủy liên kết đoạn video này"
+          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer shrink-0"
+          title="Gỡ đoạn video/audio này"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Media Player Box */}
+      {/* Media Player Box (Chỉ đơn giản để Curator xem/nghe thử) */}
       {mediaUrl && (
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
           {mediaType === "VIDEO" ? (
-            <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-48">
+            <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-52">
               <video
                 ref={videoRef}
                 src={mediaUrl}
                 preload="metadata"
                 playsInline
-                className="w-full h-44 object-cover"
+                className="w-full h-48 object-cover"
               />
               <div
                 onClick={handleTogglePlay}
@@ -150,19 +166,19 @@ export function SelectedMediaPreview({
               >
                 <button
                   type="button"
-                  className="w-10 h-10 rounded-full bg-[#5B8267] hover:bg-[#486751] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105"
+                  className="w-12 h-12 rounded-full bg-[#5B8267] hover:bg-[#486751] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
                 >
                   {isPlaying ? (
-                    <Pause className="w-4 h-4" />
+                    <Pause className="w-5 h-5" />
                   ) : (
-                    <Play className="w-4 h-4 fill-current ml-0.5" />
+                    <Play className="w-5 h-5 fill-current ml-0.5" />
                   )}
                 </button>
               </div>
             </div>
           ) : (
             /* Audio Player with Masked Video Frame */
-            <div className="p-3.5 rounded-xl bg-slate-900 text-white flex items-center gap-3">
+            <div className="p-4 rounded-xl bg-slate-900 text-white flex items-center gap-3">
               <video
                 ref={videoRef}
                 src={mediaUrl}
@@ -173,26 +189,26 @@ export function SelectedMediaPreview({
               <button
                 type="button"
                 onClick={handleTogglePlay}
-                className="w-9 h-9 rounded-full bg-teal-500 hover:bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-md transition-transform hover:scale-105 cursor-pointer"
+                className="w-10 h-10 rounded-full bg-teal-500 hover:bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-md transition-transform hover:scale-105 cursor-pointer"
                 title={isPlaying ? "Tạm dừng" : "Nghe thử âm thanh thoại"}
               >
                 {isPlaying ? (
-                  <Pause className="w-4 h-4" />
+                  <Pause className="w-5 h-5" />
                 ) : (
-                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                  <Play className="w-5 h-5 fill-current ml-0.5" />
                 )}
               </button>
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-teal-400">
                   <Headphones className="w-3.5 h-3.5" />
-                  <span>Audio luyện nghe thoại</span>
+                  <span>Audio luyện nghe chính tả</span>
                   <span className="text-[10px] font-normal text-slate-400">
                     (Khung hình video đã được che)
                   </span>
                 </div>
 
-                <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
                   <div
                     className="h-full bg-teal-400 transition-all duration-150"
                     style={{ width: `${progress}%` }}
@@ -219,7 +235,7 @@ export function SelectedMediaPreview({
             </div>
           )}
 
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 px-1 pt-1.5">
+          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 px-1 pt-2">
             <span>Bắt đầu: {formatSec(startTime)}</span>
             <span>Kết thúc: {formatSec(endTime)}</span>
           </div>

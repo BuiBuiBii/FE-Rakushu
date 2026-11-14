@@ -106,6 +106,9 @@ export default function CuratorCreateQuestionPage() {
     setLoadingMeanings(true);
     setMeanings([]);
     setMeaningId("");
+    // Reset media khi đổi từ vựng mục tiêu để tránh hiển thị video cũ
+    setMediaUrl("");
+    setMediaMetadata(null);
     try {
       const ms = await knowledgeMeaningApi.getKnowledgeMeanings({
         knowledgeUnitId: unit.id,
@@ -157,7 +160,7 @@ export default function CuratorCreateQuestionPage() {
     }
   };
 
-  // Handler: Click chọn đoạn video ngữ cảnh từ CỘT BÊN PHẢI -> TỰ ĐỘNG BẮN DỮ LIỆU SANG CỘT TRÁI
+  // Handler: Click chọn đoạn video ngữ cảnh từ CỘT BÊN PHẢI -> GẮN MEDIA VÀO POST BODY VÀ XEM TRƯỚC Ở CỘT TRÁI
   const handleSelectContextFromRight = (ctx: MeaningMediaContextDto) => {
     const formattedTitle = formatVideoLessonTitle(ctx.videoTitle).displayTitle;
     setMediaUrl(ctx.videoUrl);
@@ -180,24 +183,23 @@ export default function CuratorCreateQuestionPage() {
       targetWord: selectedUnit?.expression || "",
     });
 
-    // 1. Tự động điền câu hỏi đục lỗ (Prompt)
-    if (isVideoCloze) {
-      setQuestionText(`Xem đoạn video và chọn từ thích hợp điền vào phụ đề đục lỗ: 「${ctx.clozeSentence}」`);
-    } else if (isAudioDictation) {
-      setQuestionText("Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng bạn nghe được.");
+    // Chỉ gợi ý điền câu hỏi nếu Curator chưa soạn nội dung để không ghi đè câu hỏi của Curator
+    if (!questionText.trim()) {
+      if (isVideoCloze && ctx.clozeSentence) {
+        setQuestionText(ctx.clozeSentence);
+      } else if (isAudioDictation) {
+        setQuestionText("Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng hoặc câu thoại:");
+      }
     }
 
-    // 2. Tự động điền dịch nghĩa tiếng Việt vào ô giải thích ngữ pháp
-    if (ctx.translatedSentence) {
-      setExplanation(ctx.translatedSentence);
-    }
+    toast.success("✓ Đã gắn media và mở xem trước ở cột trái!");
+  };
 
-    // 3. Tự động điền đáp án đúng nếu là Audio Dictation hoặc chưa có
-    if (isAudioDictation && selectedUnit?.expression) {
-      setCorrectAnswer(selectedUnit.expression);
+  const handleUseClozeSentence = (cloze: string) => {
+    if (cloze) {
+      setQuestionText(cloze);
+      toast.success("✓ Đã điền câu đục lỗ vào nội dung câu hỏi!");
     }
-
-    toast.success("✓ Đã tự động điền câu hỏi từ video bài học!");
   };
 
   // Sửa text phương án
@@ -484,20 +486,24 @@ export default function CuratorCreateQuestionPage() {
                         setMediaUrl("");
                         setMediaMetadata(null);
                       }}
+                      onUseClozeSentence={handleUseClozeSentence}
                     />
                   ) : (
                     /* Chưa chọn đoạn video: Hiển thị hướng dẫn chọn ở cột phải */
                     <div className="p-4 rounded-2xl border border-dashed border-[#5B8267]/40 bg-white dark:bg-[#151f28] text-center space-y-2">
-                      <Sparkles className="w-5 h-5 text-[#5B8267] mx-auto" />
+                      <Film className="w-5 h-5 text-[#5B8267] mx-auto" />
                       <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        👉 Hãy tra từ vựng và chọn 1 đoạn video ở <strong>CỘT BÊN PHẢI</strong> để hệ thống tự động điền câu hỏi và phương tiện.
+                        Chưa chọn đoạn media bài học nào.
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        👉 Hãy chọn 1 đoạn trích từ danh sách <strong>«Đoạn video ngữ cảnh bài học»</strong> ở <strong>CỘT BÊN PHẢI</strong> để gắn media và xem trước tại đây.
                       </p>
                       <button
                         type="button"
                         onClick={() => setShowManualPicker(true)}
                         className="text-xs text-[#5B8267] hover:underline cursor-pointer"
                       >
-                        Hoặc click vào đây để duyệt thủ công từ 15 bài học...
+                        Hoặc click vào đây để chọn thủ công từ 15 bài học...
                       </button>
                     </div>
                   )}
@@ -652,7 +658,12 @@ export default function CuratorCreateQuestionPage() {
                     </label>
                     <select
                       value={meaningId}
-                      onChange={(e) => setMeaningId(e.target.value)}
+                      onChange={(e) => {
+                        setMeaningId(e.target.value);
+                        // Reset media khi đổi nghĩa để tránh hiển thị video cũ
+                        setMediaUrl("");
+                        setMediaMetadata(null);
+                      }}
                       className="w-full px-3 py-2 text-xs bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#5B8267] cursor-pointer"
                     >
                       {meanings.map((m) => (
@@ -669,7 +680,7 @@ export default function CuratorCreateQuestionPage() {
             )}
           </div>
 
-          {/* 3. Khung Đoạn Video Ngữ cảnh bài học (API mới) - Hiện khi là Video Cloze hoặc Audio Dictation */}
+          {/* 3. Khung Đoạn Video Ngữ cảnh bài học - Hiện khi là Video Cloze hoặc Audio Dictation */}
           {(isVideoCloze || isAudioDictation) && (
             <MeaningMediaContextPanel
               meaningId={meaningId}
@@ -678,6 +689,7 @@ export default function CuratorCreateQuestionPage() {
               mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
               onSelectContext={handleSelectContextFromRight}
               onOpenManualFallback={() => setShowManualPicker(true)}
+              onUseClozeSentence={handleUseClozeSentence}
             />
           )}
         </div>
