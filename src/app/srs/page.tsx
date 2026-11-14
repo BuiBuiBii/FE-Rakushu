@@ -1446,10 +1446,6 @@ export default function SrsUnifiedHubPage() {
 
     if (activeFlashcardSessionId) {
       setActiveModalKind("flashcard");
-      toast("Bạn đang có phiên học Flashcard đang dở dang. Vui lòng chọn 'Tiếp tục học' hoặc 'Hủy phiên cũ'!", {
-        icon: "⚠️",
-        id: "active-flashcard-conflict",
-      });
       return;
     }
 
@@ -1499,10 +1495,6 @@ export default function SrsUnifiedHubPage() {
 
       if (activeQuizAttemptId) {
         setActiveModalKind("quiz");
-        toast("Bạn đang có một bài Quiz đang làm dở dang. Vui lòng chọn 'Tiếp tục làm tiếp' hoặc 'Hủy bài cũ'!", {
-          icon: "⚠️",
-          id: "active-quiz-conflict",
-        });
         return;
       }
 
@@ -1561,11 +1553,6 @@ export default function SrsUnifiedHubPage() {
 
       if (activeQuizAttemptId) {
         setActiveModalKind("quiz");
-        toast("Bạn đang có một bài Quiz đang làm dở dang. Vui lòng chọn 'Tiếp tục làm tiếp' hoặc 'Hủy bài cũ'!", {
-          icon: "⚠️",
-          id: "active-quiz-conflict",
-          position: toastPosition,
-        });
         return;
       }
 
