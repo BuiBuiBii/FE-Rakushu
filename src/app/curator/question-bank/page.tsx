@@ -84,6 +84,7 @@ function QuestionBankContent() {
       const params: GetBankQuestionsParams = {
         page: currentPage,
         pageSize: pageSize,
+        isActive: true, // Chỉ lấy các câu hỏi đang khả dụng, loại trừ câu hỏi đã bị xóa tạm ẩn (soft-deleted)
       };
 
       if (selectedTypeId !== "ALL") {
@@ -95,7 +96,9 @@ function QuestionBankContent() {
       }
 
       const res = await srsApi.getQuestions(params);
-      setQuestions(res);
+      // Đảm bảo loại bỏ các câu hỏi đã bị vô hiệu hóa / xóa mềm
+      const validQuestions = Array.isArray(res) ? res.filter((q) => q.isActive !== false) : [];
+      setQuestions(validQuestions);
     } catch (err: any) {
       console.error("Lỗi khi tải ngân hàng câu hỏi:", err);
       const msg =

@@ -104,7 +104,11 @@ export default function CuratorQuestionDetailPage() {
       .catch((err) => {
         if (!isMounted) return;
         console.error("Lỗi khi tải chi tiết câu hỏi:", err);
-        setErrorMsg("Không thể tải thông tin câu hỏi. Vui lòng thử lại sau.");
+        if (err?.response?.status === 404 || err?.response?.data?.errorCode === "BANK_QUESTION_NOT_FOUND") {
+          setErrorMsg("Câu hỏi này không tồn tại hoặc đã bị xóa khỏi hệ thống.");
+        } else {
+          setErrorMsg("Không thể tải thông tin câu hỏi. Vui lòng thử lại sau.");
+        }
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);

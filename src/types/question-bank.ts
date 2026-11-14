@@ -185,12 +185,17 @@ export function extractApiErrorMessage(err: any, fallbackMessage: string): strin
     return data.title;
   }
 
-  // 3. Status 400 fallback
+  // 3. Status 404 (Không tìm thấy / Đã bị xóa)
+  if (err?.response?.status === 404 || err?.response?.data?.errorCode === "BANK_QUESTION_NOT_FOUND") {
+    return "Câu hỏi này không tồn tại hoặc đã bị xóa khỏi hệ thống.";
+  }
+
+  // 4. Status 400 fallback
   if (err?.response?.status === 400) {
     return "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại nội dung câu hỏi, từ vựng hoặc các phương án.";
   }
 
-  // 4. err.message
+  // 5. err.message
   if (err?.message && !err.message.includes("status code")) {
     return err.message;
   }

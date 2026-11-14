@@ -33,6 +33,13 @@ export function QuestionDeleteModal({
       onClose();
     } catch (err: any) {
       console.error("Lỗi khi xóa câu hỏi ngân hàng:", err);
+      // Nếu câu hỏi vốn đã không còn trong DB hoặc đã bị xóa trước đó (404)
+      if (err?.response?.status === 404 || err?.response?.data?.errorCode === "BANK_QUESTION_NOT_FOUND") {
+        toast.success("✓ Câu hỏi này đã được xóa khỏi hệ thống.");
+        onDeleted(question.id);
+        onClose();
+        return;
+      }
       const msg = extractApiErrorMessage(err, "Không thể xóa câu hỏi. Vui lòng thử lại.");
       toast.error(msg);
     } finally {
