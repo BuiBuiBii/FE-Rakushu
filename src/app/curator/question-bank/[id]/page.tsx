@@ -369,7 +369,7 @@ export default function CuratorQuestionDetailPage() {
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
       <Toaster position="top-right" />
 
-      {/* ── 1. Top Breadcrumbs & Header ───────────────────────────────────── */}
+      {/* ── 1. Top Breadcrumbs & Header Actions ───────────────────────────── */}
       <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <Link
@@ -392,26 +392,80 @@ export default function CuratorQuestionDetailPage() {
           </span>
         </nav>
 
-        {/* Trạng thái duyệt */}
-        <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-            isDraft
-              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-              : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-          }`}
-        >
+        {/* Header Actions & Trạng thái duyệt */}
+        <div className="flex items-center gap-2.5">
+          {/* Trạng thái duyệt */}
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+              isDraft
+                ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+            }`}
+          >
+            {isDraft ? (
+              <>
+                <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
+                <span>Bản nháp (Chờ duyệt)</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Đã duyệt (Chính thức)</span>
+              </>
+            )}
+          </span>
+
+          {/* Nút Xóa */}
+          <button
+            type="button"
+            onClick={() => setShowDeleteModal(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Xóa</span>
+          </button>
+
+          {/* Nút Duyệt / Lưu */}
           {isDraft ? (
-            <>
-              <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
-              <span>Bản nháp LLM (Chờ duyệt)</span>
-            </>
+            <button
+              type="button"
+              disabled={isApproving || isPending}
+              onClick={handleApprove}
+              className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+            >
+              {isApproving ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang duyệt...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Duyệt câu hỏi này</span>
+                </>
+              )}
+            </button>
           ) : (
-            <>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Đã duyệt (Chính thức)</span>
-            </>
+            <button
+              type="button"
+              disabled={isPending || isApproving}
+              onClick={() => handleSave()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+            >
+              {isPending ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Đang lưu...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Lưu thay đổi</span>
+                </>
+              )}
+            </button>
           )}
-        </span>
+        </div>
       </div>
 
       {/* ── 2. Bố cục 2 Cột: Trái Điền/Sửa thông tin - Phải Show kết quả & Thao tác ── */}
@@ -635,68 +689,10 @@ export default function CuratorQuestionDetailPage() {
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════════
-            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ VÀ NÚT TẠO / LƯU
+            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ XEM TRƯỚC
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-5 xl:col-span-5 h-full overflow-y-auto pr-1 pb-16 space-y-5 shrink-0">
-          {/* 1. Hộp Hành động & Phê duyệt */}
-          <div className="p-5 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-3 shrink-0">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Thao tác kiểm định
-            </span>
-
-            <div className="space-y-2 pt-1">
-              {isDraft ? (
-                <button
-                  type="button"
-                  disabled={isApproving || isPending}
-                  onClick={handleApprove}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-2xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isApproving ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu &amp; duyệt...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Duyệt câu hỏi này</span>
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isPending || isApproving}
-                  onClick={() => handleSave()}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-2xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-                >
-                  {isPending ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Lưu thay đổi</span>
-                    </>
-                  )}
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(true)}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900 rounded-2xl transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Xóa câu hỏi này</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 2. SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
+          {/* SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
           <QuestionLivePreview
             questionTypeId={questionTypeId}
             questionText={questionText}

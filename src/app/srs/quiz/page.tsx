@@ -2070,9 +2070,8 @@ function SrsQuizContent() {
       );
     }
 
-    // Nếu ở câu cuối cùng ➔ Kiểm tra và mở popup xác nhận nộp bài
+    // Nếu ở câu cuối cùng: Giữ nguyên để học viên xem lại hoặc bấm nộp bài trên thanh Header
     if (isLastQuestion) {
-      handleRequestSubmit(updatedAnswers);
       return;
     }
 
@@ -2706,6 +2705,9 @@ function SrsQuizContent() {
           mode={activeMode}
           feedback={feedbackParam}
           onRequestCancel={!isExpired ? () => setShowCancelModal(true) : undefined}
+          onRequestSubmit={!isExpired ? () => handleRequestSubmit() : undefined}
+          isSubmitting={isSubmitting}
+          answeredCount={Object.keys(answers).length}
         />
       )}
 

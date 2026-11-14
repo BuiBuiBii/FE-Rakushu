@@ -334,7 +334,7 @@ export default function CuratorCreateQuestionPage() {
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
       <Toaster position="top-right" />
 
-      {/* ── 1. Top Breadcrumbs ────────────────────────────────────────────── */}
+      {/* ── 1. Top Breadcrumbs & Header Actions ───────────────────────────── */}
       <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <Link
@@ -356,6 +356,35 @@ export default function CuratorCreateQuestionPage() {
             Tạo câu hỏi mới
           </span>
         </nav>
+
+        {/* Nút Tạo và Hủy trên thanh Header (Không chiếm thẻ ở cột phải) */}
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/curator/question-bank"
+            className="px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+          >
+            Hủy bỏ
+          </Link>
+
+          <button
+            type="submit"
+            form="create-question-form"
+            disabled={isPending}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#5B8267] hover:bg-[#486751] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Đang tạo...</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-3.5 h-3.5" />
+                <span>Tạo câu hỏi này</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* ── 2. Bố cục 2 Cột: Bên trái Điền thông tin, Bên phải Show kết quả & Nút tạo ── */}
@@ -667,45 +696,10 @@ export default function CuratorCreateQuestionPage() {
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════════
-            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ VÀ NÚT TẠO
+            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ XEM TRƯỚC
             ══════════════════════════════════════════════════════════════════════ */}
         <div className="lg:col-span-5 xl:col-span-5 h-full overflow-y-auto pr-1 pb-16 space-y-5 shrink-0">
-          {/* 1. Hộp Thao tác tạo (NÚT TẠO CÂU HỎI) */}
-          <div className="p-5 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-3 shrink-0">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Thao tác xuất bản
-            </span>
-
-            <div className="space-y-2 pt-1">
-              <button
-                type="submit"
-                form="create-question-form"
-                disabled={isPending}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-[#5B8267] hover:bg-[#486751] rounded-2xl shadow-sm hover:shadow transition-all disabled:opacity-50 cursor-pointer"
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Đang tạo câu hỏi...</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4" />
-                    <span>Tạo câu hỏi này</span>
-                  </>
-                )}
-              </button>
-
-              <Link
-                href="/curator/question-bank"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-2xl transition-colors cursor-pointer"
-              >
-                <span>Hủy bỏ &amp; Quay lại</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* 2. SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
+          {/* SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
           <QuestionLivePreview
             questionTypeId={questionTypeId}
             questionText={questionText}

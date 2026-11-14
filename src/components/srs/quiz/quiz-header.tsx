@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Ban } from "lucide-react";
+import { ArrowLeft, Ban, CheckCircle2, Loader2 } from "lucide-react";
 
 interface QuizHeaderProps {
   currentIndex?: number;
@@ -16,6 +16,9 @@ interface QuizHeaderProps {
   remainingSeconds?: number;
   onExit?: () => void;
   onRequestCancel?: () => void;
+  onRequestSubmit?: () => void;
+  isSubmitting?: boolean;
+  answeredCount?: number;
 }
 
 export function QuizHeader({
@@ -28,6 +31,9 @@ export function QuizHeader({
   remainingSeconds,
   onExit,
   onRequestCancel,
+  onRequestSubmit,
+  isSubmitting = false,
+  answeredCount,
 }: QuizHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-4">
@@ -75,8 +81,31 @@ export function QuizHeader({
         )}
       </div>
 
-      {/* Right Action: Hủy bài */}
-      <div className="flex items-center gap-2.5">
+      {/* Right Actions: Nộp bài thi (đồng bộ với Flashcard) & Hủy bài */}
+      <div className="flex items-center gap-2">
+        {onRequestSubmit && (
+          <button
+            type="button"
+            onClick={onRequestSubmit}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer active:scale-95 bg-[#5B8267] hover:bg-[#4A6B54] text-white disabled:opacity-50"
+            title="Nộp bài thi và lưu kết quả ôn tập"
+          >
+            {isSubmitting ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            )}
+            <span>
+              {isSubmitting
+                ? "Đang nộp..."
+                : answeredCount !== undefined && totalQuestions
+                ? `Nộp bài (${answeredCount}/${totalQuestions})`
+                : "Nộp bài thi"}
+            </span>
+          </button>
+        )}
+
         {onRequestCancel && (
           <button
             type="button"
