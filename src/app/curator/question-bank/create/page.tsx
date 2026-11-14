@@ -14,13 +14,11 @@ import {
   Loader2,
   Film,
   Volume2,
-  ImageIcon,
   Check,
   CheckCircle2,
   Layers,
   Keyboard,
   Headphones,
-  UploadCloud,
   X,
   Copy,
 } from "lucide-react";
@@ -28,14 +26,12 @@ import toast, { Toaster } from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
 import { knowledgeUnitApi } from "@/api/knowledge-unit.api";
 import { knowledgeMeaningApi } from "@/api/knowledge-meaning.api";
-import { storageApi } from "@/api/storage.api";
 import { CreateBankQuestionPayload } from "@/types/srs-api";
 import {
   SRS_QUESTION_TYPES,
   SrsQuestionTypeInfo,
   extractApiErrorMessage,
 } from "@/types/question-bank";
-import { QuizMediaViewer } from "@/components/srs/quiz/quiz-media-viewer";
 import { SystemVideoSegmentPicker } from "@/components/curator/question-bank/system-video-segment-picker";
 
 export default function CuratorCreateQuestionPage() {
@@ -61,9 +57,6 @@ export default function CuratorCreateQuestionPage() {
   const [mediaType, setMediaType] = useState<string>("NONE");
   const [mediaUrl, setMediaUrl] = useState<string>("");
   const [mediaMetadata, setMediaMetadata] = useState<any | null>(null);
-  const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string>("");
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Step 5: Choices & Correct Answer (Cố định 4 phương án A, B, C, D)
   const [choices, setChoices] = useState<{ id: string; text: string }[]>([
@@ -172,32 +165,6 @@ export default function CuratorCreateQuestionPage() {
     setChoices(updated);
   };
 
-  // Handler: Chọn file ảnh từ máy tính & Upload
-  const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // Preview nhanh bằng blob URL local
-    const localBlobUrl = URL.createObjectURL(file);
-    setImagePreviewUrl(localBlobUrl);
-    setMediaType("IMAGE");
-    setIsUploadingImage(true);
-
-    try {
-      const res = await storageApi.uploadFile(file);
-      // Gán key hoặc URL tải lên thành công
-      const finalUrl = res.key || localBlobUrl;
-      setMediaUrl(finalUrl);
-      toast.success("✓ Đã tải ảnh lên thành công!");
-    } catch (err) {
-      console.error("Lỗi khi tải ảnh lên máy chủ:", err);
-      toast.error("Không thể đẩy ảnh lên máy chủ S3. Sử dụng preview tạm thời.");
-      setMediaUrl(localBlobUrl);
-    } finally {
-      setIsUploadingImage(false);
-    }
-  };
-
   // Submit Handler
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -273,8 +240,7 @@ export default function CuratorCreateQuestionPage() {
     });
   };
 
-  const effectiveImageUrl = imagePreviewUrl || (mediaType === "IMAGE" ? mediaUrl : "");
-  const hasMedia = (mediaType !== "NONE" && !!mediaUrl) || (mediaType === "IMAGE" && !!effectiveImageUrl);
+  const hasMedia = (mediaType === "VIDEO" || mediaType === "AUDIO") && !!mediaUrl;
 
   return (
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
@@ -462,40 +428,38 @@ export default function CuratorCreateQuestionPage() {
                   Phương tiện đính kèm
                 </span>
 
-                {/* Nếu là dạng text thông thường thì mới có dropdown chọn, nếu là audio/video thì khóa cứng */}
-                {!isAudioDictation && !isVideoCloze && (
-                  <select
-                    value={mediaType}
-                    onChange={(e) => setMediaType(e.target.value)}
-                    className="text-xs px-2.5 py-1 bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267] cursor-pointer"
-                  >
-                    <option value="NONE">Không đính kèm phương tiện</option>
-                    <option value="IMAGE">Hình ảnh minh họa</option>
-                  </select>
+                {/* Thông tin phương tiện */}
+                {!isAudioDictation && !isVideoCloze ? (
+                  <span className="text-xs text-slate-400 font-normal">
+                    Không đính kèm (Chỉ áp dụng cho Video/Audio bài học)
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold text-[#5B8267]">
+                    {isVideoCloze ? "Video bài học" : "Audio bài học (Ẩn hình)"}
+                  </span>
                 )}
               </div>
 
-              {/* Khi là dạng Audio Dictation hoặc Video Cloze: Sử dụng Bộ chọn Video & Phân đoạn hệ thống */}
+              {/* Khi là dạng Audio Dictation hoặc Video Cloze: Sử dụng Bộ chọn Video & Phân đoạn hệ thống với API mới */}
               {(isVideoCloze || isAudioDictation) && (
                 <SystemVideoSegmentPicker
                   mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
+                  meaningId={meaningId}
                   initialMediaUrl={mediaUrl}
                   initialMetadata={mediaMetadata}
                   targetWord={selectedUnit?.expression}
                   onSelectSegment={(sel) => {
                     setMediaUrl(sel.mediaUrl);
                     setMediaMetadata(sel.mediaMetadata);
-                    // Tự động gợi ý prompt nếu prompt hiện tại đang trống hoặc đang ở dạng mặc định
-                    if (
-                      sel.suggestedPrompt &&
-                      (!questionText.trim() ||
-                        questionText.includes("( ? )") ||
-                        questionText.includes("(?)") ||
-                        questionText.startsWith("Xem đoạn video") ||
-                        questionText.startsWith("Lắng nghe đoạn"))
-                    ) {
+                    // Tự động điền câu hỏi đục lỗ từ API
+                    if (sel.suggestedPrompt) {
                       setQuestionText(sel.suggestedPrompt);
                     }
+                    // Tự động điền dịch nghĩa tiếng Việt vào giải thích ngữ pháp
+                    if (sel.suggestedExplanation && !explanation.trim()) {
+                      setExplanation(sel.suggestedExplanation);
+                    }
+                    // Tự động điền đáp án đúng nếu là Audio Dictation
                     if (isAudioDictation && sel.suggestedAnswer && !correctAnswer.trim()) {
                       setCorrectAnswer(sel.suggestedAnswer);
                     }
@@ -505,104 +469,6 @@ export default function CuratorCreateQuestionPage() {
                     setMediaMetadata(null);
                   }}
                 />
-              )}
-
-              {/* Khi là dạng Hình ảnh (Image): Hỗ trợ cả dán link URL và nút tải ảnh từ máy tính */}
-              {mediaType === "IMAGE" && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Hình ảnh minh họa (Nhập link hoặc tải ảnh từ máy):
-                    </label>
-
-                    {/* Nút chọn ảnh từ máy */}
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isUploadingImage}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#5B8267] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      {isUploadingImage ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Đang tải ảnh...</span>
-                        </>
-                      ) : (
-                        <>
-                          <UploadCloud className="w-3.5 h-3.5" />
-                          <span>Tải ảnh từ máy</span>
-                        </>
-                      )}
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageFileSelect}
-                      className="hidden"
-                    />
-                  </div>
-
-                  <input
-                    type="text"
-                    value={mediaUrl}
-                    onChange={(e) => {
-                      setMediaUrl(e.target.value);
-                      setImagePreviewUrl(e.target.value);
-                    }}
-                    placeholder="https://... hoặc đường dẫn hình ảnh"
-                    className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
-              )}
-
-              {/* Xem trước Media: Dàn hàng ngang cho Audio, Preview rõ cho Ảnh & Video */}
-              {hasMedia && (
-                <div className="pt-1.5">
-                  <div className="text-[10px] font-semibold text-slate-400 mb-1">
-                    Xem trước phương tiện ({mediaType}):
-                  </div>
-
-                  {/* Preview ảnh có xử lý lỗi fallback */}
-                  {mediaType === "IMAGE" && effectiveImageUrl && (
-                    <div className="relative inline-block rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 max-h-40 bg-slate-900/5">
-                      <img
-                        src={effectiveImageUrl}
-                        alt="Xem trước hình ảnh"
-                        className="max-h-40 w-auto object-contain rounded-xl"
-                        onError={(e) => {
-                          (e.target as any).style.display = "none";
-                          toast.error("Không thể tải hình ảnh từ đường dẫn này!");
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMediaUrl("");
-                          setImagePreviewUrl("");
-                        }}
-                        className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
-                        title="Xóa ảnh"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Preview Audio hoặc Video (Mở rộng toàn bộ w-full nằm trên 1 hàng gọn gàng) */}
-                  {!isAudioDictation && !isVideoCloze && (mediaType === "AUDIO" || mediaType === "VIDEO") && (
-                    <div className="w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-                      <QuizMediaViewer
-                        type={mediaType}
-                        videoUrl={mediaType === "VIDEO" ? mediaUrl : undefined}
-                        audioUrl={mediaType === "AUDIO" ? mediaUrl : undefined}
-                        imageUrl={undefined}
-                        videoTitle={`Audio thoại: ${selectedUnit?.expression || ""}`}
-                        compact={true}
-                      />
-                    </div>
-                  )}
-                </div>
               )}
             </div>
           </form>
