@@ -197,16 +197,14 @@ export function QuizQuestionCard({
         )}
       </div>
 
-      {/* MEDIA VIEWER: Listening Audio / Image / Video */}
-      {(question.imageUrl ||
+      {/* MEDIA VIEWER: Video clip / Audio hội thoại / Image (Chỉ render khi câu hỏi thực sự có Media từ Backend) */}
+      {(question.videoUrl ||
         question.audioUrl ||
-        rawType.includes("LISTEN") ||
-        rawType.includes("AUDIO") ||
-        question.videoUrl ||
-        (rawType.includes("VIDEO") && question.originContext?.videoSrc)) && (
+        question.imageUrl ||
+        (question.mediaType === "VIDEO" && question.originContext?.videoSrc)) && (
         <div className="shrink-0 w-full max-w-xl mx-auto pt-3 pb-1">
           <QuizMediaViewer
-            type={question.questionType}
+            type={question.mediaType || question.questionType}
             audioUrl={question.audioUrl}
             audioText={targetWord || question.kanjiWord || question.originContext?.savedText}
             imageUrl={question.imageUrl}

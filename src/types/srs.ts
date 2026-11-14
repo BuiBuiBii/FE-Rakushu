@@ -117,6 +117,8 @@ export interface SrsQuizQuestion {
   imageUrl?: string;
   audioUrl?: string;
   videoUrl?: string;
+  mediaType?: string;
+  mediaMetadata?: any;
   startTimeSeconds?: number;
   endTimeSeconds?: number;
   audioDurationSeconds?: number;

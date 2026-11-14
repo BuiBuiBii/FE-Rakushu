@@ -146,17 +146,52 @@ function mapQuizAttemptDtoToQuestions(
       matchedItem?.meaning ||
       (reading ? `Cách đọc: ${reading}` : "");
 
+    // Helper chuẩn hóa đường dẫn URL tuyệt đối nếu Backend trả về relative path hoặc storage key
+    const resolveAbsoluteMediaUrl = (url?: string | null): string | undefined => {
+      if (!url || typeof url !== "string" || !url.trim()) return undefined;
+      const trimmed = url.trim();
+      if (
+        trimmed.startsWith("http://") ||
+        trimmed.startsWith("https://") ||
+        trimmed.startsWith("blob:") ||
+        trimmed.startsWith("data:")
+      ) {
+        return trimmed;
+      }
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+      return `${baseUrl.replace(/\/+$/, "")}/${trimmed.replace(/^\/+/, "")}`;
+    };
+
+    const rawType = (q.questionType || "").toUpperCase();
+    const normalizedMediaType = String(q.mediaType || "NONE").toUpperCase();
+
+    // Xác định chính xác kiểu Media dựa trên thông tin câu hỏi của lượt thi (API GET attempt)
+    const isVideoQuestion = normalizedMediaType === "VIDEO" || rawType.includes("VIDEO");
+    const isAudioQuestion = normalizedMediaType === "AUDIO" || rawType.includes("AUDIO") || rawType.includes("LISTEN");
+    const isImageQuestion = normalizedMediaType === "IMAGE";
+
+    const resolvedMediaUrl = resolveAbsoluteMediaUrl(q.mediaUrl);
+    const imageUrl = isImageQuestion ? resolvedMediaUrl : undefined;
+    const audioUrl = isAudioQuestion ? resolvedMediaUrl : undefined;
+    const videoUrl = isVideoQuestion ? resolvedMediaUrl : undefined;
+
+    // Chỉ gán mốc thời gian khi câu hỏi thực sự có Media (Video hoặc Audio) từ Backend
     const rawStartSec =
-      typeof meta?.startTime === "number"
-        ? meta.startTime
-        : typeof matchedItem?.videoContexts?.[0]?.startTime === "number"
-        ? matchedItem.videoContexts[0].startTime
+      isVideoQuestion || isAudioQuestion
+        ? typeof meta?.startTime === "number"
+          ? meta.startTime
+          : typeof (meta as any)?.start_time === "number"
+          ? (meta as any).start_time
+          : undefined
         : undefined;
+
     const rawEndSec =
-      typeof meta?.endTime === "number"
-        ? meta.endTime
-        : typeof matchedItem?.videoContexts?.[0]?.endTime === "number"
-        ? matchedItem.videoContexts[0].endTime
+      isVideoQuestion || isAudioQuestion
+        ? typeof meta?.endTime === "number"
+          ? meta.endTime
+          : typeof (meta as any)?.end_time === "number"
+          ? (meta as any).end_time
+          : undefined
         : undefined;
 
     const startTimeSeconds = rawStartSec;
@@ -167,34 +202,32 @@ function mapQuizAttemptDtoToQuestions(
         ? rawStartSec + 5
         : undefined;
 
-    const videoTitle =
-      (meta as any)?.videoTitle ||
-      matchedItem?.videoContexts?.[0]?.videoTitle ||
-      "Video ngữ cảnh";
+    const videoTitle = isVideoQuestion
+      ? (meta as any)?.videoTitle || (meta as any)?.video_title || "Video ngữ cảnh"
+      : undefined;
+
     const timestamp =
       typeof startTimeSeconds === "number"
         ? formatSecondsMmSs(startTimeSeconds)
-        : matchedItem?.videoContexts?.[0]?.startTime
-        ? String(matchedItem.videoContexts[0].startTime).slice(0, 5)
-        : "00:00";
+        : undefined;
 
-    const normalizedMediaType = String(q.mediaType || "NONE").toUpperCase();
-    const resolvedMediaUrl = q.mediaUrl || undefined;
-    const imageUrl = normalizedMediaType === "IMAGE" ? resolvedMediaUrl : undefined;
-    const audioUrl = normalizedMediaType === "AUDIO" ? resolvedMediaUrl : undefined;
-    const videoUrl =
-      normalizedMediaType === "VIDEO"
-        ? resolvedMediaUrl
-        : matchedItem?.videoContexts?.[0]?.videoUrl || undefined;
+    const resolvedVideoThumbnail = isVideoQuestion
+      ? (q as any)?.thumbnailUrl || (meta as any)?.thumbnailUrl || imageUrl || undefined
+      : undefined;
 
-    const resolvedVideoThumbnail =
-      (q as any)?.thumbnailUrl ||
-      (q as any)?.videoThumbnail ||
-      (meta as any)?.thumbnailUrl ||
-      (meta as any)?.videoThumbnail ||
-      matchedItem?.videoContexts?.[0]?.thumbnailUrl ||
-      imageUrl ||
-      undefined;
+    // originContext: CHỈ tạo ngữ cảnh video khi câu hỏi thực sự là câu hỏi VIDEO
+    const originContext = isVideoQuestion
+      ? {
+          videoId: (meta as any)?.videoId || "video-context",
+          videoTitle: videoTitle || "Video ngữ cảnh",
+          timestamp: timestamp || "00:00",
+          startTimeSeconds,
+          endTimeSeconds,
+          savedText: exampleJp || promptText,
+          videoThumbnail: resolvedVideoThumbnail,
+          videoSrc: videoUrl,
+        }
+      : undefined;
 
     return {
       id: q.itemId || `q-${idx}`,
@@ -206,16 +239,7 @@ function mapQuizAttemptDtoToQuestions(
       startTimeSeconds,
       endTimeSeconds,
       originType: "saved_phrase",
-      originContext: {
-        videoId: matchedItem?.videoContexts?.[0]?.videoId || "immersion-video",
-        videoTitle,
-        timestamp,
-        startTimeSeconds,
-        endTimeSeconds,
-        savedText: exampleJp || promptText,
-        videoThumbnail: resolvedVideoThumbnail,
-        videoSrc: videoUrl,
-      },
+      originContext: originContext as any,
       options: (q.choices || []).map((c) => ({
         id: c.id,
         text: c.text,
@@ -243,8 +267,8 @@ function mapQuizAttemptDtoToQuestions(
         tags: ["Hội thoại", "Video trích dẫn"],
         exampleSentenceJp: exampleJp,
         exampleSentenceVi: exampleVi,
-        videoTitle,
-        timestamp,
+        videoTitle: videoTitle || "Video bài học",
+        timestamp: timestamp || "00:00",
         videoThumbnail: resolvedVideoThumbnail,
       },
       sm2State: {
@@ -256,6 +280,8 @@ function mapQuizAttemptDtoToQuestions(
       imageUrl,
       audioUrl,
       videoUrl,
+      mediaType: normalizedMediaType,
+      mediaMetadata: meta,
     };
   });
 
@@ -3045,11 +3071,13 @@ function SrsQuizContent() {
                 </div>
               ) : (
                 <>
-                  {/* Origin & Dialogue Context */}
-                  <QuizOriginCard
-                    originType={currentQuestion.originType}
-                    context={currentQuestion.originContext}
-                  />
+                  {/* Origin & Dialogue Context (Chỉ hiển thị khi câu hỏi thực sự có video ngữ cảnh liên kết) */}
+                  {currentQuestion.originContext && currentQuestion.videoUrl && (
+                    <QuizOriginCard
+                      originType={currentQuestion.originType}
+                      context={currentQuestion.originContext}
+                    />
+                  )}
 
                   {/* Quiz Question Card */}
                   <QuizQuestionCard
