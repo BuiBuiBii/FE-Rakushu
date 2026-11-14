@@ -18,10 +18,15 @@ import {
   X,
   Layers,
   AlertCircle,
+  Headphones,
+  EyeOff,
+  VideoOff,
 } from "lucide-react";
 import { videoApi } from "@/api/video.api";
+import { knowledgeMeaningApi } from "@/api/knowledge-meaning.api";
 import { LearnerVideoItem } from "@/types/video-api";
 import { TranscriptLineDetail } from "@/types/curator-transcript";
+import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
 import { QuestionMediaMetadataDto } from "@/types/srs-api";
 import {
   ALL_LESSON_VIDEO_IDS,
@@ -40,11 +45,13 @@ export interface SystemVideoSegmentSelection {
   mediaMetadata: QuestionMediaMetadataDto & Record<string, unknown>;
   suggestedPrompt?: string;
   suggestedAnswer?: string;
+  suggestedExplanation?: string;
   videoTitle?: string;
 }
 
 export interface SystemVideoSegmentPickerProps {
   mediaType: "VIDEO" | "AUDIO";
+  meaningId?: string;
   initialMediaUrl?: string;
   initialMetadata?: QuestionMediaMetadataDto | Record<string, unknown> | null;
   targetWord?: string;
@@ -54,55 +61,151 @@ export interface SystemVideoSegmentPickerProps {
 
 export function SystemVideoSegmentPicker({
   mediaType,
+  meaningId,
   initialMediaUrl,
   initialMetadata,
   targetWord,
   onSelectSegment,
   onClear,
 }: SystemVideoSegmentPickerProps) {
-  // --- Video list state ---
+  // --- Media Contexts from Backend (GET /api/knowledge-meanings/{meaningId}/media-contexts) ---
+  const [mediaContexts, setMediaContexts] = useState<MeaningMediaContextDto[]>([]);
+  const [loadingContexts, setLoadingContexts] = useState<boolean>(false);
+  const [contextsError, setContextsError] = useState<string | null>(null);
+  const [selectedContext, setSelectedContext] = useState<MeaningMediaContextDto | null>(null);
+
+  // --- Manual 15-Lesson Browser (Fallback) ---
+  const [showManualBrowser, setShowManualBrowser] = useState<boolean>(false);
   const [videos, setVideos] = useState<LearnerVideoItem[]>([]);
-  const [loadingVideos, setLoadingVideos] = useState<boolean>(true);
+  const [loadingVideos, setLoadingVideos] = useState<boolean>(false);
   const [selectedVideoId, setSelectedVideoId] = useState<string>("");
   const [selectedVideo, setSelectedVideo] = useState<LearnerVideoItem | null>(null);
-
-  // --- Transcript & Segment state ---
   const [transcriptLines, setTranscriptLines] = useState<TranscriptLineDetail[]>([]);
   const [loadingTranscript, setLoadingTranscript] = useState<boolean>(false);
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  // --- Active chosen segment ---
-  const [chosenSegment, setChosenSegment] = useState<TranscriptLineDetail | null>(null);
+  // --- Active chosen segment representation ---
+  const [chosenDisplay, setChosenDisplay] = useState<{
+    id: string;
+    videoTitle: string;
+    startTime: number;
+    endTime: number;
+    fullSentence: string;
+    clozeSentence: string;
+    translatedSentence: string;
+    playableUrl: string;
+  } | null>(null);
+
   const [isPickerExpanded, setIsPickerExpanded] = useState<boolean>(true);
 
   // --- Mini Media Player Preview ---
   const [isPlayingPreview, setIsPlayingPreview] = useState<boolean>(false);
   const [previewProgress, setPreviewProgress] = useState<number>(0);
   const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
-  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
-  // Thumbnail cache for current video
-  const [currentThumbUrl, setCurrentThumbUrl] = useState<string>("");
-
-  // 1. Load System Videos
+  // 1. Tự động gọi API mới: GET /api/knowledge-meanings/{meaningId}/media-contexts khi có meaningId
   useEffect(() => {
+    if (!meaningId) {
+      setMediaContexts([]);
+      return;
+    }
+
+    let isMounted = true;
+    setLoadingContexts(true);
+    setContextsError(null);
+
+    knowledgeMeaningApi
+      .getMeaningMediaContexts(meaningId, { maxCount: 20 })
+      .then((items) => {
+        if (!isMounted) return;
+        const list = Array.isArray(items) ? items : [];
+        setMediaContexts(list);
+        if (list.length === 0) {
+          // Nếu không có video chứa từ này, mở tùy chọn duyệt 15 bài học làm fallback
+          setShowManualBrowser(true);
+        } else {
+          setShowManualBrowser(false);
+        }
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        console.warn("Lỗi khi tải media-contexts từ API mới:", err);
+        setContextsError("Không thể tải danh sách đoạn video ngữ cảnh.");
+        setShowManualBrowser(true);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingContexts(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [meaningId]);
+
+  // 2. Khôi phục trạng thái ban đầu khi sửa câu hỏi (Edit form restoration)
+  useEffect(() => {
+    if (!initialMetadata && !initialMediaUrl) return;
+
+    const segId =
+      initialMetadata?.segmentId ||
+      (initialMetadata as any)?.segment_id;
+
+    if (segId && !chosenDisplay) {
+      const startTime =
+        initialMetadata?.startTime ?? (initialMetadata as any)?.start_time ?? 0;
+      const endTime =
+        initialMetadata?.endTime ?? (initialMetadata as any)?.end_time ?? 5;
+      const fullSentence =
+        initialMetadata?.fullSentence ||
+        (initialMetadata as any)?.full_sentence ||
+        "";
+      const clozeSentence =
+        initialMetadata?.clozeSentence ||
+        (initialMetadata as any)?.cloze_sentence ||
+        fullSentence;
+      const translatedSentence =
+        initialMetadata?.vietnameseSub ||
+        (initialMetadata as any)?.vietnamese_sub ||
+        "";
+      const videoTitle =
+        (initialMetadata as any)?.videoTitle ||
+        (initialMetadata as any)?.video_title ||
+        "Video ngữ cảnh bài học";
+
+      setChosenDisplay({
+        id: segId,
+        videoTitle,
+        startTime,
+        endTime,
+        fullSentence,
+        clozeSentence,
+        translatedSentence,
+        playableUrl: initialMediaUrl || "",
+      });
+      setIsPickerExpanded(false);
+    }
+  }, [initialMetadata, initialMediaUrl]);
+
+  // 3. Tải danh sách 15 video khi Curator bật bộ duyệt thủ công
+  useEffect(() => {
+    if (!showManualBrowser || videos.length > 0) return;
+
     let isMounted = true;
     setLoadingVideos(true);
 
-    const loadVideos = async () => {
-      try {
-        // Try getting videos from curator/public endpoint
-        const res = await videoApi.getAllVideos({ pageSize: 50 }).catch(() => null);
-        const fetchedItems = res?.items && res.items.length > 0 ? res.items : null;
-
-        if (fetchedItems && fetchedItems.length > 0) {
-          if (!isMounted) return;
-          setVideos(fetchedItems);
+    videoApi
+      .getAllVideos({ pageSize: 50 })
+      .then((res) => {
+        if (!isMounted) return;
+        if (res?.items && res.items.length > 0) {
+          setVideos(res.items);
           return;
         }
-
-        // Fallback: build 15 standard lesson items
+        throw new Error("No videos");
+      })
+      .catch(() => {
+        // Fallback 15 standard lessons
         const fallbackItems: LearnerVideoItem[] = ALL_LESSON_VIDEO_IDS.map((id, idx) => {
           const lessonNumber = idx + 1;
           const jpKey = `第${lessonNumber}課`;
@@ -119,95 +222,22 @@ export function SystemVideoSegmentPicker({
             storageKey: `media-assets/videos/${jpKey}.mp4`,
           } as unknown as LearnerVideoItem;
         });
-
-        if (isMounted) {
-          setVideos(fallbackItems);
-        }
-      } catch (err) {
-        console.warn("Lỗi khi tải danh sách video hệ thống:", err);
-      } finally {
+        if (isMounted) setVideos(fallbackItems);
+      })
+      .finally(() => {
         if (isMounted) setLoadingVideos(false);
-      }
-    };
-
-    loadVideos();
+      });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [showManualBrowser, videos.length]);
 
-  // 2. Initial selection restoration
-  useEffect(() => {
-    if (!initialMetadata && !initialMediaUrl) return;
-
-    const initialSegId =
-      initialMetadata?.segmentId ||
-      (initialMetadata as any)?.segment_id;
-
-    if (initialSegId && !chosenSegment) {
-      // Find matching video if possible or extract from metadata
-      const initialVidId =
-        (initialMetadata as any)?.videoId ||
-        (initialMetadata as any)?.video_id;
-
-      if (initialVidId && initialVidId !== selectedVideoId) {
-        setSelectedVideoId(initialVidId);
-      }
-
-      // Reconstruct segment from metadata for immediate display
-      const startTimeSec =
-        initialMetadata?.startTime ?? (initialMetadata as any)?.start_time ?? 0;
-      const endTimeSec =
-        initialMetadata?.endTime ?? (initialMetadata as any)?.end_time ?? 5;
-
-      const dummySeg: TranscriptLineDetail = {
-        id: initialSegId,
-        sequence: 1,
-        startTime: String(startTimeSec),
-        endTime: String(endTimeSec),
-        text:
-          initialMetadata?.fullSentence ||
-          (initialMetadata as any)?.full_sentence ||
-          initialMetadata?.clozeSentence ||
-          (initialMetadata as any)?.cloze_sentence ||
-          "",
-        transcriptSpeaker: {
-          speakerLabel: "spk_0",
-          id: null,
-          name: null,
-          japaneseName: null,
-          themeColor: null,
-          avatarKey: null,
-          description: null,
-        },
-        subtitle:
-          (initialMetadata?.vietnameseSub || (initialMetadata as any)?.vietnamese_sub)
-            ? {
-                id: "sub-init",
-                sequence: 1,
-                languageCode: "VN",
-                text:
-                  initialMetadata?.vietnameseSub ||
-                  (initialMetadata as any)?.vietnamese_sub ||
-                  "",
-              }
-            : null,
-        learningUnits: [],
-        transcriptItems: [],
-        bunsetsus: [],
-      };
-      setChosenSegment(dummySeg);
-      setIsPickerExpanded(false);
-    }
-  }, [initialMetadata, initialMediaUrl]);
-
-  // 3. When selectedVideoId changes, load video details & transcript
+  // 4. Khi chọn 1 video cụ thể trong bộ duyệt thủ công
   useEffect(() => {
     if (!selectedVideoId) {
       setSelectedVideo(null);
       setTranscriptLines([]);
-      setCurrentThumbUrl("");
       return;
     }
 
@@ -215,7 +245,6 @@ export function SystemVideoSegmentPicker({
     setLoadingTranscript(true);
     setTranscriptError(null);
 
-    // Fetch video details (to get mediaAssets with presigned S3 URLs)
     videoApi
       .getVideoById(selectedVideoId)
       .then((detail) => {
@@ -223,31 +252,22 @@ export function SystemVideoSegmentPicker({
         setSelectedVideo(detail);
       })
       .catch(() => {
-        // Fallback to item from list
         const found = videos.find((v) => v.id === selectedVideoId);
         if (isMounted && found) setSelectedVideo(found);
       });
 
-    // Fetch thumbnail
-    getVideoThumbnailUrl(selectedVideoId).then((url) => {
-      if (isMounted) setCurrentThumbUrl(url);
-    });
-
-    // Fetch transcript details
     videoApi
       .getVideoTranscriptDetail(selectedVideoId)
       .then((res) => {
         if (!isMounted) return;
-        const items = res?.items || [];
-        setTranscriptLines(items);
-        if (items.length === 0) {
-          setTranscriptError("Video này chưa có dữ liệu phụ đề/transcript chi tiết.");
+        setTranscriptLines(res?.items || []);
+        if (!res?.items?.length) {
+          setTranscriptError("Video này chưa có phụ đề chi tiết.");
         }
       })
-      .catch((err) => {
+      .catch(() => {
         if (!isMounted) return;
-        console.error("Lỗi tải transcript video:", err);
-        setTranscriptError("Không thể tải lời thoại cho video này. Vui lòng thử lại.");
+        setTranscriptError("Không thể tải phụ đề cho video này.");
       })
       .finally(() => {
         if (isMounted) setLoadingTranscript(false);
@@ -258,108 +278,111 @@ export function SystemVideoSegmentPicker({
     };
   }, [selectedVideoId, videos]);
 
-  // 4. Resolve playable streaming URL for video/audio
-  const playableStreamUrl = useMemo(() => {
-    if (!selectedVideo) return "";
-    const videoAsset = selectedVideo.mediaAssets?.find(
-      (a) =>
-        a.mediaType?.toLowerCase() === "video" ||
-        a.contentType?.toLowerCase().startsWith("video/")
-    );
-    if (videoAsset?.storageKey) {
-      if (videoAsset.storageKey.startsWith("http")) return videoAsset.storageKey;
-      return `${process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080"}/${videoAsset.storageKey.replace(/^\/+/, "")}`;
-    }
-    const rawStorage = (selectedVideo as any)?.storageKey;
-    if (rawStorage) {
-      if (rawStorage.startsWith("http")) return rawStorage;
-      return `${process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080"}/${rawStorage.replace(/^\/+/, "")}`;
-    }
-    return "";
-  }, [selectedVideo]);
-
-  // 5. Intelligent match: Sort & Filter transcript lines
-  const filteredAndRankedLines = useMemo(() => {
-    if (!transcriptLines.length) return [];
-
-    const normQuery = searchQuery.trim().toLowerCase();
-    const normTarget = targetWord?.trim().toLowerCase() || "";
-
-    return transcriptLines
-      .map((line) => {
-        const textLower = (line.text || "").toLowerCase();
-        const subLower = (line.subtitle?.text || "").toLowerCase();
-
-        // Check if contains search query
-        const matchesSearch =
-          !normQuery ||
-          textLower.includes(normQuery) ||
-          subLower.includes(normQuery);
-
-        // Check if contains target word
-        const matchesTarget =
-          Boolean(normTarget) &&
-          (textLower.includes(normTarget) ||
-            line.learningUnits?.some((lu) =>
-              (lu.expression || lu.tokenSurface || "").toLowerCase().includes(normTarget)
-            ));
-
-        return {
-          line,
-          matchesSearch,
-          matchesTarget,
-        };
-      })
-      .filter((item) => item.matchesSearch)
-      .sort((a, b) => {
-        // Prioritize lines matching target word to the top
-        if (a.matchesTarget && !b.matchesTarget) return -1;
-        if (!a.matchesTarget && b.matchesTarget) return 1;
-        return a.line.sequence - b.line.sequence;
-      });
-  }, [transcriptLines, searchQuery, targetWord]);
-
-  // Count target matches
-  const targetMatchCount = useMemo(() => {
-    if (!targetWord?.trim() || !transcriptLines.length) return 0;
-    const normTarget = targetWord.trim().toLowerCase();
-    return transcriptLines.filter((l) =>
-      (l.text || "").toLowerCase().includes(normTarget) ||
-      l.learningUnits?.some((lu) =>
-        (lu.expression || lu.tokenSurface || "").toLowerCase().includes(normTarget)
-      )
-    ).length;
-  }, [transcriptLines, targetWord]);
-
-  // 6. Handle Choosing a Segment
-  const handleSelectSegment = (segment: TranscriptLineDetail) => {
-    setChosenSegment(segment);
-    setIsPickerExpanded(false);
-
-    // Stop any preview
+  // 5. Chọn một ngữ cảnh từ API mới (GET /api/knowledge-meanings/{meaningId}/media-contexts)
+  const handleSelectMediaContext = (ctx: MeaningMediaContextDto) => {
+    setSelectedContext(ctx);
     stopPreview();
 
-    // Calculate times
-    const startSec = typeof segment.startTime === "string" && segment.startTime.includes(":")
-      ? timeSpanToSeconds(segment.startTime)
-      : parseFloat(segment.startTime as any) || 0;
+    const formattedTitle = formatVideoLessonTitle(ctx.videoTitle).displayTitle;
 
-    const endSec = typeof segment.endTime === "string" && segment.endTime.includes(":")
-      ? timeSpanToSeconds(segment.endTime)
-      : parseFloat(segment.endTime as any) || (startSec + 5);
+    setChosenDisplay({
+      id: ctx.transcriptSegmentId,
+      videoTitle: formattedTitle,
+      startTime: ctx.startTime,
+      endTime: ctx.endTime,
+      fullSentence: ctx.originalSentence,
+      clozeSentence: ctx.clozeSentence,
+      translatedSentence: ctx.translatedSentence,
+      playableUrl: ctx.videoUrl,
+    });
 
-    // Format display title
+    setIsPickerExpanded(false);
+
+    // Gợi ý câu hỏi tự động
+    let suggestedPrompt = "";
+    if (mediaType === "VIDEO") {
+      suggestedPrompt = `Xem đoạn video và chọn từ thích hợp điền vào phụ đề đục lỗ: 「${ctx.clozeSentence}」`;
+    } else {
+      suggestedPrompt = "Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng bạn nghe được.";
+    }
+
+    const metadata: QuestionMediaMetadataDto & Record<string, unknown> = {
+      startTime: Math.round(ctx.startTime * 100) / 100,
+      start_time: Math.round(ctx.startTime * 100) / 100,
+      endTime: Math.round(ctx.endTime * 100) / 100,
+      end_time: Math.round(ctx.endTime * 100) / 100,
+      segmentId: ctx.transcriptSegmentId,
+      segment_id: ctx.transcriptSegmentId,
+      fullSentence: ctx.originalSentence,
+      full_sentence: ctx.originalSentence,
+      clozeSentence: ctx.clozeSentence,
+      cloze_sentence: ctx.clozeSentence,
+      vietnameseSub: ctx.translatedSentence,
+      vietnamese_sub: ctx.translatedSentence,
+      videoId: ctx.videoId,
+      videoTitle: formattedTitle,
+      storageKey: ctx.storageKey,
+      targetWord: targetWord || "",
+    };
+
+    onSelectSegment({
+      mediaUrl: ctx.videoUrl, // Presigned S3 link từ API mới
+      mediaMetadata: metadata,
+      suggestedPrompt,
+      suggestedAnswer: targetWord || undefined,
+      suggestedExplanation: ctx.translatedSentence,
+      videoTitle: formattedTitle,
+    });
+  };
+
+  // 6. Chọn phân đoạn thủ công (Fallback từ 15 bài học)
+  const handleSelectManualSegment = (segment: TranscriptLineDetail) => {
+    stopPreview();
+
+    const startSec =
+      typeof segment.startTime === "string" && segment.startTime.includes(":")
+        ? timeSpanToSeconds(segment.startTime)
+        : parseFloat(segment.startTime as any) || 0;
+
+    const endSec =
+      typeof segment.endTime === "string" && segment.endTime.includes(":")
+        ? timeSpanToSeconds(segment.endTime)
+        : parseFloat(segment.endTime as any) || startSec + 5;
+
     const formattedTitle = selectedVideo
       ? formatVideoLessonTitle(selectedVideo.title).displayTitle
       : "Video bài học";
 
-    // Auto-generate cloze sentence
     let clozeSentence = segment.text || "";
     if (targetWord && clozeSentence.includes(targetWord)) {
       clozeSentence = clozeSentence.replace(targetWord, "( ? )");
     }
 
-    // Auto-generate suggested prompt
+    // Resolve stream URL
+    const videoAsset = selectedVideo?.mediaAssets?.find(
+      (a) =>
+        a.mediaType?.toLowerCase() === "video" ||
+        a.contentType?.toLowerCase().startsWith("video/")
+    );
+    const playableUrl =
+      videoAsset?.storageKey || (selectedVideo as any)?.storageKey || "";
+    const fullPlayableUrl = playableUrl.startsWith("http")
+      ? playableUrl
+      : `${process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080"}/${playableUrl.replace(/^\/+/, "")}`;
+
+    setChosenDisplay({
+      id: segment.id,
+      videoTitle: formattedTitle,
+      startTime: startSec,
+      endTime: endSec,
+      fullSentence: segment.text,
+      clozeSentence,
+      translatedSentence: segment.subtitle?.text || "",
+      playableUrl: fullPlayableUrl,
+    });
+
+    setIsPickerExpanded(false);
+
     let suggestedPrompt = "";
     if (mediaType === "VIDEO") {
       suggestedPrompt = `Xem đoạn video và chọn từ thích hợp điền vào phụ đề đục lỗ: 「${clozeSentence}」`;
@@ -367,50 +390,38 @@ export function SystemVideoSegmentPicker({
       suggestedPrompt = "Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng bạn nghe được.";
     }
 
-    // Clean storage key for DB storage
-    const videoAsset = selectedVideo?.mediaAssets?.find(
-      (a) =>
-        a.mediaType?.toLowerCase() === "video" ||
-        a.contentType?.toLowerCase().startsWith("video/")
-    );
-    const dbMediaUrl =
-      (selectedVideo as any)?.storageKey ||
-      videoAsset?.storageKey ||
-      `media-assets/videos/${selectedVideo?.title || "lesson"}.mp4`;
-
     const metadata: QuestionMediaMetadataDto & Record<string, unknown> = {
-      segmentId: segment.id,
-      segment_id: segment.id,
       startTime: Math.round(startSec * 100) / 100,
       start_time: Math.round(startSec * 100) / 100,
       endTime: Math.round(endSec * 100) / 100,
       end_time: Math.round(endSec * 100) / 100,
+      segmentId: segment.id,
+      segment_id: segment.id,
       fullSentence: segment.text,
       full_sentence: segment.text,
       clozeSentence: clozeSentence,
       cloze_sentence: clozeSentence,
       vietnameseSub: segment.subtitle?.text || "",
       vietnamese_sub: segment.subtitle?.text || "",
-      targetWord: targetWord || "",
       videoId: selectedVideo?.id || selectedVideoId,
       videoTitle: formattedTitle,
+      targetWord: targetWord || "",
     };
 
     onSelectSegment({
-      mediaUrl: dbMediaUrl,
+      mediaUrl: fullPlayableUrl,
       mediaMetadata: metadata,
       suggestedPrompt,
       suggestedAnswer: targetWord || undefined,
+      suggestedExplanation: segment.subtitle?.text || undefined,
       videoTitle: formattedTitle,
     });
   };
 
-  // 7. Mini Preview Player Logic
+  // 7. Preview Player logic (Hỗ trợ cả Video & Audio che hình)
   const handleTogglePreview = () => {
-    if (!chosenSegment) return;
-
-    const player = mediaType === "VIDEO" ? videoPlayerRef.current : audioPlayerRef.current;
-    if (!player) return;
+    if (!chosenDisplay || !videoPlayerRef.current) return;
+    const player = videoPlayerRef.current;
 
     if (isPlayingPreview) {
       player.pause();
@@ -418,30 +429,24 @@ export function SystemVideoSegmentPicker({
       return;
     }
 
-    const startSec = typeof chosenSegment.startTime === "string" && chosenSegment.startTime.includes(":")
-      ? timeSpanToSeconds(chosenSegment.startTime)
-      : parseFloat(chosenSegment.startTime as any) || 0;
+    player.currentTime = chosenDisplay.startTime;
+    player
+      .play()
+      .then(() => {
+        setIsPlayingPreview(true);
+      })
+      .catch((err) => {
+        console.warn("Không thể phát media preview:", err);
+      });
 
-    const endSec = typeof chosenSegment.endTime === "string" && chosenSegment.endTime.includes(":")
-      ? timeSpanToSeconds(chosenSegment.endTime)
-      : parseFloat(chosenSegment.endTime as any) || (startSec + 5);
-
-    player.currentTime = startSec;
-    player.play().then(() => {
-      setIsPlayingPreview(true);
-    }).catch((err) => {
-      console.warn("Không thể phát preview media:", err);
-    });
-
-    // Set timeupdate watcher to stop at endSec
     const onTimeUpdate = () => {
-      if (player.currentTime >= endSec) {
+      if (player.currentTime >= chosenDisplay.endTime) {
         player.pause();
         setIsPlayingPreview(false);
         player.removeEventListener("timeupdate", onTimeUpdate);
       } else {
-        const totalDuration = endSec - startSec;
-        const currentOffset = Math.max(0, player.currentTime - startSec);
+        const totalDuration = chosenDisplay.endTime - chosenDisplay.startTime;
+        const currentOffset = Math.max(0, player.currentTime - chosenDisplay.startTime);
         setPreviewProgress(totalDuration > 0 ? (currentOffset / totalDuration) * 100 : 0);
       }
     };
@@ -453,24 +458,30 @@ export function SystemVideoSegmentPicker({
     if (videoPlayerRef.current) {
       videoPlayerRef.current.pause();
     }
-    if (audioPlayerRef.current) {
-      audioPlayerRef.current.pause();
-    }
     setIsPlayingPreview(false);
     setPreviewProgress(0);
   };
 
-  // 8. Handle Clear Selection
-  const handleClearChosenSegment = () => {
+  // 8. Hủy chọn phân đoạn
+  const handleClearChosen = () => {
     stopPreview();
-    setChosenSegment(null);
+    setChosenDisplay(null);
+    setSelectedContext(null);
     setIsPickerExpanded(true);
     if (onClear) onClear();
   };
 
+  // Format giây thành mm:ss.xx
+  const formatSecDisplay = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const secs = Math.floor(sec % 60);
+    const ms = Math.floor((sec % 1) * 100);
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(2, "0")}`;
+  };
+
   return (
     <div className="w-full space-y-3 p-3.5 rounded-2xl bg-slate-50/70 dark:bg-[#18232e]/60 border border-slate-200/90 dark:border-slate-700/80">
-      {/* ── HEADER & COLLAPSE TOGGLE ── */}
+      {/* ── HEADER BỘ CHỌN ── */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           {mediaType === "VIDEO" ? (
@@ -479,28 +490,37 @@ export function SystemVideoSegmentPicker({
             </div>
           ) : (
             <div className="w-7 h-7 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-              <Volume2 className="w-4 h-4" />
+              <Headphones className="w-4 h-4" />
             </div>
           )}
           <div>
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              {mediaType === "VIDEO"
-                ? "Chọn đoạn Video bài học trong hệ thống"
-                : "Chọn đoạn Audio hội thoại trong hệ thống"}
+            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <span>
+                {mediaType === "VIDEO"
+                  ? "Đoạn Video ngữ cảnh (VIDEO_CLOZE)"
+                  : "Đoạn Audio hội thoại (AUDIO_DICTATION)"}
+              </span>
+              {mediaType === "AUDIO" && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-normal bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                  Ẩn khung hình video
+                </span>
+              )}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Trích xuất trực tiếp phân đoạn lời thoại và mốc thời gian chuẩn từ 15 bài học Rakushu
+              {mediaType === "VIDEO"
+                ? "Xem video bài học để chọn từ điền vào phụ đề đục lỗ ( ? )"
+                : "Nghe âm thanh để gõ lại từ vựng (Khung hình bị che để người học chỉ luyện nghe)"}
             </p>
           </div>
         </div>
 
-        {chosenSegment && (
+        {chosenDisplay && (
           <button
             type="button"
             onClick={() => setIsPickerExpanded((prev) => !prev)}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#5B8267] bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg transition-colors cursor-pointer"
           >
-            <span>{isPickerExpanded ? "Thu gọn bộ chọn" : "Đổi phân đoạn khác"}</span>
+            <span>{isPickerExpanded ? "Thu gọn" : "Đổi phân đoạn khác"}</span>
             {isPickerExpanded ? (
               <ChevronUp className="w-3.5 h-3.5" />
             ) : (
@@ -510,48 +530,52 @@ export function SystemVideoSegmentPicker({
         )}
       </div>
 
-      {/* ── CHOSEN SEGMENT PREVIEW CARD (When selected) ── */}
-      {chosenSegment && (
-        <div className="p-3 rounded-xl bg-white dark:bg-[#151f28] border-2 border-[#5B8267]/40 dark:border-[#5B8267]/50 shadow-xs space-y-2.5">
+      {/* ── CARD PHÂN ĐOẠN ĐÃ CHỌN (CHOSEN SEGMENT CARD) ── */}
+      {chosenDisplay && (
+        <div className="p-3.5 rounded-xl bg-white dark:bg-[#151f28] border-2 border-[#5B8267]/40 dark:border-[#5B8267]/50 shadow-xs space-y-3">
           <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1 flex-1 min-w-0">
-              {/* Video Title & Time Badge */}
+            <div className="space-y-1.5 flex-1 min-w-0">
+              {/* Badges */}
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#5B8267]/15 text-[#5B8267] text-[11px] font-bold">
                   <Check className="w-3 h-3" />
-                  Đã chọn phân đoạn #{chosenSegment.sequence}
+                  Đã chọn phân đoạn
                 </span>
 
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-mono font-medium">
                   <Clock className="w-3 h-3 text-[#5B8267]" />
-                  {formatTimeSpanDisplay(chosenSegment.startTime)} -{" "}
-                  {formatTimeSpanDisplay(chosenSegment.endTime)}
+                  {formatSecDisplay(chosenDisplay.startTime)} -{" "}
+                  {formatSecDisplay(chosenDisplay.endTime)}
                 </span>
 
-                {selectedVideo && (
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400 truncate max-w-xs">
-                    {formatVideoLessonTitle(selectedVideo.title).displayTitle}
-                  </span>
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-400 truncate max-w-xs">
+                  {chosenDisplay.videoTitle}
+                </span>
+              </div>
+
+              {/* Japanese Sentences */}
+              <div className="space-y-1 pt-1">
+                <p className="text-sm font-japanese font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                  {chosenDisplay.clozeSentence}
+                </p>
+                {chosenDisplay.fullSentence !== chosenDisplay.clozeSentence && (
+                  <p className="text-xs font-japanese text-slate-500 dark:text-slate-400">
+                    Câu gốc: {chosenDisplay.fullSentence}
+                  </p>
                 )}
               </div>
 
-              {/* Japanese Text */}
-              <p className="text-sm font-japanese font-medium text-slate-900 dark:text-slate-100 leading-relaxed pt-1">
-                {chosenSegment.text}
-              </p>
-
               {/* Vietnamese Subtitle */}
-              {chosenSegment.subtitle?.text && (
+              {chosenDisplay.translatedSentence && (
                 <p className="text-xs text-slate-500 dark:text-slate-400 italic">
-                  &ldquo;{chosenSegment.subtitle.text}&rdquo;
+                  &ldquo;{chosenDisplay.translatedSentence}&rdquo;
                 </p>
               )}
             </div>
 
-            {/* Clear button */}
             <button
               type="button"
-              onClick={handleClearChosenSegment}
+              onClick={handleClearChosen}
               className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
               title="Hủy chọn phân đoạn này"
             >
@@ -559,218 +583,334 @@ export function SystemVideoSegmentPicker({
             </button>
           </div>
 
-          {/* Mini Preview Player Controls */}
-          {playableStreamUrl && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleTogglePreview}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#5B8267] hover:bg-[#486751] text-white transition-colors cursor-pointer shadow-xs"
-              >
-                {isPlayingPreview ? (
-                  <>
-                    <Pause className="w-3.5 h-3.5" />
-                    <span>Tạm dừng</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Nghe thử đoạn này</span>
-                  </>
-                )}
-              </button>
-
-              {/* Progress bar */}
-              <div className="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#5B8267] transition-all duration-150"
-                  style={{ width: `${previewProgress}%` }}
-                />
-              </div>
-
-              <span className="text-[10px] font-mono text-slate-400">
-                {isPlayingPreview ? "Đang phát..." : "Click để phát"}
-              </span>
-
-              {/* Hidden media player element */}
+          {/* ── BỘ PHÁT PREVIEW: HIỆN HÌNH (VIDEO) VS CHE HÌNH (AUDIO) ── */}
+          {chosenDisplay.playableUrl && (
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              {/* ĐỐI VỚI VIDEO_CLOZE: Hiện màn hình video preview */}
               {mediaType === "VIDEO" ? (
-                <video
-                  ref={videoPlayerRef}
-                  src={playableStreamUrl}
-                  preload="metadata"
-                  className="hidden"
-                />
+                <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-48">
+                  <video
+                    ref={videoPlayerRef}
+                    src={chosenDisplay.playableUrl}
+                    preload="metadata"
+                    playsInline
+                    className="w-full h-44 object-cover"
+                  />
+                  <div
+                    onClick={handleTogglePreview}
+                    className="absolute inset-0 bg-black/20 hover:bg-black/35 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <button
+                      type="button"
+                      className="w-10 h-10 rounded-full bg-[#5B8267] hover:bg-[#486751] text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105"
+                    >
+                      {isPlayingPreview ? (
+                        <Pause className="w-4 h-4" />
+                      ) : (
+                        <Play className="w-4 h-4 fill-current ml-0.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
               ) : (
-                <audio
-                  ref={audioPlayerRef}
-                  src={playableStreamUrl}
-                  preload="metadata"
-                  className="hidden"
-                />
+                /* ĐỐI VỚI AUDIO_DICTATION: Che/ẩn hoàn toàn khung hình video, chỉ hiện giao diện âm thanh */
+                <div className="p-3 rounded-xl bg-slate-900 text-white flex items-center gap-3">
+                  {/* Thẻ video ẩn dưới nền để lấy stream tiếng */}
+                  <video
+                    ref={videoPlayerRef}
+                    src={chosenDisplay.playableUrl}
+                    preload="metadata"
+                    className="hidden"
+                  />
+
+                  {/* Nút Play/Pause Audio */}
+                  <button
+                    type="button"
+                    onClick={handleTogglePreview}
+                    className="w-9 h-9 rounded-full bg-teal-500 hover:bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-md transition-transform hover:scale-105 cursor-pointer"
+                    title={isPlayingPreview ? "Tạm dừng" : "Nghe thử âm thanh thoại"}
+                  >
+                    {isPlayingPreview ? (
+                      <Pause className="w-4 h-4" />
+                    ) : (
+                      <Play className="w-4 h-4 fill-current ml-0.5" />
+                    )}
+                  </button>
+
+                  {/* Thông tin Audio & Sóng âm hoạt họa */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-teal-400">
+                      <Headphones className="w-3.5 h-3.5" />
+                      <span>Audio luyện nghe</span>
+                      <span className="text-[10px] font-normal text-slate-400">
+                        (Khung hình video đã được che)
+                      </span>
+                    </div>
+
+                    {/* Thanh tiến trình */}
+                    <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                      <div
+                        className="h-full bg-teal-400 transition-all duration-150"
+                        style={{ width: `${previewProgress}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Sóng âm sống động khi audio đang chạy */}
+                  <div className="flex items-end gap-0.5 h-5 px-1.5 py-0.5 rounded bg-slate-800 shrink-0">
+                    {[40, 75, 55, 90, 60, 85, 45, 70].map((h, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          height: isPlayingPreview ? `${h}%` : "30%",
+                          transition: "height 0.15s ease",
+                          animationDelay: `${i * 0.1}s`,
+                        }}
+                        className={cn(
+                          "w-1 rounded-full",
+                          isPlayingPreview ? "bg-teal-400 animate-pulse" : "bg-slate-600"
+                        )}
+                      />
+                    ))}
+                  </div>
+                </div>
               )}
+
+              {/* Progress bar info */}
+              <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 px-1">
+                <span>Bắt đầu: {formatSecDisplay(chosenDisplay.startTime)}</span>
+                <span>Kết thúc: {formatSecDisplay(chosenDisplay.endTime)}</span>
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* ── EXPANDABLE SELECTION INTERFACE ── */}
+      {/* ── KHU VỰC CHỌN NGỮ CẢNH TỪ API MỚI HOẶC BỘ DUYỆT THỦ CÔNG ── */}
       {isPickerExpanded && (
-        <div className="space-y-3 pt-2">
-          {/* STEP 1: Select Lesson Video */}
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <Video className="w-3.5 h-3.5 text-[#5B8267]" />
-                1. Chọn Bài học (Video ngữ cảnh):
-              </span>
-              {loadingVideos && (
-                <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                  Đang tải danh sách bài học...
-                </span>
-              )}
-            </label>
-
-            <select
-              value={selectedVideoId}
-              onChange={(e) => setSelectedVideoId(e.target.value)}
-              disabled={loadingVideos}
-              className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] cursor-pointer disabled:opacity-60"
-            >
-              <option value="">-- Vui lòng chọn bài học từ danh sách 15 video hệ thống --</option>
-              {videos.map((vid) => {
-                const titleInfo = formatVideoLessonTitle(vid.title);
-                return (
-                  <option key={vid.id} value={vid.id}>
-                    {titleInfo.displayTitle} {vid.duration ? `(${vid.duration})` : ""}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          {/* STEP 2: Transcript Segment Browser */}
-          {selectedVideoId && (
-            <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
-                  2. Chọn Phân đoạn lời thoại (Transcript Segment):
+        <div className="space-y-3 pt-1">
+          {/* TRƯỜNG HỢP 1: Tải danh sách tự động từ API mới: GET /api/knowledge-meanings/{meaningId}/media-contexts */}
+          {meaningId ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#5B8267]" />
+                  <span>
+                    Đoạn video ngữ cảnh chứa từ vựng (Gợi ý tự động từ hệ thống):
+                  </span>
+                  {mediaContexts.length > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#5B8267]/15 text-[#5B8267]">
+                      {mediaContexts.length} phân đoạn
+                    </span>
+                  )}
                 </label>
 
-                {/* Search input inside transcript */}
-                <div className="relative max-w-xs w-full">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Lọc lời thoại hoặc tiếng Việt..."
-                    className="w-full pl-8 pr-2.5 py-1 text-xs bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
+                {/* Nút bật/tắt duyệt thủ công 15 video */}
+                <button
+                  type="button"
+                  onClick={() => setShowManualBrowser((prev) => !prev)}
+                  className="text-[11px] text-[#5B8267] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  {showManualBrowser ? "Đóng bộ duyệt 15 bài học" : "Chọn thủ công từ 15 bài học..."}
+                </button>
               </div>
 
-              {/* Target Word Match Notification Banner */}
-              {targetWord && targetMatchCount > 0 && (
-                <div className="p-2 rounded-xl bg-[#5B8267]/10 border border-[#5B8267]/30 flex items-center gap-2 text-xs text-[#5B8267] dark:text-[#7ba989]">
-                  <Sparkles className="w-4 h-4 shrink-0 text-[#5B8267]" />
-                  <span>
-                    Phát hiện <strong>{targetMatchCount}</strong> phân đoạn chứa từ vựng mục tiêu 「
-                    <strong>{targetWord}</strong>」. Đã tự động ưu tiên lên đầu danh sách!
-                  </span>
+              {/* Đang tải API mới */}
+              {loadingContexts && (
+                <div className="p-6 text-center bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                  <Loader2 className="w-5 h-5 animate-spin text-[#5B8267] mx-auto" />
+                  <p className="text-xs text-slate-500">
+                    Đang tìm các đoạn video bài học chứa từ vựng này...
+                  </p>
                 </div>
               )}
 
-              {/* Loading State */}
-              {loadingTranscript && (
-                <div className="p-8 text-center bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#5B8267] mx-auto" />
-                  <p className="text-xs text-slate-500">Đang tải toàn bộ phụ đề và mốc thời gian...</p>
+              {/* Lỗi API mới */}
+              {!loadingContexts && contextsError && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                  <span>{contextsError} Bạn có thể chọn thủ công từ danh sách 15 video bài học bên dưới.</span>
                 </div>
               )}
 
-              {/* Error State */}
-              {!loadingTranscript && transcriptError && (
-                <div className="p-4 text-center bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl space-y-1">
-                  <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 mx-auto" />
-                  <p className="text-xs text-amber-700 dark:text-amber-300">{transcriptError}</p>
-                </div>
-              )}
-
-              {/* Transcript Segment List */}
-              {!loadingTranscript && !transcriptError && (
+              {/* Danh sách các đoạn video từ API mới */}
+              {!loadingContexts && mediaContexts.length > 0 && (
                 <div className="max-h-64 overflow-y-auto space-y-2 pr-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] p-2">
-                  {filteredAndRankedLines.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-400">
-                      Không tìm thấy phân đoạn nào khớp với bộ lọc tìm kiếm.
-                    </div>
-                  ) : (
-                    filteredAndRankedLines.map(({ line, matchesTarget }) => {
-                      const isChosen = chosenSegment?.id === line.id;
-                      return (
-                        <div
-                          key={line.id}
-                          onClick={() => handleSelectSegment(line)}
-                          className={cn(
-                            "p-2.5 rounded-xl border transition-all cursor-pointer text-left space-y-1",
-                            isChosen
-                              ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
-                              : matchesTarget
-                              ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-700 hover:border-[#5B8267]"
-                              : "bg-slate-50/50 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 hover:border-slate-300"
+                  {mediaContexts.map((ctx) => {
+                    const isSelected = selectedContext?.transcriptSegmentId === ctx.transcriptSegmentId;
+                    return (
+                      <div
+                        key={ctx.transcriptSegmentId}
+                        onClick={() => handleSelectMediaContext(ctx)}
+                        className={cn(
+                          "p-2.5 rounded-xl border transition-all cursor-pointer text-left space-y-1.5",
+                          isSelected
+                            ? "bg-[#5B8267]/10 border-[#5B8267] shadow-xs"
+                            : "bg-slate-50/60 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-800 hover:bg-[#5B8267]/5 hover:border-[#5B8267]/40"
+                        )}
+                      >
+                        {/* Header của thẻ */}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                            {formatVideoLessonTitle(ctx.videoTitle).displayTitle}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-1 shrink-0">
+                            <Clock className="w-3 h-3 text-[#5B8267]" />
+                            {formatSecDisplay(ctx.startTime)} - {formatSecDisplay(ctx.endTime)}
+                          </span>
+                        </div>
+
+                        {/* Câu đục lỗ & Dịch nghĩa */}
+                        <p className="text-xs sm:text-sm font-japanese font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                          {ctx.clozeSentence.includes("( ? )") ? (
+                            <>
+                              {ctx.clozeSentence.split("( ? )").map((part, i, arr) => (
+                                <React.Fragment key={i}>
+                                  {part}
+                                  {i < arr.length - 1 && (
+                                    <span className="px-1.5 py-0.5 rounded bg-[#5B8267]/20 text-[#5B8267] font-bold mx-0.5">
+                                      ( ? )
+                                    </span>
+                                  )}
+                                </React.Fragment>
+                              ))}
+                            </>
+                          ) : (
+                            ctx.clozeSentence
                           )}
-                        >
-                          {/* Segment Meta */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
-                                #{line.sequence}
-                              </span>
-                              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-[#5B8267]" />
+                        </p>
+
+                        {ctx.translatedSentence && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                            &ldquo;{ctx.translatedSentence}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Trường hợp API mới trả về rỗng (Từ vựng chưa có trong video nào) */}
+              {!loadingContexts && mediaContexts.length === 0 && !contextsError && (
+                <div className="p-4 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#151f28] space-y-1.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Từ vựng này chưa xuất hiện trong các đoạn video bài học hiện có.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowManualBrowser(true)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B8267] hover:underline cursor-pointer"
+                  >
+                    <span>Mở bộ duyệt 15 bài học để chọn thủ công</span>
+                    <ChevronDown className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 text-center rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+              Vui lòng tìm và chọn Từ vựng mục tiêu ở cột bên phải trước để hệ thống tự động tải các đoạn video ngữ cảnh tương ứng.
+            </div>
+          )}
+
+          {/* TRƯỜNG HỢP 2: BỘ DUYỆT THỦ CÔNG 15 BÀI HỌC (FALLBACK) */}
+          {showManualBrowser && (
+            <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                  <span className="flex items-center gap-1">
+                    <Video className="w-3.5 h-3.5 text-[#5B8267]" />
+                    Chọn bài học thủ công (15 bài video hệ thống):
+                  </span>
+                  {loadingVideos && (
+                    <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Đang tải danh sách bài học...
+                    </span>
+                  )}
+                </label>
+
+                <select
+                  value={selectedVideoId}
+                  onChange={(e) => setSelectedVideoId(e.target.value)}
+                  disabled={loadingVideos}
+                  className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] cursor-pointer disabled:opacity-60"
+                >
+                  <option value="">-- Chọn 1 trong 15 bài học hệ thống --</option>
+                  {videos.map((vid) => {
+                    const titleInfo = formatVideoLessonTitle(vid.title);
+                    return (
+                      <option key={vid.id} value={vid.id}>
+                        {titleInfo.displayTitle} {vid.duration ? `(${vid.duration})` : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              {selectedVideoId && (
+                <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-700/80">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                      <Layers className="w-3.5 h-3.5 text-[#5B8267]" />
+                      Chọn phân đoạn lời thoại:
+                    </label>
+
+                    <div className="relative max-w-xs w-full">
+                      <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Lọc lời thoại hoặc tiếng Việt..."
+                        className="w-full pl-8 pr-2.5 py-1 text-xs bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
+                      />
+                    </div>
+                  </div>
+
+                  {loadingTranscript && (
+                    <div className="p-6 text-center bg-white dark:bg-[#151f28] rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                      <Loader2 className="w-5 h-5 animate-spin text-[#5B8267] mx-auto" />
+                      <p className="text-xs text-slate-500">Đang tải phụ đề...</p>
+                    </div>
+                  )}
+
+                  {!loadingTranscript && transcriptLines.length > 0 && (
+                    <div className="max-h-60 overflow-y-auto space-y-2 pr-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151f28] p-2">
+                      {transcriptLines
+                        .filter((line) => {
+                          const q = searchQuery.trim().toLowerCase();
+                          return (
+                            !q ||
+                            (line.text || "").toLowerCase().includes(q) ||
+                            (line.subtitle?.text || "").toLowerCase().includes(q)
+                          );
+                        })
+                        .map((line) => (
+                          <div
+                            key={line.id}
+                            onClick={() => handleSelectManualSegment(line)}
+                            className="p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-[#5B8267] hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer text-left space-y-1"
+                          >
+                            <div className="flex items-center justify-between text-[10px] text-slate-500">
+                              <span className="font-mono font-bold">#{line.sequence}</span>
+                              <span className="font-mono">
                                 {formatTimeSpanDisplay(line.startTime)} -{" "}
                                 {formatTimeSpanDisplay(line.endTime)}
                               </span>
                             </div>
-
-                            {matchesTarget && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#5B8267]/20 text-[#5B8267] dark:text-[#7ba989]">
-                                <Sparkles className="w-3 h-3" />
-                                Chứa từ vựng 「{targetWord}」
-                              </span>
+                            <p className="text-xs sm:text-sm font-japanese font-medium text-slate-900 dark:text-slate-100">
+                              {line.text}
+                            </p>
+                            {line.subtitle?.text && (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                                {line.subtitle.text}
+                              </p>
                             )}
                           </div>
-
-                          {/* Japanese Text */}
-                          <p className="text-xs sm:text-sm font-japanese font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
-                            {targetWord && line.text.includes(targetWord) ? (
-                              <>
-                                {line.text.split(targetWord).map((part, idx, arr) => (
-                                  <React.Fragment key={idx}>
-                                    {part}
-                                    {idx < arr.length - 1 && (
-                                      <mark className="bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 font-bold px-0.5 rounded">
-                                        {targetWord}
-                                      </mark>
-                                    )}
-                                  </React.Fragment>
-                                ))}
-                              </>
-                            ) : (
-                              line.text
-                            )}
-                          </p>
-
-                          {/* Subtitle */}
-                          {line.subtitle?.text && (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
-                              {line.subtitle.text}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })
+                        ))}
+                    </div>
                   )}
                 </div>
               )}
