@@ -7,10 +7,8 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
-  Award,
-  BarChart3,
   Calendar,
-  CalendarClock,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -22,7 +20,6 @@ import {
   LogIn,
   RotateCcw,
   Sparkles,
-  TrendingUp,
   Trophy,
   X,
   XCircle,
@@ -41,7 +38,6 @@ import type {
   QuizAttemptResultDto,
   QuizAttemptSummaryDto,
   QuizChoiceDto,
-  SrsDashboardMetricsDto,
   SrsItemDto,
   SrsSessionStatus,
 } from "@/types/srs-api";
@@ -58,6 +54,130 @@ const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
   { id: "Expired", label: "Hết hạn" },
   { id: "Canceled", label: "Đã hủy" },
 ];
+
+interface SrsHistoryStatusDropdownProps {
+  value: StatusFilter;
+  onChange: (status: StatusFilter) => void;
+  disabled?: boolean;
+}
+
+function SrsHistoryStatusDropdown({
+  value,
+  onChange,
+  disabled = false,
+}: SrsHistoryStatusDropdownProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
+  const currentOption =
+    STATUS_FILTERS.find((f) => f.id === value) || STATUS_FILTERS[0];
+
+  return (
+    <div className="relative inline-block text-left" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        title="Lọc danh sách theo trạng thái phiên ôn"
+        className="inline-flex items-center gap-1.5 pl-3 pr-2.5 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-[#5B8267]/50 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] disabled:opacity-50 transition-all shadow-2xs cursor-pointer select-none"
+      >
+        <span className="text-slate-400 dark:text-slate-500 font-semibold">
+          Trạng thái:
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+          {value === "Completed" && (
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+          )}
+          {value === "Expired" && (
+            <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+          )}
+          {value === "Canceled" && (
+            <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+          )}
+          {value === "ALL" && (
+            <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
+          )}
+          <span>{currentOption.label}</span>
+        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+            isOpen ? "rotate-180 text-[#5B8267]" : ""
+          }`}
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          role="listbox"
+          aria-label="Lọc theo trạng thái"
+          className="absolute right-0 top-full mt-1.5 z-40 w-44 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl p-1.5 space-y-0.5 backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+        >
+          {STATUS_FILTERS.map((f) => {
+            const isSelected = value === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onChange(f.id);
+                  setIsOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                  isSelected
+                    ? "bg-[#5B8267]/10 text-[#476852] dark:text-emerald-300 font-extrabold"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  {f.id === "Completed" && (
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  )}
+                  {f.id === "Expired" && (
+                    <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                  )}
+                  {f.id === "Canceled" && (
+                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                  )}
+                  {f.id === "ALL" && (
+                    <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
+                  )}
+                  <span>{f.label}</span>
+                </span>
+                {isSelected && (
+                  <Check className="w-3.5 h-3.5 text-[#5B8267] shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function parseTabParam(
   tabParam: string | null,
@@ -689,8 +809,6 @@ function SrsHistoryPageContent() {
   const [quizData, setQuizData] = useState<QuizAttemptPaginatedList | null>(null);
   const [flashcardData, setFlashcardData] =
     useState<FlashcardSessionPaginatedList | null>(null);
-  const [metrics, setMetrics] = useState<SrsDashboardMetricsDto | null>(null);
-  const [isMetricsLoading, setIsMetricsLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<HistoryUiError | null>(null);
   const [userSavedItems, setUserSavedItems] = useState<SrsItemDto[]>([]);
@@ -816,22 +934,6 @@ function SrsHistoryPageContent() {
     fetchHistory();
   }, [fetchHistory]);
 
-  const fetchMetrics = useCallback(async () => {
-    setIsMetricsLoading(true);
-    try {
-      const res = await srsApi.getScheduleMetrics();
-      setMetrics(res);
-    } catch {
-      // Không chặn trang lịch sử nếu API metrics tạm lỗi
-    } finally {
-      setIsMetricsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchMetrics();
-  }, [fetchMetrics]);
-
   const handleTabChange = (tab: HistoryTab) => {
     if (tab === activeTab) return;
     lastHandledDeepLinkRef.current = null;
@@ -944,13 +1046,9 @@ function SrsHistoryPageContent() {
       setFlashcardSummaryFallback(null);
       setQuizEvalTimedOut(false);
 
-      const shouldSkipResultEndpoint =
-        summaryItem?.status === "Canceled" ||
-        summaryItem?.status === "InProgress";
-
       try {
-        if (!shouldSkipResultEndpoint) {
-          try {
+        if (summaryItem) {
+          if (summaryItem.status === "Completed") {
             const res = await srsApi.getAttemptResult(attemptId);
             if (detailRequestSeqRef.current !== reqId) return;
             setQuizDetail(res);
@@ -964,47 +1062,37 @@ function SrsHistoryPageContent() {
                 setQuizSessionDetail(fullSession);
               }
             }
-            return;
-          } catch (resultErr) {
-            if (detailRequestSeqRef.current !== reqId) return;
-            // Nếu chưa nộp/không có result (Canceled/InProgress hoặc Expired chưa nộp), fallback sang GET /api/srs/attempts/{attemptId}
-            try {
-              const sessionRes = await srsApi.getAttemptById(attemptId);
-              if (detailRequestSeqRef.current !== reqId) return;
-              setQuizSessionDetail(sessionRes);
-              return;
-            } catch (sessionErr) {
-              const classified = classifyHistoryError(
-                sessionErr,
-                "Không thể tải chi tiết kết quả Quiz."
-              );
-              const fallbackClassified = classifyHistoryError(
-                resultErr,
-                "Không thể tải chi tiết kết quả Quiz."
-              );
-              const preferredError =
-                classified.kind !== "generic" ? classified : fallbackClassified;
-              if (!summaryItem || preferredError.kind === "unauthorized") {
-                setDetailError(preferredError);
-              }
-              return;
-            }
-          }
-        } else {
-          try {
+          } else {
+            // Expired / Canceled / InProgress: tuyệt đối không gọi GET /result để tránh lỗi 400 QUIZ_ATTEMPT_NOT_COMPLETED
             const sessionRes = await srsApi.getAttemptById(attemptId);
             if (detailRequestSeqRef.current !== reqId) return;
             setQuizSessionDetail(sessionRes);
-          } catch (err) {
-            if (detailRequestSeqRef.current !== reqId) return;
-            const classified = classifyHistoryError(
-              err,
-              "Không thể tải chi tiết lượt Quiz."
-            );
-            if (!summaryItem || classified.kind === "unauthorized") {
-              setDetailError(classified);
-            }
           }
+          return;
+        }
+
+        // Deep link (?attemptId=...): kiểm tra status bằng GET /api/srs/attempts/{id} trước, chỉ gọi /result khi Completed
+        const sessionRes = await srsApi.getAttemptById(attemptId);
+        if (detailRequestSeqRef.current !== reqId) return;
+
+        if (sessionRes.status === "Completed") {
+          const resultRes = await srsApi.getAttemptResult(attemptId);
+          if (detailRequestSeqRef.current !== reqId) return;
+          setQuizDetail(resultRes);
+          if ((resultRes.answers?.length ?? 0) < (resultRes.totalItems ?? 0)) {
+            setQuizSessionDetail(sessionRes);
+          }
+        } else {
+          setQuizSessionDetail(sessionRes);
+        }
+      } catch (err) {
+        if (detailRequestSeqRef.current !== reqId) return;
+        const classified = classifyHistoryError(
+          err,
+          "Không thể tải chi tiết kết quả Quiz."
+        );
+        if (!summaryItem || classified.kind === "unauthorized") {
+          setDetailError(classified);
         }
       } finally {
         if (detailRequestSeqRef.current === reqId) {
@@ -1236,10 +1324,8 @@ function SrsHistoryPageContent() {
 
   return (
     <div className="space-y-5 pb-10 pt-1 w-full">
-      {/* Khu vực trên cùng đồng bộ layout trang /srs: Trái (Tiêu đề + Bộ lọc) | Phải (Khối gộp 4 chỉ số ở góc) */}
-      <div className="flex flex-col lg:flex-row items-stretch justify-between gap-4">
-        {/* Cột Trái: Header + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị */}
-        <div className="flex-1 min-w-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4">
+      {/* Header + Điều khiển Tab + Bộ lọc Trạng thái + Hiển thị + Làm mới */}
+      <div className="w-full rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4">
           {/* Header gọn */}
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
             <div className="space-y-1 min-w-0">
@@ -1263,15 +1349,15 @@ function SrsHistoryPageContent() {
               </div>
             </div>
 
-            {/* Thanh điều khiển Tab + Bộ lọc + Hiển thị */}
-            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+            {/* Thanh điều khiển Tab + Dropdown lọc trạng thái + Hiển thị + Làm mới */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                 {/* Tabs */}
                 <div className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 self-start">
                   <button
                     type="button"
                     onClick={() => handleTabChange("quiz")}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       activeTab === "quiz"
                         ? "bg-[#5B8267] text-white shadow-xs"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -1283,7 +1369,7 @@ function SrsHistoryPageContent() {
                   <button
                     type="button"
                     onClick={() => handleTabChange("flashcard")}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       activeTab === "flashcard"
                         ? "bg-[#5B8267] text-white shadow-xs"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -1295,8 +1381,15 @@ function SrsHistoryPageContent() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  {/* Dropdown component box lọc trạng thái (tiết kiệm không gian) */}
+                  <SrsHistoryStatusDropdown
+                    value={statusFilter}
+                    onChange={handleStatusChange}
+                    disabled={isLoading}
+                  />
+
                   {/* Chọn số lượng hiển thị mỗi trang (mặc định 8, có thể xem nhiều hơn) */}
-                  <div className="inline-flex items-center gap-2">
+                  <div className="inline-flex items-center gap-1.5">
                     <label
                       htmlFor="srs-history-page-size"
                       className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap"
@@ -1312,7 +1405,7 @@ function SrsHistoryPageContent() {
                           handlePageSizeChange(Number(e.target.value))
                         }
                         disabled={isLoading}
-                        className="appearance-none cursor-pointer pl-3 pr-7 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] disabled:opacity-50 transition-colors"
+                        className="appearance-none cursor-pointer pl-3 pr-7 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] disabled:opacity-50 transition-colors shadow-2xs"
                       >
                         {PAGE_SIZE_OPTIONS.map((size) => (
                           <option key={size} value={size}>
@@ -1328,10 +1421,9 @@ function SrsHistoryPageContent() {
                     type="button"
                     onClick={() => {
                       void fetchHistory();
-                      void fetchMetrics();
                     }}
                     disabled={isLoading}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
                   >
                     <RotateCcw
                       className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`}
@@ -1340,252 +1432,8 @@ function SrsHistoryPageContent() {
                   </button>
                 </div>
               </div>
-
-              {/* Status Filter Pills */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {STATUS_FILTERS.map((f) => {
-                  const active = statusFilter === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => handleStatusChange(f.id)}
-                      className={`px-3 py-1 rounded-full text-xs font-bold border transition-all ${
-                        active
-                          ? "bg-[#5B8267]/12 text-[#476852] border-[#5B8267]/40 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
-                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700 dark:hover:text-slate-200"
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </div>
-
-          {/* Cột Phải (Góc trên): Khối Gộp 4 Chỉ Số Thống Kê 30 ngày giống trang /srs */}
-          {isMetricsLoading && !metrics ? (
-            <div className="w-full lg:w-[400px] xl:w-[440px] shrink-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2.5">
-              <div className="flex items-center justify-between px-1">
-                <div className="h-4 w-36 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
-                <div className="h-4 w-16 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {[1, 2, 3, 4].map((idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 animate-pulse space-y-2"
-                  >
-                    <div className="h-3 w-20 rounded bg-slate-200 dark:bg-slate-700" />
-                    <div className="h-6 w-14 rounded bg-slate-200 dark:bg-slate-700" />
-                    <div className="h-2.5 w-24 rounded bg-slate-100 dark:bg-slate-800" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : metrics ? (
-            <div className="w-full lg:w-[400px] xl:w-[440px] shrink-0 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2.5 overflow-hidden">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 rounded-lg bg-[#5B8267]/15 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
-                    <BarChart3 className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="text-xs sm:text-sm font-black text-slate-800 dark:text-slate-100 truncate">
-                    Tổng quan chỉ số (30d)
-                  </span>
-                </div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 shrink-0">
-                  Tổng: {metrics.totalActiveWords} từ
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* Ô 1: Cần ôn hôm nay & Quá hạn */}
-                {(() => {
-                  const totalDue =
-                    metrics.totalDueCount ??
-                    metrics.dueTodayCount + metrics.overdueCount;
-                  const hasOverdue = metrics.overdueCount > 0;
-                  return (
-                    <div
-                      className={`rounded-2xl border p-3 flex flex-col justify-between gap-1.5 ${
-                        hasOverdue
-                          ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60"
-                          : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span
-                          className={`text-[11px] font-bold uppercase tracking-wide truncate ${
-                            hasOverdue
-                              ? "text-rose-800 dark:text-rose-300"
-                              : "text-amber-800 dark:text-amber-300"
-                          }`}
-                        >
-                          Lịch đến hạn
-                        </span>
-                        <CalendarClock
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            hasOverdue
-                              ? "text-rose-600 dark:text-rose-400"
-                              : "text-amber-600 dark:text-amber-400"
-                          }`}
-                        />
-                      </div>
-
-                      <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span
-                          className={`text-2xl font-black font-mono leading-none ${
-                            hasOverdue
-                              ? "text-rose-900 dark:text-rose-200"
-                              : "text-amber-900 dark:text-amber-200"
-                          }`}
-                        >
-                          {metrics.dueTodayCount}
-                        </span>
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          hôm nay
-                        </span>
-                        {hasOverdue && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500 text-white">
-                            +{metrics.overdueCount} trễ
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                        Tổng cần ôn: {totalDue} từ
-                      </p>
-                    </div>
-                  );
-                })()}
-
-                {/* Ô 2: Ghi nhớ thực tế 30 ngày */}
-                <div className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
-                      Ghi nhớ (30d)
-                    </span>
-                    <TrendingUp className="w-3.5 h-3.5 text-[#5B8267] dark:text-emerald-400 shrink-0" />
-                  </div>
-
-                  <div>
-                    <div className="flex items-baseline gap-1.5 flex-wrap">
-                      <span className="text-2xl font-black font-mono leading-none text-slate-900 dark:text-white">
-                        {Math.round(metrics.trueRetentionRate)}%
-                      </span>
-                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                        {metrics.trueRetentionRate >= 80
-                          ? "Tốt"
-                          : metrics.trueRetentionRate >= 50
-                          ? "Khá"
-                          : "Cần ôn"}
-                      </span>
-                    </div>
-                    <div className="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mt-1.5">
-                      <div
-                        className="h-full bg-[#5B8267] rounded-full transition-all duration-500"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Math.max(0, metrics.trueRetentionRate)
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    Đạt {metrics.successfulReviewsLast30Days}/
-                    {metrics.totalReviewsLast30Days} lượt ôn
-                  </p>
-                </div>
-
-                {/* Ô 3: Từ hay quên (Leech) */}
-                <div
-                  className={`rounded-2xl border p-3 flex flex-col justify-between gap-1.5 ${
-                    metrics.leechCount > 0
-                      ? "bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60"
-                      : "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={`text-[11px] font-bold uppercase tracking-wide truncate ${
-                        metrics.leechCount > 0
-                          ? "text-rose-700 dark:text-rose-300"
-                          : "text-slate-600 dark:text-slate-300"
-                      }`}
-                    >
-                      Từ hay quên
-                    </span>
-                    <AlertTriangle
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        metrics.leechCount > 0
-                          ? "text-rose-600 dark:text-rose-400"
-                          : "text-slate-400"
-                      }`}
-                    />
-                  </div>
-
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span
-                      className={`text-2xl font-black font-mono leading-none ${
-                        metrics.leechCount > 0
-                          ? "text-rose-900 dark:text-rose-200"
-                          : "text-slate-900 dark:text-white"
-                      }`}
-                    >
-                      {metrics.leechCount}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      từ
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        metrics.leechCount > 0
-                          ? "bg-rose-500 text-white"
-                          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                      }`}
-                    >
-                      {metrics.leechCount > 0 ? "Cần chú ý" : "Ổn định"}
-                    </span>
-                  </div>
-
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    {metrics.leechCount > 0
-                      ? "Lặp lỗi nhiều hoặc EF thấp"
-                      : "Không có từ bị kẹt"}
-                  </p>
-                </div>
-
-                {/* Ô 4: Thuần thục */}
-                <div className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 p-3 flex flex-col justify-between gap-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide truncate">
-                      Thuần thục
-                    </span>
-                    <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  </div>
-
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span className="text-2xl font-black font-mono leading-none text-emerald-600 dark:text-emerald-400">
-                      {Math.round(metrics.masteryRate)}%
-                    </span>
-                    <span className="text-[10.5px] text-slate-400 font-mono">
-                      ({metrics.masteredWordsCount}/{metrics.totalActiveWords})
-                    </span>
-                  </div>
-
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                    Chu kỳ ≥ 21 ngày
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
 
         {/* Nội dung danh sách dạng lưới Bento 4 cột nhỏ gọn giống thẻ từ vựng ở /srs */}
         {isLoading ? (
@@ -2268,7 +2116,7 @@ function SrsHistoryPageContent() {
                               )}
                               {ans.feedback && (
                                 <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 rounded-xl px-3 py-2">
-                                  <span className="font-bold">Nhận xét AI:</span>{" "}
+                                  <span className="font-bold">Phản hồi thích ứng:</span>{" "}
                                   {ans.feedback}
                                 </p>
                               )}

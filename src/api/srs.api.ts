@@ -394,6 +394,7 @@ function normalizeBankQuestion(raw: any): BankQuestionDto {
     correctAnswer: raw?.correctAnswer ?? null,
     explanation: raw?.explanation ?? null,
     difficulty: raw?.difficulty != null ? String(raw.difficulty) : null,
+    status: raw?.status || (raw?.isActive === false ? "Draft" : "Published"),
     isActive: typeof raw?.isActive === "boolean" ? raw.isActive : true,
     createdAt: raw?.createdAt ?? "",
     updatedAt: raw?.updatedAt ?? raw?.createdAt ?? "",
@@ -1077,6 +1078,7 @@ export const srsApi = {
     if (params?.difficulty !== undefined && params.difficulty !== "") {
       query.difficulty = String(params.difficulty);
     }
+    if (params?.status) query.status = params.status;
     if (params?.isActive !== undefined) query.isActive = params.isActive;
     if (params?.page !== undefined) query.page = params.page;
     if (params?.pageSize !== undefined) query.pageSize = params.pageSize;
@@ -1100,14 +1102,13 @@ export const srsApi = {
   createQuestion: async (
     payload: CreateBankQuestionPayload
   ): Promise<string> => {
-    const body: CreateBankQuestionPayload = {
+    const body: Record<string, any> = {
       knowledgeMeaningId: payload.knowledgeMeaningId,
       questionTypeId: payload.questionTypeId,
       question: payload.question ?? null,
       answers: payload.answers ?? null,
       correctAnswer: payload.correctAnswer ?? null,
       ...(payload.explanation !== undefined ? { explanation: payload.explanation } : {}),
-      ...(payload.difficulty !== undefined ? { difficulty: payload.difficulty } : {}),
       ...(payload.isActive !== undefined ? { isActive: payload.isActive } : {}),
       ...(payload.mediaType !== undefined ? { mediaType: payload.mediaType } : {}),
       ...(payload.mediaUrl !== undefined ? { mediaUrl: payload.mediaUrl } : {}),
@@ -1137,7 +1138,7 @@ export const srsApi = {
     id: string,
     payload: UpdateBankQuestionPayload
   ): Promise<void> => {
-    const body: UpdateBankQuestionPayload = {
+    const body: Record<string, any> = {
       ...(payload.question !== undefined ? { question: payload.question } : {}),
       ...(payload.answers !== undefined ? { answers: payload.answers } : {}),
       ...(payload.correctAnswer !== undefined
@@ -1145,9 +1146,6 @@ export const srsApi = {
         : {}),
       ...(payload.explanation !== undefined
         ? { explanation: payload.explanation }
-        : {}),
-      ...(payload.difficulty !== undefined
-        ? { difficulty: payload.difficulty }
         : {}),
       ...(payload.mediaType !== undefined ? { mediaType: payload.mediaType } : {}),
       ...(payload.mediaUrl !== undefined ? { mediaUrl: payload.mediaUrl } : {}),
@@ -1165,5 +1163,14 @@ export const srsApi = {
    */
   deleteQuestion: async (id: string): Promise<void> => {
     await axiosClient.delete(`/api/srs/questions/${id}`);
+  },
+
+  /**
+   * 4.6 (SRS 2.0) Duyệt câu hỏi nháp từ LLM sinh ra (Curator)
+   * Endpoint: PATCH /api/srs/questions/{id}/approve -> 200 OK / 204 No Content
+   * Chuyển trạng thái: Draft -> Published
+   */
+  approveQuestion: async (id: string): Promise<void> => {
+    await axiosClient.patch(`/api/srs/questions/${id}/approve`);
   },
 };

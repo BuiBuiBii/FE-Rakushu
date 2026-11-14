@@ -126,27 +126,6 @@ export function QuizHeader({
             <span className="sm:hidden">Hủy</span>
           </button>
         )}
-
-        <Link
-          href="/srs/quiz/demo"
-          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 shadow-2xs transition-all cursor-pointer"
-          title="Xem trực tiếp giao diện kết quả tổng kết Quiz với 18 câu hỏi mẫu"
-        >
-          <span>🧪 Test kết quả</span>
-        </Link>
-
-        <Link
-          href="/srs/flashcards"
-          onClick={(e) => {
-            if (onRequestCancel) {
-              e.preventDefault();
-              onRequestCancel();
-            }
-          }}
-          className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-[#5B8267] dark:text-emerald-300 bg-[#5B8267]/12 hover:bg-[#5B8267]/20 border border-[#5B8267]/25 shadow-2xs hover:scale-[1.01] active:scale-[0.98] transition-all cursor-pointer"
-        >
-          <span>Chuyển sang Flashcard →</span>
-        </Link>
       </div>
     </div>
   );

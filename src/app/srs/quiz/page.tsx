@@ -64,17 +64,34 @@ function formatTimeSpan(timeSpan?: string | number | null): string {
 /**
  * Chuyển đổi dữ liệu DTO từ Backend sang cấu trúc hiển thị SrsQuizQuestion của giao diện
  */
-async function loadUserItemsMapForQuiz(): Promise<Map<string, SrsItemDto> | undefined> {
+async function loadUserItemsMapForQuiz(
+  savedItemIds?: string[]
+): Promise<Map<string, SrsItemDto> | undefined> {
   try {
     const userItems = await srsApi.getSavedItems({ isActive: true, pageSize: 50 });
+    const map = new Map<string, SrsItemDto>();
     if (Array.isArray(userItems)) {
-      const map = new Map<string, SrsItemDto>();
       userItems.forEach((it) => {
         if (it.id) map.set(it.id, it);
         if (it.expression) map.set(it.expression, it);
       });
-      return map;
     }
+
+    // Nếu có danh sách savedItemIds cụ thể từ bài thi, tải thêm chi tiết videoContexts từ getSavedItemById
+    if (Array.isArray(savedItemIds) && savedItemIds.length > 0) {
+      const uniqueIds = Array.from(new Set(savedItemIds.filter(Boolean)));
+      const details = await Promise.all(
+        uniqueIds.slice(0, 15).map((id) => srsApi.getSavedItemById(id).catch(() => null))
+      );
+      details.forEach((det) => {
+        if (det?.id) {
+          map.set(det.id, det);
+          if (det.expression) map.set(det.expression, det);
+        }
+      });
+    }
+
+    return map.size > 0 ? map : undefined;
   } catch (loadItemsErr) {
     console.warn("Không thể tải srsApi.getSavedItems() cho Quiz:", loadItemsErr);
   }
@@ -125,17 +142,34 @@ function mapQuizAttemptDtoToQuestions(
       matchedItem?.meaning ||
       (reading ? `Cách đọc: ${reading}` : "");
 
-    const videoTitle = "Ngữ cảnh trắc nghiệm SRS";
+    const videoTitle =
+      (meta as any)?.videoTitle ||
+      matchedItem?.videoContexts?.[0]?.videoTitle ||
+      "Video ngữ cảnh";
     const timestamp =
       typeof meta?.startTime === "number"
         ? formatSecondsMmSs(meta.startTime)
+        : matchedItem?.videoContexts?.[0]?.startTime
+        ? String(matchedItem.videoContexts[0].startTime).slice(0, 5)
         : "00:00";
 
     const normalizedMediaType = String(q.mediaType || "NONE").toUpperCase();
     const resolvedMediaUrl = q.mediaUrl || undefined;
     const imageUrl = normalizedMediaType === "IMAGE" ? resolvedMediaUrl : undefined;
     const audioUrl = normalizedMediaType === "AUDIO" ? resolvedMediaUrl : undefined;
-    const videoUrl = normalizedMediaType === "VIDEO" ? resolvedMediaUrl : undefined;
+    const videoUrl =
+      normalizedMediaType === "VIDEO"
+        ? resolvedMediaUrl
+        : matchedItem?.videoContexts?.[0]?.videoUrl || undefined;
+
+    const resolvedVideoThumbnail =
+      (q as any)?.thumbnailUrl ||
+      (q as any)?.videoThumbnail ||
+      (meta as any)?.thumbnailUrl ||
+      (meta as any)?.videoThumbnail ||
+      matchedItem?.videoContexts?.[0]?.thumbnailUrl ||
+      imageUrl ||
+      undefined;
 
     return {
       id: q.itemId || `q-${idx}`,
@@ -146,11 +180,12 @@ function mapQuizAttemptDtoToQuestions(
       reading,
       originType: "saved_phrase",
       originContext: {
-        videoId: "immersion-video",
+        videoId: matchedItem?.videoContexts?.[0]?.videoId || "immersion-video",
         videoTitle,
         timestamp,
         savedText: exampleJp || promptText,
-        videoThumbnail: imageUrl,
+        videoThumbnail: resolvedVideoThumbnail,
+        videoSrc: videoUrl,
       },
       options: (q.choices || []).map((c) => ({
         id: c.id,
@@ -181,7 +216,7 @@ function mapQuizAttemptDtoToQuestions(
         exampleSentenceVi: exampleVi,
         videoTitle,
         timestamp,
-        videoThumbnail: imageUrl,
+        videoThumbnail: resolvedVideoThumbnail,
       },
       sm2State: {
         repetitions: 1,
@@ -505,18 +540,21 @@ function parseQuizApiError(err: any): ParsedQuizError {
     };
   }
 
-  // 5. Lỗi điều kiện thẻ (400 - Thẻ chưa đủ điều kiện / chưa đến hạn)
+  // 5. Lỗi điều kiện thẻ (400 - Thẻ chưa đủ điều kiện / validation)
   if (
     status === 400 &&
-    (fullRaw.includes("eligible") || fullRaw.includes("between 2 and 50"))
+    (fullRaw.includes("eligible") ||
+      fullRaw.includes("between 2 and 50") ||
+      fullRaw.includes("at least one item") ||
+      fullRaw.includes("validation"))
   ) {
     return {
-      title: "Số lượng từ vựng chưa phù hợp",
+      title: "Chưa chọn từ vựng để làm Quiz",
       message:
-        "Bài thi trắc nghiệm Quiz cần từ 2 đến 50 từ vựng hợp lệ để tạo câu hỏi và các phương án A, B, C, D.",
+        "Bài thi trắc nghiệm Quiz cần tối thiểu 2 từ vựng hợp lệ trong Sổ tay SRS để hệ thống tạo câu hỏi và 4 phương án A, B, C, D.",
       suggestion:
-        "Hãy quay lại Sổ tay SRS và tick chọn tối thiểu 2 từ vựng nhé!",
-      technicalDetail: `HTTP 400: ${backendDetail || "Invalid card selection"}`,
+        "Hãy quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên trước khi bắt đầu bài thi nhé!",
+      technicalDetail: `HTTP 400: ${backendDetail || "At least one item must be selected"}`,
       type: "eligibility",
       canRetry: false,
     };
@@ -563,16 +601,8 @@ function SrsQuizContent() {
   const feedbackParam =
     (searchParams.get("feedback") as "instant" | "end") ||
     (activeMode === "exam" ? "end" : "instant");
-  const demoParam = searchParams.get("demo");
   const pendingQuizConfigRef = useRef<PendingQuizLaunch | null>(null);
   const activeAttemptIdRef = useRef<string | null>(null);
-
-  // Nếu người dùng vào /srs/quiz?demo=true hoặc ?demo=result, chuyển ngay sang trang Demo kết quả
-  useEffect(() => {
-    if (demoParam === "true" || demoParam === "result") {
-      router.replace("/srs/quiz/demo");
-    }
-  }, [demoParam, router]);
 
   // State quản lý bài thi từ API
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -604,7 +634,7 @@ function SrsQuizContent() {
   const enqueueSaveQuestionDetail = useCallback(
     (attId: string, qId: string, answerText: string, timeSpentMs: number) => {
       const trimmed = answerText.trim();
-      if (!attId || !qId || !trimmed) return;
+      if (!attId || !qId) return;
       const cacheKey = `${attId}:${qId}`;
       if (lastSavedAnswerRef.current[cacheKey] === trimmed) return;
 
@@ -625,10 +655,15 @@ function SrsQuizContent() {
           const existingDetailId = detailIdMapRef.current[qId];
           if (existingDetailId) {
             await srsApi.updateAttemptDetail(attId, existingDetailId, {
-              selectedAnswer: trimmed,
+              selectedAnswer: trimmed || null,
               timeSpentMs: safeMs,
             });
             lastSavedAnswerRef.current[cacheKey] = trimmed;
+            return;
+          }
+
+          if (!trimmed) {
+            lastSavedAnswerRef.current[cacheKey] = "";
             return;
           }
 
@@ -872,7 +907,10 @@ function SrsQuizContent() {
         return false;
       }
 
-      const userItemsMap = await loadUserItemsMapForQuiz();
+      const candidateIds = (res.questions || [])
+        .map((q: any) => q.savedItemId || q.itemId)
+        .filter(Boolean) as string[];
+      const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
       const restoredQuestions = mapQuizAttemptDtoToQuestions(res, userItemsMap);
       const activeId = res.id || idToResume;
 
@@ -940,7 +978,7 @@ function SrsQuizContent() {
 
   // 1. Khởi tạo đề thi Quiz từ Backend qua SRS 2.0 (POST /api/srs/quizzes)
   const initQuizAttempt = useCallback(
-    async (forceNew: boolean = false) => {
+    async (forceNew: boolean = false, overrideCardIds?: string[]) => {
       if (!forceNew && isInitializingRef.current) return;
       isInitializingRef.current = true;
       isSubmittingRef.current = false;
@@ -992,7 +1030,7 @@ function SrsQuizContent() {
           }
         }
 
-        if (!forceNew) {
+        if (!forceNew && (!overrideCardIds || overrideCardIds.length === 0)) {
           // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
           const targetResumeId =
             attemptIdParam ||
@@ -1011,7 +1049,9 @@ function SrsQuizContent() {
         }
 
       let cardIds: string[] = [];
-      if (pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0) {
+      if (overrideCardIds && overrideCardIds.length > 0) {
+        cardIds = overrideCardIds;
+      } else if (pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0) {
         cardIds = pendingLaunch.itemIds;
       } else if (wordsParam && wordsParam.trim()) {
         cardIds = wordsParam
@@ -1046,50 +1086,30 @@ function SrsQuizContent() {
       const preferredQuizMode =
         effectiveQuizMode === "practice" ? "Cramming" : "SrsReview";
 
-      // Trường hợp 1: Không có cardIds cụ thể -> Backend tự động bốc toàn bộ thẻ đến hạn hôm nay (itemIds: null)
+      // Trường hợp 1: Không có cardIds cụ thể -> Tự động nạp các từ đến hạn hoặc từ đang học trong Sổ tay của học viên
       if (cardIds.length === 0) {
+        let candidateItems: SrsItemDto[] = [];
         try {
-          attempt = await srsApi.createQuiz({
-            itemIds: null,
-            mode: preferredQuizMode,
-          });
-        } catch (autoErr: any) {
-          const autoDetail = autoErr?.response?.data?.detail || autoErr?.response?.data?.message || "";
-          const autoCode = autoErr?.response?.data?.errorCode || "";
-          if (
-            autoErr?.response?.status === 404 ||
-            autoCode === "SRS.NO_DUE_ITEMS" ||
-            autoDetail.toLowerCase().includes("no due") ||
-            autoDetail.toLowerCase().includes("không có từ vựng")
-          ) {
-            setQuizLoadError({
-              title: "Hôm nay không có từ nào cần ôn tập",
-              message:
-                "Tuyệt vời! Tất cả các từ vựng trong sổ tay của bạn hiện tại đều chưa đến hạn ôn tập.",
-              suggestion:
-                "Bạn có thể quay lại Sổ tay SRS để chọn các từ muốn luyện tập tự do, hoặc xem thêm video để lưu từ mới nhé!",
-              technicalDetail: "SRS.NO_DUE_ITEMS: Không có thẻ đến hạn hôm nay",
-              type: "eligibility",
-              canRetry: false,
-            });
-            setIsLoadingQuiz(false);
-            return;
+          const dueItems = await srsApi.getSavedItems({ isActive: true, dueOnly: true, pageSize: 50 });
+          candidateItems = dueItems;
+          if (candidateItems.length < 2) {
+            const allActive = await srsApi.getSavedItems({ isActive: true, pageSize: 50 });
+            candidateItems = allActive;
           }
-          throw autoErr;
+        } catch (fetchErr) {
+          console.warn("Không thể tự động nạp từ vựng cho đề Quiz:", fetchErr);
         }
-      } else {
-        // Trường hợp 2: Người dùng tick chọn các từ vựng cụ thể từ Sổ tay
-        const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
-        setQuizCardIds(uniqueCardIds);
 
-        if (uniqueCardIds.length < 2) {
+        const autoValidIds = candidateItems.map((w) => w.id).filter(isGuid).slice(0, 50);
+
+        if (autoValidIds.length < 2) {
           setQuizLoadError({
-            title: "Số lượng từ chưa đủ để làm Quiz",
+            title: "Chưa có đủ từ vựng để làm Quiz",
             message:
-              "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+              "Bài thi trắc nghiệm Quiz cần tối thiểu 2 thẻ từ vựng trong Sổ tay SRS để hệ thống tạo câu hỏi và các phương án lựa chọn (A, B, C, D).",
             suggestion:
-              "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
-            technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+              "Vui lòng quay lại Sổ tay SRS tick chọn từ vựng, hoặc xem thêm video bài học để lưu từ mới trước khi làm bài nhé!",
+            technicalDetail: `Số từ khả dụng: ${autoValidIds.length} (yêu cầu tối thiểu: 2)`,
             type: "eligibility",
             canRetry: false,
           });
@@ -1097,12 +1117,34 @@ function SrsQuizContent() {
           return;
         }
 
-        try {
-          attempt = await srsApi.createQuiz({
-            itemIds: uniqueCardIds,
-            mode: preferredQuizMode,
-          });
-        } catch (firstErr: any) {
+        cardIds = autoValidIds;
+      }
+
+      // Đảm bảo danh sách từ vựng độc nhất và tối đa 50 từ theo quy định của đề thi Backend
+      const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
+      setQuizCardIds(uniqueCardIds);
+
+      if (uniqueCardIds.length < 2) {
+        setQuizLoadError({
+          title: "Số lượng từ chưa đủ để làm Quiz",
+          message:
+            "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+          suggestion:
+            "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
+          technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+          type: "eligibility",
+          canRetry: false,
+        });
+        setIsLoadingQuiz(false);
+        return;
+      }
+
+      try {
+        attempt = await srsApi.createQuiz({
+          itemIds: uniqueCardIds,
+          mode: preferredQuizMode,
+        });
+      } catch (firstErr: any) {
           const firstErrorDetail =
             firstErr?.response?.data?.detail || firstErr?.response?.data?.message || "";
 
@@ -1125,9 +1167,11 @@ function SrsQuizContent() {
             throw firstErr;
           }
         }
-      }
 
-      const userItemsMap = await loadUserItemsMapForQuiz();
+      const candidateIds = (attempt.questions || [])
+        .map((q: any) => q.savedItemId || q.itemId)
+        .filter(Boolean) as string[];
+      const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
 
       const mappedQuestions = mapQuizAttemptDtoToQuestions(attempt, userItemsMap);
 
@@ -1358,7 +1402,16 @@ function SrsQuizContent() {
     if (!currentQuestion || isSubmitting || isExpired) return;
     recordCurrentQuestionElapsed(currentIndex);
     let nextAnswers: Record<number, string>;
-    if (!optionId || optionId.trim() === "") {
+
+    // Nếu bấm lại vào chính đáp án đang chọn -> Bỏ chọn (coi như chưa chọn gì)
+    const isDeselecting = Boolean(
+      optionId &&
+      optionId.trim() !== "" &&
+      (selectedOptionId === optionId || answers[currentIndex] === optionId)
+    );
+    const effectiveOptionId = isDeselecting ? "" : optionId;
+
+    if (!effectiveOptionId || effectiveOptionId.trim() === "") {
       setSelectedOptionId(null);
       setAnswers((prev) => {
         const next = { ...prev };
@@ -1366,9 +1419,20 @@ function SrsQuizContent() {
         nextAnswers = next;
         return next;
       });
+
+      if (attemptId && currentQuestion.id) {
+        const qId = currentQuestion.id;
+        const elapsedForQ = questionElapsedTimesRef.current[currentIndex] || 1000;
+        if (detailDebounceTimersRef.current[qId]) {
+          clearTimeout(detailDebounceTimersRef.current[qId]);
+        }
+        detailDebounceTimersRef.current[qId] = setTimeout(() => {
+          enqueueSaveQuestionDetail(attemptId, qId, "", elapsedForQ);
+        }, 350);
+      }
     } else {
-      setSelectedOptionId(optionId);
-      nextAnswers = { ...answers, [currentIndex]: optionId };
+      setSelectedOptionId(effectiveOptionId);
+      nextAnswers = { ...answers, [currentIndex]: effectiveOptionId };
       setAnswers(nextAnswers);
 
       if (attemptId && currentQuestion.id) {
@@ -1378,7 +1442,7 @@ function SrsQuizContent() {
           clearTimeout(detailDebounceTimersRef.current[qId]);
         }
         detailDebounceTimersRef.current[qId] = setTimeout(() => {
-          enqueueSaveQuestionDetail(attemptId, qId, optionId, elapsedForQ);
+          enqueueSaveQuestionDetail(attemptId, qId, effectiveOptionId, elapsedForQ);
         }, 350);
       }
     }
@@ -1886,8 +1950,19 @@ function SrsQuizContent() {
 
   // 8. Làm lại bài thi qua API chuẩn SRS 2.0 (POST /api/srs/quizzes/{quizId}/retry)
   const handleRestart = async () => {
+    // Thu thập danh sách ID các từ vựng của bài thi hiện tại để nếu retry theo quizId thất bại
+    // thì hệ thống sẽ làm lại đúng các từ này thay vì tự động quét toàn bộ 23 từ đến hạn trong sổ tay!
+    const currentCardIds = Array.from(
+      new Set(
+        [
+          ...quizCardIds,
+          ...questions.map((q) => (q as any).savedItemId || q.itemFlashcard?.id || q.id),
+        ].filter((id): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      )
+    );
+
     if (!attemptId && !quizId) {
-      initQuizAttempt(true);
+      initQuizAttempt(true, currentCardIds);
       return;
     }
 
@@ -1908,8 +1983,11 @@ function SrsQuizContent() {
       let targetQuizId = quizId;
       if (!targetQuizId && attemptId) {
         try {
-          const prevRes = await srsApi.getAttemptResult(attemptId);
-          targetQuizId = prevRes?.quizId || null;
+          const attemptSession = await srsApi.getAttemptById(attemptId).catch(() => null);
+          if (attemptSession?.status === "Completed") {
+            const prevRes = await srsApi.getAttemptResult(attemptId).catch(() => null);
+            targetQuizId = prevRes?.quizId || null;
+          }
         } catch {}
       }
       if (!targetQuizId) {
@@ -1932,7 +2010,10 @@ function SrsQuizContent() {
         sessionStorage.setItem("srs_active_attempt_id", retryAttemptId);
         localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(newAttempt));
       }
-      const userItemsMap = await loadUserItemsMapForQuiz();
+      const candidateIds = (newAttempt.questions || [])
+        .map((q: any) => q.savedItemId || q.itemId)
+        .filter(Boolean) as string[];
+      const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
       const mapped = mapQuizAttemptDtoToQuestions(newAttempt, userItemsMap);
       setQuestions(mapped);
       setCurrentIndex(0);
@@ -1956,8 +2037,8 @@ function SrsQuizContent() {
       questionElapsedTimesRef.current = {};
       questionActiveStartRef.current = Date.now();
     } catch (err: any) {
-      console.error("Lỗi khi retry bài Quiz:", err);
-      initQuizAttempt(true);
+      console.warn("Lỗi khi retry theo quizId, tự động tạo lượt làm lại với đúng bộ từ hiện tại:", err);
+      initQuizAttempt(true, currentCardIds);
     } finally {
       setIsLoadingQuiz(false);
     }
@@ -2391,14 +2472,6 @@ function SrsQuizContent() {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Về Sổ tay SRS</span>
               </Link>
-
-              <Link
-                href="/srs/quiz/demo"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700 font-bold text-xs transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Xem trước kết quả Quiz (Demo)</span>
-              </Link>
             </>
           ) : isEligibility ? (
             <>
@@ -2415,14 +2488,6 @@ function SrsQuizContent() {
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Về Sổ tay SRS</span>
-              </Link>
-
-              <Link
-                href="/srs/quiz/demo"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700 font-bold text-xs transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Xem trước kết quả Quiz (Demo)</span>
               </Link>
             </>
           ) : (
@@ -2444,14 +2509,6 @@ function SrsQuizContent() {
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Về Sổ tay SRS</span>
-              </Link>
-
-              <Link
-                href="/srs/quiz/demo"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700 font-bold text-xs transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Xem trước kết quả Quiz (Demo)</span>
               </Link>
             </>
           )}
