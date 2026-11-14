@@ -38,7 +38,7 @@ export interface GetMyShadowingSessionInvitationsParams {
 }
 
 export interface CreateInvitationsRequestDto {
-  learnerIds?: string[] | null;
+  emails?: string[] | null;
 }
 
 export interface UpdateInvitationRequestDto {

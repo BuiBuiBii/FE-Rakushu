@@ -12,6 +12,11 @@ import {
   CheckCircle2,
   Info,
   Activity,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  Award,
 } from "lucide-react";
 
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
@@ -19,6 +24,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import {
   ShadowingSessionMemberDto,
+  SessionRoleDto,
   SessionProgressLineDto,
 } from "@/types/shadowing-session";
 import {
@@ -132,6 +138,31 @@ function getAssessmentTypeLabel(type?: string | null): string {
   if (type === "Automated") return "Đánh giá AI tự động";
   if (type === "CuratorReevaluation") return "Giảng viên đánh giá lại";
   return type || "Đánh giá";
+}
+
+function getDetailTotalScore(ad?: AssessmentDetailDto | null): number | null {
+  if (!ad) return null;
+  const azure = safeJsonParse<AzureAssessmentJson>(ad.accuracyAssessmentResponse);
+  const pitchJson = safeJsonParse<PitchAssessmentJson>(ad.pitchSimilarityAssessmentResponse);
+  const nbest = azure?.NBest?.[0];
+
+  const acc = isNum(ad.accuracyScore)
+    ? ad.accuracyScore
+    : isNum(nbest?.PronScore)
+      ? nbest.PronScore
+      : isNum(nbest?.AccuracyScore)
+        ? nbest.AccuracyScore
+        : null;
+  const pitch = isNum(ad.pitchSimilarityScore)
+    ? ad.pitchSimilarityScore
+    : isNum(pitchJson?.score)
+      ? pitchJson.score
+      : null;
+
+  if (acc != null && pitch != null) return round1((acc + pitch) / 2);
+  if (acc != null) return round1(acc);
+  if (pitch != null) return round1(pitch);
+  return null;
 }
 
 function getAttemptStatusBadge(status?: string | null): { label: string; className: string } {
@@ -987,6 +1018,7 @@ export interface RoomAssessmentsProps {
   sessionId: string;
   isVisible: boolean;
   members: ShadowingSessionMemberDto[];
+  roles?: SessionRoleDto[];
   roleLines: ShadowingRoleLineDto[];
   progressMap: Map<string, SessionProgressLineDto>;
   myMember?: ShadowingSessionMemberDto;
@@ -1001,6 +1033,7 @@ export function RoomAssessments({
   sessionId,
   isVisible,
   members,
+  roles = [],
   roleLines,
   progressMap,
   myMember,
@@ -1015,6 +1048,8 @@ export function RoomAssessments({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const [onlyOwnRoleLines, setOnlyOwnRoleLines] = useState<boolean>(true);
+  const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
 
   const loadedKeyRef = useRef<string | null>(null);
 
@@ -1095,41 +1130,90 @@ export function RoomAssessments({
   }, [selectedMemberId, memberAttemptMap, isMine, myAttempt?.id]);
 
   const fetchAssessments = useCallback(
-    async (targetMemberId: string, targetAttemptId: string, mine: boolean) => {
+    async (
+      targetMemberId: string,
+      targetUserId: string | null | undefined,
+      targetAttemptId: string,
+      mine: boolean
+    ) => {
       if (!sessionId || !targetAttemptId) return;
       try {
         setLoading(true);
         setError(null);
 
-        let page = 1;
-        let combined: AttemptWithAssessmentsDto | null = null;
+        const candidateMemberIds: (string | undefined)[] = mine
+          ? [undefined]
+          : Array.from(
+              new Set(
+                [targetMemberId, targetUserId].filter(
+                  (id): id is string => Boolean(id)
+                )
+              )
+            );
+
+        let effectiveMemberId: string | undefined = candidateMemberIds[0];
+        let firstPageRes: AttemptWithAssessmentsDto | null = null;
+        let lastErr: unknown = null;
+
+        for (let i = 0; i < candidateMemberIds.length; i++) {
+          const candidateId = candidateMemberIds[i];
+          try {
+            firstPageRes = await shadowingAttemptApi.getShadowingAttemptAssessments(
+              sessionId,
+              targetAttemptId,
+              {
+                pageNumber: 1,
+                pageSize: 100,
+                ...(candidateId ? { memberId: candidateId } : {}),
+              }
+            );
+            effectiveMemberId = candidateId;
+            lastErr = null;
+            break;
+          } catch (err: unknown) {
+            lastErr = err;
+            const status = (err as { response?: { status?: number } })?.response?.status;
+            const canRetry =
+              !mine &&
+              i < candidateMemberIds.length - 1 &&
+              (status === 400 || status === 403 || status === 404);
+            if (!canRetry) {
+              throw err;
+            }
+          }
+        }
+
+        if (!firstPageRes) {
+          throw lastErr || new Error("Không thể tải kết quả đánh giá phát âm lúc này.");
+        }
+
+        let combined: AttemptWithAssessmentsDto = firstPageRes;
         let allItems: NonNullable<
           NonNullable<AttemptWithAssessmentsDto["details"]>["items"]
-        > = [];
+        > = [...(firstPageRes.details?.items || [])];
 
-        while (page <= 30) {
+        let page = 2;
+        let hasNext = Boolean(firstPageRes.details?.hasNextPage);
+        while (hasNext && page <= 30) {
           const res = await shadowingAttemptApi.getShadowingAttemptAssessments(
             sessionId,
             targetAttemptId,
             {
               pageNumber: page,
               pageSize: 100,
-              ...(mine ? {} : { memberId: targetMemberId }),
+              ...(effectiveMemberId ? { memberId: effectiveMemberId } : {}),
             }
           );
 
-          if (!combined) {
-            combined = res;
-          }
           if (res.details?.items?.length) {
             allItems = [...allItems, ...res.details.items];
           }
 
-          if (!res.details?.hasNextPage) break;
+          hasNext = Boolean(res.details?.hasNextPage);
           page++;
         }
 
-        if (combined && combined.details) {
+        if (combined.details) {
           combined = {
             ...combined,
             details: {
@@ -1158,10 +1242,16 @@ export function RoomAssessments({
     const targetKey = `${selectedMemberId}:${resolvedAttemptId}:${isMine ? myAttempt?.status || "" : ""}`;
     if (loadedKeyRef.current === targetKey) return;
     loadedKeyRef.current = targetKey;
-    fetchAssessments(selectedMemberId, resolvedAttemptId, isMine);
+    fetchAssessments(
+      selectedMemberId,
+      activeMember?.user?.id,
+      resolvedAttemptId,
+      isMine
+    );
   }, [
     isVisible,
     selectedMemberId,
+    activeMember?.user?.id,
     resolvedAttemptId,
     isMine,
     myAttempt?.status,
@@ -1177,6 +1267,41 @@ export function RoomAssessments({
     return items.sort((a, b) => orderIndex(a.roleLineId) - orderIndex(b.roleLineId));
   }, [assessmentData?.details?.items, roleLines]);
 
+  const activeRoleId =
+    activeMember?.shadowingRoleId ||
+    activeMember?.role?.id ||
+    assessmentData?.attempt?.roleId ||
+    null;
+
+  const activeRoleName =
+    activeMember?.role?.speakerName ||
+    roles.find((r) => isSameId(r.id, activeRoleId))?.speakerName ||
+    null;
+
+  const roleFilteredDetails = useMemo(() => {
+    if (!activeRoleId) return sortedDetails;
+    return sortedDetails.filter((item) => {
+      const line = roleLines.find((l) => isSameId(l.id, item.roleLineId));
+      return !line?.shadowingRoleId || isSameId(line.shadowingRoleId, activeRoleId);
+    });
+  }, [sortedDetails, roleLines, activeRoleId]);
+
+  const canToggleAllLines =
+    Boolean(activeRoleId) &&
+    roleFilteredDetails.length > 0 &&
+    roleFilteredDetails.length < sortedDetails.length;
+
+  const displayedDetails =
+    onlyOwnRoleLines && activeRoleId && roleFilteredDetails.length > 0
+      ? roleFilteredDetails
+      : sortedDetails;
+
+  const activeDetailIndex = selectedDetailId
+    ? displayedDetails.findIndex((d) => isSameId(d.id, selectedDetailId))
+    : -1;
+  const activeDetailItem =
+    activeDetailIndex >= 0 ? displayedDetails[activeDetailIndex] : null;
+
   if (!isVisible) return null;
 
   const attemptStatus =
@@ -1187,6 +1312,18 @@ export function RoomAssessments({
 
   const missingLines = assessmentData?.missingLines || [];
   const activeMemberName = activeMember?.user?.fullName || "Thành viên";
+
+  const getMatchingDetails = (attemptDetailId: string): AssessmentDetailDto[] => {
+    const list: AssessmentDetailDto[] = [];
+    assessments.forEach((asm) => {
+      (asm.details || []).forEach((ad) => {
+        if (isSameId(ad.attemptDetailId, attemptDetailId)) {
+          list.push(ad);
+        }
+      });
+    });
+    return list;
+  };
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
@@ -1201,9 +1338,9 @@ export function RoomAssessments({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Đánh giá phát âm AI &amp; Biểu đồ Pitch
+                Đánh giá phát âm
               </h2>
-              {resolvedAttemptId && (
+              {resolvedAttemptId && attemptStatus && (
                 <span
                   className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadge.className}`}
                 >
@@ -1225,6 +1362,8 @@ export function RoomAssessments({
                 loadedKeyRef.current = null;
                 setAssessmentData(null);
                 setError(null);
+                setSelectedDetailId(null);
+                setOnlyOwnRoleLines(true);
                 setSelectedMemberId(e.target.value);
               }}
               aria-label="Chọn thành viên để xem đánh giá"
@@ -1247,11 +1386,16 @@ export function RoomAssessments({
           <button
             type="button"
             disabled={loading || !resolvedAttemptId}
-            onClick={() =>
-              selectedMemberId &&
-              resolvedAttemptId &&
-              fetchAssessments(selectedMemberId, resolvedAttemptId, isMine)
-            }
+            onClick={() => {
+              if (!selectedMemberId || !resolvedAttemptId) return;
+              setSelectedDetailId(null);
+              fetchAssessments(
+                selectedMemberId,
+                activeMember?.user?.id,
+                resolvedAttemptId,
+                isMine
+              );
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -1300,24 +1444,30 @@ export function RoomAssessments({
               {assessments.map((asm) => (
                 <div
                   key={asm.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3.5 space-y-2"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-white dark:from-slate-800/50 dark:to-slate-900/60 p-3.5 sm:p-4 space-y-2.5"
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      {isNum(asm.overallScore) && (
+                        <div
+                          style={getScoreBadgeStyle(asm.overallScore)}
+                          className="inline-flex items-center gap-2 px-3 py-1 rounded-xl border text-slate-900 dark:text-slate-100"
+                        >
+                          <Award className="w-4 h-4 shrink-0" />
+                          <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                            Điểm Overall
+                          </span>
+                          <span className="text-base font-extrabold leading-none">
+                            {round1(asm.overallScore)}
+                          </span>
+                          <span className="text-[11px] font-medium opacity-75">/ 100</span>
+                        </div>
+                      )}
+
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885]">
                         <CheckCircle2 className="w-3 h-3" />
                         <span>{getAssessmentTypeLabel(asm.type)}</span>
                       </span>
-
-                      {isNum(asm.overallScore) && (
-                        <span
-                          style={getScoreBadgeStyle(asm.overallScore)}
-                          className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-sm font-bold text-slate-900 dark:text-slate-100"
-                        >
-                          <span>{round1(asm.overallScore)}</span>
-                          <span className="text-[11px] font-medium opacity-75">/ 100 điểm tổng</span>
-                        </span>
-                      )}
                     </div>
 
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1335,35 +1485,76 @@ export function RoomAssessments({
             </div>
           )}
 
-          {/* Per-Line Detailed Evaluations */}
-          {sortedDetails.length > 0 && (
-            <div className="space-y-3">
-              {sortedDetails.map((detailItem) => {
-                const line = roleLines.find((l) => isSameId(l.id, detailItem.roleLineId));
+          {/* Step-by-Step Line Summary List OR Selected AssessmentDetail */}
+          {displayedDetails.length > 0 && (
+            activeDetailItem ? (
+              (() => {
+                const line = roleLines.find((l) => isSameId(l.id, activeDetailItem.roleLineId));
                 const lineIndex = line ? roleLines.indexOf(line) + 1 : 0;
-
-                const matchingDetails: AssessmentDetailDto[] = [];
-                assessments.forEach((asm) => {
-                  (asm.details || []).forEach((ad) => {
-                    if (isSameId(ad.attemptDetailId, detailItem.id)) {
-                      matchingDetails.push(ad);
-                    }
-                  });
-                });
+                const matchingDetails = getMatchingDetails(activeDetailItem.id);
+                const lineRoleName =
+                  roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
+                  activeRoleName;
 
                 return (
-                  <div
-                    key={detailItem.id}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 sm:p-4 space-y-3"
-                  >
-                    {/* Line Header */}
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 sm:p-4 space-y-3.5">
+                    {/* Step-by-step Back & Navigation Header */}
+                    <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDetailId(null)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Quay lại danh sách câu</span>
+                      </button>
+
+                      {displayedDetails.length > 1 && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+                            Câu {activeDetailIndex + 1} / {displayedDetails.length}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={activeDetailIndex <= 0}
+                            onClick={() =>
+                              activeDetailIndex > 0 &&
+                              setSelectedDetailId(displayedDetails[activeDetailIndex - 1].id)
+                            }
+                            aria-label="Câu trước"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 transition-colors"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={activeDetailIndex >= displayedDetails.length - 1}
+                            onClick={() =>
+                              activeDetailIndex < displayedDetails.length - 1 &&
+                              setSelectedDetailId(displayedDetails[activeDetailIndex + 1].id)
+                            }
+                            aria-label="Câu tiếp theo"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40 transition-colors"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Selected Line Header */}
                     <div className="flex items-start justify-between flex-wrap gap-2">
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                             Câu #{lineIndex || "?"}
                           </span>
-                          {detailItem.isSkipped && (
+                          {lineRoleName && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885]">
+                              {lineRoleName}
+                            </span>
+                          )}
+                          {activeDetailItem.isSkipped && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
                               <SkipForward className="w-3 h-3" />
                               <span>Đã bỏ qua</span>
@@ -1378,12 +1569,12 @@ export function RoomAssessments({
                       </div>
 
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        {detailItem.audioUrl && !detailItem.isSkipped && (
+                        {activeDetailItem.audioUrl && !activeDetailItem.isSkipped && (
                           <button
                             type="button"
                             onClick={() =>
                               onPlayAudioUrl(
-                                detailItem.audioUrl as string,
+                                activeDetailItem.audioUrl as string,
                                 activeMemberName,
                                 line?.text
                               )
@@ -1407,79 +1598,96 @@ export function RoomAssessments({
                       </div>
                     </div>
 
-                    {/* Line Assessment Body */}
+                    {/* Line Assessment Detail Body */}
                     {matchingDetails.length > 0 ? (
                       <div className="space-y-3">
-                        {matchingDetails.map((ad) => (
-                          <div
-                            key={ad.id}
-                            className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3"
-                          >
-                            {/* Line Scores Row */}
-                            <div className="flex items-center flex-wrap gap-3">
-                              {isNum(ad.accuracyScore) && (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                                    Accuracy
-                                  </span>
-                                  <span
-                                    style={getScoreBadgeStyle(ad.accuracyScore)}
-                                    className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                                  >
-                                    {round1(ad.accuracyScore)}
-                                  </span>
-                                </div>
+                        {matchingDetails.map((ad) => {
+                          const totalScore = getDetailTotalScore(ad);
+                          return (
+                            <div
+                              key={ad.id}
+                              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 space-y-3"
+                            >
+                              {/* Line Scores Row */}
+                              <div className="flex items-center flex-wrap gap-3">
+                                {isNum(totalScore) && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                      Điểm tổng
+                                    </span>
+                                    <span
+                                      style={getScoreBadgeStyle(totalScore)}
+                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                                    >
+                                      {totalScore} / 100
+                                    </span>
+                                  </div>
+                                )}
+
+                                {isNum(ad.accuracyScore) && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                      Accuracy
+                                    </span>
+                                    <span
+                                      style={getScoreBadgeStyle(ad.accuracyScore)}
+                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                                    >
+                                      {round1(ad.accuracyScore)}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {isNum(ad.pitchSimilarityScore) && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                      Pitch
+                                    </span>
+                                    <span
+                                      style={getScoreBadgeStyle(ad.pitchSimilarityScore)}
+                                      className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                                    >
+                                      {round1(ad.pitchSimilarityScore)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {ad.feedback && (
+                                <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                                  {ad.feedback}
+                                </p>
                               )}
 
-                              {isNum(ad.pitchSimilarityScore) && (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                                    Pitch
-                                  </span>
-                                  <span
-                                    style={getScoreBadgeStyle(ad.pitchSimilarityScore)}
-                                    className="px-2.5 py-0.5 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
-                                  >
-                                    {round1(ad.pitchSimilarityScore)}
-                                  </span>
+                              {/* Word-level Accuracy Breakdown */}
+                              <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  Accuracy theo từng chữ
                                 </div>
-                              )}
-                            </div>
-
-                            {ad.feedback && (
-                              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                                {ad.feedback}
-                              </p>
-                            )}
-
-                            {/* Word-level Accuracy Breakdown */}
-                            <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                Accuracy theo từng chữ
+                                <AzureAccuracyView
+                                  detail={ad}
+                                  line={line}
+                                  onHoverTooltip={setTooltip}
+                                />
                               </div>
-                              <AzureAccuracyView
-                                detail={ad}
-                                line={line}
-                                onHoverTooltip={setTooltip}
-                              />
-                            </div>
 
-                            {/* Pitch Contour DTW Chart */}
-                            <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
-                                <span>Pitch contour (căn DTW)</span>
+                              {/* Pitch Contour DTW Chart */}
+                              <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  <Activity className="w-3.5 h-3.5 text-[#5B8267]" />
+                                  <span>Pitch contour (căn DTW)</span>
+                                </div>
+                                <PitchContourChart
+                                  detail={ad}
+                                  onHoverTooltip={setTooltip}
+                                />
                               </div>
-                              <PitchContourChart
-                                detail={ad}
-                                onHoverTooltip={setTooltip}
-                              />
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     ) : (
-                      !detailItem.isSkipped && (
+                      !activeDetailItem.isSkipped && (
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           Câu này chưa có dữ liệu đánh giá chi tiết.
                         </p>
@@ -1487,8 +1695,172 @@ export function RoomAssessments({
                     )}
                   </div>
                 );
-              })}
-            </div>
+              })()
+            ) : (
+              <div className="space-y-2.5">
+                {/* Auto-filter bar for member's own lines */}
+                <div className="flex items-center justify-between flex-wrap gap-2 px-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      <Filter className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span>
+                        {onlyOwnRoleLines && activeRoleId
+                          ? `Câu thoại của ${isMine ? "bạn" : activeMemberName}${
+                              activeRoleName ? ` (${activeRoleName})` : ""
+                            }`
+                          : "Tất cả câu thoại"}
+                      </span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {displayedDetails.length} câu
+                    </span>
+                  </div>
+
+                  {canToggleAllLines && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDetailId(null);
+                        setOnlyOwnRoleLines((prev) => !prev);
+                      }}
+                      className="text-[11px] font-semibold text-[#5B8267] hover:underline cursor-pointer"
+                    >
+                      {onlyOwnRoleLines
+                        ? `Hiện tất cả (${sortedDetails.length})`
+                        : `Chỉ lọc câu của ${isMine ? "bạn" : activeMemberName} (${roleFilteredDetails.length})`}
+                    </button>
+                  )}
+                </div>
+
+                {/* Compact Line Cards showing each line's summary score */}
+                <div className="space-y-2">
+                  {displayedDetails.map((detailItem) => {
+                    const line = roleLines.find((l) => isSameId(l.id, detailItem.roleLineId));
+                    const lineIndex = line ? roleLines.indexOf(line) + 1 : 0;
+                    const matchingDetails = getMatchingDetails(detailItem.id);
+                    const primaryDetail = matchingDetails[matchingDetails.length - 1] || null;
+                    const primaryAcc = primaryDetail?.accuracyScore;
+                    const primaryPitch = primaryDetail?.pitchSimilarityScore;
+                    const lineTotalScore = getDetailTotalScore(primaryDetail);
+                    const lineRoleName =
+                      roles.find((r) => isSameId(r.id, line?.shadowingRoleId))?.speakerName ||
+                      activeRoleName;
+
+                    return (
+                      <div
+                        key={detailItem.id}
+                        onClick={() => setSelectedDetailId(detailItem.id)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedDetailId(detailItem.id);
+                          }
+                        }}
+                        className="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-[#5B8267]/50 hover:bg-slate-50/70 dark:hover:bg-slate-800/60 p-3 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                              Câu #{lineIndex || "?"}
+                            </span>
+                            {lineRoleName && (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#5B8267]/10 text-[#5B8267] dark:text-[#78A885]">
+                                {lineRoleName}
+                              </span>
+                            )}
+                            {detailItem.isSkipped && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                <SkipForward className="w-3 h-3" />
+                                <span>Đã bỏ qua</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {line?.text && (
+                            <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 line-clamp-2">
+                              {line.text}
+                            </p>
+                          )}
+
+                          <div
+                            className="flex items-center gap-1.5 flex-wrap pt-0.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {detailItem.audioUrl && !detailItem.isSkipped && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onPlayAudioUrl(
+                                    detailItem.audioUrl as string,
+                                    activeMemberName,
+                                    line?.text
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                              >
+                                <Play className="w-3 h-3 text-[#5B8267]" />
+                                <span>Bài của {isMine ? "bạn" : activeMemberName}</span>
+                              </button>
+                            )}
+                            {line && (
+                              <button
+                                type="button"
+                                onClick={() => onPlayOriginalLine(line)}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                              >
+                                <Volume2 className="w-3 h-3 text-indigo-500" />
+                                <span>Audio gốc</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-none">
+                          {isNum(lineTotalScore) ? (
+                            <div className="flex flex-col sm:items-end gap-0.5">
+                              <span
+                                style={getScoreBadgeStyle(lineTotalScore)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold text-slate-900 dark:text-slate-100"
+                              >
+                                <span>{lineTotalScore}</span>
+                                <span className="text-[10px] font-medium opacity-75">/ 100</span>
+                              </span>
+                              {(isNum(primaryAcc) || isNum(primaryPitch)) && (
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                                  {isNum(primaryAcc) ? `Acc ${round1(primaryAcc)}` : ""}
+                                  {isNum(primaryAcc) && isNum(primaryPitch) ? " · " : ""}
+                                  {isNum(primaryPitch) ? `Pitch ${round1(primaryPitch)}` : ""}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            !detailItem.isSkipped && (
+                              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                                Chưa có điểm
+                              </span>
+                            )
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedDetailId(detailItem.id);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 group-hover:bg-[#5B8267] group-hover:text-white group-hover:border-[#5B8267] text-slate-700 dark:text-slate-200 transition-colors"
+                          >
+                            <span>Chi tiết</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )
           )}
 
           {/* Missing Lines (Cancelled Attempt) */}

@@ -247,12 +247,15 @@ export const RoomVideoSync = forwardRef<RoomVideoRef, RoomVideoSyncProps>(
 
     return (
       <div className="w-full space-y-2.5">
-        {/* 16:9 Edge-to-Edge Video Player matching /watch learner */}
+        {/* 16:9 Video Player capped at half-screen height */}
         <div
           ref={containerRef}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
-          className="relative w-full aspect-video rounded-2xl overflow-hidden group bg-black shadow-lg border border-slate-200 dark:border-slate-800 select-none"
+          className={cn(
+            "relative w-full aspect-video rounded-2xl overflow-hidden group bg-black shadow-lg border border-slate-200 dark:border-slate-800 select-none",
+            !isFullscreen && "max-h-[46vh]"
+          )}
         >
           {activeVideoSrc ? (
             <>

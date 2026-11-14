@@ -263,10 +263,15 @@ export function ExistingMaterialsCard({
                           e.stopPropagation();
                           onSelectMaterial(mat);
                         }}
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#5B8267] hover:bg-[#476952] text-white transition-all inline-flex items-center gap-1 shadow-2xs shrink-0"
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all inline-flex items-center gap-1 shadow-2xs shrink-0",
+                          isSelected
+                            ? "bg-emerald-600 text-white"
+                            : "bg-[#5B8267] hover:bg-[#476952] text-white"
+                        )}
                       >
-                        <span>Thiết lập</span>
-                        <ArrowRight className="w-3 h-3" />
+                        <span>{isSelected ? "Đang thiết lập" : "Thiết lập"}</span>
+                        {!isSelected && <ArrowRight className="w-3 h-3" />}
                       </button>
                     )}
                   </div>

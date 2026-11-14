@@ -50,7 +50,7 @@ interface RoomHeaderProps {
   onDeleteSession: () => Promise<void>;
   onLeaveSession: () => Promise<void>;
   onRefresh: () => Promise<void>;
-  onInviteLearners: (learnerIds: string[]) => Promise<void>;
+  onInviteLearners: (emails: string[]) => Promise<void>;
   onSelectRole: (memberId: string, roleId: string) => Promise<void>;
   onKickMember: (memberId: string) => Promise<void>;
   isStarting?: boolean;
@@ -143,7 +143,7 @@ export function RoomHeader({
 
   const handleSendInvite = async () => {
     setInviteError(null);
-    const rawIds = Array.from(
+    const rawEmails = Array.from(
       new Set(
         inviteInput
           .split(/[\s,;]+/)
@@ -152,18 +152,17 @@ export function RoomHeader({
       )
     );
 
-    if (!rawIds.length) {
-      const msg = "Vui lòng nhập ít nhất một mã người học để gửi lời mời.";
+    if (!rawEmails.length) {
+      const msg = "Vui lòng nhập ít nhất một email người học để gửi lời mời.";
       setInviteError(msg);
       toast.error(msg);
       return;
     }
 
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const invalidIds = rawIds.filter((id) => !uuidRegex.test(id));
-    if (invalidIds.length > 0) {
-      const msg = "Mã người học không đúng định dạng. Vui lòng kiểm tra lại từng mã đã nhập.";
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const invalidEmails = rawEmails.filter((email) => !emailRegex.test(email));
+    if (invalidEmails.length > 0) {
+      const msg = `Email không đúng định dạng (${invalidEmails.join(", ")}). Vui lòng kiểm tra lại.`;
       setInviteError(msg);
       toast.error(msg);
       return;
@@ -171,15 +170,15 @@ export function RoomHeader({
 
     try {
       setIsInviting(true);
-      await onInviteLearners(rawIds);
+      await onInviteLearners(rawEmails);
       setInviteInput("");
       setInviteError(null);
       setIsInviteOpen(false);
-      toast.success(`Đã gửi lời mời tới ${rawIds.length} người học`);
+      toast.success(`Đã gửi lời mời tới ${rawEmails.length} người học`);
     } catch (err: unknown) {
       const msg = getApiErrorMessage(
         err,
-        "Không thể gửi lời mời. Vui lòng kiểm tra lại mã người học."
+        "Không thể gửi lời mời. Vui lòng kiểm tra lại email người học."
       );
       setInviteError(msg);
       toast.error(msg);
@@ -481,8 +480,8 @@ export function RoomHeader({
               Mời người học vào phòng
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Nhập mã định danh của những người học bạn muốn mời, phân tách bằng dấu phẩy
-              hoặc xuống dòng. Lời mời sẽ tự động hết hạn 10 phút trước giờ phòng bắt đầu.
+              Nhập địa chỉ email của những người học bạn muốn mời, phân tách bằng dấu phẩy
+              hoặc xuống dòng. Lời mời sẽ tự động hết hạn sau 1 giờ kể từ thời gian bắt đầu dự kiến.
             </p>
 
             <textarea
@@ -492,7 +491,7 @@ export function RoomHeader({
                 setInviteInput(e.target.value);
                 if (inviteError) setInviteError(null);
               }}
-              placeholder="Ví dụ: 7a8b9c..., e1f2d3..."
+              placeholder="Ví dụ: learner1@example.com, learner2@example.com"
               className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267] text-slate-900 dark:text-slate-100 resize-none"
             />
             {inviteError && (

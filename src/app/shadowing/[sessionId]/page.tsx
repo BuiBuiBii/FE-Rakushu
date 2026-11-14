@@ -921,9 +921,9 @@ export default function ShadowingRoomPage() {
     }
   };
 
-  const handleInviteLearners = async (learnerIds: string[]) => {
+  const handleInviteLearners = async (emails: string[]) => {
     await shadowingInvitationApi.createShadowingSessionInvitations(sessionId, {
-      learnerIds,
+      emails,
     });
     broadcastAction("INVITATIONS_SENT");
   };
@@ -1077,9 +1077,9 @@ export default function ShadowingRoomPage() {
       {/* 2. Main Two-Column Studio Layout */}
       <div className="flex-1 w-full p-4 sm:p-5 lg:p-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-          {/* Left Column (8 cols on large, matching learner watch page): Large Video Player, Members Roster, Realtime Logs */}
-          <div className="lg:col-span-8 space-y-5">
-            {/* Large Video Player */}
+          {/* Left Column (6 cols = 50% width): Half-Screen Video Player, Assessments, Realtime Logs */}
+          <div className="lg:col-span-6 space-y-4">
+            {/* Half-Screen Video Player */}
             <RoomVideoSync
               ref={videoRef}
               video={video}
@@ -1094,6 +1094,7 @@ export default function ShadowingRoomPage() {
               sessionId={sessionId}
               isVisible={isAllDialogueCompleted}
               members={members}
+              roles={roles}
               roleLines={roleLines}
               progressMap={progressMap}
               myMember={myMember}
@@ -1115,8 +1116,8 @@ export default function ShadowingRoomPage() {
             />
           </div>
 
-          {/* Right Column (4 cols on large, matching learner watch page): Practice Console + Tabbed Transcript/Timeline */}
-          <div className="lg:col-span-4 flex flex-col gap-4">
+          {/* Right Column (6 cols = 50% width): Practice Console + Tabbed Transcript/Timeline */}
+          <div className="lg:col-span-6 flex flex-col gap-4">
             {/* Practice & Recording Console */}
             <RoomPracticeConsole
               sessionId={sessionId}

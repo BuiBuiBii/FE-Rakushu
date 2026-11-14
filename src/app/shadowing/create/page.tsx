@@ -11,6 +11,7 @@ import {
   transcriptSpeakerApi,
   shadowingApi,
   shadowingSessionApi,
+  shadowingInvitationApi,
   profileApi,
 } from "@/api";
 import { LearnerVideoItem } from "@/types/video-api";
@@ -311,11 +312,23 @@ export default function CreateShadowingSessionPage() {
     [selectedVideo]
   );
 
-  // Create Session Handler
+  // If the currently selected material was deleted from the list, return right card to Step 2
+  useEffect(() => {
+    if (
+      selectedMaterial &&
+      !isLoadingMaterials &&
+      !materials.some((m) => m.id === selectedMaterial.id)
+    ) {
+      setSelectedMaterial(null);
+    }
+  }, [materials, selectedMaterial, isLoadingMaterials]);
+
+  // Create Session (+ optional email invitations) Handler
   const handleCreateSession = async (data: {
     title: string;
     visibility: "Public" | "Private";
     scheduledStartAt: string;
+    inviteEmails: string[];
   }) => {
     if (!selectedMaterial) return;
 
@@ -329,35 +342,61 @@ export default function CreateShadowingSessionPage() {
         scheduledStartAt: data.scheduledStartAt,
       });
 
-      toast.success("Tạo phòng luyện tập thành công!");
+      // Resolve newly created session ID
+      let targetId: string | null =
+        createdRes?.id ||
+        (typeof createdRes === "string" && createdRes.length > 20
+          ? createdRes
+          : null);
 
-      // If created session ID is returned directly
-      if (createdRes?.id || (typeof createdRes === "string" && createdRes.length > 20)) {
-        const targetId = createdRes.id || createdRes;
-        router.push(`/shadowing/${targetId}`);
-        return;
+      if (!targetId) {
+        try {
+          const mySessions = await shadowingSessionApi.getMyShadowingSessions({
+            status: "Scheduled",
+            pageSize: 20,
+          });
+          const matched =
+            (mySessions.items || []).find(
+              (s) =>
+                s.material?.id === selectedMaterial.id && s.title === data.title
+            ) || (mySessions.items || [])[0];
+          targetId = matched?.id || null;
+        } catch {
+          targetId = null;
+        }
       }
 
-      // Fallback: Query my newest scheduled session
-      try {
-        const mySessions = await shadowingSessionApi.getMyShadowingSessions({
-          status: "Scheduled",
-          pageSize: 20,
-        });
-        const matched = (mySessions.items || []).find(
-          (s) => s.material?.id === selectedMaterial.id && s.title === data.title
-        ) || (mySessions.items || [])[0];
-
-        if (matched) {
-          router.push(`/shadowing/${matched.id}`);
-        } else {
-          router.push("/shadowing");
+      if (targetId && data.inviteEmails.length > 0) {
+        try {
+          await shadowingInvitationApi.createShadowingSessionInvitations(
+            targetId,
+            { emails: data.inviteEmails }
+          );
+          toast.success(
+            `Tạo phòng thành công và đã gửi lời mời tới ${data.inviteEmails.length} thành viên!`
+          );
+        } catch (inviteErr: unknown) {
+          toast.error(
+            `Đã tạo phòng, nhưng gửi lời mời thất bại: ${getApiErrorMessage(
+              inviteErr,
+              "Bạn có thể gửi lại lời mời bên trong phòng."
+            )}`
+          );
         }
-      } catch {
+      } else {
+        toast.success("Tạo phòng luyện tập thành công!");
+      }
+
+      if (targetId) {
+        router.push(`/shadowing/${targetId}`);
+      } else {
         router.push("/shadowing");
       }
     } catch (err: unknown) {
-      const msg = getApiErrorMessage(err, "Không thể tạo phòng luyện tập. Vui lòng thử lại.");
+      const msg = getApiErrorMessage(
+        err,
+        "Không thể tạo phòng luyện tập. Vui lòng thử lại."
+      );
       setCreateSessionError(msg);
       toast.error(msg);
     } finally {
@@ -437,35 +476,36 @@ export default function CreateShadowingSessionPage() {
           />
         </div>
 
-        {/* Cột 2 (Bên phải): Tạo trích đoạn mới với Thumbnail, Phụ đề Watch & Avatar nhân vật */}
+        {/* Cột 2 (Bên phải): Hiển thị Bước 3 (Thiết lập phòng & mời email) khi đã chọn trích đoạn, ngược lại hiển thị Bước 2 (Tạo trích đoạn) */}
         <div className="lg:col-span-8">
-          <Step2MaterialCreator
-            video={selectedVideo}
-            videoThumbnailUrl={videoThumbnailUrl}
-            segments={segments}
-            isLoadingSegments={isLoadingSegments}
-            speakers={speakers}
-            onRefreshMaterials={() =>
-              selectedVideo && fetchMaterials(selectedVideo.id)
-            }
-          />
+          {selectedMaterial ? (
+            <Step3SessionCreator
+              selectedMaterial={selectedMaterial}
+              videoTitle={selectedVideo?.title}
+              videoThumbnailUrl={videoThumbnailUrl}
+              speakers={speakers}
+              isCreating={isCreatingSession}
+              submitError={createSessionError}
+              onClose={() => {
+                setCreateSessionError(null);
+                setSelectedMaterial(null);
+              }}
+              onSubmit={handleCreateSession}
+            />
+          ) : (
+            <Step2MaterialCreator
+              video={selectedVideo}
+              videoThumbnailUrl={videoThumbnailUrl}
+              segments={segments}
+              isLoadingSegments={isLoadingSegments}
+              speakers={speakers}
+              onRefreshMaterials={() =>
+                selectedVideo && fetchMaterials(selectedVideo.id)
+              }
+            />
+          )}
         </div>
       </div>
-
-      {/* Bước 3 Pop-up: Thiết lập phòng (mở khi chọn trích đoạn ở trạng thái Sẵn sàng) */}
-      <Step3SessionCreator
-        selectedMaterial={selectedMaterial}
-        videoTitle={selectedVideo?.title}
-        videoThumbnailUrl={videoThumbnailUrl}
-        speakers={speakers}
-        isCreating={isCreatingSession}
-        submitError={createSessionError}
-        onClose={() => {
-          setCreateSessionError(null);
-          setSelectedMaterial(null);
-        }}
-        onSubmit={handleCreateSession}
-      />
     </div>
   );
 }
