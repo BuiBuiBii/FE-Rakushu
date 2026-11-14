@@ -30,7 +30,6 @@ import {
 import { QuestionTypeSelect } from "@/components/curator/question-bank/question-type-select";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
-import { SystemVideoSegmentPicker } from "@/components/curator/question-bank/system-video-segment-picker";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorCreateQuestionPage() {
@@ -58,7 +57,6 @@ export default function CuratorCreateQuestionPage() {
   const [mediaType, setMediaType] = useState<string>("NONE");
   const [mediaUrl, setMediaUrl] = useState<string>("");
   const [mediaMetadata, setMediaMetadata] = useState<any | null>(null);
-  const [showManualPicker, setShowManualPicker] = useState<boolean>(false);
 
   // Step 5: Choices & Correct Answer (Cố định 4 phương án A, B, C, D)
   const [choices, setChoices] = useState<{ id: string; text: string }[]>([
@@ -197,16 +195,42 @@ export default function CuratorCreateQuestionPage() {
       targetWord: selectedUnit?.expression || "",
     });
 
-    // Chỉ gợi ý điền câu hỏi nếu Curator chưa soạn nội dung để không ghi đè câu hỏi của Curator
-    if (!questionText.trim()) {
+    // Tự động điền câu đục lỗ mẫu vào đề bài (hoặc prompt audio)
+    if (
+      !questionText.trim() ||
+      questionText.startsWith("Xem đoạn video và chọn từ") ||
+      questionText.startsWith("Lắng nghe đoạn âm thanh")
+    ) {
       if (isVideoCloze && ctx.clozeSentence) {
         setQuestionText(ctx.clozeSentence);
       } else if (isAudioDictation) {
-        setQuestionText("Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng hoặc câu thoại:");
+        setQuestionText(
+          "Lắng nghe đoạn âm thanh thoại và gõ lại chính xác từ vựng hoặc câu thoại:"
+        );
       }
     }
 
-    toast.success("✓ Đã gắn media và mở xem trước ở cột phải!");
+    // Tự động điền dịch nghĩa tiếng Việt vào ô giải thích nếu chưa có
+    if (!explanation.trim() && ctx.translatedSentence) {
+      setExplanation(`Dịch nghĩa câu thoại: ${ctx.translatedSentence}`);
+    }
+
+    // Tự động gán từ vựng mục tiêu vào đáp án đúng A (nếu chưa điền)
+    if (selectedUnit?.expression) {
+      if (isVideoCloze) {
+        setChoices((prev) => {
+          const updated = [...prev];
+          if (!updated[0]?.text.trim()) {
+            updated[0] = { ...updated[0], text: selectedUnit.expression };
+          }
+          return updated;
+        });
+      } else if (isAudioDictation && !correctAnswer.trim()) {
+        setCorrectAnswer(selectedUnit.expression);
+      }
+    }
+
+    toast.success("✓ Đã gắn video và mở xem trước ở cột phải!");
   };
 
   const handleUseClozeSentence = (cloze: string) => {
@@ -492,7 +516,6 @@ export default function CuratorCreateQuestionPage() {
                   targetWord={selectedUnit?.expression}
                   mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
                   onSelectContext={handleSelectContext}
-                  onOpenManualFallback={() => setShowManualPicker(true)}
                   onUseClozeSentence={handleUseClozeSentence}
                 />
               </div>
@@ -702,48 +725,6 @@ export default function CuratorCreateQuestionPage() {
           />
         </div>
       </div>
-
-      {/* ── MODAL CHỌN THỦ CÔNG TỪ 15 BÀI HỌC (NẾU CẦN DUYỆT THỦ CÔNG) ── */}
-      {showManualPicker && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#5B8267]" />
-                <span>Bộ chọn thủ công từ 15 bài học hệ thống</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowManualPicker(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <SystemVideoSegmentPicker
-              mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
-              meaningId={meaningId}
-              initialMediaUrl={mediaUrl}
-              initialMetadata={mediaMetadata}
-              targetWord={selectedUnit?.expression}
-              onSelectSegment={(sel) => {
-                setMediaUrl(sel.mediaUrl);
-                setMediaMetadata(sel.mediaMetadata);
-                if (sel.suggestedPrompt && !questionText.trim()) {
-                  setQuestionText(sel.suggestedPrompt);
-                }
-                setShowManualPicker(false);
-                toast.success("✓ Đã chọn phân đoạn video bài học!");
-              }}
-              onClear={() => {
-                setMediaUrl("");
-                setMediaMetadata(null);
-              }}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

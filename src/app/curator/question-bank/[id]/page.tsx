@@ -32,7 +32,6 @@ import {
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
 import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
 import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
-import { SystemVideoSegmentPicker } from "@/components/curator/question-bank/system-video-segment-picker";
 import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorQuestionDetailPage() {
@@ -59,8 +58,6 @@ export default function CuratorQuestionDetailPage() {
   const [isPending, startTransition] = useTransition();
   const [isApproving, setIsApproving] = useState<boolean>(false);
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
-  const [showManualPickerModal, setShowManualPickerModal] =
-    useState<boolean>(false);
 
   // Load question detail
   useEffect(() => {
@@ -520,7 +517,6 @@ export default function CuratorQuestionDetailPage() {
                 targetWord={question.expression || undefined}
                 mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
                 onSelectContext={handleSelectMediaContext}
-                onOpenManualFallback={() => setShowManualPickerModal(true)}
                 onUseClozeSentence={handleUseClozeSentence}
               />
             )}
@@ -735,50 +731,6 @@ export default function CuratorQuestionDetailPage() {
           router.push("/curator/question-bank");
         }}
       />
-
-      {/* Modal: Bộ chọn Video & Phân đoạn thủ công mở rộng */}
-      {showManualPickerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-4xl max-h-[90vh] bg-white dark:bg-[#151f28] rounded-3xl border border-slate-200 dark:border-slate-800 p-6 overflow-y-auto space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Film className="w-5 h-5 text-[#5B8267]" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">
-                  Tìm kiếm &amp; Chọn video bài học trong hệ thống
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowManualPickerModal(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <SystemVideoSegmentPicker
-              mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
-              meaningId={targetMeaningId}
-              initialMediaUrl={mediaUrl}
-              initialMetadata={mediaMetadata}
-              targetWord={question.expression || undefined}
-              onSelectSegment={(sel) => {
-                setMediaUrl(sel.mediaUrl);
-                setMediaMetadata(sel.mediaMetadata);
-                if (sel.suggestedPrompt && !questionText.trim()) {
-                  setQuestionText(sel.suggestedPrompt);
-                }
-                setShowManualPickerModal(false);
-                toast.success("✓ Đã chọn phân đoạn video bài học!");
-              }}
-              onClear={() => {
-                setMediaUrl("");
-                setMediaMetadata(null);
-              }}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
