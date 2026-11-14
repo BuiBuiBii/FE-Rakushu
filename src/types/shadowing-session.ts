@@ -32,9 +32,12 @@ export type SessionMemberJoinType = "Host" | "Invitation" | "PublicJoin" | strin
 
 export interface SessionRoleDto {
   id: string;
+  speakerId?: string | null;
   speakerName?: string | null;
+  japaneseName?: string | null;
   avatarKey?: string | null;
   avatarUrl?: string | null;
+  themeColor?: string | null;
 }
 
 

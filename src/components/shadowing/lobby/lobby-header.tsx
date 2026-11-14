@@ -58,10 +58,7 @@ export function LobbyHeader({
 
   const handleQuickSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = quickCode.trim();
-    if (trimmed) {
-      onQuickEnter(trimmed);
-    }
+    onQuickEnter(quickCode.trim());
   };
 
   useEffect(() => {
@@ -148,8 +145,7 @@ export function LobbyHeader({
           />
           <button
             type="submit"
-            disabled={!quickCode.trim()}
-            className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1 shadow-2xs shrink-0"
+            className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#5B8267] hover:bg-[#476952] transition-all inline-flex items-center gap-1 shadow-2xs shrink-0"
           >
             <span>Vào</span>
             <ArrowRight className="w-3.5 h-3.5" />

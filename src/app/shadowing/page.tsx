@@ -18,6 +18,7 @@ import {
   LobbySessionFilter,
   VisibilityFilterOption,
 } from "@/components/shadowing/lobby";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 export default function ShadowingLobbyPage() {
   const router = useRouter();
@@ -146,8 +147,10 @@ export default function ShadowingLobbyPage() {
       toast.success("Tham gia phòng thành công!");
       await loadAllData();
       router.push(`/shadowing/${sessionId}`);
-    } catch (err: any) {
-      toast.error(err?.message || "Không thể tham gia phòng. Vui lòng thử lại sau.");
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(err, "Không thể tham gia phòng. Vui lòng thử lại sau.")
+      );
     } finally {
       setJoiningId(null);
     }
@@ -162,8 +165,10 @@ export default function ShadowingLobbyPage() {
       toast.success("Đã chấp nhận lời mời");
       await loadAllData();
       router.push(`/shadowing/${sessionId}`);
-    } catch (err: any) {
-      toast.error(err?.message || "Không thể xử lý lời mời. Vui lòng thử lại.");
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(err, "Không thể xử lý lời mời. Vui lòng thử lại.")
+      );
     } finally {
       setProcessingInviteId(null);
     }
@@ -177,8 +182,10 @@ export default function ShadowingLobbyPage() {
       });
       toast.success("Đã từ chối lời mời");
       await fetchInvitations();
-    } catch (err: any) {
-      toast.error(err?.message || "Không thể từ chối lời mời. Vui lòng thử lại.");
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(err, "Không thể từ chối lời mời. Vui lòng thử lại.")
+      );
     } finally {
       setProcessingInviteId(null);
     }
@@ -199,8 +206,25 @@ export default function ShadowingLobbyPage() {
   }, [mySessions, currentUserId]);
 
   const handleQuickEnter = (roomCode: string) => {
-    const cleanId = roomCode.trim();
-    if (!cleanId) return;
+    let cleanId = roomCode.trim();
+    if (!cleanId) {
+      toast.error("Vui lòng nhập mã phòng để tham gia.");
+      return;
+    }
+
+    // Hỗ trợ người dùng dán nguyên đường dẫn phòng
+    const pathMatch = cleanId.match(/\/shadowing\/([^/?#]+)/i);
+    if (pathMatch?.[1]) {
+      cleanId = pathMatch[1].trim();
+    }
+
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(cleanId)) {
+      toast.error("Mã phòng không đúng định dạng. Vui lòng kiểm tra lại mã phòng.");
+      return;
+    }
+
     router.push(`/shadowing/${cleanId}`);
   };
 

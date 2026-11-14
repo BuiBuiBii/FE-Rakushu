@@ -23,6 +23,7 @@ import {
 } from "@/types/shadowing-session";
 import { storageApi } from "@/api/storage.api";
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
   TimelineItem,
   getLeadInItems,
@@ -168,7 +169,14 @@ export function RoomPracticeConsole({
         setRecordDuration((Date.now() - startTimeRef.current) / 1000);
       }, 100);
     } catch (err: any) {
-      toast.error(`Không thể truy cập microphone: ${err.message || err}`);
+      const name = err?.name || "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        toast.error("Bạn chưa cấp quyền sử dụng micro. Vui lòng bật quyền micro trên trình duyệt và thử lại.");
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        toast.error("Không tìm thấy thiết bị micro nào trên máy của bạn.");
+      } else {
+        toast.error("Không thể khởi động micro. Vui lòng kiểm tra thiết bị âm thanh và thử lại.");
+      }
     }
   };
 
@@ -222,7 +230,7 @@ export function RoomPracticeConsole({
       });
 
       if (!uploadRes.ok) {
-        throw new Error(`Tải tệp âm thanh thất bại (${uploadRes.status})`);
+        throw new Error("Tải tệp âm thanh lên hệ thống thất bại. Vui lòng thử lại.");
       }
 
       setSubmitStepText("3/3: Đang ghi nhận kết quả...");
@@ -237,8 +245,10 @@ export function RoomPracticeConsole({
       toast.success("Đã nộp bài thu thành công!");
       resetRecording();
       onLineCompleted(currentLine.id, false);
-    } catch (err: any) {
-      toast.error(err.message || "Gặp sự cố khi nộp bài");
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(err, "Gặp sự cố khi nộp bài thu âm. Vui lòng thử lại.")
+      );
     } finally {
       setIsSubmitting(false);
       setSubmitStepText("");
@@ -275,8 +285,10 @@ export function RoomPracticeConsole({
       toast.success("Đã bỏ qua câu thoại");
       resetRecording();
       onLineCompleted(currentLine.id, true);
-    } catch (err: any) {
-      toast.error(err.message || "Không thể bỏ qua câu thoại");
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(err, "Không thể bỏ qua câu thoại lúc này. Vui lòng thử lại.")
+      );
     } finally {
       setIsSubmitting(false);
     }

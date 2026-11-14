@@ -16,6 +16,7 @@ import {
 } from "@/types/shadowing-session";
 import { ShadowingRoleLineDto } from "@/types/shadowing";
 import { VideoDetailDto, TranscriptSegmentLearningDto } from "@/types/video";
+import { SpeakerDto } from "@/types/speaker";
 import { AttemptSummaryDto } from "@/types/shadowing-attempt";
 
 import { shadowingSessionApi } from "@/api/shadowing-session.api";
@@ -23,8 +24,10 @@ import { shadowingMemberApi } from "@/api/shadowing-member.api";
 import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
 import { shadowingInvitationApi } from "@/api/shadowing-invitation.api";
 import { videoApi } from "@/api/video.api";
+import { speakerApi } from "@/api/speaker.api";
 import { profileApi } from "@/api/profile.api";
 import { getAccessToken, API_BASE_URL } from "@/api/axios-client";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 import {
   parseSeconds,
@@ -45,7 +48,6 @@ import {
   RoomVideoRef,
   RoomTranscriptSync,
   RoomTimelineLines,
-  RoomMembersRoster,
   RoomPracticeConsole,
   RoomRealtimeFeed,
   RealtimeFeedEvent,
@@ -128,7 +130,7 @@ export default function ShadowingRoomPage() {
       if (broadcastRef.current) {
         broadcastRef.current.postMessage({ type: actionType, sessionId, timestamp: Date.now() });
       }
-    } catch {}
+    } catch { }
   }, [sessionId]);
 
   // 1. Identify User
@@ -158,7 +160,7 @@ export default function ShadowingRoomPage() {
         if (res?.id) setCurrentUserId(res.id);
         if (res?.email) setCurrentUserEmail(res.email);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [sessionId, router]);
 
   // Stop any active audio/video playing
@@ -167,7 +169,7 @@ export default function ShadowingRoomPage() {
     if (activeAudioRef.current) {
       try {
         activeAudioRef.current.pause();
-      } catch {}
+      } catch { }
       activeAudioRef.current = null;
     }
     videoRef.current?.pause();
@@ -370,6 +372,25 @@ export default function ShadowingRoomPage() {
         throw new Error("Không tìm thấy thông tin video của bài tập này");
       }
 
+      // Fetch Video detail & full Speaker metadata (avatarUrl + themeColor) alongside material lines
+      const [vidDetail, videoSpeakersRes, allSpeakersRes] = await Promise.all([
+        videoApi.getVideoById(videoId).catch(() => null),
+        speakerApi.getVideoSpeakers(videoId).catch(() => [] as SpeakerDto[]),
+        speakerApi.getSpeakers({ pageSize: 100 }).catch(() => null),
+      ]);
+      setVideo(vidDetail);
+
+      const speakerById = new Map<string, SpeakerDto>();
+      const speakerByName = new Map<string, SpeakerDto>();
+      const allCandidateSpeakers: SpeakerDto[] = [
+        ...(Array.isArray(allSpeakersRes?.items) ? allSpeakersRes.items : []),
+        ...(Array.isArray(videoSpeakersRes) ? videoSpeakersRes : []),
+      ];
+      allCandidateSpeakers.forEach((sp) => {
+        if (sp?.id) speakerById.set(String(sp.id).toLowerCase(), sp);
+        if (sp?.name) speakerByName.set(sp.name.trim().toLowerCase(), sp);
+      });
+
       // Fetch Material lines with auto-pagination
       let matPage = 1;
       let loadedRoles: SessionRoleDto[] = [];
@@ -384,12 +405,27 @@ export default function ShadowingRoomPage() {
         });
 
         if (matRes.roles && !loadedRoles.length) {
-          loadedRoles = (matRes.roles || []).map((r) => ({
-            id: r.id,
-            speakerName: r.speaker?.name || `Vai #${r.sortOrder}`,
-            avatarKey: (r.speaker as any)?.avatarKey || null,
-            avatarUrl: (r.speaker as any)?.avatarUrl || null,
-          }));
+          loadedRoles = (matRes.roles || []).map((r) => {
+            const spId = r.speakerId || (r.speaker as any)?.id || null;
+            const spName = r.speaker?.name || null;
+            const matchedSp =
+              (spId ? speakerById.get(String(spId).toLowerCase()) : undefined) ||
+              (spName ? speakerByName.get(spName.trim().toLowerCase()) : undefined);
+
+            return {
+              id: r.id,
+              speakerId: spId,
+              speakerName: spName || matchedSp?.name || `Vai #${r.sortOrder}`,
+              japaneseName:
+                (r.speaker as any)?.japaneseName || matchedSp?.japaneseName || null,
+              avatarKey:
+                (r.speaker as any)?.avatarKey || matchedSp?.avatarKey || null,
+              avatarUrl:
+                (r.speaker as any)?.avatarUrl || matchedSp?.avatarUrl || null,
+              themeColor:
+                (r.speaker as any)?.themeColor || matchedSp?.themeColor || null,
+            };
+          });
         }
         if (matRes.roleLines?.items) {
           loadedLines = loadedLines.concat(matRes.roleLines.items);
@@ -404,12 +440,6 @@ export default function ShadowingRoomPage() {
       loadedLines.sort((a, b) => a.sortOrder - b.sortOrder);
       setRoles(loadedRoles);
       setRoleLines(loadedLines);
-
-      // Fetch Video and Transcript Segments
-      const [vidDetail] = await Promise.all([
-        videoApi.getVideoById(videoId).catch(() => null),
-      ]);
-      setVideo(vidDetail);
 
       // Fetch all transcript segments
       let segPage = 1;
@@ -447,9 +477,11 @@ export default function ShadowingRoomPage() {
 
       // Load progress & attempt
       await loadState(sess, loadedLines);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Lỗi khi tải phòng luyện tập:", err);
-      setErrorMessage(err.message || "Không thể tải dữ liệu phòng luyện tập");
+      setErrorMessage(
+        getApiErrorMessage(err, "Không thể tải dữ liệu phòng luyện tập. Vui lòng thử lại.")
+      );
     } finally {
       setIsLoading(false);
     }
@@ -503,7 +535,7 @@ export default function ShadowingRoomPage() {
           }
         };
       }
-    } catch {}
+    } catch { }
 
     // Focus & visibility change sync (seamless resync when returning to tab, zero polling)
     const handleVisibilityOrFocus = () => {
@@ -598,7 +630,7 @@ export default function ShadowingRoomPage() {
         setHubStatus("connected");
         try {
           await connection.invoke("JoinSession", sessionId);
-        } catch {}
+        } catch { }
       }
     });
 
@@ -611,7 +643,7 @@ export default function ShadowingRoomPage() {
       .start()
       .then(async () => {
         if (!isSubscribed) {
-          connection.stop().catch(() => {});
+          connection.stop().catch(() => { });
           return;
         }
         setHubStatus("connected");
@@ -636,7 +668,7 @@ export default function ShadowingRoomPage() {
         const conn = hubConnRef.current;
         hubConnRef.current = null;
         if (conn.state === HubConnectionState.Connected || conn.state === HubConnectionState.Connecting) {
-          conn.stop().catch(() => {});
+          conn.stop().catch(() => { });
         }
       }
     };
@@ -761,6 +793,10 @@ export default function ShadowingRoomPage() {
 
   // Room Header Host Handlers
   const handleStartSession = async () => {
+    if (session?.status !== "Scheduled") {
+      toast.error("Chỉ có thể bắt đầu khi phòng đang ở trạng thái Sắp diễn ra.");
+      return;
+    }
     try {
       setIsStarting(true);
       setSession((prev) => (prev ? { ...prev, status: "InProgress" as any } : prev));
@@ -771,8 +807,8 @@ export default function ShadowingRoomPage() {
       // Retry state sync after backend database transaction creates attempt rows
       setTimeout(() => handleRefreshRef.current(), 400);
       setTimeout(() => handleRefreshRef.current(), 1200);
-    } catch (err: any) {
-      toast.error(err.message || "Không thể bắt đầu buổi luyện tập");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể bắt đầu buổi luyện tập."));
       await handleRefresh();
     } finally {
       setIsStarting(false);
@@ -786,8 +822,8 @@ export default function ShadowingRoomPage() {
       broadcastAction("SESSION_CANCELLED");
       toast.success("Đã huỷ buổi luyện tập");
       await handleRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Không thể huỷ buổi luyện tập");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể huỷ buổi luyện tập."));
     }
   };
 
@@ -798,8 +834,8 @@ export default function ShadowingRoomPage() {
       broadcastAction("SESSION_DELETED");
       toast.success("Đã xoá phòng thành công");
       router.push("/shadowing");
-    } catch (err: any) {
-      toast.error(err.message || "Không thể xoá phòng");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể xoá phòng lúc này."));
     }
   };
 
@@ -810,21 +846,25 @@ export default function ShadowingRoomPage() {
       broadcastAction("MEMBER_LEFT");
       toast.success("Đã rời phòng");
       router.push("/shadowing");
-    } catch (err: any) {
-      toast.error(err.message || "Không thể rời phòng");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể rời phòng lúc này."));
     }
   };
 
   const handleSelectRole = async (memberId: string, roleId: string) => {
+    if (!roleId) {
+      toast.error("Vui lòng chọn một vai diễn hợp lệ.");
+      return;
+    }
     try {
       setMembers((prev) =>
         prev.map((m) =>
           isSameId(m.id, memberId)
             ? {
-                ...m,
-                shadowingRoleId: roleId,
-                role: roles.find((r) => isSameId(r.id, roleId)) as any,
-              }
+              ...m,
+              shadowingRoleId: roleId,
+              role: roles.find((r) => isSameId(r.id, roleId)) as any,
+            }
             : m
         )
       );
@@ -832,8 +872,8 @@ export default function ShadowingRoomPage() {
       broadcastAction("ROLE_SELECTED");
       toast.success("Đã cập nhật vai diễn");
       await handleRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Không thể cập nhật vai diễn");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể cập nhật vai diễn."));
       await handleRefresh();
     }
   };
@@ -846,8 +886,8 @@ export default function ShadowingRoomPage() {
       broadcastAction("MEMBER_KICKED");
       toast.success("Đã xoá thành viên khỏi phòng");
       await handleRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Không thể xoá thành viên");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể xoá thành viên khỏi phòng."));
       await handleRefresh();
     }
   };
@@ -899,8 +939,8 @@ export default function ShadowingRoomPage() {
       toast.success("Đã huỷ lượt luyện tập cá nhân");
       setAttempt(null);
       await handleRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Không thể huỷ lượt luyện tập");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể huỷ lượt luyện tập."));
     }
   };
 
@@ -984,6 +1024,13 @@ export default function ShadowingRoomPage() {
         session={session}
         members={members}
         roles={roles}
+        roleLines={roleLines}
+        progressMap={progressMap}
+        overview={overview}
+        currentLine={currentLine}
+        currentLineOwner={currentLineOwner}
+        segments={segments}
+        currentUserId={currentUserId}
         isHost={isHost}
         myMember={myMember}
         hubStatus={hubStatus}
@@ -993,6 +1040,8 @@ export default function ShadowingRoomPage() {
         onLeaveSession={handleLeaveSession}
         onRefresh={handleRefresh}
         onInviteLearners={handleInviteLearners}
+        onSelectRole={handleSelectRole}
+        onKickMember={handleKickMember}
         isStarting={isStarting}
       />
 
@@ -1009,21 +1058,6 @@ export default function ShadowingRoomPage() {
               autoSeek={autoSeek}
               onAutoSeekChange={setAutoSeek}
               onTimeUpdate={handleTimeUpdate}
-            />
-
-            {/* Members & Roles Roster */}
-            <RoomMembersRoster
-              members={members}
-              roles={roles}
-              roleLines={roleLines}
-              progressMap={progressMap}
-              overview={overview}
-              currentRoleId={currentLine?.shadowingRoleId}
-              currentUserId={currentUserId}
-              isHost={isHost}
-              isScheduled={session.status === "Scheduled"}
-              onSelectRole={handleSelectRole}
-              onKickMember={handleKickMember}
             />
 
             {/* Realtime Activity Feed */}
@@ -1073,20 +1107,18 @@ export default function ShadowingRoomPage() {
                   <button
                     type="button"
                     onClick={() => setActiveScriptTab("timeline")}
-                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold whitespace-nowrap transition-all ${
-                      activeScriptTab === "timeline"
-                        ? "bg-[#5B8267] text-white shadow-sm"
-                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
-                    }`}
+                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold whitespace-nowrap transition-all ${activeScriptTab === "timeline"
+                      ? "bg-[#5B8267] text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
+                      }`}
                   >
                     <ListOrdered className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">Danh sách câu thoại &amp; Tiến độ</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                        activeScriptTab === "timeline"
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
-                      }`}
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${activeScriptTab === "timeline"
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                        }`}
                     >
                       {roleLineCount}
                     </span>
@@ -1095,20 +1127,18 @@ export default function ShadowingRoomPage() {
                   <button
                     type="button"
                     onClick={() => setActiveScriptTab("transcript")}
-                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold whitespace-nowrap transition-all ${
-                      activeScriptTab === "transcript"
-                        ? "bg-[#5B8267] text-white shadow-sm"
-                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
-                    }`}
+                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold whitespace-nowrap transition-all ${activeScriptTab === "transcript"
+                      ? "bg-[#5B8267] text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
+                      }`}
                   >
                     <FileText className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">Lời thoại đồng bộ</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                        activeScriptTab === "transcript"
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
-                      }`}
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${activeScriptTab === "transcript"
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                        }`}
                     >
                       {segments.length}
                     </span>

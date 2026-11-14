@@ -1,0 +1,332 @@
+"use client";
+
+import React, { useState, useMemo, useEffect } from "react";
+import {
+  Trash2,
+  Loader2,
+  RotateCcw,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Scissors,
+} from "lucide-react";
+import { SpeakerDto } from "@/types/speaker";
+import { ShadowingMaterialDto } from "@/types/shadowing";
+import { shadowingApi } from "@/api/shadowing.api";
+import toast from "react-hot-toast";
+import { cn } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api-error";
+
+const ITEMS_PER_PAGE = 4;
+
+interface ExistingMaterialsCardProps {
+  videoId: string | null;
+  speakers: SpeakerDto[];
+  materials: ShadowingMaterialDto[];
+  selectedMaterialId: string | null;
+  onSelectMaterial: (material: ShadowingMaterialDto) => void;
+  onRefreshMaterials: () => void;
+  isLoadingMaterials: boolean;
+}
+
+export function ExistingMaterialsCard({
+  videoId,
+  speakers,
+  materials,
+  selectedMaterialId,
+  onSelectMaterial,
+  onRefreshMaterials,
+  isLoadingMaterials,
+}: ExistingMaterialsCardProps) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const totalPages = Math.max(1, Math.ceil(materials.length / ITEMS_PER_PAGE));
+
+  // Reset to page 1 when changing video
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [videoId]);
+
+  // Clamp page if materials shrink after deletion
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const speakerMetaByKey = useMemo(() => {
+    const map = new Map<string, SpeakerDto>();
+    speakers.forEach((sp) => {
+      if (sp.id) map.set(sp.id.toLowerCase(), sp);
+      if (sp.name) map.set(sp.name.toLowerCase(), sp);
+    });
+    return map;
+  }, [speakers]);
+
+  const pagedMaterials = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return materials.slice(start, start + ITEMS_PER_PAGE);
+  }, [materials, currentPage]);
+
+  const handleDeleteMaterial = async (matId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm("Bạn có chắc chắn muốn xóa trích đoạn này không?")) return;
+
+    try {
+      setDeletingId(matId);
+      await shadowingApi.deleteShadowingMaterial(matId);
+      toast.success("Đã xóa trích đoạn");
+      onRefreshMaterials();
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(
+          err,
+          "Không thể xóa trích đoạn lúc này. Có thể trích đoạn đang được sử dụng trong một phòng luyện tập."
+        )
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-4">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#5B8267]/10 dark:bg-[#5B8267]/20 text-[#5B8267] dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <Scissors className="w-3.5 h-3.5" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+              Các trích đoạn đã có của video này
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Chọn trích đoạn Sẵn sàng để thiết lập phòng
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {videoId && (
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              {materials.length}
+            </span>
+          )}
+          {videoId && (
+            <button
+              type="button"
+              onClick={onRefreshMaterials}
+              disabled={isLoadingMaterials}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              title="Làm mới danh sách trích đoạn"
+            >
+              <RotateCcw
+                className={cn(
+                  "w-3.5 h-3.5",
+                  isLoadingMaterials && "animate-spin text-[#5B8267]"
+                )}
+              />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Content */}
+      {!videoId ? (
+        <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
+          Vui lòng chọn video ở Bước 1 để xem các trích đoạn đã tạo.
+        </div>
+      ) : isLoadingMaterials ? (
+        <div className="py-8 flex items-center justify-center text-slate-400 gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-[#5B8267]" />
+          <span className="text-xs">Đang tải danh sách trích đoạn...</span>
+        </div>
+      ) : materials.length === 0 ? (
+        <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
+          Video này chưa có trích đoạn nào. Hãy tạo trích đoạn đầu tiên ở Bước 2 bên phải.
+        </div>
+      ) : (
+        <>
+          <div className="space-y-2.5">
+            {pagedMaterials.map((mat) => {
+              const isSelected = mat.id === selectedMaterialId;
+              const isReady = mat.status === "Ready";
+              const isDeleting = deletingId === mat.id;
+
+              return (
+                <div
+                  key={mat.id}
+                  onClick={() => isReady && onSelectMaterial(mat)}
+                  className={cn(
+                    "p-3 rounded-xl border transition-all space-y-2.5 text-left",
+                    isReady
+                      ? "cursor-pointer hover:border-[#5B8267] hover:bg-[#5B8267]/5 dark:hover:bg-[#5B8267]/10"
+                      : "opacity-80 cursor-not-allowed",
+                    isSelected
+                      ? "border-[#5B8267] bg-[#5B8267]/5 dark:bg-[#5B8267]/15 ring-2 ring-[#5B8267]/20"
+                      : "border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/50"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {mat.name || "Trích đoạn hội thoại"}
+                        </p>
+
+                        {isReady ? (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                            Sẵn sàng
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 shrink-0 inline-flex items-center gap-1">
+                            <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                            <span>Đang xử lý</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteMaterial(mat.id, e)}
+                      disabled={isDeleting}
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all shrink-0"
+                      title="Xóa trích đoạn"
+                    >
+                      {isDeleting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Role Chips with Avatar & Theme Color */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      {(mat.roles || []).map((r) => {
+                        const matchedSp =
+                          (r.speakerId
+                            ? speakerMetaByKey.get(r.speakerId.toLowerCase())
+                            : undefined) ||
+                          (r.speaker?.name
+                            ? speakerMetaByKey.get(r.speaker.name.toLowerCase())
+                            : undefined);
+                        const roleName =
+                          r.speaker?.name || matchedSp?.name || "Nhân vật";
+                        const roleAvatar =
+                          r.speaker?.avatarUrl || matchedSp?.avatarUrl;
+                        const roleColor =
+                          r.speaker?.themeColor ||
+                          matchedSp?.themeColor ||
+                          "#5B8267";
+
+                        return (
+                          <span
+                            key={r.id}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium border"
+                            style={{
+                              backgroundColor: `${roleColor}12`,
+                              borderColor: `${roleColor}35`,
+                              color: roleColor,
+                            }}
+                          >
+                            {roleAvatar ? (
+                              <img
+                                src={roleAvatar}
+                                alt={roleName}
+                                className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                              />
+                            ) : (
+                              <span
+                                className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold text-white shrink-0"
+                                style={{ backgroundColor: roleColor }}
+                              >
+                                {roleName.charAt(0).toUpperCase()}
+                              </span>
+                            )}
+                            <span className="truncate max-w-[90px]">
+                              {roleName}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+
+                    {isReady && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectMaterial(mat);
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#5B8267] hover:bg-[#476952] text-white transition-all inline-flex items-center gap-1 shadow-2xs shrink-0"
+                      >
+                        <span>Thiết lập</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Pagination Footer (4 trích đoạn / 1 trang) */}
+          {totalPages > 1 && (
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-xs">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Trang {currentPage}/{totalPages}
+              </span>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  title="Trang trước"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                  (page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setCurrentPage(page)}
+                      className={cn(
+                        "min-w-[26px] h-[26px] px-1.5 rounded-lg text-[11px] font-semibold transition-all",
+                        page === currentPage
+                          ? "bg-[#5B8267] text-white shadow-2xs"
+                          : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      )}
+                    >
+                      {page}
+                    </button>
+                  )
+                )}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  disabled={currentPage === totalPages}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  title="Trang sau"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

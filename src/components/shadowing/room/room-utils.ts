@@ -124,6 +124,10 @@ export function getRoleColor(
   if (!roleId || !roles || !roles.length) return "#5B8267";
   const index = roles.findIndex((r) => isSameId(r.id, roleId));
   if (index >= 0) {
+    const matchedColor = roles[index]?.themeColor;
+    if (matchedColor && typeof matchedColor === "string" && matchedColor.trim()) {
+      return matchedColor.trim();
+    }
     return PALETTE[index % PALETTE.length];
   }
   return "#5B8267";
