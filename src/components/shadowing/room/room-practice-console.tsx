@@ -302,10 +302,10 @@ export function RoomPracticeConsole({
   const isCompleted = sessionStatus === "Completed" || (!currentLine && isInProgress);
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-4 shadow-xs space-y-4">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
       {/* Dynamic Turn Banner */}
       <div
-        className={`rounded-xl p-4 border transition-all ${
+        className={`rounded-xl p-3.5 border transition-all ${
           isScheduled
             ? "bg-amber-500/10 border-amber-500/20 text-amber-800 dark:text-amber-300"
             : isCancelled
@@ -313,11 +313,11 @@ export function RoomPracticeConsole({
             : isCompleted
             ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-800 dark:text-emerald-300"
             : isMyTurn
-            ? "bg-[#5B8267]/15 border-[#5B8267]/30 text-[#476952] dark:text-[#78A885] ring-2 ring-[#5B8267]/20 shadow-xs"
-            : "bg-muted/40 border-border text-foreground"
+            ? "bg-[#5B8267]/15 border-[#5B8267]/30 text-[#476952] dark:text-[#78A885] ring-2 ring-[#5B8267]/20 shadow-sm"
+            : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
         }`}
       >
-        <div className="flex items-center gap-2 mb-1.5 font-bold text-sm">
+        <div className="flex items-center gap-2 font-bold text-sm">
           {isScheduled ? (
             <>
               <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -344,7 +344,7 @@ export function RoomPracticeConsole({
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 text-muted-foreground">
+            <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
               <Clock className="w-4 h-4" />
               <span>
                 Đang chờ {currentOwnerMember?.user?.fullName || "thành viên"} (
@@ -356,7 +356,7 @@ export function RoomPracticeConsole({
         </div>
 
         {isInProgress && currentLine && (
-          <p className="text-sm font-semibold mt-2 pl-2 border-l-2 border-current leading-relaxed">
+          <p className="text-sm font-semibold mt-2 pl-2.5 border-l-2 border-current leading-relaxed">
             "{currentLine.text}"
           </p>
         )}
@@ -364,13 +364,13 @@ export function RoomPracticeConsole({
 
       {/* Lead-in Context Section */}
       {isInProgress && isMyTurn && currentLine && (
-        <div className="rounded-xl border border-border/80 p-3 bg-muted/20 space-y-2">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50 dark:bg-slate-800/40 space-y-2">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               Đoạn dẫn trước câu thoại của bạn
             </span>
 
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+            <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={autoPlayLeadIn}
@@ -382,27 +382,29 @@ export function RoomPracticeConsole({
           </div>
 
           {leadInItems.length > 0 ? (
-            <div className="space-y-1 text-xs">
-              {leadInItems.map((item) => {
-                const info = getItemStepInfo(item, members, new Map());
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-start gap-1.5 text-muted-foreground"
-                  >
-                    <span className="font-semibold text-foreground flex-none">
-                      {info.who}:
-                    </span>
-                    <span className="truncate italic">"{info.text}"</span>
-                  </div>
-                );
-              })}
+            <div className="space-y-1.5 text-xs">
+              <div className="max-h-[84px] overflow-y-auto space-y-1 pr-1">
+                {leadInItems.map((item) => {
+                  const info = getItemStepInfo(item, members, new Map());
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-start gap-1.5 text-slate-500 dark:text-slate-400"
+                    >
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 flex-none">
+                        {info.who}:
+                      </span>
+                      <span className="truncate italic">"{info.text}"</span>
+                    </div>
+                  );
+                })}
+              </div>
 
-              <div className="flex items-center gap-2 pt-1.5 flex-wrap">
+              <div className="flex items-center gap-2 pt-1 flex-wrap">
                 <button
                   type="button"
                   onClick={handlePlayLeadInSteps}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted text-foreground transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors"
                 >
                   <Play className="w-3 h-3 text-[#5B8267]" />
                   <span>Phát lại đoạn dẫn</span>
@@ -410,7 +412,7 @@ export function RoomPracticeConsole({
                 <button
                   type="button"
                   onClick={onStopPlayback}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors"
                 >
                   <Square className="w-3 h-3" />
                   <span>Dừng</span>
@@ -423,7 +425,7 @@ export function RoomPracticeConsole({
               </div>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Đây là câu đầu tiên trong bài thoại, không có đoạn dẫn trước.
             </p>
           )}
@@ -431,10 +433,10 @@ export function RoomPracticeConsole({
       )}
 
       {/* Recording & Action Console */}
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {/* Status text or live timer */}
         {recState === "recording" && (
-          <div className="flex items-center justify-center gap-2 py-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-600 dark:text-rose-400 font-medium text-sm animate-pulse">
+          <div className="flex items-center justify-center gap-2 py-2.5 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-600 dark:text-rose-400 font-medium text-sm animate-pulse">
             <Radio className="w-4 h-4 text-rose-600 animate-spin" />
             <span>Đang ghi âm: {recordDuration.toFixed(1)} giây</span>
           </div>
@@ -442,8 +444,8 @@ export function RoomPracticeConsole({
 
         {/* Audio review player */}
         {recState === "review" && audioUrl && (
-          <div className="space-y-2 p-3 bg-muted/30 border border-border rounded-xl">
-            <span className="text-xs text-muted-foreground font-medium block">
+          <div className="space-y-2 p-3 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">
               Bản thu của bạn ({recordDuration.toFixed(1)}s):
             </span>
             <audio src={audioUrl} controls className="w-full h-8" />
@@ -465,7 +467,7 @@ export function RoomPracticeConsole({
               <button
                 type="button"
                 onClick={() => onPlayReferenceAudio(currentLine)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-border bg-card hover:bg-muted text-foreground transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors"
               >
                 <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>Nghe câu mẫu</span>
@@ -481,7 +483,7 @@ export function RoomPracticeConsole({
                 type="button"
                 onClick={handleStartRecord}
                 disabled={!isMyTurn || !isInProgress || isSubmitting}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-xs"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
               >
                 <Mic className="w-4 h-4" />
                 <span>Bắt đầu ghi âm</span>
@@ -493,7 +495,7 @@ export function RoomPracticeConsole({
               <button
                 type="button"
                 onClick={handleStopRecord}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-rose-600 hover:bg-rose-700 transition-colors shadow-xs animate-bounce"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-rose-600 hover:bg-rose-700 transition-colors shadow-sm animate-bounce"
               >
                 <Square className="w-4 h-4 fill-current" />
                 <span>Dừng ghi âm</span>
@@ -507,7 +509,7 @@ export function RoomPracticeConsole({
                   type="button"
                   onClick={resetRecording}
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-border bg-card hover:bg-muted text-foreground transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Ghi lại</span>
@@ -517,7 +519,7 @@ export function RoomPracticeConsole({
                   type="button"
                   onClick={handleSubmitAudio}
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 transition-colors shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 transition-colors shadow-sm"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{isSubmitting ? "Đang gửi..." : "Nộp bài"}</span>
@@ -531,7 +533,7 @@ export function RoomPracticeConsole({
                 type="button"
                 onClick={handleSkipLine}
                 disabled={isSubmitting}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground transition-colors"
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
                 title="Bỏ qua câu thoại này"
               >
                 <SkipForward className="w-3.5 h-3.5" />
@@ -544,7 +546,7 @@ export function RoomPracticeConsole({
               <button
                 type="button"
                 onClick={onCancelAttempt}
-                className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
                 title="Huỷ lượt luyện tập của riêng bạn"
               >
                 <span>Huỷ lượt cá nhân</span>

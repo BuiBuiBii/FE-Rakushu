@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, AlertCircle } from "lucide-react";
+import { ArrowLeft, Loader2, AlertCircle, ListOrdered, FileText } from "lucide-react";
 import toast from "react-hot-toast";
 import { HubConnectionBuilder, HubConnection, HubConnectionState } from "@microsoft/signalr";
 
@@ -14,7 +14,7 @@ import {
   SessionProgressLineDto,
   ShadowingSessionOverviewDto,
 } from "@/types/shadowing-session";
-import { ShadowingRoleDto, ShadowingRoleLineDto } from "@/types/shadowing";
+import { ShadowingRoleLineDto } from "@/types/shadowing";
 import { VideoDetailDto, TranscriptSegmentLearningDto } from "@/types/video";
 import { AttemptSummaryDto } from "@/types/shadowing-attempt";
 
@@ -109,6 +109,7 @@ export default function ShadowingRoomPage() {
   const [autoSeek, setAutoSeek] = useState<boolean>(true);
   const [autoPlayLeadIn, setAutoPlayLeadIn] = useState<boolean>(true);
   const [playbackText, setPlaybackText] = useState<string>("");
+  const [activeScriptTab, setActiveScriptTab] = useState<"timeline" | "transcript">("timeline");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isStarting, setIsStarting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -935,12 +936,12 @@ export default function ShadowingRoomPage() {
   // Render Loading
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 flex flex-col items-center justify-center p-4">
         <Loader2 className="w-10 h-10 text-[#5B8267] animate-spin mb-3" />
-        <p className="text-sm font-medium text-foreground">
+        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
           Đang chuẩn bị phòng luyện tập Shadowing...
         </p>
-        <p className="text-xs text-muted-foreground mt-1">
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
           Đang đồng bộ kịch bản, thành viên và phân vai
         </p>
       </div>
@@ -950,13 +951,13 @@ export default function ShadowingRoomPage() {
   // Render Error
   if (errorMessage || !session) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-        <div className="bg-card border border-border rounded-2xl p-8 max-w-md w-full text-center space-y-4 shadow-sm">
+      <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 flex flex-col items-center justify-center p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 max-w-md w-full text-center space-y-4 shadow-sm">
           <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center">
             <AlertCircle className="w-6 h-6" />
           </div>
-          <h2 className="text-lg font-bold text-foreground">Không tìm thấy phòng</h2>
-          <p className="text-xs text-muted-foreground leading-relaxed">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Không tìm thấy phòng</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
             {errorMessage || "Phòng luyện tập không tồn tại hoặc bạn không có quyền truy cập."}
           </p>
           <div className="pt-2">
@@ -974,9 +975,10 @@ export default function ShadowingRoomPage() {
   }
 
   const currentIndex = currentLine ? roleLines.indexOf(currentLine) + 1 : roleLines.length;
+  const roleLineCount = timelineItems.filter((i) => i.kind === "role").length;
 
   return (
-    <div className="min-h-full flex flex-col text-foreground">
+    <div className="min-h-full flex flex-col text-slate-900 dark:text-slate-100">
       {/* 1. Header */}
       <RoomHeader
         session={session}
@@ -994,12 +996,12 @@ export default function ShadowingRoomPage() {
         isStarting={isStarting}
       />
 
-      {/* 2. Main Two-Column Layout */}
-      <div className="flex-1 w-full p-4 sm:p-6 lg:p-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column (5 cols on large): Media, Transcript, Timeline */}
-          <div className="lg:col-span-6 space-y-5">
-            {/* Video Player */}
+      {/* 2. Main Two-Column Studio Layout */}
+      <div className="flex-1 w-full p-4 sm:p-5 lg:p-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+          {/* Left Column (8 cols on large, matching learner watch page): Large Video Player, Members Roster, Realtime Logs */}
+          <div className="lg:col-span-8 space-y-5">
+            {/* Large Video Player */}
             <RoomVideoSync
               ref={videoRef}
               video={video}
@@ -1007,58 +1009,6 @@ export default function ShadowingRoomPage() {
               autoSeek={autoSeek}
               onAutoSeekChange={setAutoSeek}
               onTimeUpdate={handleTimeUpdate}
-            />
-
-            {/* Transcript Sync */}
-            <RoomTranscriptSync
-              segments={segments}
-              roleLines={roleLines}
-              members={members}
-              roles={roles}
-              currentLineId={currentLine?.id}
-              videoTime={videoTime}
-              onSegmentClick={handleSegmentClick}
-            />
-
-            {/* Role Lines & Progress Timeline */}
-            <RoomTimelineLines
-              timelineItems={timelineItems}
-              members={members}
-              roles={roles}
-              progressMap={progressMap}
-              currentLineId={currentLine?.id}
-              onPlayLine={handlePlayLine}
-              onPlayExtra={handlePlayExtra}
-              onSeekTo={handleSegmentClick}
-            />
-          </div>
-
-          {/* Right Column (6 cols on large): Console, Members Roster, Live Logs */}
-          <div className="lg:col-span-6 space-y-5">
-            {/* Practice & Recording Console */}
-            <RoomPracticeConsole
-              sessionId={sessionId}
-              attemptId={attempt?.id}
-              attemptStatus={attempt?.status}
-              sessionStatus={session.status}
-              currentLine={currentLine}
-              currentIndex={currentIndex}
-              totalLines={roleLines.length}
-              currentOwnerMember={currentLineOwner}
-              isMyTurn={isMyTurn}
-              myMember={myMember}
-              timelineItems={timelineItems}
-              members={members}
-              roles={roles}
-              currentUserId={currentUserId}
-              autoPlayLeadIn={autoPlayLeadIn}
-              onAutoPlayLeadInChange={setAutoPlayLeadIn}
-              onPlayLeadIn={runSequentialSteps}
-              onStopPlayback={stopPlayer}
-              onPlayReferenceAudio={(line) => handlePlayLine(line, "orig")}
-              onLineCompleted={handleLineCompleted}
-              onCancelAttempt={handleCancelAttempt}
-              playbackText={playbackText}
             />
 
             {/* Members & Roles Roster */}
@@ -1085,6 +1035,113 @@ export default function ShadowingRoomPage() {
               onSimulateEvent={handleSimulateEvent}
               onClearEvents={() => setEvents([])}
             />
+          </div>
+
+          {/* Right Column (4 cols on large, matching learner watch page): Practice Console + Tabbed Transcript/Timeline */}
+          <div className="lg:col-span-4 flex flex-col gap-4">
+            {/* Practice & Recording Console */}
+            <RoomPracticeConsole
+              sessionId={sessionId}
+              attemptId={attempt?.id}
+              attemptStatus={attempt?.status}
+              sessionStatus={session.status}
+              currentLine={currentLine}
+              currentIndex={currentIndex}
+              totalLines={roleLines.length}
+              currentOwnerMember={currentLineOwner}
+              isMyTurn={isMyTurn}
+              myMember={myMember}
+              timelineItems={timelineItems}
+              members={members}
+              roles={roles}
+              currentUserId={currentUserId}
+              autoPlayLeadIn={autoPlayLeadIn}
+              onAutoPlayLeadInChange={setAutoPlayLeadIn}
+              onPlayLeadIn={runSequentialSteps}
+              onStopPlayback={stopPlayer}
+              onPlayReferenceAudio={(line) => handlePlayLine(line, "orig")}
+              onLineCompleted={handleLineCompleted}
+              onCancelAttempt={handleCancelAttempt}
+              playbackText={playbackText}
+            />
+
+            {/* Unified Tabbed Panel: Danh sách câu thoại & Tiến độ (Mặc định) | Lời thoại đồng bộ */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col overflow-hidden h-[460px] lg:h-[560px] xl:h-[620px]">
+              {/* Option Tabs Header */}
+              <div className="p-2.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex-none">
+                <div className="w-full flex items-center p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveScriptTab("timeline")}
+                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold whitespace-nowrap transition-all ${
+                      activeScriptTab === "timeline"
+                        ? "bg-[#5B8267] text-white shadow-sm"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
+                    }`}
+                  >
+                    <ListOrdered className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Danh sách câu thoại &amp; Tiến độ</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        activeScriptTab === "timeline"
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {roleLineCount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveScriptTab("transcript")}
+                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold whitespace-nowrap transition-all ${
+                      activeScriptTab === "transcript"
+                        ? "bg-[#5B8267] text-white shadow-sm"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60"
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Lời thoại đồng bộ</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        activeScriptTab === "transcript"
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-300/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {segments.length}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Active Tab Content */}
+              {activeScriptTab === "timeline" ? (
+                <RoomTimelineLines
+                  embedded
+                  timelineItems={timelineItems}
+                  members={members}
+                  roles={roles}
+                  progressMap={progressMap}
+                  currentLineId={currentLine?.id}
+                  onPlayLine={handlePlayLine}
+                  onPlayExtra={handlePlayExtra}
+                  onSeekTo={handleSegmentClick}
+                />
+              ) : (
+                <RoomTranscriptSync
+                  embedded
+                  segments={segments}
+                  roleLines={roleLines}
+                  members={members}
+                  roles={roles}
+                  currentLineId={currentLine?.id}
+                  videoTime={videoTime}
+                  onSegmentClick={handleSegmentClick}
+                />
+              )}
+            </div>
           </div>
         </div>
       </div>

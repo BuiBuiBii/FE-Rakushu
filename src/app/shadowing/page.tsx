@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
 import {
@@ -14,15 +14,18 @@ import { ShadowingSessionInvitationDto } from "@/types/shadowing-invitation";
 import { LearnerProfileResponse } from "@/types/profile";
 import {
   LobbyHeader,
-  PublicSessionsCard,
-  MySessionsCard,
-  PendingInvitationsCard,
+  SessionsDirectory,
+  LobbySessionFilter,
+  VisibilityFilterOption,
 } from "@/components/shadowing/lobby";
 
 export default function ShadowingLobbyPage() {
   const router = useRouter();
 
   // State
+  const [activeFilter, setActiveFilter] = useState<LobbySessionFilter>("public");
+  const [visibilityFilter, setVisibilityFilter] =
+    useState<VisibilityFilterOption>("all");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [publicSessions, setPublicSessions] = useState<ShadowingSessionDto[]>([]);
   const [mySessions, setMySessions] = useState<ShadowingSessionDto[]>([]);
@@ -73,7 +76,6 @@ export default function ShadowingLobbyPage() {
       setIsLoadingPublic(true);
       const res = await shadowingSessionApi.getAllShadowingSessions({
         visibility: "Public",
-        status: "Scheduled",
         pageSize: 50,
       });
       setPublicSessions(res.items || []);
@@ -182,53 +184,72 @@ export default function ShadowingLobbyPage() {
     }
   };
 
+  // Filter "Phòng của tôi": chỉ giữ phòng do chính người dùng làm chủ phòng (hoặc phòng riêng tư được mời)
+  // Phòng công khai của người dùng khác đã tham gia sẽ hiển thị ở mục "Phòng công khai"
+  const displayedMySessions = useMemo(() => {
+    if (!currentUserId) return mySessions;
+    const myIdLower = currentUserId.toLowerCase();
+    return mySessions.filter((session) => {
+      const isHost =
+        !!session.host?.id && session.host.id.toLowerCase() === myIdLower;
+      const isPrivate =
+        String(session.visibility || "").toLowerCase() === "private";
+      return isHost || isPrivate;
+    });
+  }, [mySessions, currentUserId]);
+
   const handleQuickEnter = (roomCode: string) => {
     const cleanId = roomCode.trim();
     if (!cleanId) return;
     router.push(`/shadowing/${cleanId}`);
   };
 
+  const handleFilterChange = (nextFilter: LobbySessionFilter) => {
+    setActiveFilter(nextFilter);
+    setVisibilityFilter("all");
+  };
+
+  const handleVisibilityFilterChange = (nextVisibility: VisibilityFilterOption) => {
+    if (activeFilter === "public" && nextVisibility === "Private") {
+      setActiveFilter("mine");
+      setVisibilityFilter("Private");
+      return;
+    }
+    setVisibilityFilter(nextVisibility);
+  };
+
   return (
-    <div className="w-full space-y-5 px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+    <div className="w-full space-y-4 px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
       <Toaster position="top-right" />
 
-      {/* 1. Header Banner */}
+      {/* 1. Top Breadcrumb & Controls Bar */}
       <LobbyHeader
+        activeFilter={activeFilter}
+        onFilterChange={handleFilterChange}
+        publicCount={publicSessions.length}
+        myCount={displayedMySessions.length}
         onRefresh={handleManualRefresh}
         isRefreshing={isRefreshing}
         onQuickEnter={handleQuickEnter}
-        pendingCount={invitations.length}
+        invitations={invitations}
+        isLoadingInvites={isLoadingInvites}
+        onAcceptInvitation={handleAcceptInvitation}
+        onDeclineInvitation={handleDeclineInvitation}
+        processingInviteId={processingInviteId}
       />
 
-      {/* 2. Main 3-Column Lobby Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Cột 1: Phòng công khai */}
-        <PublicSessionsCard
-          sessions={publicSessions}
-          isLoading={isLoadingPublic}
-          currentUserId={currentUserId}
-          onJoin={handleJoinSession}
-          onEnter={handleEnterSession}
-          joiningId={joiningId}
-        />
-
-        {/* Cột 2: Phòng của tôi */}
-        <MySessionsCard
-          sessions={mySessions}
-          isLoading={isLoadingMine}
-          currentUserId={currentUserId}
-          onEnter={handleEnterSession}
-        />
-
-        {/* Cột 3: Lời mời nhận được */}
-        <PendingInvitationsCard
-          invitations={invitations}
-          isLoading={isLoadingInvites}
-          onAccept={handleAcceptInvitation}
-          onDecline={handleDeclineInvitation}
-          processingId={processingInviteId}
-        />
-      </div>
+      {/* 2. Full-Width Session Directory (Mặc định: Phòng công khai) */}
+      <SessionsDirectory
+        mode={activeFilter}
+        sessions={activeFilter === "public" ? publicSessions : displayedMySessions}
+        isLoading={activeFilter === "public" ? isLoadingPublic : isLoadingMine}
+        currentUserId={currentUserId}
+        visibilityFilter={visibilityFilter}
+        onVisibilityFilterChange={handleVisibilityFilterChange}
+        onJoin={handleJoinSession}
+        onEnter={handleEnterSession}
+        joiningId={joiningId}
+      />
     </div>
   );
 }

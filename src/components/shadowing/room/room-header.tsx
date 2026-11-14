@@ -10,8 +10,6 @@ import {
   Trash2,
   Ban,
   LogOut,
-  Copy,
-  Check,
   Radio,
   Users,
   Video,
@@ -57,7 +55,6 @@ export function RoomHeader({
   onInviteLearners,
   isStarting = false,
 }: RoomHeaderProps) {
-  const [copied, setCopied] = useState(false);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [inviteInput, setInviteInput] = useState("");
   const [isInviting, setIsInviting] = useState(false);
@@ -65,7 +62,6 @@ export function RoomHeader({
   const isScheduled = session.status === "Scheduled";
   const isInProgress = session.status === "InProgress";
   const isCompleted = session.status === "Completed";
-  const isCancelled = session.status === "Cancelled";
 
   const totalRoles = roles.length;
   const membersWithRole = members.filter((m) => !!(m.shadowingRoleId || m.role?.id)).length;
@@ -73,13 +69,6 @@ export function RoomHeader({
     totalRoles > 0 &&
     members.length === totalRoles &&
     membersWithRole === totalRoles;
-
-  const handleCopyCode = () => {
-    navigator.clipboard?.writeText(session.id);
-    setCopied(true);
-    toast.success("Đã sao chép mã phòng vào bộ nhớ tạm");
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const handleSendInvite = async () => {
     const rawIds = inviteInput
@@ -106,13 +95,13 @@ export function RoomHeader({
   };
 
   return (
-    <div className="w-full bg-card border-b border-border/80 sticky top-0 z-30 shadow-xs">
-      <div className="w-full px-4 sm:px-6 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div className="w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
+      <div className="w-full px-4 sm:px-6 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Left: Back, Title, Badges */}
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/shadowing"
-            className="p-2 -ml-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
+            className="p-2 -ml-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title="Quay lại sảnh"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -120,7 +109,7 @@ export function RoomHeader({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg font-bold text-foreground truncate">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
                 {session.title || "Phòng luyện tập Shadowing"}
               </h1>
 
@@ -133,7 +122,7 @@ export function RoomHeader({
                     ? "bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885] border-[#5B8267]/30"
                     : isCompleted
                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                    : "bg-destructive/10 text-destructive border-destructive/20"
+                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                 }`}
               >
                 {isScheduled
@@ -146,7 +135,7 @@ export function RoomHeader({
               </span>
 
               {/* Visibility Badge */}
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                 {session.visibility === "Public" ? (
                   <>
                     <Globe className="w-3 h-3 text-[#5B8267]" />
@@ -154,7 +143,7 @@ export function RoomHeader({
                   </>
                 ) : (
                   <>
-                    <Lock className="w-3 h-3 text-muted-foreground" />
+                    <Lock className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                     Riêng tư
                   </>
                 )}
@@ -181,7 +170,7 @@ export function RoomHeader({
             </div>
 
             {/* Video & Material sub-info */}
-            <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5 truncate">
+            <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {session.material?.video?.title && (
                 <span className="flex items-center gap-1 truncate">
                   <Video className="w-3.5 h-3.5 flex-none" />
@@ -205,26 +194,11 @@ export function RoomHeader({
 
         {/* Right: Actions */}
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          {/* Copy Room ID Button */}
-          <button
-            type="button"
-            onClick={handleCopyCode}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card text-foreground hover:bg-muted transition-colors"
-            title="Sao chép mã phòng"
-          >
-            {copied ? (
-              <Check className="w-3.5 h-3.5 text-[#5B8267]" />
-            ) : (
-              <Copy className="w-3.5 h-3.5 text-muted-foreground" />
-            )}
-            <span>Mã phòng</span>
-          </button>
-
           {/* Refresh button */}
           <button
             type="button"
             onClick={onRefresh}
-            className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
             title="Làm mới trạng thái"
           >
             <RotateCcw className="w-4 h-4" />
@@ -237,7 +211,7 @@ export function RoomHeader({
               <button
                 type="button"
                 onClick={() => setIsInviteOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card text-foreground hover:bg-muted transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
               >
                 <UserPlus className="w-3.5 h-3.5 text-[#5B8267]" />
                 <span>Mời thành viên</span>
@@ -248,7 +222,7 @@ export function RoomHeader({
                 type="button"
                 onClick={onStartSession}
                 disabled={!isReadyToStart || isStarting}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-lg text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                 title={
                   !isReadyToStart
                     ? `Cần đủ ${totalRoles} thành viên và mọi người đều đã chọn vai để bắt đầu`
@@ -277,7 +251,7 @@ export function RoomHeader({
             <button
               type="button"
               onClick={onDeleteSession}
-              className="p-2 rounded-lg text-destructive hover:bg-destructive/10 transition-colors"
+              className="p-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
               title="Xoá phòng này vĩnh viễn"
             >
               <Trash2 className="w-4 h-4" />
@@ -289,7 +263,7 @@ export function RoomHeader({
             <button
               type="button"
               onClick={onLeaveSession}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors border border-border"
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200 dark:border-slate-700"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Rời phòng</span>
@@ -301,13 +275,13 @@ export function RoomHeader({
       {/* Invite Modal / Backdrop */}
       {isInviteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-xl">
-            <h3 className="text-base font-semibold text-foreground mb-2 flex items-center gap-2">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-xl">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-2 flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-[#5B8267]" />
               Mời người học vào phòng
             </h3>
-            <p className="text-xs text-muted-foreground mb-4">
-              Nhập mã định danh (ID) của những người học bạn muốn mời, phân tách bằng dấu phẩy
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Nhập mã định danh của những người học bạn muốn mời, phân tách bằng dấu phẩy
               hoặc xuống dòng. Lời mời sẽ tự động hết hạn 10 phút trước giờ phòng bắt đầu.
             </p>
 
@@ -316,14 +290,14 @@ export function RoomHeader({
               value={inviteInput}
               onChange={(e) => setInviteInput(e.target.value)}
               placeholder="Ví dụ: 7a8b9c..., e1f2d3..."
-              className="w-full px-3 py-2 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-[#5B8267] text-foreground resize-none"
+              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B8267] text-slate-900 dark:text-slate-100 resize-none"
             />
 
             <div className="flex items-center justify-end gap-2 mt-4">
               <button
                 type="button"
                 onClick={() => setIsInviteOpen(false)}
-                className="px-4 py-2 text-sm font-medium rounded-xl border border-border text-foreground hover:bg-muted transition-colors"
+                className="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Đóng
               </button>

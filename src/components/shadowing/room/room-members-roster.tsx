@@ -55,22 +55,22 @@ export function RoomMembersRoster({
   const progressPercent = totalLines > 0 ? Math.min(100, Math.round((doneLines / totalLines) * 100)) : 0;
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-4 shadow-xs space-y-4">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Users className="w-4 h-4 text-[#5B8267]" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Thành viên &amp; Phân vai ({members.length}/{roles.length})
           </h2>
         </div>
 
-        <span className="text-xs text-muted-foreground font-medium">
+        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
           {doneLines}/{totalLines} câu hoàn thành ({progressPercent}%)
         </span>
       </div>
 
       {/* Progress Bar */}
-      <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
+      <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
         <div
           className="bg-[#5B8267] h-full transition-all duration-300 rounded-full"
           style={{ width: `${progressPercent}%` }}
@@ -103,16 +103,17 @@ export function RoomMembersRoster({
           return (
             <div
               key={member.id}
-              className={`rounded-xl border p-3 flex flex-col gap-2.5 transition-all ${isTurn
-                  ? "border-[#5B8267] bg-[#5B8267]/5 ring-2 ring-[#5B8267]/20 shadow-xs"
-                  : "border-border bg-background/50 hover:bg-muted/40"
-                }`}
+              className={`rounded-xl border p-3 flex flex-col gap-2.5 transition-all ${
+                isTurn
+                  ? "border-[#5B8267] bg-[#5B8267]/5 ring-2 ring-[#5B8267]/20 shadow-sm"
+                  : "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70"
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {/* Avatar */}
                   <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-2xs flex-none"
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-sm flex-none"
                     style={{ backgroundColor: roleColor }}
                   >
                     {member.role?.avatarUrl ? (
@@ -128,23 +129,23 @@ export function RoomMembersRoster({
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-semibold text-foreground truncate">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                         {memberName}
                       </span>
                       {isCurrentUser && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885] font-medium">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#5B8267]/15 text-[#5B8267] dark:text-[#78A885] font-medium">
                           Bạn
                         </span>
                       )}
                       {member.joinType === "Host" && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-medium">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-medium">
                           <Crown className="w-2.5 h-2.5" />
                           Chủ phòng
                         </span>
                       )}
                     </div>
 
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
                       <span style={{ color: roleColor }} className="font-medium">
                         {role?.speakerName || "Chưa chọn vai"}
                       </span>
@@ -174,7 +175,7 @@ export function RoomMembersRoster({
                   <select
                     value={roleId || ""}
                     onChange={(e) => onSelectRole(member.id, e.target.value)}
-                    className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
+                    className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#5B8267]"
                   >
                     <option value="">
                       {isCurrentUser ? "— Chọn vai của bạn —" : "— Gán vai cho thành viên —"}
@@ -198,7 +199,7 @@ export function RoomMembersRoster({
                   <button
                     type="button"
                     onClick={() => onKickMember(member.id)}
-                    className="inline-flex items-center gap-1 text-[11px] text-destructive hover:underline p-1"
+                    className="inline-flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:underline p-1"
                   >
                     <UserX className="w-3 h-3" />
                     <span>Xoá khỏi phòng</span>

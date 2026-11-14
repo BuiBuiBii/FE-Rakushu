@@ -11,28 +11,14 @@ interface SrsReviewCardProps {
 }
 
 export function SrsReviewCard({ items = [], isLoading }: SrsReviewCardProps) {
-  // Split items into 3 rows and duplicate for smooth continuous marquee
-  const { row1Items, row2Items, row3Items } = useMemo(() => {
-    if (!items || items.length === 0)
-      return { row1Items: [], row2Items: [], row3Items: [] };
+  // Consolidate items into 1 row and duplicate for smooth continuous marquee
+  const rowItems = useMemo(() => {
+    if (!items || items.length === 0) return [];
 
-    const oneThird = Math.ceil(items.length / 3);
-    let list1 = items.slice(0, oneThird);
-    let list2 = items.slice(oneThird, oneThird * 2);
-    let list3 = items.slice(oneThird * 2);
+    let list = [...items];
+    while (list.length < 8) list = [...list, ...list];
 
-    if (list2.length === 0) list2 = [...list1];
-    if (list3.length === 0) list3 = [...list1];
-
-    while (list1.length < 8) list1 = [...list1, ...list1];
-    while (list2.length < 8) list2 = [...list2, ...list2];
-    while (list3.length < 8) list3 = [...list3, ...list3];
-
-    return {
-      row1Items: [...list1, ...list1],
-      row2Items: [...list2, ...list2],
-      row3Items: [...list3, ...list3],
-    };
+    return [...list, ...list];
   }, [items]);
 
   return (
@@ -56,94 +42,33 @@ export function SrsReviewCard({ items = [], isLoading }: SrsReviewCardProps) {
         </Link>
       </div>
 
-      {/* 2. 3 Hàng thẻ từ vựng lướt mượt mà không bị cụt chữ (Right to Left) hoặc Skeleton */}
-      <div className="relative w-full overflow-hidden my-auto py-1 space-y-2.5 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
+      {/* 2. 1 Hàng thẻ từ vựng lướt mượt mà không bị cụt chữ (Right to Left) hoặc Skeleton */}
+      <div className="relative w-full overflow-hidden my-auto py-1 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
         {isLoading ? (
-          <div className="space-y-2.5 animate-pulse">
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div
-                  key={`sk-r1-${i}`}
-                  className="h-11 sm:h-12 w-20 sm:w-24 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50"
-                />
-              ))}
-            </div>
-            <div className="flex items-center gap-2.5 overflow-hidden pl-6">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div
-                  key={`sk-r2-${i}`}
-                  className="h-11 sm:h-12 w-20 sm:w-24 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50"
-                />
-              ))}
-            </div>
-            <div className="flex items-center gap-2.5 overflow-hidden pl-3">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div
-                  key={`sk-r3-${i}`}
-                  className="h-11 sm:h-12 w-20 sm:w-24 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50"
-                />
-              ))}
-            </div>
+          <div className="flex items-center gap-2.5 overflow-hidden animate-pulse">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div
+                key={`sk-r1-${i}`}
+                className="h-11 sm:h-12 w-20 sm:w-24 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50"
+              />
+            ))}
           </div>
         ) : (
-          <>
-            {/* Row 1 */}
-            {row1Items.length > 0 && (
-              <div className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing">
-                {row1Items.map((item, idx) => (
-                  <div
-                    key={`r1-${item.id}-${idx}`}
-                    className="h-11 sm:h-12 px-3.5 sm:px-4 min-w-[70px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
-                    title={`${item.word} 【${item.reading}】`}
-                  >
-                    <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
-                      {item.word}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Row 2 */}
-            {row2Items.length > 0 && (
-              <div
-                className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing"
-                style={{ animationDuration: "28s" }}
-              >
-                {row2Items.map((item, idx) => (
-                  <div
-                    key={`r2-${item.id}-${idx}`}
-                    className="h-11 sm:h-12 px-3.5 sm:px-4 min-w-[70px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
-                    title={`${item.word} 【${item.reading}】`}
-                  >
-                    <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
-                      {item.word}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Row 3 (Hàng thứ 3 mới thêm theo yêu cầu) */}
-            {row3Items.length > 0 && (
-              <div
-                className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing"
-                style={{ animationDuration: "24s" }}
-              >
-                {row3Items.map((item, idx) => (
-                  <div
-                    key={`r3-${item.id}-${idx}`}
-                    className="h-11 sm:h-12 px-3.5 sm:px-4 min-w-[70px] shrink-0 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-400 hover:bg-amber-50/60 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
-                    title={`${item.word} 【${item.reading}】`}
-                  >
-                    <p className="text-xs sm:text-sm font-black text-[#2d3436] font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
-                      {item.word}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
+          rowItems.length > 0 && (
+            <div className="flex items-center gap-2.5 animate-marquee hover:[animation-play-state:paused] cursor-grab active:cursor-grabbing">
+              {rowItems.map((item, idx) => (
+                <div
+                  key={`r1-${item.id}-${idx}`}
+                  className="h-11 sm:h-12 px-3.5 sm:px-4 min-w-[70px] shrink-0 rounded-xl bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 hover:border-amber-400 hover:bg-amber-50/60 dark:hover:bg-amber-950/30 shadow-2xs hover:shadow-md transition-all flex items-center justify-center text-center group cursor-pointer"
+                  title={`${item.word} 【${item.reading}】`}
+                >
+                  <p className="text-xs sm:text-sm font-black text-[#2d3436] dark:text-slate-100 font-japanese tracking-normal whitespace-nowrap group-hover:text-[#db8b21] transition-colors">
+                    {item.word}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )
         )}
       </div>
     </div>
