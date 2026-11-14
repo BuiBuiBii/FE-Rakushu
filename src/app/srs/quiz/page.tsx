@@ -521,7 +521,24 @@ function parseQuizApiError(err: any): ParsedQuizError {
     };
   }
 
-  // 4. Lỗi không có thẻ đến hạn hôm nay (404 / NO_DUE_ITEMS)
+  // 4a. Không có câu hỏi nào trong ngân hàng đề thi (404 / NO_QUESTIONS_AVAILABLE)
+  if (
+    fullRaw.includes("no_questions_available") ||
+    fullRaw.includes("no bank questions found")
+  ) {
+    return {
+      title: "Chưa có câu hỏi trong ngân hàng đề thi",
+      message:
+        "Tất cả các từ vựng bạn vừa chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển / Curator biên soạn).",
+      suggestion:
+        "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
+      technicalDetail: `HTTP 404: ${backendDetail || "No bank questions found for the selected items."}`,
+      type: "eligibility",
+      canRetry: false,
+    };
+  }
+
+  // 4b. Lỗi không có thẻ đến hạn hôm nay (404 / NO_DUE_ITEMS)
   if (
     status === 404 ||
     fullRaw.includes("no_due_items") ||
@@ -1167,6 +1184,9 @@ function SrsQuizContent() {
         attempt = await srsApi.createQuiz({
           itemIds: uniqueCardIds,
           mode: preferredQuizMode,
+          ...(typeof pendingLaunch?.discardActive === "boolean"
+            ? { discardActive: pendingLaunch.discardActive }
+            : {}),
         });
       } catch (firstErr: any) {
           const firstErrorDetail =
@@ -1186,6 +1206,9 @@ function SrsQuizContent() {
             attempt = await srsApi.createQuiz({
               itemIds: uniqueCardIds,
               mode: "Cramming",
+              ...(typeof pendingLaunch?.discardActive === "boolean"
+                ? { discardActive: pendingLaunch.discardActive }
+                : {}),
             });
           } else {
             throw firstErr;
@@ -1215,8 +1238,8 @@ function SrsQuizContent() {
           localStorage.removeItem("srs_active_quiz_answers");
         }
         setQuizLoadError({
-          title: "Không có câu hỏi ôn tập phù hợp",
-          message: "Các từ vựng bạn chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi.",
+          title: "Chưa có câu hỏi trong ngân hàng đề thi",
+          message: "Các từ vựng bạn chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển / Curator biên soạn).",
           suggestion: "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
           type: "eligibility",
           canRetry: false,
@@ -1235,6 +1258,22 @@ function SrsQuizContent() {
         localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(attempt));
       }
       setQuestions(mappedQuestions);
+
+      // Thông báo các từ vựng bị bỏ qua (skippedItems) nếu ngân hàng chưa có câu hỏi
+      if (attempt.skippedItems && attempt.skippedItems.length > 0) {
+        const skippedNames = attempt.skippedItems
+          .map((item) => item.expression + (item.reading ? ` (${item.reading})` : ""))
+          .join(", ");
+        const skippedCount = attempt.skippedItems.length;
+        toast(
+          `Đã tạo bài Quiz. Lưu ý: có ${skippedCount} từ (${skippedNames}) chưa có câu hỏi trong ngân hàng (đang được Curator biên soạn) nên đã được bỏ qua.`,
+          {
+            icon: "ℹ️",
+            duration: 7000,
+            id: "srs-skipped-items-toast",
+          }
+        );
+      }
 
       // Khởi tạo hạn chót theo expiresAt hoặc createdAt + 60 phút từ Backend
       const startTimeMs = attempt.createdAt
