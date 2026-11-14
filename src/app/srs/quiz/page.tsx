@@ -718,7 +718,6 @@ function SrsQuizContent() {
   const [quizLoadError, setQuizLoadError] = useState<ParsedQuizError | null>(null);
   const [skippedItems, setSkippedItems] = useState<SkippedItemDto[]>([]);
   const [showSkippedNoticeModal, setShowSkippedNoticeModal] = useState<boolean>(false);
-  const [dontShowSkippedNoticeAgain, setDontShowSkippedNoticeAgain] = useState<boolean>(false);
 
   // Hàng đợi lưu đáp án tức thời theo từng câu hỏi (POST/PUT /api/srs/attempts/{attemptId}/details)
   const detailIdMapRef = useRef<Record<string, string>>({});
@@ -907,12 +906,7 @@ function SrsQuizContent() {
               // Khôi phục danh sách từ vựng bị bỏ qua (skippedItems) nếu có trong snapshot
               if (Array.isArray(cachedAttempt?.skippedItems) && cachedAttempt.skippedItems.length > 0) {
                 setSkippedItems(cachedAttempt.skippedItems);
-                if (typeof window !== "undefined") {
-                  const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
-                  if (!isNoticeHidden) {
-                    setShowSkippedNoticeModal(true);
-                  }
-                }
+                setShowSkippedNoticeModal(true);
               } else {
                 setSkippedItems([]);
               }
@@ -1102,12 +1096,7 @@ function SrsQuizContent() {
       // Khôi phục danh sách từ vựng bị bỏ qua (skippedItems) nếu có
       if (Array.isArray(res?.skippedItems) && res.skippedItems.length > 0) {
         setSkippedItems(res.skippedItems);
-        if (typeof window !== "undefined") {
-          const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
-          if (!isNoticeHidden) {
-            setShowSkippedNoticeModal(true);
-          }
-        }
+        setShowSkippedNoticeModal(true);
       } else {
         setSkippedItems([]);
       }
@@ -1391,11 +1380,8 @@ function SrsQuizContent() {
       // Cập nhật danh sách từ vựng bị bỏ qua (skippedItems)
       const currentSkipped = attempt.skippedItems || [];
       setSkippedItems(currentSkipped);
-      if (currentSkipped.length > 0 && typeof window !== "undefined") {
-        const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
-        if (!isNoticeHidden) {
-          setShowSkippedNoticeModal(true);
-        }
+      if (currentSkipped.length > 0) {
+        setShowSkippedNoticeModal(true);
       }
 
       // Khởi tạo hạn chót theo expiresAt hoặc createdAt + 60 phút từ Backend
@@ -3315,29 +3301,10 @@ function SrsQuizContent() {
               • Bạn không cần làm những câu này và thuật toán SM-2 vẫn bảo toàn dữ liệu học tập của bạn.
             </p>
 
-            <div className="pt-1 flex items-center justify-center">
-              <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none group">
-                <input
-                  type="checkbox"
-                  checked={dontShowSkippedNoticeAgain}
-                  onChange={(e) => setDontShowSkippedNoticeAgain(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
-                />
-                <span className="group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors">
-                  Không hiển thị lại lần sau
-                </span>
-              </label>
-            </div>
-
             <div className="pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  if (dontShowSkippedNoticeAgain && typeof window !== "undefined") {
-                    localStorage.setItem("srs_hide_skipped_quiz_modal", "true");
-                  }
-                  setShowSkippedNoticeModal(false);
-                }}
+                onClick={() => setShowSkippedNoticeModal(false)}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
               >
                 Tôi đã hiểu
