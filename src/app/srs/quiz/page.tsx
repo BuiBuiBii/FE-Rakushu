@@ -888,6 +888,7 @@ function SrsQuizContent() {
   const hasInitiatedRef = useRef<string | null>(null);
   const isInitializingRef = useRef<boolean>(false);
   const isSubmittingRef = useRef<boolean>(false);
+  const hasSubmittedRef = useRef<boolean>(false);
   const isTrappingBackRef = useRef<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -1077,6 +1078,9 @@ function SrsQuizContent() {
       const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
       const restoredQuestions = mapQuizAttemptDtoToQuestions(res, userItemsMap);
       const activeId = res.id || idToResume;
+      if (res?.quizId) {
+        setQuizId(res.quizId);
+      }
 
       // Khôi phục map detailId đã lưu (nếu cùng trình duyệt) & đáp án đã chọn trên Backend
       detailIdMapRef.current = {};
@@ -1151,7 +1155,10 @@ function SrsQuizContent() {
   // 1. Khởi tạo đề thi Quiz từ Backend qua SRS 2.0 (POST /api/srs/quizzes)
   const initQuizAttempt = useCallback(
     async (forceNew: boolean = false, overrideCardIds?: string[]) => {
-      if (!forceNew && isInitializingRef.current) return;
+      if (!forceNew && (isInitializingRef.current || hasSubmittedRef.current || isCompleted)) return;
+      if (forceNew) {
+        hasSubmittedRef.current = false;
+      }
       isInitializingRef.current = true;
       isSubmittingRef.current = false;
       setIsLoadingQuiz(true);
@@ -1519,11 +1526,12 @@ function SrsQuizContent() {
 
   const initKey = `${wordsParam || ""}_${modeParam || ""}_${attemptIdParam || ""}`;
   useEffect(() => {
+    if (hasSubmittedRef.current || isCompleted) return;
     if (attemptIdParam && activeAttemptIdRef.current === attemptIdParam) return;
     if (hasInitiatedRef.current === initKey) return;
     hasInitiatedRef.current = initKey;
     initQuizAttempt();
-  }, [initQuizAttempt, initKey, attemptIdParam]);
+  }, [initQuizAttempt, initKey, attemptIdParam, isCompleted]);
 
   // Hiệu ứng đếm ngược đồng hồ 60 phút theo thời gian thực (tránh lệch khi chuyển tab/sleep)
   useEffect(() => {
@@ -1977,6 +1985,7 @@ function SrsQuizContent() {
         window.history.replaceState({}, "", url.toString());
       }
 
+      hasSubmittedRef.current = true;
       setIsCompleted(true);
     } catch (err: any) {
       isSubmittingRef.current = false;
@@ -2010,6 +2019,7 @@ function SrsQuizContent() {
             if (finishedResult.isEvaluated === false) {
               startAiEvaluationPolling(attemptId, finalAnswers);
             }
+            hasSubmittedRef.current = true;
             setIsCompleted(true);
             setSubmitError(null);
             return;
@@ -2179,6 +2189,7 @@ function SrsQuizContent() {
     }
 
     setIsLoadingQuiz(true);
+    hasSubmittedRef.current = false;
     setQuizLoadError(null);
     setSubmitError(null);
     setShowConfirmSubmitModal(false);
