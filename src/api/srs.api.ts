@@ -7,6 +7,7 @@ import {
   SavedItemScheduleDto,
   SrsItemDto,
   CreateQuizRequest,
+  SkippedItemDto,
   GetQuizAttemptsParams,
   QuizAttemptPaginatedList,
   QuizAttemptDetailDto,
@@ -567,6 +568,9 @@ export const srsApi = {
     const requestBody: CreateQuizRequest = {
       itemIds: payload.itemIds ?? null,
       ...(payload.mode ? { mode: payload.mode } : {}),
+      ...(typeof payload.discardActive === "boolean"
+        ? { discardActive: payload.discardActive }
+        : {}),
     };
 
     _inFlightCreateQuiz = (async () => {
@@ -576,6 +580,15 @@ export const srsApi = {
           requestBody
         );
         const rawData = response?.data;
+
+        // Trích xuất danh sách các từ bị bỏ qua do ngân hàng chưa có câu hỏi
+        const rawSkippedItems: SkippedItemDto[] =
+          rawData && typeof rawData === "object" && Array.isArray(rawData.skippedItems)
+            ? rawData.skippedItems.map((item: any) => ({
+                expression: item?.expression || "",
+                reading: item?.reading || null,
+              }))
+            : [];
 
         // 1. Trường hợp 201 Created trả về UUID string trực tiếp hoặc object
         let newAttemptId: string | null = null;
@@ -616,10 +629,18 @@ export const srsApi = {
           typeof rawData === "object" &&
           Array.isArray(rawData.questions)
         ) {
-          return normalizeQuizAttempt(rawData);
+          const normalized = normalizeQuizAttempt(rawData);
+          return {
+            ...normalized,
+            skippedItems: rawSkippedItems,
+          };
         }
 
-        return await srsApi.getAttemptById(newAttemptId);
+        const fetchedAttempt = await srsApi.getAttemptById(newAttemptId);
+        return {
+          ...fetchedAttempt,
+          skippedItems: rawSkippedItems,
+        };
       } finally {
         setTimeout(() => {
           _inFlightCreateQuiz = null;
