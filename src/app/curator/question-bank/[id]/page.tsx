@@ -35,6 +35,7 @@ import {
 } from "@/types/question-bank";
 import { QuizMediaViewer } from "@/components/srs/quiz/quiz-media-viewer";
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
+import { SystemVideoSegmentPicker } from "@/components/curator/question-bank/system-video-segment-picker";
 
 export default function CuratorQuestionDetailPage() {
   const params = useParams();
@@ -54,6 +55,7 @@ export default function CuratorQuestionDetailPage() {
   const [difficulty, setDifficulty] = useState<string>("EASY");
   const [mediaType, setMediaType] = useState<string>("NONE");
   const [mediaUrl, setMediaUrl] = useState<string>("");
+  const [mediaMetadata, setMediaMetadata] = useState<any | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -83,6 +85,7 @@ export default function CuratorQuestionDetailPage() {
         setDifficulty(data.difficulty || "EASY");
         setMediaType(data.mediaType || "NONE");
         setMediaUrl(data.mediaUrl || "");
+        setMediaMetadata(data.mediaMetadata || null);
 
         // Chuẩn hóa danh sách choices từ API (A, B, C, D)
         if (Array.isArray(data.answers) && data.answers.length > 0) {
@@ -207,6 +210,7 @@ export default function CuratorQuestionDetailPage() {
       difficulty: difficulty,
       mediaType: mediaType,
       mediaUrl: mediaUrl.trim() || null,
+      mediaMetadata: mediaMetadata || null,
     };
   };
 
@@ -543,36 +547,36 @@ export default function CuratorQuestionDetailPage() {
                 )}
               </div>
 
-              {/* Khi là dạng Audio Dictation */}
-              {isAudioDictation && (
-                <div className="space-y-2">
-                  <label className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                    Đường dẫn Audio (URL file âm thanh thoại tiếng Nhật)
-                  </label>
-                  <input
-                    type="text"
-                    value={mediaUrl}
-                    onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder="https://... đường dẫn file audio .mp3 hoặc key"
-                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
-              )}
-
-              {/* Khi là dạng Video Cloze */}
-              {isVideoCloze && (
-                <div className="space-y-2">
-                  <label className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                    Đường dẫn Video hội thoại (URL video .mp4)
-                  </label>
-                  <input
-                    type="text"
-                    value={mediaUrl}
-                    onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder="https://... đường dẫn video clip hội thoại"
-                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
+              {/* Khi là dạng Audio Dictation hoặc Video Cloze: Sử dụng Bộ chọn Video & Phân đoạn hệ thống */}
+              {(isVideoCloze || isAudioDictation) && (
+                <SystemVideoSegmentPicker
+                  mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
+                  initialMediaUrl={mediaUrl}
+                  initialMetadata={mediaMetadata}
+                  targetWord={question?.expression || question?.mediaMetadata?.targetWord || undefined}
+                  onSelectSegment={(sel) => {
+                    setMediaUrl(sel.mediaUrl);
+                    setMediaMetadata(sel.mediaMetadata);
+                    // Tự động gợi ý prompt nếu prompt hiện tại đang trống hoặc đang ở dạng mặc định
+                    if (
+                      sel.suggestedPrompt &&
+                      (!questionText.trim() ||
+                        questionText.includes("( ? )") ||
+                        questionText.includes("(?)") ||
+                        questionText.startsWith("Xem đoạn video") ||
+                        questionText.startsWith("Lắng nghe đoạn"))
+                    ) {
+                      setQuestionText(sel.suggestedPrompt);
+                    }
+                    if (isAudioDictation && sel.suggestedAnswer && !correctAnswer.trim()) {
+                      setCorrectAnswer(sel.suggestedAnswer);
+                    }
+                  }}
+                  onClear={() => {
+                    setMediaUrl("");
+                    setMediaMetadata(null);
+                  }}
+                />
               )}
 
               {/* Khi là dạng Hình ảnh (Image) */}
@@ -655,7 +659,7 @@ export default function CuratorQuestionDetailPage() {
                     </div>
                   )}
 
-                  {(mediaType === "AUDIO" || mediaType === "VIDEO") && (
+                  {!isAudioDictation && !isVideoCloze && (mediaType === "AUDIO" || mediaType === "VIDEO") && (
                     <div className="w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
                       <QuizMediaViewer
                         type={mediaType}

@@ -590,7 +590,7 @@ export default function CuratorCreateQuestionPage() {
                   )}
 
                   {/* Preview Audio hoặc Video (Mở rộng toàn bộ w-full nằm trên 1 hàng gọn gàng) */}
-                  {(mediaType === "AUDIO" || mediaType === "VIDEO") && (
+                  {!isAudioDictation && !isVideoCloze && (mediaType === "AUDIO" || mediaType === "VIDEO") && (
                     <div className="w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
                       <QuizMediaViewer
                         type={mediaType}
