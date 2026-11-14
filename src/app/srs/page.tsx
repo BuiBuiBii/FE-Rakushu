@@ -1610,9 +1610,6 @@ export default function SrsUnifiedHubPage() {
                     <h2 className="text-sm sm:text-base font-extrabold text-[#2d3436] dark:text-white leading-tight truncate">
                       Trọng tâm ôn tập hôm nay
                     </h2>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      Thuật toán SM-2 chọn lọc 1–2 từ vựng ưu tiên cao nhất cần củng cố
-                    </p>
                   </div>
                 </div>
 
