@@ -1476,22 +1476,9 @@ export default function SrsUnifiedHubPage() {
 
   const handlePracticeSingleQuiz = useCallback(
     (word: SavedSrsWord) => {
-      // Đảm bảo tối thiểu 2 từ để Backend khởi tạo đề thi trắc nghiệm
-      const companionPool = filteredWords.length >= 2 ? filteredWords : activeWords;
-      const companions = companionPool
-        .filter((w) => w.id !== word.id)
-        .slice(0, 2);
-      const quizWords = [word, ...companions];
-      const uniqueIds = Array.from(new Set(quizWords.map((w) => w.id)));
-
-      if (uniqueIds.length < 2) {
-        toast.error("Cần có tối thiểu 2 từ vựng trong sổ tay để tạo đề Quiz trắc nghiệm!");
-        return;
-      }
-
-      const dueWordIds = quizWords
-        .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
-        .map((w) => w.id);
+      const uniqueIds = [word.id];
+      const isWordDue =
+        word.isDue || word.dueStatus === "due_today" || word.dueStatus === "overdue";
 
       if (activeQuizAttemptId) {
         setActiveModalKind("quiz");
@@ -1500,12 +1487,12 @@ export default function SrsUnifiedHubPage() {
 
       savePendingQuizLaunch({
         itemIds: uniqueIds,
-        dueWordIds,
+        dueWordIds: isWordDue ? [word.id] : [],
         mode: "exam",
       });
       router.push("/srs/quiz");
     },
-    [filteredWords, activeWords, router]
+    [activeQuizAttemptId, router]
   );
 
   // Navigate to Smart Quiz directly (Hỗ trợ báo lỗi qua react-hot-toast cả khi ở trên và khi cuộn xuống dưới)
@@ -1533,9 +1520,9 @@ export default function SrsUnifiedHubPage() {
       // Đảm bảo mảng unique và tối đa 50 từ theo quy định của đề thi Backend
       const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
 
-      if (uniqueIds.length < 2) {
+      if (uniqueIds.length < 1) {
         toast.error(
-          `Cần chọn tối thiểu 2 từ vựng khác nhau để làm bài Quiz (hiện có ${uniqueIds.length} từ). Vui lòng tick chọn ít nhất 2 từ!`,
+          "Vui lòng chọn ít nhất 1 từ vựng để làm bài Quiz!",
           {
             id: "srs-quiz-min-cards",
             position: toastPosition,

@@ -374,31 +374,15 @@ export default function SrsWordDetailPage() {
   const handlePracticeQuiz = useCallback(async () => {
     if (!word) return;
     try {
-      const activeList = await srsApi.getSavedItems({ isActive: true });
-      const activeMapped = activeList.map((card) => mapSrsCardToSavedWord(card));
-      const companions = activeMapped
-        .filter((w) => w.id !== word.id)
-        .slice(0, 2);
-      const quizWords = [word, ...companions];
-      const uniqueIds = Array.from(new Set(quizWords.map((w) => w.id)));
-
-      if (uniqueIds.length < 2) {
-        toast.error("Cần có tối thiểu 2 từ vựng đang kích hoạt trong sổ tay để tạo đề Quiz trắc nghiệm!");
-        return;
-      }
-
-      const dueWordIds = quizWords
-        .filter(
-          (w) =>
-            w.isDue ||
-            w.dueStatus === "due_today" ||
-            w.dueStatus === "overdue"
-        )
-        .map((w) => w.id);
+      const uniqueIds = [word.id];
+      const isWordDue =
+        word.isDue ||
+        word.dueStatus === "due_today" ||
+        word.dueStatus === "overdue";
 
       savePendingQuizLaunch({
         itemIds: uniqueIds,
-        dueWordIds,
+        dueWordIds: isWordDue ? [word.id] : [],
         mode: "exam",
       });
       router.push("/srs/quiz");

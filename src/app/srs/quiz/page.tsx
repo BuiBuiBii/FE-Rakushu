@@ -681,9 +681,9 @@ function parseQuizApiError(err: any): ParsedQuizError {
     return {
       title: "Chưa chọn từ vựng để làm Quiz",
       message:
-        "Bài thi trắc nghiệm Quiz cần tối thiểu 2 từ vựng hợp lệ trong Sổ tay SRS để hệ thống tạo câu hỏi và 4 phương án A, B, C, D.",
+        "Bài thi trắc nghiệm Quiz cần tối thiểu 1 từ vựng hợp lệ trong Sổ tay SRS để hệ thống tạo câu hỏi.",
       suggestion:
-        "Hãy quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên trước khi bắt đầu bài thi nhé!",
+        "Hãy quay lại Sổ tay SRS và tick chọn từ vựng trước khi bắt đầu bài thi nhé!",
       technicalDetail: `HTTP 400: ${backendDetail || "At least one item must be selected"}`,
       type: "eligibility",
       canRetry: false,
@@ -1308,14 +1308,14 @@ function SrsQuizContent() {
       const uniqueCardIds = Array.from(new Set(cardIds)).slice(0, 50);
       setQuizCardIds(uniqueCardIds);
 
-      if (uniqueCardIds.length < 2) {
+      if (uniqueCardIds.length < 1) {
         setQuizLoadError({
-          title: "Số lượng từ chưa đủ để làm Quiz",
+          title: "Chưa chọn từ vựng để làm Quiz",
           message:
-            "Bài thi Quiz trắc nghiệm cần tối thiểu 2 thẻ từ vựng khác nhau để tạo các câu hỏi và 4 phương án lựa chọn (A, B, C, D). Bạn đang chọn ít hơn 2 từ.",
+            "Bài thi Quiz trắc nghiệm cần tối thiểu 1 thẻ từ vựng để tạo đề thi. Bạn chưa chọn từ nào.",
           suggestion:
-            "Vui lòng quay lại Sổ tay SRS và tick chọn từ 2 từ trở lên để hệ thống tạo đề thi nhé!",
-          technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 2)`,
+            "Vui lòng quay lại Sổ tay SRS và tick chọn từ vựng để hệ thống tạo đề thi nhé!",
+          technicalDetail: `Card IDs count: ${uniqueCardIds.length} (minimum required: 1)`,
           type: "eligibility",
           canRetry: false,
         });
