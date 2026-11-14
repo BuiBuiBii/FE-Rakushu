@@ -1697,15 +1697,9 @@ function SrsHistoryPageContent() {
                         )}
                       </div>
 
-                      {item.score != null ? (
-                        <span className="text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
-                          {Math.round(item.score)}%
-                        </span>
-                      ) : (
-                        <span className="text-xs font-black font-mono text-slate-500 dark:text-slate-400 shrink-0">
-                          {item.answeredItems}/{item.totalItems}
-                        </span>
-                      )}
+                      <span className="text-base sm:text-lg font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
+                        {item.score != null ? Math.round(item.score) : progressPct}%
+                      </span>
                     </div>
 
                     {/* Phần giữa: Thống kê ngắn + Thanh tiến độ + Thời gian */}
