@@ -51,7 +51,7 @@ function getUserIdFromToken(): string | null {
       decoded?.uid ||
       decoded?.userId ||
       decoded?.[
-        "http://schemas.xmlsoap.org/ws/2005/08/identity/claims/nameidentifier"
+      "http://schemas.xmlsoap.org/ws/2005/08/identity/claims/nameidentifier"
       ] ||
       null
     );

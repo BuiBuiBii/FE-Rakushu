@@ -51,6 +51,7 @@ import {
   RoomPracticeConsole,
   RoomRealtimeFeed,
   RealtimeFeedEvent,
+  RoomAssessments,
 } from "@/components/shadowing/room";
 
 export default function ShadowingRoomPage() {
@@ -99,6 +100,7 @@ export default function ShadowingRoomPage() {
   const [progressMap, setProgressMap] = useState<Map<string, SessionProgressLineDto>>(new Map());
   const [overview, setOverview] = useState<ShadowingSessionOverviewDto | null>(null);
   const [attempt, setAttempt] = useState<AttemptSummaryDto | null>(null);
+  const [allAttempts, setAllAttempts] = useState<AttemptSummaryDto[]>([]);
 
   // Realtime & Logs
   const [hubStatus, setHubStatus] = useState<"connected" | "reconnecting" | "disconnected" | "error">(
@@ -256,9 +258,10 @@ export default function ShadowingRoomPage() {
       try {
         // 2a. Fetch Attempts
         const attemptRes = await shadowingAttemptApi.getShadowingAttempts(sessionId);
-        const allAttempts = attemptRes.attempts || [];
+        const fetchedAttempts = attemptRes.attempts || [];
+        setAllAttempts(fetchedAttempts);
 
-        let myAttempts = allAttempts.filter((a) => {
+        let myAttempts = fetchedAttempts.filter((a) => {
           return (
             (myMemberId && isSameId(a.memberId, myMemberId)) ||
             (uid && isSameId(a.memberId, uid)) ||
@@ -266,11 +269,11 @@ export default function ShadowingRoomPage() {
           );
         });
 
-        if (!myAttempts.length && allAttempts.length > 0) {
-          if (allAttempts.length === 1) {
-            myAttempts = allAttempts;
+        if (!myAttempts.length && fetchedAttempts.length > 0) {
+          if (fetchedAttempts.length === 1) {
+            myAttempts = fetchedAttempts;
           } else if (myRoleId) {
-            const roleMatch = allAttempts.find((a) => isSameId(a.roleId, myRoleId));
+            const roleMatch = fetchedAttempts.find((a) => isSameId(a.roleId, myRoleId));
             if (roleMatch) myAttempts = [roleMatch];
           }
         }
@@ -723,6 +726,17 @@ export default function ShadowingRoomPage() {
     return buildTimelineItems(roleLines, segments);
   }, [roleLines, segments]);
 
+  const isAllDialogueCompleted = useMemo(() => {
+    if (!session) return false;
+    const status = normalizeState(session.status);
+    if (status === "Scheduled" || status === "Cancelled") return false;
+    if (status === "Completed") return true;
+    return (
+      roleLines.length > 0 &&
+      roleLines.every((l) => (progressMap.get(l.id)?.state || "Pending") !== "Pending")
+    );
+  }, [session, roleLines, progressMap]);
+
   // Auto-seek video when current line changes
   useEffect(() => {
     if (autoSeek && currentLine && videoRef.current) {
@@ -779,6 +793,21 @@ export default function ShadowingRoomPage() {
       runSequentialSteps([step]);
     },
     [members, progressMap, runSequentialSteps]
+  );
+
+  // Play a specific member audio URL (used in assessments breakdown)
+  const handlePlayAudioUrl = useCallback(
+    (url: string, who: string, text?: string | null) => {
+      runSequentialSteps([
+        {
+          url,
+          label: `Bản thu của ${who}`,
+          who,
+          text,
+        },
+      ]);
+    },
+    [runSequentialSteps]
   );
 
   // Video time update handler
@@ -1058,6 +1087,21 @@ export default function ShadowingRoomPage() {
               autoSeek={autoSeek}
               onAutoSeekChange={setAutoSeek}
               onTimeUpdate={handleTimeUpdate}
+            />
+
+            {/* AI Pronunciation Assessment & Pitch Contour (Shown when all lines completed, zero polling) */}
+            <RoomAssessments
+              sessionId={sessionId}
+              isVisible={isAllDialogueCompleted}
+              members={members}
+              roleLines={roleLines}
+              progressMap={progressMap}
+              myMember={myMember}
+              myAttempt={attempt}
+              allAttempts={allAttempts}
+              currentUserId={currentUserId}
+              onPlayAudioUrl={handlePlayAudioUrl}
+              onPlayOriginalLine={(line) => handlePlayLine(line, "orig")}
             />
 
             {/* Realtime Activity Feed */}

@@ -94,7 +94,15 @@ export interface GetShadowingSessionMaterialParams {
   linePageSize?: number;
 }
 
-export type ShadowingAttemptStatus = "Pending" | "Completed" | "Skipped" | "AttemptCancelled" | string;
+export type ShadowingAttemptStatus =
+  | "InProgress"
+  | "Completed"
+  | "Assessed"
+  | "Cancelled"
+  | "Pending"
+  | "Skipped"
+  | "AttemptCancelled"
+  | string;
 
 export interface AttemptDetailDto {
   id: string;

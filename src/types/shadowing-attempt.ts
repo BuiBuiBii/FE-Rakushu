@@ -50,10 +50,47 @@ export interface AttemptViewDto {
   missingLines?: MissingRoleLineDto[] | null;
 }
 
+export type ShadowingAssessmentType = "Automated" | "CuratorReevaluation" | string;
+
+export interface AssessmentDetailDto {
+  id: string;
+  assessmentId: string;
+  attemptDetailId: string;
+  accuracyScore?: number | null;
+  accuracyAssessmentResponse?: string | null;
+  pitchSimilarityScore?: number | null;
+  pitchSimilarityAssessmentResponse?: string | null;
+  feedback?: string | null;
+}
+
+export interface AssessmentWithDetailsDto {
+  id: string;
+  attemptId: string;
+  type: ShadowingAssessmentType;
+  overallScore?: number | null;
+  overallFeedback?: string | null;
+  createdAt: string;
+  details?: AssessmentDetailDto[] | null;
+}
+
+export interface AttemptWithAssessmentsDto {
+  attempt: AttemptSummaryDto;
+  details?: AttemptDetailDtoPaginatedList | null;
+  missingLines?: MissingRoleLineDto[] | null;
+  assessments?: AssessmentWithDetailsDto[] | null;
+}
+
 export interface GetShadowingAttemptParams {
   pageNumber?: number;
   pageSize?: number;
   isSkipped?: boolean;
+}
+
+export interface GetShadowingAttemptAssessmentsParams {
+  pageNumber?: number;
+  pageSize?: number;
+  isSkipped?: boolean;
+  memberId?: string;
 }
 
 export interface CreateAttemptDetailRequestDto {
