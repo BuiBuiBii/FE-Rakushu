@@ -26,7 +26,31 @@ interface QuizMediaViewerProps {
   videoThumbnail?: string;
   videoTitle?: string;
   timestamp?: string;
+  startTime?: number | null;
+  endTime?: number | null;
   compact?: boolean;
+}
+
+function parseMediaSeconds(val: unknown): number | null {
+  if (typeof val === "number" && !isNaN(val)) return Math.max(0, val);
+  if (typeof val !== "string" || !val.trim()) return null;
+  const s = val.trim();
+  if (/^\d+(\.\d+)?$/.test(s)) {
+    const n = parseFloat(s);
+    return isNaN(n) ? null : Math.max(0, n);
+  }
+  const parts = s.split(":").map(Number);
+  if (parts.some(isNaN)) return null;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return null;
+}
+
+function formatSecondsMmSs(sec: number): string {
+  if (isNaN(sec) || sec < 0) return "00:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export function QuizMediaViewer({
@@ -39,8 +63,22 @@ export function QuizMediaViewer({
   videoThumbnail,
   videoTitle,
   timestamp,
+  startTime,
+  endTime,
   compact = false,
 }: QuizMediaViewerProps) {
+  // Parse timing
+  const parsedStart =
+    typeof startTime === "number"
+      ? startTime
+      : parseMediaSeconds(timestamp);
+  const parsedEnd =
+    typeof endTime === "number" && parsedStart != null && endTime > parsedStart
+      ? endTime
+      : parsedStart != null
+      ? parsedStart + 5
+      : null;
+
   // --- AUDIO STATE ---
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioSpeed, setAudioSpeed] = useState<number>(1.0);
@@ -79,19 +117,41 @@ export function QuizMediaViewer({
     if (audioUrl) {
       if (!audioRef.current) {
         const audio = new Audio(audioUrl);
+        audio.preload = "metadata";
         audio.playbackRate = audioSpeed;
         audio.onended = () => {
           setIsPlayingAudio(false);
           setAudioProgress(0);
         };
         audio.ontimeupdate = () => {
+          if (parsedEnd != null && audio.currentTime >= parsedEnd) {
+            audio.pause();
+            if (parsedStart != null) {
+              audio.currentTime = parsedStart;
+            }
+            setIsPlayingAudio(false);
+            setAudioProgress(0);
+            return;
+          }
           if (audio.duration) {
-            setAudioProgress((audio.currentTime / audio.duration) * 100);
+            const start = parsedStart ?? 0;
+            const end = parsedEnd ?? audio.duration;
+            const current = Math.max(0, audio.currentTime - start);
+            const total = Math.max(0.1, end - start);
+            setAudioProgress(Math.min(100, (current / total) * 100));
           }
         };
         audioRef.current = audio;
       }
       audioRef.current.playbackRate = audioSpeed;
+      if (parsedStart != null) {
+        if (
+          audioRef.current.currentTime < parsedStart ||
+          (parsedEnd != null && audioRef.current.currentTime >= parsedEnd)
+        ) {
+          audioRef.current.currentTime = parsedStart;
+        }
+      }
       audioRef.current.play().catch(() => {
         fallbackSpeechAudio();
       });
@@ -131,9 +191,9 @@ export function QuizMediaViewer({
 
   const handleReplayAudio = () => {
     if (audioRef.current) {
-      audioRef.current.currentTime = 0;
+      audioRef.current.currentTime = parsedStart ?? 0;
       audioRef.current.playbackRate = audioSpeed;
-      audioRef.current.play();
+      audioRef.current.play().catch(() => {});
       setIsPlayingAudio(true);
     } else {
       fallbackSpeechAudio();
@@ -339,12 +399,28 @@ export function QuizMediaViewer({
     const handleToggleVideoPlay = () => {
       if (!videoRef.current) return;
       if (videoRef.current.paused) {
-        videoRef.current.play();
+        if (parsedStart != null) {
+          if (
+            videoRef.current.currentTime < parsedStart ||
+            (parsedEnd != null && videoRef.current.currentTime >= parsedEnd)
+          ) {
+            videoRef.current.currentTime = parsedStart;
+          }
+        }
+        videoRef.current.play().catch(() => {});
         setIsPlayingVideo(true);
       } else {
         videoRef.current.pause();
         setIsPlayingVideo(false);
       }
+    };
+
+    const handleReplayVideoSegment = (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!videoRef.current) return;
+      videoRef.current.currentTime = parsedStart ?? 0;
+      videoRef.current.play().catch(() => {});
+      setIsPlayingVideo(true);
     };
 
     return (
@@ -361,8 +437,22 @@ export function QuizMediaViewer({
               src={effectiveVideoUrl}
               poster={effectiveThumb}
               preload="metadata"
-              loop
               playsInline
+              onLoadedMetadata={() => {
+                if (videoRef.current && parsedStart != null) {
+                  videoRef.current.currentTime = parsedStart;
+                }
+              }}
+              onTimeUpdate={() => {
+                if (!videoRef.current) return;
+                if (parsedEnd != null && videoRef.current.currentTime >= parsedEnd) {
+                  videoRef.current.pause();
+                  if (parsedStart != null) {
+                    videoRef.current.currentTime = parsedStart;
+                  }
+                  setIsPlayingVideo(false);
+                }
+              }}
               onPlay={() => setIsPlayingVideo(true)}
               onPause={() => setIsPlayingVideo(false)}
               className="w-full h-full object-cover max-h-[150px] sm:max-h-[180px]"
@@ -395,7 +485,7 @@ export function QuizMediaViewer({
             <button
               type="button"
               className="w-11 h-11 rounded-full bg-[#5B8267]/90 hover:bg-[#5B8267] text-white flex items-center justify-center shadow-lg transition-transform group-hover/vid:scale-110"
-              title={isPlayingVideo ? "Tạm dừng video" : "Phát đoạn video"}
+              title={isPlayingVideo ? "Tạm dừng video" : "Phát đoạn video ngữ cảnh"}
             >
               {isPlayingVideo ? (
                 <Pause className="w-5 h-5 fill-current" />
@@ -405,16 +495,35 @@ export function QuizMediaViewer({
             </button>
           </div>
 
-          {/* Header Bar của Video Clip (Tên bài & Timestamp) */}
+          {/* Header Bar của Video Clip (Tên bài & Phân đoạn phát) */}
           <div className="absolute top-2 left-2 right-2 flex items-center justify-between text-[10px] font-bold text-white bg-black/60 backdrop-blur-xs px-2.5 py-1 rounded-xl">
             <div className="flex items-center gap-1.5 truncate">
               <Video className="w-3 h-3 text-emerald-400 shrink-0" />
-              <span className="truncate">{videoTitle || "Video ngữ cảnh hội thoại"}</span>
+              <span className="truncate">{videoTitle || "Video ngữ cảnh"}</span>
             </div>
-            {timestamp && (
-              <span className="font-mono text-emerald-300 shrink-0">{timestamp}</span>
-            )}
+            <div className="flex items-center gap-1 shrink-0 font-mono text-emerald-300">
+              {parsedStart != null && parsedEnd != null ? (
+                <span>
+                  {formatSecondsMmSs(parsedStart)} - {formatSecondsMmSs(parsedEnd)}
+                </span>
+              ) : timestamp ? (
+                <span>{timestamp}</span>
+              ) : null}
+            </div>
           </div>
+
+          {/* Nút phát lại nhanh phân đoạn chứa từ */}
+          {parsedStart != null && (
+            <button
+              type="button"
+              onClick={handleReplayVideoSegment}
+              className="absolute bottom-2 right-2 px-2 py-0.5 rounded-lg bg-black/65 hover:bg-black/85 text-[10px] font-bold text-white flex items-center gap-1 backdrop-blur-xs cursor-pointer shadow-xs transition-colors"
+              title="Phát lại đoạn chứa từ vựng"
+            >
+              <RotateCcw className="w-2.5 h-2.5 text-emerald-300" />
+              <span>Phát lại đoạn</span>
+            </button>
+          )}
         </div>
       </div>
     );

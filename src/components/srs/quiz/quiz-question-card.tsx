@@ -215,6 +215,8 @@ export function QuizQuestionCard({
             videoThumbnail={question.originContext?.videoThumbnail}
             videoTitle={question.originContext?.videoTitle}
             timestamp={question.originContext?.timestamp}
+            startTime={question.startTimeSeconds ?? question.originContext?.startTimeSeconds}
+            endTime={question.endTimeSeconds ?? question.originContext?.endTimeSeconds}
           />
         </div>
       )}

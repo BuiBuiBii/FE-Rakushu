@@ -146,13 +146,34 @@ function mapQuizAttemptDtoToQuestions(
       matchedItem?.meaning ||
       (reading ? `Cách đọc: ${reading}` : "");
 
+    const rawStartSec =
+      typeof meta?.startTime === "number"
+        ? meta.startTime
+        : typeof matchedItem?.videoContexts?.[0]?.startTime === "number"
+        ? matchedItem.videoContexts[0].startTime
+        : undefined;
+    const rawEndSec =
+      typeof meta?.endTime === "number"
+        ? meta.endTime
+        : typeof matchedItem?.videoContexts?.[0]?.endTime === "number"
+        ? matchedItem.videoContexts[0].endTime
+        : undefined;
+
+    const startTimeSeconds = rawStartSec;
+    const endTimeSeconds =
+      rawEndSec && rawStartSec != null && rawEndSec > rawStartSec
+        ? rawEndSec
+        : rawStartSec != null
+        ? rawStartSec + 5
+        : undefined;
+
     const videoTitle =
       (meta as any)?.videoTitle ||
       matchedItem?.videoContexts?.[0]?.videoTitle ||
       "Video ngữ cảnh";
     const timestamp =
-      typeof meta?.startTime === "number"
-        ? formatSecondsMmSs(meta.startTime)
+      typeof startTimeSeconds === "number"
+        ? formatSecondsMmSs(startTimeSeconds)
         : matchedItem?.videoContexts?.[0]?.startTime
         ? String(matchedItem.videoContexts[0].startTime).slice(0, 5)
         : "00:00";
@@ -182,11 +203,15 @@ function mapQuizAttemptDtoToQuestions(
       questionType: q.questionType || undefined,
       kanjiWord,
       reading,
+      startTimeSeconds,
+      endTimeSeconds,
       originType: "saved_phrase",
       originContext: {
         videoId: matchedItem?.videoContexts?.[0]?.videoId || "immersion-video",
         videoTitle,
         timestamp,
+        startTimeSeconds,
+        endTimeSeconds,
         savedText: exampleJp || promptText,
         videoThumbnail: resolvedVideoThumbnail,
         videoSrc: videoUrl,

@@ -350,6 +350,14 @@ export function QuizSummary({
                       videoThumbnail={currentItem.question.originContext?.videoThumbnail}
                       videoTitle={currentItem.question.originContext?.videoTitle}
                       timestamp={currentItem.question.originContext?.timestamp}
+                      startTime={
+                        currentItem.question.startTimeSeconds ??
+                        currentItem.question.originContext?.startTimeSeconds
+                      }
+                      endTime={
+                        currentItem.question.endTimeSeconds ??
+                        currentItem.question.originContext?.endTimeSeconds
+                      }
                       compact={true}
                     />
                   </div>
