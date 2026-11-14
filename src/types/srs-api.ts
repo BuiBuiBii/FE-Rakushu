@@ -851,6 +851,7 @@ export interface BankQuestionSummaryDto {
   id: string;
   meaningId: string;
   expression?: string | null;
+  reading?: string | null;
   meaning?: string | null;
   questionTypeId: string;
   questionTypeCode?: string | null;
@@ -871,6 +872,7 @@ export interface BankQuestionDetailDto {
   id: string;
   meaningId: string;
   expression?: string | null;
+  reading?: string | null;
   meaning?: string | null;
   questionTypeId: string;
   questionTypeCode?: string | null;

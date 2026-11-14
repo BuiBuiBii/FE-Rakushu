@@ -245,7 +245,7 @@ function QuestionBankContent() {
               className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="Draft">Bản nháp LLM (Chờ duyệt)</option>
+              <option value="Draft">Chờ duyệt (Bản nháp)</option>
               <option value="Published">Đã duyệt (Chính thức)</option>
             </select>
 
@@ -290,9 +290,9 @@ function QuestionBankContent() {
               }}
               className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] font-mono cursor-pointer"
             >
+              <option value={10}>10 / trang</option>
               <option value={20}>20 / trang</option>
               <option value={50}>50 / trang</option>
-              <option value={100}>100 / trang</option>
             </select>
           </div>
         </div>
@@ -375,8 +375,13 @@ function QuestionBankContent() {
                     {/* Cột 1: Từ vựng mục tiêu (Hiển thị rõ từ vựng & ý nghĩa tiếng Việt) */}
                     <td className="py-3.5 pl-5 pr-4 align-top">
                       <div className="space-y-1">
-                        <div className="font-japanese font-bold text-base text-slate-900 dark:text-slate-100 tracking-wide">
-                          {q.expression || "(Chưa gán từ vựng)"}
+                        <div className="font-japanese font-bold text-base text-slate-900 dark:text-slate-100 tracking-wide flex items-baseline gap-1.5 flex-wrap">
+                          <span>{q.expression || "(Chưa gán từ vựng)"}</span>
+                          {(q.reading || q.mediaMetadata?.reading) && (
+                            <span className="text-xs font-normal text-slate-500 dark:text-slate-400 font-sans">
+                              ({q.reading || q.mediaMetadata?.reading})
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 leading-snug line-clamp-2">
                           {q.meaning || "—"}

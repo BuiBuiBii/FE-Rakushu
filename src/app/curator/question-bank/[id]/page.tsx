@@ -709,8 +709,13 @@ export default function CuratorQuestionDetailPage() {
 
             <div className="pt-0.5 select-text">
               <div className="flex items-start justify-between gap-2">
-                <h2 className="font-japanese text-xl font-bold text-slate-900 dark:text-slate-50 leading-tight select-text cursor-text">
-                  {question.expression || "(Không có từ vựng)"}
+                <h2 className="font-japanese text-xl font-bold text-slate-900 dark:text-slate-50 leading-tight select-text cursor-text flex items-baseline gap-2 flex-wrap">
+                  <span>{question.expression || "(Không có từ vựng)"}</span>
+                  {(question.reading || question.mediaMetadata?.reading) && (
+                    <span className="text-sm font-normal text-slate-500 font-sans">
+                      ({question.reading || question.mediaMetadata?.reading})
+                    </span>
+                  )}
                 </h2>
                 {question.expression && (
                   <button
