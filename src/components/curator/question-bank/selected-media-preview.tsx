@@ -121,6 +121,21 @@ export function SelectedMediaPreview({
       });
   };
 
+  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!videoRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const target = startTime + ratio * (effectiveEndTime - startTime);
+    videoRef.current.currentTime = target;
+    setProgress(ratio * 100);
+    if (!isPlaying) {
+      videoRef.current
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => {});
+    }
+  };
+
   return (
     <div className="p-4 rounded-2xl bg-white dark:bg-[#151f28] border-2 border-[#5B8267]/40 dark:border-[#5B8267]/50 shadow-xs space-y-3">
       {/* Top Header */}
@@ -256,10 +271,14 @@ export function SelectedMediaPreview({
                   </span>
                 </div>
 
-                <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden p-[1px]">
+                <div
+                  onClick={handleSeek}
+                  className="w-full h-2 bg-slate-800 rounded-full overflow-hidden p-[1px] cursor-pointer group"
+                  title="Click để tua audio"
+                >
                   <div
                     className={cn(
-                      "h-full bg-teal-400 rounded-full shadow-xs",
+                      "h-full bg-teal-400 rounded-full shadow-xs group-hover:bg-teal-300",
                       progress === 0 ? "transition-none" : "transition-all duration-150 ease-out"
                     )}
                     style={{ width: `${progress}%` }}

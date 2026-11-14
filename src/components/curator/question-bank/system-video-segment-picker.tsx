@@ -490,6 +490,22 @@ export function SystemVideoSegmentPicker({
     }, 700);
   };
 
+  const handleSeekPreview = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!chosenDisplay || !videoPlayerRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const effectiveEndTime = chosenDisplay.endTime + 0.45;
+    const target = chosenDisplay.startTime + ratio * (effectiveEndTime - chosenDisplay.startTime);
+    videoPlayerRef.current.currentTime = target;
+    setPreviewProgress(ratio * 100);
+    if (!isPlayingPreview) {
+      videoPlayerRef.current
+        .play()
+        .then(() => setIsPlayingPreview(true))
+        .catch(() => {});
+    }
+  };
+
   const stopPreview = () => {
     if (previewResetTimerRef.current) {
       clearTimeout(previewResetTimerRef.current);
@@ -697,10 +713,14 @@ export function SystemVideoSegmentPicker({
                     </div>
 
                     {/* Thanh tiến trình */}
-                    <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden p-[1px]">
+                    <div
+                      onClick={handleSeekPreview}
+                      className="w-full h-2 bg-slate-800 rounded-full overflow-hidden p-[1px] cursor-pointer group"
+                      title="Click để tua audio"
+                    >
                       <div
                         className={cn(
-                          "h-full bg-teal-400 rounded-full shadow-xs",
+                          "h-full bg-teal-400 rounded-full shadow-xs group-hover:bg-teal-300",
                           previewProgress === 0 ? "transition-none" : "transition-all duration-150 ease-out"
                         )}
                         style={{ width: `${previewProgress}%` }}
