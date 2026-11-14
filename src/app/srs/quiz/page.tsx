@@ -1041,12 +1041,32 @@ function SrsQuizContent() {
       if (!idToResume) return false;
       const res = await srsApi.getAttemptById(idToResume);
 
+      // NẾU BÀI THI ĐÃ HOÀN THÀNH: Tải kết quả và hiển thị trực tiếp màn hình tổng kết QuizSummary (không redirect /srs)
+      if (res?.status === "Completed") {
+        try {
+          const finishedResult = await srsApi.getAttemptResult(idToResume);
+          if (finishedResult) {
+            applySubmittedResult(finishedResult, {});
+            setAttemptId(idToResume);
+            if (finishedResult.quizId) setQuizId(finishedResult.quizId);
+            setIsCompleted(true);
+            setIsLoadingQuiz(false);
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("srs_active_attempt_id");
+              sessionStorage.removeItem("srs_active_attempt_id");
+            }
+            return true;
+          }
+        } catch (fetchErr) {
+          console.warn("Không thể tải kết quả bài thi đã hoàn thành:", fetchErr);
+        }
+      }
+
       // KIỂM TRA TRẠNG THÁI BÀI THI TỪ BACKEND:
-      // Nếu bài thi đã kết thúc (Canceled, Completed, Expired) hoặc đã quá hạn expiresAt:
+      // Nếu bài thi đã kết thúc (Canceled, Expired) hoặc đã quá hạn expiresAt:
       // Tuyệt đối KHÔNG khôi phục, dọn sạch storage!
       const isDeadStatus =
         res?.status === "Canceled" ||
-        res?.status === "Completed" ||
         res?.status === "Expired";
       const startTimeMs = res?.createdAt
         ? new Date(res.createdAt).getTime()
@@ -1303,38 +1323,20 @@ function SrsQuizContent() {
       const preferredQuizMode =
         effectiveQuizMode === "practice" ? "Cramming" : "SrsReview";
 
-      // Trường hợp 1: Không có cardIds cụ thể -> Tự động nạp các từ đến hạn hoặc từ đang học trong Sổ tay của học viên
+      // Trường hợp không có cardIds cụ thể (không được truyền từ Sổ tay hoặc Launch config):
+      // TUYỆT ĐỐI KHÔNG tự động quét cả sổ tay để sinh đề mới ngoài ý muốn!
       if (cardIds.length === 0) {
-        let candidateItems: SrsItemDto[] = [];
-        try {
-          const dueItems = await srsApi.getSavedItems({ isActive: true, dueOnly: true, pageSize: 50 });
-          candidateItems = dueItems;
-          if (candidateItems.length < 2) {
-            const allActive = await srsApi.getSavedItems({ isActive: true, pageSize: 50 });
-            candidateItems = allActive;
-          }
-        } catch (fetchErr) {
-          console.warn("Không thể tự động nạp từ vựng cho đề Quiz:", fetchErr);
-        }
-
-        const autoValidIds = candidateItems.map((w) => w.id).filter(isGuid).slice(0, 50);
-
-        if (autoValidIds.length < 2) {
-          setQuizLoadError({
-            title: "Chưa có đủ từ vựng để làm Quiz",
-            message:
-              "Bài thi trắc nghiệm Quiz cần tối thiểu 2 thẻ từ vựng trong Sổ tay SRS để hệ thống tạo câu hỏi và các phương án lựa chọn (A, B, C, D).",
-            suggestion:
-              "Vui lòng quay lại Sổ tay SRS tick chọn từ vựng, hoặc xem thêm video bài học để lưu từ mới trước khi làm bài nhé!",
-            technicalDetail: `Số từ khả dụng: ${autoValidIds.length} (yêu cầu tối thiểu: 2)`,
-            type: "eligibility",
-            canRetry: false,
-          });
-          setIsLoadingQuiz(false);
-          return;
-        }
-
-        cardIds = autoValidIds;
+        setQuizLoadError({
+          title: "Chưa chọn từ vựng để ôn tập",
+          message:
+            "Vui lòng quay lại Sổ tay SRS tick chọn từ vựng cần ôn tập hoặc chọn bài học cụ thể để bắt đầu.",
+          suggestion: "Bấm nút bên dưới để quay về Sổ tay SRS nhé!",
+          technicalDetail: "Không có itemIds được truyền vào để tạo đề thi Quiz.",
+          type: "eligibility",
+          canRetry: false,
+        });
+        setIsLoadingQuiz(false);
+        return;
       }
 
       // Đảm bảo danh sách từ vựng độc nhất và tối đa 50 từ theo quy định của đề thi Backend
@@ -1999,7 +2001,7 @@ function SrsQuizContent() {
         );
       }
 
-      // Xóa triệt để toàn bộ phiên làm bài khỏi localStorage và sessionStorage khi đã nộp bài thành công
+      // Dọn dẹp storage phiên làm dở & cập nhật URL giữ attemptId với cờ completed=true để tránh re-trigger
       if (typeof window !== "undefined") {
         localStorage.removeItem(`srs_attempt_details_${attemptId}`);
         localStorage.removeItem("srs_active_attempt_id");
@@ -2007,7 +2009,8 @@ function SrsQuizContent() {
         localStorage.removeItem("srs_active_quiz_snapshot");
         localStorage.removeItem("srs_active_quiz_answers");
         const url = new URL(window.location.href);
-        url.searchParams.delete("attemptId");
+        url.searchParams.set("attemptId", attemptId);
+        url.searchParams.set("completed", "true");
         window.history.replaceState({}, "", url.toString());
       }
 
@@ -2037,7 +2040,8 @@ function SrsQuizContent() {
               localStorage.removeItem("srs_active_quiz_snapshot");
               localStorage.removeItem("srs_active_quiz_answers");
               const url = new URL(window.location.href);
-              url.searchParams.delete("attemptId");
+              url.searchParams.set("attemptId", attemptId);
+              url.searchParams.set("completed", "true");
               window.history.replaceState({}, "", url.toString());
             }
 
