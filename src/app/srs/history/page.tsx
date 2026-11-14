@@ -297,22 +297,16 @@ function getQuizModeBadge(mode?: string | null) {
   if (isPracticeOnly) {
     return {
       isPracticeOnly: true,
-      label:
-        mode === "PracticeAll"
-          ? "Luyện tập (PracticeAll · Không tính SM-2)"
-          : "Ôn tự do (Cramming · Không tính SM-2)",
-      shortLabel:
-        mode === "PracticeAll"
-          ? "Luyện tập · Không tính SM-2"
-          : "Ôn tự do · Không tính SM-2",
+      label: "Ôn tập",
+      shortLabel: "Ôn tập",
       className:
         "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/70",
     };
   }
   return {
     isPracticeOnly: false,
-    label: "Ôn chuẩn SM-2 (SrsReview)",
-    shortLabel: "Ôn chuẩn SM-2",
+    label: "Review",
+    shortLabel: "Review",
     className:
       "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70",
   };
@@ -1837,7 +1831,7 @@ function SrsHistoryPageContent() {
                   {/* Hàng trên: Nhãn Flashcard + Tỷ lệ hoàn thành */}
                   <div className="flex items-start justify-between gap-2">
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 truncate">
-                      Flashcard SM-2
+                      Review
                     </span>
                     <span className="text-base font-black font-mono text-[#5B8267] dark:text-emerald-400 leading-none shrink-0">
                       {progressPct}%
