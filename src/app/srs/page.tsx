@@ -501,9 +501,11 @@ export default function SrsUnifiedHubPage() {
   };
 
   // Hủy bài thi dở dang để giải phóng khóa (SRS 2.0: DELETE /api/srs/attempts/{attemptId})
-  const handleCancelActiveQuiz = async () => {
+  const handleCancelActiveQuiz = async (andStartNew?: boolean) => {
     setIsCancellingActiveQuiz(true);
-    const toastId = toast.loading("Đang giải phóng bài thi dở dang...");
+    const toastId = toast.loading(
+      andStartNew ? "Đang hủy bài cũ và mở bài mới..." : "Đang giải phóng bài thi dở dang..."
+    );
     try {
       if (activeQuizAttemptId) {
         const expireMs = activeQuizMeta?.expiresAt
@@ -534,7 +536,32 @@ export default function SrsUnifiedHubPage() {
       setActiveQuizAttemptId(null);
       setActiveQuizMeta(null);
       setActiveModalKind((curr) => (curr === "quiz" ? null : curr));
-      toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.", { id: toastId });
+
+      if (andStartNew) {
+        let targetWords: SavedSrsWord[] = [];
+        if (selectedWordIds.length > 0) {
+          targetWords = activeWords.filter((w) => selectedWordIds.includes(w.id));
+        } else if (filteredWords.length > 0) {
+          targetWords = filteredWords;
+        } else {
+          targetWords = activeWords;
+        }
+        const uniqueIds = Array.from(new Set(targetWords.map((w) => w.id))).slice(0, 50);
+        const dueWordIds = targetWords
+          .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
+          .map((w) => w.id);
+
+        savePendingQuizLaunch({
+          itemIds: uniqueIds,
+          dueWordIds,
+          mode: "exam",
+          discardActive: true,
+        });
+        toast.success("Đã hủy bài cũ, đang chuyển vào bài thi mới!", { id: toastId });
+        router.push("/srs/quiz");
+      } else {
+        toast.success("Đã hủy bài thi dở dang thành công! Phiên ôn tập của bạn đã được giải phóng.", { id: toastId });
+      }
     } catch (err: any) {
       console.error("Lỗi khi hủy bài thi dở dang từ trang SRS:", err);
       toast.error("Không thể hủy bài thi. Vui lòng thử lại!", { id: toastId });
@@ -1309,6 +1336,15 @@ export default function SrsUnifiedHubPage() {
         .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
         .map((w) => w.id);
 
+      if (activeQuizAttemptId) {
+        setActiveModalKind("quiz");
+        toast("Bạn đang có một bài Quiz đang làm dở dang. Vui lòng chọn 'Tiếp tục làm tiếp' hoặc 'Hủy bài cũ'!", {
+          icon: "⚠️",
+          id: "active-quiz-conflict",
+        });
+        return;
+      }
+
       savePendingQuizLaunch({
         itemIds: uniqueIds,
         dueWordIds,
@@ -1361,6 +1397,16 @@ export default function SrsUnifiedHubPage() {
       const dueWordIds = targetWords
         .filter((w) => w.isDue || w.dueStatus === "due_today" || w.dueStatus === "overdue")
         .map((w) => w.id);
+
+      if (activeQuizAttemptId) {
+        setActiveModalKind("quiz");
+        toast("Bạn đang có một bài Quiz đang làm dở dang. Vui lòng chọn 'Tiếp tục làm tiếp' hoặc 'Hủy bài cũ'!", {
+          icon: "⚠️",
+          id: "active-quiz-conflict",
+          position: toastPosition,
+        });
+        return;
+      }
 
       savePendingQuizLaunch({
         itemIds: uniqueIds,
@@ -1894,7 +1940,7 @@ export default function SrsUnifiedHubPage() {
               resumeLabel: "Tiếp tục làm bài thi",
               cancelLabel: "Hủy bài dở dang",
               isCancelling: isCancellingActiveQuiz,
-              onCancel: handleCancelActiveQuiz,
+              onCancel: () => handleCancelActiveQuiz(),
             }
           : null,
         activeFlashcardSessionId
@@ -2615,16 +2661,26 @@ export default function SrsUnifiedHubPage() {
                 <button
                   type="button"
                   disabled={isCancelling}
-                  onClick={isQuiz ? handleCancelActiveQuiz : handleCancelActiveFlashcard}
+                  onClick={() =>
+                    isQuiz
+                      ? handleCancelActiveQuiz(selectedWordIds.length > 0)
+                      : handleCancelActiveFlashcard()
+                  }
                   className="w-full sm:w-1/2 order-2 sm:order-1 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isCancelling ? (
                     <span className="inline-flex items-center gap-1.5">
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang hủy...</span>
+                      <span>Đang xử lý...</span>
                     </span>
                   ) : (
-                    <span>{isQuiz ? "Hủy bài thi" : "Hủy phiên học"}</span>
+                    <span>
+                      {isQuiz
+                        ? selectedWordIds.length > 0
+                          ? "Hủy cũ & Mở bài mới"
+                          : "Hủy bài thi cũ"
+                        : "Hủy phiên học"}
+                    </span>
                   )}
                 </button>
                 <button
