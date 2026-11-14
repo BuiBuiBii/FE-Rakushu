@@ -614,7 +614,10 @@ export function ContextualPanel({
                 </h4>
                 <div className="space-y-1.5">
                   {activeSub.learningUnits.map((lu) => {
-                    const isSelected = currentToken?.kanji === lu.expression;
+                    const isSelected =
+                      currentToken?.id === lu.id ||
+                      currentToken?.kanji === lu.expression ||
+                      (currentToken?.kanji && lu.expression.startsWith(currentToken.kanji));
                     return (
                       <button
                         key={lu.id}
