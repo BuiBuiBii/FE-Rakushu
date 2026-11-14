@@ -1038,7 +1038,6 @@ function SrsHistoryPageContent() {
     useState<FlashcardSessionDto | null>(null);
   const [flashcardSummaryFallback, setFlashcardSummaryFallback] =
     useState<FlashcardSessionSummaryDto | null>(null);
-  const [isRetryingQuiz, setIsRetryingQuiz] = useState(false);
   const [quizEvalTimedOut, setQuizEvalTimedOut] = useState(false);
   const [isRefreshingQuizEval, setIsRefreshingQuizEval] = useState(false);
 
@@ -1480,23 +1479,6 @@ function SrsHistoryPageContent() {
     loadQuizDetailModal,
     loadFlashcardDetailModal,
   ]);
-
-  const handleRetryQuizFromHistory = async (quizId: string) => {
-    if (!quizId || isRetryingQuiz) return;
-    setIsRetryingQuiz(true);
-    try {
-      const attempt = await srsApi.retryQuiz(quizId);
-      clearModalState();
-      lastHandledDeepLinkRef.current = null;
-      router.push(`/srs/quiz?attemptId=${attempt.id}`);
-    } catch (err) {
-      setDetailError(
-        classifyHistoryError(err, "Không thể tạo lượt làm lại bài Quiz.")
-      );
-    } finally {
-      setIsRetryingQuiz(false);
-    }
-  };
 
   const activePagination = activeTab === "quiz" ? quizData : flashcardData;
   const quizItems: QuizAttemptSummaryDto[] = quizData?.items ?? [];
@@ -2767,27 +2749,12 @@ function SrsHistoryPageContent() {
               ) : null}
             </div>
 
-            {/* Modal Footer */}
+            {/* Modal Footer (Chỉ xem chi tiết - Luồng Retry chỉ thực hiện ở Trang Kết Quả QuizSummary) */}
             <div className="px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50/70 dark:bg-slate-900">
-              {detailKind === "quiz" && quizDetail?.quizId && (
-                <button
-                  type="button"
-                  disabled={isRetryingQuiz}
-                  onClick={() => handleRetryQuizFromHistory(quizDetail.quizId)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#5B8267] hover:bg-[#4b6e56] text-white disabled:opacity-60 transition-colors"
-                >
-                  {isRetryingQuiz ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  )}
-                  Làm lại toàn bộ Quiz
-                </button>
-              )}
               <button
                 type="button"
                 onClick={closeDetailModal}
-                className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="px-5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Đóng
               </button>
