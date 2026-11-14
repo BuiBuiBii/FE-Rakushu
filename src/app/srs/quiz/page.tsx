@@ -654,8 +654,32 @@ function SrsQuizContent() {
 
           const existingDetailId = detailIdMapRef.current[qId];
           if (existingDetailId) {
+            if (!trimmed) {
+              // Học viên hủy chọn (Deselect / Unanswered) -> gọi DELETE /api/srs/attempts/{attId}/details/{detailId}
+              try {
+                await srsApi.deleteAttemptDetail(attId, existingDetailId);
+              } catch (delErr) {
+                console.warn("Lỗi khi xóa detail đáp án:", delErr);
+              }
+              delete detailIdMapRef.current[qId];
+              lastSavedAnswerRef.current[cacheKey] = "";
+              if (typeof window !== "undefined") {
+                try {
+                  const cached = JSON.parse(
+                    localStorage.getItem(`srs_attempt_details_${attId}`) || "{}"
+                  );
+                  delete cached[qId];
+                  localStorage.setItem(
+                    `srs_attempt_details_${attId}`,
+                    JSON.stringify(cached)
+                  );
+                } catch {}
+              }
+              return;
+            }
+
             await srsApi.updateAttemptDetail(attId, existingDetailId, {
-              selectedAnswer: trimmed || null,
+              selectedAnswer: trimmed,
               timeSpentMs: safeMs,
             });
             lastSavedAnswerRef.current[cacheKey] = trimmed;

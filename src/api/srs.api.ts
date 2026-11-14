@@ -707,6 +707,19 @@ export const srsApi = {
   },
 
   /**
+   * 2.5b (SRS 2.0) Xóa đáp án đã lưu khi học viên hủy chọn câu hỏi (Deselect / Unanswered)
+   * Endpoint: DELETE /api/srs/attempts/{attemptId}/details/{detailId}
+   */
+  deleteAttemptDetail: async (
+    attemptId: string,
+    detailId: string
+  ): Promise<void> => {
+    await axiosClient.delete(
+      `/api/srs/attempts/${attemptId}/details/${detailId}`
+    );
+  },
+
+  /**
    * 2.6 (SRS 2.0) Nộp bài thi, chốt điểm, cập nhật SM-2 & kích hoạt chấm AI bất đồng bộ
    * Endpoints: PATCH /api/srs/attempts/{attemptId}/submit -> GET /api/srs/attempts/{attemptId}/result
    */
