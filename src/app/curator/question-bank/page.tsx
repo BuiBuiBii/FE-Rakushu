@@ -18,7 +18,7 @@ import {
   HelpCircle,
   Sparkles,
 } from "lucide-react";
-import { BankQuestionDto, GetBankQuestionsParams, BankQuestionStatus } from "@/types/srs-api";
+import { BankQuestionDto, GetBankQuestionsParams, BankQuestionStatus, BankQuestionStatsDto } from "@/types/srs-api";
 import { SRS_QUESTION_TYPES, resolveQuestionType } from "@/types/question-bank";
 import { srsApi } from "@/api/srs.api";
 
@@ -69,6 +69,15 @@ function QuestionBankContent() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Thống kê toàn bộ Ngân hàng Câu hỏi trong Database (Không giới hạn bởi bảng hiện tại)
+  const [bankStats, setBankStats] = useState<BankQuestionStatsDto>({
+    total: 0,
+    draft: 0,
+    published: 0,
+    media: 0,
+  });
+  const [isStatsLoading, setIsStatsLoading] = useState<boolean>(true);
+
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedTypeId, setSelectedTypeId] = useState<string>("ALL");
@@ -76,7 +85,24 @@ function QuestionBankContent() {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(20);
 
-  // Gọi API GET /api/srs/questions
+  // Lấy dữ liệu thống kê toàn bộ Database (DB-wide KPI)
+  const fetchStats = useCallback(async (forceRefresh = false) => {
+    setIsStatsLoading(true);
+    try {
+      const stats = await srsApi.getBankQuestionStats(forceRefresh);
+      setBankStats(stats);
+    } catch (err) {
+      console.error("Lỗi khi tải thống kê tổng quan ngân hàng câu hỏi:", err);
+    } finally {
+      setIsStatsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
+
+  // Gọi API GET /api/srs/questions cho bảng danh sách
   const fetchQuestions = useCallback(async () => {
     setIsLoading(true);
     setErrorMsg(null);
@@ -95,7 +121,11 @@ function QuestionBankContent() {
       }
 
       const res = await srsApi.getQuestions(params);
-      setQuestions(res);
+      // Loại trừ các câu hỏi đã bị vô hiệu hóa / xóa mềm (Status == Published nhưng isActive === false)
+      const validQuestions = Array.isArray(res)
+        ? res.filter((q) => !(q.status === "Published" && q.isActive === false))
+        : [];
+      setQuestions(validQuestions);
     } catch (err: any) {
       console.error("Lỗi khi tải ngân hàng câu hỏi:", err);
       const msg =
@@ -124,15 +154,6 @@ function QuestionBankContent() {
         item.correctAnswer?.toLowerCase().includes(q)
     );
   }, [questions, searchQuery]);
-
-  // Thống kê 4 thẻ chỉ số
-  const stats = useMemo(() => {
-    const total = questions.length;
-    const draft = questions.filter((q) => q.status === "Draft" || !q.isActive).length;
-    const published = questions.filter((q) => q.status === "Published" || q.isActive).length;
-    const media = questions.filter((q) => q.mediaType && q.mediaType.toUpperCase() !== "NONE").length;
-    return { total, draft, published, media };
-  }, [questions]);
 
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
@@ -189,31 +210,31 @@ function QuestionBankContent() {
         </div>
       </div>
 
-      {/* ── 2. Top 4 Thẻ Chỉ Số ────────────────────────────────────────────── */}
+      {/* ── 2. Top 4 Thẻ Chỉ Số Toàn Ngân Hàng (Database-wide) ────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Thẻ 1: Tổng câu hỏi */}
         <KpiCard
           title="Tổng số câu hỏi"
-          value={isLoading ? "--" : stats.total}
-          subtitle="Trong ngân hàng câu hỏi"
+          value={isStatsLoading && bankStats.total === 0 ? "--" : bankStats.total}
+          subtitle="Toàn bộ trong ngân hàng"
           accent
         />
         {/* Thẻ 2: Câu hỏi chờ duyệt (Draft) */}
         <KpiCard
           title="Chờ kiểm duyệt"
-          value={isLoading ? "--" : stats.draft}
+          value={isStatsLoading && bankStats.total === 0 ? "--" : bankStats.draft}
           subtitle="Câu hỏi nháp AI sinh cần duyệt"
         />
         {/* Thẻ 3: Đã phê duyệt (Published) */}
         <KpiCard
           title="Đã phê duyệt"
-          value={isLoading ? "--" : stats.published}
+          value={isStatsLoading && bankStats.total === 0 ? "--" : bankStats.published}
           subtitle="Sẵn sàng cho phiên ôn tập"
         />
         {/* Thẻ 4: Đa phương thức (Video / Audio) */}
         <KpiCard
           title="Đa phương thức"
-          value={isLoading ? "--" : stats.media}
+          value={isStatsLoading && bankStats.total === 0 ? "--" : bankStats.media}
           subtitle="Gắn Video, Audio hoặc Ảnh"
         />
       </div>
@@ -245,7 +266,7 @@ function QuestionBankContent() {
               className="text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] cursor-pointer"
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="Draft">Bản nháp LLM (Chờ duyệt)</option>
+              <option value="Draft">Chờ duyệt (Bản nháp)</option>
               <option value="Published">Đã duyệt (Chính thức)</option>
             </select>
 
@@ -290,9 +311,9 @@ function QuestionBankContent() {
               }}
               className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0e161e] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-[#5B8267] font-mono cursor-pointer"
             >
+              <option value={10}>10 / trang</option>
               <option value={20}>20 / trang</option>
               <option value={50}>50 / trang</option>
-              <option value={100}>100 / trang</option>
             </select>
           </div>
         </div>
@@ -375,8 +396,13 @@ function QuestionBankContent() {
                     {/* Cột 1: Từ vựng mục tiêu (Hiển thị rõ từ vựng & ý nghĩa tiếng Việt) */}
                     <td className="py-3.5 pl-5 pr-4 align-top">
                       <div className="space-y-1">
-                        <div className="font-japanese font-bold text-base text-slate-900 dark:text-slate-100 tracking-wide">
-                          {q.expression || "(Chưa gán từ vựng)"}
+                        <div className="font-japanese font-bold text-base text-slate-900 dark:text-slate-100 tracking-wide flex items-baseline gap-1.5 flex-wrap">
+                          <span>{q.expression || "(Chưa gán từ vựng)"}</span>
+                          {(q.reading || q.mediaMetadata?.reading) && (
+                            <span className="text-xs font-normal text-slate-500 dark:text-slate-400 font-sans">
+                              ({q.reading || q.mediaMetadata?.reading})
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 leading-snug line-clamp-2">
                           {q.meaning || "—"}
@@ -458,7 +484,10 @@ function QuestionBankContent() {
       {!isLoading && filteredQuestions.length > 0 && (
         <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-            Trang {currentPage} • Đang hiển thị {filteredQuestions.length} câu hỏi
+            Trang {currentPage}
+            {!hasActiveFilters && bankStats.total > 0
+              ? ` / ${Math.ceil(bankStats.total / pageSize)} • Đang hiển thị ${filteredQuestions.length} câu hỏi (Tổng ${bankStats.total})`
+              : ` • Đang hiển thị ${filteredQuestions.length} câu hỏi`}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -475,7 +504,11 @@ function QuestionBankContent() {
             </span>
             <button
               type="button"
-              disabled={questions.length < pageSize || isLoading}
+              disabled={
+                (!hasActiveFilters && bankStats.total > 0
+                  ? currentPage >= Math.ceil(bankStats.total / pageSize)
+                  : questions.length < pageSize) || isLoading
+              }
               onClick={() => setCurrentPage((p) => p + 1)}
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#18232e] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-lg transition-colors disabled:opacity-40 cursor-pointer"
             >

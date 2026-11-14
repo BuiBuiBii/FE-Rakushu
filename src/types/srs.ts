@@ -92,6 +92,8 @@ export interface SrsQuizQuestion {
   questionType?: string;
   kanjiWord?: string;
   reading?: string;
+  /** (SRS 2.0) Đánh dấu từ vựng chưa có câu hỏi chính thức trong ngân hàng đề, đang chờ Curator biên soạn */
+  isSkipped?: boolean;
   originType: QuizOriginType;
   originContext: QuizOriginContext;
   options: QuizOption[];

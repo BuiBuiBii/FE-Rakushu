@@ -7,6 +7,7 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   Calendar,
   Check,
   CheckCircle2,
@@ -43,13 +44,14 @@ import type {
 } from "@/types/srs-api";
 
 type HistoryTab = "quiz" | "flashcard";
-type StatusFilter = "ALL" | "Completed" | "Expired" | "Canceled";
+type StatusFilter = "ALL" | "InProgress" | "Completed" | "Expired" | "Canceled";
 
 const DEFAULT_PAGE_SIZE = 8;
 const PAGE_SIZE_OPTIONS = [8, 16, 32, 50] as const;
 
 const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
   { id: "ALL", label: "Tất cả" },
+  { id: "InProgress", label: "Đang làm dở" },
   { id: "Completed", label: "Hoàn thành" },
   { id: "Expired", label: "Hết hạn" },
   { id: "Canceled", label: "Đã hủy" },
@@ -107,6 +109,9 @@ function SrsHistoryStatusDropdown({
           Trạng thái:
         </span>
         <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+          {value === "InProgress" && (
+            <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+          )}
           {value === "Completed" && (
             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
           )}
@@ -153,6 +158,9 @@ function SrsHistoryStatusDropdown({
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
+                  {f.id === "InProgress" && (
+                    <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                  )}
                   {f.id === "Completed" && (
                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                   )}
@@ -514,6 +522,48 @@ function resolveWordDetailHref(
   return null;
 }
 
+function QuestionVideoPlayer({
+  src,
+  onPlay,
+}: {
+  src: string;
+  onPlay?: (element: HTMLMediaElement) => void;
+}) {
+  const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  return (
+    <div className="relative w-full max-w-xl mx-auto rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 aspect-video shadow-md flex items-center justify-center select-none">
+      <video
+        ref={videoRef}
+        controls
+        preload="auto"
+        playsInline
+        src={src}
+        className="w-full h-full object-contain"
+        onWaiting={() => setIsBuffering(true)}
+        onCanPlay={() => setIsBuffering(false)}
+        onPlaying={() => setIsBuffering(false)}
+        onSeeking={() => setIsBuffering(true)}
+        onSeeked={() => setIsBuffering(false)}
+        onPlay={(e) => {
+          setIsBuffering(false);
+          onPlay?.(e.currentTarget);
+        }}
+      />
+
+      {isBuffering && (
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center gap-2 pointer-events-none z-10 transition-opacity">
+          <Loader2 className="w-8 h-8 text-[#5B8267] animate-spin" />
+          <span className="text-[11px] font-bold text-white tracking-wide bg-black/70 px-3 py-1 rounded-full border border-white/10 shadow-sm">
+            Đang nạp dữ liệu video...
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function renderQuestionMedia(
   mediaType?: string | null,
   mediaUrl?: string | null,
@@ -542,15 +592,7 @@ function renderQuestionMedia(
     upperType === "VIDEO" ||
     /\.(mp4|webm|mov)(\?|$)/i.test(lowerUrl)
   ) {
-    return (
-      <video
-        controls
-        preload="metadata"
-        src={mediaUrl}
-        className="max-h-52 w-full rounded-xl bg-black border border-slate-200 dark:border-slate-700"
-        onPlay={(e) => onPlay?.(e.currentTarget)}
-      />
-    );
+    return <QuestionVideoPlayer src={mediaUrl} onPlay={onPlay} />;
   }
 
   if (
@@ -1304,23 +1346,12 @@ function SrsHistoryPageContent() {
   };
 
   const activePagination = activeTab === "quiz" ? quizData : flashcardData;
-  const rawQuizItems: QuizAttemptSummaryDto[] = quizData?.items ?? [];
-  const rawFlashcardItems: FlashcardSessionSummaryDto[] =
+  const quizItems: QuizAttemptSummaryDto[] = quizData?.items ?? [];
+  const flashcardItems: FlashcardSessionSummaryDto[] =
     flashcardData?.items ?? [];
-  const quizItems = rawQuizItems.filter((item) => item.status !== "InProgress");
-  const flashcardItems = rawFlashcardItems.filter(
-    (item) => item.status !== "InProgress"
-  );
   const visibleItemsCount =
     activeTab === "quiz" ? quizItems.length : flashcardItems.length;
-  const hiddenInProgressCount = Math.max(
-    0,
-    (activeTab === "quiz" ? rawQuizItems.length : rawFlashcardItems.length) -
-      visibleItemsCount
-  );
-  const displayTotalCount = activePagination
-    ? Math.max(0, activePagination.totalCount - hiddenInProgressCount)
-    : 0;
+  const displayTotalCount = activePagination?.totalCount ?? 0;
 
   return (
     <div className="space-y-5 pb-10 pt-1 w-full">
@@ -1471,15 +1502,18 @@ function SrsHistoryPageContent() {
                 const modeBadge = getQuizModeBadge(item.mode);
                 const isCompleted = item.status === "Completed";
                 const isExpired = item.status === "Expired";
+                const isInProgress = item.status === "InProgress";
                 const progressPct =
                   item.totalItems > 0
                     ? Math.round((item.answeredItems / item.totalItems) * 100)
                     : 0;
                 const canOpenDetail =
-                  isCompleted || isExpired || item.status === "Canceled";
+                  isCompleted || isExpired || item.status === "Canceled" || isInProgress;
 
                 const handleCardClick = () => {
-                  if (isCompleted || isExpired) {
+                  if (isInProgress) {
+                    router.push(`/srs/quiz?attemptId=${item.id}`);
+                  } else if (isCompleted || isExpired) {
                     openQuizResultModal(item.id);
                   } else if (item.status === "Canceled") {
                     openQuizSessionDetailModal(item);
@@ -1566,7 +1600,20 @@ function SrsHistoryPageContent() {
                         <span>{badge.label}</span>
                       </span>
 
-                      {canOpenDetail && (
+                      {isInProgress ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/srs/quiz?attemptId=${item.id}`);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer shrink-0"
+                          title="Tiếp tục làm bài thi này"
+                        >
+                          <span>Làm tiếp</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      ) : canOpenDetail && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1596,17 +1643,21 @@ function SrsHistoryPageContent() {
             {flashcardItems.map((item) => {
               const badge = getStatusBadge(item.status);
               const isCompleted = item.status === "Completed";
+              const isInProgress = item.status === "InProgress";
               const canOpenDetail =
                 isCompleted ||
                 item.status === "Expired" ||
-                item.status === "Canceled";
+                item.status === "Canceled" ||
+                isInProgress;
               const progressPct =
                 item.totalItems > 0
                   ? Math.round((item.completedItems / item.totalItems) * 100)
                   : 0;
 
               const handleCardClick = () => {
-                if (isCompleted) {
+                if (isInProgress) {
+                  router.push(`/srs/flashcards?sessionId=${item.id}`);
+                } else if (isCompleted) {
                   openFlashcardResultModal(item.id);
                 } else if (
                   item.status === "Expired" ||
@@ -1672,7 +1723,20 @@ function SrsHistoryPageContent() {
                       <span>{badge.label}</span>
                     </span>
 
-                    {canOpenDetail && (
+                    {isInProgress ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          router.push(`/srs/flashcards?sessionId=${item.id}`);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-[#5B8267] hover:bg-[#4a6b54] text-white shadow-xs transition-colors cursor-pointer shrink-0"
+                        title="Tiếp tục phiên ôn tập này"
+                      >
+                        <span>Làm tiếp</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    ) : canOpenDetail && (
                       <button
                         type="button"
                         onClick={(e) => {

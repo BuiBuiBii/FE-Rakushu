@@ -10,6 +10,7 @@ import {
   QuizAttemptDetailDto,
   QuizAttemptResultDto,
   SrsItemDto,
+  SkippedItemDto,
 } from "@/types/srs-api";
 import { SrsQuizQuestion, QuizSessionResult } from "@/types/srs";
 import {
@@ -28,7 +29,7 @@ import { QuizHeader } from "@/components/srs/quiz/quiz-header";
 import { QuizOriginCard } from "@/components/srs/quiz/quiz-origin-card";
 import { QuizQuestionCard } from "@/components/srs/quiz/quiz-question-card";
 import { QuizSummary } from "@/components/srs/quiz/quiz-summary";
-import toast from "react-hot-toast";
+import toast, { Toaster } from "react-hot-toast";
 import {
   ArrowRight,
   ArrowLeft,
@@ -46,6 +47,7 @@ import {
   X,
   Ban,
   Play,
+  Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -110,7 +112,9 @@ function mapQuizAttemptDtoToQuestions(
   userItemsMap?: Map<string, SrsItemDto>
 ): SrsQuizQuestion[] {
   const rawQuestions = Array.isArray(attempt.questions) ? attempt.questions : [];
-  return rawQuestions.map((q, idx) => {
+  if (rawQuestions.length === 0) return [];
+
+  const realQuestions: SrsQuizQuestion[] = rawQuestions.map((q, idx) => {
     const promptText = q.question || "";
     const seq = q.sequence ?? idx + 1;
     const meta = q.mediaMetadata;
@@ -229,6 +233,89 @@ function mapQuizAttemptDtoToQuestions(
       videoUrl,
     };
   });
+
+  // (SRS 2.0) Đưa các từ vựng chưa có câu hỏi (skippedItems) vào cuối đề thi thành các thẻ chờ biên soạn
+  const rawSkipped = Array.isArray(attempt.skippedItems) ? attempt.skippedItems : [];
+  const skippedQuestions: SrsQuizQuestion[] = rawSkipped.map((skipped, sIdx) => {
+    const seq = realQuestions.length + sIdx + 1;
+    const kanjiWord = skipped.expression;
+    const reading = skipped.reading || "";
+    const matchedItem = userItemsMap
+      ? userItemsMap.get(kanjiWord)
+      : undefined;
+
+    const exampleJp =
+      matchedItem?.meaning || (reading ? `「${kanjiWord}」` : "");
+    const exampleVi =
+      matchedItem?.meaning || (reading ? `Cách đọc: ${reading}` : "");
+
+    const videoTitle =
+      matchedItem?.videoContexts?.[0]?.videoTitle || "Video ngữ cảnh";
+    const timestamp = matchedItem?.videoContexts?.[0]?.startTime
+      ? String(matchedItem.videoContexts[0].startTime).slice(0, 5)
+      : "00:00";
+    const resolvedVideoThumbnail =
+      matchedItem?.videoContexts?.[0]?.thumbnailUrl || undefined;
+    const videoUrl = matchedItem?.videoContexts?.[0]?.videoUrl || undefined;
+
+    return {
+      id: `skipped-${sIdx}-${kanjiWord}`,
+      title: `Câu hỏi ${seq}`,
+      question: `Từ vựng 「${kanjiWord}」`,
+      questionType: undefined,
+      kanjiWord,
+      reading,
+      isSkipped: true,
+      originType: "saved_phrase" as const,
+      originContext: {
+        videoId: matchedItem?.videoContexts?.[0]?.videoId || "immersion-video",
+        videoTitle,
+        timestamp,
+        savedText: exampleJp || kanjiWord,
+        videoThumbnail: resolvedVideoThumbnail,
+        videoSrc: videoUrl,
+      },
+      options: [],
+      correctOptionId: "",
+      adaptiveFeedback: {
+        correctTitle: "Đang chờ biên soạn",
+        correctExplanation:
+          "Từ vựng này đang được Giám tuyển (Curator) biên soạn câu hỏi chính thức.",
+        wrongExplanation: "",
+        nativeProTip: "",
+        usageExampleJp: exampleJp,
+        usageExampleVi: exampleVi,
+        aiFeedback: null,
+        baseExplanation: null,
+      },
+      itemFlashcard: {
+        id: matchedItem?.id,
+        word: kanjiWord,
+        reading,
+        romaji: "",
+        meaning: matchedItem?.meaning || "",
+        partOfSpeech: "Cụm từ / Điểm ngữ pháp trọng tâm",
+        jlptLevel: "N3",
+        tags: ["Hội thoại", "Video trích dẫn"],
+        exampleSentenceJp: exampleJp,
+        exampleSentenceVi: exampleVi,
+        videoTitle,
+        timestamp,
+        videoThumbnail: resolvedVideoThumbnail,
+      },
+      sm2State: {
+        repetitions: 1,
+        easeFactor: 2.5,
+        intervalDays: 1,
+        retentionScore: 50,
+      },
+      imageUrl: undefined,
+      audioUrl: undefined,
+      videoUrl,
+    };
+  });
+
+  return [...realQuestions, ...skippedQuestions];
 }
 
 function collectKnownDueWordIds(dueWordsParamStr: string | null): string[] {
@@ -276,13 +363,14 @@ function mapResultToQuizSessionData(
       const foundIdx = questions.findIndex((item) => item.id === rId);
       const qIdx = foundIdx >= 0 ? foundIdx : idx;
       const q = questions[qIdx];
-      if (!q) return;
+      if (!q || q.isSkipped) return;
       const ans = String(r.selectedAnswer ?? finalAnswers[qIdx] ?? "").trim();
       if (!ans) return;
       sourceEntries.push({ r, q, qIdx });
     });
   } else {
     questions.forEach((q, qIdx) => {
+      if (q.isSkipped) return;
       const ans = String(finalAnswers[qIdx] ?? "").trim();
       if (!ans) return;
       sourceEntries.push({ r: q, q, qIdx });
@@ -396,7 +484,7 @@ function mapResultToQuizSessionData(
   const totalAttemptQuestions =
     (result as any).totalItems ||
     (result as any).totalQuestions ||
-    questions.length;
+    questions.filter((q) => !q.isSkipped).length;
   const totalQ = updatedQuestions.length;
   const correctA = updatedQuestions.filter((u) => u.isCorrect).length;
   const accRate = Math.round((correctA / (totalQ || 1)) * 100);
@@ -521,7 +609,24 @@ function parseQuizApiError(err: any): ParsedQuizError {
     };
   }
 
-  // 4. Lỗi không có thẻ đến hạn hôm nay (404 / NO_DUE_ITEMS)
+  // 4a. Không có câu hỏi nào trong ngân hàng đề thi (404 / NO_QUESTIONS_AVAILABLE)
+  if (
+    fullRaw.includes("no_questions_available") ||
+    fullRaw.includes("no bank questions found")
+  ) {
+    return {
+      title: "Chưa có câu hỏi trong ngân hàng đề thi",
+      message:
+        "Tất cả các từ vựng bạn vừa chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển / Curator biên soạn).",
+      suggestion:
+        "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
+      technicalDetail: `HTTP 404: ${backendDetail || "No bank questions found for the selected items."}`,
+      type: "eligibility",
+      canRetry: false,
+    };
+  }
+
+  // 4b. Lỗi không có thẻ đến hạn hôm nay (404 / NO_DUE_ITEMS)
   if (
     status === 404 ||
     fullRaw.includes("no_due_items") ||
@@ -611,6 +716,9 @@ function SrsQuizContent() {
   const [questions, setQuestions] = useState<SrsQuizQuestion[]>([]);
   const [isLoadingQuiz, setIsLoadingQuiz] = useState<boolean>(true);
   const [quizLoadError, setQuizLoadError] = useState<ParsedQuizError | null>(null);
+  const [skippedItems, setSkippedItems] = useState<SkippedItemDto[]>([]);
+  const [showSkippedNoticeModal, setShowSkippedNoticeModal] = useState<boolean>(false);
+  const [dontShowSkippedNoticeAgain, setDontShowSkippedNoticeAgain] = useState<boolean>(false);
 
   // Hàng đợi lưu đáp án tức thời theo từng câu hỏi (POST/PUT /api/srs/attempts/{attemptId}/details)
   const detailIdMapRef = useRef<Record<string, string>>({});
@@ -654,8 +762,32 @@ function SrsQuizContent() {
 
           const existingDetailId = detailIdMapRef.current[qId];
           if (existingDetailId) {
+            if (!trimmed) {
+              // Học viên hủy chọn (Deselect / Unanswered) -> gọi DELETE /api/srs/attempts/{attId}/details/{detailId}
+              try {
+                await srsApi.deleteAttemptDetail(attId, existingDetailId);
+              } catch (delErr) {
+                console.warn("Lỗi khi xóa detail đáp án:", delErr);
+              }
+              delete detailIdMapRef.current[qId];
+              lastSavedAnswerRef.current[cacheKey] = "";
+              if (typeof window !== "undefined") {
+                try {
+                  const cached = JSON.parse(
+                    localStorage.getItem(`srs_attempt_details_${attId}`) || "{}"
+                  );
+                  delete cached[qId];
+                  localStorage.setItem(
+                    `srs_attempt_details_${attId}`,
+                    JSON.stringify(cached)
+                  );
+                } catch {}
+              }
+              return;
+            }
+
             await srsApi.updateAttemptDetail(attId, existingDetailId, {
-              selectedAnswer: trimmed || null,
+              selectedAnswer: trimmed,
               timeSpentMs: safeMs,
             });
             lastSavedAnswerRef.current[cacheKey] = trimmed;
@@ -771,6 +903,19 @@ function SrsQuizContent() {
             if (cachedAttempt?.questions?.length > 0 && isMatch) {
               const activeId = cachedId || idToResume;
               const mapped = mapQuizAttemptDtoToQuestions(cachedAttempt);
+
+              // Khôi phục danh sách từ vựng bị bỏ qua (skippedItems) nếu có trong snapshot
+              if (Array.isArray(cachedAttempt?.skippedItems) && cachedAttempt.skippedItems.length > 0) {
+                setSkippedItems(cachedAttempt.skippedItems);
+                if (typeof window !== "undefined") {
+                  const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
+                  if (!isNoticeHidden) {
+                    setShowSkippedNoticeModal(true);
+                  }
+                }
+              } else {
+                setSkippedItems([]);
+              }
 
               let cachedAnswers: Record<number, string> = {};
               try {
@@ -954,6 +1099,19 @@ function SrsQuizContent() {
       setCurrentIndex(targetIndex);
       setSelectedOptionId(restoredAnswers[targetIndex] || null);
 
+      // Khôi phục danh sách từ vựng bị bỏ qua (skippedItems) nếu có
+      if (Array.isArray(res?.skippedItems) && res.skippedItems.length > 0) {
+        setSkippedItems(res.skippedItems);
+        if (typeof window !== "undefined") {
+          const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
+          if (!isNoticeHidden) {
+            setShowSkippedNoticeModal(true);
+          }
+        }
+      } else {
+        setSkippedItems([]);
+      }
+
       // Khôi phục đồng hồ đếm ngược 60 phút theo startedAt từ Backend
       expireTimeMsRef.current = expireTimeMs;
       hasAutoExpiredRef.current = false;
@@ -1030,7 +1188,12 @@ function SrsQuizContent() {
           }
         }
 
-        if (!forceNew && (!overrideCardIds || overrideCardIds.length === 0)) {
+        const hasPendingItems = Boolean(
+          (overrideCardIds && overrideCardIds.length > 0) ||
+          (pendingLaunch?.itemIds && pendingLaunch.itemIds.length > 0)
+        );
+
+        if (!forceNew && !hasPendingItems) {
           // Nếu có attemptId được chỉ định rõ hoặc còn lưu phiên làm dở, ưu tiên khôi phục ngay
           const targetResumeId =
             attemptIdParam ||
@@ -1045,6 +1208,13 @@ function SrsQuizContent() {
               setIsLoadingQuiz(false);
               return;
             }
+          }
+        } else if (attemptIdParam) {
+          // Người dùng bấm trực tiếp vào liên kết tiếp tục làm bài có ?attemptId=...
+          const resumed = await resumeAttemptById(attemptIdParam);
+          if (resumed) {
+            setIsLoadingQuiz(false);
+            return;
           }
         }
 
@@ -1143,6 +1313,9 @@ function SrsQuizContent() {
         attempt = await srsApi.createQuiz({
           itemIds: uniqueCardIds,
           mode: preferredQuizMode,
+          ...(typeof pendingLaunch?.discardActive === "boolean"
+            ? { discardActive: pendingLaunch.discardActive }
+            : {}),
         });
       } catch (firstErr: any) {
           const firstErrorDetail =
@@ -1162,6 +1335,9 @@ function SrsQuizContent() {
             attempt = await srsApi.createQuiz({
               itemIds: uniqueCardIds,
               mode: "Cramming",
+              ...(typeof pendingLaunch?.discardActive === "boolean"
+                ? { discardActive: pendingLaunch.discardActive }
+                : {}),
             });
           } else {
             throw firstErr;
@@ -1191,8 +1367,8 @@ function SrsQuizContent() {
           localStorage.removeItem("srs_active_quiz_answers");
         }
         setQuizLoadError({
-          title: "Không có câu hỏi ôn tập phù hợp",
-          message: "Các từ vựng bạn chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi.",
+          title: "Chưa có câu hỏi trong ngân hàng đề thi",
+          message: "Các từ vựng bạn chọn hiện chưa có câu hỏi trắc nghiệm tương ứng trong ngân hàng đề thi (đang được Giám tuyển / Curator biên soạn).",
           suggestion: "Vui lòng quay lại Sổ tay SRS và tick chọn các từ vựng khác để làm bài nhé!",
           type: "eligibility",
           canRetry: false,
@@ -1211,6 +1387,16 @@ function SrsQuizContent() {
         localStorage.setItem("srs_active_quiz_snapshot", JSON.stringify(attempt));
       }
       setQuestions(mappedQuestions);
+
+      // Cập nhật danh sách từ vựng bị bỏ qua (skippedItems)
+      const currentSkipped = attempt.skippedItems || [];
+      setSkippedItems(currentSkipped);
+      if (currentSkipped.length > 0 && typeof window !== "undefined") {
+        const isNoticeHidden = localStorage.getItem("srs_hide_skipped_quiz_modal") === "true";
+        if (!isNoticeHidden) {
+          setShowSkippedNoticeModal(true);
+        }
+      }
 
       // Khởi tạo hạn chót theo expiresAt hoặc createdAt + 60 phút từ Backend
       const startTimeMs = attempt.createdAt
@@ -1393,8 +1579,12 @@ function SrsQuizContent() {
   const currentQuestion = questions[currentIndex];
   const rawCurrentAnswer = selectedOptionId ?? answers[currentIndex] ?? "";
   const currentAnswer = rawCurrentAnswer.trim() ? rawCurrentAnswer : null;
-  const answeredCount = Object.values(answers).filter((v) => v && v.trim() !== "").length;
-  const isAllAnswered = questions.length > 0 && answeredCount === questions.length;
+  const realQuestions = questions.filter((q) => !q.isSkipped);
+  const realQuestionsCount = realQuestions.length;
+  const answeredCount = questions.filter(
+    (q, idx) => !q.isSkipped && Boolean(answers[idx] && answers[idx].trim() !== "")
+  ).length;
+  const isAllAnswered = realQuestionsCount > 0 && answeredCount === realQuestionsCount;
   const isLastQuestion = currentIndex === questions.length - 1;
 
   // 2. Chọn đáp án (Trắc nghiệm hoặc Gõ chữ Writing) & tự động lưu nháp lên Backend (debounce 350ms)
@@ -1604,7 +1794,7 @@ function SrsQuizContent() {
 
     // Chỉ yêu cầu làm tối thiểu 1 câu (cho phép nộp sớm, vd 3/10 câu -> chỉ chấm 3 câu đó)
     const hasAnyAnswer = questions.some(
-      (_, idx) => Boolean(finalAnswers[idx] && finalAnswers[idx].trim() !== "")
+      (q, idx) => !q.isSkipped && Boolean(finalAnswers[idx] && finalAnswers[idx].trim() !== "")
     );
     if (!hasAnyAnswer) {
       isSubmittingRef.current = false;
@@ -1622,6 +1812,7 @@ function SrsQuizContent() {
       // Flush mọi timer debounce & chỉ đồng bộ những câu thực sự đã trả lời lên Backend trước khi PATCH /submit
       clearPendingDetailTimers();
       questions.forEach((q, idx) => {
+        if (q.isSkipped) return;
         const cleanAns = finalAnswers[idx] ? finalAnswers[idx].trim() : "";
         if (!cleanAns) return;
         const recordedTime = questionElapsedTimesRef.current[idx] || 0;
@@ -1867,17 +2058,20 @@ function SrsQuizContent() {
   const handleConfirmAndNext = () => {
     if (!currentQuestion || isSubmitting) return;
 
+    const isSkipped = Boolean(currentQuestion.isSkipped);
     const currentAnswer = selectedOptionId || answers[currentIndex];
-    // TUYỆT ĐỐI không cho phép chuyển câu nếu chưa chọn đáp án
-    if (!currentAnswer) {
+    // TUYỆT ĐỐI không cho phép chuyển câu nếu chưa chọn đáp án (trừ khi là câu chờ biên soạn)
+    if (!currentAnswer && !isSkipped) {
       return;
     }
 
     recordCurrentQuestionElapsed(currentIndex);
-    const updatedAnswers = { ...answers, [currentIndex]: currentAnswer };
-    setAnswers(updatedAnswers);
+    const updatedAnswers = isSkipped ? { ...answers } : { ...answers, [currentIndex]: currentAnswer };
+    if (!isSkipped) {
+      setAnswers(updatedAnswers);
+    }
 
-    if (attemptId && currentQuestion.id) {
+    if (!isSkipped && attemptId && currentQuestion.id) {
       if (detailDebounceTimersRef.current[currentQuestion.id]) {
         clearTimeout(detailDebounceTimersRef.current[currentQuestion.id]);
         delete detailDebounceTimersRef.current[currentQuestion.id];
@@ -1910,6 +2104,10 @@ function SrsQuizContent() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (showSkippedNoticeModal) {
+          setShowSkippedNoticeModal(false);
+          return;
+        }
         if (showCancelModal) {
           handleDismissCancelModal();
           return;
@@ -1920,7 +2118,8 @@ function SrsQuizContent() {
         }
       }
 
-      const hasChosen = Boolean(selectedOptionId || answers[currentIndex]);
+      const isSkipped = Boolean(currentQuestion?.isSkipped);
+      const hasChosen = Boolean(selectedOptionId || answers[currentIndex]) || isSkipped;
       if (
         e.key === "Enter" &&
         hasChosen &&
@@ -1929,6 +2128,7 @@ function SrsQuizContent() {
         !isSubmitting &&
         !showConfirmSubmitModal &&
         !showCancelModal &&
+        !showSkippedNoticeModal &&
         !(typeof document !== "undefined" && Boolean(document.querySelector('[role="dialog"]')))
       ) {
         handleConfirmAndNext();
@@ -1940,12 +2140,14 @@ function SrsQuizContent() {
     selectedOptionId,
     answers,
     currentIndex,
+    currentQuestion?.isSkipped,
     isCompleted,
     isLoadingQuiz,
     isSubmitting,
     isLastQuestion,
     showConfirmSubmitModal,
     showCancelModal,
+    showSkippedNoticeModal,
   ]);
 
   // 8. Làm lại bài thi qua API chuẩn SRS 2.0 (POST /api/srs/quizzes/{quizId}/retry)
@@ -2016,6 +2218,7 @@ function SrsQuizContent() {
       const userItemsMap = await loadUserItemsMapForQuiz(candidateIds);
       const mapped = mapQuizAttemptDtoToQuestions(newAttempt, userItemsMap);
       setQuestions(mapped);
+      setSkippedItems(newAttempt.skippedItems || []);
       setCurrentIndex(0);
       setSelectedOptionId(null);
       setAnswers({});
@@ -2239,8 +2442,8 @@ function SrsQuizContent() {
   }, [clearPendingDetailTimers, initQuizAttempt, isExpired, stuckAttemptId]);
 
   const progressPercent =
-    questions.length > 0
-      ? Math.round((answeredCount / questions.length) * 100)
+    realQuestionsCount > 0
+      ? Math.round((answeredCount / realQuestionsCount) * 100)
       : 0;
 
   // Render Popup kiểm tra bài thi dở dang InProgress khi mở/tải lại trang
@@ -2254,36 +2457,27 @@ function SrsQuizContent() {
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+          className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
         >
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
-            <Clock className="w-7 h-7" />
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+            <Clock className="w-6 h-6" />
           </div>
 
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-              <span>Trạng thái: InProgress</span>
-            </div>
+          <div className="space-y-1.5">
             <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-              Bạn đang có bài thi chưa hoàn tất
+              Bạn có bài thi đang diễn ra!
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-              Hệ thống kiểm tra thấy bạn đang có bài thi dở dang (InProgress) còn hiệu lực trong 60 phút. Bạn có muốn tiếp tục làm bài không?
+              Bạn có muốn tiếp tục làm bài thi này không? Nếu không, hệ thống sẽ hủy bài để giải phóng phiên làm bài cho bạn.
             </p>
           </div>
 
-          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1.5">
-            <p>• <strong>Muốn làm tiếp:</strong> Cho vô làm tiếp các câu hỏi với tiến trình và thời gian đã lưu.</p>
-            <p>• <strong>Không làm tiếp:</strong> Hủy bài thi dở dang này để tạo đề mới mà không bị phạt điểm SM-2.</p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+          <div className="flex items-center justify-center gap-3 pt-1">
             <button
               type="button"
               disabled={isResumingStuck || isCancellingStuck}
               onClick={handleCancelStuckAttempt}
-              className="w-full sm:w-1/2 order-2 sm:order-1 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold text-xs border border-rose-200/80 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-50"
             >
               {isCancellingStuck ? (
                 <span className="inline-flex items-center gap-1.5">
@@ -2298,7 +2492,7 @@ function SrsQuizContent() {
               type="button"
               disabled={isResumingStuck || isCancellingStuck}
               onClick={handleResumeStuckAttempt}
-              className="w-full sm:w-1/2 order-1 sm:order-2 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
             >
               {isResumingStuck ? (
                 <>
@@ -2306,10 +2500,7 @@ function SrsQuizContent() {
                   <span>Đang nạp đề...</span>
                 </>
               ) : (
-                <>
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>Tiếp tục làm tiếp</span>
-                </>
+                <span>Tiếp tục làm bài</span>
               )}
             </button>
           </div>
@@ -2528,7 +2719,6 @@ function SrsQuizContent() {
           statusKey={statusParam || undefined}
           mode={activeMode}
           feedback={feedbackParam}
-          remainingSeconds={timeRemaining}
           onRequestCancel={!isExpired ? () => setShowCancelModal(true) : undefined}
         />
       )}
@@ -2650,6 +2840,7 @@ function SrsQuizContent() {
                   {questions.map((q, qIdx) => {
                     const isCurrent = qIdx === currentIndex;
                     const isAnswered = Boolean(answers[qIdx] && answers[qIdx].trim() !== "");
+                    const isSkipped = Boolean(q.isSkipped);
 
                     return (
                       <button
@@ -2657,7 +2848,9 @@ function SrsQuizContent() {
                         type="button"
                         onClick={() => handleNavigateToQuestion(qIdx)}
                         title={
-                          isCurrent
+                          isSkipped
+                            ? `Câu ${qIdx + 1} (Chờ biên soạn)`
+                            : isCurrent
                             ? `Câu ${qIdx + 1} (Đang làm)`
                             : isAnswered
                             ? `Câu ${qIdx + 1} (Đã trả lời)`
@@ -2666,7 +2859,11 @@ function SrsQuizContent() {
                         className={cn(
                           "h-9 sm:h-10 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 border outline-none focus:outline-none select-none",
                           isCurrent
-                            ? "bg-[#5B8267] text-white border-[#5B8267] shadow-sm ring-2 ring-[#5B8267] ring-offset-2 ring-offset-white dark:ring-offset-slate-900 font-black z-10"
+                            ? isSkipped
+                              ? "bg-amber-600 text-white border-2 border-amber-600 shadow-sm ring-2 ring-amber-500/50 ring-offset-2 ring-offset-white dark:ring-offset-slate-900 font-black z-10"
+                              : "bg-[#5B8267] text-white border-[#5B8267] shadow-sm ring-2 ring-[#5B8267] ring-offset-2 ring-offset-white dark:ring-offset-slate-900 font-black z-10"
+                            : isSkipped
+                            ? "border border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100/50 dark:hover:bg-amber-900/30"
                             : isAnswered
                             ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
                             : "bg-slate-50 text-slate-600 border border-slate-200/80 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300"
@@ -2692,6 +2889,12 @@ function SrsQuizContent() {
                     <span className="w-2.5 h-2.5 rounded-md bg-slate-200 dark:bg-slate-700" />
                     <span>Chưa làm</span>
                   </div>
+                  {questions.some((q) => q.isSkipped) && (
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-md border border-dashed border-amber-400 bg-amber-50 dark:bg-amber-950/40" />
+                      <span>Chờ đề</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2700,10 +2903,10 @@ function SrsQuizContent() {
                 <button
                   type="button"
                   onClick={handleConfirmAndNext}
-                  disabled={isSubmitting || !currentAnswer}
+                  disabled={isSubmitting || (!currentAnswer && !currentQuestion?.isSkipped)}
                   className={cn(
                     "w-full inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white shadow-md transition-all select-none",
-                    currentAnswer && !isSubmitting
+                    (currentAnswer || currentQuestion?.isSkipped) && !isSubmitting
                       ? "bg-[#5B8267] hover:bg-[#4a6b54] shadow-[#5B8267]/25 hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
                       : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
                   )}
@@ -2726,7 +2929,7 @@ function SrsQuizContent() {
                 </button>
 
                 {/* Nút nộp bài ngay khi đã làm ít nhất 1 câu (hỗ trợ nộp sớm không bắt buộc làm hết) */}
-                {answeredCount > 0 && !(isLastQuestion && Boolean(currentAnswer)) && (
+                {answeredCount > 0 && !(isLastQuestion && (Boolean(currentAnswer) || currentQuestion?.isSkipped)) && (
                   <button
                     type="button"
                     onClick={() => handleRequestSubmit()}
@@ -2736,14 +2939,19 @@ function SrsQuizContent() {
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>
                       {isAllAnswered
-                        ? `Đã trả lời đủ ${questions.length}/${questions.length} câu • Nộp bài ngay`
-                        : `Nộp bài ngay (${answeredCount}/${questions.length} câu đã làm)`}
+                        ? `Đã trả lời đủ ${realQuestionsCount}/${realQuestionsCount} câu • Nộp bài ngay`
+                        : `Nộp bài ngay (${answeredCount}/${realQuestionsCount} câu đã làm)`}
                     </span>
                   </button>
                 )}
 
                 <div className="text-xs text-slate-500 dark:text-slate-400 text-center leading-relaxed">
-                  {currentAnswer ? (
+                  {currentQuestion?.isSkipped ? (
+                    <span className="text-amber-600 dark:text-amber-400 font-semibold inline-flex items-center gap-1.5 justify-center">
+                      <Info className="w-3.5 h-3.5 shrink-0" />
+                      Từ vựng đang chờ Curator biên soạn
+                    </span>
+                  ) : currentAnswer ? (
                     <span className="text-[#5B8267] dark:text-emerald-400 font-bold inline-flex items-center gap-1.5 justify-center">
                       <span className="w-2 h-2 rounded-full bg-[#5B8267] animate-pulse shrink-0" />
                       Đã chọn đáp án (Nhấn Enter để tiếp tục)
@@ -2785,21 +2993,73 @@ function SrsQuizContent() {
               </div>
             </div>
 
-            {/* CỘT PHẢI (Right Column - 7 cols): NỘI DUNG CÂU HỎI TRẮC NGHIỆM */}
+            {/* CỘT PHẢI (Right Column - 7 cols): NỘI DUNG CÂU HỎI TRẮC NGHIỆM HOẶC THÔNG BÁO TỪ CHỜ BIÊN SOẠN */}
             <div className="lg:col-span-7 xl:col-span-7 flex flex-col space-y-2.5 sm:space-y-3 self-stretch">
-              {/* Origin & Dialogue Context */}
-              <QuizOriginCard
-                originType={currentQuestion.originType}
-                context={currentQuestion.originContext}
-              />
+              {currentQuestion.isSkipped ? (
+                <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-2xs flex flex-col items-center text-center justify-center space-y-5 min-h-[380px] animate-in fade-in duration-200">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
+                    <Sparkles className="w-7 h-7 sm:w-8 sm:h-8" />
+                  </div>
 
-              {/* Quiz Question Card */}
-              <QuizQuestionCard
-                question={currentQuestion}
-                selectedOptionId={selectedOptionId}
-                isAnswered={false}
-                onSelectOption={handleSelectOption}
-              />
+                  <div className="space-y-2 max-w-md">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40">
+                      <span>Từ vựng đang chờ Curator biên soạn</span>
+                    </div>
+                    <h3 className="text-2xl sm:text-3xl font-black font-japanese text-slate-800 dark:text-slate-100 pt-1 leading-snug">
+                      {currentQuestion.kanjiWord}
+                      {currentQuestion.reading && (
+                        <span className="text-base sm:text-lg font-medium text-slate-500 dark:text-slate-400 ml-2">
+                          ({currentQuestion.reading})
+                        </span>
+                      )}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal pt-1">
+                      Từ vựng này chưa có câu hỏi chính thức trong ngân hàng đề thi. Giám tuyển (Curator) đang biên soạn và kiểm duyệt câu hỏi cho từ này.
+                    </p>
+                    <p className="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 leading-normal">
+                      Hệ thống tự động bảo toàn độ vững bền trí nhớ SM-2. Bạn không cần làm câu này, hãy bấm <strong>Câu tiếp theo</strong> hoặc <strong>Nộp bài</strong> nhé!
+                    </p>
+                  </div>
+
+                  <div className="pt-2 flex items-center justify-center gap-3">
+                    {currentIndex < questions.length - 1 ? (
+                      <button
+                        type="button"
+                        onClick={handleConfirmAndNext}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+                      >
+                        <span>Sang câu tiếp theo</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleRequestSubmit()}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Nộp bài thi</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Origin & Dialogue Context */}
+                  <QuizOriginCard
+                    originType={currentQuestion.originType}
+                    context={currentQuestion.originContext}
+                  />
+
+                  {/* Quiz Question Card */}
+                  <QuizQuestionCard
+                    question={currentQuestion}
+                    selectedOptionId={selectedOptionId}
+                    isAnswered={false}
+                    onSelectOption={handleSelectOption}
+                  />
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -2843,16 +3103,16 @@ function SrsQuizContent() {
 
             <div className="space-y-1.5">
               <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
-                {answeredCount < questions.length
+                {answeredCount < realQuestionsCount
                   ? "Xác nhận nộp bài sớm?"
                   : "Hoàn tất bài kiểm tra!"}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                {answeredCount < questions.length ? (
+                {answeredCount < realQuestionsCount ? (
                   <>
                     Bạn đã làm{" "}
                     <strong className="text-[#5B8267] font-bold">
-                      {answeredCount}/{questions.length}
+                      {answeredCount}/{realQuestionsCount}
                     </strong>{" "}
                     câu hỏi. Hệ thống sẽ chỉ chấm điểm và tính kết quả trên{" "}
                     <strong>{answeredCount} câu đã làm</strong>. Bạn có muốn nộp luôn không?
@@ -2861,7 +3121,7 @@ function SrsQuizContent() {
                   <>
                     Tuyệt vời! Bạn đã trả lời đủ{" "}
                     <strong className="text-[#5B8267] font-bold">
-                      {questions.length}/{questions.length}
+                      {realQuestionsCount}/{realQuestionsCount}
                     </strong>{" "}
                     câu hỏi. Bạn có muốn nộp bài để xem ngay kết quả không?
                   </>
@@ -2924,7 +3184,7 @@ function SrsQuizContent() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+            className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
           >
             {/* Nút tắt X ở góc trên bên phải popup */}
             <button
@@ -2937,30 +3197,17 @@ function SrsQuizContent() {
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
-              <Clock className="w-7 h-7" />
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+              <Clock className="w-6 h-6" />
             </div>
 
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                <span>Đang làm dở (InProgress)</span>
-              </div>
+            <div className="space-y-1.5">
               <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
                 Bạn có bài thi đang diễn ra!
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                Bài thi này đang ở trạng thái InProgress. Bạn có muốn tiếp tục làm bài không? Nếu không, hệ thống sẽ hủy bài thi này để giải phóng phiên làm bài cho bạn.
+                Bạn có muốn tiếp tục làm bài thi này không? Nếu không, hệ thống sẽ hủy bài để giải phóng phiên làm bài cho bạn.
               </p>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 text-left space-y-1.5">
-              <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>Bảo toàn dữ liệu học tập:</span>
-              </div>
-              <p>• Thuật toán SM-2 giữ nguyên vẹn độ vững bền trí nhớ (không bị tính điểm sai).</p>
-              <p>• Giải phóng phiên bài thi (60 phút) để bạn có thể tạo bài thi mới bất cứ lúc nào.</p>
             </div>
 
             <div className="flex items-center justify-center gap-3 pt-1">
@@ -2988,6 +3235,114 @@ function SrsQuizContent() {
                 Tiếp tục làm bài
               </button>
             </div>
+
+            <div className="pt-0.5">
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => {
+                  setShowCancelModal(false);
+                  router.push("/srs");
+                }}
+                className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline underline-offset-4 cursor-pointer transition-colors"
+              >
+                Tạm dừng & Quay về trang SRS
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── POPUP THÔNG BÁO TỪ VỰNG CHỜ BIÊN SOẠN (KHI MỚI VÀO BÀI THI) ── */}
+      {isMounted && showSkippedNoticeModal && skippedItems.length > 0 && typeof document !== "undefined" && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowSkippedNoticeModal(false)}
+          className="fixed inset-0 z-[99999] w-screen h-screen bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+          >
+            <button
+              type="button"
+              onClick={() => setShowSkippedNoticeModal(false)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              title="Đóng thông báo (Esc)"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
+              <Info className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
+                Thông báo đề thi
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                Bài thi của bạn có{" "}
+                <strong className="text-amber-600 dark:text-amber-400 font-bold">
+                  {skippedItems.length} từ vựng
+                </strong>{" "}
+                chưa có câu hỏi chính thức (đang được Giám tuyển biên soạn):
+              </p>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 max-h-36 overflow-y-auto space-y-1.5 text-left scrollbar-thin">
+              {skippedItems.map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200 py-0.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                    <span className="font-japanese font-semibold truncate">{item.expression}</span>
+                    {item.reading && (
+                      <span className="text-slate-400 text-[11px] shrink-0">({item.reading})</span>
+                    )}
+                  </div>
+                  <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-900/50 px-2 py-0.5 rounded-md border border-amber-200/50 dark:border-amber-800/50 shrink-0">
+                    Chờ biên soạn
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal text-left">
+              • Các từ này xuất hiện ở cuối danh sách câu hỏi để bạn dễ dàng theo dõi.
+              <br />
+              • Bạn không cần làm những câu này và thuật toán SM-2 vẫn bảo toàn dữ liệu học tập của bạn.
+            </p>
+
+            <div className="pt-1 flex items-center justify-center">
+              <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none group">
+                <input
+                  type="checkbox"
+                  checked={dontShowSkippedNoticeAgain}
+                  onChange={(e) => setDontShowSkippedNoticeAgain(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#5B8267] focus:ring-[#5B8267] cursor-pointer"
+                />
+                <span className="group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors">
+                  Không hiển thị lại lần sau
+                </span>
+              </label>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (dontShowSkippedNoticeAgain && typeof window !== "undefined") {
+                    localStorage.setItem("srs_hide_skipped_quiz_modal", "true");
+                  }
+                  setShowSkippedNoticeModal(false);
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#5B8267]/20 transition-all cursor-pointer active:scale-95"
+              >
+                Tôi đã hiểu
+              </button>
+            </div>
           </div>
         </div>,
         document.body
@@ -2995,6 +3350,15 @@ function SrsQuizContent() {
 
       {/* Render modal kiểm tra nếu có */}
       {renderResumePromptModal()}
+
+      {/* Toaster thông báo toàn cục cho màn hình Quiz */}
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          className: "bg-[#151f28] text-white border border-[#5B8267]/30 shadow-lg text-sm rounded-xl font-sans",
+          duration: 6000,
+        }}
+      />
     </div>
   );
 }

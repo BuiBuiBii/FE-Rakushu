@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useTransition, useMemo, useRef } from "react";
+import React, { useState, useEffect, useTransition } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -11,8 +11,6 @@ import {
   Trash2,
   BookOpen,
   Film,
-  Volume2,
-  ImageIcon,
   Loader2,
   AlertCircle,
   Clock,
@@ -20,21 +18,22 @@ import {
   Layers,
   Keyboard,
   Headphones,
-  UploadCloud,
   X,
   Copy,
 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 import { srsApi } from "@/api/srs.api";
-import { storageApi } from "@/api/storage.api";
 import { BankQuestionDto, UpdateBankQuestionPayload } from "@/types/srs-api";
+import { MeaningMediaContextDto } from "@/types/knowledge-meaning";
 import {
-  SRS_QUESTION_TYPES,
   resolveQuestionType,
   extractApiErrorMessage,
 } from "@/types/question-bank";
-import { QuizMediaViewer } from "@/components/srs/quiz/quiz-media-viewer";
 import { QuestionDeleteModal } from "@/components/curator/question-bank/question-delete-modal";
+import { MeaningMediaContextPanel } from "@/components/curator/question-bank/meaning-media-context-panel";
+import { QuestionLivePreview } from "@/components/curator/question-bank/question-live-preview";
+import { SystemVideoSegmentPicker } from "@/components/curator/question-bank/system-video-segment-picker";
+import { formatVideoLessonTitle } from "@/services/video-thumbnail-service";
 
 export default function CuratorQuestionDetailPage() {
   const params = useParams();
@@ -54,14 +53,14 @@ export default function CuratorQuestionDetailPage() {
   const [difficulty, setDifficulty] = useState<string>("EASY");
   const [mediaType, setMediaType] = useState<string>("NONE");
   const [mediaUrl, setMediaUrl] = useState<string>("");
-  const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string>("");
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [mediaMetadata, setMediaMetadata] = useState<any | null>(null);
 
   // Action states
   const [isPending, startTransition] = useTransition();
   const [isApproving, setIsApproving] = useState<boolean>(false);
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
+  const [showManualPickerModal, setShowManualPickerModal] =
+    useState<boolean>(false);
 
   // Load question detail
   useEffect(() => {
@@ -83,6 +82,7 @@ export default function CuratorQuestionDetailPage() {
         setDifficulty(data.difficulty || "EASY");
         setMediaType(data.mediaType || "NONE");
         setMediaUrl(data.mediaUrl || "");
+        setMediaMetadata(data.mediaMetadata || null);
 
         // Chuẩn hóa danh sách choices từ API (A, B, C, D)
         if (Array.isArray(data.answers) && data.answers.length > 0) {
@@ -104,7 +104,14 @@ export default function CuratorQuestionDetailPage() {
       .catch((err) => {
         if (!isMounted) return;
         console.error("Lỗi khi tải chi tiết câu hỏi:", err);
-        setErrorMsg("Không thể tải thông tin câu hỏi. Vui lòng thử lại sau.");
+        if (
+          err?.response?.status === 404 ||
+          err?.response?.data?.errorCode === "BANK_QUESTION_NOT_FOUND"
+        ) {
+          setErrorMsg("Câu hỏi này không tồn tại hoặc đã bị xóa khỏi hệ thống.");
+        } else {
+          setErrorMsg("Không thể tải thông tin câu hỏi. Vui lòng thử lại sau.");
+        }
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);
@@ -115,12 +122,22 @@ export default function CuratorQuestionDetailPage() {
     };
   }, [questionId]);
 
-  const typeInfo = resolveQuestionType(questionTypeId || question?.questionTypeId, question?.questionTypeCode);
+  const typeInfo = resolveQuestionType(
+    questionTypeId || question?.questionTypeId,
+    question?.questionTypeCode
+  );
 
   const isTypingQuestion = typeInfo.code === "TYPE_READING";
   const isAudioDictation = typeInfo.code === "AUDIO_DICTATION";
   const isVideoCloze = typeInfo.code === "VIDEO_CLOZE";
   const isMultipleChoice = !isTypingQuestion && !isAudioDictation;
+
+  const targetMeaningId =
+    question?.meaningId ||
+    (question as any)?.knowledgeMeaningId ||
+    mediaMetadata?.meaningId ||
+    mediaMetadata?.knowledgeMeaningId ||
+    "";
 
   // Handler: Sửa text phương án
   const handleChoiceTextChange = (idx: number, text: string) => {
@@ -129,120 +146,187 @@ export default function CuratorQuestionDetailPage() {
     setChoices(updated);
   };
 
-  // Handler: Tải ảnh từ máy tính
-  const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const localBlobUrl = URL.createObjectURL(file);
-    setImagePreviewUrl(localBlobUrl);
-    setMediaType("IMAGE");
-    setIsUploadingImage(true);
-
-    try {
-      const res = await storageApi.uploadFile(file);
-      const finalUrl = res.key || localBlobUrl;
-      setMediaUrl(finalUrl);
-      toast.success("✓ Đã tải ảnh lên thành công!");
-    } catch (err) {
-      console.error("Lỗi khi tải ảnh lên máy chủ:", err);
-      toast.error("Không thể đẩy ảnh lên máy chủ S3. Sử dụng preview tạm thời.");
-      setMediaUrl(localBlobUrl);
-    } finally {
-      setIsUploadingImage(false);
-    }
-  };
-
-  // Handler: Duyệt câu hỏi nháp (PATCH /api/srs/questions/{id}/approve)
-  const handleApprove = async () => {
-    if (!question) return;
-    setIsApproving(true);
-    try {
-      await srsApi.approveQuestion(question.id);
-      toast.success("✓ Đã duyệt câu hỏi thành công! Trạng thái chuyển sang Đã duyệt.");
-      setQuestion((prev) => (prev ? { ...prev, status: "Published", isActive: true } : null));
-    } catch (err: any) {
-      console.error("Lỗi khi duyệt câu hỏi:", err);
-      const msg = err?.response?.data?.detail || "Không thể duyệt câu hỏi. Vui lòng thử lại.";
-      toast.error(msg);
-    } finally {
-      setIsApproving(false);
-    }
-  };
-
-  // Handler: Lưu chỉnh sửa (PUT /api/srs/questions/{id})
-  const handleSave = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!question) return;
-
+  // Helper: Kiểm tra tính hợp lệ và trích xuất payload cập nhật câu hỏi
+  const validateAndBuildPayload = (): UpdateBankQuestionPayload | null => {
     if (!questionText.trim()) {
       toast.error("Vui lòng nhập nội dung câu hỏi!");
-      return;
+      return null;
     }
 
     if (isMultipleChoice) {
       const validChoices = choices.filter((c) => c.text.trim() !== "");
       if (validChoices.length < 2) {
-        toast.error("Câu hỏi trắc nghiệm cần tối thiểu 2 phương án lựa chọn có nội dung!");
-        return;
+        toast.error(
+          "Câu hỏi trắc nghiệm cần tối thiểu 2 phương án lựa chọn có nội dung!"
+        );
+        return null;
       }
 
       // Kiểm tra trùng lặp nội dung giữa các phương án
-      const normalizedTexts = validChoices.map((c) => c.text.trim().toLowerCase());
+      const normalizedTexts = validChoices.map((c) =>
+        c.text.trim().toLowerCase()
+      );
       const uniqueTexts = new Set(normalizedTexts);
       if (uniqueTexts.size !== normalizedTexts.length) {
-        toast.error("Nội dung các phương án lựa chọn không được trùng lặp với nhau! Vui lòng kiểm tra lại đáp án.");
-        return;
+        toast.error(
+          "Nội dung các phương án lựa chọn không được trùng lặp với nhau! Vui lòng kiểm tra lại đáp án."
+        );
+        return null;
       }
 
       if (!correctAnswer.trim()) {
-        toast.error("Vui lòng chọn đáp án đúng (click vào nút A, B, C hoặc D)!");
-        return;
+        toast.error(
+          "Vui lòng chọn đáp án đúng (click vào nút A, B, C hoặc D)!"
+        );
+        return null;
       }
 
-      // Đảm bảo phương án được chọn làm đáp án đúng đã có nội dung
       const chosenChoice = choices.find((c) => c.id === correctAnswer.trim());
       if (!chosenChoice || !chosenChoice.text.trim()) {
-        toast.error(`Phương án ${correctAnswer} đang được chọn làm đáp án đúng nhưng chưa có nội dung. Vui lòng nhập nội dung cho phương án ${correctAnswer}!`);
-        return;
+        toast.error(
+          `Phương án ${correctAnswer} đang được chọn làm đáp án đúng nhưng chưa có nội dung. Vui lòng nhập nội dung cho phương án ${correctAnswer}!`
+        );
+        return null;
       }
     } else {
       if (!correctAnswer.trim()) {
         toast.error("Vui lòng nhập đáp án đúng cần người học gõ chính xác!");
-        return;
+        return null;
       }
     }
 
+    return {
+      question: questionText.trim(),
+      answers: isMultipleChoice
+        ? choices
+            .filter((c) => c.text.trim() !== "")
+            .map((c) => ({ id: c.id, text: c.text.trim() }))
+        : [],
+      correctAnswer: correctAnswer.trim(),
+      explanation: explanation.trim() || null,
+      difficulty: difficulty,
+      mediaType: mediaType as any,
+      mediaUrl: mediaUrl.trim() || null,
+      mediaMetadata: mediaMetadata || null,
+    };
+  };
+
+  // Handler: Click chọn đoạn video ngữ cảnh từ CỘT BÊN TRÁI -> GẮN MEDIA VÀO PUT BODY VÀ XEM TRƯỚC Ở CỘT PHẢI
+  const handleSelectMediaContext = (ctx: MeaningMediaContextDto) => {
+    const formattedTitle = formatVideoLessonTitle(ctx.videoTitle).displayTitle;
+    setMediaType(isVideoCloze ? "VIDEO" : "AUDIO");
+    setMediaUrl(ctx.videoUrl);
+    setMediaMetadata({
+      startTime: ctx.startTime,
+      start_time: ctx.startTime,
+      endTime: ctx.endTime,
+      end_time: ctx.endTime,
+      segmentId: ctx.transcriptSegmentId,
+      segment_id: ctx.transcriptSegmentId,
+      fullSentence: ctx.originalSentence,
+      full_sentence: ctx.originalSentence,
+      clozeSentence: ctx.clozeSentence,
+      cloze_sentence: ctx.clozeSentence,
+      vietnameseSub: ctx.translatedSentence,
+      vietnamese_sub: ctx.translatedSentence,
+      videoId: ctx.videoId,
+      videoTitle: formattedTitle,
+      storageKey: ctx.storageKey,
+      targetWord: question?.expression || "",
+    });
+
+    // Chỉ gợi ý điền câu hỏi nếu prompt hiện tại đang trống để không ghi đè câu hỏi của Curator
+    if (!questionText.trim()) {
+      if (isVideoCloze && ctx.clozeSentence) {
+        setQuestionText(ctx.clozeSentence);
+      } else if (isAudioDictation) {
+        setQuestionText(
+          "Lắng nghe đoạn âm thanh thoại của người Nhật và gõ lại chính xác từ vựng hoặc câu thoại:"
+        );
+      }
+    }
+
+    toast.success("✓ Đã gắn media và mở xem trước ở cột phải!");
+  };
+
+  const handleUseClozeSentence = (cloze: string) => {
+    if (cloze) {
+      setQuestionText(cloze);
+      toast.success("✓ Đã điền câu đục lỗ vào nội dung câu hỏi!");
+    }
+  };
+
+  const handleClearMedia = () => {
+    setMediaUrl("");
+    setMediaMetadata(null);
+    toast("Đã gỡ bỏ phân đoạn video/audio khỏi câu hỏi");
+  };
+
+  // Handler: Duyệt câu hỏi (Khi đang duyệt: Lưu toàn bộ nội dung mới chỉnh sửa và Duyệt câu hỏi)
+  const handleApprove = async () => {
+    if (!question) return;
+
+    const payload = validateAndBuildPayload();
+    if (!payload) return;
+
+    setIsApproving(true);
+    try {
+      await srsApi.updateQuestion(question.id, payload);
+      await srsApi.approveQuestion(question.id);
+
+      toast.success(
+        "✓ Đã lưu thay đổi và duyệt câu hỏi thành công! (Trạng thái: Đã duyệt)"
+      );
+      setQuestion((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...payload,
+              status: "Published",
+              isActive: true,
+              updatedAt: new Date().toISOString(),
+            }
+          : null
+      );
+    } catch (err: any) {
+      console.error("Lỗi khi duyệt câu hỏi:", err);
+      const msg = extractApiErrorMessage(
+        err,
+        "Không thể duyệt câu hỏi. Vui lòng thử lại."
+      );
+      toast.error(msg, { duration: 6000 });
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
+  // Handler: Lưu chỉnh sửa (Chỉ áp dụng khi câu hỏi ĐÃ DUYỆT và đang được chỉnh sửa lại)
+  const handleSave = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!question) return;
+
+    const payload = validateAndBuildPayload();
+    if (!payload) return;
+
     startTransition(async () => {
       try {
-        const payload: UpdateBankQuestionPayload = {
-          question: questionText.trim(),
-          answers: isMultipleChoice
-            ? choices.filter((c) => c.text.trim() !== "").map((c) => ({ id: c.id, text: c.text.trim() }))
-            : [],
-          correctAnswer: correctAnswer.trim(),
-          explanation: explanation.trim() || null,
-          difficulty: difficulty,
-          mediaType: mediaType,
-          mediaUrl: mediaUrl.trim() || null,
-        };
-
         await srsApi.updateQuestion(question.id, payload);
-        toast.success("✓ Đã lưu thay đổi thành công! (Trạng thái: Đã duyệt)");
+        toast.success("✓ Đã lưu thay đổi câu hỏi thành công!");
         setQuestion((prev) =>
           prev
             ? {
                 ...prev,
                 ...payload,
-                status: "Published",
-                isActive: true,
                 updatedAt: new Date().toISOString(),
               }
             : null
         );
       } catch (err: any) {
         console.error("Lỗi khi cập nhật câu hỏi:", err);
-        const msg = extractApiErrorMessage(err, "Không thể lưu thay đổi. Vui lòng kiểm tra lại.");
+        const msg = extractApiErrorMessage(
+          err,
+          "Không thể lưu thay đổi. Vui lòng kiểm tra lại."
+        );
         toast.error(msg, { duration: 6000 });
       }
     });
@@ -252,7 +336,9 @@ export default function CuratorQuestionDetailPage() {
     return (
       <div className="py-24 flex flex-col items-center justify-center space-y-3 text-slate-400">
         <Loader2 className="w-9 h-9 animate-spin text-[#5B8267]" />
-        <span className="text-sm font-medium">Đang tải thông tin chi tiết câu hỏi...</span>
+        <span className="text-sm font-medium">
+          Đang tải thông tin chi tiết câu hỏi...
+        </span>
       </div>
     );
   }
@@ -281,27 +367,14 @@ export default function CuratorQuestionDetailPage() {
   }
 
   const isDraft = question.status === "Draft" || !question.isActive;
-  const effectiveImageUrl = imagePreviewUrl || (mediaType === "IMAGE" ? mediaUrl : "");
-  const hasMedia = (mediaType !== "NONE" && !!mediaUrl) || (mediaType === "IMAGE" && !!effectiveImageUrl);
-
-  const formattedCreated = question.createdAt
-    ? new Date(question.createdAt).toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "—";
 
   return (
     <div className="w-full h-[calc(100vh-56px)] flex flex-col overflow-hidden">
       <Toaster position="top-right" />
 
       {/* ── 1. Top Breadcrumbs & Header ───────────────────────────────────── */}
-      <div className="shrink-0 pb-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        {/* Breadcrumb sát góc trên đồng bộ */}
-        <nav className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+      <div className="shrink-0 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <nav className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <Link
             href="/curator"
             className="hover:text-[#5B8267] transition-colors flex items-center gap-1"
@@ -324,7 +397,7 @@ export default function CuratorQuestionDetailPage() {
 
         {/* Trạng thái duyệt */}
         <span
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
             isDraft
               ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
               : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
@@ -332,103 +405,177 @@ export default function CuratorQuestionDetailPage() {
         >
           {isDraft ? (
             <>
-              <Clock className="w-3 h-3 text-amber-600 animate-pulse" />
+              <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
               <span>Bản nháp LLM (Chờ duyệt)</span>
             </>
           ) : (
             <>
-              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
               <span>Đã duyệt (Chính thức)</span>
             </>
           )}
         </span>
       </div>
 
-      {/* ── 2. Cố định 2 phần, độc lập cuộn nội bộ, không trượt trang ──────── */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-5 pt-3 overflow-hidden">
+      {/* ── 2. Bố cục 2 Cột: Trái Điền/Sửa thông tin - Phải Show kết quả & Thao tác ── */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 pt-4 overflow-hidden">
         {/* ══════════════════════════════════════════════════════════════════════
-            BÊN TRÁI (lg:col-span-8): KHU VỰC NHẬP / SỬA NỘI DUNG CÂU HỎI
+            BÊN TRÁI (lg:col-span-7 xl:col-span-7): CÁC PHẦN ĐIỀN THÔNG TIN
             ══════════════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-8 h-full overflow-y-auto pr-1 pb-10 space-y-5">
+        <div className="lg:col-span-7 xl:col-span-7 h-full overflow-y-auto pr-2 pb-16 space-y-6">
           <form
-            onSubmit={handleSave}
-            className="p-5 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-5"
+            id="edit-question-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (isDraft) {
+                handleApprove();
+              } else {
+                handleSave();
+              }
+            }}
+            className="space-y-6"
           >
             {/* Header Form */}
-            <div className="border-b border-slate-100 dark:border-slate-800/80 pb-2.5 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50">
-                  <span>Nội dung câu hỏi {isDraft && "(Do AI tạo ra)"}</span>
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Kiểm tra, hoàn thiện các trường dữ liệu và phương án trả lời.
-                </p>
+            <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <div className="border-b border-slate-100 dark:border-slate-800/80 pb-3 flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">
+                    Nội dung câu hỏi {isDraft && "(Do AI tạo ra - Bản nháp)"}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Kiểm tra, hoàn thiện các trường dữ liệu và phương án trả lời.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  {isMultipleChoice
+                    ? "Trắc nghiệm (MC)"
+                    : isTypingQuestion
+                    ? "Gõ từ / Viết"
+                    : "Nghe chính tả"}
+                </span>
               </div>
 
-              {/* Nhóm phân loại dạng */}
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                {isMultipleChoice ? "Trắc nghiệm (MC)" : isTypingQuestion ? "Gõ từ / Viết" : "Nghe chính tả"}
-              </span>
-            </div>
-
-            {/* Dạng câu hỏi (Cố định - Không thể thay đổi theo quy tắc PUT API) */}
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center justify-between">
-                <span>Dạng câu hỏi kiểm tra</span>
-                <span className="text-[10px] text-slate-400 font-normal italic">
-                  (Cố định theo hệ thống, không thể thay đổi)
-                </span>
-              </label>
-              <div className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-slate-100/70 dark:bg-[#131b23] border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#5B8267]" />
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {typeInfo.name}
+              {/* Dạng câu hỏi (Thẻ thông tin cố định) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Dạng câu hỏi kiểm tra
+                  </label>
+                  <span className="text-[11px] text-slate-400 font-normal italic">
+                    (Cố định theo hệ thống khi chỉnh sửa)
                   </span>
                 </div>
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white dark:bg-[#1a2632] border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
-                  {isMultipleChoice ? "Trắc nghiệm" : isTypingQuestion ? "Gõ phím" : "Nghe chính tả"}
-                </span>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700/80 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#5B8267]/10 text-[#5B8267] flex items-center justify-center shrink-0">
+                      {isVideoCloze ? (
+                        <Film className="w-5 h-5" />
+                      ) : isAudioDictation ? (
+                        <Headphones className="w-5 h-5" />
+                      ) : isTypingQuestion ? (
+                        <Keyboard className="w-5 h-5" />
+                      ) : (
+                        <BookOpen className="w-5 h-5" />
+                      )}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                          {typeInfo.name}
+                        </span>
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#5B8267]/15 text-[#5B8267] border border-[#5B8267]/20">
+                          {typeInfo.code}
+                        </span>
+                      </div>
+                      {typeInfo.description && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {typeInfo.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {typeInfo.expectedDurationSeconds && (
+                    <div className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-[#131b23] border border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
+                      <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
+                      <span className="font-semibold">
+                        {typeInfo.expectedDurationSeconds}s
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
+            {/* Ngữ cảnh Video bài học (Nếu là Video hoặc Audio) */}
+            {(isVideoCloze || isAudioDictation) && (
+              <MeaningMediaContextPanel
+                meaningId={targetMeaningId}
+                selectedSegmentId={
+                  mediaMetadata?.segmentId ||
+                  mediaMetadata?.segment_id ||
+                  mediaMetadata?.transcriptSegmentId
+                }
+                targetWord={question.expression || undefined}
+                mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
+                onSelectContext={handleSelectMediaContext}
+                onOpenManualFallback={() => setShowManualPickerModal(true)}
+                onUseClozeSentence={handleUseClozeSentence}
+              />
+            )}
+
             {/* Nội dung câu hỏi (Question Prompt) */}
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                Nội dung câu hỏi (Question Prompt) <span className="text-rose-500">*</span>
-              </label>
+            <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <div className="border-b border-slate-100 dark:border-slate-800/80 pb-3 flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Nội dung đề bài (Question Prompt) <span className="text-rose-500">*</span>
+                </label>
+                {mediaMetadata?.clozeSentence && (
+                  <button
+                    type="button"
+                    onClick={() => handleUseClozeSentence(mediaMetadata.clozeSentence)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-[#5B8267]/10 text-[#5B8267] hover:bg-[#5B8267]/20 transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Dùng câu đục lỗ mẫu</span>
+                  </button>
+                )}
+              </div>
               <textarea
-                rows={2}
+                rows={3}
                 value={questionText}
                 onChange={(e) => setQuestionText(e.target.value)}
-                placeholder="Nhập nội dung đề bài (vd: Điền từ thích hợp vào câu...)"
-                className="w-full px-3 py-2 font-japanese text-xs sm:text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] leading-relaxed resize-y"
+                placeholder="Nhập nội dung đề bài (vd: Điền từ thích hợp vào chỗ trống...)"
+                className="w-full px-3.5 py-2.5 font-japanese text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] leading-relaxed resize-y"
               />
             </div>
 
-            {/* ── Khu vực Phương án (A ngang B, C ngang D, bỏ nút thêm) ────── */}
-            {isMultipleChoice ? (
-              <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                    Các phương án lựa chọn (A, B, C, D) <span className="text-rose-500">*</span>
-                  </label>
-                  <span className="text-[11px] text-slate-400">
+            {/* Phương án trả lời */}
+            <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <div className="border-b border-slate-100 dark:border-slate-800/80 pb-3 flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  {isMultipleChoice ? "Các phương án lựa chọn (A, B, C, D)" : "Đáp án gõ chính xác"} <span className="text-rose-500">*</span>
+                </label>
+                {isMultipleChoice && (
+                  <span className="text-xs text-slate-400">
                     Click chữ [A, B, C, D] để chọn đáp án đúng
                   </span>
-                </div>
+                )}
+              </div>
 
-                {/* Grid 2x2: A ngang B, C ngang D */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {isMultipleChoice ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {choices.slice(0, 4).map((c, idx) => {
                     const isSelectedCorrect =
                       correctAnswer.trim().toUpperCase() === c.id.trim().toUpperCase() ||
-                      (c.text.trim() !== "" && correctAnswer.trim().toLowerCase() === c.text.trim().toLowerCase());
+                      (c.text.trim() !== "" &&
+                        correctAnswer.trim().toLowerCase() === c.text.trim().toLowerCase());
 
                     return (
                       <div
                         key={idx}
-                        className={`flex items-center gap-2 p-2 rounded-xl border transition-all ${
+                        className={`flex items-center gap-2.5 p-2.5 rounded-2xl border transition-all ${
                           isSelectedCorrect
                             ? "bg-[#5B8267]/10 border-[#5B8267] ring-1 ring-[#5B8267]/30"
                             : "bg-slate-50 dark:bg-[#18232e] border-slate-200 dark:border-slate-700/80"
@@ -437,9 +584,9 @@ export default function CuratorQuestionDetailPage() {
                         <button
                           type="button"
                           onClick={() => setCorrectAnswer(c.id)}
-                          className={`w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                          className={`w-8 h-8 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                             isSelectedCorrect
-                              ? "bg-[#5B8267] text-white"
+                              ? "bg-[#5B8267] text-white shadow-xs"
                               : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-300"
                           }`}
                           title="Chọn làm đáp án đúng"
@@ -452,33 +599,32 @@ export default function CuratorQuestionDetailPage() {
                           value={c.text}
                           onChange={(e) => handleChoiceTextChange(idx, e.target.value)}
                           placeholder={`Phương án ${c.id}...`}
-                          className="flex-1 px-2.5 py-1.5 text-xs sm:text-sm font-japanese bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
+                          className="flex-1 px-3 py-1.5 text-sm font-japanese bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#5B8267]"
                         />
                       </div>
                     );
                   })}
                 </div>
-              </div>
-            ) : (
-              /* Dạng Gõ chữ / Viết hoặc Nghe: Người học tự gõ bàn phím */
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-                  {isAudioDictation ? <Headphones className="w-3.5 h-3.5 text-[#5B8267]" /> : <Keyboard className="w-3.5 h-3.5 text-[#5B8267]" />}
-                  <span>Đáp án đúng cần người học gõ chính xác <span className="text-rose-500">*</span></span>
-                </label>
-                <input
-                  type="text"
-                  value={correctAnswer}
-                  onChange={(e) => setCorrectAnswer(e.target.value)}
-                  placeholder={isTypingQuestion ? "Nhập cách đọc Hiragana đúng (vd: せいごみ)..." : "Nhập câu/từ vựng đúng nghe được..."}
-                  className="w-full px-3 py-2 font-japanese text-xs sm:text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
-                />
-              </div>
-            )}
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={correctAnswer}
+                    onChange={(e) => setCorrectAnswer(e.target.value)}
+                    placeholder={
+                      isTypingQuestion
+                        ? "Nhập cách đọc Hiragana đúng..."
+                        : "Nhập câu/từ vựng đúng nghe được trong đoạn hội thoại..."
+                    }
+                    className="w-full px-3.5 py-2.5 font-japanese text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267]"
+                  />
+                </div>
+              )}
+            </div>
 
-            {/* Giải thích ngữ pháp & ngữ cảnh */}
-            <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            {/* Giải thích ngữ pháp */}
+            <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 Giải thích ngữ pháp (Tùy chọn)
               </label>
               <textarea
@@ -486,181 +632,34 @@ export default function CuratorQuestionDetailPage() {
                 value={explanation}
                 onChange={(e) => setExplanation(e.target.value)}
                 placeholder="Giải thích tại sao đáp án này đúng, lưu ý cách dùng từ..."
-                className="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] leading-relaxed resize-y"
+                className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#5B8267]/30 focus:border-[#5B8267] leading-relaxed resize-y"
               />
-            </div>
-
-            {/* ── Cấu hình Đa phương thức thông minh (Smart Media Context) ── */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#18232e] border border-slate-200 dark:border-slate-700/80 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                  Phương tiện đính kèm
-                </span>
-
-                {!isAudioDictation && !isVideoCloze && (
-                  <select
-                    value={mediaType}
-                    onChange={(e) => setMediaType(e.target.value)}
-                    className="text-xs px-2.5 py-1 bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267] cursor-pointer"
-                  >
-                    <option value="NONE">Không đính kèm phương tiện</option>
-                    <option value="IMAGE">Hình ảnh minh họa</option>
-                  </select>
-                )}
-              </div>
-
-              {/* Khi là dạng Audio Dictation */}
-              {isAudioDictation && (
-                <div className="space-y-2">
-                  <label className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                    Đường dẫn Audio (URL file âm thanh thoại tiếng Nhật)
-                  </label>
-                  <input
-                    type="text"
-                    value={mediaUrl}
-                    onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder="https://... đường dẫn file audio .mp3 hoặc key"
-                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
-              )}
-
-              {/* Khi là dạng Video Cloze */}
-              {isVideoCloze && (
-                <div className="space-y-2">
-                  <label className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                    Đường dẫn Video hội thoại (URL video .mp4)
-                  </label>
-                  <input
-                    type="text"
-                    value={mediaUrl}
-                    onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder="https://... đường dẫn video clip hội thoại"
-                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
-              )}
-
-              {/* Khi là dạng Hình ảnh (Image) */}
-              {mediaType === "IMAGE" && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Hình ảnh minh họa (Nhập link hoặc tải ảnh từ máy):
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isUploadingImage}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#5B8267] bg-[#5B8267]/10 hover:bg-[#5B8267]/20 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      {isUploadingImage ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Đang tải ảnh...</span>
-                        </>
-                      ) : (
-                        <>
-                          <UploadCloud className="w-3.5 h-3.5" />
-                          <span>Tải ảnh từ máy</span>
-                        </>
-                      )}
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageFileSelect}
-                      className="hidden"
-                    />
-                  </div>
-
-                  <input
-                    type="text"
-                    value={mediaUrl}
-                    onChange={(e) => {
-                      setMediaUrl(e.target.value);
-                      setImagePreviewUrl(e.target.value);
-                    }}
-                    placeholder="https://... hoặc đường dẫn hình ảnh"
-                    className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#5B8267]"
-                  />
-                </div>
-              )}
-
-              {/* Xem trước Media: Dàn hàng ngang cho Audio, Preview rõ cho Ảnh & Video */}
-              {hasMedia && (
-                <div className="pt-1.5">
-                  <div className="text-[10px] font-semibold text-slate-400 mb-1">
-                    Xem trước phương tiện ({mediaType}):
-                  </div>
-
-                  {mediaType === "IMAGE" && effectiveImageUrl && (
-                    <div className="relative inline-block rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 max-h-40 bg-slate-900/5">
-                      <img
-                        src={effectiveImageUrl}
-                        alt="Xem trước hình ảnh"
-                        className="max-h-40 w-auto object-contain rounded-xl"
-                        onError={(e) => {
-                          (e.target as any).style.display = "none";
-                          toast.error("Không thể tải hình ảnh từ đường dẫn này!");
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMediaUrl("");
-                          setImagePreviewUrl("");
-                        }}
-                        className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
-                        title="Xóa ảnh"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
-
-                  {(mediaType === "AUDIO" || mediaType === "VIDEO") && (
-                    <div className="w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-                      <QuizMediaViewer
-                        type={mediaType}
-                        videoUrl={mediaType === "VIDEO" ? mediaUrl : undefined}
-                        audioUrl={mediaType === "AUDIO" ? mediaUrl : undefined}
-                        imageUrl={undefined}
-                        videoTitle={`Audio thoại: ${question.expression || ""}`}
-                        compact={true}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
           </form>
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════════
-            BÊN PHẢI (lg:col-span-4): CỐ ĐỊNH HOÀN TOÀN (SET CỨNG, KHÔNG DI CHUYỂN)
+            BÊN PHẢI (lg:col-span-5 xl:col-span-5): SHOW KẾT QUẢ VÀ NÚT TẠO / LƯU
             ══════════════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-4 h-full overflow-hidden flex flex-col space-y-3 shrink-0">
+        <div className="lg:col-span-5 xl:col-span-5 h-full overflow-y-auto pr-1 pb-16 space-y-5 shrink-0">
           {/* 1. Hộp Hành động & Phê duyệt */}
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-2 shrink-0">
-            <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
+          <div className="p-5 rounded-3xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-3 shrink-0">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
               Thao tác kiểm định
             </span>
 
-            <div className="space-y-1.5 pt-0.5">
-              {isDraft && (
+            <div className="space-y-2 pt-1">
+              {isDraft ? (
                 <button
                   type="button"
                   disabled={isApproving || isPending}
                   onClick={handleApprove}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-2xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
                 >
                   {isApproving ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang duyệt...</span>
+                      <span>Đang lưu &amp; duyệt...</span>
                     </>
                   ) : (
                     <>
@@ -669,31 +668,31 @@ export default function CuratorQuestionDetailPage() {
                     </>
                   )}
                 </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isPending || isApproving}
+                  onClick={() => handleSave()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-2xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
+                >
+                  {isPending ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang lưu...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Lưu thay đổi</span>
+                    </>
+                  )}
+                </button>
               )}
 
               <button
                 type="button"
-                disabled={isPending || isApproving}
-                onClick={() => handleSave()}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#5B8267] hover:bg-[#4a6b54] rounded-xl shadow-xs transition-all hover:shadow-md disabled:opacity-50 cursor-pointer"
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang lưu...</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Lưu thay đổi</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setShowDeleteModal(true)}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900 rounded-xl transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900 rounded-2xl transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Xóa câu hỏi này</span>
@@ -701,42 +700,28 @@ export default function CuratorQuestionDetailPage() {
             </div>
           </div>
 
-          {/* 2. Thẻ Từ vựng mục tiêu (Target Word Card - Cho phép bôi đen copy) */}
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151f28] border border-slate-200 dark:border-slate-800 shadow-xs space-y-2 flex-1 min-h-0 flex flex-col justify-between shrink-0 select-text">
-            <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
-              Từ vựng mục tiêu
-            </span>
-
-            <div className="pt-0.5 select-text">
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="font-japanese text-xl font-bold text-slate-900 dark:text-slate-50 leading-tight select-text cursor-text">
-                  {question.expression || "(Không có từ vựng)"}
-                </h2>
-                {question.expression && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(question.expression || "");
-                      toast.success("✓ Đã sao chép từ vựng!");
-                    }}
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-                    title="Sao chép từ vựng"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-              {question.meaning && (
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-1 select-text cursor-text">
-                  — {question.meaning}
-                </p>
-              )}
-            </div>
-
-            <div className="text-[10px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800/80 select-text">
-              Tạo lúc: {formattedCreated}
-            </div>
-          </div>
+          {/* 2. SHOW KẾT QUẢ: Thẻ Xem trước Thực tế (Live Preview & Media Player) */}
+          <QuestionLivePreview
+            questionTypeId={questionTypeId}
+            questionText={questionText}
+            choices={choices}
+            correctAnswer={correctAnswer}
+            explanation={explanation}
+            selectedUnit={
+              question
+                ? {
+                    expression: question.expression,
+                    reading: question.reading || question.mediaMetadata?.reading,
+                  }
+                : undefined
+            }
+            meaningText={question?.meaning || undefined}
+            mediaType={mediaType}
+            mediaUrl={mediaUrl}
+            mediaMetadata={mediaMetadata}
+            onClearMedia={handleClearMedia}
+            onUseClozeSentence={handleUseClozeSentence}
+          />
         </div>
       </div>
 
@@ -750,6 +735,50 @@ export default function CuratorQuestionDetailPage() {
           router.push("/curator/question-bank");
         }}
       />
+
+      {/* Modal: Bộ chọn Video & Phân đoạn thủ công mở rộng */}
+      {showManualPickerModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-4xl max-h-[90vh] bg-white dark:bg-[#151f28] rounded-3xl border border-slate-200 dark:border-slate-800 p-6 overflow-y-auto space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Film className="w-5 h-5 text-[#5B8267]" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">
+                  Tìm kiếm &amp; Chọn video bài học trong hệ thống
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowManualPickerModal(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <SystemVideoSegmentPicker
+              mediaType={isVideoCloze ? "VIDEO" : "AUDIO"}
+              meaningId={targetMeaningId}
+              initialMediaUrl={mediaUrl}
+              initialMetadata={mediaMetadata}
+              targetWord={question.expression || undefined}
+              onSelectSegment={(sel) => {
+                setMediaUrl(sel.mediaUrl);
+                setMediaMetadata(sel.mediaMetadata);
+                if (sel.suggestedPrompt && !questionText.trim()) {
+                  setQuestionText(sel.suggestedPrompt);
+                }
+                setShowManualPickerModal(false);
+                toast.success("✓ Đã chọn phân đoạn video bài học!");
+              }}
+              onClear={() => {
+                setMediaUrl("");
+                setMediaMetadata(null);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

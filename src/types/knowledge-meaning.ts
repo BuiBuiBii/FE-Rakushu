@@ -40,3 +40,24 @@ export interface UpdateKnowledgeMeaningRequestDto {
   description?: string | null;
 }
 
+/**
+ * DTO for GET /api/knowledge-meanings/{meaningId}/media-contexts
+ * Ngữ cảnh video bài học tự động khớp với nghĩa từ vựng
+ */
+export interface MeaningMediaContextDto {
+  learningUnitId: string;
+  transcriptSegmentId: string;
+  videoId: string;
+  videoTitle: string;
+  videoUrl: string;
+  storageKey: string;
+  startTime: number;
+  endTime: number;
+  originalSentence: string;
+  clozeSentence: string;
+  translatedSentence: string;
+  startTokenIndex: number;
+  endTokenIndex: number;
+}
+
+

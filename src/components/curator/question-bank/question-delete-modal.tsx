@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { AlertTriangle, Trash2, X, Loader2 } from "lucide-react";
 import { BankQuestionDto } from "@/types/srs-api";
 import { srsApi } from "@/api/srs.api";
+import { extractApiErrorMessage } from "@/types/question-bank";
 import toast from "react-hot-toast";
 
 interface QuestionDeleteModalProps {
@@ -32,7 +33,14 @@ export function QuestionDeleteModal({
       onClose();
     } catch (err: any) {
       console.error("Lỗi khi xóa câu hỏi ngân hàng:", err);
-      const msg = err?.response?.data?.detail || err?.response?.data?.title || "Không thể xóa câu hỏi. Vui lòng thử lại.";
+      // Nếu câu hỏi vốn đã không còn trong DB hoặc đã bị xóa trước đó (404)
+      if (err?.response?.status === 404 || err?.response?.data?.errorCode === "BANK_QUESTION_NOT_FOUND") {
+        toast.success("✓ Câu hỏi này đã được xóa khỏi hệ thống.");
+        onDeleted(question.id);
+        onClose();
+        return;
+      }
+      const msg = extractApiErrorMessage(err, "Không thể xóa câu hỏi. Vui lòng thử lại.");
       toast.error(msg);
     } finally {
       setIsDeleting(false);

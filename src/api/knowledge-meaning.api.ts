@@ -4,9 +4,25 @@ import {
   GetKnowledgeMeaningsQuery,
   CreateKnowledgeMeaningRequestDto,
   UpdateKnowledgeMeaningRequestDto,
+  MeaningMediaContextDto,
 } from "@/types/knowledge-meaning";
 
 export const knowledgeMeaningApi = {
+  /**
+   * GET /api/knowledge-meanings/{meaningId}/media-contexts
+   * Lấy danh sách các đoạn video bài giảng chứa nghĩa từ vựng (Curator, Admin)
+   */
+  getMeaningMediaContexts: async (
+    meaningId: string,
+    params?: { maxCount?: number }
+  ): Promise<MeaningMediaContextDto[]> => {
+    const response = await axiosClient.get<MeaningMediaContextDto[]>(
+      `/api/knowledge-meanings/${meaningId}/media-contexts`,
+      { params }
+    );
+    return response.data;
+  },
+
   /**
    * GET /api/knowledge-meanings
    * Retrieves meanings of a knowledge unit, optionally filtered by searchTerm.

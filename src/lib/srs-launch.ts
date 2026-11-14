@@ -4,12 +4,14 @@ export interface PendingQuizLaunch {
   itemIds: string[];
   dueWordIds?: string[];
   mode?: "exam" | "practice";
+  discardActive?: boolean;
   createdAt: number;
 }
 
 export interface PendingFlashcardLaunch {
   itemIds: string[];
   dueWordIds?: string[];
+  discardActive?: boolean;
   createdAt: number;
 }
 
@@ -24,12 +26,16 @@ export function savePendingQuizLaunch(config: {
   itemIds: string[];
   dueWordIds?: string[];
   mode?: "exam" | "practice";
+  discardActive?: boolean;
 }): void {
   if (typeof window === "undefined") return;
   const payload: PendingQuizLaunch = {
     itemIds: config.itemIds,
     dueWordIds: config.dueWordIds ?? [],
     mode: config.mode ?? "exam",
+    ...(typeof config.discardActive === "boolean"
+      ? { discardActive: config.discardActive }
+      : {}),
     createdAt: Date.now(),
   };
   try {
@@ -80,11 +86,13 @@ export function clearPendingQuizLaunch(): void {
 export function savePendingFlashcardLaunch(config: {
   itemIds: string[];
   dueWordIds?: string[];
+  discardActive?: boolean;
 }): void {
   if (typeof window === "undefined") return;
   const payload: PendingFlashcardLaunch = {
     itemIds: config.itemIds,
     dueWordIds: config.dueWordIds ?? [],
+    discardActive: Boolean(config.discardActive),
     createdAt: Date.now(),
   };
   try {

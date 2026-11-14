@@ -379,6 +379,27 @@ export interface CreateQuizRequest {
    * - "Cramming": Luyện tập tự do không ảnh hưởng SM-2
    */
   mode?: "SrsReview" | "Cramming" | string | null;
+
+  /**
+   * Cờ báo hủy phiên InProgress cũ nếu có để tạo phiên mới ngay lập tức (mặc định false).
+   */
+  discardActive?: boolean;
+}
+
+/**
+ * (SRS 2.0) Bản tóm tắt từ vựng bị bỏ qua khi tạo Quiz do ngân hàng câu hỏi chưa có bài
+ */
+export interface SkippedItemDto {
+  expression: string;
+  reading?: string | null;
+}
+
+/**
+ * (SRS 2.0) Kết quả trả về trực tiếp từ POST /api/srs/quizzes
+ */
+export interface CreateQuizResponseDto {
+  attemptId: string;
+  skippedItems?: SkippedItemDto[];
 }
 
 /**
@@ -522,6 +543,7 @@ export interface QuizAttemptDetailDto {
   completedAt?: string | null;
   isEvaluated: boolean;
   questions: QuizQuestionDto[];
+  skippedItems?: SkippedItemDto[];
 }
 
 export type QuizAttemptDto = QuizAttemptDetailDto;
@@ -625,6 +647,8 @@ export type FlashcardRatingType = "Forgot" | "Hard" | "Easy";
 export interface CreateFlashcardSessionRequest {
   /** Danh sách ID thẻ từ vựng trong sổ tay cần ôn tập */
   itemIds: string[];
+  /** (SRS 2.0) Cờ giải phóng/hủy phiên học dở dang cũ để tạo ngay phiên mới */
+  discardActive?: boolean;
 }
 
 /**
@@ -851,6 +875,7 @@ export interface BankQuestionSummaryDto {
   id: string;
   meaningId: string;
   expression?: string | null;
+  reading?: string | null;
   meaning?: string | null;
   questionTypeId: string;
   questionTypeCode?: string | null;
@@ -871,6 +896,7 @@ export interface BankQuestionDetailDto {
   id: string;
   meaningId: string;
   expression?: string | null;
+  reading?: string | null;
   meaning?: string | null;
   questionTypeId: string;
   questionTypeCode?: string | null;
@@ -932,3 +958,14 @@ export interface GetBankQuestionsParams {
   page?: number;
   pageSize?: number;
 }
+
+/**
+ * (SRS 2.0) Thống kê tổng quan ngân hàng câu hỏi cấp hệ thống (DB-wide)
+ */
+export interface BankQuestionStatsDto {
+  total: number;
+  draft: number;
+  published: number;
+  media: number;
+}
+

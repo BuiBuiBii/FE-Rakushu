@@ -81,8 +81,12 @@ let activeFlashcardSessionInitPromise: Promise<FlashcardSessionDto | null> | nul
 
 function formatCountdownTimer(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(safe / 60);
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
   const s = safe % 60;
+  if (h > 0) {
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
@@ -377,8 +381,8 @@ function SrsFlashcardsContent() {
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
-  // Đồng hồ đếm ngược 60 phút của phiên Flashcard
-  const [timeRemaining, setTimeRemaining] = useState<number>(3600);
+  // Đồng hồ đếm ngược 24 giờ của phiên Flashcard
+  const [timeRemaining, setTimeRemaining] = useState<number>(86400);
   const [isExpired, setIsExpired] = useState<boolean>(false);
   const expireTimeMsRef = useRef<number | null>(null);
   const hasAutoExpiredRef = useRef<boolean>(false);
@@ -519,14 +523,14 @@ function SrsFlashcardsContent() {
         : Date.now();
       const expireMs = session.expiresAt
         ? new Date(session.expiresAt).getTime()
-        : startMs + 60 * 60 * 1000;
+        : startMs + 24 * 60 * 60 * 1000;
       expireTimeMsRef.current = expireMs;
       hasAutoExpiredRef.current = false;
       const remaining = Math.max(
         0,
         Math.floor((expireMs - Date.now()) / 1000)
       );
-      setTimeRemaining(remaining > 0 ? remaining : 3600);
+      setTimeRemaining(remaining > 0 ? remaining : 86400);
       setIsExpired(remaining <= 0);
     };
 
@@ -566,7 +570,7 @@ function SrsFlashcardsContent() {
               const expireMs = existingSession?.expiresAt
                 ? new Date(existingSession.expiresAt).getTime()
                 : existingSession?.startedAt
-                ? new Date(existingSession.startedAt).getTime() + 60 * 60 * 1000
+                ? new Date(existingSession.startedAt).getTime() + 24 * 60 * 60 * 1000
                 : Infinity;
               const isSessionPastDue =
                 !Number.isNaN(expireMs) && expireMs <= Date.now();
@@ -577,18 +581,21 @@ function SrsFlashcardsContent() {
                 !isSessionPastDue;
 
               if (isStillInProgress) {
-                // Nếu mở theo ?sessionId= hoặc không chỉ định bộ từ mới (?words=...) -> tiếp tục phiên đang dở ngay lập tức
-                if (
+                // Nếu có cờ discardActive (học viên chọn hủy cũ để tạo mới) -> giải phóng phiên cũ
+                if (pendingLaunch?.discardActive) {
+                  await srsApi.deleteFlashcardSession(savedActiveId).catch(() => {});
+                } else if (
                   (requestedSessionId || validGuidIds.length === 0) &&
                   Array.isArray(existingSession.cards) &&
                   existingSession.cards.length > 0
                 ) {
                   return existingSession;
+                } else {
+                  // Mặc định hủy phiên cũ 1 lần duy nhất trước khi tạo phiên mới
+                  await srsApi.deleteFlashcardSession(savedActiveId).catch(() => {});
                 }
-                // Nếu người học chọn bộ từ mới từ Sổ tay -> hủy phiên cũ 1 lần duy nhất trước khi tạo phiên mới
-                await srsApi.deleteFlashcardSession(savedActiveId).catch(() => {});
               } else if (existingSession?.status === "InProgress" && isSessionPastDue) {
-                // Phiên đã quá hạn 60 phút theo expiresAt -> chốt trạng thái Expired trước khi tạo phiên mới
+                // Phiên đã quá hạn 24 giờ theo expiresAt -> chốt trạng thái Expired trước khi tạo phiên mới
                 const waitMs = !Number.isNaN(expireMs)
                   ? Math.max(0, expireMs + 2000 - Date.now())
                   : 0;
@@ -626,6 +633,7 @@ function SrsFlashcardsContent() {
 
           return await srsApi.createFlashcardSession({
             itemIds: targetItemIds,
+            discardActive: Boolean(pendingLaunch?.discardActive),
           });
         })().finally(() => {
           activeFlashcardSessionInitPromise = null;
@@ -719,7 +727,7 @@ function SrsFlashcardsContent() {
               const resumedExpireMs = resumed.expiresAt
                 ? new Date(resumed.expiresAt).getTime()
                 : resumed.startedAt
-                ? new Date(resumed.startedAt).getTime() + 60 * 60 * 1000
+                ? new Date(resumed.startedAt).getTime() + 24 * 60 * 60 * 1000
                 : Infinity;
               const isResumedPastDue =
                 !Number.isNaN(resumedExpireMs) && resumedExpireMs <= Date.now();
@@ -748,6 +756,7 @@ function SrsFlashcardsContent() {
               await srsApi.deleteFlashcardSession(existingId);
               const freshSession = await srsApi.createFlashcardSession({
                 itemIds: validGuidIds,
+                discardActive: true,
               });
               applyLoadedSession(freshSession);
               setIsLoadingSession(false);
@@ -1526,21 +1535,6 @@ function SrsFlashcardsContent() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-            {/* Đồng hồ đếm ngược 60 phút */}
-            {sessionId && (
-              <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-mono font-bold border ${
-                  isExpired || timeRemaining <= 300
-                    ? "bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                }`}
-                title="Thời hạn phiên học Flashcard (60 phút)"
-              >
-                <Clock className="w-3.5 h-3.5 text-[#5B8267]" />
-                <span>{formatCountdownTimer(timeRemaining)}</span>
-              </div>
-            )}
-
             <div className="hidden md:inline-flex items-center gap-2 text-xs font-mono text-slate-500">
               <span>
                 Thẻ{" "}
@@ -1586,17 +1580,17 @@ function SrsFlashcardsContent() {
         </div>
       </header>
 
-      {/* Cảnh báo khi phiên học Flashcard đã quá hạn 60 phút (400 FLASHCARD_SESSION.EXPIRED) */}
+      {/* Cảnh báo khi phiên học Flashcard đã quá hạn 24 giờ (400 FLASHCARD_SESSION.EXPIRED) */}
       {isExpired && (
         <div className="mx-4 sm:mx-6 lg:mx-8 mt-3 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-2.5">
             <Clock className="w-5 h-5 text-rose-600 shrink-0 animate-pulse" />
             <div>
               <div className="font-bold text-sm text-rose-900 dark:text-rose-100">
-                Phiên học Flashcard (60 phút) đã hết hạn!
+                Phiên học Flashcard (24 giờ) đã hết hạn!
               </div>
               <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
-                Phiên học đã quá thời hạn 60 phút và tự động được giải phóng. Bạn có thể tạo phiên học mới ngay bên dưới.
+                Phiên học đã quá thời hạn 24 giờ và tự động được giải phóng. Bạn có thể tạo phiên học mới ngay bên dưới.
               </p>
             </div>
           </div>
@@ -1783,7 +1777,7 @@ function SrsFlashcardsContent() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
+              className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95 duration-200 my-auto"
             >
               <button
                 type="button"
@@ -1794,16 +1788,16 @@ function SrsFlashcardsContent() {
                 <X className="w-4 h-4" />
               </button>
 
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
-                <Clock className="w-7 h-7" />
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shadow-md shadow-amber-500/10">
+                <Clock className="w-6 h-6" />
               </div>
 
               <div className="space-y-1.5">
                 <h3 className="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100">
                   Bạn đang học dở phiên Flashcard!
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Phiên học vẫn còn hiệu lực trong 60 phút. Bạn muốn tiếp tục học hay hủy hẳn phiên này?
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                  Phiên học vẫn còn hiệu lực trong 24 giờ. Bạn muốn tiếp tục học hay hủy bỏ phiên này?
                 </p>
               </div>
 
@@ -1830,6 +1824,20 @@ function SrsFlashcardsContent() {
                   className="flex-1 px-4 py-2.5 rounded-xl bg-[#5B8267] hover:bg-[#4A6B54] text-white font-bold text-xs shadow-md shadow-[#5B8267]/20 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   Tiếp tục học
+                </button>
+              </div>
+
+              <div className="pt-0.5">
+                <button
+                  type="button"
+                  disabled={isCancellingSession}
+                  onClick={() => {
+                    setShowCancelModal(false);
+                    router.push("/srs");
+                  }}
+                  className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline underline-offset-4 cursor-pointer transition-colors"
+                >
+                  Tạm dừng & Quay về trang SRS
                 </button>
               </div>
             </div>
