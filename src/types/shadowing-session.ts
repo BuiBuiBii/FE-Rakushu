@@ -47,6 +47,8 @@ export interface SessionMemberDto {
   role?: SessionRoleDto | null;
 }
 
+export type ShadowingSessionMemberDto = SessionMemberDto;
+
 
 export interface ShadowingSessionDto {
   id: string;
@@ -102,6 +104,8 @@ export interface AttemptDetailDto {
   submittedAt?: string | null;
 }
 
+export type ShadowingAttemptDetailDto = AttemptDetailDto;
+
 
 export interface SessionProgressSummaryDto {
   totalLines: number;
@@ -129,6 +133,8 @@ export interface SessionOverviewDto {
   progress?: SessionProgressSummaryDto | null;
   material?: MaterialSummaryDto | null;
 }
+
+export type ShadowingSessionOverviewDto = SessionOverviewDto;
 
 
 export interface SessionProgressLineDto {

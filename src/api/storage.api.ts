@@ -21,6 +21,59 @@ export const storageApi = {
   // ==========================================
 
   /**
+   * Lấy Presigned URL cho file audio luyện phát âm / shadowing
+   * Phương thức: POST /api/presigned-url/audio
+   */
+  getAudioPresignedUrl: async (
+    data: PresignedUrlRequest
+  ): Promise<PresignedUrlResponse> => {
+    const response = await axiosClient.post<
+      PresignedUrlResponse | { data: PresignedUrlResponse }
+    >("/api/presigned-url/audio", {
+      fileName: data.fileName,
+      contentType: data.contentType,
+    });
+
+    const resData: any = (response.data as any)?.data || response.data;
+    if (!resData?.presignUrl && !resData?.key) {
+      throw new Error("Phản hồi từ /api/presigned-url/audio không hợp lệ");
+    }
+
+    return {
+      key: resData.key,
+      presignUrl: resData.presignUrl,
+    };
+  },
+
+  /**
+   * Upload Blob âm thanh trực tiếp lên S3 thông qua Presigned URL
+   */
+  uploadAudioBlob: async (
+    blob: Blob,
+    fileName: string
+  ): Promise<{ key: string; presignUrl: string }> => {
+    const contentType = (blob.type || "audio/webm").split(";")[0];
+    const { key, presignUrl } = await storageApi.getAudioPresignedUrl({
+      fileName,
+      contentType,
+    });
+
+    const uploadRes = await fetch(presignUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": contentType,
+      },
+      body: blob,
+    });
+
+    if (!uploadRes.ok) {
+      throw new Error(`Tải tệp âm thanh lên kho lưu trữ thất bại (${uploadRes.status})`);
+    }
+
+    return { key, presignUrl };
+  },
+
+  /**
    * Gọi API lên hệ thống Rakushu để lấy Presigned URL và Key
    * Phương thức: POST /api/presigned-url
    * Header: Authorization: Bearer <access_token> và Content-Type: application/json

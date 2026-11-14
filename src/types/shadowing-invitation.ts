@@ -1,7 +1,7 @@
 export type SessionInvitationStatus =
   | "Pending"
   | "Accepted"
-  | "Declined"
+  | "Rejected"
   | "Expired"
   | "Revoked"
   | string;

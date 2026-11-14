@@ -1,0 +1,558 @@
+"use client";
+
+import React, { useState, useRef, useEffect } from "react";
+import {
+  Mic,
+  Square,
+  RotateCcw,
+  Send,
+  SkipForward,
+  Volume2,
+  Play,
+  AlertCircle,
+  CheckCircle2,
+  Radio,
+  Clock,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import { ShadowingRoleLineDto } from "@/types/shadowing";
+import {
+  ShadowingSessionMemberDto,
+  SessionRoleDto,
+  ShadowingAttemptDetailDto,
+} from "@/types/shadowing-session";
+import { storageApi } from "@/api/storage.api";
+import { shadowingAttemptApi } from "@/api/shadowing-attempt.api";
+import {
+  TimelineItem,
+  getLeadInItems,
+  getItemStepInfo,
+  formatDuration,
+  isSameId,
+} from "./room-utils";
+
+interface RoomPracticeConsoleProps {
+  sessionId: string;
+  attemptId?: string | null;
+  attemptStatus?: string | null;
+  sessionStatus: string;
+  currentLine: ShadowingRoleLineDto | null;
+  currentIndex: number;
+  totalLines: number;
+  currentOwnerMember?: ShadowingSessionMemberDto | null;
+  isMyTurn: boolean;
+  myMember?: ShadowingSessionMemberDto;
+  timelineItems: TimelineItem[];
+  members: ShadowingSessionMemberDto[];
+  roles: SessionRoleDto[];
+  currentUserId?: string | null;
+  autoPlayLeadIn: boolean;
+  onAutoPlayLeadInChange: (val: boolean) => void;
+  onPlayLeadIn: (steps: any[]) => void;
+  onStopPlayback: () => void;
+  onPlayReferenceAudio: (line: ShadowingRoleLineDto) => void;
+  onLineCompleted: (roleLineId: string, isSkipped: boolean) => void;
+  onCancelAttempt: () => Promise<void>;
+  playbackText?: string;
+}
+
+type RecordState = "idle" | "recording" | "review";
+
+export function RoomPracticeConsole({
+  sessionId,
+  attemptId,
+  attemptStatus,
+  sessionStatus,
+  currentLine,
+  currentIndex,
+  totalLines,
+  currentOwnerMember,
+  isMyTurn,
+  myMember,
+  timelineItems,
+  members,
+  roles,
+  currentUserId,
+  autoPlayLeadIn,
+  onAutoPlayLeadInChange,
+  onPlayLeadIn,
+  onStopPlayback,
+  onPlayReferenceAudio,
+  onLineCompleted,
+  onCancelAttempt,
+  playbackText,
+}: RoomPracticeConsoleProps) {
+  const [recState, setRecState] = useState<RecordState>("idle");
+  const [recordDuration, setRecordDuration] = useState(0);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStepText, setSubmitStepText] = useState("");
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const recordedBlobRef = useRef<Blob | null>(null);
+  const startTimeRef = useRef<number>(0);
+  const lastLineIdRef = useRef<string | null>(null);
+
+  // Reset recording state if current line changes
+  useEffect(() => {
+    if (currentLine && lastLineIdRef.current !== currentLine.id) {
+      lastLineIdRef.current = currentLine.id;
+      resetRecording();
+    }
+  }, [currentLine]);
+
+  const resetRecording = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {}
+    }
+    if (audioUrl) {
+      URL.revokeObjectURL(audioUrl);
+      setAudioUrl(null);
+    }
+    recordedBlobRef.current = null;
+    audioChunksRef.current = [];
+    setRecordDuration(0);
+    setRecState("idle");
+    setSubmitStepText("");
+  };
+
+  const handleStartRecord = async () => {
+    if (!isMyTurn || !currentLine) return;
+    onStopPlayback();
+    resetRecording();
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const supportedMime = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg",
+      ].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+
+      const recorder = new MediaRecorder(
+        stream,
+        supportedMime ? { mimeType: supportedMime } : {}
+      );
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+      startTimeRef.current = Date.now();
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          audioChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        recordedBlobRef.current = blob;
+        const url = URL.createObjectURL(blob);
+        setAudioUrl(url);
+        setRecState("review");
+        if (timerRef.current) clearInterval(timerRef.current);
+      };
+
+      recorder.start(100);
+      setRecState("recording");
+
+      timerRef.current = setInterval(() => {
+        setRecordDuration((Date.now() - startTimeRef.current) / 1000);
+      }, 100);
+    } catch (err: any) {
+      toast.error(`Không thể truy cập microphone: ${err.message || err}`);
+    }
+  };
+
+  const handleStopRecord = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  const handleSubmitAudio = async () => {
+    if (!currentLine || !recordedBlobRef.current) {
+      toast.error("Thiếu thông tin câu thoại hoặc bản thu");
+      return;
+    }
+
+    let targetAttemptId = attemptId;
+    if (!targetAttemptId) {
+      try {
+        const attemptRes = await shadowingAttemptApi.getShadowingAttempts(sessionId);
+        const all = attemptRes.attempts || [];
+        const found =
+          all.find((a) => a.status === "InProgress") ||
+          (all.length ? all[all.length - 1] : null);
+        if (found) targetAttemptId = found.id;
+      } catch {}
+    }
+
+    if (!targetAttemptId) {
+      toast.error("Chưa tìm thấy lượt luyện tập đang diễn ra");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      const blob = recordedBlobRef.current;
+      const contentType = (blob.type || "audio/webm").split(";")[0];
+      const extension = contentType.includes("mp4") ? "m4a" : "webm";
+      const fileName = `attempt_${sessionId}_${currentLine.id}.${extension}`;
+
+      setSubmitStepText("1/3: Đang lấy đường dẫn tải lên...");
+      const { presignUrl, key } = await storageApi.getAudioPresignedUrl({
+        fileName,
+        contentType,
+      });
+
+      setSubmitStepText("2/3: Đang tải âm thanh lên kho lưu trữ...");
+      const uploadRes = await fetch(presignUrl, {
+        method: "PUT",
+        headers: { "Content-Type": contentType },
+        body: blob,
+      });
+
+      if (!uploadRes.ok) {
+        throw new Error(`Tải tệp âm thanh thất bại (${uploadRes.status})`);
+      }
+
+      setSubmitStepText("3/3: Đang ghi nhận kết quả...");
+      const durationMs = Math.round(recordDuration * 1000);
+      await shadowingAttemptApi.createShadowingAttemptDetail(sessionId, targetAttemptId, {
+        roleLineId: currentLine.id,
+        audioKey: key,
+        durationMs,
+        isSkipped: false,
+      });
+
+      toast.success("Đã nộp bài thu thành công!");
+      resetRecording();
+      onLineCompleted(currentLine.id, false);
+    } catch (err: any) {
+      toast.error(err.message || "Gặp sự cố khi nộp bài");
+    } finally {
+      setIsSubmitting(false);
+      setSubmitStepText("");
+    }
+  };
+
+  const handleSkipLine = async () => {
+    if (!currentLine) return;
+    if (!window.confirm("Bạn có chắc chắn muốn bỏ qua câu thoại này không?")) return;
+
+    let targetAttemptId = attemptId;
+    if (!targetAttemptId) {
+      try {
+        const attemptRes = await shadowingAttemptApi.getShadowingAttempts(sessionId);
+        const all = attemptRes.attempts || [];
+        const found =
+          all.find((a) => a.status === "InProgress") ||
+          (all.length ? all[all.length - 1] : null);
+        if (found) targetAttemptId = found.id;
+      } catch {}
+    }
+
+    if (!targetAttemptId) {
+      toast.error("Chưa tìm thấy lượt luyện tập đang diễn ra");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await shadowingAttemptApi.createShadowingAttemptDetail(sessionId, targetAttemptId, {
+        roleLineId: currentLine.id,
+        isSkipped: true,
+      });
+      toast.success("Đã bỏ qua câu thoại");
+      resetRecording();
+      onLineCompleted(currentLine.id, true);
+    } catch (err: any) {
+      toast.error(err.message || "Không thể bỏ qua câu thoại");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Lead-in items
+  const leadInItems = currentLine
+    ? getLeadInItems(currentLine, timelineItems, members, currentUserId)
+    : [];
+
+  const handlePlayLeadInSteps = () => {
+    if (!leadInItems.length) return;
+    const steps = leadInItems.map((item) =>
+      getItemStepInfo(item, members, new Map())
+    );
+    onPlayLeadIn(steps);
+  };
+
+  // Turn banner status rendering
+  const isInProgress = sessionStatus === "InProgress";
+  const isScheduled = sessionStatus === "Scheduled";
+  const isCancelled = sessionStatus === "Cancelled";
+  const isCompleted = sessionStatus === "Completed" || (!currentLine && isInProgress);
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-4 shadow-xs space-y-4">
+      {/* Dynamic Turn Banner */}
+      <div
+        className={`rounded-xl p-4 border transition-all ${
+          isScheduled
+            ? "bg-amber-500/10 border-amber-500/20 text-amber-800 dark:text-amber-300"
+            : isCancelled
+            ? "bg-rose-500/10 border-rose-500/20 text-rose-800 dark:text-rose-300"
+            : isCompleted
+            ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-800 dark:text-emerald-300"
+            : isMyTurn
+            ? "bg-[#5B8267]/15 border-[#5B8267]/30 text-[#476952] dark:text-[#78A885] ring-2 ring-[#5B8267]/20 shadow-xs"
+            : "bg-muted/40 border-border text-foreground"
+        }`}
+      >
+        <div className="flex items-center gap-2 mb-1.5 font-bold text-sm">
+          {isScheduled ? (
+            <>
+              <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>Chờ chủ phòng bắt đầu buổi luyện tập</span>
+            </>
+          ) : isCancelled ? (
+            <>
+              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+              <span>Buổi luyện tập đã bị huỷ</span>
+            </>
+          ) : isCompleted ? (
+            <>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>Tất cả các câu thoại trong bài đã hoàn thành</span>
+            </>
+          ) : isMyTurn ? (
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#5B8267] opacity-75" />
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-[#5B8267]" />
+              </span>
+              <span className="text-[#5B8267] dark:text-[#78A885]">
+                ĐẾN LƯỢT BẠN – Câu #{currentIndex}/{totalLines}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Clock className="w-4 h-4" />
+              <span>
+                Đang chờ {currentOwnerMember?.user?.fullName || "thành viên"} (
+                {currentOwnerMember?.role?.speakerName || "vai"}) – Câu #{currentIndex}/
+                {totalLines}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {isInProgress && currentLine && (
+          <p className="text-sm font-semibold mt-2 pl-2 border-l-2 border-current leading-relaxed">
+            "{currentLine.text}"
+          </p>
+        )}
+      </div>
+
+      {/* Lead-in Context Section */}
+      {isInProgress && isMyTurn && currentLine && (
+        <div className="rounded-xl border border-border/80 p-3 bg-muted/20 space-y-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">
+              Đoạn dẫn trước câu thoại của bạn
+            </span>
+
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoPlayLeadIn}
+                onChange={(e) => onAutoPlayLeadInChange(e.target.checked)}
+                className="w-3.5 h-3.5 rounded text-[#5B8267] focus:ring-[#5B8267]"
+              />
+              <span>Tự động phát khi tới lượt</span>
+            </label>
+          </div>
+
+          {leadInItems.length > 0 ? (
+            <div className="space-y-1 text-xs">
+              {leadInItems.map((item) => {
+                const info = getItemStepInfo(item, members, new Map());
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-start gap-1.5 text-muted-foreground"
+                  >
+                    <span className="font-semibold text-foreground flex-none">
+                      {info.who}:
+                    </span>
+                    <span className="truncate italic">"{info.text}"</span>
+                  </div>
+                );
+              })}
+
+              <div className="flex items-center gap-2 pt-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handlePlayLeadInSteps}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted text-foreground transition-colors"
+                >
+                  <Play className="w-3 h-3 text-[#5B8267]" />
+                  <span>Phát lại đoạn dẫn</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onStopPlayback}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground transition-colors"
+                >
+                  <Square className="w-3 h-3" />
+                  <span>Dừng</span>
+                </button>
+                {playbackText && (
+                  <span className="text-xs text-[#5B8267] font-medium animate-pulse">
+                    Đang phát: {playbackText}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Đây là câu đầu tiên trong bài thoại, không có đoạn dẫn trước.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Recording & Action Console */}
+      <div className="space-y-3">
+        {/* Status text or live timer */}
+        {recState === "recording" && (
+          <div className="flex items-center justify-center gap-2 py-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-600 dark:text-rose-400 font-medium text-sm animate-pulse">
+            <Radio className="w-4 h-4 text-rose-600 animate-spin" />
+            <span>Đang ghi âm: {recordDuration.toFixed(1)} giây</span>
+          </div>
+        )}
+
+        {/* Audio review player */}
+        {recState === "review" && audioUrl && (
+          <div className="space-y-2 p-3 bg-muted/30 border border-border rounded-xl">
+            <span className="text-xs text-muted-foreground font-medium block">
+              Bản thu của bạn ({recordDuration.toFixed(1)}s):
+            </span>
+            <audio src={audioUrl} controls className="w-full h-8" />
+          </div>
+        )}
+
+        {/* Submit Progress step note */}
+        {submitStepText && (
+          <div className="text-xs text-[#5B8267] text-center font-medium animate-pulse">
+            {submitStepText}
+          </div>
+        )}
+
+        {/* Control Buttons */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          {/* Left: Reference Audio */}
+          <div>
+            {currentLine && (
+              <button
+                type="button"
+                onClick={() => onPlayReferenceAudio(currentLine)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-border bg-card hover:bg-muted text-foreground transition-colors"
+              >
+                <Volume2 className="w-3.5 h-3.5 text-[#5B8267]" />
+                <span>Nghe câu mẫu</span>
+              </button>
+            )}
+          </div>
+
+          {/* Right: Record / Stop / Retry / Submit / Skip */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* IDLE: Record button */}
+            {recState === "idle" && (
+              <button
+                type="button"
+                onClick={handleStartRecord}
+                disabled={!isMyTurn || !isInProgress || isSubmitting}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-xs"
+              >
+                <Mic className="w-4 h-4" />
+                <span>Bắt đầu ghi âm</span>
+              </button>
+            )}
+
+            {/* RECORDING: Stop button */}
+            {recState === "recording" && (
+              <button
+                type="button"
+                onClick={handleStopRecord}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-rose-600 hover:bg-rose-700 transition-colors shadow-xs animate-bounce"
+              >
+                <Square className="w-4 h-4 fill-current" />
+                <span>Dừng ghi âm</span>
+              </button>
+            )}
+
+            {/* REVIEW: Retry & Submit buttons */}
+            {recState === "review" && (
+              <>
+                <button
+                  type="button"
+                  onClick={resetRecording}
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-border bg-card hover:bg-muted text-foreground transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Ghi lại</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSubmitAudio}
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-[#5B8267] hover:bg-[#476952] disabled:opacity-50 transition-colors shadow-xs"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{isSubmitting ? "Đang gửi..." : "Nộp bài"}</span>
+                </button>
+              </>
+            )}
+
+            {/* Skip line button */}
+            {isMyTurn && isInProgress && recState !== "recording" && (
+              <button
+                type="button"
+                onClick={handleSkipLine}
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground transition-colors"
+                title="Bỏ qua câu thoại này"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+                <span>Bỏ qua</span>
+              </button>
+            )}
+
+            {/* Cancel Attempt button */}
+            {isInProgress && attemptId && (
+              <button
+                type="button"
+                onClick={onCancelAttempt}
+                className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                title="Huỷ lượt luyện tập của riêng bạn"
+              >
+                <span>Huỷ lượt cá nhân</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
