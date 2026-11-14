@@ -9,6 +9,7 @@ export interface SrsQuestionTypeInfo {
   badgeBg: string;
   badgeText: string;
   badgeBorder: string;
+  expectedDurationSeconds?: number;
 }
 
 export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
@@ -21,6 +22,7 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeBg: "bg-emerald-50 dark:bg-emerald-950/40",
     badgeText: "text-emerald-700 dark:text-emerald-300",
     badgeBorder: "border-emerald-200 dark:border-emerald-800",
+    expectedDurationSeconds: 15,
   },
   {
     id: "10000000-0000-0000-0000-000000000002",
@@ -31,6 +33,7 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeBg: "bg-sky-50 dark:bg-sky-950/40",
     badgeText: "text-sky-700 dark:text-sky-300",
     badgeBorder: "border-sky-200 dark:border-sky-800",
+    expectedDurationSeconds: 15,
   },
   {
     id: "10000000-0000-0000-0000-000000000003",
@@ -41,6 +44,7 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeBg: "bg-indigo-50 dark:bg-indigo-950/40",
     badgeText: "text-indigo-700 dark:text-indigo-300",
     badgeBorder: "border-indigo-200 dark:border-indigo-800",
+    expectedDurationSeconds: 15,
   },
   {
     id: "10000000-0000-0000-0000-000000000004",
@@ -51,6 +55,7 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeBg: "bg-amber-50 dark:bg-amber-950/40",
     badgeText: "text-amber-700 dark:text-amber-300",
     badgeBorder: "border-amber-200 dark:border-amber-800",
+    expectedDurationSeconds: 20,
   },
   {
     id: "10000000-0000-0000-0000-000000000005",
@@ -61,6 +66,7 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeBg: "bg-teal-50 dark:bg-teal-950/40",
     badgeText: "text-teal-700 dark:text-teal-300",
     badgeBorder: "border-teal-200 dark:border-teal-800",
+    expectedDurationSeconds: 30,
   },
   {
     id: "10000000-0000-0000-0000-000000000006",
@@ -71,6 +77,7 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeBg: "bg-purple-50 dark:bg-purple-950/40",
     badgeText: "text-purple-700 dark:text-purple-300",
     badgeBorder: "border-purple-200 dark:border-purple-800",
+    expectedDurationSeconds: 45,
   },
   {
     id: "10000000-0000-0000-0000-000000000007",
@@ -81,6 +88,7 @@ export const SRS_QUESTION_TYPES: SrsQuestionTypeInfo[] = [
     badgeBg: "bg-rose-50 dark:bg-rose-950/40",
     badgeText: "text-rose-700 dark:text-rose-300",
     badgeBorder: "border-rose-200 dark:border-rose-800",
+    expectedDurationSeconds: 45,
   },
 ];
 
